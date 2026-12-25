@@ -79,4 +79,18 @@ describe("MultiModelPicker", () => {
     expect(html).toContain("Filter models to overlay");
     expect(html).toContain(">Overlay current<");
   });
+
+  it("runs nothing while no model is ticked and none is open, and says what to do", async () => {
+    const button = async (state: { selectedModelName: string }) => {
+      useStudioStore.setState({ models: NAMES.map((name) => ({ name }) as ModelSummary), ...state });
+      const page = document.createElement("div");
+      page.innerHTML = await mountedMarkup(<MultiModelPicker />);
+      const found = Array.from(page.querySelectorAll("button")).find((item) => item.textContent === "Overlay current");
+      return { disabled: found?.disabled, title: found?.title };
+    };
+    expect(await button({ selectedModelName: "" }))
+      .toEqual({ disabled: true, title: "Tick at least one model first: no catalogue model is open" });
+    expect(await button({ selectedModelName: "Model000Neuron" }))
+      .toEqual({ disabled: false, title: "Run the chosen models on the current drive and draw them in the Multi-model view" });
+  });
 });

@@ -10,7 +10,9 @@
 import { emptyGraphHistory } from "../studioGraphHistory";
 import type { StudioStateData } from "./studioTypes";
 import { openStudioSessions } from "../studioSessionEntries";
-import { defaultEquationIrConfiguration } from "../equationIrConfig";
+import { freshEquationWork, settledEquationsState } from "../studioEquationWork";
+import { NO_MODEL, UNSTATED_RUN_SETTINGS } from "../modelSelectionStoreState";
+import { DEFAULT_PRECISION_Q_FORMAT } from "../studioSimulationConfig";
 import { initialGraphWorkspaceId } from "../graphJobRecovery";
 import { studioAdminSessionState } from "../adminStoreState";
 import { beginPage } from "../studioFreshPage";
@@ -31,23 +33,15 @@ const signOutNotice = beginPage();
  */
 export const studioInitialData = {
   sourceMode: "model",
-  equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
-  threshold: "v > -50", reset: "v = -65",
-  // A small high-resistance cell: tau_m 20 ms, C 10 pF (R = 2 GΩ), I in pA.
-  // Rheobase 7.5 pA; the Studio's default 10 pA fires about 36 Hz. The
-  // previous C = 1 put v_inf at +35 mV and fired about 590 Hz at 10.
-  odeParams: { E_L: -65, tau_m: 20, C: 10 },
-  odeInit: { v: -65 },
-  equationIrConfig: defaultEquationIrConfiguration(),
+  ...settledEquationsState(freshEquationWork()),
   modelsError: null, presetsError: null, templatesError: null,
-  models: [], selectedModelName: "", modelDetail: null, modelParams: {},
-  modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
+  models: [], ...NO_MODEL, modelQFormat: DEFAULT_PRECISION_Q_FORMAT,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,
   authSession: null, authLoading: false, authError: signOutNotice, signedOut: false,
   ...studioAdminSessionState,
   templates: [], presets: [],
   dt: 0.1, duration: 100, current: 10, protocol: "constant",
-  frequencyHz: 10, seed: null, trial: "replay",
+  ...UNSTATED_RUN_SETTINGS, seed: null,
   result: null, fiResult: null, bifResult: null, sensResult: null, precResult: null,
   heatmapResult: null, compareModel: "", compareResult: null, nullclineResult: null, nullclineExperimentKey: null,
   heatmapExperimentKey: null,
@@ -84,7 +78,7 @@ export const studioInitialData = {
   ...openStudioSessions(),
   sessionWriteResult: null,
   resultInputs: {}, resultExperimentKey: null, analysisExperimentKey: null, trainingExperimentKey: null,
-  error: null, stageFailure: null, projectSaveNotice: null, projectOpenNotice: null, experimentOpenNotice: null, refusedEdit: null, keepingRefusedEdit: false, projectBranchMessage: null, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", simulationQueued: false,
+  error: null, stageFailure: null, projectSaveNotice: null, projectOpenNotice: null, experimentOpenNotice: null, exampleWaiting: null, refusedEdit: null, keepingRefusedEdit: false, projectBranchMessage: null, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", simulationQueued: false,
   activeTab: "trace", modelFilter: "", sweepParam: "", sweepParamY: "",
 
 } satisfies StudioStateData;

@@ -105,6 +105,11 @@ Opening a project, another revision of it, a saved session, a template or an
 example begins a new one: undo changes only the equations, so a text from before
 would run with the parameters and the start of the work that is open now.
 
+A template or an example replaces the equations. If you have typed some and not
+saved them to a project or a session, the Studio asks first: keep them, save them
+to a project and go on, or open it without saving. An edit that you have taken
+back does not count.
+
 ## Editor Configuration
 
 The Monaco instance is configured for equation editing:

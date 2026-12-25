@@ -16,6 +16,7 @@ import {
   type StudioSessionWriteResult,
 } from "../studioSessionEntries";
 import { studioProjectFailureState } from "../studioProjectState";
+import { settledEquationsState, studioEquationWork } from "../studioEquationWork";
 import { studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import {
   copyStudioShareUrlInRuntime,
@@ -67,7 +68,7 @@ export function createStudioSessionAndShareActions(
       return sessionWriteResult;
     }
     const change = saveStudioSession(get(), name, state);
-    set(change);
+    set({ ...change, ...(change.sessionWriteResult.status === "ok" && { settledEquations: studioEquationWork(get()) }) });
     return change.sessionWriteResult;
   },
 
@@ -82,6 +83,7 @@ export function createStudioSessionAndShareActions(
       versions.opened += 1;
       set({
         ...restored,
+        ...settledEquationsState(restored),
         projectRevision: null,
         projectSaveResult: null,
         ...restoreModelCompilerChoices(restored, null, restored.sourceMode),

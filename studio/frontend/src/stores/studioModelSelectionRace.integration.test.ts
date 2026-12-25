@@ -275,12 +275,32 @@ describe("choosing the source", () => {
     expect(get().equations).toEqual(["dv/dt = -v / 7"]);
   }, 90_000);
 
-  it("of the catalogue asks for no model when none is chosen", async () => {
+  it("of the catalogue opens its first model with that model's own settings when none is chosen", async () => {
+    await get().loadTemplates();
+    await get().loadModels();
+    const { selectedModelName, dt, modelParams } = get();
+    expect(selectedModelName).toBe(get().models[0]?.name);
+    get().selectTemplate("lif");
+    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    expect(get()).toMatchObject({ sourceMode: "ode", selectedModelName: "", modelDetail: null, modelParams: {} });
+    requests.length = 0;
+    get().setSourceMode("model");
+    await expect.poll(() => modelRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName, dt, modelParams, error: null });
+    expect(equationRuns()).toStrictEqual([]);
+  }, 90_000);
+
+  it("of the catalogue asks for no model, and runs nothing, while none is chosen and the list is not here", async () => {
     useStudioStore.setState({ sourceMode: "ode", selectedModelName: "", modelDetail: null });
     get().setSourceMode("model");
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
     await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
     expect(get()).toMatchObject({ sourceMode: "model", modelDetail: null });
     expect(requests.filter((request) => request.line.startsWith("GET /api/models/"))).toEqual([]);
+    expect([...equationRuns(), ...modelRuns()]).toEqual([]);
+    // The list opens its first model once it is here.
+    await get().loadModels();
+    expect(get().modelDetail?.name).toBe(get().models[0]?.name);
   }, 60_000);
 });

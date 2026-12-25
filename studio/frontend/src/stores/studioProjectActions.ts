@@ -29,6 +29,7 @@ import {
   studioProjectStateFromLoadResponse,
 } from "../studioProjectState";
 import { requireStudioEquations } from "../studioEquationText";
+import { settledEquationsState, studioEquationWork } from "../studioEquationWork";
 import { studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { askedNow } from "../personAtPage";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
@@ -94,10 +95,11 @@ export function createStudioProjectActions(
     try {
       requireStudioEquations(get());
       submitted = structuredClone(studioProjectSaveState(get()));
+      const settledEquations = studioEquationWork(submitted);
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
       if (!awaited()) return null;
       set(current => ({
-        ...(workspace === versions.opened && studioProjectSavedState(projectSaveResult)),
+        ...(workspace === versions.opened && { ...studioProjectSavedState(projectSaveResult), settledEquations }),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
         refusedEdit: remainingFeedback(name, refusedEdit, current.refusedEdit),
       }));
@@ -171,6 +173,7 @@ export function createStudioProjectActions(
       versions.opened += 1;
       set({
         ...studioProjectRestoreState(projectState),
+        ...settledEquationsState(projectState),
         projectSaveResult: null,
         ...restoreModelCompilerChoices(projectState, null, projectState.sourceMode),
         modelDetail: null,

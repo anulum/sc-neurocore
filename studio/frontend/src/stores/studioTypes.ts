@@ -50,6 +50,16 @@ import type { GuidedFlowStepKey } from "../guidedFlowState";
 import type { SpikeTriggeredAverage } from "../plots/analysisViews";
 import type { StudioResultInputs } from "../studioResultInputs";
 import type { StudioStageFailure } from "./studioStageFailure";
+import type { StudioSettledEquations } from "../studioEquationWork";
+
+/** A template or an example that is to be opened once the reader has decided about their own equations. */
+export interface StudioExampleWaiting {
+  kind: "template" | "example";
+  /** The template's name, or the example's id. */
+  id: string;
+  /** What the reader calls it. */
+  title: string;
+}
 
 /** Whether a run is driven by a catalogue model or by an ODE. */
 export type SourceMode = "model" | "ode";
@@ -66,7 +76,7 @@ export type { EvidenceBundleSurface };
  * selects from, and split apart by `StudioStateData` and `StudioStoreActions`
  * below for the two places that need one half without the other.
  */
-export interface StudioState {
+export interface StudioState extends StudioSettledEquations {
   sourceMode: SourceMode;
   equations: string[];
   threshold: string;
@@ -315,6 +325,8 @@ export interface StudioState {
   projectOpenNotice: string | null;
   /** Why the example that was chosen last was not opened, or null. */
   experimentOpenNotice: string | null;
+  /** The template or example that was chosen while the reader's own equations stood unsaved, until they decide. */
+  exampleWaiting: StudioExampleWaiting | null;
   /**
    * Where a refused edit diverged from, set only by a save conflict.
    * `null` means there is nothing waiting to be kept.
@@ -422,10 +434,12 @@ export interface StudioState {
   /** Give a user a new password; it resolves to whether the service did and the person who asked is still signed in. */
   rotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<boolean>;
   loadOperatorStatus: () => Promise<void>;
-  selectTemplate: (name: string) => void;
+  /** Open a template. While the reader's own equations stand unsaved, it asks first, unless `replace` says to go on. */
+  selectTemplate: (name: string, replace?: boolean) => void;
   /** Choose a model; `keepCurrent` leaves the current as it is where the model has a default of its own. */
   selectModel: (name: string, keepCurrent?: boolean) => Promise<void>;
-  loadPreset: (id: string) => Promise<void>;
+  /** Open an example. While the reader's own equations stand unsaved, it asks first, unless `replace` says to go on. */
+  loadPreset: (id: string, replace?: boolean) => Promise<void>;
   runSimulation: () => Promise<void>;
   runFICurve: () => Promise<void>;
   runBifurcation: () => Promise<void>;

@@ -8,12 +8,13 @@
 // @vitest-environment happy-dom
 
 import type { Window } from "happy-dom";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { formerResultsClearedState, modelDefaultParameters } from "../modelSelectionStoreState";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { parseStudioJson } from "../studioJson";
+import { studioProjectSaveState } from "../studioProjectState";
 import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
@@ -57,10 +58,12 @@ beforeEach(async () => {
 /**
  * Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. A rate curve
  * is computed by a process of its own, which a busy machine takes its time to start.
+ *
+ * @param state - Reads the page's store.
  */
-async function idle(): Promise<void> {
+async function idle(state = get): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 240_000, interval: 25 }).toBe(false);
+  await expect.poll(() => state().isSimulating || state().simulationQueued, { timeout: 240_000, interval: 25 }).toBe(false);
 }
 
 afterEach(async () => {
@@ -115,6 +118,80 @@ const settingsOfTheRun = () => {
   const { experiment } = get().result ?? {};
   return experiment && { current: experiment.protocol.current, duration: experiment.steps.duration_requested_ms, protocol: experiment.protocol.kind };
 };
+
+/**
+ * Load the page as a reader does: a store of its own, with the libraries, and the catalogue's first model open.
+ *
+ * @returns Reads the page's store.
+ */
+async function loadedPage(): Promise<typeof get> {
+  vi.resetModules();
+  const { useStudioStore: page } = await import("./studio");
+  await Promise.all([page.getState().loadPresets(), page.getState().loadTemplates(), page.getState().loadModels()]);
+  await idle(page.getState);
+  return page.getState;
+}
+
+/**
+ * Give the experiment that a page would store.
+ *
+ * @param page - Reads the page's store.
+ * @returns The whole stored state, but for the identity of the network's workspace, which every page has of its own.
+ */
+const storedBy = (page: typeof get) => ({ ...studioProjectSaveState(page()), graphWorkspaceId: null });
+
+describe("the library", () => {
+  it("gives the same stored experiment on a page just loaded and after any other work, for every entry", async () => {
+    // Work that differs from a fresh page in every setting of both sources, stored once for equations and once for a model.
+    const author = await loadedPage();
+    await author().selectModel("AdExNeuron");
+    const offered = author().modelDetail?.compile_configuration;
+    author().setModelIntegrator(offered?.integrators.find((one) => one !== offered.default_integrator) ?? "");
+    author().setModelQFormat(offered?.q_formats.find((one) => one !== "Q8.8") ?? "");
+    author().setModelParam("tau_w", 77);
+    author().setCurrent(3);
+    author().setDuration(17);
+    author().setProtocol("sine");
+    author().setFrequencyHz(37);
+    author().setTrial("fresh");
+    expect(await author().saveProjectToServer("a model")).toBeNull();
+    author().setSourceMode("ode");
+    author().setEquations(["dv/dt = -v / k + I + xi"]);
+    author().setThreshold("v > 3");
+    author().setReset("v = 1");
+    author().setOdeParam("k", 7);
+    author().setOdeInit("v", 0.5);
+    author().setDt(0.02);
+    author().setSeed(4711);
+    const { equationIrConfig } = author();
+    author().setEquationIrConfig({ ...equationIrConfig, model: { ...equationIrConfig.model, method: "rk4", constant_names: "k" } });
+    expect(await author().saveProjectToServer("equations")).toBeNull();
+    await idle(author);
+
+    const { presets, templates } = author();
+    expect(presets).toHaveLength(10);
+    expect(templates.length).toBeGreaterThan(1);
+    const used = await loadedPage();
+    const entries = [
+      ...presets.map(({ id }) => ({ id, open: (page: typeof get) => page().loadPreset(id) })),
+      ...templates.map(({ name: id }) => ({ id, open: async (page: typeof get) => { page().selectTemplate(id); } })),
+    ];
+    for (const { id, open } of entries) {
+      const fresh = await loadedPage();
+      await open(fresh);
+      await idle(fresh);
+      const stored = storedBy(fresh);
+      for (const before of ["equations", "a model"]) {
+        await used().loadProjectFromServer(before);
+        await idle(used);
+        expect({ before, protocol: used().protocol }).toEqual({ before, protocol: "sine" });
+        await open(used);
+        await idle(used);
+        expect({ id, before, stored: storedBy(used) }).toEqual({ id, before, stored });
+      }
+    }
+  }, 1_800_000);
+});
 
 describe("the examples", () => {
   it("each run once with their own settings, whatever was on the page before, and show only what is theirs", async () => {
@@ -190,6 +267,21 @@ describe("the examples", () => {
     expect(ownRuns()[0]).toMatchObject({ current: 15, duration: 200, protocol: "ramp", seed: 7 });
   }, 120_000);
 
+  it("keep the frequency and the trial that the reader sets while they are loading, and else bring those of a fresh page", async () => {
+    for (const id of ["threshold", "refractory"]) {
+      const { arrived, letGo } = holdAnswer(`/api/presets/${id}`);
+      const opening = get().loadPreset(id);
+      await arrived;
+      get().setFrequencyHz(33);
+      get().setTrial("fresh");
+      letGo();
+      await opening;
+      expect({ id, frequencyHz: get().frequencyHz, trial: get().trial }).toEqual({ id, frequencyHz: 33, trial: "fresh" });
+      await get().loadPreset(id);
+      expect({ id, frequencyHz: get().frequencyHz, trial: get().trial }).toEqual({ id, frequencyHz: 10, trial: "replay" });
+    }
+  }, 120_000);
+
   it("keep the run settings that the reader edits during their first run", async () => {
     const { arrived, letGo } = holdAnswer("/api/models/simulate");
     const opening = get().loadPreset("refractory");
@@ -238,6 +330,8 @@ describe("the examples", () => {
     ["the reset", () => { get().setReset("v = 1"); }, () => get().reset, "v = 1"],
     ["a parameter of the equations", () => { get().setOdeParam("tau_m", 33); }, () => get().odeParams.tau_m, 33],
     ["an initial value", () => { get().setOdeInit("v", -61); }, () => get().odeInit.v, -61],
+    ["a setting of the equation compiler", () => { const { equationIrConfig: { model, ...rest } } = get(); get().setEquationIrConfig({ ...rest, model: { ...model, method: "rk4" } }); },
+      () => get().equationIrConfig.model.method, "rk4"],
   ])("do not replace %s if the reader has edited them meanwhile, and say so", async (_, edit, shown, expected) => {
     await get().loadPreset("threshold");
     const { arrived, letGo } = holdAnswer("/api/presets/chaos");
@@ -251,8 +345,12 @@ describe("the examples", () => {
     expect(get().experimentOpenNotice).toBe('The experiment "Chaotic Spiking" was not opened: the equations or parameters on the page were changed '
       + "while it was loading. Choose it again to replace them.");
     await idle();
+    // Chosen again, it asks first: the edit stands nowhere else.
     await get().loadPreset("chaos");
-    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "ChialvoMapNeuron", experimentOpenNotice: null });
+    expect(shown()).toEqual(expected);
+    expect(get().exampleWaiting).toEqual({ kind: "example", id: "chaos", title: "Chaotic Spiking" });
+    await get().loadPreset("chaos", true);
+    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "ChialvoMapNeuron", experimentOpenNotice: null, exampleWaiting: null });
   }, 120_000);
 
   it.each<[string, () => void, () => unknown, unknown]>([

@@ -307,8 +307,9 @@ describe("undo and redo", () => {
     ["another project", (name) => save(`${name}-beta`), (name) => get().loadProjectFromServer(`${name}-beta`)],
     ["another revision of the same project", save, (name) => get().loadProjectFromServer(name, 2)],
     ["a saved session", (name) => get().saveSession(name), (name) => { get().loadSession(sessionId(name)); }],
-    ["a template", () => get().loadTemplates(), () => { get().selectTemplate("lif"); }],
-    ["an example", () => null, () => get().loadPreset("fitzhugh_oscillator")],
+    // The page asks first, since they replace the draft (ExampleDialog); here the reader goes on.
+    ["a template", () => get().loadTemplates(), () => { get().selectTemplate("lif", true); }],
+    ["an example", () => null, () => get().loadPreset("fitzhugh_oscillator", true)],
   ])("bring no text of the work before into %s", async (what, keep, open) => {
     const name = `undo-${what.replaceAll(" ", "-")}`, mine = held();
     await save(name);
@@ -338,12 +339,15 @@ describe("undo and redo", () => {
     expect(held()).toEqual(work);
   }, 60_000);
 
-  it("find nothing in other work that says the same", async () => {
+  it.each([
+    ["a list of its own", (list: string[]) => [...list]],
+    ["the very list from before", (list: string[]) => list],
+  ])("find nothing in other work that says the same and brings %s", async (_what, bringsWith) => {
     const same = held();
     await paste(DRAFT);
     expect(await go("undo")).toBe(FIRST);
     // The draft waits to be repeated, and the text on view does not change.
-    await bring(() => { useStudioStore.setState({ ...same, equations: [...same.equations] }); });
+    await bring(() => { useStudioStore.setState({ ...same, equations: bringsWith(same.equations) }); });
     for (const step of ["redo", "undo", "redo"] as const) expect(await go(step)).toBe(FIRST);
     expect(held()).toEqual(same);
   });
@@ -410,7 +414,7 @@ describe("while a person types", () => {
     await paste("dv/dt = -v / 10 # mine\n# threshold: v > 1\n# reset: v = 0");
     for (const again of [value, `${value}9`]) {
       await bring(() => { useStudioStore.setState({ [rule]: again }); });
-      expect(editor.getValue()).toContain(`# ${rule}: ${again}\n`.trimEnd());
+      expect(editor.getValue()).toContain(`# ${rule}: ${again}`);
     }
   });
 

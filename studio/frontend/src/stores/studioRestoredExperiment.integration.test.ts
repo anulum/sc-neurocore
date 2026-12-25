@@ -304,6 +304,29 @@ describe("turning to the model of an experiment saved with its equations", () =>
     expect(get()).toMatchObject({ ...stored, sourceMode: "model", error: null });
   }, 120_000);
 
+  it("takes the details once and runs once when the models are chosen again before the details are here", async () => {
+    const stored = await modelBehindEquations(CHANGED[0]);
+    expect(get().saveSession("pressed twice").status).toBe("ok");
+    await anotherModel();
+    get().loadSession(sessionId("pressed twice"));
+    await settled();
+    requests.length = 0;
+    const release = holdAnswer("GET /api/models/AdExNeuron");
+    get().setSourceMode("model");
+    get().setSourceMode("model");
+    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { timeout: 30_000, interval: 20 }).toBe(2);
+    // A second arrival would put the stored settings over what the reader has changed since the first.
+    const taken = new Set<unknown>();
+    const stop = useStudioStore.subscribe(({ modelDetail }) => { if (modelDetail !== null) taken.add(modelDetail); });
+    release();
+    await dom.happyDOM.waitUntilComplete();
+    await settled();
+    stop();
+    expect(taken.size).toBe(1);
+    expect(asked("POST /api/models/simulate")).toHaveLength(1);
+    expect(get()).toMatchObject({ ...stored, sourceMode: "model", error: null });
+  }, 120_000);
+
   it("keeps the settings of a model the service does not know, says so, and asks again", async () => {
     useStudioStore.setState({
       sourceMode: "ode", equations: ["dv/dt = -v"], selectedModelName: "NoSuchNeuron", modelParams: { gain: 2 }, dt: 0.03,

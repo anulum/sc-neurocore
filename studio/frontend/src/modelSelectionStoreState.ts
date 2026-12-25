@@ -16,7 +16,10 @@
  * rather than trusting the shape.
  */
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
-import { DEFAULT_PRECISION_Q_FORMAT, type StudioSimulationSourceMode } from "./studioSimulationConfig";
+import {
+  freshEquationWork, settledEquationsState, type StudioEquationWork, type StudioSettledEquations,
+} from "./studioEquationWork";
+import { DEFAULT_PRECISION_Q_FORMAT, type StudioSimulationConfigInput } from "./studioSimulationConfig";
 
 /** The tabs a selection may move the Studio to. */
 export type StudioSelectionViewTab =
@@ -65,18 +68,39 @@ export interface FormerResultsClearedStatePatch {
   staResult: null;
 }
 
-/** A template was chosen: its equations, parameters and protocol replace the experiment. */
-export interface TemplateSelectedStatePatch extends FormerResultsClearedStatePatch {
+/** No catalogue model stands behind the experiment, as on a page that has just been opened. */
+export interface NoModelStatePatch {
+  modelCompilerNotice: null;
+  modelDetail: null;
+  modelIntegrator: string;
+  modelParams: Record<string, never>;
+  selectedModelName: string;
+}
+
+/** What neither a template nor an example states of its run. */
+export interface UnstatedRunSettings {
+  frequencyHz: number;
+  trial: "replay";
+}
+
+/**
+ * An experiment of equations from the library. It sets both sources and every setting of a run, so that it is stored
+ * and runs alike whatever was on the page before.
+ */
+interface LibraryEquationsStatePatch extends FormerResultsClearedStatePatch, NoModelStatePatch, UnstatedRunSettings,
+  StudioEquationWork, StudioSettledEquations {
   current: number;
   dt: number;
   duration: number;
-  equations: string[];
+  modelQFormat: string;
+  protocol: string;
+  seed: null;
+  sourceMode: "ode";
+}
+
+/** A template was chosen: its equations, parameters and run settings replace the experiment. */
+export interface TemplateSelectedStatePatch extends LibraryEquationsStatePatch {
   error: null;
-  odeInit: Record<string, number>;
-  odeParams: Record<string, number>;
-  reset: string;
-  sourceMode: StudioSimulationSourceMode;
-  threshold: string;
 }
 
 /** A model was chosen and its contract is being fetched. */
@@ -100,28 +124,15 @@ export interface ModelDetailLoadedStatePatch {
   sourceMode: "model";
 }
 
-/** The run settings a preset carries, as against the model it names. */
-export interface ModelPresetRuntimeStatePatch {
+/** The run settings of a model preset, as against the model it names, and the equations of a fresh page behind it. */
+export interface ModelPresetRuntimeStatePatch extends UnstatedRunSettings, StudioEquationWork, StudioSettledEquations {
   current: number;
   duration: number;
   protocol: string;
 }
 
-/** The typed-equation experiment a preset carries. */
-export interface OdePresetSelectedStatePatch extends FormerResultsClearedStatePatch {
-  current: number;
-  dt: number;
-  duration: number;
-  equations: string[];
-  modelQFormat: string;
-  odeInit: Record<string, number>;
-  odeParams: Record<string, number>;
-  protocol: string;
-  reset: string;
-  seed: null;
-  sourceMode: "ode";
-  threshold: string;
-}
+/** The experiment of equations a preset carries. */
+export type OdePresetSelectedStatePatch = LibraryEquationsStatePatch;
 
 /** Everything a preset asks for: which model, which run settings, and what to do next. */
 export interface StudioPresetSelection {
@@ -191,26 +202,79 @@ export function presetsLoadedState(presets: PresetSummary[]): PresetsLoadedState
   return { presets };
 }
 
+/** The state of the page while no catalogue model is chosen. */
+export const NO_MODEL: Readonly<NoModelStatePatch> = {
+  modelCompilerNotice: null, modelDetail: null, modelIntegrator: "", modelParams: {}, selectedModelName: "",
+};
+
+/** The run settings that the library leaves open, as a page that has just been opened has them. */
+export const UNSTATED_RUN_SETTINGS: Readonly<UnstatedRunSettings> = { frequencyHz: 10, trial: "replay" };
+
+/** What an entry of the library states of its equations and their run. */
+type LibraryEquations = Omit<StudioEquationWork, "equationIrConfig">
+  & Pick<LibraryEquationsStatePatch, "current" | "dt" | "duration" | "protocol">;
+
 /**
- * Replace the experiment with a template's own definition.
+ * Replace the experiment with equations from the library.
+ *
+ * @param stated - What the entry states.
+ * @returns The patch.
+ */
+function libraryEquationsState(stated: LibraryEquations): LibraryEquationsStatePatch {
+  const { current, dt, duration, protocol, ...equations } = stated;
+  return {
+    ...formerResultsClearedState(), ...NO_MODEL, ...UNSTATED_RUN_SETTINGS,
+    // Units and compiler settings belong to the variables they were given for.
+    ...settledEquationsState({ ...freshEquationWork(), ...equations }),
+    current, dt, duration, protocol, modelQFormat: DEFAULT_PRECISION_Q_FORMAT,
+    // A seed is refused for equations that draw no noise, so one of the work before must not stay.
+    seed: null, sourceMode: "ode",
+  };
+}
+
+/**
+ * Replace the experiment with a template's own definition, under a constant current.
  *
  * @param template - The chosen template.
  * @returns The patch.
  */
 export function templateSelectedState(template: NeuronTemplate): TemplateSelectedStatePatch {
+  const { current, dt, duration, threshold, reset } = template;
   return {
-    ...formerResultsClearedState(),
-    current: template.current,
-    dt: template.dt,
-    duration: template.duration,
-    equations: [...template.equations],
+    ...libraryEquationsState({
+      current, dt, duration, threshold, reset, protocol: "constant",
+      equations: [...template.equations], odeInit: { ...template.init }, odeParams: { ...template.params },
+    }),
     error: null,
-    odeInit: { ...template.init },
-    odeParams: { ...template.params },
-    reset: template.reset,
-    sourceMode: "ode",
-    threshold: template.threshold,
   };
+}
+
+/** What of the page tells whether it holds the experiment that a template sets. */
+export type TemplateWork = StudioEquationWork & Pick<StudioSimulationConfigInput,
+  "sourceMode" | "dt" | "duration" | "current" | "protocol" | "seed" | "trial">;
+
+/**
+ * Write an experiment of equations down for a comparison.
+ *
+ * @param work - The experiment.
+ * @returns One text for all experiments that run alike, in whatever order their parameters are held.
+ */
+function templateWorkText(work: TemplateWork): string {
+  const values = [work.odeParams, work.odeInit].map((held) => Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return JSON.stringify([work.sourceMode, work.equations, work.threshold, work.reset, work.dt, work.duration,
+    work.current, work.protocol, String(work.seed), work.trial, work.equationIrConfig, ...values]);
+}
+
+/**
+ * Name the template whose experiment is on the page as the template sets it.
+ *
+ * @param templates - The templates on offer.
+ * @param work - The experiment on the page.
+ * @returns The template's name, or an empty text once anything of it was changed.
+ */
+export function templateOnPage(templates: readonly NeuronTemplate[], work: TemplateWork): string {
+  const present = templateWorkText(work);
+  return templates.find((template) => templateWorkText(templateSelectedState(template)) === present)?.name ?? "";
 }
 
 /**
@@ -348,11 +412,14 @@ function modelPresetName(preset: Record<string, unknown>): string | null {
 /**
  * The run settings a preset carries, with the Studio's defaults for what it omits.
  *
+ * The equations of the work before go as well: they are no part of the preset, and a copy of it would pass them on.
+ *
  * @param preset - The stored preset.
  * @returns The settings.
  */
 function modelPresetRuntimeState(preset: Record<string, unknown>): ModelPresetRuntimeStatePatch {
   return {
+    ...UNSTATED_RUN_SETTINGS, ...settledEquationsState(freshEquationWork()),
     current: finiteNumberValue(preset.current, 10),
     duration: finiteNumberValue(preset.duration, 200),
     protocol: stringValue(preset.protocol, "constant"),
@@ -368,21 +435,17 @@ function modelPresetRuntimeState(preset: Record<string, unknown>): ModelPresetRu
 function odePresetState(preset: Record<string, unknown>): OdePresetSelectedStatePatch | null {
   const equations = stringArrayValue(preset.equations);
   if (equations.length === 0) return null;
-  return {
-    ...formerResultsClearedState(),
+  return libraryEquationsState({
     current: finiteNumberValue(preset.current, 10),
     dt: finiteNumberValue(preset.dt, 0.1),
     duration: finiteNumberValue(preset.duration, 200),
     equations,
-    modelQFormat: DEFAULT_PRECISION_Q_FORMAT,
     odeInit: numberRecordValue(preset.init),
     odeParams: numberRecordValue(preset.params),
     protocol: stringValue(preset.protocol, "constant"),
     reset: stringValue(preset.reset, ""),
-    seed: null,
-    sourceMode: "ode",
     threshold: stringValue(preset.threshold, ""),
-  };
+  });
 }
 
 /**

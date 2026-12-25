@@ -14,6 +14,7 @@ import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../
 import { studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioProjectFailureState } from "../studioProjectState";
 import type { StudioWorkspaceVersions } from "../studioWorkspaceOrder";
+import { studioEquationsUnsaved } from "../studioEquationWork";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState } from "../compilerStoreState";
 import {
   formerResultsClearedState,
@@ -45,7 +46,7 @@ import {
   sweepParamYState,
   thresholdState,
 } from "../studioInputState";
-import type { StudioState, StudioStoreActions } from "./studioTypes";
+import type { StudioExampleWaiting, StudioState, StudioStoreActions } from "./studioTypes";
 
 /** What the reader has edited since a moment, as against what a choice made at that moment brings. */
 interface LaterEdits {
@@ -88,7 +89,10 @@ export interface StudioWorkspaceActionBinding {
  *
  * A run setting that the reader edits while a choice is still loading stands: the choice brings the others. Equations
  * and parameters edited meanwhile are work that an example would replace, so the example is not opened then and the
- * page says so. Whatever takes the page over, the results of the former experiment go.
+ * page says so. Equations of the reader's own that were edited before and stand nowhere else are work as well: a template
+ * or an example waits in `exampleWaiting` until the reader has decided about them. It sets both sources and every
+ * setting of a run, so that the same example is stored and runs alike whatever was open. Whatever takes the page over,
+ * the results of the former experiment go.
  *
  * A preset or a project that is still loading gives way to what the reader chose after it. A choice made here is counted
  * in `versions.chosen`, by which a project that arrives after it knows that it must not replace it. A project retires a
@@ -130,7 +134,7 @@ export function createStudioWorkspaceActions(
    *
    * @param field - The run setting, or "source".
    */
-  const edited = (field: "current" | "dt" | "duration" | "protocol" | "seed" | "source"): void => {
+  const edited = (field: "current" | "dt" | "duration" | "frequencyHz" | "protocol" | "seed" | "source" | "trial"): void => {
     edits.set(field, (edits.get(field) ?? 0) + 1);
   };
 
@@ -280,14 +284,36 @@ export function createStudioWorkspaceActions(
     if (await takeModel(name, editsFromNow(), null, {}, keepCurrent)) await get().runSimulation();
   };
 
+  /** Outdate the model that is loading and forget the stored settings of a restored one, as equations take the page over. */
+  const leaveModel = (): void => {
+    modelSelectionVersion += 1;
+    restoredChoices = null;
+  };
+
+  /**
+   * Let an example wait while the reader's own equations stand on the page and nowhere else, since it would replace them.
+   *
+   * @param example - The example.
+   * @param replace - Whether the reader has decided to go on.
+   * @returns Whether it waits.
+   */
+  const waits = (example: StudioExampleWaiting, replace: boolean): boolean => {
+    const waiting = !replace && studioEquationsUnsaved(get());
+    set({ exampleWaiting: waiting ? example : null });
+    return waiting;
+  };
+
   const actions: StudioWorkspaceActions = {
   setSourceMode: (m) => {
     const changed = get().sourceMode !== m;
     if (changed) chooseExperiment();
     if (m === "ode") modelSelectionVersion += 1;
     set({ ...sourceModeState(m), ...(changed ? formerResultsClearedState() : {}), ...compilerConfigurationInvalidatedState() });
-    if (m === "model" && get().modelDetail === null && get().selectedModelName) {
-      void (restoredChoices === null ? get().selectModel(get().selectedModelName) : showRestoredModel(restoredChoices));
+    if (m === "model" && get().modelDetail === null) {
+      // Without a chosen model, the first of the catalogue opens as on a fresh page; loadModels opens it if the list is not here yet.
+      const name = get().selectedModelName || get().models[0]?.name;
+      if (restoredChoices !== null) void showRestoredModel(restoredChoices);
+      else if (name !== undefined) void get().selectModel(name);
     } else if (changed) {
       // The run on screen belongs to the other source. Switching to the ODE
       // editor kept showing the catalogue model's trace, spike statistics
@@ -355,9 +381,9 @@ export function createStudioWorkspaceActions(
     get().autoSimulate();
   },
   setProtocol: (p) => { edited("protocol"); set(protocolState(p)); get().autoSimulate(); },
-  setFrequencyHz: (frequencyHz) => { set(frequencyHzState(frequencyHz)); get().autoSimulate(); },
+  setFrequencyHz: (frequencyHz) => { edited("frequencyHz"); set(frequencyHzState(frequencyHz)); get().autoSimulate(); },
   setSeed: (seed) => { edited("seed"); set(seedState(seed, get().sourceMode === "model" ? get().modelParams : undefined)); get().autoSimulate(); },
-  setTrial: (trial) => { set(trialState(trial)); get().autoSimulate(); },
+  setTrial: (trial) => { edited("trial"); set(trialState(trial)); get().autoSimulate(); },
   setActiveTab: (tab) => { set(activeTabState(tab)); },
   setCandidateDraft: (text) => { set({ candidates: text === "" ? [] : [{ text }] }); },
   setModelFilter: (f) => { set(modelFilterState(f)); },
@@ -421,11 +447,11 @@ export function createStudioWorkspaceActions(
     }
   },
 
-  selectTemplate: (name) => {
+  selectTemplate: (name, replace = false) => {
     const template = get().templates.find((candidate) => candidate.name === name);
-    if (template === undefined) return;
+    if (template === undefined || waits({ kind: "template", id: name, title: template.description }, replace)) return;
     chooseExperiment();
-    modelSelectionVersion += 1;
+    leaveModel();
     set({ ...templateSelectedState(template), ...compilerConfigurationInvalidatedState() });
     void get().runSimulation();
   },
@@ -444,14 +470,15 @@ export function createStudioWorkspaceActions(
     }
   },
 
-  loadPreset: async (id) => {
+  loadPreset: async (id, replace = false) => {
+    const title = get().presets.find((known) => known.id === id)?.title ?? id;
+    if (waits({ kind: "example", id, title }, replace)) return;
     const choice = chooseExperiment();
-    const later = editsFromNow();
+    const later = editsFromNow(), { equationIrConfig } = get();
     set({ experimentOpenNotice: null });
     try {
       const preset = await fetchPreset(id);
-      if (choice === experimentChoice && later.source()) {
-        const title = get().presets.find((known) => known.id === id)?.title ?? id;
+      if (choice === experimentChoice && (later.source() || get().equationIrConfig !== equationIrConfig)) {
         set({ experimentOpenNotice: `The experiment "${title}" was not opened: the equations or parameters on the page were changed while it was loading. Choose it again to replace them.` });
         return;
       }
@@ -463,7 +490,7 @@ export function createStudioWorkspaceActions(
             await takeModel(step.modelName, later, step.runtime, step.params);
             break;
           case "set-equations":
-            modelSelectionVersion += 1;
+            leaveModel();
             fill({ ...later.keep(step.state), ...compilerConfigurationInvalidatedState() });
             break;
           case "open-view":

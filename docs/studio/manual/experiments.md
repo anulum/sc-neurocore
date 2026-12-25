@@ -22,8 +22,17 @@ not every possible firing regime. Check aliases and metadata warnings in
 [Catalogue health](../catalogue-health.md).
 
 **ODE** runs equations you enter. Begin with a built-in template and change one
-term at a time. The editor accepts one derivative per line, plus threshold and
-reset directives, for example:
+term at a time. A template or an entry under **Experiments** sets the whole
+experiment: its equations or its model, and every setting of the run, also those
+it does not name. So it runs and is saved the same whatever was open before. A
+template runs under a constant current. The list names a template while the page
+holds it unchanged. If you have typed equations and not saved them, Studio asks
+before either replaces them: keep them, save them to a project first, or open the
+entry without saving. **Models** opens the first model of the catalogue when none
+was chosen.
+
+The editor accepts one derivative per line, plus threshold and reset directives,
+for example:
 
 ```text
 dv/dt = -v / tau + I

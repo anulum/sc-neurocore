@@ -13,6 +13,7 @@ import { hasCosimParity } from "./cosimVerdict";
 import ListLoadNotices from "./components/ListLoadNotices";
 import { firingPatternText } from "./firingPatternText";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
+import ExampleDialog from "./components/ExampleDialog";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { compileEvidenceRequest } from "./compileEvidenceRequest";
@@ -612,6 +613,7 @@ export default function App() {
       })}
 
       <RefusedProjectEdit />
+      <ExampleDialog />
 
       {s.isSimulating && s.progressMsg && (
         <div style={{

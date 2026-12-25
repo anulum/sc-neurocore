@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { parseStudioJson } from "../src/studioJson";
+import { scanAccessibility } from "./accessibilityScan";
 
 /** The run settings of an example, as the service states them. */
 interface Example {
@@ -142,4 +143,152 @@ test("the values of a project that the usual bounds do not hold stand on their s
   await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("0.5");
   await page.getByTestId("slider-T (ms)").press("ArrowRight");
   await expect(page.getByTestId("slider-T (ms)")).toHaveValue("5");
+});
+
+/** Equations of a reader's own under a sine current, which differ from a fresh page in every setting they have. */
+const OWN_WORK = {
+  sourceMode: "ode", equations: ["dv/dt = -v / k + I"], threshold: "v > 3", reset: "v = 1", odeParams: { k: 7 }, odeInit: { v: 0.5 },
+  dt: 0.02, duration: 20, current: 1, protocol: "sine", frequencyHz: 37, seed: null, trial: "replay",
+};
+
+/**
+ * Store a project without the page, and let the page list it.
+ *
+ * @param page - The page.
+ * @param name - The project's name.
+ * @param state - Its experiment.
+ */
+async function storeProject(page: Page, name: string, state: Record<string, unknown>): Promise<void> {
+  const saved = await page.request.post("/api/project/save", { headers: { "Sec-Fetch-Site": "none" }, data: { name, state } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Open project ${name} r1`, exact: true })).toBeVisible();
+}
+
+/**
+ * Do something that starts a run of the experiment, and wait until it is answered.
+ *
+ * @param page - The page.
+ * @param start - What starts it.
+ * @returns What the service was asked, and how many spikes it found.
+ */
+async function ran(page: Page, start: () => Promise<unknown>): Promise<{ asked: Record<string, unknown>; spikes: unknown }> {
+  const answered = page.waitForResponse((response) => isRun(response.request()));
+  await start();
+  const response = await answered;
+  expect(response.ok(), await response.text()).toBe(true);
+  const { spike_count: spikes } = await response.json() as { spike_count?: number };
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  return { asked: response.request().postDataJSON() as Record<string, unknown>, spikes };
+}
+
+/**
+ * Save the work on the page with the page's own control.
+ *
+ * @param page - The page.
+ * @param name - The project's name.
+ * @returns The experiment as it was sent to the service.
+ */
+async function save(page: Page, name: string): Promise<unknown> {
+  const saved = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/project/save");
+  await page.getByLabel("Save project", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save project", exact: true });
+  await dialog.getByLabel("Project name").fill(name);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const response = await saved;
+  expect(response.status()).toBe(200);
+  return (response.request().postDataJSON() as { state: unknown }).state;
+}
+
+test("an example of a model is stored as on a fresh page after any work, and passes none of that work on", async ({ page }) => {
+  const name = `example-${Date.now()}`;
+  const { title } = await example(page, "adaptation");
+  const equations = page.getByRole("button", { name: "ODE", exact: true });
+  /** The equations of a run, without the settings that the example brings. */
+  const behind = async (): Promise<unknown> => {
+    const { asked } = await ran(page, () => equations.click());
+    return [asked.equations, asked.threshold, asked.reset, asked.params, asked.init];
+  };
+  const freshEquations = await behind();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await ran(page, () => page.getByRole("button", { name: `Load experiment ${title}`, exact: true }).click());
+  const fresh = await save(page, `${name}-fresh`);
+
+  await storeProject(page, `${name}-own`, OWN_WORK);
+  await ran(page, () => page.getByRole("button", { name: `Open project ${name}-own r1`, exact: true }).click());
+  await ran(page, () => page.getByRole("button", { name: `Load experiment ${title}`, exact: true }).click());
+  expect(await save(page, `${name}-after`)).toEqual(fresh);
+
+  // Whoever opens the stored example and turns to the equations finds those of a fresh page.
+  await page.reload();
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await ran(page, () => page.getByRole("button", { name: `Open project ${name}-after r1`, exact: true }).click());
+  expect(await behind()).toEqual(freshEquations);
+});
+
+test("a template runs as it is described after any work, can be chosen again, and leaves the catalogue at its first model", async ({ page }) => {
+  const name = `template-${Date.now()}`;
+  await storeProject(page, `${name}-wave`, OWN_WORK);
+  await storeProject(page, `${name}-step`, { ...OWN_WORK, protocol: "step" });
+  await storeProject(page, `${name}-noise`, { ...OWN_WORK, equations: ["dv/dt = -v + xi"], odeParams: {}, seed: 424242, trial: "fresh" });
+  const first = await ran(page, () => page.getByRole("button", { name: "Run", exact: true }).click());
+  expect(first.asked).toHaveProperty("model_name");
+  await ran(page, () => page.getByRole("button", { name: "ODE", exact: true }).click());
+  const templates = page.getByRole("combobox", { name: "ODE templates", exact: true });
+  await expect(templates).toHaveValue("");
+  const chosen = await ran(page, () => templates.selectOption("lif"));
+  expect(chosen).toMatchObject({ asked: { protocol: "constant" }, spikes: 3 });
+  for (const other of ["wave", "step", "noise"]) {
+    await expect(templates).toHaveValue("lif");
+    await ran(page, () => page.getByRole("button", { name: `Open project ${name}-${other} r1`, exact: true }).click());
+    await expect(templates).toHaveValue("");
+    // The same template by keyboard: its description begins with this letter.
+    await templates.focus();
+    expect(await ran(page, () => page.keyboard.press("L")), other).toEqual(chosen);
+  }
+  expect((await ran(page, () => page.getByRole("button", { name: "Models", exact: true }).click())).asked)
+    .toMatchObject({ model_name: first.asked.model_name, params: first.asked.params });
+});
+
+test("equations that were typed and not saved are asked about before a template or an example replaces them", async ({ page }) => {
+  const name = `typed-${Date.now()}`;
+  const text = page.locator(".monaco-wrapper .view-lines");
+  const templates = page.getByRole("combobox", { name: "ODE templates", exact: true });
+  const question = page.getByRole("dialog", { name: "Replace your equations?", exact: true });
+  const type = async (): Promise<void> => {
+    await page.getByRole("textbox", { name: "Equations", exact: true }).press("Control+a");
+    await ran(page, () => page.keyboard.insertText("dv/dt = -v / 7 + I"));
+  };
+  await ran(page, () => page.getByRole("button", { name: "ODE", exact: true }).click());
+  await type();
+
+  await templates.selectOption("lif");
+  await expect(question).toContainText("brings its own experiment");
+  await expect(question.getByLabel("Project name")).toBeFocused();
+  expect((await scanAccessibility(page, "replace-equations")).findings).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(templates).toBeFocused();
+  await expect(templates).toHaveValue("");
+  await expect(text).toContainText("-v / 7");
+
+  await templates.selectOption("lif");
+  await ran(page, () => question.getByRole("button", { name: "Open without saving", exact: true }).click());
+  await expect(question).toHaveCount(0);
+  await expect(templates).toBeFocused();
+  await expect(templates).toHaveValue("lif");
+  await expect(text).not.toContainText("-v / 7");
+
+  await type();
+  const { title } = await example(page, "adaptation");
+  const entry = page.getByRole("button", { name: `Load experiment ${title}`, exact: true });
+  await entry.click();
+  await question.getByLabel("Project name").fill(name);
+  const { asked } = await ran(page, () => question.getByRole("button", { name: "Save and open", exact: true }).click());
+  expect(asked).toHaveProperty("model_name");
+  await expect(question).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await ran(page, () => page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click());
+  await expect(text).toContainText("-v / 7");
 });

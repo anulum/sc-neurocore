@@ -12,6 +12,7 @@ import { useStudioStore } from "./studio";
 import { studioSavedSessionRestoreState } from "../studioSavedSessions";
 import { openStudioSessions, STUDIO_SESSION_KEY_PREFIX, type StudioSavedSession } from "../studioSessionEntries";
 import { stringifyStudioJson } from "../studioJson";
+import { studioEquationsUnsaved } from "../studioEquationWork";
 
 /*
  * Node's own Web Storage, opened from the private file that the browser-storage project, and the
@@ -155,6 +156,17 @@ it("keeps the session on the page and the stored one as it was when the storage'
   expect(get().savedSessions.map(({ name, pageOnly }) => [name, pageOnly])).toEqual([["previous", true], ["previous", false]]);
   expect(texts()).toEqual(before);
   expect(get().error).toBe("An unrelated simulation failed");
+});
+
+it("counts equations as saved only once the storage has taken their session", () => {
+  useStudioStore.setState({ equations: ["dv/dt = -v / 7"], seed: null });
+  expect(studioEquationsUnsaved(get())).toBe(true);
+  fillToQuota();
+  expect(get().saveSession("mine").status).toBe("quota-exceeded");
+  expect(studioEquationsUnsaved(get())).toBe(true);
+  for (const key of filler) localStorage.removeItem(key);
+  expect(get().saveSession("mine").status).toBe("ok");
+  expect(studioEquationsUnsaved(get())).toBe(false);
 });
 
 it("deletes a stored session for good while another one finds no room", () => {

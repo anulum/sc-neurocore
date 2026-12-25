@@ -65,6 +65,8 @@ export default function MultiModelPicker() {
   }
 
   const full = selected.length >= MULTI_MODEL_LIMIT;
+  /** Neither ticked nor open, as with equations from the library. */
+  const nothing = selected.length === 0 && selectedModelName === "";
   return (
     <div className="panel-section">
       <h2 className="panel-header">Multi-model ({selected.length} of {MULTI_MODEL_LIMIT})</h2>
@@ -100,9 +102,10 @@ export default function MultiModelPicker() {
       <Btn
         label={selected.length > 0 ? `Overlay ${selected.length}` : "Overlay current"}
         onClick={run}
-        disabled={isSimulating}
+        disabled={isSimulating || nothing}
         outline
-        title="Run the chosen models on the current drive and draw them in the Multi-model view"
+        title={nothing ? "Tick at least one model first: no catalogue model is open"
+          : "Run the chosen models on the current drive and draw them in the Multi-model view"}
       />
     </div>
   );

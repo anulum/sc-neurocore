@@ -4,29 +4,34 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — The list of equation templates, which names the one on the page
 
 import { useEffect } from "react";
+import { templateOnPage } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
 
 /**
  * The editable ODE templates a session can start from.
  *
+ * The list names a template only while the page holds it unchanged. After an
+ * edit, or once other work is opened, it offers all of them again, also the
+ * one chosen last.
+ *
  * @returns The panel.
  */
 export default function TemplateLibrary() {
-  const { templates, loadTemplates, selectTemplate } = useStudioStore();
+  const { loadTemplates, selectTemplate, ...work } = useStudioStore();
 
   useEffect(() => { void loadTemplates(); }, [loadTemplates]);
 
   return (
     <select
       aria-label="ODE templates"
-      defaultValue=""
-      onChange={(e) => { if (e.target.value) selectTemplate(e.target.value); }}
+      value={templateOnPage(work.templates, work)}
+      onChange={(e) => { selectTemplate(e.target.value); }}
     >
       <option value="" disabled>ODE templates...</option>
-      {templates.map((t) => (
+      {work.templates.map((t) => (
         <option key={t.name} value={t.name}>{t.description}</option>
       ))}
     </select>

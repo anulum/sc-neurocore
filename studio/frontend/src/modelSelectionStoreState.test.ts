@@ -8,6 +8,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
+import { defaultEquationIrConfiguration } from "./equationIrConfig";
+import { freshEquationWork, settledEquationsState, type StudioEquationWork } from "./studioEquationWork";
 import {
   formerResultsClearedState,
   modelDefaultParameters,
@@ -18,9 +20,30 @@ import {
   presetLoadSteps,
   presetSelection,
   presetsLoadedState,
+  templateOnPage,
   templateSelectedState,
   templatesLoadedState,
 } from "./modelSelectionStoreState";
+
+/** What no template and no example states of its run, as a fresh page has it. */
+const UNSTATED = { frequencyHz: 10, trial: "replay" };
+
+/**
+ * What an entry of the library with equations leaves on the page beside its results and run settings.
+ *
+ * @param equations - Its equations.
+ * @returns Those equations as saved work, no model behind them, and the settings that the entry does not state.
+ */
+function withEquations(equations: Omit<StudioEquationWork, "equationIrConfig">) {
+  return {
+    ...UNSTATED, ...settledEquationsState({ ...equations, equationIrConfig: defaultEquationIrConfiguration() }),
+    modelCompilerNotice: null, modelDetail: null, modelIntegrator: "", modelParams: {}, selectedModelName: "",
+    modelQFormat: "Q8.8", seed: null, sourceMode: "ode",
+  };
+}
+
+/** What an example of a model leaves on the page beside the model and its own run settings. */
+const withModel = { ...UNSTATED, ...settledEquationsState(freshEquationWork()) };
 
 /**
  * An editable ODE template.
@@ -158,20 +181,32 @@ describe("model selection store state helpers", () => {
 
     expect(state).toEqual({
       ...formerResultsClearedState(),
+      ...withEquations({
+        equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], threshold: "v > -50", reset: "v = -65",
+        odeParams: { C: 1, E_L: -65, tau_m: 10 }, odeInit: { v: -65 },
+      }),
       current: 10,
       dt: 0.1,
       duration: 100,
-      equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
       error: null,
-      odeInit: { v: -65 },
-      odeParams: { C: 1, E_L: -65, tau_m: 10 },
-      reset: "v = -65",
-      sourceMode: "ode",
-      threshold: "v > -50",
+      protocol: "constant",
     });
     expect(state.equations).not.toBe(selected.equations);
     expect(state.odeInit).not.toBe(selected.init);
     expect(state.odeParams).not.toBe(selected.params);
+  });
+
+  it("names the template on the page, in whatever order its parameters are held, and none once a value differs", () => {
+    const templates = [template(), template({ name: "slow", params: { C: 1, E_L: -65, tau_m: 40 } })];
+    const work = templateSelectedState(template({ params: { C: 1, E_L: -65, tau_m: 40 } }));
+    expect(templateOnPage(templates, work)).toBe("slow");
+    expect(templateOnPage(templates, { ...work, odeParams: { tau_m: 40, E_L: -65, C: 1 } })).toBe("slow");
+    expect(templateOnPage(templates, { ...work, odeParams: { tau_m: 10, E_L: -65, C: 1 } })).toBe("lif");
+    expect(templateOnPage(templates, { ...work, odeParams: { ...work.odeParams, tau_m: NaN } })).toBe("");
+    expect(templateOnPage(templates, { ...work, sourceMode: "model" })).toBe("");
+    // A seed beyond the safe integers is held as a bigint, which plain JSON refuses.
+    expect(templateOnPage(templates, { ...work, seed: 2n ** 62n })).toBe("");
+    expect(templateOnPage([], work)).toBe("");
   });
 
   it("builds model selection and default parameter patches", () => {
@@ -228,7 +263,7 @@ describe("model selection store state helpers", () => {
     })).toEqual({
       action: { activeTab: "phase", kind: "simulate" },
       modelName: "adex",
-      modelRuntimeState: { current: 7, duration: 250, protocol: "step" },
+      modelRuntimeState: { ...withModel, current: 7, duration: 250, protocol: "step" },
       modelParams: { b: 0.18 },
       odeState: null,
     });
@@ -250,22 +285,17 @@ describe("model selection store state helpers", () => {
     })).toEqual({
       action: { kind: "fi-curve" },
       modelName: null,
-      modelRuntimeState: { current: 0, duration: 200, protocol: "constant" },
+      modelRuntimeState: { ...withModel, current: 0, duration: 200, protocol: "constant" },
       modelParams: {},
       odeState: {
         ...formerResultsClearedState(),
+        ...withEquations({
+          equations: ["dv/dt = -v / tau"], threshold: "v > -50", reset: "v = -65", odeParams: { tau: 10 }, odeInit: { v: -65 },
+        }),
         current: 0,
         dt: 0.2,
         duration: 200,
-        equations: ["dv/dt = -v / tau"],
-        modelQFormat: "Q8.8",
-        odeInit: { v: -65 },
-        odeParams: { tau: 10 },
         protocol: "constant",
-        reset: "v = -65",
-        seed: null,
-        sourceMode: "ode",
-        threshold: "v > -50",
       },
     });
   });
@@ -285,7 +315,7 @@ describe("the steps that load a preset", () => {
     expect(presetLoadSteps(presetSelection({
       mode: "model", model_name: "HodgkinHuxleyNeuron", current: 42, duration: 350, protocol: "ramp", suggested_view: "fi-curve",
     }))).toEqual([
-      { kind: "open-model", modelName: "HodgkinHuxleyNeuron", runtime: { current: 42, duration: 350, protocol: "ramp" }, params: {} },
+      { kind: "open-model", modelName: "HodgkinHuxleyNeuron", runtime: { ...withModel, current: 42, duration: 350, protocol: "ramp" }, params: {} },
       { kind: "simulate" },
       { kind: "run-fi-curve" },
     ]);
@@ -305,7 +335,8 @@ describe("the steps that load a preset", () => {
     const steps = presetLoadSteps(presetSelection({ equations: ["dv/dt = -v + I"], params: { tau: 12 }, suggested_view: "precision" }));
     expect(steps.map((step) => step.kind)).toEqual(["set-equations", "simulate", "run-precision"]);
     expect(steps[0]).toMatchObject({ state: {
-      ...formerResultsClearedState(), sourceMode: "ode", equations: ["dv/dt = -v + I"], odeParams: { tau: 12 }, seed: null, modelQFormat: "Q8.8",
+      ...formerResultsClearedState(),
+      ...withEquations({ equations: ["dv/dt = -v + I"], threshold: "", reset: "", odeParams: { tau: 12 }, odeInit: {} }),
     } });
   });
 
