@@ -189,7 +189,7 @@ async function ran(page: Page, start: () => Promise<unknown>): Promise<{ asked: 
  * @param name - The project's name.
  * @returns The experiment as it was sent to the service.
  */
-async function save(page: Page, name: string): Promise<unknown> {
+async function save(page: Page, name: string): Promise<Record<string, unknown>> {
   const saved = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/project/save");
   await page.getByLabel("Save project", { exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save project", exact: true });
@@ -197,7 +197,7 @@ async function save(page: Page, name: string): Promise<unknown> {
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   const response = await saved;
   expect(response.status()).toBe(200);
-  return (response.request().postDataJSON() as { state: unknown }).state;
+  return (response.request().postDataJSON() as { state: Record<string, unknown> }).state;
 }
 
 test("an example of a model is stored as on a fresh page after any work, and passes none of that work on", async ({ page }) => {
@@ -218,7 +218,8 @@ test("an example of a model is stored as on a fresh page after any work, and pas
   await storeProject(page, `${name}-own`, OWN_WORK);
   await ran(page, () => page.getByRole("button", { name: `Open project ${name}-own r1`, exact: true }).click());
   await ran(page, () => page.getByRole("button", { name: `Load experiment ${title}`, exact: true }).click());
-  expect(await save(page, `${name}-after`)).toEqual(fresh);
+  // An example leaves the network on the canvas alone, and with it the identifier that every network has of its own.
+  expect(await save(page, `${name}-after`)).toEqual({ ...fresh, graphWorkspaceId: expect.any(String) });
 
   // Whoever opens the stored example and turns to the equations finds those of a fresh page.
   await page.reload();
@@ -260,10 +261,15 @@ test("equations that were typed and not saved are asked about before a template 
     await page.getByRole("textbox", { name: "Equations", exact: true }).press("Control+a");
     await ran(page, () => page.keyboard.insertText("dv/dt = -v / 7 + I"));
   };
+  /** Choose the template as a reader does, with the focus on the list. */
+  const choose = async (): Promise<void> => {
+    await templates.focus();
+    await templates.selectOption("lif");
+  };
   await ran(page, () => page.getByRole("button", { name: "ODE", exact: true }).click());
   await type();
 
-  await templates.selectOption("lif");
+  await choose();
   await expect(question).toContainText("brings its own experiment");
   await expect(question.getByLabel("Project name")).toBeFocused();
   expect((await scanAccessibility(page, "replace-equations")).findings).toEqual([]);
@@ -273,7 +279,7 @@ test("equations that were typed and not saved are asked about before a template 
   await expect(templates).toHaveValue("");
   await expect(text).toContainText("-v / 7");
 
-  await templates.selectOption("lif");
+  await choose();
   await ran(page, () => question.getByRole("button", { name: "Open without saving", exact: true }).click());
   await expect(question).toHaveCount(0);
   await expect(templates).toBeFocused();

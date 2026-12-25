@@ -898,11 +898,12 @@ test("a projection chosen on the canvas is marked, edited and deleted alone", as
   await expect(edges).toHaveCount(2);
 
   // A click on its label chooses it as well; typing in its editor deletes figures, not the projection.
-  await edges.first().locator(".react-flow__edge-text").click();
+  // The labels of both directions lie halfway between the populations, the one drawn last on top.
+  await edges.last().locator(".react-flow__edge-textwrapper").click();
   await expect(chosen).toHaveCount(1);
   await page.locator("#projection-weight").press("Backspace");
   await expect(edges).toHaveCount(2);
-  await edges.first().focus();
+  await edges.last().focus();
   await page.keyboard.press("Delete");
   await expect(edges).toHaveCount(1);
 });

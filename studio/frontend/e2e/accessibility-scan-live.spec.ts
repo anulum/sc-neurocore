@@ -328,16 +328,19 @@ test("workbench preset, model and delay controls respond through their pointer t
   await page.goto("./");
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
 
-  for (const name of ["Models to overlay", "Models to compare side by side"]) {
+  // The first model of both lists is the open one: the comparison begins with it, the overlay with none.
+  for (const { name, checked } of [
+    { name: "Models to overlay", checked: false }, { name: "Models to compare side by side", checked: true },
+  ]) {
     const group = page.getByRole("group", { name, exact: true });
     const checkbox = group.getByRole("checkbox").first();
     const row = group.locator("label").first();
-    await expect(checkbox).not.toBeChecked();
+    await expect(checkbox).toBeChecked({ checked });
     await minimumPointerBox(row);
     await row.click({ position: { x: 6, y: 21 } });
-    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeChecked({ checked: !checked });
     await row.click({ position: { x: 6, y: 21 } });
-    await expect(checkbox).not.toBeChecked();
+    await expect(checkbox).toBeChecked({ checked });
   }
 
   await page.getByRole("tab", { name: /delays/i }).click();

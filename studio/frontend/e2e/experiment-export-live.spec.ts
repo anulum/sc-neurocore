@@ -206,7 +206,7 @@ test("the trial on view is kept with its seed, and the downloaded pack is of tha
   await page.goto("./");
   await page.getByPlaceholder("Search models...").fill("PoissonNeuron");
   await page.getByTestId("model-contract-PoissonNeuron").locator("..").click();
-  await expect(page.getByTestId("slider-rate_hz (Hz)")).toBeVisible();
+  await expect(page.getByTestId("slider-rate_hz")).toBeVisible();
   const trial = page.getByRole("combobox", { name: "trial mode", exact: true });
   const seedField = page.getByRole("textbox", { name: "seed", exact: true });
   const fresh = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/simulate" && response.ok()

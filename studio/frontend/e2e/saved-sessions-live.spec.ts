@@ -45,11 +45,12 @@ const confirm = (page: Page) => page.getByRole("dialog", { name: "Save session" 
 /** The controls that open a session, in the order of the list. */
 const sessions = (page: Page) => page.getByRole("button", { name: /^Open session / });
 
-test("two tabs keep each other's sessions, also when both save one name at the same moment", async ({ page, context }) => {
+test("two tabs keep each other's sessions, also when both save one name at the same moment", async ({ page }) => {
   await openWorkbench(page);
-  const other = await context.newPage();
   // The tour has been closed for this browser, so the second tab starts without it.
-  await other.goto(`./#model=${MODEL}`);
+  const opened = page.waitForEvent("popup");
+  await page.evaluate((address) => { window.open(address); }, `./#model=${MODEL}`);
+  const other = await opened;
   await expect(other.getByTestId("slider-I")).toBeVisible();
 
   await prepare(page, "start", "11");
@@ -57,8 +58,17 @@ test("two tabs keep each other's sessions, also when both save one name at the s
   await expect(sessions(page)).toHaveText(["start"]);
   await expect(sessions(other)).toHaveText(["start"]);
 
-  await Promise.all([prepare(page, "trial", "12"), prepare(other, "trial", "13")]);
-  await Promise.all([confirm(page), confirm(other)]);
+  await prepare(page, "trial", "12");
+  await prepare(other, "trial", "13");
+  // Both in one step of the browser, which tells a tab of the other's save only in a later one. A tab that has
+  // been told replaces the session it shows under that name.
+  await other.evaluate(() => {
+    for (const tab of [window.opener as Window, window]) {
+      const save = tab.document.querySelector<HTMLButtonElement>("dialog[open] button[type=submit]");
+      if (save === null) throw new Error("A tab does not ask for the name of a session.");
+      save.click();
+    }
+  });
   for (const tab of [page, other]) {
     await expect(sessions(tab)).toHaveText([/^trial, .+/, /^trial, .+/, "start"]);
     await expect(tab.getByTestId("session-storage-status")).toHaveText("Session changes saved in this browser.");

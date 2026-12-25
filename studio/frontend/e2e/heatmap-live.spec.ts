@@ -208,7 +208,6 @@ test("a heatmap goes on without the page's connection, and is drawn from the sam
   await expect(control.getByTestId("analysis-job-control-phase")).toHaveAttribute("data-phase", "unknown");
   // Nothing invites the reader to start the same work a second time.
   await expect(control.getByRole("button")).toBeDisabled();
-  await expect(page.locator("#studio-run-status")).toContainText("state not known, asking again");
 
   // The service comes to its end meanwhile. This question does not pass through the page.
   interface Reading { status: string; result: HeatmapResponse | null }

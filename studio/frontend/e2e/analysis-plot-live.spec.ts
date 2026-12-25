@@ -97,31 +97,40 @@ test("inspecting a completed simulation returns to Trace without starting a seco
 });
 
 test("the overlay says that the page's model runs there with its own defaults, and so it does", async ({ page }) => {
+  interface Run { spike_count: number; states: Record<string, number[]> }
+  /** The next answered run of the page's model whose parameters are as asked for. */
+  const run = async (asked: (params: Record<string, number>) => boolean): Promise<Run> => {
+    const answered = await page.waitForResponse((reply) => {
+      if (new URL(reply.url()).pathname !== "/api/models/simulate" || !reply.ok()) return false;
+      const { model_name: name, params } = reply.request().postDataJSON() as { model_name: string; params: Record<string, number> };
+      return name === "AdExNeuron" && asked(params);
+    });
+    return await answered.json() as Run;
+  };
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");
   await page.getByPlaceholder("Search models...").fill("AdExNeuron");
+  const usual = run(() => true);
   await page.getByTestId("model-contract-AdExNeuron").locator("..").click();
+  const own = await usual;
   const adaptation = page.getByTestId("slider-tau_w");
   await expect(adaptation).toBeVisible();
   const most = Number(await adaptation.getAttribute("max"));
-  const edited = page.waitForResponse((reply) => {
-    if (new URL(reply.url()).pathname !== "/api/models/simulate" || !reply.ok()) return false;
-    const { params } = reply.request().postDataJSON() as { params: Record<string, number> };
-    return params.tau_w === most;
-  });
+  const edited = run(({ tau_w: constant }) => constant === most);
   await adaptation.fill(String(most));
-  const shown = await (await edited).json() as { spike_count: number };
+  const shown = await edited;
   const [answer] = await Promise.all([
     page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/multi-simulate" && reply.ok()),
     page.getByRole("button", { name: "Overlay current", exact: true }).click(),
   ]);
-  const [run] = await answer.json() as { spike_count: number }[];
+  const [overlaid] = await answer.json() as Run[];
   const overlay = page.getByRole("img", { name: /^Multi-model overlay of 1 run, / });
-  await expect(overlay).toHaveAccessibleName(new RegExp(`AdExNeuron: .* ${String(run?.spike_count)} spikes? `));
+  await expect(overlay).toHaveAccessibleName(new RegExp(`AdExNeuron: .* ${String(overlaid?.spike_count)} spikes? `));
   await expect(overlay).toHaveAccessibleName(
     /Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from the trace\./,
   );
-  expect(run?.spike_count).not.toBe(shown.spike_count);
+  expect(overlaid?.states).toEqual(own.states);
+  expect(overlaid?.states).not.toEqual(shown.states);
 });
 
 test("keeps state error separate from spike timing in a compiled precision comparison", async ({ page }) => {
