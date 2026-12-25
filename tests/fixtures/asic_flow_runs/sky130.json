@@ -1,0 +1,89 @@
+{
+  "schema": "sc-neurocore.asic-flow-run.v1",
+  "recorded_at_utc": "2026-12-25T06:23:35Z",
+  "host": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "tools": {
+    "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+    "openroad": "26Q3-528-g20d2d5c16e",
+    "sta": "3.1.0",
+    "klayout": "KLayout 0.30.14"
+  },
+  "process": "sky130",
+  "process_files": {
+    "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds": "4ddca9b591ec34c660a4eae11c0740918e27c43891dd2e97de52a281dc229a73",
+    "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef": "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa",
+    "sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice": "304da9725492089107bb20840a4020558b028487d300f8df79bbbad5332aaa99",
+    "sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+    "sky130A/libs.tech/klayout/drc/sky130A_mr.drc": "6cbb73fc445eae75e7827a7eaa94d79dd107205dbef28b01c9a15685746919e2",
+    "sky130A/libs.tech/klayout/lvs/sky130.lvs": "447865a68283a0b21ed3ed48162a273f60703bb11851cc9f59e393bf0120bfa2",
+    "sky130A/libs.tech/klayout/tech/sky130A.map": "80a0e06eb733f1ebd3b37f971162112dee2ec0834751ac54ae71a3eead6fbf14",
+    "sky130A/libs.tech/openlane/rules.openrcx.sky130A.nom.calibre": "0b0678968a3d8665ee1ac882df2b0eb31e3896ac05130b9de6bd67ef2027c757"
+  },
+  "source": {
+    "path": "hdl/sc_lif_neuron.v",
+    "sha256": "ecdc2a2aef608999904d8139e7e8dc09b92165ca2be66a4188f0a2d48bffdd31"
+  },
+  "scripts": {
+    "Makefile": "f78a91a2475d61d2e9fe517521ebea8152845eefc642273a78b35139d22c2f8e",
+    "constraints.sdc": "b976329ef598820d48a3263c64aca114b6a2f79ba8062e0b3a23d693705283c1",
+    "synth.tcl": "281ebe05972a58614e5ff16fb62c16ea1a05e52d1119e5287fcd6385f97e0678",
+    "floorplan.tcl": "0606472c062bec01bb273a1b3811259b9b770e4bca679722cd8c9b31fac27c5c",
+    "pnr.tcl": "0af179d86ddf19d7fd2af2b31295717f88afe3c850b18d010dc5c5e732ff3758",
+    "sta.tcl": "3cfd09318f200055a1b0a2dc8a180ac926620d2f924bbef88ec0745737b1ad53",
+    "gdsii_export.sh": "c9623dc44099ee7112c7e132dc5ed38fbf4048938393bfa495fb747643dd11ac",
+    "drc_check.py": "0880299ae17dc7917f51e725c5f910ede1541fae4fdfc2fb7c8bbb7b3e930b99",
+    "lvs_check.sh": "300713708dc88f5badb99e0ff41710dbb5d1bd571f4850a132812a3e8738a71e",
+    "lec.ys": "14d5e96bb3a7f4fb41a417e9098580f85fb2e36ab5c94a2aeb6302c5b6394eb2",
+    "ir_drop.tcl": "5f8fe8c90d2702740f746f88285b01795547f0c59206821ee64637d9b1e51857"
+  },
+  "steps": [
+    "make sta drc lvs THREADS=4",
+    "yosys -s lec.ys",
+    "openroad -exit ir_drop.tcl"
+  ],
+  "broken_routing_rules": 0,
+  "timing_report": [
+    "setup_worst_slack_ns 3.2150070182750485",
+    "setup_total_negative_slack_ns 0.0",
+    "hold_worst_slack_ns 0.24784663911611146",
+    "hold_total_negative_slack_ns 0.0",
+    "drivers_without_wires 0",
+    "constraints_complete 1",
+    "checked_endpoints 115",
+    "unchecked_endpoints 0",
+    "limit_violations 0"
+  ],
+  "supply_report": [
+    "cells 6957",
+    "cells_without_voltage 0",
+    "cells_below_limit 0",
+    "lowest_cell_voltage_v 1.793138",
+    "required_cell_voltage_v 1.6"
+  ],
+  "rules_report": [
+    "rules_checked 236",
+    "rules_broken 0",
+    "violations 0",
+    "masks_sha256 5ba02481ccc25877cf8feae0c760de5699f10e7c30713f9f198625a4857b01bc",
+    "deck_sha256 6cbb73fc445eae75e7827a7eaa94d79dd107205dbef28b01c9a15685746919e2",
+    "left_out how much of the chip each metal covers, the seal ring, and antennas"
+  ],
+  "circuits_report": [
+    "differences 0",
+    "circuits_compared 65",
+    "cells_compared 4989",
+    "nets_compared 2730",
+    "ports_compared 85",
+    "not_compared sky130_fd_sc_hd__diode_2 5",
+    "not_compared sky130_fd_sc_hd__fill_1 899",
+    "not_compared sky130_fd_sc_hd__fill_2 440",
+    "not_compared sky130_fd_sc_hd__tapvpwrvgnd_1 624",
+    "masks_sha256 5ba02481ccc25877cf8feae0c760de5699f10e7c30713f9f198625a4857b01bc",
+    "netlist_sha256 f8762f23a3ad337c03d59720c01bd2717490df0958d7e5f9d1bacdd37c6aa4fb",
+    "cells_sha256 304da9725492089107bb20840a4020558b028487d300f8df79bbbad5332aaa99",
+    "deck_sha256 447865a68283a0b21ed3ed48162a273f60703bb11851cc9f59e393bf0120bfa2",
+    "tool KLayout 0.30.14",
+    "left_out antenna diodes, and whether a narrow transistor is the one that the library calls special"
+  ]
+}

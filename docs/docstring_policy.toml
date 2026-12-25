@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6116
+expected_file_count = 6117
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24343,6 +24343,10 @@ rationale = "Typed names against the names of Python's own tree, equal runs unde
 [[file]]
 path = "tests/test_hdl_gen/test_hardware_name_refusal.py"
 rationale = "Reasons of refused hardware names, the bound of the quoted text, and the Studio's answer for a state without a circuit."
+
+[[file]]
+path = "tests/test_tools/test_asic_flow_record.py"
+rationale = "Tests of the recorded runs of the ASIC flow, which need none of its tools."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

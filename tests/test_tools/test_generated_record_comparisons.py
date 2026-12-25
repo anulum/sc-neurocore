@@ -36,6 +36,10 @@ COMPARED_BY_TESTS = {
         "tests/test_accel_stub_triage.py",
         "test_the_committed_triage_is_current",
     ),
+    "tools/asic_flow_record.py": (
+        "tests/test_tools/test_asic_flow_record.py",
+        "test_the_check_reads_every_record",
+    ),
     "tools/emit_studio_manifest.py": (
         "tests/test_federation/test_studio_manifest_artifact.py",
         "test_committed_artifact_matches_the_producer",

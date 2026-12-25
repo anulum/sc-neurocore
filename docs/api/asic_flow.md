@@ -625,6 +625,39 @@ The committed capture used CPU affinity without exclusive isolation while the
 workstation was under load, so its timing medians are local regression context,
 not publishable throughput evidence.
 
+### Recorded runs with the real tools
+
+The hosted checks have no OpenROAD, OpenSTA or KLayout. For that reason,
+`tests/fixtures/asic_flow_runs` holds one complete run for each open process. The design is
+the neuron `hdl/sc_lif_neuron.v`, from its source to the checked masks:
+
+| Result | SKY130 | GF180MCU |
+| --- | --- | --- |
+| Clock | 40 MHz | 16 MHz |
+| Cells in the layout, fill cells included | 6,957 | 12,337 |
+| Worst setup slack | 3.215 ns | 5.165 ns |
+| Worst hold slack | 0.248 ns | 1.056 ns |
+| Slew, load and fanout above a limit | 0 | 0 |
+| Lowest supply voltage of a cell, and its limit | 1.793 V, 1.6 V | 3.292 V, 3.0 V |
+| Design rules checked and broken | 236, 0 | 763, 0 |
+| Cells compared with the netlist, and differences | 4,989, 0 | 7,345, 0 |
+
+The timing holds for the typical library and the nominal wires of each process. A chip needs
+the other corners as well. The runs prove the flow, not a chip that was manufactured.
+
+Each record names the source, the scripts, the tools and the process files with their
+digests. The rules of GF180MCU consist of several files, and the record has the digest of
+the one that KLayout starts. Changed scripts or a changed source make a record invalid:
+
+```bash
+python -m tools.asic_flow_record --check
+mkdir recorded
+PDK_ROOT=/path/to/pdk python -m tools.asic_flow_record --run sky130 --folder recorded --threads 8
+```
+
+The first command needs no tool, and the tests of the repository run it too. The last one
+fills the empty folder, makes a new record and prints it.
+
 ## API reference
 
 ::: sc_neurocore.asic_flow.asic_flow

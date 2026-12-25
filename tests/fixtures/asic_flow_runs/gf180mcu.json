@@ -1,0 +1,89 @@
+{
+  "schema": "sc-neurocore.asic-flow-run.v1",
+  "recorded_at_utc": "2026-12-25T06:26:43Z",
+  "host": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "tools": {
+    "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+    "openroad": "26Q3-528-g20d2d5c16e",
+    "sta": "3.1.0",
+    "klayout": "KLayout 0.30.14"
+  },
+  "process": "gf180mcu",
+  "process_files": {
+    "gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds": "a17f5f4b00e5a14a0e1f826c064b6ce264cb4328bd033c70d3ccdf56eb29e0ca",
+    "gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef": "47dadf84c21b20f558d043c36271632f07b1c2c2a595b118e2e1050ebb74349b",
+    "gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib": "af14535f9488a41f56a7df8696eb8539829cb9d917044edaa38b0733bcd6fc54",
+    "gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+    "gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef": "842b186318d53844561af4ec530b4e30d8ba519bcc58d512a363ef255acc7abd",
+    "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc": "a2c8ad1def424dce84acdba01774da047d4faff413260fe0f466836da1caf7c1",
+    "gf180mcuD/libs.tech/klayout/tech/gf180mcu.map": "ac49b08c732c00945c054bce61a4d7f413f84887e0e4e1a66fd20018db2f5d28",
+    "gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs": "fa42edb9537471aade6ad03d0c034b4ae35ce3b8f0fe8471aaae4aac0375764f",
+    "gf180mcuD/libs.tech/librelane/rules.openrcx.gf180mcuD.nom": "d83a04ea28af9b74a097fb479bbab9ed52859a1e3428b33d3151cb5afae62ddf"
+  },
+  "source": {
+    "path": "hdl/sc_lif_neuron.v",
+    "sha256": "ecdc2a2aef608999904d8139e7e8dc09b92165ca2be66a4188f0a2d48bffdd31"
+  },
+  "scripts": {
+    "Makefile": "f78a91a2475d61d2e9fe517521ebea8152845eefc642273a78b35139d22c2f8e",
+    "constraints.sdc": "0d9a3131d5fa98d9779fc06ae068b6b1498b7d23bf73a1792d6554ecec166671",
+    "synth.tcl": "772dfad9248a7e0daf578213ce8f4c928190743d4ba3f295e141d8ad9859ba1e",
+    "floorplan.tcl": "b7831e0b178f804fc898397d01480469cf303fdba6da00216f24a2aeb4dba313",
+    "pnr.tcl": "47dae5476a92faa6e2518d7e4e04d05dff424ecc8637b11bb761a1d1dd80d634",
+    "sta.tcl": "927fd95a675926008a43dbb55db661a22285ef54c39c17a8947a469623e2bd17",
+    "gdsii_export.sh": "0522d59f8247720758a68a8b614b67fc029dc2d6f66b9da7a1ebabb068b0382e",
+    "drc_check.py": "6a863b5b3cfa927c93473c988b6318beaf5c39a9312f798a8c7cefc82cc25c69",
+    "lvs_check.sh": "09bf23ae4c523e51c0d0612fa71a88dce14e624142e86e70ff1e66c65fd3de1b",
+    "lec.ys": "0e72e7c99925507c083f2273123c3a8b50ba8a784ac1d494ba1e07563f88344c",
+    "ir_drop.tcl": "fbf770dca11f252565921852bbdf6a5c9103f2ffd8aef41410d772c401578fa4"
+  },
+  "steps": [
+    "make sta drc lvs THREADS=4",
+    "yosys -s lec.ys",
+    "openroad -exit ir_drop.tcl"
+  ],
+  "broken_routing_rules": 0,
+  "timing_report": [
+    "setup_worst_slack_ns 5.165148455141271",
+    "setup_total_negative_slack_ns 0.0",
+    "hold_worst_slack_ns 1.0558150208516544",
+    "hold_total_negative_slack_ns 0.0",
+    "drivers_without_wires 0",
+    "constraints_complete 1",
+    "checked_endpoints 115",
+    "unchecked_endpoints 0",
+    "limit_violations 0"
+  ],
+  "supply_report": [
+    "cells 12337",
+    "cells_without_voltage 0",
+    "cells_below_limit 0",
+    "lowest_cell_voltage_v 3.292072",
+    "required_cell_voltage_v 3"
+  ],
+  "rules_report": [
+    "rules_checked 763",
+    "rules_broken 0",
+    "violations 0",
+    "masks_sha256 5b18e22b5a8e1fe9bd821e229ac071652a74e362ae6a44a81ffdb712a1256dda",
+    "deck_sha256 a2c8ad1def424dce84acdba01774da047d4faff413260fe0f466836da1caf7c1",
+    "left_out how much of the chip poly, active area and each metal cover"
+  ],
+  "circuits_report": [
+    "differences 0",
+    "circuits_compared 38",
+    "cells_compared 7345",
+    "nets_compared 3087",
+    "ports_compared 85",
+    "not_compared gf180mcu_fd_sc_mcu7t5v0__endcap 244",
+    "not_compared gf180mcu_fd_sc_mcu7t5v0__fill_1 1738",
+    "not_compared gf180mcu_fd_sc_mcu7t5v0__fill_2 1520",
+    "not_compared gf180mcu_fd_sc_mcu7t5v0__filltie 1490",
+    "masks_sha256 5b18e22b5a8e1fe9bd821e229ac071652a74e362ae6a44a81ffdb712a1256dda",
+    "netlist_sha256 ef2c033b8ac517e132cd760c28aea3ecab91418a38b4c6849032bb82974416cf",
+    "cells_sha256 0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+    "deck_sha256 fa42edb9537471aade6ad03d0c034b4ae35ce3b8f0fe8471aaae4aac0375764f",
+    "tool KLayout 0.30.14",
+    "left_out nothing that the netlist states"
+  ]
+}
