@@ -149,13 +149,16 @@ class TestTimingReport:
         assert f"{name}={value:g}" in judged.details
 
     @pytest.mark.parametrize("name", list(MET))
-    @pytest.mark.parametrize("fault", ["missing", "not a number", "no number", "stated twice"])
+    @pytest.mark.parametrize(
+        "fault", ["missing", "not a number", "not finite", "no number", "stated twice"]
+    )
     def test_a_value_that_cannot_be_read_is_not_met(self, name: str, fault: str) -> None:
         """A report that does not state a value names it and never passes."""
         lines = {key: f"{key} {value}\n" for key, value in MET.items()}
         lines[name] = {
             "missing": "",
             "not a number": f"{name} nan\n",
+            "not finite": f"{name} inf\n",
             "no number": f"{name}\n",
             "stated twice": lines[name] * 2,
         }[fault]

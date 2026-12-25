@@ -36,6 +36,7 @@ from typing import Any
 from sc_neurocore.asic_flow.asic_flow import (
     ASICFlowGenerator,
     DesignParams,
+    IRDropGenerator,
     LECGenerator,
     PDKConfig,
     PDKType,
@@ -54,6 +55,7 @@ SCRIPTS = (
     "pnr.tcl",
     "sta.tcl",
     "lec.ys",
+    "ir_drop.tcl",
 )
 _VERSIONS = {
     "yosys": ("yosys", "-V"),
@@ -117,6 +119,7 @@ def scripts(case: Case) -> dict[str, str]:
     pdk = PDKConfig.from_pdk_type(case.process)
     texts = ASICFlowGenerator().generate(pdk, case.design).to_dict()
     texts["lec.ys"] = LECGenerator.generate(case.design, pdk)
+    texts["ir_drop.tcl"] = IRDropGenerator.generate(pdk, case.design)
     return {name: texts[name] for name in SCRIPTS}
 
 
@@ -173,7 +176,11 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         # Yosys does not read the environment, OpenROAD and OpenSTA do
         ready = text.replace("$PDK_ROOT", str(pdk_root)) if name == "lec.ys" else text
         (folder / name).write_text(ready, encoding="utf-8")
-    steps = [["make", "sta", f"THREADS={threads}"], ["yosys", "-s", "lec.ys"]]
+    steps = [
+        ["make", "sta", f"THREADS={threads}"],
+        ["yosys", "-s", "lec.ys"],
+        ["openroad", "-exit", "ir_drop.tcl"],
+    ]
     environment = {**os.environ, "PDK_ROOT": str(pdk_root)}
     for number, command in enumerate(steps):
         with open(folder / f"step{number}.log", "wb") as log:
@@ -207,6 +214,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         .read_text(encoding="utf-8")
         .count("violation type"),
         "timing_report": (folder / f"timing_{top}.txt").read_text(encoding="utf-8").splitlines(),
+        "supply_report": (folder / f"ir_drop_{top}.txt").read_text(encoding="utf-8").splitlines(),
     }
 
 
@@ -251,6 +259,9 @@ def problems(record: Mapping[str, Any], case: Case, repository: Path = REPOSITOR
     )
     if not timing.passed:
         found.append(f"the timing is not met: {timing.details}")
+    supply = IRDropGenerator.evaluate_report("\n".join(record["supply_report"]))
+    if not supply.passed:
+        found.append(f"a cell lacks its voltage: {supply.details}")
     return found
 
 

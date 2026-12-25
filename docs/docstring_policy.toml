@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6062
+expected_file_count = 6063
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24279,3 +24279,7 @@ rationale = "One routed layout for each open process, shared by all tests of the
 [[file]]
 path = "tools/asic_flow_record.py"
 rationale = "A recorded run with the real tools states what ran, on what, and with which result."
+
+[[file]]
+path = "tests/test_asic_flow/test_supply_with_openroad.py"
+rationale = "Each test says which fault of a supply grid the analysis has to find."

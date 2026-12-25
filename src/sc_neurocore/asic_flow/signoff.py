@@ -14,7 +14,7 @@ import math
 import re
 import textwrap
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.liberty_corners import (
@@ -125,6 +125,22 @@ proc judge_timing {report} {
 """
 
 _INFERRED_NOMINAL_TOKEN_RE = re.compile(r"(_(?:tt|typ)_[A-Za-z0-9_]+)(?=\.lib$)")
+
+
+def _measured_values(report: str, names: Sequence[str]) -> Tuple[Dict[str, float], List[str]]:
+    """Read a report of one name and one finite number in each line.
+
+    Return the numbers and those of ``names`` that have none, or more than one.
+    """
+    values: Dict[str, float] = {}
+    for line in report.splitlines():
+        name, _, number = line.partition(" ")
+        try:
+            measured = float(number)
+        except ValueError:
+            measured = math.nan
+        values[name] = math.nan if name in values else measured
+    return values, [name for name in names if not math.isfinite(values.get(name, math.nan))]
 
 
 def _timing_run(liberty_file: str, design: DesignParams, report: str) -> str:
@@ -267,15 +283,7 @@ netgen -batch lvs \\
             one twice, does not pass. The metric is the smaller worst slack, and not a number
             when the report cannot be read.
         """
-        values: Dict[str, float] = {}
-        for line in report.splitlines():
-            name, _, number = line.partition(" ")
-            try:
-                measured = float(number)
-            except ValueError:
-                measured = math.nan
-            values[name] = math.nan if name in values else measured
-        unread = [name for name in _TIMING_VALUES if math.isnan(values.get(name, math.nan))]
+        values, unread = _measured_values(report, _TIMING_VALUES)
         if unread:
             return SignoffCheckResult(
                 "STA", False, f"the report states no value for {', '.join(unread)}", math.nan

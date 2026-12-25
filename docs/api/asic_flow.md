@@ -234,6 +234,48 @@ read a constraints file of another name than the bundle wrote, and OpenSTA refus
 command in it. The constraints removed the reset from the analysis, the totals covered
 only late arrivals, the wires were not read, and nothing judged the result.
 
+## Check the supply of every cell
+
+The wires of the power grid have a resistance, so a cell far from the ports gets less than
+the full voltage. `IRDropGenerator` writes the script that measures how much less after
+routing:
+
+```python
+from pathlib import Path
+
+from sc_neurocore.asic_flow.asic_flow import DesignParams, IRDropGenerator, PDKConfig, PDKType
+
+pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+script = IRDropGenerator.generate(pdk, DesignParams(top_module="sc_neurocore_top"), 0.1)
+Path("ir_drop.tcl").write_text(script, encoding="utf-8")
+```
+
+Run it with `openroad -exit ir_drop.tcl` beside the results of `make pnr`. The third
+argument states how often each input changes in one clock cycle, on average. The currents
+follow from it, from the clock and from the wires. The script writes the voltage at every
+supply pin to `ir_drop_<net>_<top>.csv` and the values below to `ir_drop_<top>.txt`. It
+fails unless all of them are met:
+
+| Value | Met when |
+| --- | --- |
+| `cells` | at least 1 |
+| `cells_without_voltage` | 0: each placed cell has a measured supply and a measured ground |
+| `cells_below_limit` | 0: no cell gets less than the limit between its supply and its ground |
+| `lowest_cell_voltage_v` | at least `required_cell_voltage_v` |
+
+The limit is the voltage of the slowest library with verified numbers, 1.60 V for SKY130 and
+3.00 V for GF180MCU, because the timing is checked at that voltage. State another one with
+`minimum_supply_v`. A process without such libraries needs one from you.
+`IRDropGenerator.evaluate_report` reads the values into a `SignoffCheckResult`.
+
+The analysis takes the average current of each cell. The peak at a clock edge can be far
+higher, and the resistance of the package is not included. A design with more than one
+supply and one ground net is refused.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 did not run. It ended with a
+command that OpenROAD does not have, and it read a constraints file of another name than
+the bundle wrote.
+
 ## Prove that routing kept the function
 
 `LECGenerator` writes a Yosys script that compares the synthesised netlist

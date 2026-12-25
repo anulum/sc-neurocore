@@ -79,7 +79,7 @@ SYMBOL_OWNERS = {
 # Module-private helpers each responsibility module defines beside its owned symbols.
 PRIVATE_DEFINITIONS = {
     "decks": {"_layout_refusal", "_refusal"},
-    "signoff": {"_timing_run"},
+    "signoff": {"_measured_values", "_timing_run"},
     "flow": {
         "_build_asic_flow_manifest",
         "_design_to_manifest",

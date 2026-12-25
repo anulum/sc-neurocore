@@ -10,12 +10,25 @@
 
 from __future__ import annotations
 
+import math
 import textwrap
 from dataclasses import dataclass
 from typing import List, Optional
 
+from sc_neurocore.asic_flow.decks import _refusal
 from sc_neurocore.asic_flow.design import DesignParams
+from sc_neurocore.asic_flow.liberty_corners import _PDK_DEFAULT_CORNERS
 from sc_neurocore.asic_flow.pdk import PDKConfig
+from sc_neurocore.asic_flow.signoff import SignoffCheckResult, _measured_values
+
+#: Values that the supply analysis measures and :meth:`IRDropGenerator.evaluate_report` needs.
+_SUPPLY_VALUES = (
+    "cells",
+    "cells_without_voltage",
+    "cells_below_limit",
+    "lowest_cell_voltage_v",
+    "required_cell_voltage_v",
+)
 
 
 class CDCCheckGenerator:
@@ -44,32 +57,179 @@ check_cdc -severity error
 
 
 class IRDropGenerator:
-    """Generates IR drop analysis scripts for OpenROAD."""
+    """Generates the static analysis of the supply grid for OpenROAD."""
 
     @staticmethod
-    def generate(pdk: PDKConfig, design: DesignParams, toggle_rate: float = 0.1) -> str:
-        """Render OpenROAD power-grid analysis at an input toggle fraction."""
-        return textwrap.dedent(f"""\
-# SC-NeuroCore IR Drop Analysis — OpenROAD
-# Toggle rate: {toggle_rate:.2f}
+    def generate(
+        pdk: PDKConfig,
+        design: DesignParams,
+        toggle_rate: float = 0.1,
+        minimum_supply_v: Optional[float] = None,
+    ) -> str:
+        """Render the script that measures the supply voltage of every cell after routing.
 
-# Read design
+        The script reads the results ``<top>_final.def`` and ``<top>_final.spef`` of the
+        layout step. It writes the voltage at every supply pin to
+        ``ir_drop_<net>_<top>.csv`` and the summary to ``ir_drop_<top>.txt``. It ends with
+        an error when a net has loose parts, when a cell has no measured supply or ground,
+        or when the voltage between them is below the limit at any cell.
+
+        The currents are averages over time. A peak at a clock edge can be far higher, and
+        the resistance of the package and of the wires that lead to the ports is not part
+        of the model.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with its files and its supply voltage.
+        design : DesignParams
+            Name of the design and its two power nets, the supply first. With any other
+            number of nets the script only says so and ends with an error.
+        toggle_rate : float, default=0.1
+            How often each input changes in one clock cycle, on average.
+        minimum_supply_v : Optional[float], default=None
+            Lowest voltage that a cell may get. By default it is that of the slowest
+            library with verified numbers, at which :class:`MultiCornerAnalysis` checks the
+            timing. A process without such libraries needs a value here; otherwise the
+            script only says so and ends with an error.
+
+        Returns
+        -------
+        str
+            Script for ``openroad -exit``.
+
+        Raises
+        ------
+        ValueError
+            The toggle rate is negative or not finite.
+        """
+        if not math.isfinite(toggle_rate) or toggle_rate < 0:
+            raise ValueError(f"toggle_rate must be a finite number from 0, got {toggle_rate}")
+        if len(design.power_nets) != 2:
+            return _refusal(
+                "the analysis needs one supply and one ground;"
+                f" the design names {', '.join(design.power_nets) or 'none'}"
+            )
+        if minimum_supply_v is None:
+            corners = _PDK_DEFAULT_CORNERS.get(pdk.pdk_type.value)
+            if corners is None:
+                return _refusal(
+                    f"the process {pdk.pdk_type.value} has no verified libraries;"
+                    " state minimum_supply_v"
+                )
+            minimum_supply_v = min(corner.voltage_v for corner in corners)
+        supply, ground = design.power_nets
+        top = design.top_module
+        return f"""\
+# SC-NeuroCore Static IR Drop — OpenROAD
+{pdk.tcl_prologue}
+set report ir_drop_{top}.txt
+file delete $report ir_drop_{supply}_{top}.csv ir_drop_{ground}_{top}.csv
+
+# The technology LEF states the resistance of the layers. The database of the layout step
+# holds values that were fitted for thin signal wires.
 read_lef {pdk.tech_lef}
 read_lef {pdk.lef_file}
-read_def {design.top_module}_final.def
 read_liberty {pdk.liberty_file}
-read_sdc constraints_{design.top_module}.sdc
+read_def {top}_final.def
+read_sdc constraints.sdc
+set_propagated_clock [all_clocks]
+read_spef {top}_final.spef
 
-# Set activity
-set_power_activity -input -activity {toggle_rate:.3f}
+set_power_activity -input -activity {toggle_rate:g}
+report_power -digits 6
 
-# Analyze IR drop
-analyze_power_grid -net {design.power_nets[0]}
-analyze_power_grid -net {design.power_nets[1]}
+foreach {{net voltage}} {{{supply} {pdk.voltage_v:g} {ground} 0}} {{
+    set_pdnsim_net_voltage -net $net -voltage $voltage
+    check_power_grid -net $net
+    analyze_power_grid -net $net -voltage_file ir_drop_${{net}}_{top}.csv
+}}
 
-# Report
-report_power_grid -net {design.power_nets[0]} -corner tt
-""")
+# The worst voltage at the pins of each cell on one net
+proc worst_voltages {{file better}} {{
+    set worst [dict create]
+    set table [open $file r]
+    gets $table
+    while {{[gets $table row] >= 0}} {{
+        # Cell, pin, layer, two coordinates and the voltage; a name may hold a comma
+        set fields [split $row ,]
+        set cell [join [lrange $fields 0 end-5] ,]
+        set voltage [lindex $fields end]
+        if {{![dict exists $worst $cell] || [expr "$voltage $better [dict get $worst $cell]"]}} {{
+            dict set worst $cell $voltage
+        }}
+    }}
+    close $table
+    return $worst
+}}
+set supplies [worst_voltages ir_drop_{supply}_{top}.csv <]
+set grounds [worst_voltages ir_drop_{ground}_{top}.csv >]
+
+set cells 0
+set unmeasured 0
+set too_low 0
+set lowest {pdk.voltage_v:g}
+set weakest none
+foreach cell [[ord::get_db_block] getInsts] {{
+    incr cells
+    set name [$cell getName]
+    if {{![dict exists $supplies $name] || ![dict exists $grounds $name]}} {{
+        incr unmeasured
+        continue
+    }}
+    set voltage [expr {{[dict get $supplies $name] - [dict get $grounds $name]}}]
+    if {{!($voltage >= {minimum_supply_v:g})}} {{ incr too_low }}
+    if {{$voltage < $lowest}} {{
+        set lowest $voltage
+        set weakest $name
+    }}
+}}
+
+set lowest [format %.6f $lowest]
+set summary [open $report w]
+puts $summary "cells $cells"
+puts $summary "cells_without_voltage $unmeasured"
+puts $summary "cells_below_limit $too_low"
+puts $summary "lowest_cell_voltage_v $lowest"
+puts $summary "required_cell_voltage_v {minimum_supply_v:g}"
+close $summary
+if {{$cells == 0 || $unmeasured || $too_low}} {{
+    puts stderr "error: $unmeasured of $cells cells have no voltage, $too_low have too little"
+    puts stderr "the lowest is $lowest V at $weakest"
+    exit 1
+}}
+"""
+
+    @staticmethod
+    def evaluate_report(report: str) -> SignoffCheckResult:
+        """Judge the values that the supply analysis measured.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``ir_drop_<top>.txt``: one name and one number in each line.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when every cell has a measured voltage and none is below the limit. A
+            report that lacks a value, or states one twice, does not pass. The metric is the
+            lowest voltage of a cell, and not a number when the report cannot be read.
+        """
+        values, unread = _measured_values(report, _SUPPLY_VALUES)
+        if unread:
+            return SignoffCheckResult(
+                "IR drop", False, f"the report states no value for {', '.join(unread)}", math.nan
+            )
+        lowest = values["lowest_cell_voltage_v"]
+        passed = (
+            values["cells"] > 0.0
+            and values["cells_without_voltage"] == 0.0
+            and values["cells_below_limit"] == 0.0
+            and lowest >= values["required_cell_voltage_v"] > 0.0
+        )
+        details = " ".join(f"{name}={values[name]:g}" for name in _SUPPLY_VALUES)
+        return SignoffCheckResult("IR drop", passed, details, lowest)
 
 
 @dataclass
