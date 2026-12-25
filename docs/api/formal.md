@@ -233,9 +233,9 @@ six Lean statements above. Each check latches a sticky bit of
 
 The precision check is a simplified range check (popcount ≤ N), not
 the full ``4·k·(N−k) ≤ N²`` inequality that Lean proves (see above). The monitor is written as
-synthesisable RTL and is the default target of the :doc:`hdl_gen`
-``openroad_flow/run_asic_flow.sh`` script (Yosys, then optionally
-OpenROAD, at a 100 MHz SKY130 target), so a hardware build can enforce
+synthesisable RTL and is the default design of the :doc:`hdl_gen`
+``openroad_flow/run_asic_flow.sh`` script (Yosys, and on request
+OpenROAD, for SKY130 at 100 MHz), so a hardware build can enforce
 these checks every clock cycle. No synthesis report, timing result or
 board run for the monitor is committed yet.
 

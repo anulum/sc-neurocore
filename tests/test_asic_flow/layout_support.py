@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,6 +41,14 @@ module bank (input logic clk, rst_n, load, input logic [7:0] a,
 endmodule
 """
 OPEN_PROCESSES = [PDKType.SKY130, PDKType.GF180MCU]
+
+
+def yosys_version() -> tuple[int, ...]:
+    """Return the version of the Yosys that runs these tests."""
+    printed = subprocess.run(["yosys", "-V"], capture_output=True, text=True, check=True).stdout
+    found = re.match(r"Yosys (\d+)\.(\d+)", printed)
+    assert found is not None, printed
+    return tuple(int(part) for part in found.groups())
 
 
 def rules_missing_here(process: PDKType) -> str:

@@ -381,16 +381,17 @@ The rows must match `n_neurons` and the incoming bus width, the seeds are
 ### 5.2 Synthesise with the safety monitor
 
 ```bash
-cd src/sc_neurocore/hdl_gen/openroad_flow
-./run_asic_flow.sh                           # default: safety_monitor.sv
-./run_asic_flow.sh --target my_sc_net_top.sv # point at generated RTL
-./run_asic_flow.sh --docker                  # run through the OpenROAD image
+export PDK_ROOT=/opt/pdks   # holds sky130A or gf180mcuD
+driver=src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh
+$driver                     # safety_monitor.sv to its netlist in SKY130
+$driver sta                 # the same through place and route to its timing
+$driver --target my_sc_net_top.v --target my_layers.v --top my_sc_net_top
 ```
 
-Outputs:
-
-- `build/synth/` — Yosys synthesis results (gate-level .v, stats).
-- `build/reports/` — area, timing, cell-utilisation.
+The driver writes the scripts of the [ASIC flow](asic_flow.md) into
+`build/asic/<top>` and runs the steps you name with the tools on your
+`PATH`. The results are in the same folder, the output of each tool in
+its `logs/`.
 
 Real Yosys 0.33 run on the default monitor design (`synth` command,
 generic cell library — no PDK mapping):
@@ -419,7 +420,13 @@ yosys -p "read_verilog -sv .../safety_monitor.sv;
 on 2026-04-20. Mapping to SKY130 hd (for tape-out area / timing)
 requires `dfflibmap -liberty` + `abc -liberty` with a Liberty file
 that is not bundled with Yosys Debian — install the `sky130_fd_sc_hd`
-PDK and re-run the OpenROAD flow driver to get PPA numbers.
+PDK and run the flow driver to get PPA numbers.
+
+*Added 2026-12-23:* from release 3.15.0 to 4.3.0 the driver gave no such
+numbers. It mapped the logic to five invented cells and the registers to
+none, saved that library under the file name of SKY130, and never started
+OpenROAD. It took `--target` and `--docker` for the name of a source file.
+Do not use its reports, and delete `openroad_flow/tech/` where it ran.
 
 ### 5.3 Emit a memristor-crossbar SPICE netlist
 
@@ -491,9 +498,18 @@ Rload_0 out_0 0 1k
 
 | Flag                   | Purpose                                                             |
 | ---------------------- | ------------------------------------------------------------------- |
-| `--target <file.sv>`   | Override the default `safety_monitor.sv` target.                    |
-| `--docker`             | Run the full Yosys + OpenROAD stack in the `openroad/flow` image.   |
-| (no flag)              | Run Yosys synthesis only; skip OpenROAD if the binary is missing.   |
+| `--target <file>`      | Source of the design instead of `safety_monitor.sv`; may be repeated. |
+| `--top <module>`       | Top module of these sources; `--target` needs it.                   |
+| `--process <name>`     | `sky130` (default) or `gf180mcu`.                                   |
+| `--clock-mhz <MHz>`    | Clock frequency, 100 by default.                                    |
+| `--output <folder>`    | Folder for scripts and results, `build/asic/<top>` by default.      |
+| `synth`, `floorplan`, `pnr`, `sta`, `drc`, `lvs`, `gdsii`, `all`, `clean` | Steps to run, `synth` by default. A step runs those before it. |
+
+The driver needs the package in the Python of `PYTHON` (`python3` by
+default), `make`, and the processes below `PDK_ROOT`. A tool that is
+missing or fails ends the run with an error. The design has the default
+ports and die of `DesignParams`: `clk`, `rst_n` and 500 µm × 500 µm. For
+others, write the bundle [from Python](asic_flow.md#generate-a-bundle).
 
 ---
 
@@ -606,7 +622,7 @@ with a clean clone + two commands:
 
 ```bash
 python benchmarks/bench_hdl_gen.py            # Python emission + yosys synth
-./src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh   # full flow
+./src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh   # needs PDK_ROOT
 ```
 
 The benchmark script writes `benchmarks/results/bench_hdl_gen.json`
@@ -618,11 +634,14 @@ stat output across runs. If your Yosys version differs, the cell
 breakdown will too; pin Yosys through the `nixpkgs.yosys_0_33` or
 `apt install yosys=0.33*` channel for bit-reproducible gate counts.
 
-`run_asic_flow.sh` writes its artefacts into `build/synth/` and
-`build/reports/`, both of which are gitignored; the script writes a
-`build/run_metadata.json` with host, Yosys version, commit SHA, and a
-SHA-256 digest of the input `.sv` file so post-hoc audit of any
-synthesised bitstream can verify the provenance chain.
+`run_asic_flow.sh` writes `asic_flow_manifest.json` beside its results.
+It names the design, the process and the generated scripts, but neither
+the host nor the versions of the tools. `tools/asic_flow_record.py`
+records those together with the digests of sources and scripts.
+
+*Added 2026-12-23:* up to release 4.3.0 this section promised a
+`build/run_metadata.json` with host, Yosys version, commit and digest of
+the source. The driver never wrote this file.
 
 ---
 
@@ -681,7 +700,7 @@ synthesised bitstream can verify the provenance chain.
   - `src/sc_neurocore/hdl_gen/safety/safety_monitor.sv` (118 LOC)
   - `src/sc_neurocore/hdl_gen/safety/tb_safety_monitor.sv` (202 LOC)
 - Flow driver: `src/sc_neurocore/hdl_gen/openroad_flow/run_asic_flow.sh`
-  (229 LOC).
+  (108 LOC).
 - Matching Lean proofs: [Formal Proofs](formal.md).
 
 ::: sc_neurocore.hdl_gen

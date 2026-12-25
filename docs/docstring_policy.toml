@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6072
+expected_file_count = 6073
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24319,3 +24319,7 @@ rationale = "Compare masks with their netlist in KLayout, with injected faults a
 [[file]]
 path = "tests/test_asic_flow/test_crossings_with_opensta.py"
 rationale = "Judge clock crossings of real netlists in OpenSTA, with unsafe ones as controls."
+
+[[file]]
+path = "tests/test_asic_flow/test_flow_driver.py"
+rationale = "Start the shell driver of the ASIC flow with real tools, and with commands it refuses."

@@ -32,6 +32,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     SCASICOptimisationConfig,
 )
 from tests.test_asic_flow.cell_library import LIBRARY
+from tests.test_asic_flow.layout_support import yosys_version
 
 pytestmark = pytest.mark.skipif(
     not all(shutil.which(tool) for tool in ("yosys", "make")), reason="Yosys and make are required"
@@ -173,14 +174,6 @@ def _area(printed: str) -> float:
     return float(re.findall(r"Chip area for (?:top )?module .*: +([0-9.]+)", printed)[-1])
 
 
-def _yosys_version() -> tuple[int, ...]:
-    """Return the version of the Yosys that runs these tests."""
-    printed = subprocess.run(["yosys", "-V"], capture_output=True, text=True, check=True).stdout
-    found = re.match(r"Yosys (\d+)\.(\d+)", printed)
-    assert found is not None, printed
-    return tuple(int(part) for part in found.groups())
-
-
 #: Circuits that need more cells without one of the general passes.
 PASS_CIRCUITS = {
     "peepopt": """\
@@ -219,7 +212,7 @@ endmodule
 
 
 @pytest.mark.skipif(
-    shutil.which("yosys") is not None and _yosys_version() < (0, 49),
+    shutil.which("yosys") is not None and yosys_version() < (0, 49),
     reason="the general passes of older versions do not reach these circuits",
 )
 @pytest.mark.parametrize("name", list(PASS_CIRCUITS))
@@ -270,7 +263,7 @@ def test_an_optimisation_saves_area(tmp_path: Path, setting: str) -> None:
 
 
 @pytest.mark.skipif(
-    shutil.which("yosys") is not None and _yosys_version() < (0, 39),
+    shutil.which("yosys") is not None and yosys_version() < (0, 39),
     reason="older versions cannot leave out a register of the library",
 )
 def test_the_mapping_leaves_out_excluded_cells(tmp_path: Path) -> None:
