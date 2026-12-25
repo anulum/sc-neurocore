@@ -963,7 +963,15 @@ cannot select different clocks or seeds from the same file.
 
 A late monitor requires `allow_partial=True`; its first decoded row
 then represents the descriptor's `start_step`. A complete window may
-have zero events. Under MPI, export on the aggregate rank. Pass
+have zero events. Even with partial capture enabled, a custom monitor
+must supply every event in the captured interval as paired one-dimensional
+integer arrays of step and neuron indices. A masked step or neuron
+index inside the captured interval makes the recording incomplete.
+Export rejects it before replacing an existing recording. Masks on
+events outside that interval, including events appended after the run,
+do not affect the export. Truncated arrays are rejected.
+
+Under MPI, export on the aggregate rank. Pass
 `overwrite=True` to replace a descriptor after the new codec file is
 complete. Older codec files remain available to their other descriptors.
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6105
+expected_file_count = 6106
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24451,3 +24451,7 @@ rationale = "The combined weight memory keeps the order of the connections and n
 [[file]]
 path = "tests/test_nir_bridge/test_circuit_node_names.py"
 rationale = "Every generated file keeps the names of nodes inside its comments."
+
+[[file]]
+path = "tests/test_simulation_event_masks.py"
+rationale = "Reject incomplete event intervals before building a binary raster."

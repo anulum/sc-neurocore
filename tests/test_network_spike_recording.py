@@ -337,3 +337,56 @@ def test_simulation_descriptor_rejects_repeated_fields(tmp_path: Path, extra: st
         verify_simulation_recording(descriptor)
     descriptor.write_text(original, encoding="utf-8")
     assert verify_simulation_recording(descriptor) == saved
+
+
+@pytest.mark.parametrize("view", ["empty", "short", "unpaired", "matrix", "fractional", "boolean"])
+def test_export_refuses_incomplete_monitor_view(tmp_path: Path, view: str) -> None:
+    """Do not replace a complete recording with a partial or non-indexable event view."""
+
+    class DisplayMonitor(SpikeMonitor):
+        """Present events in a reduced or rescaled form for display."""
+
+        def raster_data(self) -> tuple[NDArray[np.generic], NDArray[np.generic]]:
+            """Return the display view of the recorded simulation events."""
+            steps, channels = super().raster_data()
+            if view == "empty":
+                return steps[:0], channels[:0]
+            if view == "short":
+                return steps[:-1], channels[:-1]
+            if view == "unpaired":
+                return steps, channels[:-1]
+            if view == "matrix":
+                return steps[:, None], channels[:, None]
+            if view == "boolean":
+                return steps, channels.astype(np.bool_)
+            return steps * 0.001, channels
+
+    network, monitor = _build(0.001, [1.0] * 8)
+    display = DisplayMonitor(monitor.population)
+    network.add(display)
+    network.run(0.008, dt=0.001, backend="python")
+    assert display.count == monitor.count == 16
+    descriptor = tmp_path / "capture.json"
+    saved = export_spike_recording(network, monitor, descriptor, backend="python")
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="monitor event arrays"):
+        export_spike_recording(
+            network, display, descriptor, backend="python", overwrite=True, allow_partial=True
+        )
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+    assert verify_simulation_recording(descriptor) == saved
+
+
+def test_export_uses_only_the_completed_monitor_interval(tmp_path: Path) -> None:
+    """A later event cannot extend the completed run or turn silence into a spike."""
+    network, monitor = _build(0.001, [0.0] * 8)
+    network.run(0.008, dt=0.001, backend="python")
+    monitor.record_event(2, 8)
+    descriptor = tmp_path / "quiet.json"
+    saved = export_spike_recording(network, monitor, descriptor, backend="python")
+    assert verify_simulation_recording(descriptor) == saved
+    output = tmp_path / "quiet.npy"
+    decode_recording(saved.codec_path, output, field_name="raster", backend="python")
+    np.testing.assert_array_equal(
+        np.load(output, allow_pickle=False), np.zeros((8, 4), dtype=np.int8)
+    )

@@ -54,10 +54,23 @@ def _capture(network: Network, monitor: SpikeMonitor, allow_partial: bool) -> Sp
 def _sample_windows(
     monitor: SpikeMonitor, observed: SpikeCapture, sizes: Iterable[int]
 ) -> Iterator[NDArray[np.int8]]:
+    """Build binary windows from the complete event range recorded by the network."""
     steps, channels = monitor.raster_data()
+    if (
+        steps.ndim != 1
+        or channels.shape != steps.shape
+        or steps.size < observed.event_stop
+        or steps.dtype.kind not in "iu"
+        or channels.dtype.kind not in "iu"
+    ):
+        raise ValueError(
+            "monitor event arrays must cover the captured interval with paired integer indices"
+        )
     events = slice(observed.event_start, observed.event_stop)
     steps = steps[events]
     channels = channels[events]
+    if np.ma.is_masked(steps) or np.ma.is_masked(channels):
+        raise ValueError("captured monitor events contain masked step or neuron indices")
     order = np.lexsort((channels, steps))
     steps = steps[order]
     channels = channels[order]
@@ -160,7 +173,8 @@ def export_spike_recording(
     Raises
     ------
     ValueError
-        The capture is incomplete or incompatible with the selected codec.
+        The capture is incomplete, contains masked event coordinates or is
+        incompatible with the selected codec.
     OSError
         An output cannot be published. A descriptor cannot point to a
         partially published codec file.

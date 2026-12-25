@@ -33665,7 +33665,8 @@ SimulationSpikeRecording
 Raises
 ------
 ValueError
-    The capture is incomplete or incompatible with the selected codec.
+    The capture is incomplete, contains masked event coordinates or is
+    incompatible with the selected codec.
 OSError
     An output cannot be published. A descriptor cannot point to a
     partially published codec file.
