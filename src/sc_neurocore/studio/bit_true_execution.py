@@ -33,10 +33,6 @@ from typing import Any
 
 import numpy as np
 
-from sc_neurocore.compiler.intelligence.bit_true_kernel import (
-    c_word_type,
-    generate_bittrue_kernel_from_neuron,
-)
 from sc_neurocore.hdl.native_tools import (
     NativeExecutionError as NativeExecutionError,
     native_tool_version as native_tool_version,
@@ -155,6 +151,8 @@ def harness_main(neuron: EquationNeuron, module_name: str, data_width: int) -> s
     words on either side.
     """
     variables = [equation_ident(name, state=True) for name in neuron.equations]
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import c_word_type
+
     word_type = c_word_type(data_width)
     row_assignments = "".join(
         f"        row[{index + 1}] = (int64_t)st.{name}_out;\n"
@@ -244,6 +242,10 @@ def run_bittrue_kernel(
             f"bit-true drive word outside the {data_width}-bit range [{min_word}, {max_word}]"
         )
     tools = require_native_tools(BIT_TRUE_TOOL_NAMES, purpose="Bit-true fixed-point execution")
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import (
+        generate_bittrue_kernel_from_neuron,
+    )
+
     kernel = generate_bittrue_kernel_from_neuron(
         neuron,
         module_name,

@@ -46,11 +46,6 @@ from . import expr_lut_tables
 from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .equation_lowering import equation_expressions as _expressions, prepare_neuron
 from .lut_accuracy import LutAccuracy, measure
-from .intelligence.bit_true_kernel import (
-    generate_bittrue_kernel_from_neuron,
-    kernel_arithmetic_contract,
-)
-from .intelligence.kernel_threshold import _describe_trial
 from .q_format import QFormat
 from .verilog_compiler_config import Q88
 from .power_accuracy import measure_power
@@ -372,6 +367,12 @@ def hardware_numeric_contract(
         For an unknown lowering, or a format the ``v2`` units cannot mirror.
 
     """
+    from .intelligence.bit_true_kernel import (
+        generate_bittrue_kernel_from_neuron,
+        kernel_arithmetic_contract,
+    )
+    from .intelligence.kernel_threshold import _describe_trial
+
     if function_lowering not in ("lut-v1", "v2"):
         raise ValueError(f"function_lowering must be 'lut-v1' or 'v2', got {function_lowering!r}")
     data_width, fraction = q_format.total_bits, q_format.fraction_bits

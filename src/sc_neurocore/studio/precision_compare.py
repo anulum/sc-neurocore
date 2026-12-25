@@ -41,7 +41,6 @@ from typing import Any, Literal
 import numpy as np
 
 from sc_neurocore.compiler.c_fixed_emitter import signed_q
-from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic_contract
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
@@ -462,6 +461,8 @@ def precision_compare(
     q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
     q_label = parsed.q_label
     neuron = _read_neuron(equations, threshold, reset, params, init, dt)
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic_contract
+
     arithmetic_refusal = "fixed-point arithmetic configuration is unsupported"
     if data_width > MAX_DATA_WIDTH:
         arithmetic_refusal = _word_width_reason(q_format, data_width)

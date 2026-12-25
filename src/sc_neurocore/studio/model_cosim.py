@@ -18,10 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sc_neurocore.compiler.c_fixed_emitter import signed_q
-from sc_neurocore.compiler.intelligence.bit_true_kernel import (
-    c_word_type,
-    generate_bittrue_kernel_from_neuron,
-)
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.hdl_gen._ident import equation_ident
@@ -362,6 +358,10 @@ def simulate_phases(
     missing = [name for name, path in resolved.items() if path is None]
     if missing:
         raise RuntimeError(f"Studio model co-simulation tools unavailable: {', '.join(missing)}.")
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import (
+        generate_bittrue_kernel_from_neuron,
+    )
+
     reference_source = generate_bittrue_kernel_from_neuron(
         neuron,
         module_name,
@@ -485,6 +485,8 @@ def _c_main(
     variables = [equation_ident(name, state=True) for name in neuron.equations]
     fmt = " ".join(["%d", *("%lld" for _ in variables)])
     args = ", ".join(["spike", *(f"(long long)st.{name}_out" for name in variables)])
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import c_word_type
+
     word_type = c_word_type(data_width)
     body: list[str] = []
     for phase in phases:
