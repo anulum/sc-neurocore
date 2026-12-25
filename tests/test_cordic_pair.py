@@ -51,6 +51,7 @@ def test_pair_pipeline(tmp_path: Path, profile: Profile, cycles: int, exhaustive
             PairRoute("deep", 80_000_000, 3700),
         ],
         pairs={"compact": 1, "throughput": 100, "deep": 1024}[profile],
+        max_burst_ns={"compact": 480, "throughput": 1920, "deep": 13538}[profile],
     )
     assert route.profile == profile
     assert pair_transfer_cycles(route.profile) == cycles
@@ -174,6 +175,7 @@ def test_bad_pair_measurements(invalid: Any) -> None:
     for key in (
         "pairs",
         "max_first_ns",
+        "max_burst_ns",
         "min_pairs_per_second",
         "max_logic_cells",
         "downstream_cycles",
@@ -213,3 +215,24 @@ def test_deep_route_constraints() -> None:
     tied = PairRoute("deep", 80_000_000, 3200)
     assert select_pair_route([tied, fast], pairs=181) == fast
     assert select_pair_route([fast, tied], pairs=181) == fast
+
+
+def test_pair_burst_deadline() -> None:
+    """Count the final transfer, including pipeline fill and downstream delay."""
+    route = PairRoute("deep", 80_000_000, 3700)
+    # At 12.5 ns per cycle, 60 + 2 + 3 - 1 intervals take exactly 800 ns.
+    assert select_pair_route([route], pairs=3, downstream_cycles=2, max_burst_ns=800) == route
+    with pytest.raises(ValueError, match="No feasible"):
+        select_pair_route([route], pairs=3, downstream_cycles=2, max_first_ns=775, max_burst_ns=799)
+    with pytest.raises(ValueError, match="max_burst_ns"):
+        select_pair_route([route], pairs=1, max_burst_ns=0)
+
+
+def test_pair_burst_fractional_deadline() -> None:
+    """Reject half a nanosecond over budget even beyond floating-point precision."""
+    route = PairRoute("deep", 80_000_000, 3700)
+    count = 2**54
+    floor_ns = (count + 59) * 25 // 2
+    with pytest.raises(ValueError, match="No feasible"):
+        select_pair_route([route], pairs=count, max_burst_ns=floor_ns)
+    assert select_pair_route([route], pairs=count, max_burst_ns=floor_ns + 1) == route

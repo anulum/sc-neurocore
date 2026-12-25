@@ -256,6 +256,28 @@ for `atan2` only.
 See [the fixed-point accuracy bound](../validation/cordic_accuracy.md) for
 the constant enclosures, angle reduction and output rounding analysis.
 
+### Choose a paired pipeline for a deadline
+
+For a continuous burst of sine and cosine pairs, `max_first_ns` bounds
+the first transfer and `max_burst_ns` bounds the final transfer. Both
+start at acceptance of the first angle. The last transfer takes
+`pair_transfer_cycles(profile) + downstream_cycles + pairs - 1` cycles
+when the consumer stays ready. Stalls extend the elapsed time.
+
+For example, suppose a deep implementation uses 3,700 logic cells and
+runs at 80 MHz. With two downstream registers, three consecutive angles
+take 64 cycles to deliver all three pairs. A budget of 800 ns admits this
+route. A budget of 799 ns raises `ValueError` even though the first pair
+arrives at 775 ns. Use measurements from your own routed design.
+
+```python
+from sc_neurocore.compiler.cordic_pair import PairRoute, select_pair_route
+
+route = PairRoute("deep", 80_000_000, 3700)
+selected = select_pair_route([route], pairs=3, downstream_cycles=2, max_burst_ns=800)
+assert selected == route
+```
+
 ### Q8.8 synthesis and timing
 
 Yosys mapped the standalone tops with `synth_ice40 -device u -dsp`. The

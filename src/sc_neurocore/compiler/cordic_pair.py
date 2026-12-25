@@ -72,11 +72,15 @@ def select_pair_route(
     max_logic_cells: int | None = None,
     min_pairs_per_second: int | None = None,
     max_first_ns: int | None = None,
+    max_burst_ns: int | None = None,
 ) -> PairRoute:
     """Return the fastest feasible route for a continuous burst of angle codes.
 
     Each route accepts one angle per cycle. The first transfer includes the
     common downstream pipeline delay. The rate limit applies to steady state.
+    With continuous readiness, max_burst_ns limits the time from accepting
+    the first angle to transferring the last pair, including downstream
+    delay. Both time limits include equality and use exact cycle counts.
     All counts are positive integers except downstream_cycles, which may be
     zero. Equal burst times favour fewer cells, then shorter cycle latency.
     Pass the returned profile to emit_cordic_pair_verilog. An empty or
@@ -88,6 +92,7 @@ def select_pair_route(
         ("max_logic_cells", max_logic_cells),
         ("min_pairs_per_second", min_pairs_per_second),
         ("max_first_ns", max_first_ns),
+        ("max_burst_ns", max_burst_ns),
     ):
         if limit is not None:
             _check_count(name, limit)
@@ -102,7 +107,10 @@ def select_pair_route(
         first = pair_transfer_cycles(route.profile) + downstream_cycles
         if max_first_ns is not None and first * 1_000_000_000 > max_first_ns * route.clock_hz:
             continue
-        duration = Fraction(first + pairs - 1, route.clock_hz)
+        cycles = first + pairs - 1
+        if max_burst_ns is not None and cycles * 1_000_000_000 > max_burst_ns * route.clock_hz:
+            continue
+        duration = Fraction(cycles, route.clock_hz)
         key = (duration, route.logic_cells, first)
         if best_key is None or key < best_key:
             best, best_key = route, key
