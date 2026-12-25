@@ -308,10 +308,12 @@ describe("phase portrait data custody", () => {
   it("centres a stationary state and rejects unpaired samples", () => {
     expect(portrait({ v: [1], w: [] })).toEqual(NOTHING);
 
-    const [dot, ...others] = portrait({ v: [1], w: [-4] }).shapes;
-    expect(others).toEqual([]);
-    const { x, y, width, height } = extentOf(dot?.parts ?? []);
-    expect([x, y, width, height].map((value) => Number(value.toFixed(2)))).toEqual([216, 134, 8, 8]);
+    for (const state of [{ v: [1], w: [-4] }, { v: [1e17], w: [-1e308] }]) {
+      const [dot, ...others] = portrait(state).shapes;
+      expect(others).toEqual([]);
+      const { x, y, width, height } = extentOf(dot?.parts ?? []);
+      expect([x, y, width, height].map((value) => Number(value.toFixed(2)))).toEqual([216, 134, 8, 8]);
+    }
   });
 
   it("draws a long orbit without using the sample count as a call argument count", () => {

@@ -178,6 +178,12 @@ describe("drawBifurcationView", () => {
     expect(namesOf(drawing)).toEqual([["V attractor", true], ["I", false]]);
   });
 
+  it.each([-60, 1e17, -1e308])("marks the attractor %d in the middle when there is no other", (value) => {
+    const drawing = draw(drawBifurcationView, { analysis_metadata: METADATA, attractors: [[value], [value]], param_name: "I", param_values: [0, 1] });
+
+    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138], [388, 138]]);
+  });
+
   it("draws the others when a sweep point has no attractors recorded for it", () => {
     const drawing = draw(drawBifurcationView, {
       analysis_metadata: METADATA, attractors: [[-60]], param_name: "I", param_values: [0, 1, 2],
@@ -423,8 +429,8 @@ describe("drawSpikeTriggeredAverageView", () => {
     expect(rule.height).toBeCloseTo(243, 0);
   });
 
-  it("draws an average that never changes in the middle of its panel", () => {
-    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -65], n_spikes: 1, time_ms: [-5, 5] });
+  it.each([-65, 1e17, 1e308])("draws an average that is %d all the time in the middle of its panel", (value) => {
+    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [value, value], n_spikes: 1, time_ms: [-5, 5] });
 
     expect(linesIn(drawing, BLUE)).toEqual([[[52, 22 + 123], [388, 22 + 123]]]);
   });

@@ -97,8 +97,8 @@ describe("drawCompareView", () => {
     ]);
   });
 
-  it("draws a state that never changes in the middle of its panel", () => {
-    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: run([-65, -65]), b: run([0, 0]) });
+  it.each([[-65, 0], [1e17, -1e308]])("draws states that are %d and %d all the time in the middle of their panels", (a, b) => {
+    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: run([a, a]), b: run([b, b]) });
 
     const middles = panels(drawing).map(({ y, height }) => y + height / 2);
     expect(traces(drawing).map(([, points]) => points.map(([, y]) => y))).toEqual(middles.map((y) => [y, y]));
@@ -141,6 +141,13 @@ describe("drawMultiModelView", () => {
     ]);
     expect(swatches(drawing).map(({ colour }) => colour)).toEqual(PLOT_COLORS.slice(0, 2));
     expect(labels(drawing)).toContain("time (ms)");
+  });
+
+  it.each([-65, 1e17, 1e308])("draws runs that are %d all the time in the middle", (value) => {
+    const drawing = draw(drawMultiModelView, [run([value, value], "AdEx"), run([value, value], "Izhikevich")]);
+
+    const y = panels(drawing).map((panel) => panel.y + panel.height / 2);
+    expect(traces(drawing).map(([, points]) => points.map((point) => point[1]))).toEqual([[...y, ...y], [...y, ...y]]);
   });
 
   it("names a run with no model name by its position, and the state drawn", () => {
@@ -316,6 +323,15 @@ describe("drawPrecisionView", () => {
       ["float64", PLOT_COLORS[0]], ["bit-true Q8.8 kernel (wrap, truncate)", RED],
     ]);
     expect(Math.max(...named.map(({ at: [, y] }) => y))).toBe(upper.y - 4);
+  });
+
+  it.each([-65, 1e17, 1e308])("draws two runs that are %d all the time in the middle", (value) => {
+    const drawing = draw(drawPrecisionView, { ...comparison, fixed_result: run([value, value, value]), float_result: run([value, value, value]) });
+
+    const [upper] = panels(drawing);
+    if (!upper) throw new Error("Expected a panel");
+    const y = Number((upper.y + upper.height / 2).toFixed(2));
+    expect(traces(drawing).slice(0, 2).map(([, points]) => points.map((point) => point[1]))).toEqual([[y, y, y], [y, y, y]]);
   });
 
   describe("with both comparisons", () => {

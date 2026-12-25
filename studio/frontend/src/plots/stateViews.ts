@@ -37,7 +37,7 @@ import {
   PLOT_PANEL_BG as PANEL_BG,
   VERTICAL_AXIS_WIDTH,
 } from "../simulationPlotCanvas";
-import type { PlotFrame } from "./plotFrame";
+import { roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
 /**
@@ -111,9 +111,8 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
     yMin = Math.min(yMin, value);
     yMax = Math.max(yMax, value);
   }
-  const xPad = (xMax - xMin) * 0.05 || 1;
-  const yPad = (yMax - yMin) * 0.05 || 1;
-  xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
+  [xMin, xMax] = roomAround(xMin, xMax, 0.05);
+  [yMin, yMax] = roomAround(yMin, yMax, 0.05);
 
   drawAxes(ctx, frame.left, top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0), y: at(vars, 1) });
   // Draw trajectory with fading colour

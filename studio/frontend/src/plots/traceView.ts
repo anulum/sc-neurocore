@@ -27,7 +27,7 @@ import {
   PLOT_PANEL_BG as PANEL_BG,
 } from "../simulationPlotCanvas";
 import { isTraceVoltageName } from "../studioTraceImport";
-import type { PlotFrame } from "./plotFrame";
+import { roomAround, type PlotFrame } from "./plotFrame";
 import { axisTicks, legendHeight, niceStep, stepDecimals, writeLegend } from "./plotText";
 
 /** What the drive panel of the trace is labelled with. */
@@ -199,8 +199,7 @@ export function drawTraceView(
       }
     }
     if (!(lo <= hi)) { lo = -1; hi = 1; }
-    const pad = (hi - lo) * 0.06 || 1;
-    lo -= pad; hi += pad;
+    [lo, hi] = roomAround(lo, hi, 0.06);
     drawAxes(ctx, frame.left, top, frame.plotWidth, height, zTMin, zTMax, lo, hi, { y: traceAxisLabel(names, units), numbered: false });
     for (const name of names) {
       drawLine(ctx, frame.left, top, frame.plotWidth, height, time, result.states[name] ?? [],
@@ -233,7 +232,7 @@ export function drawTraceView(
     iMin = Math.min(iMin, sample);
     iMax = Math.max(iMax, sample);
   }
-  if (iMin === iMax) { iMin -= 1; iMax += 1; }
+  if (iMin === iMax) [iMin, iMax] = roomAround(iMin, iMax, 0.05);
   iMax += (iMax - iMin) * 0.1;
   drawAxes(ctx, frame.left, curY, frame.plotWidth, currentH, zTMin, zTMax, iMin, iMax, { y: "drive", numbered: false });
   drawLine(ctx, frame.left, curY, frame.plotWidth, currentH, time, I, zTMin, zTMax, iMin, iMax, "#ffb74d", 1.5);

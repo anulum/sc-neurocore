@@ -25,7 +25,7 @@ import {
   PLOT_COLORS as COLORS,
 } from "../simulationPlotCanvas";
 import { formatReading, multiModelDriveNote, runName } from "../plotAccessibility";
-import type { PlotFrame } from "./plotFrame";
+import { roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
 /** The height a panel keeps before a sentence about it is left out, in CSS pixels. */
@@ -74,8 +74,7 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   const tMax = time_f[time_f.length - 1] ?? tMin + 1;
   let vMin = Math.min(...float_v, ...fixed_v);
   let vMax = Math.max(...float_v, ...fixed_v);
-  const vPad = (vMax - vMin) * 0.05 || 1;
-  vMin -= vPad; vMax += vPad;
+  [vMin, vMax] = roomAround(vMin, vMax, 0.05);
   const qLabel = precResult.arithmetic?.q_format ?? precResult.encoding?.q_format ?? "fixed-point";
   const arithmeticLabel = precResult.arithmetic
     ? `bit-true ${qLabel} kernel (${precResult.arithmetic.overflow}, ${precResult.arithmetic.rounding})`
@@ -147,8 +146,7 @@ export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     const data = v0 === undefined ? [] : res.states[v0] ?? [];
     const tm = res.time;
     let yMin = Math.min(...data), yMax = Math.max(...data);
-    const yPad = (yMax - yMin) * 0.05 || 1;
-    yMin -= yPad; yMax += yPad;
+    [yMin, yMax] = roomAround(yMin, yMax, 0.05);
     const tStart = tm[0] ?? 0;
     const tEnd = tm[tm.length - 1] ?? tStart + 1;
     const colour = at(COLORS as readonly string[], idx);
@@ -197,8 +195,7 @@ export function drawMultiModelView(ctx: CanvasRenderingContext2D, frame: PlotFra
       if (isFinite(v)) { if (v < vMin) vMin = v; if (v > vMax) vMax = v; }
     }
   }
-  const vPad = (vMax - vMin) * 0.06 || 1;
-  vMin -= vPad; vMax += vPad;
+  [vMin, vMax] = roomAround(vMin, vMax, 0.06);
   drawAxes(ctx, frame.left, top, frame.plotWidth, ph, tMin, tMax, vMin, vMax, { x: "time (ms)" });
   multiResults.forEach((r, i) => {
     const v0 = Object.keys(r.states)[0];

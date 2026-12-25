@@ -166,10 +166,16 @@ describe("drawTraceView", () => {
     expect(linesIn(drawing, DRIVE)).toEqual([[[52, 264], [164, top], [276, top], [388, 264]]]);
   });
 
-  it("draws a drive that never changes near the middle of its panel, not along its edge", () => {
-    const [line] = linesIn(draw({ ...run(), current_trace: [5, 5, 5, 5] }), DRIVE);
+  it.each([-65, 1e17, 1e308])("draws a state that is %d all the time in the middle of its panel", (value) => {
+    const [line] = linesIn(draw(completedRun({ v: [value, value] })), FIRST);
 
-    // From one below to one above, and a tenth more.
+    expect(line?.map(([, y]) => y)).toEqual([121, 121]);
+  });
+
+  it.each([5, 1e17, -1e300])("draws a drive of %d that never changes near the middle of its panel, not along its edge", (value) => {
+    const [line] = linesIn(draw({ ...run(), current_trace: [value, value, value, value] }), DRIVE);
+
+    // As much above as below, and a tenth more.
     expect(new Set(line?.map(([, y]) => y))).toEqual(new Set([Number((264 - 40 / 2.2).toFixed(3))]));
   });
 

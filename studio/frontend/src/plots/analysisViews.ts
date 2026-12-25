@@ -33,7 +33,7 @@ import {
   drawLine,
   PLOT_AXIS as AXIS,
 } from "../simulationPlotCanvas";
-import type { PlotFrame } from "./plotFrame";
+import { roomAround, type PlotFrame } from "./plotFrame";
 import { below, PLOT_ROW, textRows, writeRows, type AxisTick, type PlotText } from "./plotText";
 
 /**
@@ -139,8 +139,7 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
   let yMin = Infinity, yMax = -Infinity;
   for (const a of attractors) for (const v of a) { if (v < yMin) yMin = v; if (v > yMax) yMax = v; }
   if (!isFinite(yMin)) { yMin = -80; yMax = 40; }
-  const yPad = (yMax - yMin) * 0.05 || 1;
-  yMin -= yPad; yMax += yPad;
+  [yMin, yMax] = roomAround(yMin, yMax, 0.05);
   drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: bifResult.param_name, y: "V attractor" });
   ctx.fillStyle = "rgba(79,195,247,0.5)";
   for (const [i, paramValue] of param_values.entries()) {
@@ -361,8 +360,7 @@ export function drawSpikeTriggeredAverageView(ctx: CanvasRenderingContext2D, fra
   const xMin = at(staResult.time_ms, 0);
   const xMax = at(staResult.time_ms, staResult.time_ms.length - 1);
   let yMin = Math.min(...staResult.average), yMax = Math.max(...staResult.average);
-  const yPad = (yMax - yMin) * 0.05 || 1;
-  yMin -= yPad; yMax += yPad;
+  [yMin, yMax] = roomAround(yMin, yMax, 0.05);
   drawAxes(ctx, frame.left, area.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: "time from the spike (ms)", y: staResult.variable });
   drawLine(ctx, frame.left, area.top, frame.plotWidth, ph, staResult.time_ms, staResult.average, xMin, xMax, yMin, yMax, "#4fc3f7", 2);
   // Vertical line at t=0
