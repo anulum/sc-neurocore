@@ -6,51 +6,95 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCOnnxExporter contract fixtures
 
+"""Layers of the package that the exporter tests write to files."""
+
 from __future__ import annotations
 
+from collections.abc import Callable
 import os
+from typing import Any
 
 import numpy as np
 
-from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
+from sc_neurocore.layers import (
+    HardwareAwareSCLayer,
+    MemristiveDenseLayer,
+    PredictiveCodingSCLayer,
+    SCLearningLayer,
+    SCRecurrentLayer,
+    VectorizedSCLayer,
+)
 
 
 def perf_enabled() -> bool:
     """Return whether wall-clock contract tests were explicitly enabled."""
-
     return os.environ.get("SC_NEUROCORE_PERF") == "1"
-
-
-class DummyLayer:
-    """Simple layer without a dense class name for op-type testing."""
-
-    def __init__(self, n_inputs: int) -> None:
-        self.n_inputs = n_inputs
-        self.n_neurons = 3
-        self.length = 8
-
-
-class BareLayer:
-    """Layer exposing only the required input count."""
-
-    def __init__(self, n_inputs: int) -> None:
-        self.n_inputs = n_inputs
-
-
-class DenseWeightedLayer:
-    """Dense-named layer exposing weights for weight-emitting branches."""
-
-    def __init__(self, n_inputs: int, n_neurons: int) -> None:
-        self.n_inputs = n_inputs
-        self.n_neurons = n_neurons
-        self.length = 8
-        self.weights = np.ones((n_inputs, n_neurons), dtype=np.float32)
 
 
 def make_layers() -> list[VectorizedSCLayer]:
     """Build the deterministic two-layer export fixture."""
+    return [
+        VectorizedSCLayer(n_inputs=3, n_neurons=2, length=8, seed=1),
+        VectorizedSCLayer(n_inputs=2, n_neurons=1, length=8, seed=2),
+    ]
 
-    np.random.seed(0)
-    layer1 = VectorizedSCLayer(n_inputs=3, n_neurons=2, length=8)
-    layer2 = VectorizedSCLayer(n_inputs=2, n_neurons=1, length=8)
-    return [layer1, layer2]
+
+def _sparse() -> VectorizedSCLayer:
+    """Return a layer that keeps its weights as a sparse matrix."""
+    return VectorizedSCLayer(3, 2, length=16, seed=1, sparse=True, connectivity=0.5)
+
+
+#: Every kind of layer that a file can describe: how to build one with three inputs and
+#: two neurons, its operator, its encoding, and the arrays it computes with.
+LAYERS: dict[
+    str, tuple[Callable[[], Any], str, str | None, Callable[[Any], dict[str, np.ndarray[Any, Any]]]]
+] = {
+    "unipolar": (
+        lambda: VectorizedSCLayer(3, 2, length=16, seed=1),
+        "SC_Dense",
+        "unipolar",
+        lambda layer: {"weights": layer.weights},
+    ),
+    "bipolar with a bias": (
+        lambda: VectorizedSCLayer(3, 2, length=16, seed=1, sc_mode="bipolar", bias=[0.25, -0.5]),
+        "SC_Dense",
+        "bipolar",
+        lambda layer: {"weights": layer.weights, "bias": np.array([0.25, -0.5])},
+    ),
+    "sparse": (
+        _sparse,
+        "SC_Dense",
+        "unipolar",
+        lambda layer: {"weights": layer.weights_csr.toarray()},
+    ),
+    "memristive": (
+        lambda: MemristiveDenseLayer(3, 2, length=16, seed=1),
+        "SC_Dense",
+        "unipolar",
+        lambda layer: {"weights": layer.weights},
+    ),
+    "with defects": (
+        lambda: HardwareAwareSCLayer(3, 2, length=16),
+        "SC_Custom",
+        None,
+        lambda layer: {"weights": layer.weights},
+    ),
+    "learning": (
+        lambda: SCLearningLayer(3, 2, length=16, base_seed=1),
+        "SC_Custom",
+        None,
+        lambda layer: {"weights": layer.get_weights()},
+    ),
+    "recurrent": (
+        lambda: SCRecurrentLayer(3, 2, length=16, seed=1),
+        "SC_Custom",
+        None,
+        lambda layer: {"weights": layer.W_in, "recurrent_weights": layer.W_rec},
+    ),
+    "predictive": (
+        lambda: PredictiveCodingSCLayer(3, 2, length=16, seed=1),
+        "SC_Custom",
+        None,
+        lambda layer: {"weights": layer.weights},
+    ),
+}

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6040
+expected_file_count = 6046
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24191,3 +24191,27 @@ rationale = "Run the live-control benchmark and require that its simulations can
 [[file]]
 path = "tests/test_simulation_fault_verdict_gate.py"
 rationale = "The gate that refuses a test bench which cannot fail."
+
+[[file]]
+path = "src/sc_neurocore/export/onnx_exporter.py"
+rationale = "Write a network of layers to ONNX or JSON with everything a layer holds."
+
+[[file]]
+path = "tests/test_export/onnx_exporter_support.py"
+rationale = "Layers of the package that the exporter tests write to files."
+
+[[file]]
+path = "tests/test_export/test_onnx_exporter_json_graph.py"
+rationale = "The JSON file and its sidecars hold what the layers hold."
+
+[[file]]
+path = "tests/test_export/test_onnx_exporter_protobuf_graph.py"
+rationale = "The protobuf file is valid ONNX and holds what the layers hold."
+
+[[file]]
+path = "tests/test_export/test_onnx_exporter_performance.py"
+rationale = "Time the export of a small network when performance checks are asked for."
+
+[[file]]
+path = "tests/test_export_file_write_contracts.py"
+rationale = "An exporter that cannot write its file says so."

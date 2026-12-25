@@ -6,29 +6,28 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for export file-write contracts
 
-"""Contracts for propagating file-write failures from exporters."""
+"""An exporter that cannot write its file says so."""
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from pathlib import Path
 
 import pytest
 
-
-def test_onnx_exporter_propagates_write_errors() -> None:
-    from sc_neurocore.export.onnx_exporter import SCOnnxExporter
-
-    class Layer:
-        n_inputs = 4
-
-    with patch("builtins.open", side_effect=OSError("test")), pytest.raises(OSError):
-        SCOnnxExporter.export([Layer()], "model.json")
+from sc_neurocore.export.onnx_exporter import SCOnnxExporter
+from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+from sc_neurocore.layers import VectorizedSCLayer
 
 
-def test_verilog_generator_propagates_write_errors() -> None:
-    from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+def test_onnx_exporter_propagates_write_errors(tmp_path: Path) -> None:
+    """The name of the graph belongs to a folder."""
+    (tmp_path / "model.json").mkdir()
+    with pytest.raises(IsADirectoryError):
+        SCOnnxExporter.export([VectorizedSCLayer(4, 2, length=8)], str(tmp_path / "model.json"))
 
-    generator = VerilogGenerator(module_name="test_mod")
 
-    with patch("builtins.open", side_effect=OSError("test")), pytest.raises(OSError):
-        generator.save_to_file("output.v")
+def test_verilog_generator_propagates_write_errors(tmp_path: Path) -> None:
+    """The name of the module belongs to a folder."""
+    (tmp_path / "output.v").mkdir()
+    with pytest.raises(IsADirectoryError):
+        VerilogGenerator(module_name="test_mod").save_to_file(str(tmp_path / "output.v"))

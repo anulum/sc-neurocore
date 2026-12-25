@@ -5,18 +5,42 @@ Model export to standard interchange formats.
 Two ONNX-oriented export paths are maintained:
 
 - `SCOnnxExporter` — file-oriented exporter for SC networks that writes ONNX
-  protobuf files when the optional `onnx` dependency is installed and JSON
-  sidecars for lightweight deployment.
+  protobuf files when the optional `onnx` dependency is installed, or a JSON
+  graph with `.npy` sidecars for lightweight deployment.
 - `sc_neurocore.export.onnx_export.ONNXExporter` — dependency-free graph
   exporter for SC-IR-style nodes. It emits a JSON-serializable `ONNXGraph`
   envelope using the custom `sc.neurocore` domain.
 
 ```python
 from sc_neurocore.export import SCOnnxExporter
+from sc_neurocore.layers import VectorizedSCLayer
 
-exporter = SCOnnxExporter()
-exporter.export(model, "model.onnx")
+network = [
+    VectorizedSCLayer(n_inputs=4, n_neurons=8, length=256, seed=1),
+    VectorizedSCLayer(n_inputs=8, n_neurons=2, length=256, seed=2),
+]
+SCOnnxExporter.export(network, "model.json")
+SCOnnxExporter.export(network, "model.onnx")
 ```
+
+A network is a list of layers, and each layer takes as many inputs as the one before it
+has neurons. A node holds the class of its layer (`layer_type`), `n_neurons`, the
+bitstream `length`, the encoding `sc_mode` if the layer has one, and these arrays:
+
+| Array | Shape | Place in ONNX | In JSON | Layers that have it |
+| --- | --- | --- | --- | --- |
+| `weights` | `n_neurons` x `n_inputs` | input 1 | `weights_file` | all |
+| `bias` | `n_neurons` | input 2 | `bias_file` | `VectorizedSCLayer(..., bias=...)` |
+| `recurrent_weights` | `n_neurons` x `n_neurons` | input 3 | `recurrent_weights_file` | `SCRecurrentLayer` |
+
+An ONNX file holds the arrays rounded to 32-bit floats. A JSON graph names each `.npy`
+file as it stands beside the graph, with the precision of the layer, so the folder can be
+moved. The operators `SC_Dense` and `SC_Custom` belong to the domain `sc_neurocore`: the
+ONNX checker accepts the file, and a runtime needs an implementation of them to run it.
+
+A layer that states no size, length or weights is refused with a `ValueError` that names
+it, and no file is written. `SCDenseLayer`, which holds its input values itself, and
+`SCConv2DLayer` are such layers.
 
 For dependency-free graph export, use the SC-IR graph exporter directly:
 

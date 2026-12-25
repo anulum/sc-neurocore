@@ -6,115 +6,114 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCOnnxExporter protobuf graph contracts
 
+"""The protobuf file is valid ONNX and holds what the layers hold."""
+
 from __future__ import annotations
 
-import builtins
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
+from sc_neurocore import __version__
 from sc_neurocore.export.onnx_exporter import SCOnnxExporter
-from tests.test_export.onnx_exporter_support import (
-    BareLayer,
-    DenseWeightedLayer,
-    DummyLayer,
-    make_layers,
-)
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+from tests.test_export.onnx_exporter_support import LAYERS, make_layers
 
 onnx = pytest.importorskip("onnx")
 
 
-def test_protobuf_export_creates_file(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    assert path.exists()
-    assert path.stat().st_size > 0
+def _export(layers: list[Any], path: Path) -> Any:
+    """Export ``layers``, let ONNX check the file, and return the model."""
+    SCOnnxExporter.export(layers, str(path))
+    onnx.checker.check_model(str(path), full_check=True)
+    return onnx.load(str(path))
 
 
-def test_protobuf_roundtrip_loads(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    model = onnx.load(str(path))
-    assert model.producer_name == "sc-neurocore"
+def _shape(value: Any) -> list[object]:
+    """Return the name or the size of every dimension of a graph input or output."""
+    dimensions = value.type.tensor_type.shape.dim
+    return [dimension.dim_param or dimension.dim_value for dimension in dimensions]
 
 
-def test_protobuf_node_count(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    assert len(onnx.load(str(path)).graph.node) == 2
+def test_the_model_leads_from_the_input_through_every_layer(tmp_path: Path) -> None:
+    """The names chain the nodes, and both ends state their size."""
+    model = _export(make_layers(), tmp_path / "model.onnx")
 
-
-def test_protobuf_custom_domain(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    assert onnx.load(str(path)).graph.node[0].domain == "sc_neurocore"
-
-
-def test_protobuf_op_type_dense(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    assert onnx.load(str(path)).graph.node[0].op_type == "SC_Dense"
-
-
-def test_protobuf_op_type_custom(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export([DummyLayer(n_inputs=2)], str(path))
-    assert onnx.load(str(path)).graph.node[0].op_type == "SC_Custom"
-
-
-def test_protobuf_uses_default_attributes_when_layer_fields_missing(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export([BareLayer(n_inputs=2)], str(path))
-    model = onnx.load(str(path))
-    attrs = {
-        attribute.name: getattr(attribute, "i", None) for attribute in model.graph.node[0].attribute
+    assert (model.producer_name, model.producer_version) == ("sc-neurocore", __version__)
+    assert {(opset.domain, opset.version) for opset in model.opset_import} == {
+        ("", 17),
+        ("sc_neurocore", 1),
     }
-    assert attrs["n_neurons"] == -1
-    assert attrs["length"] == 256
+    assert [
+        (node.name, node.domain, list(node.input), list(node.output)) for node in model.graph.node
+    ] == [
+        ("Layer_0", "sc_neurocore", ["input_0", "Layer_0_weights"], ["output_0"]),
+        ("Layer_1", "sc_neurocore", ["output_0", "Layer_1_weights"], ["output_1"]),
+    ]
+    (first,), (last,) = model.graph.input, model.graph.output
+    assert (first.name, _shape(first)) == ("input_0", ["batch", 3])
+    assert (last.name, _shape(last)) == ("output_1", ["batch", 1])
 
 
-def test_protobuf_embeds_weights(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    initializer_names = [tensor.name for tensor in onnx.load(str(path)).graph.initializer]
-    assert "Layer_0_weights" in initializer_names
+@pytest.mark.parametrize("kind", LAYERS)
+def test_a_node_and_its_initializers_hold_the_layer(tmp_path: Path, kind: str) -> None:
+    """Size, length, encoding and every array of the layer are in the file."""
+    build, op_type, sc_mode, arrays = LAYERS[kind]
+    layer = build()
+
+    graph = _export([layer], tmp_path / "model.onnx").graph
+
+    (node,) = graph.node
+    attributes = {entry.name: onnx.helper.get_attribute_value(entry) for entry in node.attribute}
+    expected: dict[str, object] = {
+        "n_neurons": 2,
+        "length": 16,
+        "layer_type": type(layer).__name__.encode(),
+    }
+    if sc_mode is not None:
+        expected["sc_mode"] = sc_mode.encode()
+    assert (node.op_type, attributes) == (op_type, expected)
+    held = arrays(layer)
+    stored = {entry.name: onnx.numpy_helper.to_array(entry) for entry in graph.initializer}
+    assert set(stored) == {f"Layer_0_{key}" for key in held}
+    for key, array in held.items():
+        np.testing.assert_array_equal(stored[f"Layer_0_{key}"], array.astype(np.float32))
 
 
-def test_protobuf_input_output_names(tmp_path: Path) -> None:
-    path = tmp_path / "model.onnx"
-    SCOnnxExporter.export(make_layers(), str(path))
-    model = onnx.load(str(path))
-    assert model.graph.input[0].name == "input_0"
-    assert model.graph.output[0].name == "output_1"
-
-
-def test_protobuf_export_raises_dependency_error_when_onnx_missing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(
+    ("kind", "inputs"),
+    [
+        ("unipolar", ["weights"]),
+        ("bipolar with a bias", ["weights", "bias"]),
+        ("recurrent", ["weights", "", "recurrent_weights"]),
+    ],
+)
+def test_the_place_of_an_input_tells_what_it_is(
+    tmp_path: Path, kind: str, inputs: list[str]
 ) -> None:
-    out = tmp_path / "missing.onnx"
-    real_import = builtins.__import__
-
-    def _fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name == "onnx":
-            raise ImportError("onnx not available")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", _fake_import)
-    with pytest.raises(Exception, match="requires onnx"):
-        SCOnnxExporter._export_protobuf(make_layers(), str(out))
+    """A reservoir without a bias leaves the place of the bias empty, as ONNX does."""
+    (node,) = _export([LAYERS[kind][0]()], tmp_path / "model.onnx").graph.node
+    assert list(node.input) == ["input_0", *(f"Layer_0_{key}" if key else "" for key in inputs)]
 
 
-def test_protobuf_export_embeds_dense_weights_initializer(tmp_path: Path) -> None:
-    """Weighted dense layers become ONNX initializers."""
+def test_without_onnx_the_export_says_what_to_install(tmp_path: Path) -> None:
+    """An interpreter that never had the package gives the reason and writes nothing."""
+    python = reduced_interpreter(tmp_path / "reduced", withheld=["onnx"])
+    target = tmp_path / "model.onnx"
+    source = """
+import json, sys
+from sc_neurocore.exceptions import SCDependencyError
+from sc_neurocore.export.onnx_exporter import SCOnnxExporter
+from sc_neurocore.layers import VectorizedSCLayer
 
-    out = tmp_path / "dense.onnx"
-    SCOnnxExporter.export([DenseWeightedLayer(3, 2)], str(out))
-
-    model = onnx.load(str(out))
-    node = model.graph.node[0]
-    assert node.op_type == "SC_Dense"
-    assert "Layer_0_weights" in node.input
-    assert "Layer_0_weights" in {item.name for item in model.graph.initializer}
+try:
+    SCOnnxExporter.export([VectorizedSCLayer(3, 2, length=8)], sys.argv[1])
+except SCDependencyError as error:
+    print(json.dumps({"refused": str(error)}))
+"""
+    assert run_in_reduced_interpreter(python, source, str(target)) == {
+        "refused": "ONNX protobuf export requires onnx: pip install sc-neurocore[full]",
+    }
+    assert not target.exists()
