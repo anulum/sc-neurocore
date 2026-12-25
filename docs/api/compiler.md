@@ -1540,8 +1540,10 @@ from sc_neurocore.compiler.deployment import (
     estimate_resources,
 )
 
-# Timing constraints
-xdc = generate_constraints("sc_lif", freq_mhz=200)
+# Timing constraints for every port of the module
+xdc = generate_constraints(
+    "sc_lif", target_freq_mhz=200, reset_port="rst_n", verilog=verilog
+)
 
 # Cocotb testbench
 tb = generate_cocotb_testbench("sc_lif", data_width=16, fraction=8)
@@ -1564,9 +1566,16 @@ driver = generate_riscv_driver(
 sby = generate_sby_script("sc_lif", mode="bmc", depth=20)
 
 # Resource estimation
-res = estimate_resources("sc_lif", verilog)
-print(f"LUTs: {res.estimated_luts}, DSPs: {res.estimated_dsps}")
+res = estimate_resources(verilog)
+print(f"LUTs: {res.luts}, DSPs: {res.dsps}")
 ```
+
+`generate_constraints` gives every input and output that the header of `verilog`
+declares a delay of a fifth of the clock period. The clock and the reset must be
+inputs of the module, otherwise the call raises `ValueError`; a frequency that is
+not above zero and an unknown `format` are refused in the same way. Without
+`verilog` the text names the ports `clk`, `rst`, `I_t`, `en` and `spike_out` of a
+neuron compiled with `control_ports=True`.
 
 Generated Python and C host drivers sanitize module and parameter names before
 emitting source. Module identifiers that sanitize to empty fail closed, and
@@ -1856,7 +1865,7 @@ from sc_neurocore.compiler.deployment import (
     generate_sby_script,
 )
 
-xdc = generate_constraints('test', freq_mhz=200)
+xdc = generate_constraints('test', target_freq_mhz=200)
 assert 'create_clock' in xdc
 
 tb = generate_cocotb_testbench('test', data_width=16, fraction=8)

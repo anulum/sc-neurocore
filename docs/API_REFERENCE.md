@@ -10251,8 +10251,13 @@ low-precision range before the neuron applies its arithmetic policies.
 
 ## Module `compiler.constraint_gen`
 
-### Function `generate_constraints(module_name, *, target_freq_mhz, format, clock_port, reset_port, data_width)`
-Generate timing constraint file for FPGA synthesis.
+### Function `generate_constraints(module_name, *, target_freq_mhz, format, clock_port, reset_port, data_width, verilog)`
+Write the clock, the port delays and the reset exception of a top module.
+
+Every delay is a fifth of the clock period. A tool refuses a constraint whose
+port does not exist, so give ``verilog`` for every top other than a neuron
+compiled with ``control_ports=True``: a bus wrapper, a neuron with parameter
+inputs or one without control ports.
 
 Parameters
 ----------
@@ -10261,18 +10266,30 @@ module_name : str
 target_freq_mhz : float
     Target clock frequency in MHz.
 format : str
-    ``"xdc"`` for Xilinx Vivado, ``"sdc"`` for Intel Quartus / generic.
+    ``"xdc"`` for Xilinx Vivado, ``"sdc"`` for Intel Quartus and tools that
+    read Synopsys design constraints.
 clock_port : str
     Name of the clock input port.
 reset_port : str
-    Name of the reset input port.
+    Name of the reset input port. Its paths are excluded from the analysis.
 data_width : int
-    Data width for I/O delay estimation.
+    Has no effect: a delay covers all bits of its port. The argument stays for
+    callers that pass it.
+verilog : str, optional
+    Source that declares ``module_name``. Every port of its header then gets a
+    delay. Without it the text names ``I_t``, ``en`` and ``spike_out``.
 
 Returns
 -------
 str
     Complete constraint file content.
+
+Raises
+------
+ValueError
+    If the frequency is not a finite number above zero, the format is unknown,
+    or the source does not declare the module with plain inputs and outputs that
+    include the clock and the reset.
 
 ---
 

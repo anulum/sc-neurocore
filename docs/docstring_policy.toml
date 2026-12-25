@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6012
+expected_file_count = 6014
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24079,3 +24079,11 @@ rationale = "Run the Studio without PyTorch and require that a training run and 
 [[file]]
 path = "tests/test_studio_training_resume_epochs.py"
 rationale = "An exact resume needs a further epoch; the service and the worker refuse one without it."
+
+[[file]]
+path = "tests/test_guide_constraints.py"
+rationale = "Run the documented constraint examples and compare the named ports with the generated tops."
+
+[[file]]
+path = "src/sc_neurocore/compiler/constraint_gen.py"
+rationale = "Write timing constraints for the ports that the top module of an FPGA build declares."

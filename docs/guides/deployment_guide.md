@@ -48,17 +48,26 @@ est_lut = estimate_resources(verilog, has_dsp=False)
 
 ## Timing Constraints (SDC / XDC)
 
-Generate timing constraint files matched to your target frequency:
+Generate timing constraint files matched to your target frequency. A tool
+refuses a constraint whose port does not exist, so the source of the top module
+is given with it: every port of its header gets a delay of a fifth of the clock
+period.
 
 ### Xilinx (XDC)
 
 ```python
 from sc_neurocore.compiler.deployment import generate_constraints
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+neuron = UniversalNeuron.from_schema("lif")
+verilog = neuron.to_verilog(module_name="sc_lif", data_width=16, fraction=8)
 
 xdc = generate_constraints(
     "sc_lif",
     format="xdc",
     target_freq_mhz=100.0,  # 100 MHz → 10 ns period
+    reset_port="rst_n",
+    verilog=verilog,
 )
 
 with open("sc_lif.xdc", "w") as f:
@@ -69,16 +78,23 @@ Generated contents:
 
 ```tcl
 create_clock -period 10.000 -name clk [get_ports clk]
-set_input_delay -clock clk 2.000 [get_ports rst]
+set_input_delay -clock clk 2.000 [get_ports rst_n]
 set_input_delay -clock clk 2.000 [get_ports {I_t[*]}]
 set_output_delay -clock clk 2.000 [get_ports spike_out]
-set_false_path -from [get_ports rst]
+set_output_delay -clock clk 2.000 [get_ports {v_out[*]}]
+set_false_path -from [get_ports rst_n]
 ```
+
+Without `verilog` the text names the ports of a neuron compiled with
+`control_ports=True`: `clk`, `rst`, `I_t`, `en` and `spike_out`. Its state
+outputs then have no delay.
 
 ### Intel (SDC)
 
 ```python
-sdc = generate_constraints("sc_lif", format="sdc", target_freq_mhz=450)
+sdc = generate_constraints(
+    "sc_lif", format="sdc", target_freq_mhz=450, reset_port="rst_n", verilog=verilog
+)
 ```
 
 ---
@@ -338,8 +354,15 @@ wrapper = generate_bus_wrapper(
 )
 Path("sc_lif_axi_lite.v").write_text(wrapper)
 
-# 3. Generate constraints
-xdc = generate_constraints("sc_lif", format="xdc", target_freq_mhz=100)
+# 3. Generate constraints for the wrapper, which is the top of the design
+xdc = generate_constraints(
+    "sc_lif_axi_lite",
+    format="xdc",
+    target_freq_mhz=100,
+    clock_port="S_AXI_ACLK",
+    reset_port="S_AXI_ARESETN",
+    verilog=wrapper,
+)
 Path("sc_lif.xdc").write_text(xdc)
 
 # 4. Generate Vivado project

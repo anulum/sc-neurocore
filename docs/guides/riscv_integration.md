@@ -242,8 +242,14 @@ driver = generate_riscv_driver(
     rtos="freertos",
 )
 
-# 4. Generate constraints
-constraints = generate_constraints("sc_lif", target_freq_mhz=250)
+# 4. Generate constraints for the wrapper, which is the top of the design
+constraints = generate_constraints(
+    "sc_lif_axi_lite",
+    target_freq_mhz=250,
+    clock_port="S_AXI_ACLK",
+    reset_port="S_AXI_ARESETN",
+    verilog=wrapper,
+)
 
 # 5. Write all artefacts
 with open("sc_lif.v", "w") as f:

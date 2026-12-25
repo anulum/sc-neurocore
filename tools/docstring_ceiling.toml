@@ -298,7 +298,6 @@
 "src/sc_neurocore/compiler/c_fixed_emitter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/certification_gen.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/cocotb_gen.py" = { DOC105 = 1 }
-"src/sc_neurocore/compiler/constraint_gen.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/cordic.py" = { DOC101 = 2, DOC103 = 2 }
 "src/sc_neurocore/compiler/cordic_native.py" = { DOC101 = 2, DOC103 = 2 }
 "src/sc_neurocore/compiler/cordic_verilog.py" = { DOC101 = 1, DOC103 = 1 }
@@ -306,7 +305,7 @@
 "src/sc_neurocore/compiler/equation_ir_compiler.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/equation_lowering.py" = { DOC105 = 1, DOC404 = 1 }
 "src/sc_neurocore/compiler/equivalence_check.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC605 = 1 }
-"src/sc_neurocore/compiler/equivalence_miter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/compiler/equivalence_miter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/compiler/exact_normal.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2 }
 "src/sc_neurocore/compiler/expr_lut_tables.py" = { DOC105 = 5, DOC203 = 15, DOC503 = 1 }
 "src/sc_neurocore/compiler/fixed_expression_ranges.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }

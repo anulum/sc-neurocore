@@ -182,6 +182,29 @@ def _module_header(verilog: str, top: str) -> str:
     return verilog[open_idx + 1 : close_idx]
 
 
+def _port_declarations(verilog: str, top: str) -> list[tuple[str, re.Match[str]]]:
+    """Return every port of ``top`` in order with the declaration that types it.
+
+    A name without a direction of its own shares the declaration before it. Raises
+    :class:`ValueError` if the module has no ports or one that is not a plain input
+    or output.
+    """
+    header = _module_header(_SOURCE_COMMENTS.sub(" ", verilog), top).strip()
+    if not header:
+        raise ValueError(f"no ports parsed for module {top!r}")
+    ports: list[tuple[str, re.Match[str]]] = []
+    for item in header.split(","):
+        item = item.strip()
+        declaration = _PORT_RE.fullmatch(item)
+        if declaration is not None:
+            ports.append((declaration.group("name"), declaration))
+        elif ports and _ANSI_NAME.fullmatch(item):
+            ports.append((item, ports[-1][1]))
+        else:
+            raise ValueError(f"unsupported ANSI port {item!r} for module {top!r}")
+    return ports
+
+
 def parse_module_interface(
     verilog: str, top: str, *, params: dict[str, int] | None = None
 ) -> list[MiterPort]:
@@ -193,7 +216,7 @@ def parse_module_interface(
         Verilog source containing the module.
     top : str
         Module name whose interface to parse.
-    params : dict[str, int], optional
+    params : dict[str, int] | None, default=None
         Values for any parameters used in port width expressions (e.g.
         ``{"DATA_WIDTH": 16}``). Widths that reference an unlisted parameter
         raise :class:`ValueError`.
@@ -204,28 +227,18 @@ def parse_module_interface(
         The ports in declaration order.
     """
     params = params or {}
-    header = _module_header(_SOURCE_COMMENTS.sub(" ", verilog), top).strip()
-    if not header:
-        raise ValueError(f"no ports parsed for module {top!r}")
     ports: list[MiterPort] = []
-    for item in header.split(","):
-        item = item.strip()
-        decl = _PORT_RE.fullmatch(item)
-        if decl is None:
-            if ports and _ANSI_NAME.fullmatch(item):
-                ports.append(replace(ports[-1], name=item))
-                continue
-            raise ValueError(f"unsupported ANSI port {item!r} for module {top!r}")
+    for name, decl in _port_declarations(verilog, top):
         msb, lsb = decl.group("msb"), decl.group("lsb")
         if msb is None:
             width = 1
         else:
             width = _eval_width_expr(msb, params) - _eval_width_expr(lsb, params) + 1
             if width < 1:
-                raise ValueError(f"non-positive width for port {decl.group('name')!r}")
+                raise ValueError(f"non-positive width for port {name!r}")
         ports.append(
             MiterPort(
-                name=decl.group("name"),
+                name=name,
                 width=width,
                 signed=decl.group("signed") is not None,
                 direction=decl.group("direction"),
