@@ -33,7 +33,8 @@ password so it can be rotated. Browser principals must differ from service
 principals. Schema errors never echo credential fields or their input context.
 Expiry timestamps must include
 a timezone and convert to a UTC date within years 1–9999; an offset that moves
-an otherwise valid timestamp outside that range returns `422`.
+an otherwise valid timestamp outside that range returns `422`. An update that leaves
+`expires_at_utc` out keeps the stored expiry; `null` makes the account permanent.
 
 ## What is gated
 

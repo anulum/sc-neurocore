@@ -19,6 +19,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
 
 from sc_neurocore.studio.platform.identity_io import (
@@ -45,6 +46,15 @@ _ADMIN_ROLE = "studio.admin"
 
 class StudioIdentityLifecycleError(StudioIdentityRefused):
     """Raised when an identity mutation would break lifecycle invariants."""
+
+
+class StoredExpiry(Enum):
+    """Say that an update leaves the expiry of an account as it is stored.
+
+    ``None`` already has a meaning of its own: the account never expires.
+    """
+
+    KEEP = "keep"
 
 
 @dataclass(frozen=True, slots=True)
@@ -421,7 +431,7 @@ def update_studio_identity_record(
     principal_id: str,
     roles: Sequence[str],
     active: bool,
-    expires_at_utc: str | None,
+    expires_at_utc: str | None | StoredExpiry = StoredExpiry.KEEP,
 ) -> StudioIdentityPublicRecord:
     """Atomically update mutable service-account metadata.
 
@@ -429,16 +439,17 @@ def update_studio_identity_record(
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
-    principal_id:
+    principal_id : str
         Existing service-account identifier to update.
-    roles:
+    roles : Sequence[str]
         Replacement role set. The set must be non-empty.
-    active:
+    active : bool
         Replacement active flag.
-    expires_at_utc:
-        Optional replacement UTC expiry timestamp.
+    expires_at_utc : str | None | StoredExpiry, default=StoredExpiry.KEEP
+        Replacement UTC expiry timestamp, or ``None`` for an account that never
+        expires. Left out, the stored expiry stays.
 
     Returns
     -------
@@ -456,14 +467,22 @@ def update_studio_identity_record(
         store = load_studio_identity_store(path)
         clean_principal_id = _parse_principal_id(principal_id)
         clean_roles = frozenset(_parse_roles(roles))
-        clean_expires_at = _parse_expiry(expires_at_utc)
+        replacement = (
+            expires_at_utc
+            if isinstance(expires_at_utc, StoredExpiry)
+            else _parse_expiry(expires_at_utc)
+        )
         updated: StudioIdentityRecord | None = None
         records: list[StudioIdentityRecord] = []
         for record in store.service_accounts:
             if record.principal_id == clean_principal_id:
                 updated = StudioIdentityRecord(
                     active=active,
-                    expires_at_utc=clean_expires_at,
+                    expires_at_utc=(
+                        record.expires_at_utc
+                        if isinstance(replacement, StoredExpiry)
+                        else replacement
+                    ),
                     principal_id=record.principal_id,
                     roles=clean_roles,
                     token_sha256=record.token_sha256,
@@ -489,7 +508,7 @@ def update_studio_browser_user_record(
     username: str,
     roles: Sequence[str],
     active: bool,
-    expires_at_utc: str | None,
+    expires_at_utc: str | None | StoredExpiry = StoredExpiry.KEEP,
 ) -> StudioBrowserUserPublicRecord:
     """Atomically update mutable browser-user metadata.
 
@@ -498,16 +517,17 @@ def update_studio_browser_user_record(
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
-    username:
+    username : str
         Existing browser-login username to update.
-    roles:
+    roles : Sequence[str]
         Replacement role set. The set must be non-empty.
-    active:
+    active : bool
         Replacement active flag.
-    expires_at_utc:
-        Optional replacement UTC expiry timestamp.
+    expires_at_utc : str | None | StoredExpiry, default=StoredExpiry.KEEP
+        Replacement UTC expiry timestamp, or ``None`` for an account that never
+        expires. Left out, the stored expiry stays.
 
     Returns
     -------
@@ -525,14 +545,22 @@ def update_studio_browser_user_record(
         store = load_studio_identity_store(path)
         clean_username = _parse_username(username)
         clean_roles = frozenset(_parse_roles(roles))
-        clean_expires_at = _parse_expiry(expires_at_utc)
+        replacement = (
+            expires_at_utc
+            if isinstance(expires_at_utc, StoredExpiry)
+            else _parse_expiry(expires_at_utc)
+        )
         updated: StudioBrowserUserRecord | None = None
         records: list[StudioBrowserUserRecord] = []
         for record in store.browser_users:
             if record.username == clean_username:
                 updated = StudioBrowserUserRecord(
                     active=active,
-                    expires_at_utc=clean_expires_at,
+                    expires_at_utc=(
+                        record.expires_at_utc
+                        if isinstance(replacement, StoredExpiry)
+                        else replacement
+                    ),
                     password_pbkdf2_sha256=record.password_pbkdf2_sha256,
                     principal_id=record.principal_id,
                     roles=clean_roles,
@@ -953,6 +981,7 @@ __all__ = [
     "restore_studio_identity_text",
     "DEFAULT_BROWSER_USER_PASSWORD_ITERATIONS",
     "IDENTITY_SCHEMA_VERSION",
+    "StoredExpiry",
     "StudioBrowserUserPublicRecord",
     "StudioBrowserUserRecord",
     "StudioIdentityAuthenticator",

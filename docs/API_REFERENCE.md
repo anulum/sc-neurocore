@@ -59721,6 +59721,12 @@ ValueError
 Raised when an identity mutation would break lifecycle invariants.
 
 
+### Class `StoredExpiry`
+Say that an update leaves the expiry of an account as it is stored.
+
+``None`` already has a meaning of its own: the account never expires.
+
+
 ### Class `StudioIdentityRecord`
 Persistent Studio service-account identity.
 
@@ -59867,7 +59873,8 @@ roles:
 active:
     Replacement active flag.
 expires_at_utc:
-    Optional replacement UTC expiry timestamp.
+    Replacement UTC expiry timestamp, or ``None`` for an account that never
+    expires. Left out, the stored expiry stays.
 
 Returns
 -------
@@ -59898,7 +59905,8 @@ roles:
 active:
     Replacement active flag.
 expires_at_utc:
-    Optional replacement UTC expiry timestamp.
+    Replacement UTC expiry timestamp, or ``None`` for an account that never
+    expires. Left out, the stored expiry stays.
 
 Returns
 -------

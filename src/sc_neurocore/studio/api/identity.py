@@ -42,7 +42,7 @@ from sc_neurocore.studio.platform import (
     update_studio_browser_user_record,
     update_studio_identity_record,
 )
-from sc_neurocore.studio.platform.identity import restore_studio_identity_text
+from sc_neurocore.studio.platform.identity import StoredExpiry, restore_studio_identity_text
 from sc_neurocore.studio.platform.identity_io import identity_store_mutation, read_identity_text
 from sc_neurocore.studio.platform.identity_refusals import (
     StudioIdentityConflict,
@@ -51,6 +51,15 @@ from sc_neurocore.studio.platform.identity_refusals import (
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
 
 IDENTITY_REQUEST_INVALID = "Studio identity request could not be validated."
+
+
+def _requested_expiry(
+    update: StudioIdentityServiceAccountUpdateRequest | StudioBrowserUserUpdateRequest,
+) -> str | None | StoredExpiry:
+    """Tell a field that was left out from an explicit ``null``."""
+    if "expires_at_utc" in update.model_fields_set:
+        return update.expires_at_utc
+    return StoredExpiry.KEEP
 
 
 def build_identity_router(context: StudioApiContext) -> APIRouter:
@@ -369,7 +378,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
                 updated = update_studio_identity_record(
                     identity_path,
                     active=update.active,
-                    expires_at_utc=update.expires_at_utc,
+                    expires_at_utc=_requested_expiry(update),
                     principal_id=principal_id,
                     roles=update.roles,
                 )
@@ -422,7 +431,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
                 updated = update_studio_browser_user_record(
                     identity_path,
                     active=update.active,
-                    expires_at_utc=update.expires_at_utc,
+                    expires_at_utc=_requested_expiry(update),
                     roles=update.roles,
                     username=username,
                 )

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6007
+expected_file_count = 6008
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24059,3 +24059,7 @@ rationale = "Load a generated Python driver and run C programs with a generated 
 [[file]]
 path = "tests/deployment_support.py"
 rationale = "Verilog text whose resources the deployment estimator counts."
+
+[[file]]
+path = "tests/test_studio_identity_expiry_updates.py"
+rationale = "Update accounts over the administration routes: the expiry changes only when the request names it."

@@ -527,7 +527,8 @@ runtime features:
   `/api/studio/identity/service-accounts/{principal_id}` returns one account,
   and `PATCH /api/studio/identity/service-accounts/{principal_id}` updates
   roles, active state, and optional UTC expiry while preserving the stored
-  bearer-token hash. The backend reloads the identity authenticator after a
+  bearer-token hash. A request without `expires_at_utc` leaves the stored expiry
+  as it is; `null` removes it. The backend reloads the identity authenticator after a
   successful update, so role changes apply without a Studio restart. Updates
   fail with `409` if they would remove the final active unexpired
   `studio.admin` principal.
@@ -574,7 +575,8 @@ runtime features:
   `/api/studio/identity/browser-users/{username}` returns one password-free
   browser-user record, and `PATCH /api/studio/identity/browser-users/{username}`
   updates roles, active state, and optional UTC expiry while preserving the
-  stored password verifier. The backend reloads the identity authenticator
+  stored password verifier. The expiry follows the same rule: left out, it
+  stays; `null` removes it. The backend reloads the identity authenticator
   after a successful update, so disabling a browser user or changing roles
   applies without a Studio restart. The same last-admin guard prevents
   browser-user changes that would remove the final active admin path. The Admin
