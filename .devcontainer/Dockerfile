@@ -10,7 +10,7 @@
 # Every download is verified against a pinned SHA-256 before it is unpacked or run.
 
 ARG PYTHON_VERSION=3.14.11
-FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+FROM python:${PYTHON_VERSION}-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 
 # A pipeline fails when any of its commands fails, so a failed download never reaches its checksum.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]

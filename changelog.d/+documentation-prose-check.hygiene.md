@@ -8,5 +8,5 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The documentation says what it means: vale 3.30.0 refuses words that praise without saying anything, at commit and in
+The documentation says what it means: vale 3.33.1 refuses words that praise without saying anything, at commit and in
 CI. Forty-one sentences now state the property instead, for example "from the median" in place of "robust".

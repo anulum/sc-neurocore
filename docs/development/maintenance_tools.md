@@ -552,7 +552,7 @@ python tools/docs_release_archive.py export build/site
 
 ### Prose of the pages
 
-Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in
+Vale 3.33.1 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in
 `.vale/styles/House/PlainLanguage.yml` refuses words that praise without saying anything; the message names the word.
 Write the property that was meant: "the noise scale comes from the median" and not a word for being good. Text in
 quotation marks is left alone, so the title of a cited paper stays as printed.
