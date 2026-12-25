@@ -224,6 +224,8 @@ export default function RecordingsPanel() {
           await attachProjectDataset(target.name, target.revision, current.job_id, controller.signal);
           setDatasetRefresh(refresh => refresh + 1);
           setMessage("Recording verified and attached to the project.");
+        } else if (action === "inspect" && explicitGeometry) {
+          setMessage("Header checked. Choose Compress to check every event or run.");
         } else {
           setMessage(action === "inspect" ? "Recording inspected." : "Recording verified.");
         }

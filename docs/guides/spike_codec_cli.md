@@ -113,6 +113,18 @@ only the flattened length. Use one row for a single BCI channel mask.
 The importer checks that every run matches the supplied shape and writes
 a framed recording without changing the source.
 
+In Studio, enter **Samples** and **Channels** for both formats. **Inspect**
+checks the CSV header or compares the RLE length with the product of those
+two values. Choose **Compress** to check the events or runs. For example,
+with four samples and two channels, an event at sample 4 passes the header
+check and fails during compression. Valid sample indices run from 0 to 3.
+
+If Studio rejects the recording, save CSV as UTF-8, sort by sample then
+channel and remove duplicate pairs. For RLE, check that the runs fill the
+declared raster exactly. For NumPy, supply one numeric array in an NPY file.
+Extract the desired array first if the source is an NPZ archive. For PCM16
+WAV, supply complete frames across all channels and use the rate in the header.
+
 The legacy Python class in `sc_neurocore.bci_studio.bci_studio` accepts
 one-dimensional arrays of zeros and ones. It rejects masked samples because
 the format cannot distinguish a missing observation from a recorded zero

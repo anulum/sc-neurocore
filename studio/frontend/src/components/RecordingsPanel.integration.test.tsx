@@ -398,6 +398,26 @@ describe("a recording", () => {
     expect(field("Sample rate (Hz)")).toBeNull();
   }, 120_000);
 
+  it.each([
+    ["csv", "sample,channel\n0,0\n4,1\n", "The events of the CSV must be sorted, unique and inside the given rows and channels."],
+    ["legacy-rle", Uint8Array.of(8, 0, 0, 0, 1, 7), "The legacy RLE recording is damaged: its runs do not fill its raster."],
+  ] as const)("checks only the header of %s until compression reads the recording", async (format, data, reason) => {
+    await open();
+    await pick(new File([data], format === "csv" ? "events.csv" : "legacy.rle"));
+    await enter("Format", format);
+    await enter("Samples", "4");
+    await enter("Channels", "2");
+    press("Inspect");
+    await shows(() => status() !== "" && receipt() !== null);
+    expect(status()).toBe("Header checked. Choose Compress to check every event or run.");
+    press("Compress");
+    await shows(() => alerts().length > 0);
+    expect(alerts()).toEqual([reason]);
+    expect(await record()).toMatchObject({ status: "failed", result: null });
+    expect(receipt()).toBeNull();
+    expect(status()).toBe("");
+  }, 120_000);
+
   it("the service cannot read is refused with the reason the service gives, and is given back", async () => {
     await open();
     await pick(new File(["data"], "notes.npy"));
