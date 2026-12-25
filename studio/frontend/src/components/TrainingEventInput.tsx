@@ -7,6 +7,7 @@
 // SC-NeuroCore — Event training input editor
 
 import { useEffect, useRef, useState } from "react";
+import { failureText } from "../failureText";
 import { readEventTrainingData } from "../studioEventTrainingData";
 import type { TrainingConfigurationProps } from "./TrainingConfiguration";
 
@@ -53,7 +54,7 @@ export default function TrainingEventInput({ config, setConfig, onDirtyChange }:
       setError(null);
       onDirtyChange(false);
     } catch (failure: unknown) {
-      setError(failure instanceof Error ? failure.message : "Event input could not be read");
+      setError(failureText(failure));
       onDirtyChange(true);
     }
   }
@@ -72,9 +73,7 @@ export default function TrainingEventInput({ config, setConfig, onDirtyChange }:
       setText(contents);
       setError(null);
     } catch (failure: unknown) {
-      if (selected === version.current) {
-        setError(failure instanceof Error ? failure.message : "Event input file could not be read");
-      }
+      if (selected === version.current) setError(failureText(failure));
     }
   }
 

@@ -9,11 +9,7 @@
 // @vitest-environment happy-dom
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
-
-import { useStudioStore } from "../stores/studio";
+import { describe, expect, it } from "vitest";
 
 import {
   TrainingCheckpointControls,
@@ -24,76 +20,8 @@ import {
   TrainingWeightMaterializationStrip,
   TrainingWeightRestorePlanStrip,
 } from "./TrainingMonitor";
-import TrainingMonitor from "./TrainingMonitor";
 
 describe("TrainingMonitor", () => {
-  it("keeps an uncertain retained run active and does not offer a new Train action", async () => {
-    const original = useStudioStore.getState();
-    const host = document.createElement("div");
-    const root = createRoot(host);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", {
-      headers: { "content-type": "application/json" },
-    })));
-    try {
-      await act(async () => { root.render(<TrainingMonitor />); });
-      await act(async () => {
-        useStudioStore.setState({
-          trainingJobId: "sj_uncertain",
-          trainingStatus: "unknown",
-          trainingEpochs: [],
-          trainingJobs: [{ job_id: "sj_uncertain", status: "unknown", config: null }],
-          trainingObservedConfig: null,
-        });
-      });
-      const html = host.innerHTML;
-
-      expect(html).toContain("Run status is uncertain; refresh runs to reconnect");
-      expect(html).toContain("config not recorded");
-      expect(html).toContain("Refresh to confirm the run before stopping");
-      expect(html).toContain("disabled=\"\" title=\"Refresh to confirm the run before stopping\"");
-      expect(html).not.toContain(">Train</button>");
-    } finally {
-      await act(async () => { root.unmount(); });
-      useStudioStore.setState(original, true);
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("words the run's state as one status, so a start and a stop are each announced once", async () => {
-    const original = useStudioStore.getState();
-    const host = document.createElement("div");
-    const root = createRoot(host);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", {
-      headers: { "content-type": "application/json" },
-    })));
-    /**
-     * Return the texts of the monitor's status regions that name the run's state.
-     *
-     * @returns Each such region's text.
-     */
-    const stateRegions = (): string[] => [...host.querySelectorAll('[role="status"]')]
-      .map((region) => region.textContent)
-      .filter((text) => text.startsWith("Training "));
-    try {
-      await act(async () => { root.render(<TrainingMonitor />); });
-      await act(async () => {
-        useStudioStore.setState({ trainingJobId: null, trainingStatus: "idle", trainingEpochs: [], trainingJobs: [] });
-      });
-      expect(stateRegions()).toEqual(["Training idle"]);
-      await act(async () => { useStudioStore.setState({ trainingJobId: "sj_run", trainingStatus: "running" }); });
-      expect(stateRegions()).toEqual(["Training running"]);
-      await act(async () => { useStudioStore.setState({ trainingStatus: "cancelled" }); });
-      expect(stateRegions()).toEqual(["Training cancelled"]);
-      // The word "Training" is spoken only; the badge still shows the bare state.
-      const hidden = host.querySelector('[role="status"] .visually-hidden');
-      expect(hidden?.textContent).toBe("Training ");
-    } finally {
-      await act(async () => { root.unmount(); });
-      useStudioStore.setState(original, true);
-      vi.unstubAllGlobals();
-    }
-  });
-
   it("shows retained runs and labels a legacy row without recorded config", () => {
     const html = renderToStaticMarkup(
       <TrainingJobPicker

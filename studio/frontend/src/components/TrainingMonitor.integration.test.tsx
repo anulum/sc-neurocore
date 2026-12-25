@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — how the training view names the state of a real run
+
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { fetchStudioJobAtStatusRoute, fetchTrainingStatus, startTraining, submitModelScanJob } from "../api/client";
+import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import { trainingRequestBody } from "../trainingRequest";
+import TrainingMonitor from "./TrainingMonitor";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const headers = settings.requestHeaders;
+const initial = useStudioStore.getState();
+/** A run that goes on until somebody ends it. */
+const endless = { ...initial.trainingConfig, epochs: 1_000_000 };
+/** The service that has run into trouble, and the one that came after it. */
+let server: CandidateTestServer | undefined;
+/** A run whose worker is on a machine that cannot be reached. */
+let lost = "";
+let host: HTMLElement;
+let root: Root;
+
+beforeAll(async () => {
+  const first = await startCandidateTestServer();
+  server = first;
+  dom.happyDOM.setURL(first.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  // Another job is at work beside it, on the machine of the service.
+  const [run, scan] = await Promise.all([startTraining(trainingRequestBody(endless)), submitModelScanJob()]);
+  lost = run.job_id;
+  await jobReaches(() => fetchTrainingStatus(lost), "running");
+  await jobReaches(() => fetchStudioJobAtStatusRoute(scan.status_route), "running");
+  await loseServer(first, lost);
+  server = await startCandidateTestServer(undefined, undefined, "host", undefined, undefined, first.root);
+  dom.happyDOM.setURL(server.origin);
+}, 300_000);
+
+beforeEach(async () => {
+  useStudioStore.setState({ trainingConfig: endless });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<TrainingMonitor />);
+  await shows(() => [...picker().options].some(({ value }) => value === lost));
+}, 90_000);
+
+afterEach(async () => {
+  root.unmount();
+  await dom.happyDOM.abort();
+  host.remove();
+  useStudioStore.setState(initial, true);
+}, 60_000);
+
+afterAll(async () => {
+  settings.requestHeaders = headers;
+  await server?.stop();
+}, 90_000);
+
+/** Wait until the page shows something; the page runs by itself, as it does for a reader. */
+async function shows(seen: () => boolean): Promise<void> {
+  await expect.poll(seen, { timeout: 90_000, interval: 20 }).toBe(true);
+}
+
+/** The list of retained runs. */
+function picker(): HTMLSelectElement {
+  const list = host.querySelector("#training-retained-job");
+  if (!(list instanceof HTMLSelectElement)) throw new Error("The page has no list of runs.");
+  return list;
+}
+
+/** A button of the page, or `undefined` while there is none with this name. */
+const button = (name: string) => [...host.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === name);
+
+/** What the page announces about the state of the run. */
+const announced = () => [...host.querySelectorAll('[role="status"]')]
+  .map(({ textContent }) => textContent).filter((text) => text.startsWith("Training "));
+
+it("announces each state of a run once, from the start to the stop", async () => {
+  expect(announced()).toEqual(["Training idle"]);
+  const states: string[] = [];
+  const watch = new MutationObserver(() => {
+    const now = announced().join(" and ");
+    if (now !== states.at(-1)) states.push(now);
+  });
+  watch.observe(host, { characterData: true, childList: true, subtree: true });
+  try {
+    button("Train")?.click();
+    await shows(() => announced().includes("Training running"));
+    expect([button("Train"), button("Stop")?.disabled, button("Stop")?.title]).toEqual([undefined, false, "Request cooperative stop"]);
+    button("Stop")?.click();
+    await shows(() => announced().includes("Training stopped"));
+  } finally { watch.disconnect(); }
+  // Nowhere two of them, and none a second time.
+  expect(new Set(states).size).toBe(states.length);
+  expect(states.filter((state) => state === "Training running" || state === "Training stopped")).toEqual(["Training running", "Training stopped"]);
+  expect(states.every((state) => /^Training [a-z]+$/.test(state))).toBe(true);
+  expect(button("Train")?.disabled).toBe(false);
+  // The word "Training" is spoken only; the badge shows the bare state.
+  const [state] = [...host.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === "Training stopped");
+  expect(state?.querySelector(".visually-hidden")?.textContent).toBe("Training ");
+}, 120_000);
+
+it("neither stops nor replaces a run of which nobody knows whether it goes on", async () => {
+  expect([...picker().options].find(({ value }) => value === lost)?.textContent).toBe(`${lost} · unknown`);
+  picker().value = lost;
+  picker().dispatchEvent(new Event("change", { bubbles: true }));
+  await shows(() => announced().includes("Training unknown"));
+  expect(host.textContent).toContain("Run status is uncertain; refresh runs to reconnect");
+  expect(button("Train")).toBeUndefined();
+  expect([button("Stop")?.disabled, button("Stop")?.title]).toEqual([true, "Refresh to confirm the run before stopping"]);
+  expect(button("Resume from checkpoint")?.disabled).toBe(true);
+}, 120_000);
