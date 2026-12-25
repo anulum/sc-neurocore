@@ -69,6 +69,7 @@ from sc_neurocore.neurons._stochastic_threshold import (
     Lfsr16Threshold,
 )
 from sc_neurocore.neurons.equation_evaluation import evaluate_condition, evaluate_scalar
+from sc_neurocore.neurons.equation_names import names_as_read
 from sc_neurocore.neurons.equation_namespace import build_eval_namespace
 from sc_neurocore.neurons.equation_random import (
     XI_SITE,
@@ -141,6 +142,10 @@ class EquationNeuron:
         assigns them. The caller's mapping is never mutated. Strict units
         still require an explicit quantity for every equation variable.
 
+        A name that an equation reads in another spelling is kept in that one:
+        the micro sign (U+00B5) becomes the Greek mu (U+03BC), in
+        :attr:`parameters` and in :attr:`state` alike.
+
         The diffusion-noise symbol ``xi`` is a white-noise sample: a standard
         normal draw divided by ``sqrt(dt)``, so that ``xi * dt`` has variance
         ``dt`` (Euler–Maruyama). Every occurrence of ``xi`` in a step reads the
@@ -189,9 +194,10 @@ class EquationNeuron:
         if isinstance(substeps, bool) or not isinstance(substeps, int) or substeps < 1:
             raise EquationRefusal(f"substeps must be a positive integer, got {substeps!r}")
 
+        equations = names_as_read(equations, "equation")
         self.equations = equations
         self.threshold_expr = threshold
-        self.reset_rules = reset or {}
+        self.reset_rules = names_as_read(reset or {}, "reset")
         self.method = method
         self.detection = detection
         self.substeps = substeps
@@ -313,15 +319,15 @@ class EquationNeuron:
         self._namespace["randn"] = self._random.randn
         self._namespace["poisson"] = self._random.poisson
         self._namespace["poisson_grid"] = self._random.poisson_grid
-        raw_parameters = parameters or {}
+        raw_parameters = names_as_read(parameters or {}, "parameter")
         # The neuron's own copy: it mutates its state as it steps, and a mapping
         # shared with the caller (or with every neuron of a population built from
         # one parameter set) would make them one trajectory.
-        raw_state = dict(state) if state else {k: 0.0 for k in equations}
+        raw_state = dict(names_as_read(state, "state")) if state else {k: 0.0 for k in equations}
         if not self._strict_units:
             for name in equations:
                 raw_state.setdefault(name, 0.0)
-        raw_constants = constants or {}
+        raw_constants = names_as_read(constants or {}, "constant")
         previous_aliases = {f"{name}_prev" for name in equations}
         occupied_names = set(equations) | set(raw_parameters) | set(raw_state) | set(raw_constants)
         alias_collisions = sorted(previous_aliases & occupied_names)

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6073
+expected_file_count = 6076
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24323,3 +24323,15 @@ rationale = "Judge clock crossings of real netlists in OpenSTA, with unsafe ones
 [[file]]
 path = "tests/test_asic_flow/test_flow_driver.py"
 rationale = "Start the shell driver of the ASIC flow with real tools, and with commands it refuses."
+
+[[file]]
+path = "src/sc_neurocore/neurons/equation_names.py"
+rationale = "Names of an equation in the spelling that Python's grammar reads, and the refusal of two that it takes for one."
+
+[[file]]
+path = "tests/test_fuzz_equation_mlir_lowering_inputs.py"
+rationale = "Drawn names and texts for the emitters of equations and MLIR; each is taken or refused by name."
+
+[[file]]
+path = "tests/test_equation_names.py"
+rationale = "Typed names against the names of Python's own tree, equal runs under every spelling, refused pairs and the Studio's routes."

@@ -1156,10 +1156,10 @@ index or another call, and reading any other attribute, are refused: the
 values an expression holds (array scalars, unit quantities, the supplied
 functions) carry methods that write files and expose their classes.
 
-Four focused responsibilities are split into sibling modules that
+Five focused responsibilities are split into sibling modules that
 `EquationNeuron` composes: the AST gate (`equation_safety.py`), the translator
-from a checked tree to a program (`equation_program.py`), the numpy evaluation
-namespace with clipped `sigmoid`, `exprel`, and checked `sqrt`
+from a checked tree to a program (`equation_program.py`), the spelling of names
+(`equation_names.py`), the numpy evaluation namespace with clipped `sigmoid`, `exprel`, and checked `sqrt`
 (`equation_namespace.py`), and the strict pint-backed unit runtime
 (`equation_units_runtime.py`). A program costs more per evaluation than
 bytecode. `benchmarks/bench_equation_program.py` times fourteen expressions as
@@ -1170,6 +1170,14 @@ and records the time of whole neuron steps for three configurations. The
 interpreter path that programs replaced can no longer be measured; one
 measurement made while both existed gave 1 % to 22 % more per neuron step.
 The numerical results are identical.
+
+A name may use letters of any alphabet. Python's grammar reads several
+characters as one letter, for example the micro sign of most keyboards
+(U+00B5) as the Greek mu (U+03BC). `EquationNeuron` keeps the names of
+equations, parameters, constants, states and resets in the spelling that the
+expressions read (`equation_names.py`), and refuses two names of one mapping
+that are the same name in an expression. Hardware names are narrower: a
+generated circuit takes ASCII letters, digits and underscores only.
 
 Three rules bound what an accepted expression can request. An array function
 of the equation namespace cannot be handed an output array: a positional
@@ -1199,6 +1207,7 @@ PYTHONPATH=src .venv/bin/python -m coverage run --rcfile=/dev/null \
     tests/test_edge_crossing_detection*.py \
     tests/test_universal_dsl*.py \
     tests/test_equation_namespace.py \
+    tests/test_equation_names.py \
     tests/test_equation_safety_acceptance.py \
     tests/test_equation_safety_structure.py \
     tests/test_equation_safety_capabilities.py \
@@ -1207,15 +1216,17 @@ PYTHONPATH=src .venv/bin/python -m coverage run --rcfile=/dev/null \
     tests/test_equation_evaluation.py \
     tests/test_equation_units_runtime.py -q
 PYTHONPATH=src .venv/bin/python -m coverage report --rcfile=/dev/null \
-    --include='src/sc_neurocore/neurons/equation_builder.py,src/sc_neurocore/neurons/equation_namespace.py,src/sc_neurocore/neurons/equation_program.py,src/sc_neurocore/neurons/equation_safety.py,src/sc_neurocore/neurons/equation_units_runtime.py' \
+    --include='src/sc_neurocore/neurons/equation_builder.py,src/sc_neurocore/neurons/equation_names.py,src/sc_neurocore/neurons/equation_namespace.py,src/sc_neurocore/neurons/equation_program.py,src/sc_neurocore/neurons/equation_safety.py,src/sc_neurocore/neurons/equation_units_runtime.py' \
     --fail-under=100 -m
 PYTHONPATH=src .venv/bin/python -m mypy --strict \
     src/sc_neurocore/neurons/equation_builder.py \
+    src/sc_neurocore/neurons/equation_names.py \
     src/sc_neurocore/neurons/equation_namespace.py \
     src/sc_neurocore/neurons/equation_program.py \
     src/sc_neurocore/neurons/equation_safety.py \
     src/sc_neurocore/neurons/equation_units_runtime.py \
     tests/test_equation_builder_contracts.py \
+    tests/test_equation_names.py \
     tests/test_equation_namespace.py \
     tests/test_equation_safety_acceptance.py \
     tests/test_equation_safety_structure.py \

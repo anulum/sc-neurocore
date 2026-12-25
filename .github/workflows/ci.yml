@@ -2624,6 +2624,7 @@ jobs:
             tests/test_studio_analysis_budget_enforcement.py \
             tests/test_studio_nullcline_budget.py \
             tests/test_studio_experiment_http.py \
+            tests/test_equation_names.py \
             tests/test_studio_constructor_buffer_budget.py \
             tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_json_model_schema_is_bound_in_a_descriptor_free_installation\
             tests/test_studio_model_run_contract_routes.py \

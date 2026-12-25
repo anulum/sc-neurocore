@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
+from sc_neurocore.neurons.equation_names import name_as_read, names_as_read
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.studio.analysis_contract import (
     MODEL_DEFINED_UNIT,
     DomainStatus,
@@ -38,10 +40,19 @@ NULLCLINE_SCHEMA_VERSION = "studio.nullclines.v2"
 DEFAULT_RANGES: dict[int, tuple[float, float]] = {0: (-80.0, 40.0), 1: (-1.0, 1.0)}
 
 _EVALUATION_ERRORS: tuple[type[BaseException], ...] = (ArithmeticError, ValueError, TypeError)
+_Value = TypeVar("_Value")
 
 
 def _input_error(field: str, reason: str) -> ModelInputError:
     return ModelInputError(model=ODE_MODEL_NAME, field=field, reason=reason)
+
+
+def _values_as_read(values: dict[str, _Value], field: str, kind: str) -> dict[str, _Value]:
+    """Return the values of one field under the names that the equations read."""
+    try:
+        return names_as_read(values, kind)
+    except EquationRefusal as refusal:
+        raise _input_error(field, str(refusal)) from refusal
 
 
 def _build_neuron(
@@ -79,6 +90,8 @@ def nullclines_2d(
         Parameter values.
     var_names:
         The two swept variables ``(x, y)``; both must be equation variables.
+        Every name is taken as an equation reads it, so a micro sign and the
+        Greek mu are one letter here, in ``ranges`` and in ``held``.
     ranges:
         Inclusive ``(low, high)`` range per swept variable; a missing range
         falls back to :data:`DEFAULT_RANGES`.
@@ -103,17 +116,21 @@ def nullclines_2d(
     ------
     ModelInputError
         When fewer than two variables are given, a swept variable is not an
-        equation variable, a held name is not an equation variable, a range
-        is degenerate, or an expression references an unknown symbol.
+        equation variable, a held name is not an equation variable, an equation
+        reads two names of ``held`` or of ``ranges`` as one, a range is
+        degenerate, or an expression references an unknown symbol.
     """
     if len(var_names) < 2:
         raise _input_error("var_names", "nullclines need two swept variables")
     if grid_size < 2:
         raise _input_error("grid_size", "grid_size must be at least 2")
-    v0, v1 = str(var_names[0]), str(var_names[1])
+    v0, v1 = (name_as_read(str(name)) for name in var_names[:2])
     if v0 == v1:
         raise _input_error("var_names", "the two swept variables must differ")
-    held_values = {str(name): float(value) for name, value in (held or {}).items()}
+    held_values = _values_as_read(
+        {str(name): float(value) for name, value in (held or {}).items()}, "held", "held"
+    )
+    ranges = _values_as_read(dict(ranges), "ranges", "range")
     neuron = _build_neuron(equations, params, held_values)
     declared = list(neuron.equations)
     for name in (v0, v1):

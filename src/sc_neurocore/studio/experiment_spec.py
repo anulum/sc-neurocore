@@ -40,7 +40,9 @@ import numpy as np
 
 from sc_neurocore._version import VERSION
 from sc_neurocore.neurons import equation_builder
+from sc_neurocore.neurons.equation_names import name_as_read, names_as_read
 from sc_neurocore.neurons.equation_random import draws_in
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.neurons.facet_receipts import descriptor_contract_digest_of
 from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.neurons.model_identity import SCHEMA_DIR as _SCHEMA_DIR
@@ -579,8 +581,16 @@ def _equation_variables(equations: list[str]) -> list[str]:
                 field="equations",
                 reason=f"cannot parse {text.strip()!r}; expected 'd<var>/dt = <expr>'",
             )
-        names.append(match.group(1))
+        names.append(name_as_read(match.group(1)))
     return names
+
+
+def _named_values(request: Mapping[str, Any], field: str, kind: str) -> dict[str, float]:
+    """Return the values of one request field under the names that the equations read."""
+    try:
+        return names_as_read(dict(request.get(field) or {}), kind)
+    except EquationRefusal as refusal:
+        raise ExperimentRejected(field=field, reason=str(refusal)) from refusal
 
 
 def _reset_right_hand_sides(reset: str | None) -> list[str | None]:
@@ -710,15 +720,15 @@ def resolve_ode_experiment(
     Raises
     ------
     ExperimentRejected
-        Unparsable equation, seed on noise-free equations, no complete step
-        or an oversized run.
+        Unparsable equation, two names that an equation reads as one, seed on
+        noise-free equations, no complete step or an oversized run.
     """
     max_steps = _experiment_limit(max_steps)
     equations = list(request.get("equations") or [])
     threshold = request.get("threshold") or None
     reset = request.get("reset") or None
-    params = dict(request.get("params") or {})
-    init = dict(request.get("init") or {})
+    params = _named_values(request, "params", "parameter")
+    init = _named_values(request, "init", "state")
     dt = float(request.get("dt", STUDIO_DEFAULT_DT_MS))
     duration = float(request.get("duration", 100.0))
     current = float(request.get("current", 0.0))

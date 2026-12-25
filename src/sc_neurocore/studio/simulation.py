@@ -24,6 +24,7 @@ from typing import Any
 import numpy as np
 
 from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.neurons.equation_names import names_as_read
 from sc_neurocore.neurons.equation_refusals import EquationRefusal, EquationStateFailure
 from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
 from sc_neurocore.studio.state_layout import (
@@ -330,12 +331,13 @@ def simulate(
     if n_steps < 1:
         raise ValueError(f"Duration {duration} with dt {dt} yields < 1 step")
 
+    init = names_as_read(dict(init), "state") if init else None
     neuron = from_equations(
         *equations,
         threshold=threshold,
         reset=reset if reset else None,
         params=dict(params) if params else None,
-        init=dict(init) if init else None,
+        init=init,
         dt=dt,
         rng_seed=seed if seed is not None else DEFAULT_LFSR16_SEED,
     )
