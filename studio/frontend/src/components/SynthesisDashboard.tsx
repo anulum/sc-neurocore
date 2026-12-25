@@ -20,6 +20,20 @@ import SynthesisEvidenceControls from "./SynthesisEvidenceControls";
 import HardwareCatalogue from "./HardwareCatalogue";
 
 /**
+ * Say which share of a device's resource a design uses.
+ *
+ * The share is the real one, above 100 % too: 6237 of 5280 LUTs once read "100.0%".
+ *
+ * @param used - What the design uses.
+ * @param total - What the device holds.
+ * @returns The share, or words where the device has none to share.
+ */
+function shareText(used: number, total: number): string {
+  if (total <= 0) return used > 0 ? "device has none" : "none used";
+  return percentText(used / total);
+}
+
+/**
  * One resource's usage against the device's capacity, as a labelled bar.
  *
  * @param props - The resource, what it used, what the device holds, and the
@@ -29,17 +43,15 @@ import HardwareCatalogue from "./HardwareCatalogue";
 export function ResourceBar({ label, used, total, color }: {
   label: string; used: number; total: number; color: string;
 }) {
-  // The figure is the real share; only the bar stops at full. The text was
-  // capped too, so 6237 of 5280 LUTs read "(100.0%)".
-  const share = total > 0 ? (used / total) * 100 : null;
   const over = used > total;
-  const pct = share === null ? (used > 0 ? 100 : 0) : Math.min(share, 100);
+  // Only the bar stops at full.
+  const pct = over ? 100 : total > 0 ? (used / total) * 100 : 0;
   return (
     <div style={{ marginBottom: 6 }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)", marginBottom: 2 }}>
         <span style={{ color: "var(--text-secondary)" }}>{label}</span>
         <span style={{ color: over ? "var(--error)" : "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-          {used} / {total} ({share === null ? (used > 0 ? "device has none" : "none used") : percentText(used / total)})
+          {used} / {total} ({shareText(used, total)})
           {over ? " over capacity" : ""}
         </span>
       </div>
@@ -61,21 +73,19 @@ export type FitVerdictFields = Pick<
 >;
 
 /**
- * Say whether the device holds the design, beside its resource bars.
+ * Say whether the device holds the design.
  *
  * The device is named: Gowin and Xilinx synthesis is not bound to one, so the
  * family alone would not say what the counts were judged against. A fit is by
  * count only, and a design with cells of unknown cost is not judged at all.
  *
- * @param props - The verdict, and whether it judges an estimate.
- * @returns The sentence, or nothing without a verdict.
+ * @param verdict - The server's verdict.
+ * @param estimate - Whether it judges an estimate.
+ * @returns The sentence and its colour; the sentence is empty without a verdict.
  */
-export function FitVerdict({ verdict, estimate = false }: {
-  verdict: FitVerdictFields;
-  estimate?: boolean;
-}) {
+function fitSentence(verdict: FitVerdictFields, estimate: boolean): { text: string; color: string } {
   const fits = verdict.fits_device;
-  if (fits === undefined) return null;
+  if (fits === undefined) return { text: "", color: "inherit" };
   const device = verdict.capacity_device ?? `${verdict.target.toUpperCase()} device`;
   const names: Record<string, string> = { luts: "LUTs", ffs: "flip-flops", brams: "block RAMs", dsps: "DSP blocks" };
   let text: string;
@@ -98,11 +108,25 @@ export function FitVerdict({ verdict, estimate = false }: {
       ? `The estimate does not fit the ${device}: ${lacks}.`
       : `Does not fit the ${device}: ${lacks}. Synthesis produced a netlist the device cannot hold.`;
   }
-  const color = fits === null ? "var(--warning)" : fits ? "var(--success)" : "var(--error)";
+  return { text, color: fits === null ? "var(--warning)" : fits ? "var(--success)" : "var(--error)" };
+}
+
+/**
+ * Announce whether the device holds the design, beside its resource bars.
+ *
+ * @param props - The verdict, and whether it judges an estimate.
+ * @returns The sentence, or nothing without a verdict.
+ */
+export function FitVerdict({ verdict, estimate = false }: {
+  verdict: FitVerdictFields;
+  estimate?: boolean;
+}) {
+  const said = fitSentence(verdict, estimate);
+  if (said.text === "") return null;
   return (
     <p role="status" data-testid="synthesis-fit-verdict" style={{
-      margin: "0 0 10px", fontSize: "var(--fs-body)", color,
-    }}>{text}</p>
+      margin: "0 0 10px", fontSize: "var(--fs-body)", color: said.color,
+    }}>{said.text}</p>
   );
 }
 
@@ -124,8 +148,10 @@ function SynthesisFailure({ error }: { error: string | undefined }) {
 /**
  * One target's row in the multi-target comparison.
  *
- * A failed target shows its message across the resource columns rather than
- * empty cells, so a failure is not read as a design that used nothing.
+ * A failed target shows its message across the other columns rather than
+ * empty cells, so a failure is not read as a design that used nothing. The
+ * counts stand beside the verdict of their device: alone they do not say that
+ * one block RAM is missing, or that some cells are in no count.
  *
  * @param props - The target and its result.
  * @returns The row.
@@ -137,21 +163,24 @@ function TargetComparisonRow({ target, result }: {
     return (
       <tr>
         <td style={{ padding: "3px 8px", fontWeight: 600 }}>{target.toUpperCase()}</td>
-        <td colSpan={4} style={{ padding: "3px 8px", color: "#ff5252", fontSize: "var(--fs-body)" }}>
+        <td colSpan={5} style={{ padding: "3px 8px", color: "#ff5252", fontSize: "var(--fs-body)" }}>
           <SynthesisFailure error={result.error} />
         </td>
       </tr>
     );
   }
-  const r = result.resources;
-  const u = result.utilisation;
+  const { resources, capacity } = result;
+  const fit = fitSentence(result, false);
   return (
     <tr>
       <td style={{ padding: "3px 8px", fontWeight: 600 }}>{target.toUpperCase()}</td>
-      <td style={{ padding: "3px 8px", fontFamily: "var(--font-mono)" }}>{r.luts} ({u.luts}%)</td>
-      <td style={{ padding: "3px 8px", fontFamily: "var(--font-mono)" }}>{r.ffs} ({u.ffs}%)</td>
-      <td style={{ padding: "3px 8px", fontFamily: "var(--font-mono)" }}>{r.brams} ({u.brams}%)</td>
-      <td style={{ padding: "3px 8px", fontFamily: "var(--font-mono)" }}>{r.dsps} ({u.dsps}%)</td>
+      {(["luts", "ffs", "brams", "dsps"] as const).map((kind) => (
+        <td key={kind} style={{
+          padding: "3px 8px", fontFamily: "var(--font-mono)",
+          ...(resources[kind] > capacity[kind] && { color: "var(--error)" }),
+        }}>{resources[kind]} ({shareText(resources[kind], capacity[kind])})</td>
+      ))}
+      <td style={{ padding: "3px 8px", color: fit.color }}>{fit.text}</td>
     </tr>
   );
 }
@@ -493,6 +522,7 @@ export default function SynthesisDashboard() {
                   <th style={{ padding: "3px 8px", textAlign: "left" }}>FFs</th>
                   <th style={{ padding: "3px 8px", textAlign: "left" }}>BRAMs</th>
                   <th style={{ padding: "3px 8px", textAlign: "left" }}>DSPs</th>
+                  <th style={{ padding: "3px 8px", textAlign: "left" }}>Device</th>
                 </tr>
               </thead>
               <tbody>

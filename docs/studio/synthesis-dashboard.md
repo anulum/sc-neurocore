@@ -55,8 +55,11 @@ with the real tool result.
 ### Multi-Target Comparison
 
 For an equation, click **All Targets** to run Yosys on each supported
-target. The table compares LUTs, flip-flops, block RAMs and DSPs. A failed
-row shows the diagnostic returned by the server in place of resource counts.
+target. The table compares LUTs, flip-flops, block RAMs and DSPs, each with
+its share of the named device, and says whether that device holds the design.
+Where a netlist has cells without a counted cost, the row names them and is not
+judged: its counts are a floor. A failed row shows the diagnostic returned by
+the server in place of resource counts.
 Long component names wrap within the row.
 
 ### Resource Estimation (No Yosys Required)

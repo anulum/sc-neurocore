@@ -1999,9 +1999,9 @@ export interface SynthesisTargetProvenanceMatrix {
 /**
  * One synthesis run: what it used, what the device holds, and what backs it.
  *
- * `utilisation` is derived from `resources` and `capacity` but is carried
- * explicitly, so the figure shown is the one the server computed rather than
- * one recomputed in the browser against a capacity it may have misread.
+ * `utilisation` is the server's percentage to one decimal, where 4 of 20800
+ * LUTs are 0. The panel writes its shares from `resources` and `capacity`,
+ * which it shows beside them.
  */
 export interface SynthResult {
   studio_job_receipt?: StudioJobReceipt;

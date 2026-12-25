@@ -175,6 +175,15 @@ describe("ResourceBar and FitVerdict", () => {
     expect(share(0)).toContain("0 / 53200 (0.0%)");
   });
 
+  it("says in words that a device has none of a resource, whose share cannot be given", async () => {
+    const { ResourceBar } = await import("./SynthesisDashboard");
+    const bar = (used: number) => renderToStaticMarkup(<ResourceBar label="DSPs" used={used} total={0} color="#ce93d8" />);
+    expect(bar(2)).toContain("2 / 0 (device has none) over capacity");
+    expect(bar(2)).toContain("width:100%");
+    expect(bar(0)).toContain("0 / 0 (none used)");
+    expect(bar(0)).toContain("width:0%");
+  });
+
   it("says whether the named device holds the design, naming what it lacks", async () => {
     const { FitVerdict } = await import("./SynthesisDashboard");
     const over = renderToStaticMarkup(
@@ -373,7 +382,9 @@ it("compares a synthesised XOR across targets and shows a subsequent estimate wi
     const rows = Array.from(panel.querySelectorAll("table")[0]?.querySelectorAll("tbody tr") ?? []);
     expect(rows).toHaveLength(result.supported.length);
     const ice = rows.find(row => row.firstElementChild?.textContent === "ICE40");
-    expect(ice?.children[1]?.textContent).toBe("1 (0%)");
+    expect(ice?.children[1]?.textContent).toBe("1 (0.02%)");
+    expect(ice?.children[2]?.textContent).toBe("0 (0.0%)");
+    expect(ice?.lastElementChild?.textContent).toBe("Fits the iCE40 UP5K by count; placement and routing decide the rest.");
     await submitSynthesis(panel, "Export");
     await act(async () => {
       await vi.waitFor(() => {
@@ -404,6 +415,47 @@ it("compares a synthesised XOR across targets and shows a subsequent estimate wi
   });
 }, 150_000);
 
+/** A memory of 31 iCE40 blocks, one more than the device has, beside a small one that two families build of cells without a counted cost. */
+const WIDE_STORE = `module wide_store(input clk, input write, input [7:0] at, input [495:0] value,
+  output reg [495:0] kept, output [3:0] near);
+  reg [495:0] wide [0:255];
+  reg [3:0] small_store [0:15];
+  assign near = small_store[at[3:0]];
+  always @(posedge clk) begin
+    kept <= wide[at];
+    if (write) begin
+      wide[at] <= value;
+      small_store[at[3:0]] <= value[3:0];
+    end
+  end
+endmodule`;
+
+it("says of every target whether its device holds the design, and where cells are in no count", async () => {
+  await withSynthesisPanel(WIDE_STORE, async panel => {
+    await submitSynthesis(panel, "All Targets");
+    const result = useStudioStore.getState().multiTargetResult;
+    if (!result) throw new Error("Missing target comparison");
+    const verdicts = Object.fromEntries(Object.entries(result.targets).map(([target, { fits_device }]) => [target, fits_device]));
+    expect(verdicts).toEqual({ ice40: false, ecp5: null, gowin: null, xilinx: true });
+    const table = panel.querySelector("table");
+    expect(table?.querySelector("thead tr")?.lastElementChild?.textContent).toBe("Device");
+    const said = Object.fromEntries(Array.from(table?.querySelectorAll("tbody tr") ?? [], (row) => [
+      row.firstElementChild?.textContent.toLowerCase() ?? "", row.lastElementChild?.textContent,
+    ] as const));
+    expect(said).toEqual({
+      ice40: "Does not fit the iCE40 UP5K: 31 block RAMs needed, 30 available. Synthesis produced a netlist the device cannot hold.",
+      ecp5: "Not judged against the ECP5 LFE5U-25F: 1 TRELLIS_DPR16X4 cell has no counted cost, so these counts are a floor.",
+      gowin: "Not judged against the Gowin GW2A-18: 1 RAM16SDP4 cell has no counted cost, so these counts are a floor.",
+      xilinx: "Fits the Artix-7 XC7A35T by count; placement and routing decide the rest.",
+    });
+    const cells = Array.from(table?.querySelectorAll("tbody tr") ?? []).find((row) => row.firstElementChild?.textContent === "ICE40")?.children;
+    expect([cells?.[3]?.textContent, (cells?.[3] as HTMLElement).style.color]).toEqual(["31 (103.3%)", "var(--error)"]);
+    expect((cells?.[1] as HTMLElement).style.color).toBe("");
+    // Four sentences at once are read with the table, not called out.
+    expect(table?.querySelectorAll('[role="status"]')).toHaveLength(0);
+  });
+}, 300_000);
+
 it("retains the complete synthesis diagnostic in every failed target row", async () => {
   const missing = "missing_equation_dependency_with_a_long_name_to_identify_the_failed_component";
   await withSynthesisPanel(`module broken(input a, output y); ${missing} u0(a, y); endmodule`, async panel => {
@@ -423,6 +475,7 @@ it("retains the complete synthesis diagnostic in every failed target row", async
       if (!failure || failure.success || !failure.error) throw new Error("Expected a Yosys diagnostic");
       expect(failure.error).toContain(missing);
       expect(row.children).toHaveLength(2);
+      expect((row.lastElementChild as HTMLTableCellElement).colSpan).toBe(5);
       expect(row.querySelector('[role="alert"]')?.textContent).toContain(failure.error);
     }
   });
