@@ -248,6 +248,34 @@ existing file keeps its previous contents. Retry the same decode command
 to read the recording from the beginning. If the interruption came after
 publication, check the destination before deciding whether to use `--force`.
 
+### Recover after a worker stops unexpectedly
+
+A forced stop can leave a directory named `.sc-neurocore-codec-*` beside
+the destination. Wait for the writer to exit. If the destination is missing,
+repeat the conversion from the original input. You can retry while the old
+directory remains.
+
+If the destination exists, it may contain the previous version or the
+completed replacement. For the lossless raster example above, check the
+recording and decode it to a fresh path before deciding whether to retry.
+
+```bash
+sc-neurocore codec verify raster.sc-codec
+sc-neurocore codec decode raster.sc-codec check.npy
+```
+
+Verification checks the recording's integrity. An older recording can also
+pass. Compare the shape and values in `check.npy` with the original binary
+raster. For a decoded NPZ archive, decode the trusted input to a fresh path
+with the same options and compare the array names, shapes, data types and
+values.
+
+The staged file named `output` can be a hard link to the published file.
+Editing or truncating it can change the published data. Once you have
+confirmed which directory belongs to the stopped job, remove only that
+job's staging files and then its empty directory. Leave other jobs'
+directories alone.
+
 ## Convert several files in one process
 
 With the package installed, run `examples/codec_batch.py` from the matching
