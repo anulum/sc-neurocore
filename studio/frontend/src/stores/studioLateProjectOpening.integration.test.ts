@@ -123,6 +123,7 @@ const first = () => get().graphPopulations[0]?.id ?? "";
 describe("a project that arrives after a change of the work", () => {
   it.each<[string, () => unknown]>([
     ["the duration", () => { get().setDuration(110); }],
+    ["a seed beyond the safe integers", () => { get().setSeed(9223372036854775807n); }],
     ["the equations", () => { get().setEquations(["dv/dt = 1 - v"]); }],
     ["a new population", () => get().addPopulation("inhibitory")],
     ["a population", () => { get().updatePopulation(first(), { label: "mine" }); }],
@@ -135,10 +136,10 @@ describe("a project that arrives after a change of the work", () => {
   ])("leaves %s on the page and says so", async (_, change) => {
     let before = kept();
     await whileOpening(async () => {
-      const untouched = JSON.stringify(before.work);
+      const untouched = before.work;
       await change();
       before = kept();
-      expect(JSON.stringify(before.work)).not.toBe(untouched);
+      expect(before.work).not.toEqual(untouched);
     });
     expect(before.revision).toMatchObject({ name: own, revision: 1 });
     expect(kept()).toEqual(before);

@@ -47,6 +47,17 @@ export function studioWorkspaceVersions(): StudioWorkspaceVersions {
 }
 
 /**
+ * Write a part of the work down for a comparison.
+ *
+ * A seed beyond the safe integers is held as a bigint, which plain JSON refuses.
+ *
+ * @param part - The part.
+ * @returns Its text.
+ */
+const written = (part: unknown): string | undefined =>
+  JSON.stringify(part, (_key, value: unknown) => typeof value === "bigint" ? value.toString() : value);
+
+/**
  * Whether a person has edited the work on the page. An edit that was taken back is none.
  *
  * @param before - The work as it was.
@@ -55,5 +66,5 @@ export function studioWorkspaceVersions(): StudioWorkspaceVersions {
  */
 export function studioWorkEdited(before: Partial<StudioEditableWork>, now: StudioEditableWork): boolean {
   return (Object.keys(EDITABLE) as (keyof StudioEditableWork)[]).some((field) =>
-    before[field] !== now[field] && JSON.stringify(before[field]) !== JSON.stringify(now[field]));
+    before[field] !== now[field] && written(before[field]) !== written(now[field]));
 }

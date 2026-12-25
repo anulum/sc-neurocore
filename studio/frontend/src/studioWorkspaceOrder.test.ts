@@ -34,6 +34,7 @@ describe("the work on the page", () => {
     ["the protocol", { protocol: "sine" }],
     ["the frequency", { frequencyHz: 12 }],
     ["the seed", { seed: 5 }],
+    ["a seed beyond the safe integers", { seed: 9223372036854775807n }],
     ["the kind of trial", { trial: "fresh" }],
     ["a population", { graphPopulations: [population] }],
     ["a projection", { graphProjections: [{ id: "a-a", source: "a", target: "a", weight: 1, delay: 1 }] }],
