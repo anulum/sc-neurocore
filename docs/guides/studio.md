@@ -571,6 +571,33 @@ project or a link brings may lie outside a slider's usual bounds or between its
 steps. The slider then reaches as far again beyond the value and takes finer
 steps, so that its thumb stands at the value.
 
+### Spike-Triggered Average
+
+`sc_neurocore.studio.analysis.spike_triggered_average` averages a trace around the spikes of a
+run:
+
+```python
+from sc_neurocore.studio.analysis import spike_triggered_average
+
+trace = [0.0, 0.0, 1.0, 0.0, 0.0, 4.0, 3.0, 8.0]
+answer = spike_triggered_average([], trace, spikes=[2, 6], dt=5.0, window_ms=20.0)
+print(answer["time_ms"])  # [-10.0, -5.0, 0.0, 5.0]
+print(answer["average"])  # [0.0, 2.0, 2.0, 4.0]
+```
+
+- The window is stated in milliseconds, 10 ms on each side unless `window_ms` says otherwise,
+  and does not depend on the step of the run. Each side is at least one step and at most a
+  quarter of the run.
+- A spike counts when its whole window lies inside the run. `n_spikes` spikes were averaged
+  and `n_left_out` were not.
+- `requested_half_window_ms` and `half_window_ms` state the side that was asked for and the one
+  that was used.
+- An average needs two whole windows. Without them `average` is empty and `reason` says how many
+  spikes the run has and how many of them have a whole window.
+
+*Changed 2026-12-23:* up to version 4.3.0 one whole window was enough for an average, and a
+window wider than the run gave none.
+
 ### Characterisation Dashboard
 
 Click **Characterize** to run a one-click analysis that produces:

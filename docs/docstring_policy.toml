@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5977
+expected_file_count = 5978
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23939,3 +23939,7 @@ rationale = "Check the quantised networks against plain networks with their expo
 [[file]]
 path = "tests/test_studio_svg_picture_cases.py"
 rationale = "An exported figure shows and counts every spike and labels any finite range."
+
+[[file]]
+path = "tests/test_studio_spike_triggered_window.py"
+rationale = "The service's average around spikes keeps the window rule that the page draws."

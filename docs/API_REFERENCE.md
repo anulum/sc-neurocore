@@ -52222,13 +52222,42 @@ each simulation. A caller can cancel by raising from that callback. A grid
 with any refused or failed observation is rejected without a rate matrix.
 
 ### Function `spike_triggered_average(time, voltage, spikes, dt, window_ms)`
-Average of the trace in a symmetric window around every complete spike.
+Average the trace in a symmetric window around every spike that has a whole one.
 
-Spikes whose window would leave the trace are excluded and counted
-against ``n_spikes``; the window half-width is ``window_ms / 2`` rounded
-down to whole steps (at least one step). A window may end at the last
-sample. The average of finite samples is finite, also where their sum
-is not.
+Each side of the window is half of ``window_ms`` in whole steps, at least one step and
+at most a quarter of the run. A run of fewer than four samples has no room for a window.
+The window of a spike holds the samples before it on one side, and the spike's own sample
+with those after it on the other. A window that would leave the trace is left out, not
+padded. Two whole windows are needed; fewer give no average but a reason.
+
+The average of finite samples is finite, also where their sum is not.
+
+Parameters
+----------
+time : Sequence&#91;float&#93;
+    Time stamps of the trace. They are not read: ``dt`` states the clock.
+voltage : Sequence&#91;float&#93;
+    The trace, one sample for each step.
+spikes : Sequence&#91;int&#93;
+    Steps at which the run spiked.
+dt : float
+    Length of a step in milliseconds.
+window_ms : float
+    Requested width of the whole window in milliseconds.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    ``average`` over ``time_ms`` relative to the spike, both empty without an average;
+    ``n_spikes`` averaged and ``n_left_out`` without a whole window;
+    ``requested_half_window_ms`` and ``half_window_ms``, the side asked for and the one
+    used; ``reason``, a sentence when there is no average, otherwise ``None``; and the
+    ``contract``.
+
+Raises
+------
+ValueError
+    ``dt`` or ``window_ms`` is not finite and positive.
 
 ---
 

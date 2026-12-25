@@ -1,0 +1,147 @@
+[
+ {
+  "name": "100 ms in steps of 0.01 ms",
+  "dt": 0.01,
+  "samples": {"first": 0.01, "step": 0.01, "count": 10000},
+  "spikes": [500, 2000, 5000, 9000, 9001],
+  "steps": 1000,
+  "used": 3,
+  "left_out": 2,
+  "average": {"first": 43.343333333, "step": 0.01, "count": 2000}
+ },
+ {
+  "name": "100 ms in steps of 0.05 ms",
+  "dt": 0.05,
+  "samples": {"first": 0.05, "step": 0.05, "count": 2000},
+  "spikes": [100, 400, 1000, 1800, 1801],
+  "steps": 200,
+  "used": 3,
+  "left_out": 2,
+  "average": {"first": 43.383333333, "step": 0.05, "count": 400}
+ },
+ {
+  "name": "10 ms in steps of 0.01 ms: a quarter of the run on each side",
+  "dt": 0.01,
+  "samples": {"first": 0.01, "step": 0.01, "count": 1000},
+  "spikes": [249, 400, 500, 750, 751],
+  "steps": 250,
+  "used": 3,
+  "left_out": 2,
+  "average": {"first": 3.01, "step": 0.01, "count": 500}
+ },
+ {
+  "name": "10 ms in steps of 0.05 ms: a quarter of the run on each side",
+  "dt": 0.05,
+  "samples": {"first": 0.05, "step": 0.05, "count": 200},
+  "spikes": [49, 80, 100, 150, 151],
+  "steps": 50,
+  "used": 3,
+  "left_out": 2,
+  "average": {"first": 3.05, "step": 0.05, "count": 100}
+ },
+ {
+  "name": "a step that does not divide the window",
+  "dt": 0.3,
+  "samples": {"first": 0.3, "step": 0.3, "count": 200},
+  "spikes": [10, 50, 100],
+  "steps": 33,
+  "used": 2,
+  "left_out": 1,
+  "average": {"first": 12.9, "step": 0.3, "count": 66}
+ },
+ {
+  "name": "a step that rounding has made a little longer than a fiftieth of the window",
+  "dt": 0.20000000000000004,
+  "samples": {"first": 0.20000000000000004, "step": 0.20000000000000004, "count": 400},
+  "spikes": [60, 100, 250],
+  "steps": 50,
+  "used": 3,
+  "left_out": 0,
+  "average": {"first": 17.533333333, "step": 0.20000000000000004, "count": 100}
+ },
+ {
+  "name": "the shape around two spikes",
+  "dt": 5,
+  "samples": [0, 0, 1, 0, 0, 4, 3, 8],
+  "spikes": [2, 6],
+  "steps": 2,
+  "used": 2,
+  "left_out": 0,
+  "average": [0, 2, 2, 4]
+ },
+ {
+  "name": "a run of eight steps: the first and the last window touch its ends",
+  "dt": 5,
+  "samples": [2, 4, 6, 8, 20, 40, 60, 80],
+  "spikes": [2, 6],
+  "steps": 2,
+  "used": 2,
+  "left_out": 0,
+  "average": [11, 22, 33, 44]
+ },
+ {
+  "name": "a step longer than the window",
+  "dt": 20,
+  "samples": [1, 2, 3, 4, 5, 6, 7, 8],
+  "spikes": [0, 3, 5],
+  "steps": 1,
+  "used": 2,
+  "left_out": 1,
+  "average": [4, 5]
+ },
+ {
+  "name": "samples that sum past the largest number",
+  "dt": 10,
+  "samples": [-50, -50, 1.7976931348623157e+308, -50, 1.7976931348623157e+308, -50, 1.7976931348623157e+308, -50],
+  "spikes": [2, 4, 6],
+  "steps": 1,
+  "used": 3,
+  "left_out": 0,
+  "average": [-50, 1.7976931348623157e+308]
+ },
+ {
+  "name": "only one spike with a whole window",
+  "dt": 5,
+  "samples": [0, 0, 1, 0, 0, 0, 1, 0],
+  "spikes": [0, 2, 7],
+  "steps": 2,
+  "used": 1,
+  "left_out": 2
+ },
+ {
+  "name": "spikes at the ends only",
+  "dt": 5,
+  "samples": [1, 0, 0, 0, 0, 0, 0, 1],
+  "spikes": [0, 1, 7],
+  "steps": 2,
+  "used": 0,
+  "left_out": 3
+ },
+ {
+  "name": "one spike",
+  "dt": 5,
+  "samples": [0, 0, 1, 0, 0, 0, 0, 0],
+  "spikes": [2],
+  "steps": 2,
+  "used": 1,
+  "left_out": 0
+ },
+ {
+  "name": "no spikes",
+  "dt": 5,
+  "samples": [0, 0, 0, 0, 0, 0, 0, 0],
+  "spikes": [],
+  "steps": 2,
+  "used": 0,
+  "left_out": 0
+ },
+ {
+  "name": "three steps have no room for a window",
+  "dt": 5,
+  "samples": [0, 1, 0],
+  "spikes": [0, 1, 2],
+  "steps": 0,
+  "used": 0,
+  "left_out": 3
+ }
+]

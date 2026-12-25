@@ -501,55 +501,103 @@ def spike_triggered_average(
     dt: float,
     window_ms: float = 20.0,
 ) -> dict[str, Any]:
-    """Average of the trace in a symmetric window around every complete spike.
+    """Average the trace in a symmetric window around every spike that has a whole one.
 
-    Spikes whose window would leave the trace are excluded and counted
-    against ``n_spikes``; the window half-width is ``window_ms / 2`` rounded
-    down to whole steps (at least one step). A window may end at the last
-    sample. The average of finite samples is finite, also where their sum
-    is not.
+    Each side of the window is half of ``window_ms`` in whole steps, at least one step and
+    at most a quarter of the run. A run of fewer than four samples has no room for a window.
+    The window of a spike holds the samples before it on one side, and the spike's own sample
+    with those after it on the other. A window that would leave the trace is left out, not
+    padded. Two whole windows are needed; fewer give no average but a reason.
+
+    The average of finite samples is finite, also where their sum is not.
+
+    Parameters
+    ----------
+    time : Sequence[float]
+        Time stamps of the trace. They are not read: ``dt`` states the clock.
+    voltage : Sequence[float]
+        The trace, one sample for each step.
+    spikes : Sequence[int]
+        Steps at which the run spiked.
+    dt : float
+        Length of a step in milliseconds.
+    window_ms : float, default=20.0
+        Requested width of the whole window in milliseconds.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``average`` over ``time_ms`` relative to the spike, both empty without an average;
+        ``n_spikes`` averaged and ``n_left_out`` without a whole window;
+        ``requested_half_window_ms`` and ``half_window_ms``, the side asked for and the one
+        used; ``reason``, a sentence when there is no average, otherwise ``None``; and the
+        ``contract``.
+
+    Raises
+    ------
+    ValueError
+        ``dt`` or ``window_ms`` is not finite and positive.
     """
-    if len(spikes) < 2:
-        payload: dict[str, Any] = {"time_ms": [], "average": [], "n_spikes": len(spikes)}
-        return attach_contract(payload, _sta_contract(window_ms, "empty", len(spikes), 0))
+    if not all(math.isfinite(value) and value > 0 for value in (dt, window_ms)):
+        raise ValueError("dt and window_ms must be finite and positive")
+    trace = np.asarray(voltage, dtype=np.float64)
+    requested = window_ms / 2
+    quarter = len(trace) // 4
+    # A step such as 0.1 + 0.1 is a little too long to divide the window without the margin.
+    side = min(max(math.floor(min(requested / dt + 1e-9, quarter)), 1), quarter)
+    whole = [spike for spike in spikes if side and side <= spike <= len(trace) - side]
+    left_out = len(spikes) - len(whole)
 
-    half_win = int(window_ms / dt / 2)
-    if half_win < 1:
-        half_win = 1
-
-    v = np.array(voltage, dtype=np.float64)
-    snippets = []
-    for idx in spikes:
-        lo = idx - half_win
-        hi = idx + half_win
-        # The end is exclusive, so a window ending at the trace length is complete.
-        if lo >= 0 and hi <= len(v):
-            snippets.append(v[lo:hi])
-
-    if not snippets:
-        payload = {"time_ms": [], "average": [], "n_spikes": 0}
-        return attach_contract(payload, _sta_contract(window_ms, "empty", len(spikes), 0))
-
-    avg = _mean_of_windows(np.array(snippets))
-    t_ms = (np.arange(len(avg)) - half_win) * dt
-    domain: DomainStatus = "complete" if len(snippets) == len(spikes) else "partial"
-    payload = {"time_ms": t_ms.tolist(), "average": avg.tolist(), "n_spikes": len(snippets)}
-    return attach_contract(payload, _sta_contract(window_ms, domain, len(spikes), len(snippets)))
-
-
-def _sta_contract(window_ms: float, domain: DomainStatus, spikes: int, used: int) -> MetricContract:
-    return MetricContract(
+    average: list[float] = []
+    time_ms: list[float] = []
+    reason = None
+    domain: DomainStatus = "empty"
+    if len(whole) < 2:
+        reason = (
+            f"The run has {_counted(len(spikes), 'spike')}, {len(whole)} with a whole window of"
+            f" ±{side * dt:.6g} ms. An average needs two."
+            if side
+            else f"A run of {_counted(len(trace), 'step')} has no room for a window."
+        )
+    else:
+        windows = np.stack([trace[spike - side : spike + side] for spike in whole])
+        average = _mean_of_windows(windows).tolist()
+        time_ms = (np.arange(-side, side) * dt).tolist()
+        domain = "partial" if left_out else "complete"
+    payload: dict[str, Any] = {
+        "time_ms": time_ms,
+        "average": average,
+        "n_spikes": len(whole),
+        "n_left_out": left_out,
+        "requested_half_window_ms": requested,
+        "half_window_ms": side * dt,
+        "reason": reason,
+    }
+    contract = MetricContract(
         kind="spike-triggered-average",
         definition=(
-            f"mean of the trace over a ±{window_ms / 2} ms window around each spike whose "
-            "window lies inside the trace"
+            f"mean of the trace over ±{side * dt:.6g} ms around each spike whose window lies"
+            " inside the trace"
         ),
-        units={"time_ms": "ms", "average": MODEL_DEFINED_UNIT},
-        applicability=("at least two spikes with complete windows",),
-        limitations=("spikes near the trace edges are excluded, not padded",),
+        units={
+            "time_ms": "ms",
+            "average": MODEL_DEFINED_UNIT,
+            "requested_half_window_ms": "ms",
+            "half_window_ms": "ms",
+        },
+        applicability=("at least two spikes with whole windows",),
+        limitations=(
+            "spikes near the trace edges are left out, not padded",
+            "each side of the window is at most a quarter of the run",
+        ),
         domain=domain,
-        domain_detail={"spikes": spikes, "windows_used": used},
+        domain_detail={"spikes": len(spikes), "windows_used": len(whole)},
     )
+    return attach_contract(payload, contract)
+
+
+def _counted(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 __all__ = [

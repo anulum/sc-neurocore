@@ -88,11 +88,21 @@ pub struct Heatmap2D {
     pub rate_max: f64,
 }
 
+/// The mean of a trace around its spikes, and the window that was used for it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpikeTriggeredAverage {
+    /// Time of each sample of the window relative to the spike.
     pub time_ms: Vec<f64>,
+    /// Mean of each sample, empty when fewer than two spikes have a whole window.
     pub average: Vec<f64>,
+    /// Spikes with a whole window.
     pub n_spikes: usize,
+    /// Spikes whose window would leave the trace.
+    pub n_left_out: usize,
+    /// Each side of the window that was asked for.
+    pub requested_half_window_ms: f64,
+    /// Each side of the window that was used.
+    pub half_window_ms: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -311,6 +321,16 @@ fn heatmap_axis((start, stop, points): (f64, f64, usize)) -> Result<Vec<f64>, St
     Ok(values)
 }
 
+/// Average the trace in a symmetric window around every spike that has a whole one.
+///
+/// Each side of the window is half of `window_ms` in whole steps, at least one step and at
+/// most a quarter of the run. Fewer than two whole windows give no average. The mean of
+/// finite samples is finite, also where their sum is not.
+///
+/// # Errors
+///
+/// Returns an error for two lengths that differ, and for a `dt` or `window_ms` that is not
+/// finite and positive.
 pub fn spike_triggered_average(
     time: &[f64],
     voltage: &[f64],
@@ -324,45 +344,48 @@ pub fn spike_triggered_average(
     if !dt.is_finite() || dt <= 0.0 || !window_ms.is_finite() || window_ms <= 0.0 {
         return Err("dt and window_ms must be finite and positive".to_string());
     }
-    if spikes.len() < 2 {
-        return Ok(SpikeTriggeredAverage {
-            time_ms: Vec::new(),
-            average: Vec::new(),
-            n_spikes: spikes.len(),
-        });
-    }
-    let half_win = ((window_ms / dt / 2.0) as usize).max(1);
-    let width = half_win * 2;
-    let mut snippets = Vec::new();
-    for spike in spikes {
-        if *spike >= half_win && spike + half_win < voltage.len() {
-            snippets.push(voltage[*spike - half_win..*spike + half_win].to_vec());
+    let quarter = voltage.len() / 4;
+    // A step such as 0.1 + 0.1 is a little too long to divide the window without the margin.
+    let steps = window_ms / 2.0 / dt + 1e-9;
+    let side = (steps.min(quarter as f64) as usize).max(1).min(quarter);
+    let windows = spikes
+        .iter()
+        .filter(|spike| side > 0 && **spike >= side && **spike <= voltage.len() - side)
+        .map(|spike| &voltage[spike - side..spike + side])
+        .collect::<Vec<_>>();
+    let mut result = SpikeTriggeredAverage {
+        time_ms: Vec::new(),
+        average: Vec::new(),
+        n_spikes: windows.len(),
+        n_left_out: spikes.len() - windows.len(),
+        requested_half_window_ms: window_ms / 2.0,
+        half_window_ms: side as f64 * dt,
+    };
+    if windows.len() >= 2 {
+        for step in 0..2 * side {
+            let samples = windows
+                .iter()
+                .map(|window| window[step])
+                .collect::<Vec<_>>();
+            result.time_ms.push((step as f64 - side as f64) * dt);
+            result.average.push(mean_of_samples(&samples));
         }
     }
-    if snippets.is_empty() {
-        return Ok(SpikeTriggeredAverage {
-            time_ms: Vec::new(),
-            average: Vec::new(),
-            n_spikes: 0,
-        });
+    Ok(result)
+}
+
+/// Average samples whose sum may pass the largest number although their mean does not.
+fn mean_of_samples(samples: &[f64]) -> f64 {
+    let count = samples.len() as f64;
+    let mean = samples.iter().sum::<f64>() / count;
+    if mean.is_finite() || samples.iter().any(|sample| !sample.is_finite()) {
+        return mean;
     }
-    let mut average = vec![0.0; width];
-    for snippet in &snippets {
-        for (idx, value) in snippet.iter().enumerate() {
-            average[idx] += *value;
-        }
-    }
-    for value in &mut average {
-        *value /= snippets.len() as f64;
-    }
-    let time_ms = (0..width)
-        .map(|idx| (idx as isize - half_win as isize) as f64 * dt)
-        .collect();
-    Ok(SpikeTriggeredAverage {
-        time_ms,
-        average,
-        n_spikes: snippets.len(),
-    })
+    let scale = samples.len().next_power_of_two() as f64;
+    let scaled = samples.iter().map(|sample| sample / scale).sum::<f64>() / count * scale;
+    let least = samples.iter().copied().fold(f64::INFINITY, f64::min);
+    let largest = samples.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    scaled.clamp(least, largest)
 }
 
 /// Sweep the legacy mean-zero sine and return the simulator's whole-run rate.
@@ -698,6 +721,7 @@ mod tests {
         let sta = spike_triggered_average(&time, &voltage, &[3, 6], 1.0, 4.0).unwrap();
         assert_eq!(sta.n_spikes, 2);
         assert_eq!(sta.average, vec![2.5, 3.5, 4.5, 5.5]);
+        assert_eq!(sta.time_ms, vec![-2.0, -1.0, 0.0, 1.0]);
 
         let comparison = precision_compare(
             &[0.0, 1.0, 2.0],
@@ -708,6 +732,61 @@ mod tests {
         .unwrap();
         assert_eq!(comparison.error.max_error, 0.5);
         assert_eq!(comparison.quantized_params[0].1, 1.234375);
+    }
+
+    #[test]
+    fn spike_triggered_window_is_bounded_by_the_run_and_not_by_a_number_of_steps() {
+        // (steps, dt, spikes, side in steps, used, left out), as in studio_sta_cases.json
+        let cases: [(usize, f64, &[usize], usize, usize, usize); 9] = [
+            (10_000, 0.01, &[500, 2000, 5000, 9000, 9001], 1000, 3, 2),
+            (2000, 0.05, &[100, 400, 1000, 1800, 1801], 200, 3, 2),
+            (1000, 0.01, &[249, 400, 500, 750, 751], 250, 3, 2),
+            (200, 0.05, &[49, 80, 100, 150, 151], 50, 3, 2),
+            (400, 0.1 + 0.1, &[60, 100, 250], 50, 3, 0),
+            (8, 20.0, &[0, 3, 5], 1, 2, 1),
+            (8, 5.0, &[0, 2, 7], 2, 1, 2),
+            (8, 5.0, &[], 2, 0, 0),
+            (3, 5.0, &[0, 1, 2], 0, 0, 3),
+        ];
+        for (steps, dt, spikes, side, used, left_out) in cases {
+            let ramp = (0..steps).map(|step| step as f64).collect::<Vec<_>>();
+            let sta = spike_triggered_average(&ramp, &ramp, spikes, dt, 20.0).unwrap();
+            assert_eq!((sta.n_spikes, sta.n_left_out), (used, left_out));
+            assert_eq!(sta.half_window_ms, side as f64 * dt);
+            assert_eq!(sta.requested_half_window_ms, 10.0);
+            let length = if used >= 2 { 2 * side } else { 0 };
+            assert_eq!((sta.average.len(), sta.time_ms.len()), (length, length));
+        }
+    }
+
+    #[test]
+    fn spike_triggered_average_of_finite_samples_is_finite() {
+        let large = [
+            -50.0,
+            -50.0,
+            f64::MAX,
+            -50.0,
+            f64::MAX,
+            -50.0,
+            f64::MAX,
+            -50.0,
+        ];
+        let sta = spike_triggered_average(&large, &large, &[2, 4, 6], 10.0, 20.0).unwrap();
+        assert_eq!(sta.average, vec![-50.0, f64::MAX]);
+
+        let mixed = [0.0, 5e-324, 0.0, 1e-323, f64::INFINITY, 1.5e-323];
+        let sta = spike_triggered_average(&mixed, &mixed, &[1, 3, 5], 10.0, 20.0).unwrap();
+        assert_eq!(sta.average, vec![f64::INFINITY, 1e-323]);
+    }
+
+    #[test]
+    fn spike_triggered_average_refuses_unequal_lengths_and_impossible_clocks() {
+        let trace = [0.0; 8];
+        assert!(spike_triggered_average(&trace[1..], &trace, &[2, 4], 1.0, 4.0).is_err());
+        for value in [0.0, -1.0, f64::INFINITY, f64::NAN] {
+            assert!(spike_triggered_average(&trace, &trace, &[2, 4], value, 4.0).is_err());
+            assert!(spike_triggered_average(&trace, &trace, &[2, 4], 1.0, value).is_err());
+        }
     }
 
     #[test]
