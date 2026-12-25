@@ -21,14 +21,16 @@ from tests.neuron_rtl_support import needs_icarus, simulate
 
 GUIDE = Path(__file__).resolve().parents[1] / "docs" / "guides" / "soc_integration_guide.md"
 
+_PIPE = ".valid_in(1'b1), .v_out(word), .valid_out(flag), .latency(latency)"
 _BENCH = """
 module bench;
 reg clk = 0, rst = 0, en = 0; reg signed [15:0] I_t = 16'sd512;
 always #5 clk = !clk;
-wire signed [15:0] plain, word; wire plain_spike, spike, flag;
+wire signed [15:0] plain, word; wire plain_spike, spike, flag; wire [2:0] latency;
 sc_lif neuron(.clk(clk), .rst(rst), .en(%(step)s), .I_t(I_t), %(inputs)s, .v_out(plain), .spike_out(plain_spike));
 %(name)s dut(.clk(clk), .rst(rst), .en(en), .I_t(I_t), %(inputs)s, %(outputs)s, .spike_out(spike));
 integer spikes, differences;
+reg [3:0] started = 0; always @(posedge clk) started <= {started[2:0], en};
 initial begin
   spikes = 0; differences = 0;
   @(negedge clk) rst = 1; @(negedge clk) rst = 0; en = 1;
@@ -65,14 +67,15 @@ def followed(tmp_path: Path) -> tuple[Path, dict[str, Any]]:
 
 @needs_icarus
 @pytest.mark.parametrize(
-    ("name", "outputs", "step"),
+    ("name", "outputs", "step", "shown"),
     [
-        ("sc_lif_tmr", ".v_voted(word), .seu_detected(flag)", "en"),
-        ("sc_lif_pg", ".power_down(1'b0), .v_out(word), .power_state(flag)", "en && !flag"),
+        ("sc_lif_tmr", ".v_voted(word), .seu_detected(flag)", "en", 0),
+        ("sc_lif_pipe", _PIPE, "started[2]", 1),
+        ("sc_lif_pg", ".power_down(1'b0), .v_out(word), .power_state(flag)", "en && !flag", 0),
     ],
 )
 def test_a_wrapped_neuron_of_the_guide_equals_its_neuron(
-    followed: tuple[Path, dict[str, Any]], name: str, outputs: str, step: str
+    followed: tuple[Path, dict[str, Any]], name: str, outputs: str, step: str, shown: int
 ) -> None:
     """The files of the guide elaborate together and agree on every clock."""
     directory, names = followed
@@ -82,5 +85,5 @@ def test_a_wrapped_neuron_of_the_guide_equals_its_neuron(
     bench = _BENCH % {"name": name, "inputs": inputs, "outputs": outputs, "step": step}
     (report,) = simulate(directory, bench, *sources)
     spikes, differences, flag = map(int, report.split())
-    assert (differences, flag) == (0, 0)
+    assert (differences, flag) == (0, shown)
     assert spikes > 10

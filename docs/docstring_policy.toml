@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6020
+expected_file_count = 6021
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24111,3 +24111,7 @@ rationale = "Follow the integration guide to its wrappers and simulate them besi
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/power_domain_wrapper.py"
 rationale = "Write a wrapper that stops the clock of a neuron while it is idle or asleep."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/pipeline_wrapper.py"
+rationale = "Write a wrapper that puts registers before and behind a compiled neuron."

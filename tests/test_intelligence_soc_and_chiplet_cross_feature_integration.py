@@ -10,6 +10,30 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from tests.neuron_rtl_support import needs_icarus, simulate
+from tests.wrapped_neuron_support import leaky
+
+_SLEEPING = """
+module bench;
+reg clk = 0, rst = 0, down = 0; wire signed [15:0] voted; wire spike, seu;
+always #5 clk = !clk;
+leaky_pg_tmr dut(.clk(clk), .rst(rst), .en(1'b1), .I_t(16'sd640), .power_down(down), .v_voted(voted),
+  .spike_out(spike), .seu_detected(seu));
+integer spikes = 0, alarms = 0; reg signed [15:0] kept, later;
+always @(negedge clk) begin spikes = spikes + spike; alarms = alarms + (seu === 1'b1); end
+initial begin
+  @(posedge clk) #1 rst = 1; @(posedge clk) #1 rst = 0;
+  repeat (205) @(posedge clk);
+  #1 down = 1; kept = voted; repeat (50) @(posedge clk); #1 later = voted; down = 0;
+  repeat (200) @(posedge clk);
+  $display("%0d %0d %0d %0d", kept, later, spikes, alarms);
+  $finish(0);
+end
+endmodule
+"""
+
 
 class TestCrossFeatureIntegration:
     """End-to-end tests chaining multiple features together."""
@@ -30,21 +54,21 @@ class TestCrossFeatureIntegration:
         assert "sc_lif_tmr" in result
         assert "MODEL_HASH" in result
 
-    def test_pipeline_plus_power_domain(self) -> None:
-        """Pipeline wrapper output feeds power-domain wrapper input."""
+    @needs_icarus
+    def test_three_copies_of_a_gated_neuron_sleep_together(self, tmp_path: Path) -> None:
+        """The redundancy wrapper takes the clock-gating wrapper as its neuron."""
         from sc_neurocore.compiler.intelligence import (
-            generate_pipeline_wrapper,
             generate_power_domain_wrapper,
+            generate_tmr_wrapper,
         )
 
-        pipe = generate_pipeline_wrapper(
-            "sc_lif",
-            {"v": "a * b"},
-            stages=2,
-        )
-        pg = generate_power_domain_wrapper("sc_lif_pipe")
-        assert "sc_lif_pipe" in pipe
-        assert "sc_lif_pipe_pg" in pg
+        neuron = leaky()
+        gated = generate_power_domain_wrapper(neuron.name, wakeup_cycles=2)
+        tripled = generate_tmr_wrapper(f"{neuron.name}_pg", params={"power_down": 1})
+        (report,) = simulate(tmp_path, _SLEEPING, tripled, gated, neuron.verilog)
+        kept, later, spikes, alarms = map(int, report.split())
+        assert kept == later
+        assert (spikes > 10, alarms) == (True, 0)
 
     def test_mzi_then_noise(self) -> None:
         """Encode weights for photonic, then inject noise for robustness."""

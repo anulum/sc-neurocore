@@ -55,7 +55,14 @@ class WrappedNeuron:
         ]
 
     def instance(
-        self, name: str, *, clock: str, enable: str, current: str, suffix: str
+        self,
+        name: str,
+        *,
+        clock: str,
+        enable: str,
+        current: str,
+        suffix: str,
+        param_suffix: str = "",
     ) -> list[str]:
         """Return the instance ``name`` and the wires that carry its outputs.
 
@@ -71,6 +78,8 @@ class WrappedNeuron:
             Signal that drives ``I_t``.
         suffix : str
             Ends the name of every wire, ``<state><suffix>`` and ``spike<suffix>``.
+        param_suffix : str, default=""
+            Ends the name of the signal behind every parameter input.
 
         Returns
         -------
@@ -78,7 +87,7 @@ class WrappedNeuron:
             Lines of Verilog.
         """
         connections = [f".clk({clock})", ".rst(rst)", f".en({enable})", f".I_t({current})"]
-        connections += [f".{name}({name})" for name in self.params]
+        connections += [f".{name}({name}{param_suffix})" for name in self.params]
         connections += [f".{state}_out({state}{suffix})" for state in self.states]
         connections.append(f".spike_out(spike{suffix})")
         return [

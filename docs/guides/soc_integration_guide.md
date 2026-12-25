@@ -323,6 +323,33 @@ The supply stays on, so the wrapper saves switching power and no leakage. On an 
 the gate is a lookup table in the clock path: let the synthesis tool turn it into a
 clock enable, or leave the module as it is and use `en`.
 
+### Registers Around the Neuron
+
+```python
+from sc_neurocore.compiler.intelligence import generate_pipeline_wrapper
+
+piped = generate_pipeline_wrapper(
+    "sc_lif",
+    neuron.equations,
+    data_width=ports.data_width,
+    stages=2,
+    params=params,
+)
+
+with open("sc_lif_pipe.v", "w") as f:
+    f.write(piped)
+```
+
+`sc_lif_pipe` takes a sample in every clock with `en` and `valid_in` high and makes
+one step of the neuron with it. The result appears with `valid_out` after `latency`
+rising edges, which is `stages + 2`. Clocks without a sample do not step the neuron,
+and samples under way come out while `en` is low. The parameter inputs are delayed
+with the current, so a new word counts from the sample that it arrives with.
+
+The registers help when the paths from and to the logic around the neuron are too
+long. They do not make the neuron itself faster: its next state depends on the
+present one, and that path has to fit into one clock.
+
 ---
 
 ## IP-XACT Packaging (Vivado IP Integrator)

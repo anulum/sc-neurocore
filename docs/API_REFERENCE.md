@@ -13032,7 +13032,7 @@ params : mapping of str to int
   - Return the type and range of a signed word of the neuron.
 - **inputs**()
   - Return the declarations of the current and the parameter inputs.
-- **instance**(name, \*, clock, enable, current, suffix)
+- **instance**(name, \*, clock, enable, current, suffix, param_suffix)
   - Return the instance ``name`` and the wires that carry its outputs.
 
 ### Function `wrapped_neuron(module_name, data_width, state_vars, params, *, own, suffixes)`
@@ -14608,28 +14608,50 @@ PIMLayout
 
 ## Module `compiler.intelligence.pipeline_wrapper`
 
-### Function `generate_pipeline_wrapper(module_name, equations, *, data_width, target, stages)`
-Generate a pipelined wrapper that inserts register stages.
+### Function `generate_pipeline_wrapper(module_name, equations, *, data_width, target, stages, params)`
+Write a neuron module with registers before its inputs and behind its outputs.
 
-Auto-computes the critical path depth and required pipeline stages.
+The neuron takes one step per accepted sample, that is per clock with ``en`` and
+``valid_in`` high, and ``valid_out`` marks the clock with the result of that step.
+Samples under way go on while ``en`` is low.
+
+The registers cut the paths from and to the logic around the neuron. The path from
+its states back to themselves stays inside one clock: it sets the highest frequency
+of the neuron, and no stage shortens it.
+:func:`~sc_neurocore.compiler.static_analysis.pipeline_analysis` estimates it.
 
 Parameters
 ----------
 module_name : str
-    Inner neuron module name.
+    Name of a neuron module compiled with ``control_ports=True``.
 equations : dict&#91;str, str&#93;
-    ODE equations.
+    Right-hand side by state. The keys are the states that the wrapper puts out.
 data_width : int
-    Data width.
+    Data width of the inner module.
 target : str
-    Target platform name.
+    Platform whose highest frequency chooses ``stages``.
 stages : int, optional
-    Override pipeline stages.
+    Registers before the inputs, at least one; 0 gives one. Left out, the number of
+    multiplies and divides in a row that do not fit one clock of ``target`` sets it.
+params : mapping of str to int, optional
+    Bit width of every parameter input of the module, as
+    ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs and
+    delays them with the current, so a sample meets the parameters of its own clock.
 
 Returns
 -------
 str
-    Synthesisable Verilog pipeline wrapper.
+    Synthesisable module ``<module_name>_pipe`` with the ports of the neuron, the
+    input ``valid_in`` and the outputs ``valid_out`` and ``latency``, the constant
+    number of rising edges from a sample to its result: ``stages + 2``.
+
+Raises
+------
+ValueError
+    If ``stages`` is negative or no integer, a name is no identifier, a name would be
+    declared twice, there is no equation or a width is not a positive integer.
+KeyError
+    If ``target`` is no known platform.
 
 ---
 
