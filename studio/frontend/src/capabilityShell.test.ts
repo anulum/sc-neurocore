@@ -70,6 +70,20 @@ describe("capability shell contract", () => {
     });
   });
 
+  it("names the worst status that is left when every capability is healthy", () => {
+    const stable = capability({ capability_id: "studio.api", title: "Studio API" });
+    const experimental = capability({ capability_id: "studio.network_canvas", title: "Network Canvas", status: "experimental" });
+    const degraded = capability({ capability_id: "studio.rtl", title: "RTL", status: "degraded" });
+    const worst = (...list: StudioCapability[]) => summarizeCapabilities(list).worstStatus;
+
+    expect(worst()).toBe("none");
+    expect(worst(stable, stable)).toBe("stable");
+    expect(worst(stable, experimental)).toBe("experimental");
+    expect(worst(experimental, degraded, stable)).toBe("degraded");
+    // A panel does not work with it, whatever the registry says of its health.
+    expect(worst(degraded, { ...stable, status: "unavailable" })).toBe("unavailable");
+  });
+
   it("resolves capabilities by stable backend ID", () => {
     const api = capability({ capability_id: "studio.api", title: "Studio API" });
 

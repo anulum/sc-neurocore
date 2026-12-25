@@ -184,6 +184,15 @@ describe("drawBifurcationView", () => {
     expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138], [388, 138]]);
   });
 
+  it("marks the attractors of a sweep of one value at the left edge, and those of an empty sweep nowhere", () => {
+    const sweep = (param_values: number[], attractors: number[][]) => draw(drawBifurcationView, { analysis_metadata: METADATA, attractors, param_name: "I", param_values });
+    const single = sweep([3], [[-60]]), empty = sweep([], []);
+
+    expect(filled(single, BLUE).map(middle)).toEqual([[52, 138]]);
+    expect(filled(empty, BLUE)).toEqual([]);
+    for (const drawing of [single, empty]) expect(namesOf(drawing)).toEqual([["V attractor", true], ["I", false]]);
+  });
+
   it("draws the others when a sweep point has no attractors recorded for it", () => {
     const drawing = draw(drawBifurcationView, {
       analysis_metadata: METADATA, attractors: [[-60]], param_name: "I", param_values: [0, 1, 2],

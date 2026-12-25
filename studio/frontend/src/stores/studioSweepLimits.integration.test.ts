@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { fetchStudioJobs } from "../api/client";
+import { hostTime } from "../hostTime";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "./studio";
 import { studioSweepLimits } from "./studioHeavyAnalysis";
@@ -99,3 +100,25 @@ it("knows the limits of the open model only", async () => {
   expect(studioSweepLimits({ ...get(), sourceMode: "ode" })).toEqual({});
   expect(studioSweepLimits({ ...get(), modelDetail: null })).toEqual({});
 }, 120_000);
+
+it("knows no limits of a model whose parameters the service cannot describe", async () => {
+  await get().selectModel("GLMNeuron");
+  await idle();
+  expect(get().modelDetail).toMatchObject({ name: "GLMNeuron", parameter_kinds: null });
+  expect(studioSweepLimits(get())).toEqual({});
+}, hostTime(120_000));
+
+it("withdraws a sweep whose settings a part of the page changes before the page is busy with it", async () => {
+  await open("GranuleCell");
+  useStudioStore.setState({ sweepParam: "sub_steps" });
+  // The first thing a run changes in the store is what it withdraws of an earlier one, and everyone who follows the store hears of it.
+  const busy: boolean[] = [];
+  const leave = useStudioStore.subscribe(({ isSimulating }) => {
+    if (busy.push(isSimulating) === 1) useStudioStore.setState({ duration: 21 });
+  });
+  await get().runBifurcation();
+  leave();
+  // Its settings are gone, so the page is never busy with it, and says at its end that it was withdrawn.
+  expect(new Set(busy)).toEqual(new Set([false]));
+  expect(get()).toMatchObject({ bifResult: null, analysisExperimentKey: null, error: null, isSimulating: false, withdrawnRuns: ["bifurcation"] });
+}, hostTime(300_000));

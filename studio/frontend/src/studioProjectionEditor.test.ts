@@ -23,6 +23,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "./api/client";
+import { at } from "./arrayAt";
 import type { StudioGraphIssueLocation } from "./studioGraphValidation";
 import {
   STUDIO_PROJECTION_FIELDS,
@@ -187,6 +188,12 @@ describe("a validation failure on a field", () => {
     expect(studioProjectionFieldErrors(located, "e2").get("weight")).toEqual([
       "Projection e2 weight is not a finite number",
     ]);
+  });
+
+  it("keeps every failure of one field, in the order the server named them", () => {
+    const again: StudioGraphIssueLocation = { ...at(located, 0), message: "Projection e1 weight is larger than a weight can be" };
+
+    expect(studioProjectionFieldErrors([...located, again], "e1").get(again.attribute)).toEqual([at(located, 0).message, again.message]);
   });
 
   it("keeps a failure about the projection as a whole rather than losing it", () => {

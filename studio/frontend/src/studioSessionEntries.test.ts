@@ -222,6 +222,20 @@ describe("the list of earlier releases", () => {
     expect(removeUnreadStudioSessions(list).unreadSessions).toEqual([]);
   });
 
+  it.each([
+    ["taken it away", null, []],
+    ["put another text without a list there", '{"name":"other"}', ['{"name":"other"}']],
+  ])("removes nothing else when another tab has %s since", (_what, since, left) => {
+    former("{not json");
+    const list = openStudioSessions();
+    expect(list.unreadSessions).toMatchObject([{ text: "{not json" }]);
+    if (since === null) localStorage.removeItem(STUDIO_FORMER_SESSIONS_KEY); else former(since);
+    const after = removeUnreadStudioSessions(list);
+    expect(after.unreadSessions.map(({ text: own }) => own)).toEqual(left);
+    expect(after.sessionWriteResult).toEqual({ status: "ok", message: "" });
+    expect(localStorage.getItem(STUDIO_FORMER_SESSIONS_KEY)).toBe(since);
+  });
+
   it("shows and deletes sessions for whose move there is no room", () => {
     former(text);
     fill();

@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { deleteProject, loadProject, saveProject } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { parseStudioJson } from "../studioJson";
 import { useStudioStore } from "./studio";
@@ -249,6 +250,22 @@ describe("saving against a revision", () => {
     expect(offered()).toBe(pending);
   }, 60_000);
 
+  it("says why a refused edit was not kept while another process holds the new name, and keeps it when asked again", async () => {
+    await staleProject("kept-late");
+    await get().saveProjectToServer("kept-late");
+    const pending = offered();
+    await saveProject("kept-late-mine", {});
+    await deleteProject("kept-late-mine");
+    const letGo = occupy("kept-late-mine");
+    await keep("kept-late-mine");
+    const { projectBranchMessage, refusedEdits } = get();
+    letGo();
+    expect(refusedEdits).toEqual([pending]);
+    expect(projectBranchMessage).toMatch(/^another writer held workspace 'kept-late-mine' /);
+    await keep("kept-late-mine");
+    expect(get()).toMatchObject({ projectBranchMessage: 'Kept as "kept-late-mine".', refusedEdits: [] });
+  }, hostTime(90_000));
+
   it("replaces the advice to retry when the retry meets a storage that fails", async () => {
     await get().saveProjectToServer("before-the-failure");
     const letGo = occupy("unwritable");
@@ -442,6 +459,21 @@ describe("a name that another project has taken", () => {
     expect(get().error).toMatch(/not found/i);
     expect(listed()).toBeUndefined();
   }, 60_000);
+});
+
+describe("deleting a project", () => {
+  it("says why when another process holds it, and leaves the list as it was read", async () => {
+    await get().saveProjectToServer("held");
+    const listed = get().serverProjects, lists = asked("GET /api/project/list").length;
+    const project = listed.find(({ name }) => name === "held");
+    expect(project).toBeDefined();
+    const letGo = occupy("held");
+    await get().deleteServerProject("held", project?.project_id ?? null);
+    letGo();
+    expect(get().error).toMatch(/^another writer held workspace 'held' /);
+    expect(get().serverProjects).toBe(listed);
+    expect(asked("GET /api/project/list")).toHaveLength(lists);
+  }, hostTime(90_000));
 });
 
 describe("opening a project", () => {

@@ -307,6 +307,12 @@ describe("traceAxisGroups", () => {
     expect(traceAxisGroups({ v: [-70, -50], v_d: [-72, -55] })).toEqual({ primary: ["v", "v_d"], secondary: [] });
   });
 
+  it("takes the swing of a state from its finite samples", () => {
+    // Without the lost sample v swings over 20 and w over 15; counted in, v would leave w an axis of its own.
+    expect(traceAxisGroups({ v: [-70, Number.POSITIVE_INFINITY, -50], w: [0, Number.NaN, 15] }))
+      .toEqual({ primary: ["v", "w"], secondary: [] });
+  });
+
   it("splits off a state that never moves from one that does, and handles none", () => {
     expect(traceAxisGroups({ v: [-70, -50], w: [0, 0] })).toEqual({ primary: ["v"], secondary: ["w"] });
     expect(traceAxisGroups({})).toEqual({ primary: [], secondary: [] });

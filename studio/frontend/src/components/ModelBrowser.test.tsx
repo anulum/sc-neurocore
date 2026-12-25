@@ -204,6 +204,17 @@ describe("ModelBrowser", () => {
     expect(markup).toContain('role="alert"');
   });
 
+  it("writes of a single unreadable model in the singular", () => {
+    const facets: ModelFacets = {
+      total: 3, corpus_revision: "fedcba9876543210", metadata_states: { available: 2, unavailable: 0, invalid: 1 },
+      invalid_models: ["LIFNeuron"], identity_kinds: { "source-literature": 2 }, source_catalogue_total: 2,
+      families: [], maturities: {}, behaviors: [],
+    };
+
+    expect(renderToStaticMarkup(<CatalogueHealth facets={facets} />))
+      .toContain(">1 of 3 models has unreadable metadata and cannot be browsed: LIFNeuron</div>");
+  });
+
   it("renders nothing before the facets have loaded", () => {
     expect(renderToStaticMarkup(<CatalogueHealth facets={null} />)).toBe("");
   });

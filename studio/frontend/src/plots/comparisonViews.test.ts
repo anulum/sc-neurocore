@@ -150,6 +150,15 @@ describe("drawMultiModelView", () => {
     expect(traces(drawing).map(([, points]) => points.map((point) => point[1]))).toEqual([[...y, ...y], [...y, ...y]]);
   });
 
+  it("takes the scale from the finite samples when a run has left the numbers", () => {
+    const steady = [-70, -68, -30], both = [[-65, Number.POSITIVE_INFINITY, -20], [-65, -20, -20]];
+    const [diverged, finite] = both.map((samples) => traces(draw(drawMultiModelView, [run(samples, "AdEx"), run(steady, "Izhikevich")])));
+
+    // The other run stands where it stands beside a run without the lost sample.
+    expect(diverged?.at(-1)).toEqual(finite?.at(-1));
+    expect(finite?.at(-1)?.[1]).toHaveLength(3);
+  });
+
   it("names a run with no model name by its position, and the state drawn", () => {
     expect(labels(draw(drawMultiModelView, [run([-65, -60], "")]))).toContain("Model 1 · v (12 Hz)");
   });

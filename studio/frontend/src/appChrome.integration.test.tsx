@@ -19,6 +19,7 @@ import App from "./App";
 import { Btn, CapabilityUnavailable } from "./appChrome";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { panelCapabilityState } from "./capabilityShell";
+import { hostTime } from "./hostTime";
 import { useStudioStore } from "./stores/studio";
 
 const NOT_READ = "The Studio has not read yet what the service offers, so this view stays closed.";
@@ -99,6 +100,24 @@ async function until(holds: () => boolean): Promise<void> {
     return holds();
   }, { timeout: 60_000 }).toBe(true);
 }
+
+describe("the toolbar", () => {
+  it.each([
+    ["Measure frequency response", "freq", "freqResult"],
+    ["Run E-I network", "network", "networkResult"],
+  ] as const)("runs what %s names, and opens its view", async (label, view, result) => {
+    act(() => { root.render(<App />); });
+    await until(() => get().capabilities.length > 0 && get().modelDetail !== null && !get().isSimulating && !get().simulationQueued);
+    expect(get()[result]).toBeNull();
+    const button = [...host.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find(({ textContent }) => textContent === label);
+    expect(button?.disabled).toBe(false);
+    act(() => { button?.click(); });
+    expect(get()).toMatchObject({ activeTab: view, isSimulating: true });
+    await until(() => !get().isSimulating);
+    expect(get()).toMatchObject({ activeTab: view, error: null });
+    expect(get()[result]).not.toBeNull();
+  }, hostTime(300_000));
+});
 
 describe("a view whose capability is not there", () => {
   it("says that the list has not been read while the answer is on its way, and opens with it", async () => {

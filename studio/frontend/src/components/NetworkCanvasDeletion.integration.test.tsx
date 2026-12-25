@@ -21,6 +21,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import KeyboardHelp from "./KeyboardHelp";
 import NetworkCanvas from "./NetworkCanvas";
@@ -118,6 +119,33 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = headers;
   await server?.stop();
+});
+
+describe("a frame drawn on the network canvas", () => {
+  it("chooses the populations in it and opens none of the connections between them", async () => {
+    const pane = host.querySelector(".react-flow__pane");
+    if (pane === null) throw new Error("The canvas has no pane.");
+    const point = (kind: string, at: number) => pane.dispatchEvent(new PointerEvent(kind, {
+      bubbles: true, cancelable: true, button: 0, clientX: at, clientY: at, isPrimary: true, pointerId: 1, pointerType: "mouse",
+    }));
+    const shift = async (kind: string) => {
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent(kind, { key: "Shift", code: "ShiftLeft", shiftKey: kind === "keydown" }));
+        await Promise.resolve();
+      });
+    };
+    await shift("keydown");
+    await act(async () => {
+      point("pointerdown", 1);
+      point("pointermove", 40);
+      // The canvas moves under a frame at its border until the button is let go, so all of it is one step for React.
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+      point("pointerup", 40);
+    });
+    await shift("keyup");
+    expect([...get().selectedPopulationIds].sort()).toEqual([...ids].sort());
+    expect(get().selectedProjectionId).toBeNull();
+  }, hostTime(60_000));
 });
 
 describe("the delete key on the network canvas", () => {

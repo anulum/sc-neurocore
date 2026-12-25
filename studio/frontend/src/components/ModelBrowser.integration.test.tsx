@@ -18,7 +18,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { jobWithoutResultText } from "../jobWithoutResult";
 import { shortModelLabels } from "../modelShortName";
 import { useStudioStore } from "../stores/studio";
-import ModelBrowser from "./ModelBrowser";
+import ModelBrowser, { CatalogueResults } from "./ModelBrowser";
 
 const dom = window as unknown as Window;
 const network = dom.happyDOM.settings.fetch;
@@ -116,6 +116,27 @@ it("lists every model of the service with its contract, its source and a button 
     expect(new Set(catalogue.map(has)).size).toBe(2);
   }
 }, 60_000);
+
+it("says beside its name what keeps a model from being described, and why", () => {
+  const [entry] = catalogue;
+  if (entry === undefined) throw new Error("The service lists no model.");
+  // The two states that the service has for such a model, on entries as it serves them.
+  const damaged = { ...entry, name: "Damaged", metadata_state: "invalid" as const, metadata_error: "Model metadata unavailable" };
+  const undescribed = { ...entry, name: "Undescribed", metadata_state: "unavailable" as const, metadata_error: null };
+  act(() => {
+    root.render(<CatalogueResults models={[damaged, undescribed, entry]} matched={null} behaviors={{}} scanMetadata={null}
+      selectedModelName="" selectModel={initial.selectModel} />);
+  });
+  const said = [damaged, undescribed, entry].map(({ name }) => {
+    const state = part(`model-metadata-state-${name}`), button = rows().find((row) => row.title.startsWith(name));
+    return [button && referred(button, "aria-labelledby").at(-1), state?.getAttribute("title"), /(?:^|[ ;])color: ([^;]+)/.exec(state?.getAttribute("style") ?? "")?.[1]];
+  });
+  expect(said).toEqual([
+    ["[invalid]", "Model metadata unavailable", "var(--error, #c0392b)"],
+    ["[unavailable]", "no committed descriptor; described by code introspection", "var(--text-muted)"],
+    [shortModelLabels([entry.name]).get(entry.name), undefined, undefined],
+  ]);
+});
 
 it("keeps the parts of two lists on one page apart", async () => {
   const second = document.createElement("div");

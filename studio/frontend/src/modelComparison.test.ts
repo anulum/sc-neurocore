@@ -50,4 +50,9 @@ describe("buildComparisonRows", () => {
     expect(byLabel.doi).toEqual(["10.1/a", "—"]);
     expect(byLabel.family).toEqual(["Fam", "Other"]);
   });
+
+  it("shows a tier that this page has no word for by its number", () => {
+    const evidence = buildComparisonRows([summary({ tier: 0 }), summary({ tier: 4 })]).find(({ label }) => label === "evidence");
+    expect(evidence?.values).toEqual(["T0", "T4"]);
+  });
 });
