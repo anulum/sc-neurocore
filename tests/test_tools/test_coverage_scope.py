@@ -182,7 +182,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     for pattern in (
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-        "*/conversion/*",
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_native.py",
     ):
         assert f"| `{pattern}` |" in block
     for stale in (
@@ -192,6 +192,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "| `*/neurons/models/*` |",
         "| `*/studio/*` |",
         "| `*/training/*` |",
+        "| `*/conversion/*` |",
         "| `*/src/sc_neurocore/studio/*.py` |",
         "| `*/src/sc_neurocore/studio/[_abcdefghmprst]*.py` |",
     ):
@@ -238,6 +239,10 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "app.py",
     ):
         measured = studio / source
+        assert measured.is_file() and not matcher.match(str(measured))
+    conversion = ROOT / "src/sc_neurocore/conversion"
+    for source in ("ann_to_snn.py", "converted_snn.py", "if_replay.py", "loss_report.py"):
+        measured = conversion / source
         assert measured.is_file() and not matcher.match(str(measured))
 
 

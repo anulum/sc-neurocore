@@ -17,6 +17,7 @@ from typing import cast
 
 import pytest
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
+from tests.studio_linked_installation import linked_installation, run_in_installation
 
 _PROBE = r"""
 import os
@@ -151,3 +152,37 @@ def test_public_julia_refuses_conflicting_actual_startup(
     (tmp_path / "native-stderr.txt").write_text(result.stderr)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "public startup refusal verified: " + mode in result.stdout
+
+
+_OTHER_ABI = """
+import json
+from sc_neurocore.conversion import ConvertedSNN
+
+refused = None
+try:
+    ConvertedSNN([[[1.0]]], [None], [1.0], T=7).run([1.0], backend="julia")
+except RuntimeError as error:
+    refused = [str(error), str(error.__cause__)]
+print(json.dumps({"refused": refused}))
+"""
+
+
+def test_a_julia_boundary_of_another_abi_is_refused(
+    tmp_path: Path, julia_environment: tuple[dict[str, str], str]
+) -> None:
+    """An installation whose Julia file reports ABI two is refused before a replay."""
+    environment, _ = julia_environment
+    boundary = "accel/julia/conversion/ann_to_snn_native.jl"
+    source = linked_installation(tmp_path, real_files=[boundary])
+    file = source / "sc_neurocore" / boundary
+    current = "sc_if_abi_version()::UInt32 = 1"
+    text = file.read_text(encoding="utf-8")
+    assert text.count(current) == 1
+    file.write_text(text.replace(current, current[:-1] + "2"), encoding="utf-8")
+
+    answer = run_in_installation(source, _OTHER_ABI, environment=environment)
+
+    assert answer["refused"] == [
+        "Julia IF managed runtime unavailable or incompatible",
+        "Julia IF library has incompatible ownership ABI",
+    ]

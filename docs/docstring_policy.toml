@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6050
+expected_file_count = 6052
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24231,3 +24231,11 @@ rationale = "A copy of the package holds what Git holds and nothing a developer 
 [[file]]
 path = "tests/test_conversion_qcfs_julia.py"
 rationale = "Managed Julia QCFS across shutdown, import order and a skewed package."
+
+[[file]]
+path = "tests/test_conversion_julia_admission.py"
+rationale = "Real settings are admitted once, and again after every change; Julia does not start."
+
+[[file]]
+path = "tests/test_conversion_julia_startup.py"
+rationale = "Julia starts as configured or is refused with the reason, also for a boundary of another ABI."
