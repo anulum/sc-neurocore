@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.asic_flow.asic_flow import DesignParams, LECGenerator, PDKConfig, PDKType
+from tests.test_asic_flow.cell_library import LIBRARY
 
 pytestmark = pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required")
 
@@ -29,51 +30,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OPEN_POINT = "unproven $equiv cells in 'equiv_status -assert'"
 BROKEN_NET = "problems in 'check -assert'"
 
-
-def _gate(name: str, inputs: str, function: str) -> str:
-    """Return one combinational cell of the small library."""
-    pins = "".join(f"    pin({pin}) {{ direction : input; }}\n" for pin in inputs.split())
-    return (
-        f"  cell({name}) {{\n    area : 1;\n{pins}"
-        f'    pin(X) {{ direction : output; function : "{function}"; }}\n  }}\n'
-    )
-
-
-def _register(name: str) -> str:
-    """Return one register with an active-low reset."""
-    return f"""  cell({name}) {{
-    area : 4;
-    ff(IQ, IQ_N) {{ next_state : "D"; clocked_on : "CLK"; clear : "RESET_B'"; }}
-    pin(CLK) {{ direction : input; clock : true; }}
-    pin(D) {{ direction : input; }}
-    pin(RESET_B) {{ direction : input; }}
-    pin(Q) {{ direction : output; function : "IQ"; }}
-  }}
-"""
-
-
-LATCH = """  cell(dlxtp_1) {
-    area : 3;
-    latch(IQ, IQ_N) { data_in : "D"; enable : "GATE"; }
-    pin(D) { direction : input; }
-    pin(GATE) { direction : input; }
-    pin(Q) { direction : output; function : "IQ"; }
-  }
-"""
-
-LIBRARY = (
-    "library(small) {\n"
-    + "".join(_gate(f"buf_{size}", "A", "A") for size in (1, 4))
-    + "".join(_gate(f"and2_{size}", "A B", "A & B") for size in (1, 2))
-    + _gate("or2_1", "A B", "A | B")
-    + _gate("and3_1", "A B C", "(A & B) & C")
-    + _gate("or3_1", "A B C", "(A | B) | C")
-    + _gate("a21o_1", "A1 A2 B1", "(A1 & A2) | B1")
-    + "".join(_register(f"dfrtp_{size}") for size in (1, 2))
-    + LATCH
-    + "  cell(gate_1) { area : 1; pin(CLK) { direction : input; }"
-    " pin(GCLK) { direction : output; } }\n}\n"
-)
 
 SYNTHESISED = """\
 module top(clk, rst_n, a, b, c, q, y);

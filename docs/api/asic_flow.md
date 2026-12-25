@@ -71,6 +71,44 @@ The manifest always reports `external_eda_executed: false` and
 container, PDK revision, command, and signoff artefacts before physical claims
 are made.
 
+## Synthesise the design
+
+`make synth` in the folder of the bundle starts `yosys -c synth.tcl` and keeps the
+output in `logs/synth.log`. It writes `synth_<top>.v` and `synth_<top>.json`. When a
+tool fails, its step fails too. Files that end in `.sv` are read as SystemVerilog.
+Without `pdk_root`, the scripts name the process through `$PDK_ROOT`; the synthesis
+script takes its value from the environment. The script sets `COLUMNS`, because Yosys
+0.70 can wait without an end for its mapping tool when no terminal is known and `TMPDIR`
+is a long path.
+
+The settings of `DesignParams.sc_optimisation` act on whole words, before the design
+is mapped to gates:
+
+| Setting | Effect |
+| --- | --- |
+| `reduce_constant_widths` | drops the bits of an operator that its operands or its result never need (`wreduce`) |
+| `share_stochastic_counters` | uses one operator for results that are never needed together (`share`, `opt_share`) |
+| `preserve_lfsr_hierarchy` | keeps modules with `lfsr` in their name apart in the netlist |
+| `abc_delay_margin` | part of the clock period that the mapping to cells may use |
+
+The synthesis does not use the cells in `PDKConfig.excluded_cells`. For the two open
+processes these are the cells that the process itself excludes, such as those between
+power domains. Leaving cells out needs Yosys 0.39 or newer.
+
+The synthesis ends with an error, and writes no netlist, when
+
+- a cell stays without a counterpart in the library, such as a register that loads an
+  input during its reset;
+- a register has a start value but no reset. A cell starts with an unknown value, so
+  the circuit would not start as the simulation does. The log names these registers.
+
+*Added 2026-12-23:* the synthesis step of releases 4.0.0 to 4.3.0 never wrote a netlist.
+The Makefile started the script as Tcl, but it was not Tcl, and it stopped at its first
+command. `make` named only the missing folder `logs`; with that folder it reported
+success. Started by hand as a Yosys script, it stopped at the option that keeps the seed
+generators apart. Without that option it ran, but the other passes came after the mapping
+to gates and left the netlist of a test design unchanged.
+
 ## Prove that routing kept the function
 
 `LECGenerator` writes a Yosys script that compares the synthesised netlist
@@ -122,9 +160,8 @@ for removed code.
 
 ## Verification and benchmark evidence
 
-The focused suite contains 142 tests and covers all 628 statements and 88
-branches across the 12 package files. Its equivalence tests run Yosys on netlists
-that a flow can leave behind. It locks the historical facade, exclusive
+The focused suite contains 164 tests and covers all 634 statements and 88
+branches across the 12 package files. Its synthesis and equivalence tests run Yosys. It locks the historical facade, exclusive
 symbol ownership, the real import DAG, pickle paths, package API, responsibility
 size limits, removed false mirrors, clock-port SDC exclusion, verified per-PDK
 Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals, and live
@@ -132,10 +169,10 @@ benchmark hashes.
 
 `benchmarks/bench_asic_flow.py` compares the package with its parent commit over 30 interleaved cold processes (`--allow-output-change`,
 `evidence_class: local_source_behaviour_change_diagnostics`). The candidate
-emits a deterministic 12,516-byte canonical payload at SHA-256
-`c6959fcbe003faec5f83731f85f1cf0268ed32342a1854488a7aa3368cb8ce9c` against the
-10,535-byte baseline of that commit
-(`7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25`).
+emits a deterministic 13,806-byte canonical payload at SHA-256
+`3d951b741a43f4428892f974c295ebd6aace916857a4269f63b8f3d52933a110` against the
+12,516-byte baseline of that commit
+(`c6959fcbe003faec5f83731f85f1cf0268ed32342a1854488a7aa3368cb8ce9c`).
 The committed capture used CPU affinity without exclusive isolation while the
 workstation was under load, so its timing medians are local regression context,
 not publishable throughput evidence.

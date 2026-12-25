@@ -4819,10 +4819,10 @@ Generates the proof that routing kept the function of a synthesised netlist.
 ## Module `asic_flow.decks`
 
 ### Class `SynthesisGenerator`
-Generates Yosys synthesis TCL scripts.
+Generates the Tcl script that synthesises a design with Yosys.
 
 - **generate**(pdk, design)
-  - Render the Yosys synthesis script for ``design`` and ``pdk``.
+  - Render the synthesis script for ``design`` and ``pdk``.
 
 ### Class `FloorplanGenerator`
 Generates OpenROAD floorplan TCL scripts.

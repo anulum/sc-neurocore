@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6054
+expected_file_count = 6056
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24247,3 +24247,11 @@ rationale = "The validator names the schema file that an installation lacks."
 [[file]]
 path = "tests/test_cli_deploy_tool_errors.py"
 rationale = "Real Yosys and nextpnr runs that fail are shown with the error the tool names."
+
+[[file]]
+path = "tests/test_asic_flow/cell_library.py"
+rationale = "The small process library that the ASIC flow tests give to Yosys."
+
+[[file]]
+path = "tests/test_asic_flow/test_synthesis_with_yosys.py"
+rationale = "The synthesis step of the ASIC flow is run by make and proved equal to its RTL."

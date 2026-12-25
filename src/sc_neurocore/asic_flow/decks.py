@@ -17,57 +17,110 @@ from sc_neurocore.asic_flow.pdk import PDKConfig
 
 
 class SynthesisGenerator:
-    """Generates Yosys synthesis TCL scripts."""
+    """Generates the Tcl script that synthesises a design with Yosys."""
 
     @staticmethod
     def generate(pdk: PDKConfig, design: DesignParams) -> str:
-        """Render the Yosys synthesis script for ``design`` and ``pdk``."""
-        rtl_reads = "\n".join(f"read_verilog {f}" for f in design.rtl_files)
-        if not rtl_reads:
-            rtl_reads = f"read_verilog {design.top_module}.v"
-        sc_passes = "\n".join(design.sc_optimisation.yosys_passes())
+        """Render the synthesis script for ``design`` and ``pdk``.
+
+        Run it with ``yosys -c``. The passes of ``design.sc_optimisation`` work on whole
+        words, before the design is mapped to gates. The modules are joined, except the seed
+        generators when their hierarchy is preserved.
+
+        The script ends with an error when a cell stays without a counterpart in the
+        library, and when a register has a start value but no reset: a cell of the process
+        starts with an unknown value.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process whose Liberty file holds the cells. A path that begins with
+            ``$PDK_ROOT`` is completed from the environment in which the script runs. The
+            mapping does not use its excluded cells, which needs Yosys 0.39 or newer.
+        design : DesignParams
+            RTL files, top module, clock and optimisation settings. Files that end in
+            ``.sv`` are read as SystemVerilog.
+
+        Returns
+        -------
+        str
+            The Tcl script. It writes ``synth_<top>.v`` and ``synth_<top>.json``.
+        """
+        top = design.top_module
+        rtl_reads = "\n".join(
+            f"read_verilog {'-sv ' if file.endswith('.sv') else ''}{file}"
+            for file in design.rtl_files or [f"{top}.v"]
+        )
+        keep_seeds = ""
         if design.sc_optimisation.preserve_lfsr_hierarchy:
-            sc_passes = (
-                "# Preserve deterministic SC seed generators for gate-level debug\n"
-                "setattr -mod -pattern *lfsr* keep_hierarchy 1\n"
-                f"{sc_passes}"
+            keep_seeds = (
+                "# Keep the seed generators as modules, to follow them in the netlist\n"
+                "setattr -mod -set keep_hierarchy 1 *lfsr*\n"
             )
+        library_root = ""
+        if "$PDK_ROOT" in pdk.liberty_file:
+            library_root = "set PDK_ROOT $::env(PDK_ROOT)\n"
+        excluded = "".join(f" -dont_use {name}" for name in pdk.excluded_cells)
+        sc_passes = "\n".join(design.sc_optimisation.yosys_passes())
         abc_delay_ps = design.clock_period_ns * 1000.0 * design.sc_optimisation.abc_delay_margin
 
-        return textwrap.dedent(f"""\
-# SC-NeuroCore ASIC Synthesis — Yosys Script
+        return f"""\
+# SC-NeuroCore ASIC synthesis, run with: yosys -c
 # PDK: {pdk.pdk_type.value}
-# Target: {design.top_module} @ {design.target_frequency_mhz} MHz
-
-# Read RTL
+# Target: {top} @ {design.target_frequency_mhz} MHz
+yosys -import
+{library_root}
+# Read the RTL and join its modules
 {rtl_reads}
+hierarchy -check -top {top}
+{keep_seeds}procs
+flatten
+opt_expr
+opt_clean
+opt -nodffe -nosdff
+fsm
+opt
 
-# Hierarchy check
-hierarchy -check -top {design.top_module}
-
-# High-level synthesis
-proc; opt; fsm; opt; memory; opt
-
-# Technology mapping
-synth -top {design.top_module}
-
-# SC-aware optimisation
+# Stochastic-computing optimisation, while adders and counters are still whole words
 {sc_passes}
+peepopt
+opt_clean
+alumacc
+opt
+memory -nomap
+opt_clean
 
-# Map to standard cells
-dfflibmap -liberty {pdk.liberty_file}
-abc -liberty {pdk.liberty_file} -D {abc_delay_ps:.0f}
+# Yosys 0.70 reads what ABC prints at its prompt. Without a known terminal the prompt wraps a
+# call after 80 characters, the call names a temporary folder, and Yosys waits without an end.
+set ::env(COLUMNS) 4096
 
-# Clean up
+# Map to gates. A cell starts with an unknown value, so refuse a register without a reset
+# that relies on a start value.
+synth -run fine:check
+select -set registers_without_reset a:init %ci1 {{t:$_DFF_?_}} {{t:$_DFFE_??_}} %u %i
+select -assert-none @registers_without_reset %co1 a:init %i
+
+# Map to the cells of the process
+read_liberty -lib {pdk.liberty_file}
+dfflibmap -liberty {pdk.liberty_file}{excluded}
+abc -liberty {pdk.liberty_file} -D {abc_delay_ps:.0f}{excluded}
 opt_clean -purge
+check -mapped -assert
 
-# Write outputs
-write_verilog -noattr synth_{design.top_module}.v
-write_json synth_{design.top_module}.json
+write_verilog -noattr synth_{top}.v
+write_json synth_{top}.json
+# The readers of OpenSTA and OpenROAD refuse the word "signed". Every connection of a mapped
+# netlist has its full width, so the word means nothing there.
+set netlist [open synth_{top}.v r]
+set text [read $netlist]
+close $netlist
+regsub -all -line {{^(\\s*(?:input|output|inout|wire)) signed}} $text {{\\1}} text
+set netlist [open synth_{top}.v w]
+puts -nonewline $netlist $text
+close $netlist
 
-# Statistics
 stat -liberty {pdk.liberty_file}
-""")
+"""
 
 
 class FloorplanGenerator:

@@ -10,6 +10,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from fnmatch import fnmatchcase
+
+import pytest
+
 from sc_neurocore.asic_flow.asic_flow import PDKConfig, PDKType
 
 
@@ -69,9 +74,31 @@ class TestPDKConfig:
             cfg = PDKConfig.from_pdk_type(pdk)
             assert cfg.min_feature_nm > 0
 
+    @pytest.mark.parametrize(
+        ("process", "excluded", "ordinary"),
+        [
+            (PDKType.SKY130, "lpflow_isobufsrc_1", "nor2b_1"),
+            (PDKType.SKY130, "probe_p_8", "buf_2"),
+            (PDKType.GF180MCU, "oai33_2", "oai33_1"),
+        ],
+    )
+    def test_open_processes_name_the_cells_to_leave_out(
+        self, process: PDKType, excluded: str, ordinary: str
+    ) -> None:
+        """A cell for power domains or probes is named, its ordinary neighbour is not."""
+        pdk = PDKConfig.from_pdk_type(process)
+
+        def named(cell: str) -> bool:
+            return any(fnmatchcase(pdk.cell_prefix + cell, name) for name in pdk.excluded_cells)
+
+        assert (named(excluded), named(ordinary)) == (True, False)
+
     def test_bind_pdk_root(self) -> None:
-        """Binding PDK_ROOT expands template paths and preserves corner tokens."""
-        cfg = PDKConfig.from_pdk_type(PDKType.GF180MCU).with_pdk_root("/opt/pdk")
+        """Binding PDK_ROOT expands the three paths and keeps every other field."""
+        preset = PDKConfig.from_pdk_type(PDKType.GF180MCU)
+        cfg = preset.with_pdk_root("/opt/pdk")
+        paths = ("liberty_file", "lef_file", "tech_lef")
+        assert replace(cfg, **{name: getattr(preset, name) for name in paths}) == preset
         assert cfg.liberty_file.startswith("/opt/pdk/gf180mcuD")
         assert "$PDK_ROOT" not in cfg.lef_file
         assert cfg.nominal_liberty_suffix == "_tt_025C_3v30"

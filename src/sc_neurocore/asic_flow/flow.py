@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import json
-import textwrap
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -103,40 +102,46 @@ class ASICFlowGenerator:
         return ASICFlowOutput(synth, sdc, fp, pnr, sta, drc, lvs, gdsii, makefile, filelist)
 
     def _generate_makefile(self, design: DesignParams) -> str:
-        return textwrap.dedent(f"""\
+        return f"""\
 # SC-NeuroCore ASIC Flow — Makefile
 # Usage: make all
 
 TOP = {design.top_module}
+# A tool that fails must fail its step, although its output goes on to the log.
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
 
 .PHONY: all synth floorplan pnr sta drc lvs gdsii clean
 
 all: synth floorplan pnr sta drc lvs gdsii
 
-synth:
+logs:
+\tmkdir -p logs
+
+synth: | logs
 \tyosys -c synth.tcl 2>&1 | tee logs/synth.log
 
-floorplan: synth
+floorplan: synth | logs
 \topenroad -exit floorplan.tcl 2>&1 | tee logs/floorplan.log
 
-pnr: floorplan
+pnr: floorplan | logs
 \topenroad -exit pnr.tcl 2>&1 | tee logs/pnr.log
 
-sta: pnr
+sta: pnr | logs
 \tsta sta.tcl 2>&1 | tee logs/sta.log
 
-drc: gdsii
+drc: gdsii | logs
 \tpython3 drc_check.py 2>&1 | tee logs/drc.log
 
-lvs: pnr
+lvs: pnr | logs
 \tbash lvs_check.sh 2>&1 | tee logs/lvs.log
 
-gdsii: pnr
+gdsii: pnr | logs
 \tbash gdsii_export.sh 2>&1 | tee logs/gdsii.log
 
 clean:
 \trm -rf synth_$(TOP).* $(TOP)_final.* $(TOP).gds logs/
-""")
+"""
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,6 +21,16 @@ from sc_neurocore.asic_flow.liberty_corners import (
     GF180MCU_SUFFIXES_BY_NOMINAL as GF180MCU_SUFFIXES_BY_NOMINAL,
     SKY130_LIBERTY_SUFFIXES as SKY130_LIBERTY_SUFFIXES,
     SKY130_NOMINAL_LIBERTY_SUFFIX,
+)
+
+
+# Cells that the open processes keep out of a design, from the files pnr_excluded.cells and
+# pnr_exclude.cells of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The first group
+# separates power domains and needs supplies that an ordinary design does not have.
+_SKY130_EXCLUDED_CELLS = ("sky130_fd_sc_hd__lpflow_*", "sky130_fd_sc_hd__probe*")
+_GF180MCU_EXCLUDED_CELLS = (
+    "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+    "gf180mcu_fd_sc_mcu7t5v0__oai33_2",
 )
 
 
@@ -50,6 +60,8 @@ class PDKConfig:
     nominal_liberty_suffix: str = ""
     metal_layers: int = 5
     min_feature_nm: int = 130
+    #: Names of cells that a design must not use, with ``*`` for any characters.
+    excluded_cells: Tuple[str, ...] = ()
 
     @classmethod
     def from_pdk_type(cls, pdk: PDKType) -> PDKConfig:
@@ -57,7 +69,7 @@ class PDKConfig:
 
         Parameters
         ----------
-        pdk:
+        pdk : PDKType
             Process family whose files, operating point, and geometry are
             required.
 
@@ -77,6 +89,7 @@ class PDKConfig:
                 nominal_liberty_suffix=SKY130_NOMINAL_LIBERTY_SUFFIX,
                 metal_layers=5,
                 min_feature_nm=130,
+                excluded_cells=_SKY130_EXCLUDED_CELLS,
             ),
             PDKType.GF180MCU: dict(
                 liberty_file="$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib",
@@ -88,6 +101,7 @@ class PDKConfig:
                 nominal_liberty_suffix=GF180MCU_3V3_NOMINAL_LIBERTY_SUFFIX,
                 metal_layers=6,
                 min_feature_nm=180,
+                excluded_cells=_GF180MCU_EXCLUDED_CELLS,
             ),
             PDKType.TSMC28: dict(
                 liberty_file="$PDK_ROOT/tsmc28/tcbn28hpcplusbwp7t30p140_110a/TSMCHOME/digital/Front_End/timing_power_noise/NLDM/tcbn28hpcplusbwp7t30p140ssgnp0p81v125c.lib",
@@ -135,19 +149,11 @@ class PDKConfig:
     def with_pdk_root(self, pdk_root: str) -> PDKConfig:
         """Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``."""
         root = str(Path(pdk_root).expanduser())
-        return PDKConfig(
-            pdk_type=self.pdk_type,
+        return replace(
+            self,
             liberty_file=self.liberty_file.replace("$PDK_ROOT", root),
             lef_file=self.lef_file.replace("$PDK_ROOT", root),
             tech_lef=self.tech_lef.replace("$PDK_ROOT", root),
-            cell_prefix=self.cell_prefix,
-            clock_period_ns=self.clock_period_ns,
-            voltage_v=self.voltage_v,
-            temperature_c=self.temperature_c,
-            corner=self.corner,
-            nominal_liberty_suffix=self.nominal_liberty_suffix,
-            metal_layers=self.metal_layers,
-            min_feature_nm=self.min_feature_nm,
         )
 
 
