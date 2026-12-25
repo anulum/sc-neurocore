@@ -81,6 +81,11 @@ measurements or routed timing results.
 cd hdl/formal && sby -f async_fifo.sby
 ```
 
+The job checks both a shared reset and the chiplet bridge's two synchronizers.
+The latter share the assertion signal and release each side on its own clock.
+The cover traces show each side coming up first and a new word reaching the reader
+after reset discarded queued data. A reset on just one side falls outside this contract.
+
 The proof treats every sampled bit as settled. Whether a crossing is built so that it can
 settle is a question of structure: `tests/test_clock_crossing_primitives.py` reads it from
 the netlist. `tests/test_async_fifo_rtl.py` simulates 2 to 32 words and runs both the bench

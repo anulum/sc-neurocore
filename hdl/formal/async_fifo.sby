@@ -12,10 +12,16 @@ four   words_4 prove
 eight  words_8 prove
 reach  words_2 cover
 
+sync_two   words_2 prove sync_release
+sync_four  words_4 prove sync_release
+sync_eight words_8 prove sync_release
+sync_reach words_2 cover sync_release
+
 [options]
 prove: mode prove
-# A word can arrive in step 6 at the earliest, so the proof has to go beyond it.
-prove: depth 8
+# A word can arrive in step 6 at the earliest, and in step 10 when each side releases its own
+# reset, so the proof has to go beyond both.
+prove: depth 12
 cover: mode cover
 cover: depth 40
 multiclock on
@@ -24,6 +30,7 @@ multiclock on
 smtbmc yices
 
 [script]
+sync_release: verilog_defines -D SYNC_RELEASE
 cover: verilog_defines -D COVER
 read_verilog -formal -sv -mem2reg sc_cdc_primitives.v async_fifo_formal.sv
 words_2: chparam -set DEPTH_LOG2 1 async_fifo_formal

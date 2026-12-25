@@ -222,7 +222,7 @@ def _prove(folder: Path, task: str, right: str = "", wrong: str = "") -> tuple[i
 
 
 @needs_solver
-@pytest.mark.parametrize("task", ["two", "four"])
+@pytest.mark.parametrize("task", ["two", "four", "sync_two", "sync_four"])
 def test_no_order_of_clock_edges_loses_a_word(tmp_path: Path, task: str) -> None:
     """The solver moves both clocks as it likes, for runs of every length."""
     returned, log = _prove(tmp_path, task)
@@ -249,3 +249,14 @@ def test_the_proof_fails_for_a_wrong_fifo(
     returned, log = _prove(tmp_path, "four", right, wrong)
     assert returned != 0
     assert f"Assert failed in async_fifo_formal: {broken}" in log
+
+
+@needs_solver
+def test_release_cannot_skip_the_first_stage(tmp_path: Path) -> None:
+    """A reversed shift releases a domain on its first edge after reset."""
+    returned, log = _prove(tmp_path, "sync_two", "{sync_ff[0], data_in}", "{data_in, sync_ff[1]}")
+    assert returned != 0
+    assert any(
+        f"Assert failed in async_fifo_formal: {side}_release_order" in log
+        for side in ("write", "read")
+    ), log
