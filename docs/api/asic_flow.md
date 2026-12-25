@@ -18,7 +18,7 @@ implementation ownership is split by responsibility:
 | `design` | physical-design and stochastic-synthesis parameters |
 | `decks` | Yosys, OpenROAD, SDC, and GDSII scripts |
 | `signoff` | STA/DRC/LVS scripts, PVT corners, OCV, and summaries |
-| `check_scripts` | texts of the DRC and LVS scripts that every process shares |
+| `check_scripts` | texts of the DRC, LVS and clock-crossing scripts that every process shares |
 | `constraints` | CDC, IR-drop, IO-placement, and equivalence scripts |
 | `estimation` | deterministic pre-synthesis screening estimates |
 | `flow` | complete deck generation, bundle writes, and evidence manifests |
@@ -111,6 +111,96 @@ command. `make` named only the missing folder `logs`; with that folder it report
 success. Started by hand as a Yosys script, it stopped at the option that keeps the seed
 generators apart. Without that option it ran, but the other passes came after the mapping
 to gates and left the netlist of a test design unchanged.
+
+## Check the crossings between clocks
+
+A design with more than one clock needs this check after synthesis. The bundle does not hold
+the script, because it cannot know the clocks:
+
+```python
+from pathlib import Path
+
+from sc_neurocore.asic_flow.asic_flow import CDCCheckGenerator, DesignParams, PDKConfig, PDKType
+
+script = CDCCheckGenerator.generate(
+    DesignParams(top_module="bridge"),
+    clock_domains=["wr_clk", "rd_clk"],
+    pdk=PDKConfig.from_pdk_type(PDKType.SKY130),
+    gray_coded=["wr_cnt.*", "rd_cnt.*"],
+)
+Path("cdc_check.tcl").write_text(script, encoding="utf-8")
+```
+
+`sta -exit cdc_check.tcl` reads `synth_<top>.v` in OpenSTA and looks at every register input
+that a register of another clock reaches. All clocks count as independent. A crossing is safe
+when
+
+- one register alone feeds the input, with nothing but buffers and inverters between them: a
+  gate can glitch, and the other clock would sample the glitch. A latch that is open passes a
+  glitch on, so the same holds for what a latch before the crossing reads;
+- a second register of the same clock follows, and nothing else reads the first one. A latch
+  passes on what it reads until it closes. It can therefore not be the second register, and
+  as the first one it has to close before the second takes its value.
+
+A register of another clock may not switch a clock on or off, neither through a gate nor
+through a clock-gating cell: the clock could have a pulse that is too short. Synchronise the
+signal first, then switch the clock with it.
+
+A reset from another clock may begin at any time, but not end at any time. It needs a chain
+of at least two registers that it clears and that a constant fills. The last register of the
+chain is the reset for the new clock.
+
+Bits that cross on their own can arrive in different cycles. The script therefore follows
+each synchronised signal through all registers behind it, also through those that take a
+value only now and then, and finds the places where signals of one clock meet again. The end
+of a reset is such a signal too: a reader can see it one cycle before or after a bit that
+changed with it. A place is reported once; behind it the signals are not followed further.
+Signals of different clocks are not compared, because they share no cycle. **The script
+therefore does not see when a bit meets a copy of itself that came over a third clock.**
+The script does not compare the reset of a clock with the data of the registers that it
+clears: nearly every register would be such a place.
+
+The script cannot know which signals may meet. The design states it, with patterns for the
+outputs of the registers from which the signals come. `*` fits any text and `?` one character.
+A bracket begins a set of characters, so one that belongs to the name needs a backslash before
+it, for example `r"wr_ptr\[*"`:
+
+| Argument | Statement |
+| --- | --- |
+| `gray_coded` | only one of these bits changes at a time, so they may meet each other |
+| `independent` | the design works when it sees this signal one cycle earlier or later than any other, so it may meet them all; the fill level of one queue beside that of another is an example |
+| `held` | the value is steady while the other clock reads it, as in the memory of a queue; such a crossing needs no synchroniser, and the signals from which the value was made are followed through it |
+
+A value in the memory of a queue also depends on the pointer that made room for it. Two queues
+that are read together therefore need the statement for both pointers of one of them, for
+example `independent=["left.*_cnt.*"]`.
+
+No statement lets the copies of one bit meet that two synchronisers of a clock took over. A
+pattern has to fit the names after synthesis: the highest bit of a Gray code equals that of
+its binary counter, so Yosys keeps one register for both, under the name of the counter.
+When several patterns of one kind fit a register, the first one counts. **The script does not
+prove these statements.** It repeats them in the result, and refuses one that no crossing uses.
+
+The result is `cdc_<top>.txt`:
+
+| Line | Meaning |
+| --- | --- |
+| `registers`, `crossings` | registers of the design, and inputs of registers and clock switches that another clock reaches |
+| `synchronised`, `held`, `unsafe` | how each crossing was judged |
+| `converging` | places where synchronised signals of one clock meet and could disagree |
+| `fault <register> from <registers>: <reason>` | one line for each unsafe crossing |
+| `meeting <reader> reads <registers>` | one line for each such place |
+| `stated <kind> <pattern> <number>` | the crossings for which a statement was used |
+| `left_out` | what the script cannot see: the clock to which each input belongs, and a copy of a bit that comes over a third clock |
+
+The script ends with an error when a crossing is unsafe or signals meet. It also does, and
+writes no result, when a register has none of the stated clocks or two of them, a clock is
+not a port, no crossing uses a statement, or the library lacks a cell or does not say what an
+input of it does. `CDCCheckGenerator.evaluate_report` reads the result into a
+`SignoffCheckResult`.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 did not run. It read no netlist
+and called two commands that neither OpenSTA nor OpenROAD has.
 
 ## Place and route
 

@@ -100,6 +100,65 @@ def _timed_gate(name: str, inputs: str, function: str, delay: str) -> str:
     )
 
 
+def _timed_latch(name: str, gate: str, *, active_low: bool) -> str:
+    """Return a latch with a reset, open while its gate has the active level."""
+    opens, closes = ("falling", "rising") if active_low else ("rising", "falling")
+    tables = " ".join(
+        f'{table}(scalar) {{ values("{value}"); }}'
+        for table, value in (
+            ("cell_rise", "0.3"),
+            ("cell_fall", "0.3"),
+            ("rise_transition", "0.01"),
+            ("fall_transition", "0.01"),
+        )
+    )
+    return (
+        f"  cell({name}) {{\n    area : 4;\n"
+        f"""    latch(IQ, IQ_N) {{ data_in : "D"; enable : "{gate}{"'" * active_low}";"""
+        """ clear : "RESET_B'"; }\n"""
+        f"    pin({gate}) {{ direction : input; clock : true; capacitance : 0.001; }}\n"
+        "    pin(RESET_B) { direction : input; capacitance : 0.001;\n"
+        + _arc(gate, "recovery_rising", "0.15")
+        + "    }\n    pin(D) { direction : input; capacitance : 0.001;\n"
+        + _arc(gate, f"setup_{closes}", "0.1")
+        + _arc(gate, f"hold_{closes}", "0.05")
+        + '    }\n    pin(Q) { direction : output; function : "IQ"; max_capacitance : 10.0;\n'
+        + _arc("D", "delay", "0.2")
+        + f'      timing() {{ related_pin : "{gate}"; timing_type : {opens}_edge; {tables} }}\n'
+        '      timing() { related_pin : "RESET_B"; timing_type : clear;'
+        ' timing_sense : positive_unate; cell_fall(scalar) { values("0.4"); }'
+        ' fall_transition(scalar) { values("0.01"); } }\n    }\n  }\n'
+    )
+
+
+#: A cell that passes its clock on while GATE is high, an antenna diode, a cell of which the
+#: library names the pins alone, and a register with one such pin.
+_OTHER_CELLS = (
+    "  cell(dlclkp_1) {\n    area : 4;\n"
+    '    clock_gating_integrated_cell : "latch_posedge";\n'
+    "    pin(CLK) { direction : input; clock : true; capacitance : 0.001; }\n"
+    "    pin(GATE) { direction : input; clock_gate_enable_pin : true; capacitance : 0.001;\n"
+    + _arc("CLK", "setup_rising", "0.1")
+    + _arc("CLK", "hold_rising", "0.05")
+    + "    }\n    pin(GCLK) { direction : output; clock_gate_out_pin : true;"
+    " max_capacitance : 10.0;\n" + _arc("CLK", "delay", "0.1") + "    }\n  }\n"
+    "  cell(diode_1) { area : 1; pin(DIODE) { direction : input; capacitance : 0.001; } }\n"
+    "  cell(unknown_1) {\n    area : 1;\n"
+    "    pin(A) { direction : input; capacitance : 0.001; }\n"
+    "    pin(X) { direction : output; }\n  }\n"
+    "  cell(dfmtp_1) {\n    area : 4;\n"
+    """    ff(IQ, IQ_N) { next_state : "D"; clocked_on : "CLK"; }\n"""
+    "    pin(CLK) { direction : input; clock : true; capacitance : 0.001; }\n"
+    "    pin(MODE) { direction : input; capacitance : 0.001; }\n"
+    "    pin(D) { direction : input; capacitance : 0.001;\n"
+    + _arc("CLK", "setup_rising", "0.1")
+    + _arc("CLK", "hold_rising", "0.05")
+    + '    }\n    pin(Q) { direction : output; function : "IQ"; max_capacitance : 10.0;\n'
+    + _arc("CLK", "delay", "0.3")
+    + "    }\n  }\n"
+)
+
+
 def timed_library(name: str = "timed", *, gate: str = "0.2", reset_checks: bool = True) -> str:
     """Return a library with fixed delays, so that a slack can be worked out by hand.
 
@@ -137,9 +196,13 @@ def timed_library(name: str = "timed", *, gate: str = "0.2", reset_checks: bool 
         "  output_threshold_pct_rise : 50;\n  output_threshold_pct_fall : 50;\n"
         + _timed_gate("buf_1", "A", "A", gate)
         + _timed_gate("buf_2", "A", "A", gate)
+        + _timed_gate("inv_1", "A", "!A", gate)
         + _timed_gate("and2_1", "A B", "A & B", gate)
         + '  cell(conb_1) { area : 1; pin(LO) { direction : output; function : "0"; } }\n'
         + register
+        + _timed_latch("dlrtp_1", "GATE", active_low=False)
+        + _timed_latch("dlrtn_1", "GATE_N", active_low=True)
+        + _OTHER_CELLS
         + "}\n"
     )
 

@@ -9,7 +9,7 @@
 // ASYNC_REG tells Vivado that the first register of a pair may hesitate. It then places both
 // next to each other, which leaves the first one the longest time to settle.
 
-// --- 2-FF synchronizer for single-bit CDC ---
+// --- 2-FF synchroniser for single-bit CDC ---
 module sc_sync_2ff (
     input  wire clk_dst,
     input  wire rst_dst,
@@ -107,7 +107,7 @@ module sc_async_fifo #(
         .gray_out(rd_ptr_gray), .binary_out(rd_ptr_bin)
     );
 
-    // Synchronize write pointer to read domain
+    // Synchronise write pointer to read domain
     (* ASYNC_REG = "TRUE" *) reg [DEPTH_LOG2:0] wr_ptr_gray_rd [0:1];
     always @(posedge rd_clk or posedge rd_rst) begin
         if (rd_rst) begin
@@ -119,7 +119,7 @@ module sc_async_fifo #(
         end
     end
 
-    // Synchronize read pointer to write domain
+    // Synchronise read pointer to write domain
     (* ASYNC_REG = "TRUE" *) reg [DEPTH_LOG2:0] rd_ptr_gray_wr [0:1];
     always @(posedge wr_clk or posedge wr_rst) begin
         if (wr_rst) begin

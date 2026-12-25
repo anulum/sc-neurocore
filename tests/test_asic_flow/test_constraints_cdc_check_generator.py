@@ -6,29 +6,72 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestCDCCheckGenerator from former test_constraints.py
 
-"""Focused suite: TestCDCCheckGenerator from former test_constraints.py."""
+"""Focused suite: the judge of the report, and what the script takes from its arguments."""
 
 from __future__ import annotations
 
-from sc_neurocore.asic_flow.asic_flow import (
-    CDCCheckGenerator,
-    DesignParams,
+import math
+
+import pytest
+
+from sc_neurocore.asic_flow.asic_flow import CDCCheckGenerator, DesignParams, PDKConfig, PDKType
+
+NAMES = ("registers", "crossings", "synchronised", "held", "unsafe", "converging")
+
+
+@pytest.mark.parametrize(
+    ("counts", "passed", "faults"),
+    [
+        ((20, 5, 3, 2, 0, 0), True, 0.0),
+        ((20, 0, 0, 0, 0, 0), True, 0.0),
+        ((20, 5, 3, 1, 1, 0), False, 1.0),
+        ((20, 5, 3, 2, 0, 2), False, 2.0),
+        ((20, 6, 3, 2, 0, 0), False, 0.0),
+        ((0, 0, 0, 0, 0, 0), False, 0.0),
+    ],
+    ids=["safe", "one clock", "unsafe", "meeting", "not all judged", "no register"],
 )
+def test_the_report_is_judged(counts: tuple[int, ...], passed: bool, faults: float) -> None:
+    """Every crossing has to be synchronised or held."""
+    lines = [f"{name} {count}" for name, count in zip(NAMES, counts, strict=True)]
+    verdict = CDCCheckGenerator.evaluate_report(
+        "\n".join([*lines, "fault a from b: logic lies before it"])
+    )
+    assert (verdict.check_name, verdict.passed, verdict.metric) == ("CDC", passed, faults)
+    assert verdict.details == " ".join(line.replace(" ", "=") for line in lines)
 
 
-class TestCDCCheckGenerator:
-    """Clock-domain-crossing check scripts."""
+@pytest.mark.parametrize(
+    ("report", "unread"),
+    [
+        ("", ", ".join(NAMES)),
+        ("registers 2\ncrossings 0\nsynchronised 0\nheld 0\nunsafe 0\n", "converging"),
+        (
+            "registers 2\ncrossings 0\ncrossings 0\nsynchronised 0\nheld x\nunsafe 0\n"
+            "converging 0\n",
+            "crossings, held",
+        ),
+    ],
+)
+def test_an_incomplete_report_does_not_pass(report: str, unread: str) -> None:
+    """A number that is missing, unreadable or stated twice is named."""
+    verdict = CDCCheckGenerator.evaluate_report(report)
+    assert not verdict.passed
+    assert verdict.details == f"the report states no value for {unread}"
+    assert math.isnan(verdict.metric)
 
-    def test_single_domain(self) -> None:
-        """A single clock domain still gets a CDC report."""
-        design = DesignParams(clock_name="clk")
-        script = CDCCheckGenerator.generate(design)
-        assert "clk" in script
-        assert "report_cdc" in script
 
-    def test_multi_domain(self) -> None:
-        """Both clock domains appear in the CDC script."""
-        design = DesignParams()
-        script = CDCCheckGenerator.generate(design, clock_domains=["clk_fast", "clk_slow"])
-        assert "clk_fast" in script
-        assert "clk_slow" in script
+def test_the_script_states_clocks_and_patterns() -> None:
+    """A backslash before a bracket reaches the tool."""
+    script = CDCCheckGenerator.generate(
+        DesignParams(top_module="bridge"),
+        ["wr_clk", "rd_clk"],
+        PDKConfig.from_pdk_type(PDKType.SKY130).with_pdk_root("/opt/pdk"),
+        gray_coded=(r"wr\[*",),
+        independent=(r"level\[*",),
+    )
+    assert "set clocks [list {wr_clk} {rd_clk}]\n" in script
+    assert "set gray_coded [list {wr\\[*}]\nset held [list ]\n" in script
+    assert "set independent [list {level\\[*}]\n" in script
+    assert "read_verilog synth_bridge.v\n" in script
+    assert "read_liberty /opt/pdk/sky130A/" in script

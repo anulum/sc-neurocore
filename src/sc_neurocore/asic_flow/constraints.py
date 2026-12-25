@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import math
 import re
-import textwrap
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
+from sc_neurocore.asic_flow.check_scripts import CHECK_CROSSINGS
 from sc_neurocore.asic_flow.decks import _refusal
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.liberty_corners import _PDK_DEFAULT_CORNERS
@@ -23,6 +23,8 @@ from sc_neurocore.asic_flow.pdk import PDKConfig
 from sc_neurocore.asic_flow.physical import SKY130_PHYSICAL_RULES
 from sc_neurocore.asic_flow.signoff import SignoffCheckResult, _measured_values
 
+#: Numbers that the script for crossings states and :meth:`CDCCheckGenerator.evaluate_report` needs.
+_CROSSING_VALUES = ("registers", "crossings", "synchronised", "held", "unsafe", "converging")
 #: Values that the supply analysis measures and :meth:`IRDropGenerator.evaluate_report` needs.
 _SUPPLY_VALUES = (
     "cells",
@@ -34,28 +36,114 @@ _SUPPLY_VALUES = (
 
 
 class CDCCheckGenerator:
-    """Generates clock-domain crossing lint scripts."""
+    """Generates the check of signals that cross from one clock to another."""
 
     @staticmethod
-    def generate(design: DesignParams, clock_domains: Optional[List[str]] = None) -> str:
-        """Render CDC checks for explicit domains or the design clock."""
-        if clock_domains is None:
-            clock_domains = [design.clock_name]
-        domain_defs = "\n".join(f"create_clock -name {c} [get_ports {c}]" for c in clock_domains)
-        return textwrap.dedent(f"""\
-# SC-NeuroCore CDC Check
-# Domains: {", ".join(clock_domains)}
+    def generate(
+        design: DesignParams,
+        clock_domains: Optional[List[str]] = None,
+        pdk: Optional[PDKConfig] = None,
+        *,
+        gray_coded: Sequence[str] = (),
+        held: Sequence[str] = (),
+        independent: Sequence[str] = (),
+    ) -> str:
+        """Render the script that judges every register input that another clock reaches.
 
-{domain_defs}
+        The script reads the synthesised netlist ``synth_<top>.v``. All clocks count as
+        independent of each other. A crossing is safe when one register alone feeds the
+        input, with nothing but buffers between them, and a second register of the same clock
+        follows. When a latch feeds it, the same holds for what the latch reads. A reset from
+        another clock needs a chain of two registers that it clears. No register of another
+        clock may switch a clock on or off.
 
-# Report all clock-domain crossings
-report_cdc -from [all_clocks] -to [all_clocks]
-report_cdc -type async_reset
-report_cdc -type reconvergence
+        Bits that cross on their own arrive in different cycles. The script therefore follows
+        the synchronised signals through all registers behind them, and reports where signals
+        of one clock meet again.
 
-# Check for missing synchronisers
-check_cdc -severity error
-""")
+        The result is ``cdc_<top>.txt``: the number of registers and crossings, how they were
+        judged, and one line for each fault. :meth:`evaluate_report` judges that file.
+
+        Parameters
+        ----------
+        design : DesignParams
+            Design whose netlist is checked.
+        clock_domains : Optional[List[str]], default=None
+            Ports of the clocks; by default the one clock of the design.
+        pdk : Optional[PDKConfig], default=None
+            Process whose Liberty file describes the cells of the netlist. Without it the
+            script only says so and ends with an error.
+        gray_coded : Sequence[str], default=()
+            Patterns for the outputs of registers of which only one changes at a time, such as
+            ``wr_pointer*``. Such bits may meet each other again, but each needs its
+            synchroniser. The patterns are those of ``string match`` in Tcl: a bracket in a
+            name needs a backslash before it.
+        held : Sequence[str], default=()
+            Patterns for the outputs of registers that the design holds steady while the
+            other clock reads them, such as the memory of a queue.
+        independent : Sequence[str], default=()
+            Patterns for the outputs of registers that the design may see one cycle earlier
+            or later than any other signal. They may meet the others, but each needs its
+            synchroniser. The script does not prove any of the three statements. It lists
+            them in the result, and refuses one that no crossing uses.
+
+        Returns
+        -------
+        str
+            Script for ``sta -exit``. It ends with an error when a crossing is not safe, or
+            when a register has none of the clocks or more than one.
+        """
+        top = design.top_module
+        header = f"# SC-NeuroCore clock crossings of {top} — OpenSTA, run with: sta -exit\n"
+        if pdk is None or not pdk.liberty_file:
+            return header + _refusal("the check needs a process with a Liberty file")
+        clocks = [design.clock_name] if clock_domains is None else clock_domains
+        lists = {
+            "clocks": clocks,
+            "gray_coded": gray_coded,
+            "held": held,
+            "independent": independent,
+        }
+        settings = "".join(
+            f"set {name} [list {' '.join(f'{{{one}}}' for one in values)}]\n"
+            for name, values in lists.items()
+        )
+        return f"""\
+{header}{pdk.tcl_prologue}
+{settings}set report cdc_{top}.txt
+file delete $report
+read_liberty {pdk.liberty_file}
+read_verilog synth_{top}.v
+link_design -no_black_boxes {top}
+{CHECK_CROSSINGS}"""
+
+    @staticmethod
+    def evaluate_report(report: str) -> SignoffCheckResult:
+        """Judge the crossings that the script found.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``cdc_<top>.txt``.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when the design has registers, each crossing is synchronised or held, and
+            no synchronised signals meet again. A report that lacks a number, or states one
+            twice, does not pass. The metric is the number of faults, and not a number when
+            the report cannot be read.
+        """
+        values, unread = _measured_values(report, _CROSSING_VALUES)
+        if unread:
+            return SignoffCheckResult(
+                "CDC", False, f"the report states no value for {', '.join(unread)}", math.nan
+            )
+        faults = values["unsafe"] + values["converging"]
+        judged = values["synchronised"] + values["held"] + values["unsafe"]
+        passed = values["registers"] > 0.0 and judged == values["crossings"] and faults == 0.0
+        details = " ".join(f"{name}={values[name]:g}" for name in _CROSSING_VALUES)
+        return SignoffCheckResult("CDC", passed, details, faults)
 
 
 class IRDropGenerator:
