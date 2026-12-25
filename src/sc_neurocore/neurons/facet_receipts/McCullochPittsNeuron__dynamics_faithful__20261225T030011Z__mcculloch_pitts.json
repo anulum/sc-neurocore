@@ -1,0 +1,128 @@
+{
+  "schema": "sc-neurocore.facet-receipt.v2",
+  "class_name": "McCullochPittsNeuron",
+  "facet": "dynamics_faithful",
+  "profile": "mcculloch_pitts",
+  "claim_scope": "",
+  "subjects": [
+    {
+      "kind": "descriptor-contract",
+      "path": "src/sc_neurocore/neurons/model_descriptors/McCullochPittsNeuron.toml",
+      "sha256": "9ff0153d778b95005db40457178b0cc0fe7cdfe4ab8fa4a48842b820ecfc4dd8",
+      "scope": "contract-sections"
+    },
+    {
+      "kind": "model-module",
+      "path": "src/sc_neurocore/neurons/models/mcculloch_pitts.py",
+      "sha256": "2029d7b3877a0abee09a90ba576ee9d4f8b2c9d59648d09b6f49d6cb90f34c9e",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/mcculloch_pitts.json",
+      "sha256": "334c96c92b43627471a880f51bab43a031077e776945f147c455cd5ffa38f8e5",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/mcculloch_pitts.toml",
+      "sha256": "ed1381065f9f8e12031af05269cadaf5cf16719eec16b198ee15e1f2a7b1469b",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/facet_receipts.py",
+      "sha256": "bf48981c63d5bf9ed56768a0b2df1a30d8137d13b5bf7440868ca43b80a92098",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/readiness.py",
+      "sha256": "1f679ef2a21d9f1514a4535d5bc7965fc66aa1264fc8c2cfcdae304d29145c0b",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/receipt_execution.py",
+      "sha256": "c473a4106ac69b99a021f6aa0773b408f2897c05a07e61ea5919a2a50d6018cf",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_reference_mcculloch_pitts.py",
+      "sha256": "94620ea5695a04ab476752d3f798d9b9c55d991e12ee18ea47044ed535b476a4",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt.py",
+      "sha256": "2a253366865185ec0be7e6efa4901c839cb64868f9bf438795e6ed526a34e564",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_evidence.py",
+      "sha256": "edaedacfd7ea90aae63e51ebdd304fbb31b52977a102cf5028f3d0efc345c15d",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_runtime.py",
+      "sha256": "9b0ba08435eea690aa7694975346712bb4a173af698add06639041e6b0ddc58d",
+      "scope": "file"
+    }
+  ],
+  "artifacts": [],
+  "evidence_refs": [
+    "tests/test_reference_mcculloch_pitts.py::test_truth_rows_match_an_independent_absolute_veto_rule"
+  ],
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "tests/test_reference_mcculloch_pitts.py::test_truth_rows_match_an_independent_absolute_veto_rule",
+    "-q",
+    "-p",
+    "no:cacheprovider"
+  ],
+  "tool": {
+    "name": "pytest",
+    "projection": "repository-relative-execution.v1",
+    "raw_manifest_sha256": "552b1f2882d0e22a13d9a5eaacb2f14610c74c3bfe8bb2f481f569272f5d296b",
+    "raw_junit_sha256": "00e97edf1de1c40938b4cb259c6f5a0e5a9952409c9226bbb15bd2c0e11075a8",
+    "raw_stdout_sha256": "b64e3e3f2b3326dc678a097b7561e65b21cc7e8b22a10bc4b79aee12f0dba9c8",
+    "raw_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "version": "9.2.0",
+    "stdout": ".                                                                        [100%]\n1 passed in 4.00s\n",
+    "stderr": ""
+  },
+  "extra_tools": {},
+  "runtime": {
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "sc_neurocore": "4.3.0",
+    "git_head": "d7c9a2dbcc202f5c95619984b172b242b934e2db",
+    "dirty_subjects": "",
+    "implementation": "CPython",
+    "python": "3.14.11",
+    "executable_sha256": "da3b322b767a2e9cfab2c63f33c09f75b0d489a5b5b4ab4933f0c2f7d1828f77"
+  },
+  "validator": {
+    "name": "tools/facet_receipt.py",
+    "schema": "sc-neurocore.facet-receipt.v2",
+    "execution_contract": "pytest-junit.v1",
+    "junit_xml": "<testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"1\" time=\"4.040\" timestamp=\"2026-12-25T04:00:06.030717+01:00\"><properties><property name=\"facet_runtime.implementation\" value=\"CPython\" /><property name=\"facet_runtime.python\" value=\"3.14.11\" /><property name=\"facet_runtime.executable_sha256\" value=\"da3b322b767a2e9cfab2c63f33c09f75b0d489a5b5b4ab4933f0c2f7d1828f77\" /><property name=\"facet_runtime.pytest\" value=\"9.2.0\" /></properties><testcase classname=\"tests.test_reference_mcculloch_pitts\" name=\"test_truth_rows_match_an_independent_absolute_veto_rule\" time=\"0.215\" /></testsuite></testsuites>",
+    "public_projection": "repository-relative-execution.v1"
+  },
+  "outcome": "passed",
+  "exit_code": 0,
+  "counts": {
+    "collected": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "recorded_at": "2026-12-25T03:00:11Z",
+  "notes": "",
+  "receipt_sha256": "1cde409025ff6e092edce0399dbd55355265bf2013ed98a21a6c2f8e2e3e31f9"
+}

@@ -673,7 +673,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261224T222027Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261225T025802Z__adaptive_threshold_if.json",
           "validators": [
             {
               "facet": "cosim",
@@ -1517,7 +1517,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "AmariNeuralField__cosim__20261224T222101Z__amari_field.json",
+          "receipt": "AmariNeuralField__cosim__20261225T025839Z__amari_field.json",
           "validators": [
             {
               "facet": "cosim",
@@ -2313,7 +2313,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "BrunelWangNeuron__cosim__20261224T222127Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261225T025907Z__brunel_wang.json",
           "validators": [
             {
               "facet": "cosim",
@@ -9277,7 +9277,7 @@
           "facet": "dynamics_faithful",
           "declared": true,
           "status": "bound",
-          "receipt": "LapicqueNeuron__dynamics_faithful__20261224T224630Z__lapicque.json",
+          "receipt": "LapicqueNeuron__dynamics_faithful__20261225T030756Z__lapicque.json",
           "validators": [
             {
               "facet": "dynamics_faithful",
@@ -9340,7 +9340,7 @@
           "facet": "class_validated",
           "declared": true,
           "status": "bound",
-          "receipt": "LapicqueNeuron__class_validated__20261224T224612Z__lapicque.json",
+          "receipt": "LapicqueNeuron__class_validated__20261225T030532Z__lapicque.json",
           "validators": [
             {
               "facet": "class_validated",
@@ -9464,7 +9464,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "LapicqueNeuron__cosim__20261224T222154Z__lapicque.json",
+          "receipt": "LapicqueNeuron__cosim__20261225T025937Z__lapicque.json",
           "validators": [
             {
               "facet": "cosim",
@@ -10547,7 +10547,7 @@
           "facet": "dynamics_faithful",
           "declared": true,
           "status": "bound",
-          "receipt": "McCullochPittsNeuron__dynamics_faithful__20261224T222225Z__mcculloch_pitts.json",
+          "receipt": "McCullochPittsNeuron__dynamics_faithful__20261225T030011Z__mcculloch_pitts.json",
           "validators": [
             {
               "facet": "dynamics_faithful",
@@ -10566,7 +10566,7 @@
           "facet": "class_validated",
           "declared": true,
           "status": "bound",
-          "receipt": "McCullochPittsNeuron__class_validated__20261224T222209Z__mcculloch_pitts.json",
+          "receipt": "McCullochPittsNeuron__class_validated__20261225T025954Z__mcculloch_pitts.json",
           "validators": [
             {
               "facet": "class_validated",
@@ -14074,7 +14074,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "ResonateAndFireNeuron__cosim__20261224T222247Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261225T030036Z__resonate_fire.json",
           "validators": [
             {
               "facet": "cosim",
