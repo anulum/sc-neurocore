@@ -27,6 +27,7 @@ export default defineConfig({
     "event-training-live.spec.ts",
     "experiment-examples-live.spec.ts", "experiment-export-live.spec.ts", "outdated-results-live.spec.ts", "codegen-copy-live.spec.ts",
     "fit-live.spec.ts",
+    "model-reference-live.spec.ts",
     "frequency-response-live.spec.ts",
     "guided-flow-truth-live.spec.ts",
     "guided-operator-run.spec.ts",

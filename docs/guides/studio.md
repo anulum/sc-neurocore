@@ -484,6 +484,10 @@ claiming an approximate pass.
 
 **Pattern filter:** click a pattern badge in the model list to filter.
 
+**Reference documentation** in the sidebar opens the selected model's page from
+the installed documentation. It says so when the model has none. When the page
+could not be loaded, it says why; open the section again to try once more.
+
 ### ODE Mode (custom equations)
 
 Write ODEs in Brian2-style syntax in the Monaco editor:

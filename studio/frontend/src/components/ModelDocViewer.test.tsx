@@ -15,6 +15,7 @@ describe("ModelDocViewer", () => {
   it("escapes hostile reference Markdown at the render sink", () => {
     const html = renderToStaticMarkup(
       <ModelDocMarkdown
+        name="AdExNeuron"
         markdown={'# Unsafe\n<script>alert("x")</script>\n<img src=x onerror="alert(1)" />'}
       />,
     );

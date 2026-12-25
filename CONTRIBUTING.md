@@ -375,7 +375,7 @@ own configuration, which starts the servers it needs:
 |---|---|---|
 | `playwright.live.config.ts` | candidate authoring and jobs, hardware catalogue, catalogue to silicon, equation IR, training preregistration, training conversion | test job, primary leg, "Native equation compiler browser workflow" |
 | `playwright.event.config.ts` | event training | test job, primary leg, "Event training browser acceptance" |
-| `playwright.graph.config.ts` | network canvas and notebook, guided flow, recording form, workbench accessibility, trace custody, fit, review, notebook export, candidate authoring | frontend job |
+| `playwright.graph.config.ts` | network canvas and notebook, guided flow, recording form, workbench accessibility, trace custody, fit, reference pages, review, notebook export, candidate authoring | frontend job |
 | `playwright.export.config.ts` | experiment export | frontend job |
 | `playwright.timing.config.ts` | render timing | frontend job |
 
