@@ -255,6 +255,13 @@ aggregate `overflow` line is asserted when any channel saturates.
 the same output channel and is intentionally nonzero for cancellation cases
 where the realised saturated output is zero.
 
+Rust and the circuit shift each product down, towards minus infinity, before they
+add it. Python adds the exact products and rounds the sum. Only exponent codes
+below the bias shift a product to the right; with them an output of the circuit is
+at most one code for each input below the Python output, and its bound at most one
+code for each input above the Python bound. For all other exponent codes the words
+are the same.
+
 ## Mixed Q8.8 / Q16.16 Weight-Accumulator Contract
 
 The quantiser also exposes the mixed fixed-point contract used by hardware

@@ -88,7 +88,7 @@ always @(posedge clk or negedge rst_n) begin
                     product = weight_lane * input_lane;
                     sum = sum + product;
                     product_abs = product[PRODUCT_WIDTH-1]
-                        ? (~{{1'b0}, product} + {{PRODUCT_ABS_WIDTH-1{1'b0}}, 1'b1})
+                        ? (~{product[PRODUCT_WIDTH-1], product} + {{PRODUCT_ABS_WIDTH-1{1'b0}}, 1'b1})
                         : {{1'b0}, product};
                     bound_sum = bound_sum + {{(BOUND_WORK_WIDTH-PRODUCT_ABS_WIDTH){1'b0}}, product_abs};
                 end

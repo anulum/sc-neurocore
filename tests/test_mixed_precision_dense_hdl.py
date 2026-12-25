@@ -6,254 +6,110 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for mixed-precision dense HDL reference
 
-"""Module-specific tests for the mixed-precision dense HDL contract."""
+"""The mixed Q8.8 by Q16.16 dense circuit against its Python reference."""
+
+from __future__ import annotations
 
 from pathlib import Path
-import shutil
-import subprocess
+from random import Random
+
+import numpy as np
+import pytest
+
+from sc_neurocore.compiler.mixed_dense_quantization import CompiledMixedDense
+from sc_neurocore.compiler.quantizer import QFormatMixed
+from tests.dense_rtl_support import DenseAnswer, DenseCase, answers
+from tests.neuron_rtl_support import needs_icarus
+
+pytestmark = needs_icarus
+
+_PORTS = ("weights_q88", "")
+_FULL = 2147418112
+_LIMITS = (-32768, -32767, -1, 0, 1, 32767)
+_INPUT_LIMITS = (-(2**31), -(2**31) + 1, -1, 0, 1, 2**31 - 1)
 
 
-HDL_PATH = Path("hdl/sc_mixed_precision_dense.v")
+def _cases(inputs: int, outputs: int, count: int, seed: int) -> list[DenseCase]:
+    """Return random cases, a third of whose codes lie at the ends of their range."""
+    draw = Random(seed)
+
+    def code(limits: tuple[int, ...]) -> int:
+        spread = draw.randrange(1, limits[-1])
+        return draw.choice(limits) if draw.random() < 1 / 3 else draw.randint(-spread, spread)
+
+    return [
+        DenseCase(
+            tuple(code(_INPUT_LIMITS) for _ in range(inputs)),
+            tuple(tuple(code(_LIMITS) for _ in range(inputs)) for _ in range(outputs)),
+        )
+        for _ in range(count)
+    ]
 
 
-def test_mixed_precision_dense_hdl_exposes_q88_q1616_contract() -> None:
-    """The reference RTL must keep compact weights and widened accumulators explicit."""
-    source = HDL_PATH.read_text(encoding="utf-8")
-
-    assert "module sc_mixed_precision_dense" in source
-    assert "parameter integer WEIGHT_WIDTH = 16" in source
-    assert "parameter integer INPUT_WIDTH = 32" in source
-    assert "parameter integer ACCUM_WIDTH = 32" in source
-    assert "parameter integer WEIGHT_FRAC = 8" in source
-    assert "weights_q88" in source
-    assert "inputs_q1616" in source
-    assert "outputs_q1616" in source
-    assert "output reg [N_OUTPUTS-1:0] overflow_vector" in source
-
-
-def test_mixed_precision_dense_hdl_saturates_instead_of_silent_wraparound() -> None:
-    """Overflow must become a telemetry bit and saturated code, not corrupted output."""
-    source = HDL_PATH.read_text(encoding="utf-8")
-
-    assert "overflow_next = 1'b1" in source
-    assert "overflow_vector_next[output_idx] = 1'b1" in source
-    assert "outputs_next[output_idx*ACCUM_WIDTH +: ACCUM_WIDTH] = ACCUM_MAX" in source
-    assert "outputs_next[output_idx*ACCUM_WIDTH +: ACCUM_WIDTH] = ACCUM_MIN" in source
-    assert "scaled_sum = sum >>> WEIGHT_FRAC" in source
-
-
-def test_mixed_precision_dense_hdl_reports_overflow_per_output_lane(tmp_path: Path) -> None:
-    """Lane telemetry must identify positive and negative saturation independently."""
-    iverilog = shutil.which("iverilog")
-    vvp = shutil.which("vvp")
-    if iverilog is None or vvp is None:
-        raise AssertionError("iverilog and vvp must be available for mixed dense HDL parity")
-
-    tb_path = tmp_path / "tb_mixed_precision_dense.v"
-    sim_path = tmp_path / "mixed_precision_dense.out"
-    tb_path.write_text(
-        """
-`timescale 1ns / 1ps
-
-module tb_mixed_precision_dense;
-    reg clk = 1'b0;
-    reg rst_n = 1'b0;
-    reg valid_in = 1'b0;
-    reg signed [95:0] weights_q88 = 96'b0;
-    reg signed [63:0] inputs_q1616 = 64'b0;
-    wire valid_out;
-    wire signed [95:0] outputs_q1616;
-    wire [2:0] overflow_vector;
-    wire overflow;
-
-    sc_mixed_precision_dense #(
-        .N_INPUTS(2),
-        .N_OUTPUTS(3),
-        .WEIGHT_WIDTH(16),
-        .INPUT_WIDTH(32),
-        .ACCUM_WIDTH(32),
-        .WEIGHT_FRAC(8)
-    ) dut (
-        .clk(clk),
-        .rst_n(rst_n),
-        .valid_in(valid_in),
-        .weights_q88(weights_q88),
-        .inputs_q1616(inputs_q1616),
-        .valid_out(valid_out),
-        .outputs_q1616(outputs_q1616),
-        .overflow_vector(overflow_vector),
-        .overflow(overflow)
-    );
-
-    always #5 clk = ~clk;
-
-    initial begin
-        #12 rst_n = 1'b1;
-        weights_q88[15:0] = 16'sd256;
-        weights_q88[31:16] = -16'sd256;
-        weights_q88[47:32] = 16'sd32767;
-        weights_q88[63:48] = 16'sd32767;
-        weights_q88[79:64] = 16'sh8000;
-        weights_q88[95:80] = 16'sh8000;
-        inputs_q1616[31:0] = 32'sd2147418112;
-        inputs_q1616[63:32] = 32'sd2147418112;
-        valid_in = 1'b1;
-        #10;
-
-        if (valid_out !== 1'b1) begin
-            $fatal(1, "valid output not registered");
-        end
-        if (outputs_q1616[31:0] !== 32'sd0) begin
-            $fatal(1, "cancelling safe lane changed");
-        end
-        if (outputs_q1616[63:32] !== 32'sh7fffffff) begin
-            $fatal(1, "positive saturated lane did not clamp to max");
-        end
-        if (outputs_q1616[95:64] !== 32'sh80000000) begin
-            $fatal(1, "negative saturated lane did not clamp to min");
-        end
-        if (overflow !== 1'b1 || overflow_vector !== 3'b110) begin
-            $fatal(1, "lane overflow vector mismatch");
-        end
-
-        valid_in = 1'b0;
-        #10;
-        if (valid_out !== 1'b0 || overflow !== 1'b0 || overflow_vector !== 3'b000) begin
-            $fatal(1, "invalid cycle did not clear overflow telemetry");
-        end
-
-        $display("PASS");
-        $finish;
-    end
-endmodule
-""",
-        encoding="utf-8",
+def _reference(case: DenseCase) -> DenseAnswer:
+    """Return the answer of the Python reference, whose guard limit is the output range."""
+    dense = CompiledMixedDense(np.array(case.weights), 1.0, QFormatMixed())
+    report = dense.precision_envelope_report(np.array(case.inputs) / 65536.0)
+    bounds = tuple(report.abs_bound_codes.tolist())
+    return DenseAnswer(
+        tuple(report.output_codes.tolist()),
+        bounds,
+        tuple(report.overflow_mask.tolist()),
+        tuple(bound > 2**31 - 1 for bound in bounds),
     )
 
-    compile_result = subprocess.run(
-        [iverilog, "-g2012", "-o", str(sim_path), str(HDL_PATH), str(tb_path)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert compile_result.returncode == 0, compile_result.stderr
 
-    run_result = subprocess.run([vvp, str(sim_path)], check=False, capture_output=True, text=True)
-    assert run_result.returncode == 0, run_result.stderr
-    assert "PASS" in run_result.stdout
+@pytest.mark.parametrize(("inputs", "outputs"), [(1, 1), (2, 3), (5, 2)])
+def test_every_lane_follows_the_python_reference(tmp_path: Path, inputs: int, outputs: int) -> None:
+    """Outputs, overflow lanes, bounds and the verdict on them are those of the reference."""
+    cases = _cases(inputs, outputs, 120, seed=inputs)
+    found = answers(tmp_path, "sc_mixed_precision_dense", _PORTS, cases)
+    assert found == [_reference(case) for case in cases]
+    lanes = [lane for answer in found for lane in zip(answer.overflows, answer.violations)]
+    assert {(True, True), (False, False)} <= set(lanes)
 
 
-def test_mixed_precision_dense_reports_per_output_abs_bounds(tmp_path: Path) -> None:
-    import shutil
-    import subprocess
-    import textwrap
-
-    import pytest
-
-    if shutil.which("iverilog") is None or shutil.which("vvp") is None:
-        pytest.skip("iverilog/vvp unavailable")
-
-    testbench = tmp_path / "mixed_precision_dense_bounds_tb.v"
-    executable = tmp_path / "mixed_precision_dense_bounds_tb.out"
-    testbench.write_text(
-        textwrap.dedent(
-            r"""
-            `timescale 1ns / 1ps
-
-            module mixed_precision_dense_bounds_tb;
-                localparam integer N_INPUTS = 2;
-                localparam integer N_OUTPUTS = 3;
-                localparam integer WEIGHT_WIDTH = 16;
-                localparam integer INPUT_WIDTH = 32;
-                localparam integer ACCUM_WIDTH = 32;
-                localparam integer BOUND_WIDTH = 64;
-
-                reg clk = 1'b0;
-                reg rst_n = 1'b0;
-                reg valid_in = 1'b0;
-                reg signed [N_OUTPUTS*N_INPUTS*WEIGHT_WIDTH-1:0] weights_q88 = 0;
-                reg signed [N_INPUTS*INPUT_WIDTH-1:0] inputs_q1616 = 0;
-                wire valid_out;
-                wire signed [N_OUTPUTS*ACCUM_WIDTH-1:0] outputs_q1616;
-                wire [N_OUTPUTS*BOUND_WIDTH-1:0] abs_bounds_q1616;
-                wire [N_OUTPUTS-1:0] overflow_vector;
-                wire overflow;
-
-                sc_mixed_precision_dense #(
-                    .N_INPUTS(N_INPUTS),
-                    .N_OUTPUTS(N_OUTPUTS),
-                    .WEIGHT_WIDTH(WEIGHT_WIDTH),
-                    .INPUT_WIDTH(INPUT_WIDTH),
-                    .ACCUM_WIDTH(ACCUM_WIDTH),
-                    .WEIGHT_FRAC(8),
-                    .BOUND_WIDTH(BOUND_WIDTH)
-                ) dut (
-                    .clk(clk),
-                    .rst_n(rst_n),
-                    .valid_in(valid_in),
-                    .weights_q88(weights_q88),
-                    .inputs_q1616(inputs_q1616),
-                    .valid_out(valid_out),
-                    .outputs_q1616(outputs_q1616),
-                    .abs_bounds_q1616(abs_bounds_q1616),
-                    .overflow_vector(overflow_vector),
-                    .overflow(overflow)
-                );
-
-                always #5 clk = ~clk;
-
-                initial begin
-                    inputs_q1616[0*INPUT_WIDTH +: INPUT_WIDTH] = 32'sd2147418112;
-                    inputs_q1616[1*INPUT_WIDTH +: INPUT_WIDTH] = 32'sd2147418112;
-                    weights_q88[0*WEIGHT_WIDTH +: WEIGHT_WIDTH] = 16'sd256;
-                    weights_q88[1*WEIGHT_WIDTH +: WEIGHT_WIDTH] = -16'sd256;
-                    weights_q88[2*WEIGHT_WIDTH +: WEIGHT_WIDTH] = 16'sd32767;
-                    weights_q88[3*WEIGHT_WIDTH +: WEIGHT_WIDTH] = 16'sd32767;
-                    weights_q88[4*WEIGHT_WIDTH +: WEIGHT_WIDTH] = 16'sh8000;
-                    weights_q88[5*WEIGHT_WIDTH +: WEIGHT_WIDTH] = 16'sh8000;
-
-                    #12 rst_n = 1'b1;
-                    #8 valid_in = 1'b1;
-                    #10 valid_in = 1'b0;
-                    #10;
-
-                    if (valid_out !== 1'b1) begin
-                        $display("expected valid_out");
-                        $finish(1);
-                    end
-                    if (overflow_vector !== 3'b110 || overflow !== 1'b1) begin
-                        $display("unexpected overflow telemetry vector=%b overflow=%b", overflow_vector, overflow);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[0*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd4294836224) begin
-                        $display("unexpected cancellation bound %0d", abs_bounds_q1616[0*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[1*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd549722259968) begin
-                        $display("unexpected positive saturation bound %0d", abs_bounds_q1616[1*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[2*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd549739036672) begin
-                        $display("unexpected negative saturation bound %0d", abs_bounds_q1616[2*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    $finish(0);
-                end
-            endmodule
-            """
+def test_a_negative_product_counts_with_its_magnitude(tmp_path: Path) -> None:
+    """Lanes that cancel, saturate upwards and saturate downwards keep their exact bounds."""
+    case = DenseCase((_FULL, _FULL), ((256, -256), (32767, 32767), (-32768, -32768)))
+    small = DenseCase((65536, -65536), ((256, 256), (-256, 0), (0, 0)))
+    found = answers(tmp_path, "sc_mixed_precision_dense", _PORTS, [case, small])
+    assert found == [
+        DenseAnswer(
+            (0, 2**31 - 1, -(2**31)),
+            (2 * _FULL, 549722259968, 549739036672),
+            (False, True, True),
+            (True, True, True),
         ),
-        encoding="utf-8",
-    )
+        DenseAnswer((0, -65536, 0), (131072, 65536, 0), (False,) * 3, (False,) * 3),
+    ]
 
-    subprocess.run(
-        [
-            "iverilog",
-            "-g2012",
-            "-o",
-            str(executable),
-            str(testbench),
-            "hdl/sc_mixed_precision_dense.v",
-        ],
-        check=True,
+
+def test_the_ends_of_the_output_range_are_no_overflow(tmp_path: Path) -> None:
+    """Both limits pass as they are; one code beyond them is an overflow."""
+    top, low = 2**31 - 1, -(2**31)
+    pairs = ((top, 0), (low, 0), (top, 1), (low, -1))
+    cases = [DenseCase(pair, ((256, 256),)) for pair in pairs]
+    found = answers(tmp_path, "sc_mixed_precision_dense", _PORTS, cases)
+    assert [answer.outputs[0] for answer in found] == [top, low, top, low]
+    assert [answer.overflows[0] for answer in found] == [False, False, True, True]
+    assert [answer.violations[0] for answer in found] == [False, True, True, True]
+
+
+def test_a_bound_beyond_its_port_is_the_greatest_word(tmp_path: Path) -> None:
+    """A narrow bound port reports its greatest word instead of a wrapped sum."""
+    top, over = DenseCase((2**31 - 1,), ((512,),)), DenseCase((-(2**31),), ((-512,),))
+    found = answers(tmp_path, "sc_mixed_precision_dense", _PORTS, [top, over], bound_width=33)
+    assert [answer.bounds for answer in found] == [(2**32 - 2,), (2**32,)]
+    wide = DenseCase((-(2**31),), ((-32768,),))
+    found = answers(tmp_path, "sc_mixed_precision_dense", _PORTS, [wide], bound_width=33)
+    assert (found[0].bounds, found[0].violations) == ((2**33 - 1,), (True,))
+
+
+def test_integer_weights_need_no_rescaling(tmp_path: Path) -> None:
+    """Without fraction bits in the weights a product is an output code."""
+    case = DenseCase((7, -5), ((3, 4), (-3, 4)))
+    found = answers(
+        tmp_path, "sc_mixed_precision_dense", _PORTS, [case], options=", .WEIGHT_FRAC(0)"
     )
-    subprocess.run(["vvp", str(executable)], check=True)
+    assert (found[0].outputs, found[0].bounds) == ((1, -41), (41, 41))

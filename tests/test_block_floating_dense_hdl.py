@@ -6,273 +6,144 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for block-floating dense HDL reference
 
-"""Module-specific tests for the block-floating dense HDL contract."""
+"""The block-floating dense circuit against exact integers and its Python reference."""
+
+from __future__ import annotations
 
 from pathlib import Path
-import shutil
-import subprocess
+from random import Random
+
+import numpy as np
+import pytest
+
+from sc_neurocore.compiler.block_floating_quantization import CompiledBlockFloatingDense
+from sc_neurocore.compiler.quantizer import BlockFloatingMode
+from tests.dense_rtl_support import DenseAnswer, DenseCase, answers
+from tests.neuron_rtl_support import needs_icarus
+
+pytestmark = needs_icarus
+
+_PORTS = ("mantissas_bfp", "exponents_bfp")
+_FULL = 2147418112
+_BIAS = 3
 
 
-HDL_PATH = Path("hdl/sc_block_floating_dense.v")
+def _cases(shape: tuple[int, int], block: int, lowest: int, seed: int) -> list[DenseCase]:
+    """Return random cases with exponents from the lowest one on."""
+    draw = Random(seed)
+    outputs, inputs = shape
+
+    def code(limit: int) -> int:
+        spread = draw.choice((1, 300, limit))
+        return draw.choice((-spread, spread, draw.randint(-spread, spread)))
+
+    return [
+        DenseCase(
+            tuple(code(2**31 - 1) for _ in range(inputs)),
+            tuple(tuple(code(32767) for _ in range(inputs)) for _ in range(outputs)),
+            tuple(draw.randint(lowest, 7) for _ in range(-(-outputs * inputs // block))),
+        )
+        for _ in range(120)
+    ]
 
 
-def test_block_floating_dense_hdl_exposes_shared_exponent_contract() -> None:
-    """The RTL must expose mantissas, per-block exponents, and Q16.16 outputs."""
-    source = HDL_PATH.read_text(encoding="utf-8")
-
-    assert "module sc_block_floating_dense" in source
-    assert "parameter integer MANTISSA_WIDTH = 16" in source
-    assert "parameter integer EXPONENT_WIDTH = 3" in source
-    assert "parameter integer BLOCK_SIZE = 32" in source
-    assert "mantissas_bfp" in source
-    assert "exponents_bfp" in source
-    assert "inputs_q1616" in source
-    assert "outputs_q1616" in source
-    assert "output reg [N_OUTPUTS-1:0] overflow_vector" in source
-
-
-def test_block_floating_dense_hdl_uses_signed_dynamic_shift_and_saturation() -> None:
-    """Shared exponents must alter product scale before saturated accumulation."""
-    source = HDL_PATH.read_text(encoding="utf-8")
-
-    assert "unbiased_shift = exponent_lane - EXPONENT_BIAS" in source
-    assert (
-        "shifted_product = {{(SUM_WIDTH-PRODUCT_WIDTH){product[PRODUCT_WIDTH-1]}}, product} <<< unbiased_shift"
-        in source
-    )
-    assert "right_shift = -unbiased_shift" in source
-    assert (
-        "shifted_product = {{(SUM_WIDTH-PRODUCT_WIDTH){product[PRODUCT_WIDTH-1]}}, product} >>> right_shift"
-        in source
-    )
-    assert "outputs_next[output_idx*ACCUM_WIDTH +: ACCUM_WIDTH] = ACCUM_MAX" in source
-    assert "overflow_vector_next[output_idx] = 1'b1" in source
-    assert "overflow_next = 1'b1" in source
-
-
-def test_block_floating_dense_hdl_reports_overflow_per_output_lane(tmp_path: Path) -> None:
-    """Lane telemetry must identify BFP positive and negative saturation independently."""
-    iverilog = shutil.which("iverilog")
-    vvp = shutil.which("vvp")
-    if iverilog is None or vvp is None:
-        raise AssertionError("iverilog and vvp must be available for block-floating HDL parity")
-
-    tb_path = tmp_path / "tb_block_floating_dense.v"
-    sim_path = tmp_path / "block_floating_dense.out"
-    tb_path.write_text(
-        """
-`timescale 1ns / 1ps
-
-module tb_block_floating_dense;
-    reg clk = 1'b0;
-    reg rst_n = 1'b0;
-    reg valid_in = 1'b0;
-    reg signed [95:0] mantissas_bfp = 96'b0;
-    reg [2:0] exponents_bfp = 3'b0;
-    reg signed [63:0] inputs_q1616 = 64'b0;
-    wire valid_out;
-    wire signed [95:0] outputs_q1616;
-    wire [2:0] overflow_vector;
-    wire overflow;
-
-    sc_block_floating_dense #(
-        .N_INPUTS(2),
-        .N_OUTPUTS(3),
-        .MANTISSA_WIDTH(16),
-        .EXPONENT_WIDTH(3),
-        .BLOCK_SIZE(6),
-        .INPUT_WIDTH(32),
-        .ACCUM_WIDTH(32),
-        .EXPONENT_BIAS(3)
-    ) dut (
-        .clk(clk),
-        .rst_n(rst_n),
-        .valid_in(valid_in),
-        .mantissas_bfp(mantissas_bfp),
-        .exponents_bfp(exponents_bfp),
-        .inputs_q1616(inputs_q1616),
-        .valid_out(valid_out),
-        .outputs_q1616(outputs_q1616),
-        .overflow_vector(overflow_vector),
-        .overflow(overflow)
-    );
-
-    always #5 clk = ~clk;
-
-    initial begin
-        #12 rst_n = 1'b1;
-        mantissas_bfp[15:0] = 16'sd1;
-        mantissas_bfp[31:16] = -16'sd1;
-        mantissas_bfp[47:32] = 16'sd32767;
-        mantissas_bfp[63:48] = 16'sd32767;
-        mantissas_bfp[79:64] = 16'sh8000;
-        mantissas_bfp[95:80] = 16'sh8000;
-        exponents_bfp = 3'd3;
-        inputs_q1616[31:0] = 32'sd2147418112;
-        inputs_q1616[63:32] = 32'sd2147418112;
-        valid_in = 1'b1;
-        #10;
-
-        if (valid_out !== 1'b1) begin
-            $fatal(1, "valid output not registered");
-        end
-        if (outputs_q1616[31:0] !== 32'sd0) begin
-            $fatal(1, "cancelling safe lane changed");
-        end
-        if (outputs_q1616[63:32] !== 32'sh7fffffff) begin
-            $fatal(1, "positive saturated lane did not clamp to max");
-        end
-        if (outputs_q1616[95:64] !== 32'sh80000000) begin
-            $fatal(1, "negative saturated lane did not clamp to min");
-        end
-        if (overflow !== 1'b1 || overflow_vector !== 3'b110) begin
-            $fatal(1, "lane overflow vector mismatch");
-        end
-
-        valid_in = 1'b0;
-        #10;
-        if (valid_out !== 1'b0 || overflow !== 1'b0 || overflow_vector !== 3'b000) begin
-            $fatal(1, "invalid cycle did not clear overflow telemetry");
-        end
-
-        $display("PASS");
-        $finish;
-    end
-endmodule
-""",
-        encoding="utf-8",
+def _exact(case: DenseCase, block: int) -> DenseAnswer:
+    """Return the answer in integers: each product is shifted down before it is added."""
+    outputs, bounds = [], []
+    for row, weights in enumerate(case.weights):
+        total = bound = 0
+        for column, (weight, value) in enumerate(zip(weights, case.inputs, strict=True)):
+            shift = case.exponents[(row * len(weights) + column) // block] - _BIAS
+            product = weight * value * 2 ** max(shift, 0)
+            total += product // 2 ** max(-shift, 0)
+            bound += -(-abs(product) // 2 ** max(-shift, 0))
+        outputs.append(total)
+        bounds.append(bound)
+    return DenseAnswer(
+        tuple(min(max(total, -(2**31)), 2**31 - 1) for total in outputs),
+        tuple(bounds),
+        tuple(not -(2**31) <= total < 2**31 for total in outputs),
+        tuple(bound > 2**31 - 1 for bound in bounds),
     )
 
-    compile_result = subprocess.run(
-        [iverilog, "-g2012", "-o", str(sim_path), str(HDL_PATH), str(tb_path)],
-        check=False,
-        capture_output=True,
-        text=True,
+
+@pytest.mark.parametrize(("shape", "block"), [((1, 1), 1), ((3, 2), 4), ((2, 5), 3)])
+def test_every_lane_follows_the_exact_integers(
+    tmp_path: Path, shape: tuple[int, int], block: int
+) -> None:
+    """Outputs, overflow lanes, bounds and the verdict hold for every shared exponent."""
+    cases = _cases(shape, block, 0, seed=block)
+    found = answers(
+        tmp_path, "sc_block_floating_dense", _PORTS, cases, options=f", .BLOCK_SIZE({block})"
     )
-    assert compile_result.returncode == 0, compile_result.stderr
-
-    run_result = subprocess.run([vvp, str(sim_path)], check=False, capture_output=True, text=True)
-    assert run_result.returncode == 0, run_result.stderr
-    assert "PASS" in run_result.stdout
+    assert found == [_exact(case, block) for case in cases]
+    lanes = [lane for answer in found for lane in zip(answer.overflows, answer.violations)]
+    assert {(True, True), (False, False)} <= set(lanes)
 
 
-def test_block_floating_dense_reports_per_output_abs_bounds(tmp_path: Path) -> None:
-    import shutil
-    import subprocess
-    import textwrap
+def test_the_python_reference_gives_the_same_words(tmp_path: Path) -> None:
+    """Without a shift to the right the envelope report has the words of the circuit."""
+    cases = _cases((3, 2), 4, _BIAS, seed=11)
+    found = answers(tmp_path, "sc_block_floating_dense", _PORTS, cases, options=", .BLOCK_SIZE(4)")
+    mode = BlockFloatingMode(mantissa_bits=16, exponent_bits=3, block_size=4)
+    for case, answer in zip(cases, found, strict=True):
+        dense = CompiledBlockFloatingDense(
+            mantissas=np.array(case.weights), exponents=np.array(case.exponents), mode=mode
+        )
+        report = dense.precision_envelope_report(np.array(case.inputs) / 65536.0)
+        assert tuple(report.output_codes.tolist()) == answer.outputs
+        assert tuple(report.abs_bound_codes.tolist()) == answer.bounds
+        assert tuple(report.overflow_mask.tolist()) == answer.overflows
 
-    import pytest
 
-    if shutil.which("iverilog") is None or shutil.which("vvp") is None:
-        pytest.skip("iverilog/vvp unavailable")
+def test_the_python_reference_rounds_the_sum_and_the_circuit_each_product(tmp_path: Path) -> None:
+    """With shifts to the right both stay within one code of each other for each input."""
+    cases = _cases((2, 5), 3, 0, seed=7)
+    found = answers(tmp_path, "sc_block_floating_dense", _PORTS, cases, options=", .BLOCK_SIZE(3)")
+    mode = BlockFloatingMode(mantissa_bits=16, exponent_bits=3, block_size=3)
+    apart = set()
+    for case, answer in zip(cases, found, strict=True):
+        dense = CompiledBlockFloatingDense(
+            mantissas=np.array(case.weights), exponents=np.array(case.exponents), mode=mode
+        )
+        report = dense.precision_envelope_report(np.array(case.inputs) / 65536.0)
+        for lane in range(2):
+            output = int(report.output_codes[lane]) - answer.outputs[lane]
+            bound = answer.bounds[lane] - int(report.abs_bound_codes[lane])
+            assert 0 <= output <= 5 and 0 <= bound <= 5
+            apart.add(output > 0)
+    assert apart == {False, True}
 
-    testbench = tmp_path / "block_floating_dense_bounds_tb.v"
-    executable = tmp_path / "block_floating_dense_bounds_tb.out"
-    testbench.write_text(
-        textwrap.dedent(
-            r"""
-            `timescale 1ns / 1ps
 
-            module block_floating_dense_bounds_tb;
-                localparam integer N_INPUTS = 2;
-                localparam integer N_OUTPUTS = 3;
-                localparam integer MANTISSA_WIDTH = 16;
-                localparam integer EXPONENT_WIDTH = 3;
-                localparam integer BLOCK_SIZE = 6;
-                localparam integer INPUT_WIDTH = 32;
-                localparam integer ACCUM_WIDTH = 32;
-                localparam integer BOUND_WIDTH = 64;
-
-                reg clk = 1'b0;
-                reg rst_n = 1'b0;
-                reg valid_in = 1'b0;
-                reg signed [N_OUTPUTS*N_INPUTS*MANTISSA_WIDTH-1:0] mantissas_bfp = 0;
-                reg [((N_OUTPUTS*N_INPUTS + BLOCK_SIZE - 1)/BLOCK_SIZE)*EXPONENT_WIDTH-1:0] exponents_bfp = 0;
-                reg signed [N_INPUTS*INPUT_WIDTH-1:0] inputs_q1616 = 0;
-                wire valid_out;
-                wire signed [N_OUTPUTS*ACCUM_WIDTH-1:0] outputs_q1616;
-                wire [N_OUTPUTS*BOUND_WIDTH-1:0] abs_bounds_q1616;
-                wire [N_OUTPUTS-1:0] overflow_vector;
-                wire overflow;
-
-                sc_block_floating_dense #(
-                    .N_INPUTS(N_INPUTS),
-                    .N_OUTPUTS(N_OUTPUTS),
-                    .MANTISSA_WIDTH(MANTISSA_WIDTH),
-                    .EXPONENT_WIDTH(EXPONENT_WIDTH),
-                    .BLOCK_SIZE(BLOCK_SIZE),
-                    .INPUT_WIDTH(INPUT_WIDTH),
-                    .ACCUM_WIDTH(ACCUM_WIDTH),
-                    .BOUND_WIDTH(BOUND_WIDTH)
-                ) dut (
-                    .clk(clk),
-                    .rst_n(rst_n),
-                    .valid_in(valid_in),
-                    .mantissas_bfp(mantissas_bfp),
-                    .exponents_bfp(exponents_bfp),
-                    .inputs_q1616(inputs_q1616),
-                    .valid_out(valid_out),
-                    .outputs_q1616(outputs_q1616),
-                    .abs_bounds_q1616(abs_bounds_q1616),
-                    .overflow_vector(overflow_vector),
-                    .overflow(overflow)
-                );
-
-                always #5 clk = ~clk;
-
-                initial begin
-                    inputs_q1616[0*INPUT_WIDTH +: INPUT_WIDTH] = 32'sd2147418112;
-                    inputs_q1616[1*INPUT_WIDTH +: INPUT_WIDTH] = 32'sd2147418112;
-                    exponents_bfp[0*EXPONENT_WIDTH +: EXPONENT_WIDTH] = 3'd3;
-                    mantissas_bfp[0*MANTISSA_WIDTH +: MANTISSA_WIDTH] = 16'sd1;
-                    mantissas_bfp[1*MANTISSA_WIDTH +: MANTISSA_WIDTH] = -16'sd1;
-                    mantissas_bfp[2*MANTISSA_WIDTH +: MANTISSA_WIDTH] = 16'sd32767;
-                    mantissas_bfp[3*MANTISSA_WIDTH +: MANTISSA_WIDTH] = 16'sd32767;
-                    mantissas_bfp[4*MANTISSA_WIDTH +: MANTISSA_WIDTH] = 16'sh8000;
-                    mantissas_bfp[5*MANTISSA_WIDTH +: MANTISSA_WIDTH] = 16'sh8000;
-
-                    #12 rst_n = 1'b1;
-                    #8 valid_in = 1'b1;
-                    #10 valid_in = 1'b0;
-                    #10;
-
-                    if (valid_out !== 1'b1) begin
-                        $display("expected valid_out");
-                        $finish(1);
-                    end
-                    if (overflow_vector !== 3'b110 || overflow !== 1'b1) begin
-                        $display("unexpected overflow telemetry vector=%b overflow=%b", overflow_vector, overflow);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[0*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd4294836224) begin
-                        $display("unexpected cancellation bound %0d", abs_bounds_q1616[0*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[1*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd140728898551808) begin
-                        $display("unexpected positive saturation bound %0d", abs_bounds_q1616[1*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    if (abs_bounds_q1616[2*BOUND_WIDTH +: BOUND_WIDTH] !== 64'd140733193388032) begin
-                        $display("unexpected negative saturation bound %0d", abs_bounds_q1616[2*BOUND_WIDTH +: BOUND_WIDTH]);
-                        $finish(1);
-                    end
-                    $finish(0);
-                end
-            endmodule
-            """
+def test_a_negative_product_counts_with_its_magnitude(tmp_path: Path) -> None:
+    """Lanes that cancel, saturate upwards and saturate downwards keep their exact bounds."""
+    case = DenseCase((_FULL, _FULL), ((1, -1), (32767, 32767), (-32768, -32768)), (_BIAS,))
+    small = DenseCase((65536, -65536), ((1, 1), (-1, 0), (0, 0)), (_BIAS,))
+    found = answers(tmp_path, "sc_block_floating_dense", _PORTS, [case, small])
+    assert found == [
+        DenseAnswer(
+            (0, 2**31 - 1, -(2**31)),
+            (2 * _FULL, 140728898551808, 140733193388032),
+            (False, True, True),
+            (True, True, True),
         ),
-        encoding="utf-8",
-    )
+        DenseAnswer((0, -65536, 0), (131072, 65536, 0), (False,) * 3, (False,) * 3),
+    ]
 
-    subprocess.run(
-        [
-            "iverilog",
-            "-g2012",
-            "-o",
-            str(executable),
-            str(testbench),
-            "hdl/sc_block_floating_dense.v",
-        ],
-        check=True,
-    )
-    subprocess.run(["vvp", str(executable)], check=True)
+
+def test_the_ends_of_the_output_range_are_no_overflow(tmp_path: Path) -> None:
+    """Both limits pass as they are; one code beyond them is an overflow."""
+    top, low = 2**31 - 1, -(2**31)
+    pairs = ((top, 0), (low, 0), (top, 1), (low, -1))
+    cases = [DenseCase(pair, ((1, 1),), (_BIAS,)) for pair in pairs]
+    found = answers(tmp_path, "sc_block_floating_dense", _PORTS, cases)
+    assert [answer.outputs[0] for answer in found] == [top, low, top, low]
+    assert [answer.overflows[0] for answer in found] == [False, False, True, True]
+    assert [answer.violations[0] for answer in found] == [False, True, True, True]
+
+
+def test_a_bound_beyond_its_port_is_the_greatest_word(tmp_path: Path) -> None:
+    """A narrow bound port reports its greatest word instead of a wrapped sum."""
+    cases = [DenseCase((-(2**31),), ((weight,),), (_BIAS,)) for weight in (-2, -3, -4, -32768)]
+    found = answers(tmp_path, "sc_block_floating_dense", _PORTS, cases, bound_width=33)
+    assert [answer.bounds[0] for answer in found] == [2**32, 3 * 2**31, 2**33 - 1, 2**33 - 1]

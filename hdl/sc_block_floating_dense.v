@@ -106,17 +106,19 @@ always @(posedge clk or negedge rst_n) begin
                     input_lane = inputs_q1616[input_offset +: INPUT_WIDTH];
                     product = mantissa_lane * input_lane;
                     product_abs = product[PRODUCT_WIDTH-1]
-                        ? (~{{1'b0}, product} + {{PRODUCT_ABS_WIDTH-1{1'b0}}, 1'b1})
+                        ? (~{product[PRODUCT_WIDTH-1], product} + {{PRODUCT_ABS_WIDTH-1{1'b0}}, 1'b1})
                         : {{1'b0}, product};
 
+                    // A concatenation is unsigned: shift a signed word, or >>> fills with zeros.
+                    shifted_product = product;
                     unbiased_shift = exponent_lane - EXPONENT_BIAS;
                     if (unbiased_shift >= 0) begin
-                        shifted_product = {{(SUM_WIDTH-PRODUCT_WIDTH){product[PRODUCT_WIDTH-1]}}, product} <<< unbiased_shift;
+                        shifted_product = shifted_product <<< unbiased_shift;
                         shifted_bound = {{(BOUND_TERM_WIDTH-PRODUCT_ABS_WIDTH){1'b0}}, product_abs} << unbiased_shift;
                     end else begin
                         right_shift = -unbiased_shift;
                         round_increment = (BOUND_TERM_ONE << right_shift) - BOUND_TERM_ONE;
-                        shifted_product = {{(SUM_WIDTH-PRODUCT_WIDTH){product[PRODUCT_WIDTH-1]}}, product} >>> right_shift;
+                        shifted_product = shifted_product >>> right_shift;
                         shifted_bound = ({{(BOUND_TERM_WIDTH-PRODUCT_ABS_WIDTH){1'b0}}, product_abs}
                             + round_increment) >> right_shift;
                     end
