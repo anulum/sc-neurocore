@@ -384,8 +384,10 @@ production throughput.
 The recording of that day is `benchmarks/results/bench_nir_graph.json` in
 commit `5cd07528b6`. The committed recording compares the published parent
 `f3dda6576` with a later commit that counts the weights of a network before it
-builds their matrices: both write the same 22,995 bytes. It fingerprints the
-parser and node factories as well as the graph modules.
+builds their matrices and refuses numbers that no network can compute with. The
+two circuits differ in two comments only, which begin with a word of their own
+in the later commit: 23,011 bytes against 22,995. The recording
+fingerprints the parser and node factories as well as the graph modules.
 
 ## Runnable Demos
 

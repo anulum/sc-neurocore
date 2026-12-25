@@ -603,12 +603,14 @@ import DAG, pickle paths, package API, removed false mirrors, clock-port SDC exc
 verified per-PDK Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals,
 and live benchmark hashes.
 
-`benchmarks/bench_asic_flow.py` compares the package with its parent commit over 30 interleaved cold processes (`--allow-output-change`,
-`evidence_class: local_source_behaviour_change_diagnostics`). The candidate
-emits a deterministic 22,836-byte canonical payload at SHA-256
-`c865294db36651e604256242e0be30f3839818c2999243d852b6b6260352237f` against the
-13,806-byte baseline of that commit
-(`3d951b741a43f4428892f974c295ebd6aace916857a4269f63b8f3d52933a110`).
+`benchmarks/bench_asic_flow.py` compares the package with an earlier commit over 30 interleaved cold processes (`--allow-output-change`,
+`evidence_class: local_source_behaviour_change_diagnostics`). The committed
+capture takes `286381c12`, the last published commit before the flow reached
+checked masks. The candidate emits a deterministic 54,468-byte
+canonical payload at SHA-256
+`8fa98f25917048f5a50750b2e778fa61335ac6a35a69c874096dd0c3403ede64` against the
+10,535-byte baseline of that commit
+(`7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25`).
 The committed capture used CPU affinity without exclusive isolation while the
 workstation was under load, so its timing medians are local regression context,
 not publishable throughput evidence.

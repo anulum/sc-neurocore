@@ -3882,11 +3882,11 @@
     },
     {
       "artefact": "benchmarks/results/bench_asic_flow.json",
-      "description": "Source-bound parent/candidate ASIC deck and bundle-generation diagnostics across the intentional SDC clock-port exclusion and per-PDK corner Liberty behaviour change (generated_output_byte_identical is false against the pre-fix baseline).",
+      "description": "Source-bound parent/candidate ASIC deck and bundle-generation diagnostics between the published commit 286381c12 and the flow that goes from the design to checked masks (generated_output_byte_identical is false against that baseline).",
       "expected_values": {
-        "comparison.baseline_generated_sha256": "ae901f9b10bdc61f0997964d6143568994625bdf89080f02cd58efbc83099653",
+        "comparison.baseline_generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
         "comparison.generated_output_byte_identical": false,
-        "comparison.generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
+        "comparison.generated_sha256": "8fa98f25917048f5a50750b2e778fa61335ac6a35a69c874096dd0c3403ede64",
         "configuration.iterations": 30,
         "configuration.warmups": 2,
         "evidence_class": "local_source_behaviour_change_diagnostics",
@@ -3900,8 +3900,8 @@
         "polyglot_applicability.python": "measured_parent_candidate",
         "polyglot_applicability.rust": "removed_nonfunctional_generated_mirror",
         "schema_version": "sc-neurocore.asic-flow-modularisation-benchmark.v1",
-        "source_file_count": 12,
-        "source_sha256": "a5cdc77ffaf0b2e866de126ddc7b9188f88cfd279bd6dffce0ca2decf76f9cd7"
+        "source_file_count": 14,
+        "source_sha256": "67d8422a4cf6932d646b8e9b3523afd3a6f07f1f4a470d577faa95b4a990d7e7"
       },
       "id": "asic-flow-modularisation-local-diagnostics",
       "required_numbers": [
@@ -3922,17 +3922,18 @@
     },
     {
       "artefact": "benchmarks/results/bench_nir_graph.json",
-      "description": "Source-bound parent/candidate NIR parsing, hardware-graph lowering, and FPGA compilation diagnostics.",
+      "description": "Source-bound parent/candidate NIR parsing, hardware-graph lowering, and FPGA compilation diagnostics (generated_output_byte_identical is false: two comments of the circuit begin with a word of their own now).",
       "expected_values": {
+        "comparison.baseline_generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
         "comparison.connection_count": 2,
-        "comparison.generated_output_byte_identical": true,
-        "comparison.generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
+        "comparison.generated_output_byte_identical": false,
+        "comparison.generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
         "comparison.population_count": 2,
         "comparison.total_neurons": 8,
         "comparison.total_synapses": 36,
         "configuration.iterations": 30,
         "configuration.warmups": 2,
-        "evidence_class": "local_source_refactor_regression",
+        "evidence_class": "local_source_behaviour_change_diagnostics",
         "external_eda_executed": false,
         "hardware_measurement_claimed": false,
         "measurement_context.concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
@@ -3944,7 +3945,7 @@
         "polyglot_applicability.rust": "not_applicable",
         "schema_version": "sc-neurocore.nir-graph-modularisation-benchmark.v1",
         "source_file_count": 14,
-        "source_sha256": "45354c1e43b909cba82d88b0a0cefb7dd66cf92eed530f541adba2fad4cd5838"
+        "source_sha256": "46a2ec38e140aadc57c447aa76ab0e3bd5c9ac2761d975e4a0f6963e1bf1c002"
       },
       "id": "nir-graph-modularisation-local-diagnostics",
       "required_numbers": [

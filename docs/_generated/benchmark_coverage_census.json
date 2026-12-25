@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 24,
-    "outdated": 151,
+    "current": 27,
+    "outdated": 148,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2486,16 +2486,7 @@
       "name": "bench_aihara_map.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/asic_flow/asic_flow.py",
-        "src/sc_neurocore/asic_flow/constraints.py",
-        "src/sc_neurocore/asic_flow/decks.py",
-        "src/sc_neurocore/asic_flow/design.py",
-        "src/sc_neurocore/asic_flow/flow.py",
-        "src/sc_neurocore/asic_flow/pdk.py",
-        "src/sc_neurocore/asic_flow/signoff.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_asic_flow.json"
     },
     {
@@ -2600,18 +2591,11 @@
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/nir_bridge/neuron_graph_contracts.py",
-        "src/sc_neurocore/nir_bridge/node_map.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_nir_graph.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/nir_bridge/node_map.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_nir_interop.json"
     },
     {

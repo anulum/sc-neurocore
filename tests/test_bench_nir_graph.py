@@ -113,7 +113,7 @@ def test_a_changed_output_is_recorded_only_when_it_is_stated(tmp_path: Path) -> 
     assert (comparison["total_neurons"], comparison["total_synapses"]) == (8, 36)
 
 
-def test_benchmark_evidence_is_source_bound_and_byte_identical() -> None:
+def test_benchmark_evidence_is_source_bound_and_names_both_outputs() -> None:
     """Pin the measured parent/candidate fidelity result to its live producers."""
     payload = json.loads(BENCHMARK_RESULT_PATH.read_text(encoding="utf-8"))
     source_paths = sorted(
@@ -139,14 +139,17 @@ def test_benchmark_evidence_is_source_bound_and_byte_identical() -> None:
     assert payload["probe_sha256"] == hashlib.sha256(PROBE_PATH.read_bytes()).hexdigest()
     assert payload["source_file_count"] == len(expected_hashes)
     assert payload["source_hashes"] == expected_hashes
+    assert payload["evidence_class"] == "local_source_behaviour_change_diagnostics"
     assert payload["configuration"]["iterations"] == 30
     assert payload["configuration"]["warmups"] == 2
     assert payload["results"]["parent"]["sample_count"] == 30
     assert payload["results"]["candidate"]["sample_count"] == 30
     expected_comparison = {
-        "generated_output_byte_identical": True,
-        "generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
-        "generated_bytes": 22995,
+        "generated_output_byte_identical": False,
+        "generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
+        "generated_bytes": 23011,
+        "baseline_generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
+        "baseline_generated_bytes": 22995,
         "population_count": 2,
         "connection_count": 2,
         "total_neurons": 8,
