@@ -19,10 +19,12 @@ from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis import HeatmapRefused
 from sc_neurocore.studio.api.analysis_guards import (
+    SweepRequest,
     heatmap_cost_factors,
     require_first_steps,
     run_bifurcation_analysis,
     run_fi_curve_analysis,
+    run_frequency_response_analysis,
     run_heatmap_analysis,
     run_sensitivity_analysis,
     validate_parameter_sweep_trial,
@@ -31,6 +33,7 @@ from sc_neurocore.studio.api.schemas import (
     AnalysisJobRequest,
     BifurcationRequest,
     FICurveRequest,
+    FreqResponseRequest,
     HeatmapRequest,
     ModelSimulateRequest,
     SensitivityRequest,
@@ -61,11 +64,12 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from sc_neurocore.studio.request_faults import first_fault
 
-AnalysisKind = Literal["fi_curve", "bifurcation", "heatmap", "sensitivity", "simulate"]
-_SWEEP_REQUESTS: dict[
-    str, type[FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest]
-] = {
+AnalysisKind = Literal[
+    "fi_curve", "frequency_response", "bifurcation", "heatmap", "sensitivity", "simulate"
+]
+_SWEEP_REQUESTS: dict[str, type[SweepRequest]] = {
     "fi_curve": FICurveRequest,
+    "frequency_response": FreqResponseRequest,
     "bifurcation": BifurcationRequest,
     "heatmap": HeatmapRequest,
     "sensitivity": SensitivityRequest,
@@ -152,6 +156,11 @@ def validate_analysis_job_request(
             fi_payload = fi_body.model_dump()
             validate_analysis_trial(fi_payload)
             return analysis, fi_payload, fi_body.i_steps, fi_body.duration, fi_body.dt
+        if analysis == "frequency_response":
+            freq_body = FreqResponseRequest.model_validate(req.payload)
+            freq_payload = freq_body.model_dump()
+            validate_analysis_trial(freq_payload)
+            return analysis, freq_payload, freq_body.n_freqs, freq_body.duration, freq_body.dt
         if analysis == "bifurcation":
             bif_body = BifurcationRequest.model_validate(req.payload)
             bif_payload = bif_body.model_dump()
@@ -284,6 +293,10 @@ def _run_analysis(analysis: AnalysisKind, payload_dump: dict[str, Any]) -> dict[
     if analysis == "fi_curve":
         return run_fi_curve_analysis(
             FICurveRequest.model_validate(payload_dump), max_steps=JOB_MAX_STEPS
+        )
+    if analysis == "frequency_response":
+        return run_frequency_response_analysis(
+            FreqResponseRequest.model_validate(payload_dump), max_steps=JOB_MAX_STEPS
         )
     if analysis == "bifurcation":
         return run_bifurcation_analysis(

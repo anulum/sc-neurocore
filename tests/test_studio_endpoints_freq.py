@@ -96,6 +96,15 @@ class TestFreqResponseEndpoint:
         assert result["rates"] == result["gain"] == result["phase_lag_deg"] == [None] * 3
         assert max(result["samples_per_period"]) <= 2.0
 
+    def test_an_unsampled_frequency_needs_no_drive(self, client: TestClient) -> None:
+        """The known clock leaves out a frequency whose phase no float could hold."""
+        request = {"equations": ["dv/dt = I"], "dt": 1e6, "duration": 1e8, "n_freqs": 3}
+        response = client.post(
+            "/api/freq-response", json={**request, "freq_min": 1.7e308, "freq_max": 1.7e308}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["point_status"] == ["insufficient_sampling"] * 3
+
     def test_just_below_nyquist_remains_in_the_domain(self, client: TestClient) -> None:
         """An in-range point retains the rate with the effective samples per period."""
         frequency = 499.0

@@ -796,7 +796,9 @@ class AnalysisJobRequest(BaseModel):
     simulation routes refuse as oversized).
     """
 
-    analysis: Literal["fi_curve", "bifurcation", "heatmap", "sensitivity", "simulate"]
+    analysis: Literal[
+        "fi_curve", "frequency_response", "bifurcation", "heatmap", "sensitivity", "simulate"
+    ]
     payload: dict[str, Any] = Field(default_factory=dict)
 
 

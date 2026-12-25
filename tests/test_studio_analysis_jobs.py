@@ -199,6 +199,7 @@ def test_analysis_job_polls_to_completed_with_analysis_result_schema(trace: str 
     ("analysis", "config"),
     [
         ("fi_curve", {"equations": ["dv/dt = I"]}),
+        ("frequency_response", {"model_name": "GatedLIFNeuron"}),
         (
             "bifurcation",
             {
@@ -292,6 +293,13 @@ LONG_RUN = {
 }
 SWEEPS: dict[str, dict[str, Any]] = {
     "fi_curve": {"i_min": 1.0, "i_max": 2.0, "i_steps": 2},
+    "frequency_response": {
+        "bias": 1.0,
+        "depth": 0.5,
+        "freq_min": 10.0,
+        "freq_max": 10.0,
+        "n_freqs": 3,
+    },
     "bifurcation": {
         "sweep_param": "a",
         "sweep_min": 0.01,
@@ -310,8 +318,16 @@ SWEEPS: dict[str, dict[str, Any]] = {
     },
     "sensitivity": {},
 }
+RUNS = {
+    "fi_curve": 2,
+    "frequency_response": 3,
+    "bifurcation": 5,
+    "heatmap": 9,
+    "sensitivity": 3,
+}
 SWEEP_ROUTES = {
     "fi_curve": "/api/fi-curve",
+    "frequency_response": "/api/freq-response",
     "bifurcation": "/api/bifurcation",
     "heatmap": "/api/heatmap",
     "sensitivity": "/api/sensitivity",
@@ -347,17 +363,48 @@ def test_a_job_runs_the_sweep_that_the_direct_route_sends_to_it(
             "/api/analysis/jobs", json={"analysis": analysis, "payload": payload}
         )
         assert admitted.status_code == 200, admitted.text
+        assert admitted.json()["projected_simulations"] == RUNS[analysis]
         record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
     result = record["result"]
     slow, fast = (_rate(payload, drive) for drive in (0.01, 0.02))
     if analysis == "fi_curve":
         assert result["rates"] == [slow, fast]
+    elif analysis == "frequency_response":
+        assert result["cycles"] == [100] * 3
+        assert result["rates"] == [_modulated_rate(payload)] * 3
     elif analysis == "bifurcation":
         assert [round(min(extrema)) for extrema in result["attractors"]] == [0] * 5
     elif analysis == "heatmap":
         assert [[row[0], row[-1]] for row in result["rates"]] == [[slow, fast]] * 3
     else:
         assert result["base_rate"] == slow
+
+
+@pytest.mark.parametrize("analysis", ["fi_curve", "frequency_response", "sensitivity"])
+def test_a_job_runs_the_long_sweep_of_a_catalogue_model(tmp_path: Path, analysis: str) -> None:
+    """A model with its own clock is measured over every step, as the equations are."""
+    payload = {
+        "model_name": "GatedLIFNeuron",
+        "params": {"gate_v": 0.5},
+        "current": 1.0,
+        "duration": 100_001.0,
+        "dt": 1.0,
+        **SWEEPS[analysis],
+    }
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        direct = client.post(SWEEP_ROUTES[analysis], json=payload)
+        assert direct.status_code == 422, direct.text
+        assert direct.json()["detail"]["execution_mode"] == "job_required"
+        admitted = client.post(
+            "/api/analysis/jobs", json={"analysis": analysis, "payload": payload}
+        )
+        assert admitted.status_code == 200, admitted.text
+        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    assert record["result"]["analysis_metadata"]["analysis_type"] == analysis
 
 
 def _rate(payload: dict[str, Any], drive: float) -> float:
@@ -369,6 +416,23 @@ def _rate(payload: dict[str, Any], drive: float) -> float:
         needed += 1
     steps = round(payload["duration"] / payload["dt"])
     return round(float((steps // needed) / (steps * payload["dt"]) * 1000.0), 2)
+
+
+def _modulated_rate(payload: dict[str, Any]) -> float:
+    """Return the rate of an integrator under a sine drive over its whole cycles."""
+    step = payload["dt"]
+    cycles = int(payload["duration"] * payload["freq_min"] / 1000.0)
+    window = cycles * 1000.0 / payload["freq_min"]
+    level = 0.0
+    spikes = 0
+    for index in range(round(window / step)):
+        phase = 2.0 * math.pi * payload["freq_min"] * index * step / 1000.0
+        drive = payload["bias"] * (1.0 + payload["depth"] * math.sin(phase))
+        level += payload["params"]["a"] * drive * step
+        if level > 1.0:
+            spikes += 1
+            level = 0.0
+    return float(1000.0 * spikes / window)
 
 
 @pytest.mark.parametrize("first", [0.625, 0.125], ids=["last point", "first point"])

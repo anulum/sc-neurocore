@@ -32,6 +32,7 @@ Axis = tuple[str, float, float, int]
 ROUTES = {
     "bifurcation": "/api/bifurcation",
     "fi_curve": "/api/fi-curve",
+    "frequency_response": "/api/freq-response",
     "heatmap": "/api/heatmap",
     "sensitivity": "/api/sensitivity",
     "simulate": "/api/simulate",
@@ -136,6 +137,13 @@ def _reason(answer: Any) -> dict[str, Any]:
             {**ADEX, "model_name": "IntegerQIFNeuron", "dt": 1.0, **CURVE},
             "integer-drive model requires integral current samples; protocol 'constant' with "
             "current 1.6666666666666667 produces fractional samples",
+        ),
+        ("frequency_response", {**ADEX, "params": {"nope": 1.0}}, "unknown parameter"),
+        ("frequency_response", {**DECAY, "threshold": "v > zz"}, UNKNOWN_SYMBOL),
+        (
+            "frequency_response",
+            {**DECAY, "freq_min": 20.0, "freq_max": 10.0},
+            "freq_max must be at least freq_min",
         ),
         ("sensitivity", {**ADEX, "params": {"nope": 1.0}}, "unknown parameter"),
         ("sensitivity", {**DECAY, "threshold": "v > zz"}, UNKNOWN_SYMBOL),

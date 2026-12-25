@@ -61,6 +61,10 @@ from sc_neurocore.studio.platform import (
 )
 from sc_neurocore.studio.simulation import MAX_STEPS, simulate
 
+SweepRequest = (
+    BifurcationRequest | FICurveRequest | FreqResponseRequest | HeatmapRequest | SensitivityRequest
+)
+
 
 def _analysis_budget_from_settings(settings: StudioRuntimeSettings) -> AnalysisBudget:
     """Build the synchronous analysis execution budget from runtime settings."""
@@ -404,16 +408,21 @@ def run_sensitivity_analysis(
     return _attach_analysis_metadata("sensitivity", config, result)
 
 
-def run_frequency_response_analysis(request: FreqResponseRequest) -> dict[str, Any]:
-    """Measure each admitted frequency from the same resolved trial and clock."""
-    config = request.model_dump()
+def _measure_frequency_response(
+    request: FreqResponseRequest,
+    config: dict[str, Any],
+    *,
+    max_steps: int,
+    first_step: bool = False,
+) -> dict[str, Any]:
+    """Run every frequency of the sweep from one resolved trial and clock."""
     start = {**config, "current": request.bias}
     if request.model_name:
-        spec = resolve_model_experiment({**start, "name": request.model_name})
-        simulate_point = partial(simulate_model, **spec.run_kwargs)
+        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
+        simulate_point = partial(simulate_model, **_run_arguments(spec, first_step))
     else:
-        spec = resolve_ode_experiment(start)
-        simulate_point = partial(simulate, **spec.run_kwargs)
+        spec = resolve_ode_experiment(start, max_steps=max_steps)
+        simulate_point = partial(simulate, **_run_arguments(spec, first_step))
     result = frequency_response(
         simulate_point,
         {},
@@ -425,6 +434,28 @@ def run_frequency_response_analysis(request: FreqResponseRequest) -> dict[str, A
         effective_step_ms=spec.dt,
     )
     result["randomness"] = spec.to_public_dict()["randomness"]
+    return result
+
+
+def run_frequency_response_analysis(
+    request: FreqResponseRequest, *, max_steps: int = MAX_STEPS
+) -> dict[str, Any]:
+    """Measure each admitted frequency from the same resolved trial and clock.
+
+    Parameters
+    ----------
+    request : FreqResponseRequest
+        The validated request.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+
+    Returns
+    -------
+    dict[str, Any]
+        The measured analysis with its trial and its metadata.
+    """
+    config = request.model_dump()
+    result = _measure_frequency_response(request, config, max_steps=max_steps)
     return _attach_analysis_metadata("frequency_response", config, result)
 
 
@@ -587,11 +618,7 @@ def run_heatmap_analysis(
     return _attach_analysis_metadata("heatmap", request, result)
 
 
-def require_first_steps(
-    request: FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest,
-    *,
-    max_steps: int = MAX_STEPS,
-) -> None:
+def require_first_steps(request: SweepRequest, *, max_steps: int = MAX_STEPS) -> None:
     """Compute the first step of the runs of an analysis, and pass on what they refuse.
 
     A name that a model does not have, a value that its constructor refuses and an equation
@@ -600,7 +627,7 @@ def require_first_steps(
 
     Parameters
     ----------
-    request : FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest
+    request : SweepRequest
         The validated request.
     max_steps : int, default=MAX_STEPS
         Steps that one run may take: the synchronous limit, or the limit of a job.
@@ -608,6 +635,8 @@ def require_first_steps(
     config = request.model_dump()
     if isinstance(request, FICurveRequest):
         _measure_fi_curve(request, config, max_steps=max_steps, first_step=True)
+    elif isinstance(request, FreqResponseRequest):
+        _measure_frequency_response(request, config, max_steps=max_steps, first_step=True)
     elif isinstance(request, BifurcationRequest):
         _measure_bifurcation(request, config, max_steps=max_steps, first_step=True)
     elif isinstance(request, SensitivityRequest):

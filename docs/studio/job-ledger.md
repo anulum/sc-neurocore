@@ -178,9 +178,9 @@ stops further requests and ignores late replies. A job already submitted
 continues on the server unless cancelled separately.
 
 `POST /api/analysis/jobs` submits a named process task for simulation, F–I
-curves, bifurcation sweeps, heatmaps and sensitivity analysis. The worker
-revalidates the request and executes the same analysis implementation as the
-synchronous surface. Parameter order travels as an explicit sequence, so JSON
+curves, frequency responses, bifurcation sweeps, heatmaps and sensitivity
+analysis. The worker revalidates the request and executes the same analysis
+implementation as the synchronous surface. Parameter order travels as an explicit sequence, so JSON
 key sorting cannot change the ordering of equal sensitivity values or the
 result's evidence seal. Each run of a sweep may take as many steps as a
 simulation job, up to 2 000 000, and is never shortened. The public receipt
@@ -190,9 +190,9 @@ by y row and x column. A refused or failed simulation makes the job fail
 and the public error directs callers to check the sweep parameters and ranges.
 
 Before a job is admitted, Studio computes the first step of its runs: of a
-simulation, of every current or swept value, of both perturbations of every
-parameter, and of a heatmap so many runs that every value of both axes occurs
-once. A name that the model does not have, a value that its constructor
+simulation, of every current, frequency or swept value, of both perturbations
+of every parameter, and of a heatmap so many runs that every value of both axes
+occurs once. A name that the model does not have, a value that its constructor
 refuses, an equation that cannot be read or computed, a run of more steps than
 a job may take and a wrong field are answered with HTTP 422, and no job is
 stored:

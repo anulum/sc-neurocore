@@ -16,10 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
-from sc_neurocore.studio.api.analysis_jobs import (
-    AnalysisKind,
-    validate_analysis_job_request,
-)
+from sc_neurocore.studio.api.analysis_jobs import validate_analysis_job_request
 from sc_neurocore.studio.api.schemas import AnalysisJobRequest
 from sc_neurocore.studio.equation_ir_schema import (
     EquationIREmitRequest,
@@ -27,9 +24,10 @@ from sc_neurocore.studio.equation_ir_schema import (
     EquationIRTextRequest,
 )
 
+HostAnalysisOperation = Literal["simulate", "fi_curve", "bifurcation", "heatmap", "sensitivity"]
 HostCompilerOperation = Literal["ir.build", "ir.verify", "ir.replay", "ir.emit-sv"]
-HostOperation = AnalysisKind | HostCompilerOperation
-HOST_ANALYSIS_OPERATIONS: tuple[AnalysisKind, ...] = (
+HostOperation = HostAnalysisOperation | HostCompilerOperation
+HOST_ANALYSIS_OPERATIONS: tuple[HostAnalysisOperation, ...] = (
     "simulate",
     "fi_curve",
     "bifurcation",
@@ -67,7 +65,7 @@ class HostAnalysisRequest(BaseModel):
     """One existing simulation or analysis request selected by a closed operation."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
-    operation: AnalysisKind
+    operation: HostAnalysisOperation
     request: dict[str, JsonValue]
 
 
