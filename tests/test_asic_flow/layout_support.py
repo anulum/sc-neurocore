@@ -44,7 +44,9 @@ OPEN_PROCESSES = [PDKType.SKY130, PDKType.GF180MCU]
 
 def missing_here(process: PDKType) -> str:
     """Name what a layout in this process lacks here; empty when nothing is missing."""
-    absent = [tool for tool in ("yosys", "openroad", "sta", "make") if not shutil.which(tool)]
+    absent = [
+        tool for tool in ("yosys", "openroad", "sta", "klayout", "make") if not shutil.which(tool)
+    ]
     if absent:
         return f"{', '.join(absent)} not installed"
     started = subprocess.run(

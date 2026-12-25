@@ -133,6 +133,11 @@ class PhysicalRules:
         Resistance and capacitance that the estimate takes for each layer. When it is empty
         the technology LEF gives them, which leaves out what a wire shares with its
         neighbours.
+    cell_masks : str, default=""
+        GDSII file with the drawing of every cell; without it no masks are written.
+    layer_map : str, default=""
+        File that gives each layer of the LEF its numbers in a GDSII file, in the form that
+        KLayout reads; without it no masks are written.
     """
 
     site: str
@@ -157,6 +162,8 @@ class PhysicalRules:
     well_tap_distance_um: float = 0.0
     tracks: Tuple[RoutingTracks, ...] = ()
     wires: Tuple[WireProperties, ...] = ()
+    cell_masks: str = ""
+    layer_map: str = ""
 
 
 # From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
@@ -200,6 +207,8 @@ SKY130_PHYSICAL_RULES = PhysicalRules(
         WireProperties("met4", 0.168093, 0.148128),
         WireProperties("met5", 0.0183558, 0.154087),
     ),
+    cell_masks="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
+    layer_map="$PDK_ROOT/sky130A/libs.tech/klayout/tech/sky130A.map",
 )
 
 # From gf180mcu/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d; the wires
@@ -249,4 +258,8 @@ GF180MCU_PHYSICAL_RULES = PhysicalRules(
         WireProperties("Metal4", 0.225637, 0.150688),
         WireProperties("Metal5", 0.0585545, 0.155595),
     ),
+    cell_masks=(
+        "$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"
+    ),
+    layer_map="$PDK_ROOT/gf180mcuD/libs.tech/klayout/tech/gf180mcu.map",
 )

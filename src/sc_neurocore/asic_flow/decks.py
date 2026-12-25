@@ -464,35 +464,143 @@ set_load 0.05 [all_outputs]
 """)
 
 
+_WRITE_MASKS = """\
+import os
+import sys
+
+import pya
+
+
+def refuse(reason):
+    # KLayout ends with 0 when SystemExit carries a text, so it gets a number.
+    print("error: " + reason, file=sys.stderr)
+    sys.exit(1)
+
+
+def installed(path):
+    found = os.path.abspath(path.replace("$PDK_ROOT", os.environ.get("PDK_ROOT", "$PDK_ROOT")))
+    if not os.path.isfile(found):
+        refuse("there is no file " + found)
+    return found
+
+
+def routed(unit, layer_map=""):
+    # The cells stay empty here: their drawing in the LEF is only an outline.
+    options = pya.LoadLayoutOptions()
+    reader = options.lefdef_config
+    reader.lef_files = LEF_FILES
+    reader.read_lef_with_def = False
+    reader.macro_resolution_mode = 2
+    reader.dbu = unit
+    reader.map_file = layer_map
+    # Without a layer map each purpose gets a layer of its own, named after both.
+    reader.routing_suffix, reader.routing_datatype = "/NET", 0
+    reader.special_routing_suffix, reader.special_routing_datatype = "/SPNET", 1
+    reader.via_geometry_suffix, reader.via_geometry_datatype = "/VIA", 2
+    reader.pins_suffix, reader.pins_datatype = "/PIN", 3
+    reader.labels_suffix, reader.labels_datatype = "/LABEL", 4
+    layout = pya.Layout()
+    layout.read(DESIGN, options)
+    return layout
+
+
+def mapped(path):
+    # A line holds "layer PURPOSE,... number number" or "NAME layer/PURPOSE,... number number".
+    # A purpose such as VIA:SIZE:0.1X0.1 covers some shapes only and keeps its full name here.
+    known = set()
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
+            fields = line.partition("#")[0].split()
+            if len(fields) == 4:
+                for entry in fields[1].split(","):
+                    known.add(entry if fields[0] == "NAME" else fields[0] + "/" + entry)
+    return known
+
+
+if os.path.exists(MASKS):
+    os.remove(MASKS)
+DESIGN, LAYER_MAP, CELL_MASKS = installed(DESIGN), installed(LAYER_MAP), installed(CELL_MASKS)
+LEF_FILES = [installed(path) for path in LEF_FILES]
+
+cells = pya.Layout()
+cells.read(CELL_MASKS)
+drawn = {info.name for info in routed(cells.dbu).layer_infos() if "/" in info.name}
+known = mapped(LAYER_MAP)
+lost = sorted(name for name in drawn - known if name.partition("/")[0] + "/ALL" not in known)
+if lost:
+    refuse("the layer map has no entry for " + ", ".join(lost))
+
+masks = routed(cells.dbu, LAYER_MAP)
+kinds = [cell for cell in masks.each_cell() if cell.is_ghost_cell()]
+drawings = {cell.name: cells.cell(cell.name) for cell in kinds}
+unknown = sorted(name for name, cell in drawings.items() if cell is None or cell.bbox().empty())
+if unknown:
+    refuse("the cell masks hold no drawing of " + ", ".join(unknown))
+for cell in kinds:
+    cell.copy_tree(drawings[cell.name])
+tops = [cell.name for cell in masks.top_cells()]
+if tops != [TOP]:
+    refuse("the masks hold " + ", ".join(tops) + " instead of " + TOP + " alone")
+
+options = pya.SaveLayoutOptions()
+options.format = "GDS2"
+options.gds2_write_timestamps = False
+masks.write(MASKS + ".partial", options)
+os.replace(MASKS + ".partial", MASKS)
+print("%s: %d kinds of cells, database unit %g um" % (MASKS, len(kinds), masks.dbu))
+"""
+
+
 class GDSIIExporter:
-    """Generates GDSII stream-out scripts."""
+    """Generate the script that writes the masks of the routed design."""
 
     @staticmethod
     def generate(pdk: PDKConfig, design: DesignParams) -> str:
-        """Render open-PDK stream-out commands or a vendor-tool boundary."""
-        if pdk.is_open_source:
-            return textwrap.dedent(f"""\
-# SC-NeuroCore GDSII Export — KLayout/Magic
-# Merge standard cell GDS with routed DEF
+        """Render the shell script that writes ``<top>.gds`` with KLayout.
 
-# Option 1: KLayout
-klayout -zz -rd design_name={design.top_module} \\
-    -rd in_def={design.top_module}_final.def \\
-    -rd in_gds="$PDK_ROOT/{pdk.pdk_type.value}/libs.ref/*/gds/*.gds" \\
-    -rd seal_gds="" \\
-    -rd out_gds={design.top_module}.gds \\
-    -rm $OPENLANE_ROOT/scripts/klayout/def2gds.py
+        The script reads the routed design ``<top>_final.def``, gives each wire, via and port
+        its numbers from the layer map of the process and puts the drawing of every cell in
+        its place. The same input gives the same file, byte for byte.
 
-# Option 2: Magic
-magic -dnull -noconsole << EOF
-lef read {pdk.tech_lef}
-lef read {pdk.lef_file}
-def read {design.top_module}_final.def
-load {design.top_module}
-select top cell
-expand
-gds write {design.top_module}.gds
-quit
-EOF
-""")
-        return f"# GDSII export for {pdk.pdk_type.value}: use vendor stream-out\n"
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with its LEF files and layout rules. ``$PDK_ROOT`` in a path is taken from
+            the environment when the script runs.
+        design : DesignParams
+            Design whose top module is written.
+
+        Returns
+        -------
+        str
+            The script, to be run with ``bash``. It ends with an error, and leaves no file
+            ``<top>.gds``, when an input file is absent, a layer of the design has no number
+            or a cell has no drawing. For a process that states neither
+            :attr:`PhysicalRules.cell_masks` nor a layer map it only says so and fails.
+        """
+        rules = pdk.physical_rules
+        top = design.top_module
+        header = f"#!/usr/bin/env bash\n# SC-NeuroCore masks of {top} — KLayout\n"
+        if rules is None or not (rules.cell_masks and rules.layer_map):
+            return (
+                f"{header}echo 'error: the process {pdk.pdk_type.value} states no cell masks and"
+                " layer map; write the masks with the tools of its vendor' >&2\nexit 1\n"
+            )
+        values = {
+            "TOP": top,
+            "DESIGN": f"{top}_final.def",
+            "MASKS": f"{top}.gds",
+            "LEF_FILES": [pdk.tech_lef, pdk.lef_file],
+            "LAYER_MAP": rules.layer_map,
+            "CELL_MASKS": rules.cell_masks,
+        }
+        settings = "".join(f"{name} = {value!r}\n" for name, value in values.items())
+        return f"""\
+{header}set -euo pipefail
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+cat > "$folder/masks.py" <<'PYTHON'
+{settings}
+{_WRITE_MASKS}PYTHON
+klayout -b -r "$folder/masks.py"
+"""

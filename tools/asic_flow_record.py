@@ -8,7 +8,7 @@
 
 """Run the generated ASIC flow with the real tools and keep what the run says.
 
-The hosted checks have neither OpenROAD nor OpenSTA. A record names the source, the digest of
+The hosted checks have no OpenROAD, OpenSTA or KLayout. A record names the source, the digest of
 every script that ran, the tools, the process files and the results. Without any tool the
 scripts can be generated again, and a record of other scripts is refused::
 
@@ -54,6 +54,7 @@ SCRIPTS = (
     "floorplan.tcl",
     "pnr.tcl",
     "sta.tcl",
+    "gdsii_export.sh",
     "lec.ys",
     "ir_drop.tcl",
 )
@@ -61,6 +62,7 @@ _VERSIONS = {
     "yosys": ("yosys", "-V"),
     "openroad": ("openroad", "-version"),
     "sta": ("sta", "-version"),
+    "klayout": ("klayout", "-v"),
 }
 
 
@@ -177,7 +179,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         ready = text.replace("$PDK_ROOT", str(pdk_root)) if name == "lec.ys" else text
         (folder / name).write_text(ready, encoding="utf-8")
     steps = [
-        ["make", "sta", f"THREADS={threads}"],
+        ["make", "sta", "gdsii", f"THREADS={threads}"],
         ["yosys", "-s", "lec.ys"],
         ["openroad", "-exit", "ir_drop.tcl"],
     ]
@@ -215,6 +217,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         .count("violation type"),
         "timing_report": (folder / f"timing_{top}.txt").read_text(encoding="utf-8").splitlines(),
         "supply_report": (folder / f"ir_drop_{top}.txt").read_text(encoding="utf-8").splitlines(),
+        "masks_sha256": _digest((folder / f"{top}.gds").read_bytes()),
     }
 
 

@@ -173,7 +173,12 @@ class PDKConfig:
         rules = self.physical_rules
         if rules is not None:
             files = tuple(path.replace("$PDK_ROOT", root) for path in rules.extraction_rules)
-            rules = replace(rules, extraction_rules=files)
+            rules = replace(
+                rules,
+                extraction_rules=files,
+                cell_masks=rules.cell_masks.replace("$PDK_ROOT", root),
+                layer_map=rules.layer_map.replace("$PDK_ROOT", root),
+            )
         return replace(
             self,
             physical_rules=rules,

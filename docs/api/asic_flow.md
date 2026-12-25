@@ -384,6 +384,33 @@ value to start alike in both netlists.
 A design with modules needs Yosys 0.49 or newer. Older versions cannot name joined
 modules as the router does, so their points stay open.
 
+## Write the masks
+
+`make gdsii` writes `<top>.gds`, the drawing of the routed design, with KLayout. It reads
+`<top>_final.def` and
+
+- gives every wire, via and port the layer numbers of the process, from the file
+  `PhysicalRules.layer_map`;
+- puts the drawing of each cell in its place, from the file `PhysicalRules.cell_masks`;
+- names each port on its own shape.
+
+Both open processes state the two files. The masks use the database unit of the cells. The
+same design gives the same file, byte for byte, because the file holds no date.
+
+KLayout leaves out a layer without a number and draws an unknown cell as an empty one, both
+without an error. The step ends with an error in both cases, and says which layer or cell
+it is. An entry that is limited to one size, mask or voltage, such as `VIA:SIZE:0.1X0.1`,
+does not count, because the other shapes could be lost. The step also fails when an input
+file is absent, and it removes the masks of an earlier run first. For a process without the
+two files the script only says so and fails. Use the tools of its vendor there.
+
+The step does not fill empty areas with dummy metal. The rules of a process ask for that on
+a whole chip, not on a block.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 wrote no masks. It called a
+script of OpenLane that the package does not hold, and then Magic without the layers of the
+process, which failed and still ended without an error.
+
 ## Polyglot boundary
 
 Deck construction is typed text and filesystem orchestration, not a numerical

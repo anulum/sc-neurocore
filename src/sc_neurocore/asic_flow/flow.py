@@ -142,7 +142,7 @@ gdsii: pnr | logs
 \tbash gdsii_export.sh 2>&1 | tee logs/gdsii.log
 
 clean:
-\trm -rf synth_$(TOP).* $(TOP)_floorplan.odb $(TOP)_final.* $(TOP).gds logs/
+\trm -rf synth_$(TOP).* $(TOP)_floorplan.odb $(TOP)_final.* $(TOP).gds* logs/
 \trm -f route_$(TOP).guide route_drc_$(TOP).rpt route_maze_$(TOP).log timing_$(TOP).txt
 \trm -f pins_$(TOP).txt
 """
