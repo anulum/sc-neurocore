@@ -47,6 +47,16 @@ VALID: dict[str, Any] = {
     "init": {"v": 0.0},
 }
 
+#: A blank text in each place that takes one; the direct route reads each one its own way.
+BLANKS: list[tuple[dict[str, Any], str]] = [
+    ({"equations": ["dv/dt = -v", ""]}, "equations holds a blank text; write an equation in each"),
+    ({"equations": [" \t"]}, "equations holds a blank text; write an equation in each"),
+    ({"module_name": ""}, "module_name is blank; write a name or leave the field out"),
+    ({"module_name": "  "}, "module_name is blank; write a name or leave the field out"),
+    ({"params": {"": 1.0}}, "params holds a value under a blank name"),
+    ({"init": {"v": 0.0, " ": 1.0}}, "init holds a value under a blank name"),
+]
+
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
     ({"equations": ["dv/dt = arctan(v)"]}, "Function 'arctan' needs function_lowering='v2'."),
@@ -209,7 +219,7 @@ def post_compile(client: TestClient, request: dict[str, Any]) -> httpx2.Response
     return client.post("/api/compile", json=request, headers={"Origin": "http://127.0.0.1:5173"})
 
 
-@pytest.mark.parametrize(("change", "reason"), REFUSALS)
+@pytest.mark.parametrize(("change", "reason"), REFUSALS + BLANKS)
 def test_a_refused_equation_compile_answers_422_with_its_reason_and_runs_no_job(
     tmp_path: Path, change: dict[str, Any], reason: str
 ) -> None:
@@ -233,6 +243,30 @@ def test_a_refused_equation_compile_answers_422_with_its_reason_and_runs_no_job(
 
 
 @pytest.mark.parametrize(("change", "reason"), REFUSALS)
+def test_the_direct_route_gives_the_reason_of_the_equation_compile(
+    tmp_path: Path, change: dict[str, Any], reason: str
+) -> None:
+    """The route that emits without a job names the same fault with the same text.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test-owned jobs and audit location.
+    change : dict[str, Any]
+        The garbled field.
+    reason : str
+        The whole reason the caller must be given.
+    """
+    with studio_client(tmp_path) as client:
+        response = client.post(
+            "/api/ir/emit-sv-direct",
+            json={**VALID, **change},
+            headers={"Origin": "http://127.0.0.1:5173"},
+        )
+    assert (response.status_code, response.json()) == (422, {"detail": reason})
+
+
+@pytest.mark.parametrize(("change", "reason"), REFUSALS + BLANKS)
 def test_the_check_refuses_what_the_worker_compile_refuses(
     change: dict[str, Any], reason: str
 ) -> None:

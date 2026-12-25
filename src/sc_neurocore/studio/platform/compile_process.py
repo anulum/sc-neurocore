@@ -14,6 +14,7 @@ import json
 from collections.abc import Mapping
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import build_compile_traceability
 from sc_neurocore.studio.compile_work_bound import refuse_compile_work_over_bound
 from sc_neurocore.studio.platform.action_evidence import (
@@ -153,8 +154,10 @@ def _string_list_field(payload: Mapping[str, object], key: str) -> list[str]:
         raise ValueError(f"Studio compile payload field {key!r} must be a non-empty list.")
     strings: list[str] = []
     for item in value:
-        if not isinstance(item, str) or not item.strip():
+        if not isinstance(item, str):
             raise ValueError(f"Studio compile payload field {key!r} must contain strings.")
+        if not item.strip():
+            raise AuthoredRefusal(f"{key} holds a blank text; write an equation in each")
         strings.append(item)
     return strings
 
@@ -170,8 +173,10 @@ def _optional_string_field(payload: Mapping[str, object], key: str) -> str | Non
 
 def _string_field(payload: Mapping[str, object], key: str, *, default: str) -> str:
     value = payload.get(key, default)
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"Studio compile payload field {key!r} must be a non-empty string.")
+    if not isinstance(value, str):
+        raise ValueError(f"Studio compile payload field {key!r} must be a string.")
+    if not value.strip():
+        raise AuthoredRefusal(f"{key} is blank; write a name or leave the field out")
     return value
 
 
@@ -186,8 +191,10 @@ def _optional_float_mapping_field(
         raise ValueError(f"Studio compile payload field {key!r} must be an object or null.")
     parsed: dict[str, float] = {}
     for raw_name, raw_value in value.items():
-        if not isinstance(raw_name, str) or not raw_name.strip():
+        if not isinstance(raw_name, str):
             raise ValueError(f"Studio compile payload field {key!r} contains an invalid name.")
+        if not raw_name.strip():
+            raise AuthoredRefusal(f"{key} holds a value under a blank name")
         if isinstance(raw_value, bool) or not isinstance(raw_value, int | float):
             raise ValueError(f"Studio compile payload field {key!r} contains a non-numeric value.")
         parsed[raw_name] = float(raw_value)

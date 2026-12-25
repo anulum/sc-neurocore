@@ -316,13 +316,17 @@ def _add_equation_ir_routes(router: APIRouter, context: StudioApiContext) -> Non
 
     @router.post("/api/ir/emit-sv-direct")
     def api_ir_emit_sv_direct(req: DirectCompileRequest) -> Any:
-        return _safe(
-            lambda: emit_sv_from_equation(
-                equations=req.equations,
-                params=req.params,
-                threshold=req.threshold,
-                reset=req.reset,
-                init=req.init,
-                module_name=req.module_name,
-            )
-        )
+        def emit() -> dict[str, Any]:
+            try:
+                return emit_sv_from_equation(
+                    equations=req.equations,
+                    params=req.params,
+                    threshold=req.threshold,
+                    reset=req.reset,
+                    init=req.init,
+                    module_name=req.module_name,
+                )
+            except AuthoredRefusal as refusal:
+                raise HTTPException(status_code=422, detail=str(refusal)) from None
+
+        return _safe(emit)

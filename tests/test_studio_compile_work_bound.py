@@ -287,7 +287,7 @@ def test_the_compile_route_answers_422_with_the_bound_and_runs_no_job(tmp_path: 
 
 
 def test_the_direct_emit_route_answers_422(tmp_path: Path) -> None:
-    """``/api/ir/emit-sv-direct`` refuses as it refuses every input it cannot emit.
+    """``/api/ir/emit-sv-direct`` refuses with the text of the equation compile.
 
     Parameters
     ----------
@@ -301,4 +301,4 @@ def test_the_direct_emit_route_answers_422(tmp_path: Path) -> None:
             headers={"Origin": "http://127.0.0.1:5173"},
         )
         assert response.status_code == 422, response.text
-        assert response.json() == {"detail": "Invalid input"}
+        assert response.json() == {"detail": calls_refusal(MAX_FUNCTION_CALLS + 1)}

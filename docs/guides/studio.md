@@ -1627,7 +1627,9 @@ and preserve `init` and `module_name`. The direct route defaults to
 `sc_ode_neuron`; the worker route defaults to `sc_neuron`. These ODE export
 routes use the equation compiler's fixed default timestep of 0.1. They reject
 simulation-only fields such as `dt`, `duration`, and `current` with HTTP 422;
-they do not silently apply a different simulation configuration. Selected-model
+they do not silently apply a different simulation configuration. Both answer
+HTTP 422 with the reason for an equation, name or threshold that the compiler
+refuses, and the worker route admits no job for it. Selected-model
 compilation has its own explicit timestep contract.
 
 The native equation workflow has its own versioned
