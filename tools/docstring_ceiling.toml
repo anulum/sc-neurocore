@@ -798,12 +798,10 @@
 "src/sc_neurocore/nir_bridge/fpga_weight_rom.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/graph_identity.py" = { DOC105 = 3, DOC203 = 3 }
 "src/sc_neurocore/nir_bridge/hardware_targets.py" = { D202 = 7 }
-"src/sc_neurocore/nir_bridge/neuromorphic_adapters.py" = { D202 = 5 }
 "src/sc_neurocore/nir_bridge/neuron_graph_builder.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/neuron_graph_contracts.py" = { DOC601 = 4, DOC603 = 4 }
 "src/sc_neurocore/nir_bridge/parser.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 3, DOC503 = 2 }
 "src/sc_neurocore/nir_bridge/quantise_params.py" = { DOC605 = 1 }
-"src/sc_neurocore/nir_bridge/silicon_mapping.py" = { D105 = 1, D202 = 2 }
 "src/sc_neurocore/nir_bridge/snntorch_bridge.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/nir_bridge/stdp.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/online_learning/eprop.py" = { D105 = 1, DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }

@@ -372,6 +372,20 @@ contains:
   manifest;
 - `README.md` documenting the vendor SDK boundary.
 
+A report takes a `nir.NIRGraph`, a network from `from_nir()`, or a mapping of
+node names to nodes, for example `graph.nodes`. The counts of its summary are estimates for planning:
+
+| Field | What it counts |
+| --- | --- |
+| `estimated_model_neurons` | the neurons of `LIF`, `IF`, `LI`, `CubaLIF`, `CubaLI` and `I` nodes |
+| `estimated_neurons` | one lane for each value of an `Input`, an `Output` or a neuron and for each output row of a weight; one for a pooling node, and at least one for a `Flatten` or `Delay` node |
+| `estimated_synapses` | the elements of the weights and pooling windows, so a convolution counts its shared filter once |
+| `estimated_state_bytes`, `estimated_weight_bytes` | eight bytes for a lane, two for a weight |
+
+A nested network adds all its nodes. A feedback loop counts with the unit delay
+that `from_nir()` networks put into it, as one more `Delay` node. A size that is
+not a whole number from zero on is refused with the name of the node.
+
 The adapter package is intentionally SDK-free. Loihi 2 execution still requires
 Lava/Loihi access, and SpiNNaker2 execution still requires the SpiNNaker2 SDK
 and board access. The package is therefore a reproducible planning and handoff

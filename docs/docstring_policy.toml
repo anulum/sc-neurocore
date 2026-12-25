@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6091
+expected_file_count = 6096
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -322,7 +322,7 @@ rationale = "Check each way of crossing in the netlist, and run it between clock
 
 [[file]]
 path = "tests/test_cli_mapping.py"
-rationale = "Exercise cli mapping behaviour through the public CLI."
+rationale = "The mapping command on real NIR files, usable and broken."
 
 [[file]]
 path = "tests/test_cli_nir.py"
@@ -24395,3 +24395,23 @@ rationale = "Real NIR files with values that the importer refuses, and those it 
 [[file]]
 path = "tests/test_nir_quantise_params.py"
 rationale = "The nearest word for every value of the format, and the report for every other one."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/neuromorphic_adapters.py"
+rationale = "Hand-off packages for two vendor stacks, written without running either."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/silicon_mapping.py"
+rationale = "Counts what a network needs, nested networks included, and names the nodes a target lacks."
+
+[[file]]
+path = "tests/nir_mapping_support.py"
+rationale = "Real NIR graphs whose nodes, neurons and synapses can be counted by hand."
+
+[[file]]
+path = "tests/test_nir_neuromorphic_adapters.py"
+rationale = "The hand-off packages of a real network and what their pages admit."
+
+[[file]]
+path = "tests/test_nir_silicon_mapping.py"
+rationale = "Counts of real graphs, parsed and not, and sizes that are refused."

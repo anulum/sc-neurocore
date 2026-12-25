@@ -62,7 +62,6 @@ class NeuromorphicAdapterPackage:
 
     def manifest(self) -> dict[str, Any]:
         """Return a JSON-serialisable adapter manifest."""
-
         return {
             "adapter_name": self.adapter_name,
             "fallback_requirements": list(self.target_report["fallback_requirements"]),
@@ -79,7 +78,6 @@ class NeuromorphicAdapterPackage:
 
     def files(self) -> dict[str, str]:
         """Return deterministic package files keyed by relative path."""
-
         manifest = self.manifest()
         limitations = "\n".join(f"- {item}" for item in self.target_report["limitations"])
         fallback = "\n".join(
@@ -123,7 +121,6 @@ def build_neuromorphic_adapter_package(
     config: SiliconMappingConfig | None = None,
 ) -> NeuromorphicAdapterPackage:
     """Build one Loihi 2 or SpiNNaker2 adapter handoff package."""
-
     target = _normalise_adapter_target(target_id)
     cfg = _target_config(target, config)
     report = build_silicon_mapping_report(source, cfg)
@@ -147,7 +144,6 @@ def build_neuromorphic_adapter_bundle(
     config: SiliconMappingConfig | None = None,
 ) -> dict[str, NeuromorphicAdapterPackage]:
     """Build deterministic adapter packages for multiple targets."""
-
     return {
         _normalise_adapter_target(target): build_neuromorphic_adapter_package(
             source, target, config
@@ -163,7 +159,6 @@ def write_neuromorphic_adapter_bundle(
     config: SiliconMappingConfig | None = None,
 ) -> dict[str, Path]:
     """Write Loihi 2/SpiNNaker2 adapter manifests and reports to disk."""
-
     output = Path(output_dir)
     packages = build_neuromorphic_adapter_bundle(source, targets, config)
     written: dict[str, Path] = {}

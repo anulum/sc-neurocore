@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import nir
+import numpy as np
 import pytest
 
 from tests.cli_test_support import run_cli
-from tests.nir_file_support import write_graph
+from tests.nir_mapping_support import chain, dense_graph
 
 
 class TestMapNirCommand:
@@ -47,7 +49,8 @@ class TestMapNirCommand:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """The command reads a real NIR file and reports on each named target."""
-        nir_path = write_graph(tmp_path / "model.nir")
+        nir_path = tmp_path / "model.nir"
+        nir.write(nir_path, dense_graph())
         rc = run_cli(
             "map-nir",
             str(nir_path),
@@ -66,7 +69,8 @@ class TestMapNirCommand:
         )
         assert [target["target_id"] for target in report["targets"]] == ["loihi2", "akida"]
         summary = report["targets"][0]["summary"]
-        assert summary["estimated_synapses"] == 4
+        assert summary["estimated_synapses"] == 32
+        assert summary["estimated_model_neurons"] == 8
         assert summary["selected_bitstream_length"] == 2048
         assert "NIR silicon mapping report generated" in capsys.readouterr().out
 
@@ -80,12 +84,23 @@ class TestMapNirCommand:
         assert rc == 1
         assert "at least one target" in capsys.readouterr().out
 
+    @pytest.mark.parametrize(
+        ("broken", "said"),
+        [
+            ("empty", "Failed to read NIR file {model}"),
+            ("unusable", "NIR node 'late': delay has to be a time from zero on, got [-1.0]"),
+        ],
+        ids=["empty", "unusable"],
+    )
     def test_map_nir_names_the_fault_of_a_file(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], broken: str, said: str
     ) -> None:
-        """A file that is no NIR file ends with one and leaves no report."""
+        """A file that cannot be read and one that holds no usable network end with one."""
         model = tmp_path / "model.nir"
-        model.write_bytes(b"")
+        if broken == "empty":
+            model.write_bytes(b"")
+        else:
+            nir.write(model, chain((1,), (1,), late=nir.Delay(np.array([-1.0]))))
         assert run_cli("map-nir", str(model), "--output", str(tmp_path / "mapping")) == 1
-        assert capsys.readouterr().out == f"Error: Failed to read NIR file {model}\n"
+        assert capsys.readouterr().out == f"Error: {said.format(model=model)}\n"
         assert not (tmp_path / "mapping").exists()
