@@ -95,6 +95,7 @@ can change without a deprecation window.
 | `multi_target` | internal build tool | Multi-target comparison helper reached through `deployment`. |
 | `narrow_exponential_ranges` | internal build tool | Bounds the output codes of the Q8.8 and Q16.16 integer exponential programs; range proofs reach it through `fixed_expression_ranges`. |
 | `native_program` | internal build tool | Lowers function-unit and random-unit integer programs into native graph instructions for the equation IR compiler; defines the `NativeWordBuilder` protocol it lowers into. |
+| `neuron_ports` | direct public module | Lists the states and parameter inputs of a module compiled with `control_ports=True`, with the words that encode the model's values. |
 | `operator_abstraction` | internal build tool | Lifts an internal result to a free input to abstract a multiplier for tractable unbounded proofs. |
 | `overflow_proof` | internal build tool | Static-analysis proof primitive reached through `static_analysis`. |
 | `pipeline` | public facade | Package-level exports provide the compiler pipeline. |

@@ -8712,7 +8712,8 @@ Returns
 -------
 int
     Zero after emission, one for an unrepresentable equation, invalid
-    stimulus, refused HLS export or failed synthesis.
+    stimulus, options that exclude each other, refused HLS export or
+    failed synthesis.
     Invalid equations propagate their typed error.
 
 Notes
@@ -8724,7 +8725,8 @@ The command supports three compilation modes via CLI flags:
    and transcendental ``--function-lowering``; ``--random-precision exact``
    lowers ``randn()`` with 60-bit internals. ``--rng-seed`` and
    ``--random-stream`` key ``rand()``, ``randn()`` and ``poisson()``;
-   ``--spike-value`` adds a graded spike output.
+   ``--spike-value`` adds a graded spike output. ``--control-ports`` and
+   ``--param-ports`` write the ports that a generated wrapper drives.
 2. **Pipelined** (``--pipeline auto|N``): insert register stages at
    multiply outputs for high-frequency targets.  ``auto`` uses
    ``critical_path_depth()`` + ``pipeline_stages_needed()`` from
@@ -9832,7 +9834,7 @@ or ``"exact"``, as for :func:`compile_to_verilog`.
 
 ## Module `compiler._verilog_registered_module`
 
-### Function `compile_to_verilog(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision)`
+### Function `compile_to_verilog(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, control_ports, param_ports)`
 Compile an EquationNeuron to synthesizable Verilog RTL.
 
 Parameters
@@ -9870,6 +9872,21 @@ function_lowering : str, optional
 random_precision : str, optional
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
     (:mod:`sc_neurocore.compiler.exact_normal`).
+control_ports : bool, optional
+    ``False`` (default) gives the module the active-low reset ``rst_n``.
+    ``True`` gives it the ports that the generated wrappers drive: the
+    active-high reset ``rst`` and the enable ``en``. A clock without ``en``
+    changes no state and ends a spike pulse. The arithmetic is the same.
+    :func:`sc_neurocore.compiler.neuron_ports.neuron_ports` lists the ports.
+param_ports : sequence of str, optional
+    Names of parameters and constants that become signed inputs
+    ``P_<NAME>``, for instance to be written over a bus. The others stay
+    Verilog parameters with the value of the model.
+
+Returns
+-------
+str
+    Verilog source of the module.
 
 ---
 
@@ -16916,6 +16933,87 @@ Negative table indices select the first row and large indices the last.
 The resulting graph can be printed, parsed and emitted by both native
 SystemVerilog and CIRCT backends. This does not select a neuron integrator
 or implement the surrounding state/event transaction.
+
+---
+
+## Module `compiler.neuron_ports`
+
+### Class `NeuronPorts`
+Ports of a module compiled with ``control_ports=True``.
+
+Every such module has the inputs ``clk``, ``rst`` (active high, takes effect at
+once), ``en`` (one step per clock while high) and ``I_t``, one input per entry of
+``parameters``, the output ``spike_out`` and one output ``<state>_out`` per entry
+of ``states``. A model with a graded spike adds ``spike_value_out`` and a module
+with registered products adds ``latency``; the generated wrappers use neither.
+
+Attributes
+----------
+data_width, fraction : int
+    Width and fractional bits of ``I_t``, the parameters and the states.
+states : tuple of str
+    State names as the output ports carry them, without ``_out``.
+parameters : mapping of str to int
+    The model's own value of each parameter port as an unsigned register word.
+
+- **parameter_widths**()
+  - Bit width by parameter port, as the bus wrapper generator takes it.
+
+### Function `parameter_ports(neuron)`
+Return the Verilog name ``P_<NAME>`` of every parameter and constant.
+
+Two names that differ only in case, such as the capacitance ``C`` and the reset
+voltage ``c`` of the Izhikevich 2007 model, keep their case or gain a number, so
+that no two share one Verilog name.
+
+Parameters
+----------
+neuron : EquationNeuron
+    The model whose parameters are named.
+
+Returns
+-------
+dict of str to str
+    Verilog name by model name, in the order of the module.
+
+### Function `checked_param_ports(neuron, param_ports)`
+Return the names to carry on input ports, refusing what the model does not have.
+
+Parameters
+----------
+neuron : EquationNeuron
+    The model given to the compiler.
+param_ports : sequence of str
+    Names of its parameters and constants.
+
+Returns
+-------
+tuple of str
+    The names in the given order.
+
+Raises
+------
+TypeError
+    If the names come as one text or are not all text.
+ValueError
+    If a name appears twice or is not a parameter of the model.
+
+### Function `neuron_ports(neuron, data_width, fraction, *, param_ports)`
+Describe the module ``compile_to_verilog(..., control_ports=True)`` writes.
+
+Parameters
+----------
+neuron : EquationNeuron
+    The model given to the compiler.
+data_width, fraction : int, optional
+    The fixed-point format given to the compiler.
+param_ports : sequence of str, optional
+    The parameters given to the compiler as inputs.
+
+Returns
+-------
+NeuronPorts
+    States and parameter inputs with the values of the model.
 
 ---
 

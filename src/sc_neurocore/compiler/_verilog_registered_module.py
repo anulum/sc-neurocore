@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from ..hdl_gen._ident import sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
 from ._verilog_neuron_core import _build_neuron_core, _escape_threshold_wires
 from .equation_lowering import prepare_neuron
+from .neuron_ports import checked_param_ports, control_text
 from .verilog_compiler_config import Q88
 
 
@@ -30,6 +33,8 @@ def compile_to_verilog(
     pipeline_points: list[str] | None = None,
     function_lowering: str = "lut-v1",
     random_precision: str = "standard",
+    control_ports: bool = False,
+    param_ports: Sequence[str] = (),
 ) -> str:
     """Compile an EquationNeuron to synthesizable Verilog RTL.
 
@@ -37,45 +42,60 @@ def compile_to_verilog(
     ----------
     neuron : EquationNeuron
         The neuron defined by arbitrary ODE strings.
-    module_name : str
+    module_name : str, default="sc_equation_neuron"
         Name of the generated Verilog module.
-    data_width : int
+    data_width : int, default=16
         Bit width for fixed-point arithmetic (default 16 = Q8.8).
-    fraction : int
+    fraction : int, default=8
         Number of fractional bits (default 8).
-    signed : bool
+    signed : bool, default=True
         Must be ``True``. Unsigned emission is rejected because the expression
         and derivative datapaths use signed fixed-point arithmetic.
-    overflow : str
+    overflow : str, default="saturate"
         Overflow mode: ``"saturate"`` (default), ``"wrap"``, or ``"trap"``.
-    rounding : str
+    rounding : str, default="truncate"
         Rounding mode: ``"truncate"`` (default), ``"nearest"``,
         or ``"bankers"``. ``"stochastic"`` is rejected because the generated
         datapath has no caller-owned product-rounding LFSR.
-    pipeline_stages : int
+    pipeline_stages : int, default=0
         ``0`` disables global pipelining; any positive value registers multiply
         outputs. Must be non-negative and cannot be combined with
         ``pipeline_points``.
-    pipeline_points : list[str], optional
+    pipeline_points : list[str] | None, default=None
         Unique intermediate multiply names to register instead of enabling the
         global pipeline.
-    function_lowering : str, optional
+    function_lowering : str, default="lut-v1"
         The header records the mode and Q format. ``"lut-v1"`` (default) reads
         a fixed table. ``"v2"`` uses range reduction and quadratic tables from
         :mod:`sc_neurocore.compiler.function_units`. See the measured errors
         in ``docs/validation/lut_accuracy_v1.md`` and
         ``docs/validation/function_units_v2_accuracy.md``, respectively.
-    random_precision : str, optional
+    random_precision : str, default="standard"
         ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
         (:mod:`sc_neurocore.compiler.exact_normal`).
+    control_ports : bool, default=False
+        ``False`` (default) gives the module the active-low reset ``rst_n``.
+        ``True`` gives it the ports that the generated wrappers drive: the
+        active-high reset ``rst`` and the enable ``en``. A clock without ``en``
+        changes no state and ends a spike pulse. The arithmetic is the same.
+        :func:`sc_neurocore.compiler.neuron_ports.neuron_ports` lists the ports.
+    param_ports : Sequence[str], default=()
+        Names of parameters and constants that become signed inputs
+        ``P_<NAME>``, for instance to be written over a bus. The others stay
+        Verilog parameters with the value of the model.
 
+    Returns
+    -------
+    str
+        Verilog source of the module.
     """
     if not signed:
         raise NotImplementedError(
             "unsigned equation-to-Verilog emission is not supported; signed must be True"
         )
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
-    neuron = prepare_neuron(neuron, q=q)  # draws -> rand()/randn()
+    live = checked_param_ports(neuron, param_ports)
+    neuron = prepare_neuron(neuron, q=q, param_ports=live)  # draws -> rand()/randn()
 
     if neuron.dt != 0.0:
         q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt runs another step
@@ -99,7 +119,8 @@ def compile_to_verilog(
         pipeline_points=pipeline_points,
     )
     state_var_map = core.state_var_map
-    param_decls = core.param_decls
+    live_ports = [core.param_map[name] for name in live]
+    param_decls = [d for d in core.param_decls if not any(f" {p} =" in d for p in live_ports)]
     all_intermediates = core.intermediates
     all_pipeline_regs = core.pipeline_regs
     deriv_wires = core.deriv_wires
@@ -191,7 +212,9 @@ def compile_to_verilog(
         # No parameters: an empty #() clause is malformed; drop it entirely.
         lines[-1] = f"module {safe_module_name} ("
     lines.append("    input wire clk,")
-    lines.append("    input wire rst_n,")
+    control = control_text(control_ports, data_width, graded=bool(spike_value))
+    lines.extend(control.ports)
+    lines.extend(f"    input wire signed [{data_width - 1}:0] {port}," for port in live_ports)
     lines.append(f"    input wire signed [{data_width - 1}:0] I_t,")
     lines.append("    output reg spike_out,")
     if spike_value:
@@ -286,12 +309,12 @@ def compile_to_verilog(
         # state feedback; the fill counter below guarantees the state only advances once these
         # stages have drained, so the reset value is never read as a live increment.
         lines.append("// Pipeline register stage — register multiply outputs (reset to 0)")
-        lines.append("always @(posedge clk or negedge rst_n) begin")
-        lines.append("    if (!rst_n) begin")
+        lines.append(f"always @(posedge clk or {control.reset_edge}) begin")
+        lines.append(f"    if ({control.in_reset}) begin")
         for reg_decl in all_pipeline_regs:
             reg_name = reg_decl.split()[-1].rstrip(";")
             lines.append(f"        {reg_name} <= 0;")
-        lines.append("    end else begin")
+        lines.append(f"    {control.running}")
         for reg_decl in all_pipeline_regs:
             reg_name = reg_decl.split()[-1].rstrip(";")
             wire_name = reg_name[:-2] if reg_name.endswith("_r") else reg_name
@@ -394,8 +417,8 @@ def compile_to_verilog(
         lines.append(f"wire _pl_valid = (_pl_cnt == {cnt_w}'d{total_pipeline_latency});")
         lines.append("")
 
-    lines.append("always @(posedge clk or negedge rst_n) begin")
-    lines.append("    if (!rst_n) begin")
+    lines.append(f"always @(posedge clk or {control.reset_edge}) begin")
+    lines.append(f"    if ({control.in_reset}) begin")
     for var in neuron.equations:
         safe_var = state_var_map[var]
         init_val = q.encode_signed_literal(neuron.initial_state.get(var, 0.0))
@@ -418,7 +441,7 @@ def compile_to_verilog(
         lines.extend(f"        {s}_mprev <= {init};" for s, init in macro_prev)
     if total_pipeline_latency > 0:
         lines.append(f"        _pl_cnt <= {cnt_w}'d0;")
-    lines.append("    end else begin")
+    lines.append(f"    {control.running}")
     if uses_random:
         if total_pipeline_latency > 0:
             lines.append("        if (_pl_valid) rng_step <= rng_step + 64'd1;")
@@ -440,6 +463,7 @@ def compile_to_verilog(
     else:
         lines.extend(step_lines)
 
+    lines.extend(control.idle)
     lines.append("    end")
     lines.append("end")
     lines.append("")

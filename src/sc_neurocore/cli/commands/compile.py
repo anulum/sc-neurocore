@@ -105,6 +105,16 @@ def add_compile_commands(
     equation.add_argument(
         "--spike-value", default=None, help="Graded spike: value expression sent on a spike"
     )
+    equation.add_argument(
+        "--control-ports",
+        action="store_true",
+        help="Write rst (active high) and en in place of rst_n, as the generated wrappers need",
+    )
+    equation.add_argument(
+        "--param-ports",
+        default=None,
+        help="Comma-separated parameters to carry on inputs P_<NAME> of the module",
+    )
     equation.set_defaults(handler=run_compile)
 
     nir = subparsers.add_parser(
@@ -494,6 +504,26 @@ def _hls_companion(
     )
 
 
+def _refused_options(
+    args: argparse.Namespace, wrapper_ports: bool, wants_bench: bool
+) -> str | None:
+    """Say why nothing can be compiled with these options, or return ``None``."""
+    if not args.model:
+        return (
+            "Error: compile requires an ODE string. Usage:\n"
+            '  sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \\\n'
+            '    --threshold "v > -50" --reset "v = -65" \\\n'
+            '    --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \\\n'
+            "    --target ice40 --testbench --synthesize"
+        )
+    if wrapper_ports and (wants_bench or args.adaptive_precision):
+        return (
+            "Error: --control-ports and --param-ports write a module for a wrapper; "
+            "--testbench and --adaptive-precision drive the standalone ports"
+        )
+    return None
+
+
 def run_compile(args: argparse.Namespace) -> int:
     """Compile one equation or a coupled system to Verilog RTL and optional synthesis.
 
@@ -507,7 +537,8 @@ def run_compile(args: argparse.Namespace) -> int:
     -------
     int
         Zero after emission, one for an unrepresentable equation, invalid
-        stimulus, refused HLS export or failed synthesis.
+        stimulus, options that exclude each other, refused HLS export or
+        failed synthesis.
         Invalid equations propagate their typed error.
 
     Notes
@@ -519,7 +550,8 @@ def run_compile(args: argparse.Namespace) -> int:
        and transcendental ``--function-lowering``; ``--random-precision exact``
        lowers ``randn()`` with 60-bit internals. ``--rng-seed`` and
        ``--random-stream`` key ``rand()``, ``randn()`` and ``poisson()``;
-       ``--spike-value`` adds a graded spike output.
+       ``--spike-value`` adds a graded spike output. ``--control-ports`` and
+       ``--param-ports`` write the ports that a generated wrapper drives.
     2. **Pipelined** (``--pipeline auto|N``): insert register stages at
        multiply outputs for high-frequency targets.  ``auto`` uses
        ``critical_path_depth()`` + ``pipeline_stages_needed()`` from
@@ -531,14 +563,11 @@ def run_compile(args: argparse.Namespace) -> int:
        ``--lp-width`` / ``--lp-frac`` and ``--hp-width`` / ``--hp-frac`` or
        precision strings via ``--lp-precision`` / ``--hp-precision``.
     """
-    if not args.model:
-        print(
-            "Error: compile requires an ODE string. Usage:\n"
-            '  sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \\\n'
-            '    --threshold "v > -50" --reset "v = -65" \\\n'
-            '    --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \\\n'
-            "    --target ice40 --testbench --synthesize"
-        )
+    wants_bench = args.testbench or args.testbench_current is not None
+    param_ports = _statements((args.param_ports or "").replace(",", ";"))
+    refusal = _refused_options(args, bool(args.control_ports or param_ports), wants_bench)
+    if refusal is not None:
+        print(refusal)
         return 1
     import os
 
@@ -640,13 +669,14 @@ def run_compile(args: argparse.Namespace) -> int:
             pipeline_points=pipeline_points_list,
             function_lowering=args.function_lowering,
             random_precision=args.random_precision,
+            control_ports=args.control_ports,
+            param_ports=param_ports,
         )
 
     print(f"  State variables: {list(neuron.equations.keys())}")
     print(f"  Parameters: {list(neuron.parameters.keys())}")
 
     # Resolve one input format for both companions before touching existing files.
-    want_bench = args.testbench or args.testbench_current is not None
     hls_src = None
     if args.emit_hls:
         try:
@@ -656,7 +686,7 @@ def run_compile(args: argparse.Namespace) -> int:
             return 1
 
     tb_src = None
-    if want_bench:
+    if wants_bench:
         # The register count depends on the lowered products, not the stage request.
         latency = re.search(r"^assign latency = \d+'d(\d+);$", verilog, re.MULTILINE)
         try:

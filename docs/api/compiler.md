@@ -977,6 +977,40 @@ The stable facade exposes two forms:
 | `compile_to_verilog` | Internal registers and clocked commit logic | Direct/AER instances and standalone modules. |
 | `compile_to_datapath` | State and selected parameters on ports | Folded populations with scheduler-owned BRAM state. |
 
+#### Ports for a wrapper
+
+A registered module has the active-low reset `rst_n`, and the parameters of the
+model are Verilog parameters. A generated wrapper needs more: an active-high
+reset, an enable, and inputs for the parameters that software sets. Ask for them
+with `control_ports=True` and `param_ports`:
+
+```python
+from sc_neurocore.compiler.neuron_ports import neuron_ports
+
+wrapped = compile_to_verilog(
+    neuron, module_name="sc_lif", control_ports=True, param_ports=("E_L",)
+)
+ports = neuron_ports(neuron, param_ports=("E_L",))
+print(ports.states, dict(ports.parameters))  # ('v',) {'P_E_L': 48896}
+```
+
+| Port | Direction | Meaning |
+| --- | --- | --- |
+| `clk` | input | One step per rising edge while `en` is high. |
+| `rst` | input | Active high. The state returns to its initial value at once, without a clock. |
+| `en` | input | While low, a clock keeps the state and ends a spike pulse. |
+| `P_<NAME>` | input | One signed word for each name in `param_ports`. The other parameters stay Verilog parameters. |
+| `I_t` | input | Signed input current. |
+| `spike_out` | output | High for one clock after a step that fires. |
+| `<state>_out` | output | Each state after the step. |
+
+`neuron_ports` lists the states and the parameter inputs with the words that
+encode the values of the model, for example to reset the registers of a bus.
+Both forms compute the same: `tests/test_neuron_ports.py` runs them side by side
+in Icarus Verilog, with idle clocks between the steps. A name that is not a
+parameter of the model is refused. The generated testbench and the
+adaptive-precision pair drive `rst_n`, so they use the standalone form.
+
 Both forms call the same `_verilog_neuron_core` arithmetic builder. Registered
 modules may insert multiply pipeline registers. Folded processing elements are
 combinational and expose an `rng_sample` input for stochastic models.

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5990
+expected_file_count = 5993
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23991,3 +23991,15 @@ rationale = "Damage recordings anywhere and require a typed refusal."
 [[file]]
 path = "src/sc_neurocore/studio/platform/training_weight_loader.py"
 rationale = "Describe the restricted reading of stored weights and its refusals."
+
+[[file]]
+path = "src/sc_neurocore/compiler/neuron_ports.py"
+rationale = "Name the ports by which a generated wrapper drives a compiled neuron."
+
+[[file]]
+path = "tests/neuron_rtl_support.py"
+rationale = "Run generated Verilog with Icarus and read what its bench prints."
+
+[[file]]
+path = "tests/test_neuron_ports.py"
+rationale = "Run a neuron compiled for a wrapper beside the standalone module."

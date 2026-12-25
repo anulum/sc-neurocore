@@ -125,6 +125,13 @@ the signed input format. For example, Q1.15 accepts −1 but excludes +1.
 Add the plusarg `+vcd` (`vvp sim +vcd`) to also write the waveform
 `tb_lif_demo.vcd` in the working directory; without it the run writes no file.
 
+Use `--control-ports` for a module that a generated wrapper drives. It has an
+active-high reset `rst` and an enable `en` in place of `rst_n`.
+`--param-ports E_L,tau_m` carries the named parameters on the inputs `P_E_L`
+and `P_TAU_M`. The [port table](compiler.md#ports-for-a-wrapper) describes every
+port. Both options exclude `--testbench` and `--adaptive-precision`, which drive
+the standalone module.
+
 `compile` supports three explicit datapath modes:
 
 - Standard RTL (default).

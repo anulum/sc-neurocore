@@ -16,6 +16,7 @@ from ..hdl_gen._ident import sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
 from ._verilog_neuron_core import _build_neuron_core, _escape_threshold_wires
 from .equation_lowering import prepare_neuron
+from .neuron_ports import checked_param_ports
 from .verilog_compiler_config import Q88
 
 
@@ -88,13 +89,7 @@ def compile_to_datapath(
             "the folded PE lowers one integration step per step; substeps > 1 is "
             "compiled only by compile_to_verilog"
         )
-    if isinstance(param_ports, (str, bytes)):
-        raise TypeError("param_ports must be a sequence of parameter-name strings, not text")
-    normalised_param_ports = tuple(param_ports)
-    if any(type(name) is not str for name in normalised_param_ports):
-        raise TypeError("param_ports entries must all be strings")
-    if len(normalised_param_ports) != len(set(normalised_param_ports)):
-        raise ValueError("param_ports must not contain duplicates")
+    normalised_param_ports = checked_param_ports(neuron, param_ports)
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
     neuron = prepare_neuron(
         neuron, q=q, param_ports=normalised_param_ports
@@ -136,9 +131,6 @@ def compile_to_datapath(
     # carried on input ports (``param_ports``), so a folded population can stream
     # per-neuron parameters through the PE. Both keep the same ``P_<NAME>`` identifier,
     # so only the declaration differs — the arithmetic body is untouched.
-    unknown = [p for p in normalised_param_ports if p not in core.param_map]
-    if unknown:
-        raise ValueError(f"param_ports names are not parameters of {neuron!r}: {sorted(unknown)}")
     port_vnames = [core.param_map[p] for p in normalised_param_ports]
     baked_decls = [
         decl for decl in core.param_decls if not any(f" {vn} =" in decl for vn in port_vnames)

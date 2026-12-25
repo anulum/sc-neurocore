@@ -660,7 +660,9 @@ The default of 1.0 must fit the input word. Use 0.5 for Q1.15.
 `--method` the integrator, `--function-lowering lut-v1|v2` the transcendental
 lowering, `--rng-seed` and `--random-stream` the key and stream of `rand()`,
 `randn()` and `poisson()`, `--random-precision exact` the exact `randn()`
-unit, and `--spike-value` a graded spike output. With `--adaptive-precision`
+unit, and `--spike-value` a graded spike output. `--control-ports` and
+`--param-ports` write the [ports of a wrapper](../api/compiler.md#ports-for-a-wrapper).
+With `--adaptive-precision`
 both datapaths are compiled with the given `--function-lowering` and
 `--random-precision` (recorded in the manifest); `--pipeline` is refused there,
 since the wrapper times single-cycle datapaths.
