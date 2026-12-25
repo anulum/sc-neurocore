@@ -182,6 +182,30 @@ export function studioDuplicatePlan(
 }
 
 /**
+ * Return the copies that a copied projection connects.
+ *
+ * A plan only holds projections whose both ends are copied. If one ever did not, leaving the
+ * projection out would hand back a network quietly smaller than the one asked for, which reads as
+ * success, so this refuses instead.
+ *
+ * @param copy - The projection to create.
+ * @param created - The identifier of each copy, by the population it was copied from.
+ * @returns The identifiers of the copies at its two ends.
+ * @throws {Error} When one of its ends was not copied.
+ */
+export function studioCopiedEndpoints(
+  copy: StudioDuplicateProjection, created: ReadonlyMap<string, string>,
+): { source: string; target: string } {
+  const source = created.get(copy.sourceId), target = created.get(copy.targetId);
+  if (source === undefined || target === undefined) {
+    throw new Error(
+      `Duplicate produced a projection whose endpoint was not copied: ${copy.sourceId} → ${copy.targetId}`,
+    );
+  }
+  return { source, target };
+}
+
+/**
  * Return what the editor tells the user a duplicate did.
  *
  * The count of projections left at the boundary is the part a user cannot see

@@ -26,6 +26,7 @@ import { describe, expect, it } from "vitest";
 import type { PopulationNode, ProjectionEdge } from "./api/client";
 import {
   STUDIO_DUPLICATE_OFFSET,
+  studioCopiedEndpoints,
   studioCrossingProjections,
   studioDuplicateLabel,
   studioDuplicatePlan,
@@ -207,6 +208,18 @@ describe("the plan for one selection", () => {
     expect(plan.populations.map((one) => one.sourceId)).toEqual(["a"]);
   });
 
+  it("connects the copies, and refuses a projection whose end was not copied", () => {
+    const [copy] = studioDuplicatePlan([A, B], [AB], ["a", "b"]).projections;
+    if (copy === undefined) throw new Error("The plan has no projection.");
+    const { sourceId, targetId } = copy;
+    expect(studioCopiedEndpoints(copy, new Map([[sourceId, "one"], [targetId, "two"]]))).toEqual({ source: "one", target: "two" });
+    // No plan of this page is without an end; losing the projection without a word would read as success.
+    for (const created of [new Map([[sourceId, "one"]]), new Map([[targetId, "two"]]), new Map<string, string>()]) {
+      expect(() => studioCopiedEndpoints(copy, created))
+        .toThrow(`Duplicate produced a projection whose endpoint was not copied: ${sourceId} → ${targetId}`);
+    }
+  });
+
   it("plans nothing for an empty selection", () => {
     const plan = studioDuplicatePlan([A, B], [AB], []);
 
@@ -230,6 +243,11 @@ describe("what the user is told", () => {
 
     expect(summary).toContain("1 projection left the selection and were not copied");
     expect(summary).toContain("cannot say whether it should reach the original or the duplicate");
+  });
+
+  it("counts more than one that was left behind", () => {
+    expect(studioDuplicateSummary(studioDuplicatePlan([A, B, C], [AB, BC], ["b"])))
+      .toMatch(/^Duplicated 1 population and 0 projections between them\. 2 projections left the selection and were not copied: /);
   });
 
   it("uses the singular for one population", () => {

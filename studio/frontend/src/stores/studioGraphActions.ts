@@ -52,7 +52,7 @@ import {
   studioProjectionUpdatedState,
 } from "../studioGraphRequests";
 import { studioGraphValidatedState, studioGraphValidationLocatedState } from "../studioGraphValidation";
-import { studioDuplicatePlan, studioDuplicateSummary } from "../studioGraphDuplicate";
+import { studioCopiedEndpoints, studioDuplicatePlan, studioDuplicateSummary } from "../studioGraphDuplicate";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { networkStep, openNetworkRequest, stepOfNetwork } from "../studioOpenNetwork";
 import { askedNow, forWhoAsked } from "../personAtPage";
@@ -376,17 +376,7 @@ export function createStudioGraphActions(
       }
       const projections: ProjectionEdge[] = [];
       for (const copy of plan.projections) {
-        const source = created.get(copy.sourceId);
-        const target = created.get(copy.targetId);
-        if (source === undefined || target === undefined) {
-          // The plan only ever carries projections whose both endpoints were
-          // copied, so this cannot happen — and if it ever did, dropping the
-          // projection would hand back a graph quietly smaller than the one
-          // the user asked for, which reads as success.
-          throw new Error(
-            `Duplicate produced a projection whose endpoint was not copied: ${copy.sourceId} → ${copy.targetId}`,
-          );
-        }
+        const { source, target } = studioCopiedEndpoints(copy, created);
         const made = await apiCreateProj({
           delay: copy.delay,
           probability: copy.probability,

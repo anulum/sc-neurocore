@@ -12,14 +12,39 @@ import { at } from "../arrayAt";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import type { PipelineEvidenceModel } from "../pipelineEvidence";
 import { useStudioStore } from "../stores/studio";
 import NetworkCanvas, { PipelineEvidenceStrip } from "./NetworkCanvas";
 
-beforeAll(() => { Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }); });
+const dom = window as unknown as Window;
+const network = dom.happyDOM.settings.fetch;
+const original = { headers: network.requestHeaders, interceptor: network.interceptor };
+/** The paths that the page has asked the service for. */
+const asked: string[] = [];
+let server: CandidateTestServer | null = null;
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  network.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  network.interceptor = { beforeAsyncRequest: ({ request }) => { asked.push(new URL(request.url).pathname); return Promise.resolve(); } };
+}, 120_000);
+
+beforeEach(() => { asked.length = 0; });
+
+afterEach(async () => { await dom.happyDOM.waitUntilComplete(); }, 60_000);
+
+afterAll(async () => {
+  network.requestHeaders = original.headers;
+  network.interceptor = original.interceptor;
+  await server?.stop();
+});
 
 const evidence: PipelineEvidenceModel = {
   actionKind: "studio.pipeline.run",
@@ -53,7 +78,7 @@ const POPULATIONS: PopulationNode[] = [
     drive: { current: 1.2, kind: "constant" },
     id: "p1",
     label: "Input",
-    model: "LIF",
+    model: "AdExNeuron",
     neuron_type: "excitatory",
     params: {},
     position: { x: 0, y: 0 },
@@ -63,7 +88,7 @@ const POPULATIONS: PopulationNode[] = [
     count: 20,
     id: "p2",
     label: "Output",
-    model: "LIF",
+    model: "AdExNeuron",
     neuron_type: "inhibitory",
     params: {},
     position: { x: 200, y: 0 },
@@ -93,16 +118,11 @@ describe("NetworkCanvas table view", () => {
   const pristine = useStudioStore.getState();
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("[]", { headers: { "content-type": "application/json" } })),
-    );
     useStudioStore.setState({ graphPopulations: POPULATIONS, graphProjections: PROJECTIONS });
   });
 
   afterEach(() => {
     useStudioStore.setState(pristine, true);
-    vi.unstubAllGlobals();
   });
 
   it("disables just the NIR controls and shows the server's prerequisite", async () => {
@@ -289,16 +309,11 @@ describe("NetworkCanvas projection editor", () => {
   const pristine = useStudioStore.getState();
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("[]", { headers: { "content-type": "application/json" } })),
-    );
     useStudioStore.setState({ graphPopulations: POPULATIONS, graphProjections: PROJECTIONS });
   });
 
   afterEach(() => {
     useStudioStore.setState(pristine, true);
-    vi.unstubAllGlobals();
   });
 
   it("opens the editor on the selected projection and closes it on none", async () => {
@@ -336,18 +351,11 @@ describe("NetworkCanvas projection editor", () => {
     await act(async () => { useStudioStore.getState().selectProjection("e1"); });
     const delay = container.querySelector<HTMLInputElement>("#projection-delay");
     if (delay === null) throw new Error("the projection editor drew no delay input");
-    // A React-controlled input ignores `element.value = x`; the change has to
-    // go through the prototype's own setter before the event is dispatched.
-    const descriptor = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    );
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- `.call` supplies the receiver
-    const setter = descriptor?.set;
-    if (setter === undefined) throw new Error("HTMLInputElement has no value setter");
 
     await act(async () => {
-      setter.call(delay, "2");
+      // A React-controlled input ignores `element.value = x`; the change has to
+      // go through the prototype's own setter before the event is dispatched.
+      Reflect.set(HTMLInputElement.prototype, "value", "2", delay);
       delay.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
@@ -404,31 +412,11 @@ describe("NetworkCanvas population editor", () => {
   const pristine = useStudioStore.getState();
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: unknown) => {
-        const url = String(input);
-        if (url.includes("/graph/models/")) {
-          return new Response(
-            JSON.stringify({
-              drive: { kind: "float", parameter: "current", positional_only: false },
-              model: "LIF",
-              parameters: [{ default: 1.1, kind: "float", name: "capacitance" }],
-              schema_version: "studio.population-model-contract.v1",
-              unsupported: [],
-            }),
-            { headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response("[]", { headers: { "content-type": "application/json" } });
-      }),
-    );
     useStudioStore.setState({ graphPopulations: POPULATIONS, graphProjections: PROJECTIONS });
   });
 
   afterEach(() => {
     useStudioStore.setState(pristine, true);
-    vi.unstubAllGlobals();
   });
 
   it("opens the editor on the selected population and fetches its contract", async () => {
@@ -445,7 +433,14 @@ describe("NetworkCanvas population editor", () => {
       "Population Input",
     );
     expect(container.querySelector<HTMLInputElement>("#population-count")?.value).toBe("100");
-    expect(useStudioStore.getState().populationModelContract?.model).toBe("LIF");
+    await act(async () => {
+      await expect.poll(() => useStudioStore.getState().populationModelContract?.model, { timeout: 15_000 }).toBe("AdExNeuron");
+      // The canvas asks which models there are, and the service gives the contract of the one that is edited.
+      await expect.poll(() => useStudioStore.getState().graphModels, { timeout: 15_000 })
+        .toEqual(expect.arrayContaining(["AdExNeuron", "SCLapicqueLIFNeuron"]));
+    });
+    expect(useStudioStore.getState().populationModelContract?.parameters).toContainEqual({ default: 20, kind: "float", name: "tau" });
+    expect(container.querySelector('section[aria-label="Population Input"]')?.textContent).toContain("tau_w");
     await act(async () => { root.unmount(); });
     container.remove();
   });
@@ -490,52 +485,11 @@ describe("NetworkCanvas duplicate", () => {
   const pristine = useStudioStore.getState();
 
   beforeEach(() => {
-    let minted = 0;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: unknown, init?: { body?: string }) => {
-        const url = String(input);
-        const body = JSON.parse(init?.body ?? "{}") as Record<string, unknown>;
-        minted += 1;
-        if (url.includes("/graph/population")) {
-          return new Response(
-            JSON.stringify({
-              count: body.count,
-              drive: body.drive,
-              id: `pop_new${minted}`,
-              label: body.label,
-              model: body.model,
-              neuron_type: body.neuron_type,
-              params: body.params ?? {},
-              position: { x: body.x, y: body.y },
-              type: "population",
-            }),
-            { headers: { "content-type": "application/json" } },
-          );
-        }
-        if (url.includes("/graph/projection")) {
-          return new Response(
-            JSON.stringify({
-              delay: body.delay,
-              id: `proj_new${minted}`,
-              probability: body.probability,
-              rule: body.rule,
-              source: body.source_id,
-              target: body.target_id,
-              weight: body.weight,
-            }),
-            { headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response("[]", { headers: { "content-type": "application/json" } });
-      }),
-    );
     useStudioStore.setState({ graphPopulations: POPULATIONS, graphProjections: PROJECTIONS });
   });
 
   afterEach(() => {
     useStudioStore.setState(pristine, true);
-    vi.unstubAllGlobals();
   });
 
   it("copies the selected populations and the projection between them", async () => {
@@ -544,6 +498,7 @@ describe("NetworkCanvas duplicate", () => {
     await useStudioStore.getState().duplicateSelection();
 
     const state = useStudioStore.getState();
+    expect(asked).toEqual(["/api/graph/population", "/api/graph/population", "/api/graph/projection"]);
     expect(state.graphPopulations).toHaveLength(4);
     expect(state.graphProjections).toHaveLength(2);
     // The copy joins the originals; it does not replace them.
@@ -582,7 +537,10 @@ describe("NetworkCanvas duplicate", () => {
 
     await useStudioStore.getState().duplicateSelection();
 
-    expect(useStudioStore.getState().selectedPopulationIds).toEqual(["pop_new1"]);
+    const { graphPopulations, selectedPopulationIds } = useStudioStore.getState();
+    expect(selectedPopulationIds).toEqual([at(graphPopulations, 2).id]);
+    // Its identifier is the one that the service gave it.
+    expect(selectedPopulationIds[0]).toMatch(/^pop_[0-9a-f]{8}$/);
   });
 
   it("is one undo, not one per created object", async () => {
@@ -602,35 +560,9 @@ describe("NetworkCanvas duplicate", () => {
     await useStudioStore.getState().duplicateSelection();
 
     expect(useStudioStore.getState().graphPopulations).toHaveLength(2);
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("refuses loudly if a copied projection loses an endpoint", async () => {
-    // The plan cannot produce this; if it ever did, dropping the projection
-    // would return a graph quietly smaller than the one asked for.
-    const { studioDuplicatePlan } = await import("../studioGraphDuplicate");
-    const spy = vi.spyOn(await import("../studioGraphDuplicate"), "studioDuplicatePlan");
-    spy.mockImplementation((populations, projections, ids) => ({
-      ...studioDuplicatePlan(populations, projections, ids),
-      projections: [
-        {
-          autapses: undefined,
-          delay: 0,
-          probability: 0.1,
-          rule: "random" as const,
-          seed: undefined,
-          sourceId: "p1",
-          targetId: "not-copied",
-          weight: 0.5,
-        },
-      ],
-    }));
-    useStudioStore.getState().selectPopulations(["p1"]);
-
-    await useStudioStore.getState().duplicateSelection();
-
-    expect(useStudioStore.getState().error).toContain("endpoint was not copied");
-    spy.mockRestore();
+    expect(asked).toEqual([]);
+    // Nothing was done, so there is nothing to undo.
+    expect(useStudioStore.getState().graphHistory).toBe(pristine.graphHistory);
   });
 
   it("offers the duplicate control only when something is selected", async () => {
