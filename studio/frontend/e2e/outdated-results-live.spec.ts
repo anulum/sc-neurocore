@@ -28,7 +28,7 @@ async function answered(page: Page, path: string): Promise<void> {
   expect((await page.waitForResponse((response) => new URL(response.url()).pathname === path)).ok()).toBe(true);
 }
 
-test("a precision verdict says that the current it was reached with has changed", async ({ page }, testInfo) => {
+test("a precision verdict says that the current it was reached with has changed", { tag: "@installed-journey:outdated-precision" }, async ({ page }, testInfo) => {
   const compared = answered(page, "/api/precision");
   await page.getByRole("button", { name: "Load experiment Float vs Q8.8 Precision", exact: true }).click();
   await compared;
@@ -55,7 +55,7 @@ test("a precision verdict says that the current it was reached with has changed"
   await expect(page.getByText(OUTDATED)).toHaveCount(0);
 });
 
-test("a trace whose settings were refused says that it is not theirs", async ({ page }) => {
+test("a trace whose settings were refused says that it is not theirs", { tag: "@installed-journey:outdated-refused-settings" }, async ({ page }) => {
   const simulated = answered(page, "/api/simulate");
   await page.getByRole("button", { name: "Load experiment Threshold Behavior", exact: true }).click();
   await simulated;
@@ -73,7 +73,7 @@ test("a trace whose settings were refused says that it is not theirs", async ({ 
   for (const kind of ["JSON", "CSV", "SVG"]) await expect(files.getByRole("button", { name: kind, exact: true })).toBeDisabled();
 });
 
-test("a comparison is outdated while another model B is chosen, or none", async ({ page }) => {
+test("a comparison is outdated while another model B is chosen, or none", { tag: "@installed-journey:outdated-comparison" }, async ({ page }) => {
   const picker = page.getByRole("combobox", { name: "Model B", exact: true });
   await picker.selectOption("Izhikevich2007Neuron");
   const compared = answered(page, "/api/compare");
@@ -93,7 +93,7 @@ test("a comparison is outdated while another model B is chosen, or none", async 
   }
 });
 
-test("a sweep says that the run length has changed, and is gone once another project is open", async ({ page, baseURL }) => {
+test("a sweep says that the run length has changed, and is gone once another project is open", { tag: "@installed-journey:outdated-sweep" }, async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "").origin, stamp = String(Date.now());
   for (const duration of [80, 33]) {
     const saved = await page.request.post(`${origin}/api/project/save`, {
@@ -144,7 +144,7 @@ test("a sweep says that the run length has changed, and is gone once another pro
   await expect(page.getByText("No 2-D sweep yet", { exact: true })).toBeVisible();
 });
 
-test("a characterisation is saved only for the drive, the model and the project it was made for", async ({ page, baseURL }) => {
+test("a characterisation is saved only for the drive, the model and the project it was made for", { tag: "@installed-journey:outdated-characterisation" }, async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "").origin, stamp = String(Date.now());
   const projects = [
     { selectedModelName: "LapicqueNeuron", modelParams: {}, current: 3, dt: 0.1, duration: 60, protocol: "constant" },
@@ -195,7 +195,7 @@ test("a characterisation is saved only for the drive, the model and the project 
   }
 });
 
-test("the note of an outdated result hides nothing of its plot", async ({ page }, testInfo) => {
+test("the note of an outdated result hides nothing of its plot", { tag: "@installed-journey:outdated-plot" }, async ({ page }, testInfo) => {
   await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/, { timeout: 120_000 });
   await page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true }).click();
   const plot = page.getByRole("img", { name: /of 20 currents measured/ }), note = page.getByTestId("outdated-result");

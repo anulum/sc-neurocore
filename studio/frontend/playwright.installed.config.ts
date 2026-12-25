@@ -46,7 +46,7 @@ export default defineConfig({
     "candidate-authoring-live.spec.ts", "candidate-jobs-live.spec.ts", "frequency-response-live.spec.ts",
     "heatmap-live.spec.ts", "characterisation-live.spec.ts", "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
     "notebook-export-live.spec.ts", "network-notebook-live.spec.ts", "trace-data-custody-live.spec.ts",
-    "workbench-accessibility-live.spec.ts", "nir-installed.spec.ts",
+    "outdated-results-live.spec.ts", "workbench-accessibility-live.spec.ts", "nir-installed.spec.ts",
   ],
   grep: /@installed-journey:/,
   timeout: 900_000,

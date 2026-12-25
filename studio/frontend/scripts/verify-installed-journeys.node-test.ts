@@ -39,6 +39,9 @@ const identities = [
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
   "native-model-step", "recurrence-clock",
+  "outdated-precision", "outdated-refused-settings", "outdated-comparison",
+  "outdated-sweep", "outdated-characterisation", "outdated-plot",
+  "trace-seed-and-drive", "trace-pointer", "trace-panel-resize", "trace-zoom",
 ];
 
 const result = { status: "passed", retry: 0, errors: [] };
@@ -93,7 +96,7 @@ await test("requires a readable JSON report", () => {
 });
 
 await test("rejects a missing case or a missing seed variant even with matching green totals", () => {
-  for (const missing of ["characterisation-delivery", "job-cancel-reload", "seed-custody-ode", "seed-custody-model", "trace-omission-recovery"]) {
+  for (const missing of identities) {
     const specs = report().suites[0]?.suites[0]?.specs;
     assert.ok(specs);
     verify({ errors: [], suites: [{ specs: specs.filter(spec =>

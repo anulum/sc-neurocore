@@ -380,7 +380,7 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await expect(openLocal).toHaveCount(0);
 });
 
-test("A/B comparison replays the saved seed and applies the configured sine to both sides", async ({ page }) => {
+test("A/B comparison replays the saved seed and applies the configured sine to both sides", { tag: "@installed-journey:trace-seed-and-drive" }, async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   const name = `seeded-comparison-${String(Date.now())}`;
   const saved = await page.request.post("/api/project/save", {
@@ -419,7 +419,7 @@ test("A/B comparison replays the saved seed and applies the configured sine to b
   await expect(page.getByRole("table", { name: "A/B comparison", exact: true })).toContainText("AdExNeuron");
 });
 
-test("nothing stands over the plot but the reading at the pointer, which stays on it", async ({ page }) => {
+test("nothing stands over the plot but the reading at the pointer, which stays on it", { tag: "@installed-journey:trace-pointer" }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -453,7 +453,7 @@ test("nothing stands over the plot but the reading at the pointer, which stays o
   }
 });
 
-test("the plot fills its panel when a notice above the workspace comes and goes", async ({ page }) => {
+test("the plot fills its panel when a notice above the workspace comes and goes", { tag: "@installed-journey:trace-panel-resize" }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -489,7 +489,7 @@ test("the plot fills its panel when a notice above the workspace comes and goes"
   await expect.poll(heights).toEqual([after, after]);
 });
 
-test("a zoomed trace and its spikes end at the edges of their panels", async ({ page }) => {
+test("a zoomed trace and its spikes end at the edges of their panels", { tag: "@installed-journey:trace-zoom" }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });

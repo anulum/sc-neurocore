@@ -25,6 +25,9 @@ const required = [
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
   "native-model-step", "recurrence-clock",
+  "outdated-precision", "outdated-refused-settings", "outdated-comparison",
+  "outdated-sweep", "outdated-characterisation", "outdated-plot",
+  "trace-seed-and-drive", "trace-pointer", "trace-panel-resize", "trace-zoom",
 ];
 const prefix = "installed-journey:";
 
