@@ -39,7 +39,7 @@ from sc_neurocore.studio.workspace_portability import (
     require_portable,
 )
 from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION, WorkspaceSchemaError
-from sc_neurocore.studio.workspace_store import WorkspaceStore
+from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 
 _PROJECTS_DIR = os.path.join(os.path.expanduser("~"), ".sc-neurocore", "studio", "projects")
 
@@ -238,6 +238,8 @@ def save_project(
     public["revision"] = revision.revision
     public["parent_revision"] = revision.parent
     public["project_id"] = revision.project_id
+    # The digest of the revision, by which the history and the comments name this state.
+    public["state_sha256"] = revision.state_sha256
     return public
 
 
@@ -268,8 +270,9 @@ def load_project(
     Returns
     -------
     dict[str, Any]
-        The stored document with its ``project_id``, or ``{"error": ...}`` when the workspace or the
-        requested revision does not exist or is not accessible.
+        The stored document with its ``project_id`` and the digest ``state_sha256`` of its
+        state, or ``{"error": ...}`` when the workspace or the requested revision does not
+        exist or is not accessible.
 
     Raises
     ------
@@ -295,7 +298,11 @@ def load_project(
     except WorkspaceSchemaError as exc:
         raise ValueError(f"Invalid project payload: {exc}") from exc
     _validate_hdl_identifiers(document)
-    return {**document, "project_id": project_id}
+    return {
+        **document,
+        "project_id": project_id,
+        "state_sha256": state_digest(document["state"]),
+    }
 
 
 def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[dict[str, Any]]:

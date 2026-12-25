@@ -100,6 +100,11 @@ revisions as they are stored, so a project that another writer holds appears
 with its current revision, and the list does not wait for that writer. A file
 or directory whose name the API cannot address is left out.
 
+Saving, loading, the history and the comments name a state by the same digest,
+`state_sha256`. Equal digests mean equal states, also in two projects. *Added
+2026-12-23:* in releases up to 4.3.0 a save answered with another digest of the same
+state, computed from another text form, so it did not match the history.
+
 The history of `GET /api/project/{name}/revisions` holds the revisions that the
 list counts. One that cannot be read is missing from both and hides no other
 revision. A save time that is not a finite number is reported as empty in both,

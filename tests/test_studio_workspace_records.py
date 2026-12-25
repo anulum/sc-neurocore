@@ -256,6 +256,27 @@ def test_a_state_without_a_canonical_form_stays_in_the_history_without_a_digest(
     assert client.get("/api/project/load/demo").json()["state"] == {"note": "second"}
 
 
+def test_one_state_has_one_digest_wherever_it_is_named(client: TestClient) -> None:
+    """Compare the answers to a save, to loading, to a comment, and the history."""
+    states: list[dict[str, Any]] = [
+        {"note": "prvý krok", "gain": 0.1, "layers": [{"b": 1, "a": None}]},
+        {"note": "second", "gain": 1e-7, "layers": []},
+    ]
+    for number, state in enumerate(states, start=1):
+        document = {"name": "demo", "state": state, "expected_revision": number - 1 or None}
+        saved = client.post("/api/project/save", json=document)
+        assert saved.status_code == 200, saved.text
+        loaded = client.get(f"/api/project/load/demo?revision={number}").json()
+        comment = client.post(
+            f"/api/project/demo/revisions/{number}/comments", json={"body": "Agreed."}
+        )
+        named = [
+            answer["state_sha256"]
+            for answer in (saved.json(), loaded, comment.json(), _history(client, "demo")[-1])
+        ]
+        assert named == [state_digest(state)] * 4
+
+
 def test_a_linked_directory_of_revisions_is_counted_as_it_is_read(
     client: TestClient, root: Path, tmp_path: Path
 ) -> None:
