@@ -111,6 +111,17 @@ projects to a different directory, set the same environment variable before
 relaunching and check the saved-project list. Browser session storage remains
 separate from server projects.
 
+## Recording formats that wait for the Spike Format Bridge
+
+Status of 2026-12-23: the Spike Format Bridge has one release, 0.1.0. It holds
+the package foundation without any reader or converter, and it needs CPython
+3.13, while this package needs 3.14. The sections below on NWB Units, AEDAT 2.0,
+3.1 and 4.0, event tables, N-MNIST and Prophesee recordings, and on signed
+datasets and their export, describe the Studio's side. No released Bridge
+completes them yet. `GET /api/recordings/catalogue` says what an installation
+can read, and an upload of any other format is refused with HTTP 503 before
+anything is stored.
+
 ## Import NWB Units
 
 Open **Recordings** and select an original Neurodata Without Borders (`.nwb`)

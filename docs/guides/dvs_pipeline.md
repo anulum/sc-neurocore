@@ -572,6 +572,10 @@ The SPI clock rate determines the maximum event throughput:
 
 ## Read a verified Bridge projection
 
+Status of 2026-12-23: the only release of the Spike Format Bridge, 0.1.0, has no
+commands yet, so `project-npz-npy-for-dvs` cannot be run. The reader below checks
+a projection that follows the described layout.
+
 The Bridge command `project-npz-npy-for-dvs` replays the exact stored NPZ and
 structured NPY proof before publishing dense batches for one selected camera.
 Run it with the independently selected source and inventory digests, Toolkit
