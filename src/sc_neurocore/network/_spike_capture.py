@@ -25,11 +25,13 @@ class SpikeCapture:
     channels: int
     network_seed: int
     mpi_rank: int | None
+    source_revision: int
 
     def extend(self, following: SpikeCapture) -> SpikeCapture:
         """Include the next capture only when its whole source timeline is contiguous."""
         if (
-            self.stop_step == following.start_step
+            self.source_revision == following.source_revision
+            and self.stop_step == following.start_step
             and self.event_stop == following.event_start
             and self.dt_seconds == following.dt_seconds
             and self.channels == following.channels

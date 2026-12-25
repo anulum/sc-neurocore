@@ -206,7 +206,9 @@ class Network:
             )
         self._spike_gating = spike_gating
         start_step = self._elapsed_steps
-        event_starts = {monitor: monitor.count for monitor in self.spike_monitors}
+        event_starts = {
+            monitor: (monitor.count, monitor._source_revision) for monitor in self.spike_monitors
+        }
         mpi_rank = None
         if backend == "mpi":
             mpi_rank = self._run_mpi(duration, dt)
@@ -224,7 +226,10 @@ class Network:
             if id(sp_mon.population) in monitored_populations:
                 sp_mon.advance_to(self._elapsed_steps)
         if self._elapsed_steps > start_step and mpi_rank in (None, 0):
-            for monitor, event_start in event_starts.items():
+            for monitor, (event_start, revision) in event_starts.items():
+                # A step observer can switch sources and switch back within one run.
+                if monitor._source_revision != revision:
+                    continue
                 if id(monitor.population) in monitored_populations:
                     self._remember_spike_capture(monitor, start_step, event_start, dt, mpi_rank)
 
@@ -245,6 +250,7 @@ class Network:
             monitor.population.n,
             self.seed,
             mpi_rank,
+            monitor._source_revision,
         )
         previous = self._spike_captures.get(monitor)
         self._spike_captures[monitor] = previous.extend(capture) if previous else capture

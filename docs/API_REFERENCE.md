@@ -33093,6 +33093,10 @@ Records (neuron_idx, timestep) pairs from a population.
 
 - **__init__**(population, label)
   - Initialise spike event storage for ``population``.
+- **population**()
+  - Return the population currently observed by this monitor.
+- **population**(population)
+  - Start a new recording interval when the monitored population changes.
 - **observed_steps**()
   - Return the number of simulated timesteps observed by this monitor.
 - **advance_to**(n_steps)
@@ -33654,6 +33658,8 @@ backend
 allow_partial
     Export the explicit captured interval when monitoring began after
     step zero or a single capture cannot describe earlier runs.
+    Changing the monitored population starts a new interval on the next
+    run with a stable source. A run that changes source cannot be exported.
 overwrite
     Replace the descriptor after the new codec file is complete. Existing
     content-addressed codec files remain available to other readers.

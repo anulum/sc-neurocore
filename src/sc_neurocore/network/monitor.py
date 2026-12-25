@@ -25,11 +25,24 @@ class SpikeMonitor:
 
     def __init__(self, population: Population, label: str | None = None) -> None:
         """Initialise spike event storage for ``population``."""
-        self.population = population
+        self._population = population
+        self._source_revision = 0
         self.label = label or f"spikes_{population.label}"
         self._neuron_ids: list[int] = []
         self._timesteps: list[int] = []
         self._observed_steps: int = 0
+
+    @property
+    def population(self) -> Population:
+        """Return the population currently observed by this monitor."""
+        return self._population
+
+    @population.setter
+    def population(self, population: Population) -> None:
+        """Start a new recording interval when the monitored population changes."""
+        if self._population is not population:
+            self._population = population
+            self._source_revision += 1
 
     @property
     def observed_steps(self) -> int:

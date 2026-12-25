@@ -40,6 +40,7 @@ def _capture(network: Network, monitor: SpikeMonitor, allow_partial: bool) -> Sp
     observed = network._spike_captures.get(monitor)
     if (
         observed is None
+        or observed.source_revision != monitor._source_revision
         or monitor not in network.spike_monitors
         or observed.stop_step != network._elapsed_steps
     ):
@@ -161,6 +162,8 @@ def export_spike_recording(
     allow_partial
         Export the explicit captured interval when monitoring began after
         step zero or a single capture cannot describe earlier runs.
+        Changing the monitored population starts a new interval on the next
+        run with a stable source. A run that changes source cannot be exported.
     overwrite
         Replace the descriptor after the new codec file is complete. Existing
         content-addressed codec files remain available to other readers.

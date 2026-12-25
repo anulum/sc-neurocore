@@ -1027,6 +1027,14 @@ whose binary content matches. Each descriptor field must occur exactly once.
 The verifier rejects repeated keys even when both values agree, so readers
 cannot select different clocks or seeds from the same file.
 
+After switching a monitor to another population, run the network with
+that population before exporting. The next recording interval starts at
+the first step of that run, even if both populations have the same name
+and size. Use `allow_partial=True` to save the new interval. If a step
+observer changes the source during a run, even temporarily, that run
+cannot be exported. To retain both histories, attach a separate monitor
+to each population before the first run.
+
 A late monitor requires `allow_partial=True`; its first decoded row
 then represents the descriptor's `start_step`. A complete window may
 have zero events. Even with partial capture enabled, a custom monitor

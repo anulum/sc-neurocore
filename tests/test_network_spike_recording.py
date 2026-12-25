@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import hashlib
 import json
 from pathlib import Path
@@ -66,6 +67,112 @@ def test_recording_preserves_events_and_silence_across_backends(
     assert result.header.sample_rate_hz == 1000
     expected = np.zeros((17, 4), dtype=np.int8)
     expected[[1, 3, 5, 7], :] = 1
+    np.testing.assert_array_equal(np.load(output, allow_pickle=False), expected)
+
+
+@pytest.mark.parametrize("silent_last", [True, False])
+@pytest.mark.parametrize("backend", ["python", "rust"])
+def test_retargeted_monitor_keeps_one_population(
+    tmp_path: Path, silent_last: bool, backend: str
+) -> None:
+    """Separate equal-sized, identically labelled sources even across silent runs."""
+    require_engine()
+    network, monitor = _build(0.001, [1.0] * 12)
+    driven = monitor.population
+    _, other = _build(0.001, [0.0] * 12)
+    quiet = other.population
+    network.add(quiet)
+    assert driven.label == quiet.label
+    monitor.population = driven if silent_last else quiet
+    network.run(0.004, dt=0.001, backend="python")
+    monitor.population = quiet if silent_last else driven
+    path = tmp_path / "window.json"
+    with pytest.raises(ValueError, match="authoritative capture"):
+        export_spike_recording(network, monitor, path, allow_partial=True, backend=backend)
+    assert not path.exists()
+    for _ in range(2):
+        network.run(0.004, dt=0.001, backend="python")
+    with pytest.raises(ValueError, match="did not capture the full run"):
+        export_spike_recording(network, monitor, path, backend=backend)
+    assert not path.exists()
+    result = export_spike_recording(
+        network, monitor, path, allow_partial=True, backend=backend, frame_rows=3
+    )
+    assert verify_simulation_recording(path) == result
+    assert (result.start_step, result.stop_step) == (4, 12)
+    output = tmp_path / "window.npy"
+    decoder = "rust" if backend == "python" else "python"
+    decode_recording(result.codec_path, output, backend=decoder, field_name="raster")
+    expected = np.zeros((8, 4), dtype=np.int8)
+    if not silent_last:
+        expected[1::2] = 1
+    np.testing.assert_array_equal(np.load(output, allow_pickle=False), expected)
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_rust_simulation_source_across_backend_change(tmp_path: Path, switch: bool) -> None:
+    """A backend change preserves a silent interval only for the same population."""
+    require_engine()
+    source = Population("SCLapicqueLIFNeuron", 4)
+    other = Population("SCLapicqueLIFNeuron", 4)
+    monitor = SpikeMonitor(source)
+    network = Network(source, other, monitor, seed=184)
+    network.run(0.004, dt=0.001, backend="rust")
+    if switch:
+        monitor.population = other
+    network.run(0.007, dt=0.001, backend="python")
+    path = tmp_path / "continued.json"
+    if switch:
+        with pytest.raises(ValueError, match="did not capture the full run"):
+            export_spike_recording(network, monitor, path, backend="rust")
+        assert not path.exists()
+    result = export_spike_recording(
+        network, monitor, path, allow_partial=switch, backend="rust", frame_rows=3
+    )
+    start = 4 if switch else 0
+    assert (result.start_step, result.stop_step) == (start, 11)
+    assert verify_simulation_recording(path) == result
+    output = tmp_path / "continued.npy"
+    decode_recording(result.codec_path, output, backend="python", field_name="raster")
+    np.testing.assert_array_equal(np.load(output, allow_pickle=False), np.zeros((11 - start, 4)))
+
+
+def test_change_back_during_run_does_not_hide_mixed_sources(tmp_path: Path) -> None:
+    """Switch away and back between steps, then export only a later stable interval."""
+    network, monitor = _build(0.001, [1.0] * 12)
+    original = monitor.population
+    _, quiet = _build(0.001, [0.0] * 12)
+    network.add(quiet.population)
+
+    class Switch:
+        """Retarget after the first step and restore after the third."""
+
+        step = 0
+
+        def observe_step(self, spikes: Mapping[Population, NDArray[np.int8]]) -> None:
+            """Change the source only during the first run."""
+            self.step += 1
+            if self.step == 1:
+                monitor.population = quiet.population
+            elif self.step == 3:
+                monitor.population = original
+
+    network.add(Switch())
+    network.run(0.004, dt=0.001, backend="python")
+    path = tmp_path / "mixed.json"
+    with pytest.raises(ValueError, match="authoritative capture"):
+        export_spike_recording(network, monitor, path, allow_partial=True)
+    assert not path.exists()
+    network.run(0.004, dt=0.001, backend="python")
+    monitor.population = original
+    network.run(0.004, dt=0.001, backend="python")
+    saved = export_spike_recording(network, monitor, path, allow_partial=True)
+    assert (saved.start_step, saved.stop_step) == (4, 12)
+    assert verify_simulation_recording(path) == saved
+    output = tmp_path / "stable.npy"
+    decode_recording(saved.codec_path, output, backend="python", field_name="raster")
+    expected = np.zeros((8, 4), dtype=np.int8)
+    expected[1::2] = 1
     np.testing.assert_array_equal(np.load(output, allow_pickle=False), expected)
 
 
