@@ -142,6 +142,7 @@ test("frequency response preserves signed phase through the installed workbench 
   const table = page.getByRole("table").last();
   await expect(table).toContainText("signed drive maximum");
   await expect(table).toContainText("Phase half-step (°)");
+  await expect(page.getByRole("region", { name: "How this was computed" })).toContainText("the gain measures only the first harmonic");
   const exportGroup = page.getByRole("group", { name: "Import and export" });
   await expect(exportGroup.getByRole("button", { name: "SVG", exact: true })).toBeDisabled();
   for (const format of ["JSON", "CSV"]) {

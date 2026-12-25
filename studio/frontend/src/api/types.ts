@@ -312,6 +312,7 @@ export interface HeatmapResponse {
   rates: number[][];
   rate_min: number; rate_max: number;
   analysis_metadata: AnalysisResultMetadata;
+  contract?: MetricContract;
   /** The shared seed for cell replay, or null for deterministic runs and seed axes. */
   randomness?: Pick<SimulationRandomness, "seed">;
 }
@@ -878,6 +879,7 @@ export type FrequencyResponsePointStatus =
  */
 export interface FreqResponse {
   analysis_metadata: AnalysisResultMetadata;
+  contract?: MetricContract;
   /** Resolved stochastic trial shared across the measured frequencies. */
   randomness?: SimulationRandomness;
   frequencies_hz: number[];

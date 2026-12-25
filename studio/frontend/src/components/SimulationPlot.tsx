@@ -56,6 +56,8 @@ import { OUTDATED_RESULT, studioViewIsOutdated } from "../studioResultInputs";
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
 import OutdatedResultNotice from "./OutdatedResultNotice";
+import MetricContractNote from "./MetricContractNote";
+import { viewContract } from "../metricContract";
 
 /** Whichever analysis result the active tab is showing, if any. */
 type AnalysisResult =
@@ -139,6 +141,7 @@ export default function SimulationPlot() {
     activeTab === "freq" ? resultMetadata(freqResult) :
     activeTab === "phase" ? resultMetadata(nullclineResult) :
     null;
+  const contract = viewContract(activeTab, { bifResult, charResult, fiResult, freqResult, heatmapResult, nullclineResult, precResult, sensResult });
   const simulationMetadata = activeTab === "trace" ? result?.run_metadata ?? null : null;
   const emptyGuidance = emptyViewGuidance(activeTab, {
     hasRun: result !== null,
@@ -509,6 +512,7 @@ export default function SimulationPlot() {
                 </tbody>
               </table>
             )}
+            {contract !== null && <MetricContractNote contract={contract} />}
           </div>
         )}
         <canvas ref={canvasRef}

@@ -576,6 +576,8 @@ the server sends, whose bucket extrema keep every minimum and maximum and whose
 last sample is the run's last, so they are the run's own values. Other views
 name themselves by title and point to the CSV and JSON exports for their
 numbers.
+Below the table of an analysis stands how it was computed, what it rests on and
+what it does not say, in the words that the service returns with the result.
 
 A result stays on the page when the settings change. The plot then says that it
 was computed with other settings than those on the page now: above the plot, in
