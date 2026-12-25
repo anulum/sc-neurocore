@@ -52,7 +52,7 @@ LIBRARY = (
     "library(small) {\n"
     + _gate("inv_1", "A", "!A")
     + _gate("nand2_1", "A B", "!(A & B)")
-    + "".join(_gate(f"buf_{size}", "A", "A") for size in (1, 4))
+    + "".join(_gate(f"buf_{size}", "A", "A") for size in (1, 2, 4))
     + "".join(_gate(f"and2_{size}", "A B", "A & B") for size in (1, 2))
     + _gate("or2_1", "A B", "A | B")
     + _gate("and3_1", "A B C", "(A & B) & C")
@@ -64,3 +64,81 @@ LIBRARY = (
     + _WITHOUT_A_FUNCTION
     + "}\n"
 )
+
+
+def _arc(related: str, kind: str, early_late: str) -> str:
+    """Return one timing group whose value does not depend on slope or load."""
+    names: tuple[str, ...]
+    values: tuple[str, ...]
+    if kind == "delay":
+        names = ("cell_rise", "cell_fall", "rise_transition", "fall_transition")
+        values = (early_late, early_late, "0.01", "0.01")
+        head = f'related_pin : "{related}";'
+    elif kind in ("recovery_rising", "removal_rising"):
+        names = ("rise_constraint",)
+        values = (early_late,)
+        head = f'related_pin : "{related}"; timing_type : {kind};'
+    else:
+        names = ("rise_constraint", "fall_constraint")
+        values = (early_late, early_late)
+        head = f'related_pin : "{related}"; timing_type : {kind};'
+    tables = " ".join(
+        f'{name}(scalar) {{ values("{value}"); }}' for name, value in zip(names, values)
+    )
+    return f"      timing() {{ {head} {tables} }}\n"
+
+
+def _timed_gate(name: str, inputs: str, function: str, delay: str) -> str:
+    """Return one combinational cell with a fixed delay from every input."""
+    pins = "".join(
+        f"    pin({pin}) {{ direction : input; capacitance : 0.001; }}\n" for pin in inputs.split()
+    )
+    arcs = "".join(_arc(pin, "delay", delay) for pin in inputs.split())
+    return (
+        f"  cell({name}) {{\n    area : 1;\n{pins}"
+        f'    pin(X) {{ direction : output; function : "{function}"; max_capacitance : 10.0;\n{arcs}    }}\n  }}\n'
+    )
+
+
+def timed_library(name: str = "timed", *, gate: str = "0.2", reset_checks: bool = True) -> str:
+    """Return a library with fixed delays, so that a slack can be worked out by hand.
+
+    In nanoseconds: a gate needs ``gate``, a register 0.3 from its clock to its output, 0.1
+    of setup, 0.05 of hold, 0.15 of recovery and 0.25 of removal. The last two are missing
+    without ``reset_checks``.
+    """
+    register = (
+        "  cell(dfrtp_1) {\n    area : 4;\n"
+        """    ff(IQ, IQ_N) { next_state : "D"; clocked_on : "CLK"; clear : "RESET_B'"; }\n"""
+        "    pin(CLK) { direction : input; clock : true; capacitance : 0.001; }\n"
+        "    pin(D) { direction : input; capacitance : 0.001;\n"
+        + _arc("CLK", "setup_rising", "0.1")
+        + _arc("CLK", "hold_rising", "0.05")
+        + "    }\n    pin(RESET_B) { direction : input; capacitance : 0.001;\n"
+        + (_arc("CLK", "recovery_rising", "0.15") if reset_checks else "")
+        + (_arc("CLK", "removal_rising", "0.25") if reset_checks else "")
+        + '    }\n    pin(Q) { direction : output; function : "IQ"; max_capacitance : 10.0;\n'
+        '      timing() { related_pin : "RESET_B"; timing_type : clear;'
+        ' timing_sense : positive_unate; cell_fall(scalar) { values("0.4"); }'
+        ' fall_transition(scalar) { values("0.01"); } }\n'
+        '      timing() { related_pin : "CLK"; timing_type : rising_edge;'
+        ' cell_rise(scalar) { values("0.3"); } cell_fall(scalar) { values("0.3"); }'
+        ' rise_transition(scalar) { values("0.01"); } fall_transition(scalar) { values("0.01"); } }\n'
+        "    }\n  }\n"
+    )
+    return (
+        f'library({name}) {{\n  delay_model : table_lookup;\n  time_unit : "1ns";\n'
+        '  capacitive_load_unit(1, pf);\n  voltage_unit : "1V";\n  current_unit : "1mA";\n'
+        '  pulling_resistance_unit : "1kohm";\n  leakage_power_unit : "1nW";\n'
+        "  nom_process : 1.0;\n  nom_temperature : 25.0;\n  nom_voltage : 1.8;\n"
+        "  slew_lower_threshold_pct_rise : 20;\n  slew_upper_threshold_pct_rise : 80;\n"
+        "  slew_lower_threshold_pct_fall : 20;\n  slew_upper_threshold_pct_fall : 80;\n"
+        "  input_threshold_pct_rise : 50;\n  input_threshold_pct_fall : 50;\n"
+        "  output_threshold_pct_rise : 50;\n  output_threshold_pct_fall : 50;\n"
+        + _timed_gate("buf_1", "A", "A", gate)
+        + _timed_gate("buf_2", "A", "A", gate)
+        + _timed_gate("and2_1", "A B", "A & B", gate)
+        + '  cell(conb_1) { area : 1; pin(LO) { direction : output; function : "0"; } }\n'
+        + register
+        + "}\n"
+    )

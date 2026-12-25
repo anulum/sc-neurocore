@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.asic_flow.asic_flow import (
     DesignParams,
     PDKConfig,
@@ -37,13 +39,43 @@ class TestSDCGenerator:
         sdc = SDCGenerator.generate(pdk, design)
         assert "10.000" in sdc
 
-    def test_false_path_reset(self) -> None:
-        """Asynchronous reset input is marked as a false timing path."""
+    def test_the_reset_is_timed_and_no_path_is_cut(self) -> None:
+        """The reset has the budget of an input, and no command hides or skips a path."""
         pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
-        design = DesignParams(reset_name="rst_n")
-        sdc = SDCGenerator.generate(pdk, design)
-        assert "rst_n" in sdc
-        assert "false_path" in sdc
+        sdc = SDCGenerator.generate(pdk, DesignParams(reset_name="rst_n"))
+
+        commands = {line.split()[0] for line in sdc.splitlines() if line[:1].isalpha()}
+        assert commands == {
+            "create_clock",
+            "set_clock_uncertainty",
+            "set_input_delay",
+            "set_output_delay",
+            "set_max_transition",
+            "set_max_fanout",
+            "set_driving_cell",
+            "set_load",
+        }
+        assert "rst_n" not in sdc
+
+    def test_the_window_of_the_reset_follows_the_inputs(self) -> None:
+        """Both ends of the window replace the budget that all inputs have."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        design = DesignParams(clock_name="ck", reset_name="clear", reset_release_ns=(0.25, 3))
+        lines = SDCGenerator.generate(pdk, design).splitlines()
+
+        inputs = next(i for i, line in enumerate(lines) if "[all_inputs]" in line)
+        earliest = lines.index("set_input_delay -min 0.250 -clock ck [get_ports clear]")
+        latest = lines.index("set_input_delay -max 3.000 -clock ck [get_ports clear]")
+        assert inputs < earliest < latest
+
+    @pytest.mark.parametrize(
+        "window", [(2.0, 1.0), (float("nan"), 1.0), (0.0, float("inf")), (float("-inf"), 0.0)]
+    )
+    def test_a_window_that_is_none_is_refused(self, window: tuple[float, float]) -> None:
+        """Two times that descend or are not finite raise an error that states them."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        with pytest.raises(ValueError, match="two ascending finite times, got"):
+            SDCGenerator.generate(pdk, DesignParams(reset_release_ns=window))
 
     def test_sc_fanout_constraint(self) -> None:
         """Stochastic-computing maximum fanout propagates to current_design."""

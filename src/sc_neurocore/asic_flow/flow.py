@@ -128,7 +128,7 @@ pnr: floorplan | logs
 \topenroad -exit pnr.tcl 2>&1 | tee logs/pnr.log
 
 sta: pnr | logs
-\tsta sta.tcl 2>&1 | tee logs/sta.log
+\tsta -exit sta.tcl 2>&1 | tee logs/sta.log
 
 drc: gdsii | logs
 \tpython3 drc_check.py 2>&1 | tee logs/drc.log

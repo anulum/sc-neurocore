@@ -4840,7 +4840,7 @@ Generates OpenROAD place-and-route TCL scripts.
 Generates Synopsys Design Constraints (SDC) for STA.
 
 - **generate**(pdk, design)
-  - Render clock, IO-delay, reset, fanout, and load constraints.
+  - Render the constraints on clock, inputs, outputs, reset, slopes and loads.
 
 ### Class `GDSIIExporter`
 Generates GDSII stream-out scripts.
@@ -4974,6 +4974,8 @@ Process Design Kit configuration.
   - Construct the maintained preset for a process family.
 - **is_open_source**()
   - Return whether the process has a maintained open-source file map.
+- **tcl_prologue**()
+  - Tcl line that completes ``$PDK_ROOT``, empty when no path of the process needs it.
 - **with_pdk_root**(pdk_root)
   - Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``.
 
@@ -5037,13 +5039,15 @@ Result of one signoff check.
 Generates signoff scripts and evaluates results.
 
 - **generate_sta_script**(pdk, design)
-  - Generate OpenSTA timing analysis script.
+  - Render the OpenSTA script that measures and judges the timing of the netlist.
 - **generate_drc_script**(pdk, design)
   - Generate DRC check script (KLayout-based for open PDKs).
 - **generate_lvs_script**(pdk, design)
   - Generate LVS check script.
 - **evaluate_timing**(wns, tns, clock_period_ns)
-  - Evaluate timing signoff from worst/total negative slack.
+  - Evaluate one kind of check from its worst and its total negative slack.
+- **evaluate_timing_report**(report, clock_period_ns)
+  - Judge the values that the timing script measured.
 - **evaluate_power**(dynamic_mw, leakage_mw, budget_mw)
   - Compare dynamic plus leakage power against a milliwatt budget.
 - **evaluate_area**(cell_count, used_area_um2, die_area_um2)
@@ -5053,9 +5057,9 @@ Generates signoff scripts and evaluates results.
 Generates multi-corner STA scripts for verified PVT corners.
 
 - **generate**(pdk, design, corners)
-  - Render one OpenSTA analysis section per selected PVT corner.
+  - Render the OpenSTA script that measures and judges every selected PVT corner.
 - **worst_slack**(per_corner_wns)
-  - Return the corner with the smallest worst negative slack.
+  - Return the corner with the smallest worst slack.
 
 ### Class `OCVConfig`
 On-Chip Variation derating factors.

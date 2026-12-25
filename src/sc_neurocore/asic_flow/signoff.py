@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import textwrap
 from dataclasses import dataclass, field
@@ -26,7 +27,127 @@ from sc_neurocore.asic_flow.liberty_corners import (
 )
 from sc_neurocore.asic_flow.pdk import PDKConfig, PDKType
 
+#: Values that the timing script measures and :meth:`SignoffGenerator.evaluate_timing_report` needs.
+_TIMING_VALUES = (
+    "setup_worst_slack_ns",
+    "setup_total_negative_slack_ns",
+    "hold_worst_slack_ns",
+    "hold_total_negative_slack_ns",
+    "drivers_without_wires",
+    "constraints_complete",
+    "checked_endpoints",
+    "unchecked_endpoints",
+    "limit_violations",
+)
+
+_TIMING_VERDICT = """\
+proc sorted_names {objects} {
+  set names {}
+  foreach object $objects { lappend names [get_full_name $object] }
+  return [lsort -unique $names]
+}
+
+# Return the names of the endpoints that have a checked path on one side.
+proc checked_endpoints {side} {
+  set endpoints {}
+  foreach path [find_timing_paths -path_delay $side -group_path_count 10000000 \\
+      -endpoint_path_count 1] {
+    lappend endpoints [get_property $path endpoint]
+  }
+  return [sorted_names $endpoints]
+}
+
+# Count the drivers whose wire to a load has no resistance and capacitance.
+proc drivers_without_wires {} {
+  with_output_to_variable listed { report_parasitic_annotation -report_unannotated }
+  set count 0
+  foreach line [split $listed \\n] {
+    # One blank stands before a driver, two before a pin that it reaches.
+    if {![regexp {^ (\\S.*)$} $line -> name]} { continue }
+    set driver [get_pins -quiet $name]
+    if {[llength $driver] == 0} { set driver [get_ports -quiet $name] }
+    # The fanout of an unused output is the output alone.
+    if {[llength [get_fanout -from $driver -flat -pin_levels 1]] > 1} {
+      puts "No values for the wires of $name"
+      incr count
+    }
+  }
+  return $count
+}
+
+# Write the measured values to a file and return 0 when all of them are met. A path that a
+# constraint cuts is missing from every report, so count the endpoints that have none.
+proc judge_timing {report} {
+  set late [checked_endpoints max]
+  set early [checked_endpoints min]
+  set sources [sorted_names [concat [all_inputs] [all_registers -clock_pins]]]
+  set unchecked 0
+  array set seen {}
+  foreach pin [concat [all_registers -data_pins] [all_registers -async_pins] [all_outputs]] {
+    # Reset pins with a check are data pins too, so count each pin once.
+    set name [get_full_name $pin]
+    if {[info exists seen($name)]} { continue }
+    set seen($name) 1
+    # A pin that only constants reach has no arrival to check.
+    set reached 0
+    foreach start [sorted_names [get_fanin -to $pin -flat -startpoints_only]] {
+      if {[lsearch -sorted -exact $sources $start] >= 0} { set reached 1; break }
+    }
+    if {!$reached} { continue }
+    foreach {side names} [list latest $late earliest $early] {
+      if {[lsearch -sorted -exact $names $name] < 0} {
+        puts "No check for the $side arrival at $name"
+        incr unchecked
+      }
+    }
+  }
+  with_output_to_variable limits {
+    report_check_types -violators -max_slew -max_capacitance -max_fanout
+  }
+  set values [list \\
+    setup_worst_slack_ns [worst_slack -max] \\
+    setup_total_negative_slack_ns [total_negative_slack -max] \\
+    hold_worst_slack_ns [worst_slack -min] \\
+    hold_total_negative_slack_ns [total_negative_slack -min] \\
+    drivers_without_wires [drivers_without_wires] \\
+    constraints_complete [check_setup -verbose] \\
+    checked_endpoints [llength $late] \\
+    unchecked_endpoints $unchecked \\
+    limit_violations [regexp -all {\\(VIOLATED\\)} $limits]]
+  set file [open $report w]
+  foreach {name value} $values { puts $file "$name $value" }
+  close $file
+  array set measured $values
+  return [expr {!($measured(setup_worst_slack_ns) >= 0 && $measured(hold_worst_slack_ns) >= 0
+    && $measured(drivers_without_wires) == 0 && $measured(constraints_complete) == 1 && $measured(checked_endpoints) > 0
+    && $unchecked == 0 && $measured(limit_violations) == 0)}]
+}
+"""
+
 _INFERRED_NOMINAL_TOKEN_RE = re.compile(r"(_(?:tt|typ)_[A-Za-z0-9_]+)(?=\.lib$)")
+
+
+def _timing_run(liberty_file: str, design: DesignParams, report: str) -> str:
+    """Return the Tcl lines that load a routed netlist with one library and report its paths."""
+    return f"""\
+file delete {report}
+read_liberty {liberty_file}
+read_verilog {design.top_module}_final.v
+link_design {design.top_module}
+set_cmd_units -time ns -capacitance pF
+read_sdc constraints.sdc
+set_propagated_clock [all_clocks]
+set_operating_conditions -analysis_type on_chip_variation
+read_spef {design.top_module}_final.spef
+
+report_checks -path_delay min_max -format full_clock_expanded \\
+    -fields {{slew cap input_pins net}} -digits 4
+report_check_types -violators
+report_worst_slack -max
+report_worst_slack -min
+report_tns -max
+report_tns -min
+"""
 
 
 @dataclass
@@ -44,22 +165,32 @@ class SignoffGenerator:
 
     @staticmethod
     def generate_sta_script(pdk: PDKConfig, design: DesignParams) -> str:
-        """Generate OpenSTA timing analysis script."""
-        return textwrap.dedent(f"""\
+        """Render the OpenSTA script that measures and judges the timing of the netlist.
+
+        The script writes the measured values to ``timing_<top>.txt``, which
+        :meth:`evaluate_timing_report` reads, and ends with an error unless every endpoint
+        is checked and met for its latest and its earliest arrival.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process whose Liberty file holds the delays.
+        design : DesignParams
+            Design whose routed netlist ``<top>_final.v`` is judged, with the resistance and
+            capacitance of its wires in ``<top>_final.spef``.
+
+        Returns
+        -------
+        str
+            The Tcl script, to be run with ``sta -exit``.
+        """
+        report = f"timing_{design.top_module}.txt"
+        return f"""\
 # SC-NeuroCore STA Signoff — OpenSTA
-read_liberty {pdk.liberty_file}
-read_verilog {design.top_module}_final.v
-link_design {design.top_module}
-read_sdc constraints_{design.top_module}.sdc
-
-report_checks -path_delay min_max -format full_clock_expanded \\
-    -fields {{slew cap input_pins nets}} \\
-    -digits 4
-
-report_tns
-report_wns
-report_power
-""")
+{pdk.tcl_prologue}{_TIMING_VERDICT}
+{_timing_run(pdk.liberty_file, design, report)}report_power
+exit [judge_timing {report}]
+"""
 
     @staticmethod
     def generate_drc_script(pdk: PDKConfig, design: DesignParams) -> str:
@@ -93,10 +224,75 @@ netgen -batch lvs \\
 
     @staticmethod
     def evaluate_timing(wns: float, tns: float, clock_period_ns: float) -> SignoffCheckResult:
-        """Evaluate timing signoff from worst/total negative slack."""
-        passed = wns >= 0.0
+        """Evaluate one kind of check from its worst and its total negative slack.
+
+        The two numbers say nothing about the other kind of check, nor about endpoints that
+        no constraint reaches. :meth:`evaluate_timing_report` judges all of them.
+
+        Parameters
+        ----------
+        wns : float
+            Worst slack in nanoseconds.
+        tns : float
+            Total negative slack in nanoseconds.
+        clock_period_ns : float
+            Clock period in nanoseconds, for the text of the result.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when neither number is negative or undefined.
+        """
+        passed = wns >= 0.0 and tns >= 0.0
         details = f"WNS={wns:.3f}ns TNS={tns:.3f}ns period={clock_period_ns:.3f}ns"
         return SignoffCheckResult("STA", passed, details, wns)
+
+    @staticmethod
+    def evaluate_timing_report(report: str, clock_period_ns: float) -> SignoffCheckResult:
+        """Judge the values that the timing script measured.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``timing_<top>.txt``: one name and one number in each line.
+        clock_period_ns : float
+            Clock period in nanoseconds, for the text of the result.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when setup and hold are met at every endpoint, none is left unchecked, every
+            wire has its resistance and capacitance, the constraints are complete and no
+            slope, load or fanout exceeds its limit. A report that lacks a value, or states
+            one twice, does not pass. The metric is the smaller worst slack, and not a number
+            when the report cannot be read.
+        """
+        values: Dict[str, float] = {}
+        for line in report.splitlines():
+            name, _, number = line.partition(" ")
+            try:
+                measured = float(number)
+            except ValueError:
+                measured = math.nan
+            values[name] = math.nan if name in values else measured
+        unread = [name for name in _TIMING_VALUES if math.isnan(values.get(name, math.nan))]
+        if unread:
+            return SignoffCheckResult(
+                "STA", False, f"the report states no value for {', '.join(unread)}", math.nan
+            )
+        worst = min(values["setup_worst_slack_ns"], values["hold_worst_slack_ns"])
+        passed = (
+            worst >= 0.0
+            and values["setup_total_negative_slack_ns"] >= 0.0
+            and values["hold_total_negative_slack_ns"] >= 0.0
+            and values["drivers_without_wires"] == 0.0
+            and values["constraints_complete"] == 1.0
+            and values["checked_endpoints"] > 0.0
+            and values["unchecked_endpoints"] == 0.0
+            and values["limit_violations"] == 0.0
+        )
+        details = " ".join(f"{name}={values[name]:g}" for name in _TIMING_VALUES)
+        return SignoffCheckResult("STA", passed, f"{details} period={clock_period_ns:.3f}ns", worst)
 
     @staticmethod
     def evaluate_power(
@@ -164,7 +360,30 @@ class MultiCornerAnalysis:
     def generate(
         pdk: PDKConfig, design: DesignParams, corners: Optional[List[PVTCorner]] = None
     ) -> str:
-        """Render one OpenSTA analysis section per selected PVT corner."""
+        """Render the OpenSTA script that measures and judges every selected PVT corner.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process whose Liberty files describe the corners.
+        design : DesignParams
+            Design whose routed netlist ``<top>_final.v`` is judged, with the resistance and
+            capacitance of its wires in ``<top>_final.spef``.
+        corners : Optional[List[PVTCorner]], default=None
+            Corners to judge, by default those verified for the process.
+
+        Returns
+        -------
+        str
+            The Tcl script. It writes ``timing_<top>_<corner>.txt`` for each corner and ends
+            with an error when one of them is not met.
+
+        Raises
+        ------
+        ValueError
+            The process has no verified corners and none are given, or none is selected, or a
+            corner is not in the verified table of the process.
+        """
         if corners is None:
             table = _PDK_DEFAULT_CORNERS.get(pdk.pdk_type.value)
             if table is None:
@@ -173,25 +392,42 @@ class MultiCornerAnalysis:
                     "pass explicit corners"
                 )
             corners = table
-        lines = [f"# Multi-Corner STA for {design.top_module}"]
+        if not corners:
+            raise ValueError("select at least one corner: an empty analysis cannot be met")
+        sections = [
+            f"# Multi-Corner STA for {design.top_module}\n"
+            f"{pdk.tcl_prologue}{_TIMING_VERDICT}\nset failed 0\n"
+        ]
         for c in corners:
             lib = MultiCornerAnalysis._corner_liberty_path(pdk, c.liberty_suffix)
-            lines.append(f"\n# Corner: {c.label}")
-            lines.append(f"read_liberty {lib}")
-            lines.append(f"read_verilog {design.top_module}_final.v")
-            lines.append(f"link_design {design.top_module}")
-            lines.append(f"read_sdc constraints_{design.top_module}.sdc")
-            lines.append("set_operating_conditions -analysis_type on_chip_variation")
-            lines.append("report_checks -path_delay min_max -digits 4")
-            lines.append("report_tns")
-            lines.append("report_wns")
-        return "\n".join(lines) + "\n"
+            report = f"timing_{design.top_module}_{c.label}.txt"
+            sections.append(
+                f"# Corner: {c.label}\n{_timing_run(lib, design, report)}"
+                f"if {{[judge_timing {report}]}} {{ set failed 1 }}\n"
+            )
+        return "\n".join(sections) + "\nexit $failed\n"
 
     @staticmethod
     def worst_slack(per_corner_wns: Dict[str, float]) -> Tuple[str, float]:
-        """Return the corner with the smallest worst negative slack."""
+        """Return the corner with the smallest worst slack.
+
+        Parameters
+        ----------
+        per_corner_wns : Dict[str, float]
+            Worst slack of each analysed corner in nanoseconds.
+
+        Returns
+        -------
+        Tuple[str, float]
+            The corner and its worst slack.
+
+        Raises
+        ------
+        ValueError
+            No corner was analysed. A slack of zero would read as a met corner.
+        """
         if not per_corner_wns:
-            return ("none", 0.0)
+            raise ValueError("no corner was analysed, so there is no worst slack")
         return min(per_corner_wns.items(), key=lambda kv: kv[1])
 
 

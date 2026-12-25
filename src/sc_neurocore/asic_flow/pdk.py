@@ -146,6 +146,16 @@ class PDKConfig:
         """Return whether the process has a maintained open-source file map."""
         return self.pdk_type in (PDKType.SKY130, PDKType.GF180MCU)
 
+    @property
+    def tcl_prologue(self) -> str:
+        """Tcl line that completes ``$PDK_ROOT``, empty when no path of the process needs it.
+
+        The line takes the value from the environment and fails when it is not set.
+        """
+        if any("$PDK_ROOT" in path for path in (self.liberty_file, self.lef_file, self.tech_lef)):
+            return "set PDK_ROOT $::env(PDK_ROOT)\n"
+        return ""
+
     def with_pdk_root(self, pdk_root: str) -> PDKConfig:
         """Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``."""
         root = str(Path(pdk_root).expanduser())

@@ -109,6 +109,49 @@ success. Started by hand as a Yosys script, it stopped at the option that keeps 
 generators apart. Without that option it ran, but the other passes came after the mapping
 to gates and left the netlist of a test design unchanged.
 
+## Check the timing
+
+`constraints.sdc` states the clock, a budget of a quarter of the period for every input
+and output, and the limits on slopes and fanout. The reset is an input like the others:
+its release is checked at each register. State when it is released, if you know it, in
+nanoseconds after a clock edge:
+
+```python
+from sc_neurocore.asic_flow.asic_flow import DesignParams, PDKConfig, PDKType, SDCGenerator
+
+design = DesignParams(top_module="sc_neurocore_top", reset_release_ns=(0.8, 2.5))
+constraints = SDCGenerator.generate(PDKConfig.from_pdk_type(PDKType.SKY130), design)
+```
+
+No timing analysis can judge a reset that is released without regard to the clock. Such a
+reset needs a synchroniser in front of the design.
+
+`make sta` runs OpenSTA on the routed netlist `<top>_final.v` with its wires
+`<top>_final.spef`. It writes the measured values to `timing_<top>.txt` and fails unless
+all of them are met:
+
+| Value | Met when |
+| --- | --- |
+| `setup_worst_slack_ns`, `setup_total_negative_slack_ns` | not negative: every signal arrives early enough, the release of the reset included (recovery) |
+| `hold_worst_slack_ns`, `hold_total_negative_slack_ns` | not negative: no signal arrives too early, the release of the reset included (removal) |
+| `drivers_without_wires` | 0: every wire that leads to a load has its resistance and capacitance |
+| `constraints_complete` | 1: every input has a time, every register one clock, and no gates form a loop |
+| `checked_endpoints` | at least 1 |
+| `unchecked_endpoints` | 0: each data pin, reset pin and output has a check on both sides |
+| `limit_violations` | 0: no slope, load or fanout exceeds its limit |
+
+The count of unchecked endpoints matters because a constraint such as `set_false_path`
+removes a path from every report, and the slacks that remain can all be met.
+`SignoffGenerator.evaluate_timing_report` reads the file into a `SignoffCheckResult`. A
+missing value never passes. `MultiCornerAnalysis.generate` writes a script that judges each
+corner with its own library, in a file of its own, and fails when one corner is not met.
+The wires are the same in all corners.
+
+*Added 2026-12-23:* the timing step of releases 4.0.0 to 4.3.0 did not work. The script
+read a constraints file of another name than the bundle wrote, and OpenSTA refused a
+command in it. The constraints removed the reset from the analysis, the totals covered
+only late arrivals, the wires were not read, and nothing judged the result.
+
 ## Prove that routing kept the function
 
 `LECGenerator` writes a Yosys script that compares the synthesised netlist
@@ -160,19 +203,19 @@ for removed code.
 
 ## Verification and benchmark evidence
 
-The focused suite contains 164 tests and covers all 634 statements and 88
-branches across the 12 package files. Its synthesis and equivalence tests run Yosys. It locks the historical facade, exclusive
-symbol ownership, the real import DAG, pickle paths, package API, responsibility
-size limits, removed false mirrors, clock-port SDC exclusion, verified per-PDK
-Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals, and live
-benchmark hashes.
+The focused suite contains 244 tests and covers all 663 statements and 98 branches
+across the 12 package files. Its synthesis and equivalence tests run Yosys, its timing
+tests OpenSTA. It locks the historical facade, exclusive symbol ownership, the real
+import DAG, pickle paths, package API, removed false mirrors, clock-port SDC exclusion,
+verified per-PDK Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals,
+and live benchmark hashes.
 
 `benchmarks/bench_asic_flow.py` compares the package with its parent commit over 30 interleaved cold processes (`--allow-output-change`,
 `evidence_class: local_source_behaviour_change_diagnostics`). The candidate
-emits a deterministic 13,806-byte canonical payload at SHA-256
-`3d951b741a43f4428892f974c295ebd6aace916857a4269f63b8f3d52933a110` against the
-12,516-byte baseline of that commit
-(`c6959fcbe003faec5f83731f85f1cf0268ed32342a1854488a7aa3368cb8ce9c`).
+emits a deterministic 22,836-byte canonical payload at SHA-256
+`c865294db36651e604256242e0be30f3839818c2999243d852b6b6260352237f` against the
+13,806-byte baseline of that commit
+(`3d951b741a43f4428892f974c295ebd6aace916857a4269f63b8f3d52933a110`).
 The committed capture used CPU affinity without exclusive isolation while the
 workstation was under load, so its timing medians are local regression context,
 not publishable throughput evidence.

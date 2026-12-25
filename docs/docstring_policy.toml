@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6056
+expected_file_count = 6057
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24255,3 +24255,7 @@ rationale = "The small process library that the ASIC flow tests give to Yosys."
 [[file]]
 path = "tests/test_asic_flow/test_synthesis_with_yosys.py"
 rationale = "The synthesis step of the ASIC flow is run by make and proved equal to its RTL."
+
+[[file]]
+path = "tests/test_asic_flow/test_timing_with_opensta.py"
+rationale = "The timing step of the ASIC flow is run by make and its slacks compared with sums by hand."

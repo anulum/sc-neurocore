@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,9 @@ class DesignParams:
     power_nets: List[str] = field(default_factory=lambda: ["VDD", "VSS"])
     rtl_files: List[str] = field(default_factory=list)
     sc_optimisation: SCASICOptimisationConfig = field(default_factory=SCASICOptimisationConfig)
+    #: Earliest and latest time in nanoseconds after a clock edge at which the reset is
+    #: released; without it the reset has the budget of every other input.
+    reset_release_ns: Optional[Tuple[float, float]] = None
 
     @property
     def clock_period_ns(self) -> float:

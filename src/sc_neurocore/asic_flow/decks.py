@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import textwrap
 
 from sc_neurocore.asic_flow.design import DesignParams
@@ -57,9 +58,6 @@ class SynthesisGenerator:
                 "# Keep the seed generators as modules, to follow them in the netlist\n"
                 "setattr -mod -set keep_hierarchy 1 *lfsr*\n"
             )
-        library_root = ""
-        if "$PDK_ROOT" in pdk.liberty_file:
-            library_root = "set PDK_ROOT $::env(PDK_ROOT)\n"
         excluded = "".join(f" -dont_use {name}" for name in pdk.excluded_cells)
         sc_passes = "\n".join(design.sc_optimisation.yosys_passes())
         abc_delay_ps = design.clock_period_ns * 1000.0 * design.sc_optimisation.abc_delay_margin
@@ -69,7 +67,7 @@ class SynthesisGenerator:
 # PDK: {pdk.pdk_type.value}
 # Target: {top} @ {design.target_frequency_mhz} MHz
 yosys -import
-{library_root}
+{pdk.tcl_prologue}
 # Read the RTL and join its modules
 {rtl_reads}
 hierarchy -check -top {top}
@@ -169,7 +167,7 @@ read_verilog synth_{design.top_module}.v
 link_design {design.top_module}
 
 # Read timing constraints
-read_sdc constraints_{design.top_module}.sdc
+read_sdc constraints.sdc
 
 # Initialize floorplan
 initialize_floorplan \\
@@ -234,8 +232,46 @@ class SDCGenerator:
 
     @staticmethod
     def generate(pdk: PDKConfig, design: DesignParams) -> str:
-        """Render clock, IO-delay, reset, fanout, and load constraints."""
+        """Render the constraints on clock, inputs, outputs, reset, slopes and loads.
+
+        The reset is timed like every other input, so its release is checked at each
+        register (recovery and removal) and wherever the reset serves as data. Nothing is
+        cut: a path that a constraint cuts is missing from every later report. The timing
+        cannot judge a reset that is released without regard to the clock; such a reset
+        needs a synchroniser in front of the design.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process whose buffer drives the inputs.
+        design : DesignParams
+            Clock, reset and the window in which the reset is released.
+
+        Returns
+        -------
+        str
+            Constraints in nanoseconds and picofarads.
+
+        Raises
+        ------
+        ValueError
+            The reset is released at its latest before its earliest time, or at a time that
+            is not finite.
+        """
         period = design.clock_period_ns
+        release = ""
+        if design.reset_release_ns is not None:
+            earliest, latest = design.reset_release_ns
+            if not (math.isfinite(earliest) and math.isfinite(latest) and earliest <= latest):
+                raise ValueError(
+                    f"reset_release_ns must be two ascending finite times, got {earliest}, {latest}"
+                )
+            reset = f"-clock {design.clock_name} [get_ports {design.reset_name}]"
+            release = (
+                f"# The reset {design.reset_name} is released in this window\n"
+                f"set_input_delay -min {earliest:.3f} {reset}\n"
+                f"set_input_delay -max {latest:.3f} {reset}\n"
+            )
         return textwrap.dedent(f"""\
 # SC-NeuroCore ASIC Constraints — SDC
 # Clock: {design.clock_name} @ {design.target_frequency_mhz} MHz
@@ -247,16 +283,10 @@ create_clock [get_ports {design.clock_name}] \\
 # Clock uncertainty (10% of period)
 set_clock_uncertainty {period * 0.1:.3f} [get_clocks {design.clock_name}]
 
-# Input/output delays (25% of period)
+# Input/output delays (25% of period). The reset is an input too: its release is timed.
 set_input_delay {period * 0.25:.3f} -clock {design.clock_name} [delete_from_list [all_inputs] [get_ports {design.clock_name}]]
 set_output_delay {period * 0.25:.3f} -clock {design.clock_name} [all_outputs]
-
-# Reset is constant during operation
-set_false_path -from [get_ports {design.reset_name}]
-
-# Don't touch clock/reset nets
-set_dont_touch_network [get_ports {design.clock_name}]
-
+{release}
 # Max transition / fanout
 set_max_transition {period * 0.15:.3f} [current_design]
 set_max_fanout {design.sc_optimisation.max_fanout} [current_design]

@@ -146,9 +146,16 @@ class TestMultiCornerAnalysis:
         """Smallest worst negative slack selects the limiting corner."""
         assert MultiCornerAnalysis.worst_slack({"tt": 0.5, "ss": -0.2, "ff": 1.0}) == ("ss", -0.2)
 
-    def test_empty_slack_map_returns_neutral_sentinel(self) -> None:
-        """No reported corners produce the documented neutral sentinel."""
-        assert MultiCornerAnalysis.worst_slack({}) == ("none", 0.0)
+    def test_an_empty_selection_is_refused(self) -> None:
+        """A script without a corner would end as if every corner were met."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        with pytest.raises(ValueError, match="select at least one corner"):
+            MultiCornerAnalysis.generate(pdk, DesignParams(), [])
+
+    def test_an_empty_slack_map_has_no_worst_slack(self) -> None:
+        """Without an analysed corner there is no number, and zero would read as met."""
+        with pytest.raises(ValueError, match="no corner was analysed"):
+            MultiCornerAnalysis.worst_slack({})
 
     def test_corner_without_suffix_uses_configured_liberty(self) -> None:
         """An unsuffixed corner leaves the configured Liberty path unchanged."""

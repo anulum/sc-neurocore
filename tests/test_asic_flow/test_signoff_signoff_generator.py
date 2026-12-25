@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+import math
+
+import pytest
+
 from sc_neurocore.asic_flow.asic_flow import (
     DesignParams,
     PDKConfig,
@@ -61,6 +65,15 @@ class TestSignoffGenerator:
         result = SignoffGenerator.evaluate_timing(wns=-0.3, tns=-5.0, clock_period_ns=10.0)
         assert result.passed is False
 
+    @pytest.mark.parametrize(
+        ("wns", "tns"),
+        [(0.0, -0.1), (math.nan, 0.0), (0.0, math.nan)],
+        ids=["total", "undefined worst", "undefined total"],
+    )
+    def test_timing_needs_both_numbers(self, wns: float, tns: float) -> None:
+        """A worst slack of zero does not outweigh a negative or an unknown total."""
+        assert not SignoffGenerator.evaluate_timing(wns=wns, tns=tns, clock_period_ns=10.0).passed
+
     def test_power_pass(self) -> None:
         """Power within the budget passes the power check."""
         result = SignoffGenerator.evaluate_power(3.0, 0.5, 10.0)
@@ -80,3 +93,79 @@ class TestSignoffGenerator:
         """A utilisation of 96 percent, over 85, fails."""
         result = SignoffGenerator.evaluate_area(50000, 240000, 250000)
         assert result.passed is False
+
+
+MET = {
+    "setup_worst_slack_ns": 0.6,
+    "setup_total_negative_slack_ns": 0.0,
+    "hold_worst_slack_ns": 0.05,
+    "hold_total_negative_slack_ns": 0.0,
+    "drivers_without_wires": 0,
+    "constraints_complete": 1,
+    "checked_endpoints": 6,
+    "unchecked_endpoints": 0,
+    "limit_violations": 0,
+}
+
+
+def _report(values: dict[str, float]) -> str:
+    """Write measured values as the timing script does."""
+    return "".join(f"{name} {value}\n" for name, value in values.items())
+
+
+class TestTimingReport:
+    """The measured values of the timing script become a decision."""
+
+    def test_all_values_met(self) -> None:
+        """A complete report passes with the smaller worst slack as its metric."""
+        judged = SignoffGenerator.evaluate_timing_report(_report(MET), 2.0)
+        assert (judged.check_name, judged.passed, judged.metric) == ("STA", True, 0.05)
+        assert "hold_worst_slack_ns=0.05" in judged.details
+        assert judged.details.endswith("period=2.000ns")
+
+    def test_slacks_of_exactly_zero_are_met(self) -> None:
+        """A path that arrives just in time is in time."""
+        exact = MET | {"setup_worst_slack_ns": 0.0, "hold_worst_slack_ns": 0.0}
+        assert SignoffGenerator.evaluate_timing_report(_report(exact), 2.0).passed
+
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            ("setup_worst_slack_ns", -0.001),
+            ("setup_total_negative_slack_ns", -0.001),
+            ("hold_worst_slack_ns", -0.001),
+            ("hold_total_negative_slack_ns", -0.001),
+            ("drivers_without_wires", 1),
+            ("constraints_complete", 0),
+            ("checked_endpoints", 0),
+            ("unchecked_endpoints", 1),
+            ("limit_violations", 1),
+        ],
+    )
+    def test_one_value_that_is_not_met_decides(self, name: str, value: float) -> None:
+        """Each value alone turns the decision and is stated in the result."""
+        judged = SignoffGenerator.evaluate_timing_report(_report(MET | {name: value}), 2.0)
+        assert not judged.passed
+        assert f"{name}={value:g}" in judged.details
+
+    @pytest.mark.parametrize("name", list(MET))
+    @pytest.mark.parametrize("fault", ["missing", "not a number", "no number", "stated twice"])
+    def test_a_value_that_cannot_be_read_is_not_met(self, name: str, fault: str) -> None:
+        """A report that does not state a value names it and never passes."""
+        lines = {key: f"{key} {value}\n" for key, value in MET.items()}
+        lines[name] = {
+            "missing": "",
+            "not a number": f"{name} nan\n",
+            "no number": f"{name}\n",
+            "stated twice": lines[name] * 2,
+        }[fault]
+        judged = SignoffGenerator.evaluate_timing_report("".join(lines.values()), 2.0)
+        assert not judged.passed
+        assert judged.details == f"the report states no value for {name}"
+        assert math.isnan(judged.metric)
+
+    def test_an_empty_report_names_every_value(self) -> None:
+        """An empty file is no verdict."""
+        judged = SignoffGenerator.evaluate_timing_report("", 2.0)
+        assert not judged.passed
+        assert all(name in judged.details for name in MET)
