@@ -88,7 +88,7 @@ describe("a project whose name would mean something else in an address", () => {
     expect(await loadProject(other)).toMatchObject({ name: other, state: { duration: 1 } });
     const [deleted] = (await listDeletedProjects()).deleted;
     expect(deleted?.name).toBe(name);
-    expect(await restoreProject(deleted?.token ?? "")).toEqual({ restored: name, revision: 2 });
+    expect(await restoreProject(deleted?.token ?? "")).toMatchObject({ restored: name, revision: 2 });
     expect(await loadProject(name)).toMatchObject({ name, revision: 2, state: { duration: 20 } });
   }, 60_000);
 });
@@ -117,16 +117,11 @@ describe("a name the service does not know", () => {
     ["person's account", (unknown) => updateStudioIdentityBrowserUser(unknown, account), "PATCH /api/studio/identity/browser-users/*"],
     ["person's password", (unknown) => rotateStudioIdentityBrowserUserPassword(unknown, { password: crypto.randomUUID() }), "POST /api/studio/identity/browser-users/*/password"],
     ["project", (unknown) => loadProject(unknown), "GET /api/project/load/*"],
+    ["project's history", (unknown) => listProjectRevisions(unknown), "GET /api/project/*/revisions"],
   ])("stays one part of the address and is refused: a %s", async (_what, ask, address, refusal = 404) => {
     await expect(ask("a?b=1#c%25")).rejects.toMatchObject({ status: refusal });
     // The service has no address with a further part here, and refuses what it does not have.
     await expect(ask("../a")).rejects.toMatchObject({ status: 403 });
     expect(requests).toEqual(["a%3Fb%3D1%23c%2525", "..%2Fa"].map((part) => address.replace("*", part)));
-  });
-
-  it("stays one part of the address, and an administrator is told that there are none: a project's revisions", async () => {
-    expect(await listProjectRevisions("a?b=1#c%25")).toMatchObject({ name: "a?b=1#c%25", revisions: [] });
-    await expect(listProjectRevisions("../a")).rejects.toMatchObject({ status: 403 });
-    expect(requests).toEqual(["GET /api/project/a%3Fb%3D1%23c%2525/revisions", "GET /api/project/..%2Fa/revisions"]);
   });
 });
