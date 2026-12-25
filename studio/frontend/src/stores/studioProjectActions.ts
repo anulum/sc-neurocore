@@ -19,7 +19,8 @@ import {
 import {
   studioProjectSaveState,
   studioProjectDeletedListedState,
-  studioProjectExpectedRevision,
+  studioProjectSavedFrom,
+  hasNothingToBranchFrom,
   studioProjectFailureState,
   studioProjectListLoadedState,
   studioProjectRestoreState,
@@ -30,12 +31,12 @@ import {
 } from "../studioProjectState";
 import { requireStudioEquations } from "../studioEquationText";
 import { settledEquationsState, studioEquationWork } from "../studioEquationWork";
-import { studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
+import { studioSaveTurn, studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { askedNow } from "../personAtPage";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
 import { listLoad } from "./studioListLoad";
-import type { StudioState, StudioStoreActions } from "./studioTypes";
+import type { StudioRefusedEdit, StudioState, StudioStoreActions } from "./studioTypes";
 
 /** The server project actions: saving, branching a refused edit, loading, listing, deleting and restoring projects. */
 export type StudioProjectActions = Pick<StudioStoreActions,
@@ -55,12 +56,27 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
 }
 
 /**
+ * Add a refused edit to those the page offers to keep.
+ *
+ * A later submission of the same work under the same name takes the place of the one before it, whose changes it
+ * has. The edits of work that was left behind stay beside it.
+ *
+ * @param edits - The edits offered so far.
+ * @param refused - The one just refused.
+ * @returns The edits to offer, in the order they were submitted.
+ */
+function withRefusedEdit(edits: StudioRefusedEdit[], refused: StudioRefusedEdit): StudioRefusedEdit[] {
+  return [...edits.filter(edit => edit.name !== refused.name || edit.work !== refused.work), refused]
+    .sort((one, other) => one.submission - other.submission);
+}
+
+/**
  * Bind these actions to the Studio store.
  *
  * The server project actions: saving, branching a refused edit, loading, listing, deleting and
  * restoring projects. Work whose equations cannot be read is not saved, and the save says why.
- * A save states the revision it was based on, and a save the server refuses as
- * stale keeps the edit so that it can be branched. What a person asked for stands at the service even
+ * A save states the revision and the project it was based on, and a save the server refuses as stale
+ * keeps the edit so that it can be branched. What a person asked for stands at the service even
  * when they sign out before the answer, but the answer changes nothing on the page any more, and a list or
  * a project does not arrive. Loading a project restores its state and shows the restored experiment through
  * runRestoredExperiment. When the work it would replace was edited, or something else was chosen, while the project
@@ -87,37 +103,41 @@ export function createStudioProjectActions(
   };
   return {
   saveProjectToServer: async (name) => {
-    const { projectRevision, projectSaveNotice, refusedEdit } = get();
-    const workspace = versions.opened;
+    const { projectRevision, projectSaveNotice, refusedEdits } = get();
+    // What was refused under this name before is settled by an answer to this save.
+    const others = (current: StudioState): StudioRefusedEdit[] =>
+      current.refusedEdits.filter(edit => edit.name !== name || !refusedEdits.includes(edit));
+    const turn = studioSaveTurn(versions, name);
     const awaited = askedNow();
-    const expected = studioProjectExpectedRevision(projectRevision, name);
+    const from = studioProjectSavedFrom(projectRevision, name);
+    const expected = from?.revision ?? null, projectId = from?.projectId ?? null;
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
       requireStudioEquations(get());
       submitted = structuredClone(studioProjectSaveState(get()));
       const settledEquations = studioEquationWork(submitted);
-      const projectSaveResult = await apiSaveProject(name, submitted, expected);
+      const projectSaveResult = await apiSaveProject(name, submitted, expected, projectId);
       if (!awaited()) return null;
+      const binds = turn.accepted();
       set(current => ({
-        ...(workspace === versions.opened && { ...studioProjectSavedState(projectSaveResult), settledEquations }),
+        ...(binds && { ...studioProjectSavedState(projectSaveResult), settledEquations }),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
-        refusedEdit: remainingFeedback(name, refusedEdit, current.refusedEdit),
+        refusedEdits: others(current),
       }));
       await get().listServerProjects();
       return null;
     } catch (e) {
       const { error, ...conflict } = studioProjectSaveFailureState(e, name, expected);
-      if (!awaited()) return error;
+      if (!awaited() || !turn.refused()) return error;
       if (e instanceof StudioRequestError && (e.status === 409 || e.status === 503)) {
         const rejected = conflict.refusedEdit && submitted
-          ? { ...conflict.refusedEdit, state: submitted }
+          ? { ...conflict.refusedEdit, submission: turn.number, work: turn.work, projectId, state: submitted }
           : null;
         set(current => ({
           ...(rejected && { projectBranchMessage: null }),
           projectSaveNotice: { name, message: error },
-          refusedEdit: conflict.refusedEdit === null
-            ? remainingFeedback(name, refusedEdit, current.refusedEdit)
-            : rejected ?? current.refusedEdit,
+          refusedEdits: conflict.refusedEdit === null ? others(current)
+            : rejected === null ? current.refusedEdits : withRefusedEdit(current.refusedEdits, rejected),
         }));
       } else {
         set(current => ({
@@ -129,23 +149,32 @@ export function createStudioProjectActions(
     }
   },
 
-  keepRefusedEdit: async (branchName) => {
-    const { refusedEdit: pending, projectSaveNotice, keepingRefusedEdit } = get();
+  keepRefusedEdit: async (submission, branchName) => {
+    const { refusedEdits, projectSaveNotice, keepingRefusedEdit } = get();
+    const pending = refusedEdits.find(edit => edit.submission === submission);
     if (!pending || keepingRefusedEdit) return;
     const awaited = askedNow();
     set({ keepingRefusedEdit: true, projectBranchMessage: null });
     try {
-      const branch = await apiBranchRefusedEdit(pending.name, pending.state, pending.baseRevision, branchName);
+      const branch = await apiBranchRefusedEdit(pending.name, pending.state, pending.baseRevision, branchName, pending.projectId)
+        .catch(async (refusal: unknown) => {
+          // Without its project the edit is still kept, under a name of its own.
+          if (branchName === undefined || !hasNothingToBranchFrom(refusal)) throw refusal;
+          return { branched: (await apiSaveProject(branchName, pending.state)).name };
+        });
       if (!awaited()) return;
       set(current => ({
-        ...(current.refusedEdit === pending && { projectBranchMessage: `Kept as "${branch.branched}".` }),
-        refusedEdit: remainingFeedback(pending.name, pending, current.refusedEdit),
+        projectBranchMessage: current.refusedEdits.includes(pending) ? `Kept as "${branch.branched}".`
+          : `The edit submitted before this one was kept as "${branch.branched}".`,
+        refusedEdits: current.refusedEdits.filter(edit => edit !== pending),
         projectSaveNotice: remainingFeedback(pending.name, projectSaveNotice, current.projectSaveNotice),
       }));
       await get().listServerProjects();
     } catch (e) {
-      if (awaited() && get().refusedEdit === pending) {
-        const message = e instanceof StudioRequestError && e.status === 409
+      if (awaited() && get().refusedEdits.includes(pending)) {
+        const message = hasNothingToBranchFrom(e)
+          ? "The project this edit was made in is not there any more. Enter an unused name to keep the edit as a project of its own."
+          : e instanceof StudioRequestError && e.status === 409
           ? "That branch name is already in use. Enter an unused name and try again."
           : studioProjectFailureState(e, "Keeping the refused edit failed").error;
         set({ projectBranchMessage: message });
@@ -190,13 +219,16 @@ export function createStudioProjectActions(
   listServerProjects: listLoad(set, "serverProjectsError",
     async () => studioProjectListLoadedState(await apiListProjects()), askedNow),
 
-  deleteServerProject: async (name) => {
+  deleteServerProject: async (name, projectId) => {
     const awaited = askedNow();
     try {
-      await apiDeleteProject(name);
+      await apiDeleteProject(name, projectId);
       if (awaited()) await refreshBoth();
     } catch (e) {
-      if (awaited()) set(studioProjectFailureState(e, "Project delete failed"));
+      if (!awaited()) return;
+      set(studioProjectFailureState(e, "Project delete failed"));
+      // The list on the page still names a project that is gone, or that another one has replaced.
+      if (e instanceof StudioRequestError && (e.status === 404 || e.status === 409)) await refreshBoth();
     }
   },
 

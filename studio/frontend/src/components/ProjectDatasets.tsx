@@ -39,11 +39,14 @@ function applyWhileActive(signal: AbortSignal, apply: () => void): void {
  *
  * @param props - Saved project and last successful attachment.
  * @param props.name - Saved project name.
+ * @param props.projectId - The project itself, or `null` when the service could not tell.
  * @param props.refresh - Changes when a new conversion has been attached.
  * @param props.exportAvailable - Whether the installation can produce verified DVS exports.
  * @returns The project dataset section.
  */
-export default function ProjectDatasets({ name, refresh, exportAvailable }: { name: string; refresh: number; exportAvailable: boolean }) {
+export default function ProjectDatasets({ name, projectId, refresh, exportAvailable }: {
+  name: string; projectId: string | null; refresh: number; exportAvailable: boolean;
+}) {
   // `null` until the service has answered once: only its answer says that there are none.
   const [datasets, setDatasets] = useState<ProjectDataset[] | null>(null);
   const [listError, setListError] = useState("");
@@ -80,13 +83,13 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
 
   useEffect(() => {
     const request = new AbortController();
-    listProjectDatasets(name, request.signal).then(rows => {
+    listProjectDatasets(name, projectId, request.signal).then(rows => {
       applyWhileActive(request.signal, () => { setDatasets(rows); setListError(""); });
     }, (failure: unknown) => {
       applyWhileActive(request.signal, () => { setListError(failureText(failure)); });
     });
     return () => { request.abort(); };
-  }, [name, refresh]);
+  }, [name, projectId, refresh]);
 
   return (
     <section aria-labelledby="project-datasets-heading">

@@ -35,6 +35,12 @@ export interface StudioWorkspaceVersions {
   chosen: number;
   /** The work when a project was last asked for, with what the page itself has filled in since. */
   asked: Partial<StudioEditableWork>;
+  /** Saves asked for. */
+  saves: number;
+  /** The save by which the page got the project it has open, or 0. */
+  boundBy: number;
+  /** The last save that was answered, by the work it submitted and the name it was for. */
+  answered: Map<string, number>;
 }
 
 /**
@@ -43,7 +49,7 @@ export interface StudioWorkspaceVersions {
  * @returns The counters.
  */
 export function studioWorkspaceVersions(): StudioWorkspaceVersions {
-  return { load: 0, opened: 0, chosen: 0, asked: {} };
+  return { load: 0, opened: 0, chosen: 0, asked: {}, saves: 0, boundBy: 0, answered: new Map() };
 }
 
 /**
@@ -67,4 +73,55 @@ const written = (part: unknown): string | undefined =>
 export function studioWorkEdited(before: Partial<StudioEditableWork>, now: StudioEditableWork): boolean {
   return (Object.keys(EDITABLE) as (keyof StudioEditableWork)[]).some((field) =>
     before[field] !== now[field] && written(before[field]) !== written(now[field]));
+}
+
+/** One save's place among the saves of its page. */
+export interface StudioSaveTurn {
+  /** Its number, which no other save of the page has. */
+  readonly number: number;
+  /** The work it submitted: the same for every save until another project or session is opened. */
+  readonly work: number;
+  /**
+   * Note that the service accepted it.
+   *
+   * @returns Whether the page now has its project open: the work is still there, and no save asked for later was
+   *   accepted before.
+   */
+  accepted: () => boolean;
+  /**
+   * Note that it was refused or lost.
+   *
+   * @returns Whether that still concerns the page. It does not once a later save of the same work under the same name
+   *   was answered: what this one submitted is an earlier state of what that one did.
+   */
+  refused: () => boolean;
+}
+
+/**
+ * Give a save its place. Saves may be answered in another order than they were asked for in.
+ *
+ * @param versions - The store's counters.
+ * @param name - The project to save under.
+ * @returns What its answer means for the page.
+ */
+export function studioSaveTurn(versions: StudioWorkspaceVersions, name: string): StudioSaveTurn {
+  const work = versions.opened;
+  const number = ++versions.saves;
+  const key = JSON.stringify([work, name]);
+  const answeredLast = (): boolean => {
+    const last = versions.answered.get(key) ?? 0;
+    if (number > last) versions.answered.set(key, number);
+    return number > last;
+  };
+  return {
+    number,
+    work,
+    accepted: () => {
+      answeredLast();
+      if (work !== versions.opened || number < versions.boundBy) return false;
+      versions.boundBy = number;
+      return true;
+    },
+    refused: answeredLast,
+  };
 }

@@ -21,6 +21,7 @@ const response: ProjectSaveResponse = {
   schema_version: "studio.project-save.v1",
   state_sha256: "b".repeat(64),
   version: "3.14.0",
+  project_id: "c".repeat(64),
 };
 
 describe("project evidence model", () => {

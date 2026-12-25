@@ -171,7 +171,7 @@ async function refuseEdit(name: string, duration: number): Promise<void> {
     useStudioStore.setState({ duration });
     await get().saveProjectToServer(name);
   });
-  expect(get().refusedEdit).toMatchObject({ name, baseRevision: 1 });
+  expect(get().refusedEdits.at(-1)).toMatchObject({ name, baseRevision: 1, projectId: expect.any(String) as unknown });
 }
 
 describe("the public entry on a page of its own", () => {
@@ -282,21 +282,25 @@ describe("a save the service refuses", () => {
   it.each(["blank", "absent"])("leaves the name of the branch to the service when the entry is %s", async (entry) => {
     act(() => { root.render(<RefusedProjectEdit />); });
     await refuseEdit(entry, 42);
+    const projectId = get().refusedEdits[0]?.projectId;
     const name = find(HTMLInputElement, "input");
     name.value = "   ";
     name.disabled = entry === "absent";
     await press(find(HTMLButtonElement, 'button[type="submit"]'));
 
-    expect(branches).toEqual([{ base_revision: 1, state: expect.objectContaining({ duration: 42 }) as unknown }]);
+    expect(branches).toEqual([{ base_revision: 1, project_id: projectId, state: expect.objectContaining({ duration: 42 }) as unknown }]);
     expect(find(HTMLElement, '[role="status"]').textContent).toContain(`Kept as "${entry} (from revision 1)".`);
   }, 90_000);
 
-  it("asks for a name of its own when the edit of another project is refused", async () => {
+  it("gives the refused edit of another project a form of its own, without the name entered for the first", async () => {
     act(() => { root.render(<RefusedProjectEdit />); });
     await refuseEdit("one", 42);
     find(HTMLInputElement, "input").value = "for one only";
     await refuseEdit("two", 43);
-    expect(host.textContent).toContain("Keep the submitted edit of two from revision 1.");
-    expect(find(HTMLInputElement, "input").value).toBe("");
+    const forms = Array.from(host.querySelectorAll("form"), (form) => [form.textContent, find(HTMLInputElement, "input", form).value]);
+    expect(forms).toEqual([
+      [expect.stringContaining("Keep the submitted edit of one from revision 1, 1 of 2."), "for one only"],
+      [expect.stringContaining("Keep the submitted edit of two from revision 1, 2 of 2."), ""],
+    ]);
   }, 90_000);
 });

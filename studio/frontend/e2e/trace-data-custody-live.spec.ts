@@ -262,7 +262,7 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   // Restore the saved inputs before deriving the independent CSV expectations.
   const openProject = page.getByRole("button", { name: `Open project ${name} r1`, exact: true });
-  const restoreProject = page.getByRole("button", { name: `Restore ${name}`, exact: true });
+  const restoreProject = page.getByRole("button", { name: `Restore ${name}, deleted ` });
   await expect(openProject).toBeVisible();
   await page.getByRole("button", { name: `Delete project ${name}`, exact: true }).press("Enter");
   await expect(openProject).toHaveCount(0);

@@ -33,6 +33,10 @@ const STATUS_WORDS: Record<ReviewComment["revision_status"], string> = {
   missing: " — the reviewed revision is gone",
 };
 
+/** Said in place of a discussion that belongs to another project than the one that is open. */
+const ANOTHER_PROJECT = "This name holds another project now, so its comments are not shown here. "
+  + "Save your work under another name, or open the project again.";
+
 /**
  * The review panel.
  *
@@ -50,8 +54,8 @@ export default function ReviewPanel() {
     );
   }
 
-  const { name, revision } = projectRevision;
-  return <RevisionReview key={JSON.stringify([principal, name, revision])} {...projectRevision} />;
+  const { name, revision, projectId } = projectRevision;
+  return <RevisionReview key={JSON.stringify([principal, name, revision, projectId])} {...projectRevision} />;
 }
 
 /** A thread index shared by all levels, with null denoting top-level comments. */
@@ -95,7 +99,7 @@ function Comments({ items, threads, reply, sending }: {
  * @param props - The workspace and revision being discussed.
  * @returns The discussion and composer.
  */
-function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
+function RevisionReview({ name, revision, projectId }: StudioProjectRevisionPointer) {
   const [comments, setComments] = useState<ReviewComment[]>([]);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ReviewComment | null>(null);
@@ -112,6 +116,9 @@ function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
       if ("error" in result) {
         setMessage(result.error);
         setLoad("failed");
+      } else if (projectId !== null && result.project_id !== null && result.project_id !== projectId) {
+        setMessage(ANOTHER_PROJECT);
+        setLoad("failed");
       } else {
         setComments(result.comments);
         setMessage(null);
@@ -120,7 +127,7 @@ function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
     };
     void refresh();
     return () => { current = false; };
-  }, [name, revision, load]);
+  }, [name, revision, projectId, load]);
 
   const threads = useMemo(() => {
     const index: Threads = new Map();
@@ -138,7 +145,7 @@ function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
     setSending(true);
     setMessage(null);
     try {
-      await addReviewComment(name, revision, draft, replyTo?.comment_id ?? null);
+      await addReviewComment(name, revision, draft, replyTo?.comment_id ?? null, projectId);
       setDraft("");
       setReplyTo(null);
       setLoad("loading");

@@ -22,18 +22,23 @@ import type {
  *
  * `expectedRevision` is the revision the caller loaded and edited; `null` says
  * "this workspace is new". Saving from a revision that is no longer current is
- * refused with HTTP 409 rather than overwriting the other editor's work.
+ * refused with HTTP 409 rather than overwriting the other editor's work, and
+ * so is saving into another project that has taken the name since.
  *
  * @param name - The workspace's name.
  * @param state - The workspace to store.
  * @param expectedRevision - The revision this edit started from, or `null`.
+ * @param projectId - The project it started from, or `null` to compare the number alone.
  * @returns The revision the server wrote.
  */
 export const saveProject = (
   name: string,
   state: Record<string, unknown>,
   expectedRevision: number | null = null,
-) => post<ProjectSaveResponse>("/project/save", { name, state, expected_revision: expectedRevision });
+  projectId: string | null = null,
+) => post<ProjectSaveResponse>("/project/save", {
+  name, state, expected_revision: expectedRevision, project_id: projectId,
+});
 
 /**
  * Keep an edit a save conflict refused, as a branch of its own.
@@ -47,6 +52,7 @@ export const saveProject = (
  * @param state - The refused workspace state, exactly as held here.
  * @param baseRevision - The revision this edit started from.
  * @param branchName - Optional unused name for the recovered project.
+ * @param projectId - The project it started from, or `null` to compare the number alone.
  * @returns The branch that now holds the edit.
  */
 export const branchRefusedEdit = (
@@ -54,11 +60,13 @@ export const branchRefusedEdit = (
   state: Record<string, unknown>,
   baseRevision: number,
   branchName?: string,
+  projectId: string | null = null,
 ) =>
   post<ProjectBranchResponse>(`/project/${encodeURIComponent(name)}/branch-refused-edit`, {
     state,
     base_revision: baseRevision,
     branch_name: branchName,
+    project_id: projectId,
   });
 
 /**
@@ -99,10 +107,11 @@ export const listProjects = () => get<ProjectSummary[]>("/project/list");
  * transport, which is why this calls `fetch` directly.
  *
  * @param name - The workspace's name.
+ * @param projectId - The project meant, or `null` for whichever has the name.
  * @returns The name the server deleted.
  */
-export const deleteProject = (name: string) =>
-  fetch(`/api/project/${encodeURIComponent(name)}`, {
+export const deleteProject = (name: string, projectId: string | null = null) =>
+  fetch(`/api/project/${encodeURIComponent(name)}${projectId === null ? "" : `?project_id=${encodeURIComponent(projectId)}`}`, {
     method: "DELETE",
     headers: authHeaders(),
   }).then((r) => json<{ deleted: string }>(r));
@@ -122,7 +131,7 @@ export const listDeletedProjects = () =>
  * @returns The name restored and the revision it came back at.
  */
 export const restoreProject = (token: string) =>
-  post<{ restored: string; revision: number | null }>("/project/restore", { token });
+  post<{ restored: string; revision: number | null; project_id: string | null }>("/project/restore", { token });
 
 /**
  * Take a graph through the whole pipeline to a target in one request.
@@ -152,10 +161,10 @@ export interface ReviewComment {
  *
  * @param name - The workspace's name.
  * @param revision - The revision.
- * @returns The comments, each with its revision's status.
+ * @returns The comments, each with its revision's status, and the project they are about.
  */
 export const listReviewComments = (name: string, revision: number) =>
-  get<{ comments: ReviewComment[] }>(
+  get<{ comments: ReviewComment[]; project_id: string | null }>(
     `/project/${encodeURIComponent(name)}/comments?revision=${encodeURIComponent(String(revision))}`,
   );
 
@@ -166,10 +175,13 @@ export const listReviewComments = (name: string, revision: number) =>
  * @param revision - The revision reviewed.
  * @param body - The comment.
  * @param replyTo - The comment answered, on the same revision, or `null`.
+ * @param projectId - The project reviewed, or `null` for whichever has the name.
  * @returns The stored comment.
  */
-export const addReviewComment = (name: string, revision: number, body: string, replyTo: string | null) =>
+export const addReviewComment = (
+  name: string, revision: number, body: string, replyTo: string | null, projectId: string | null = null,
+) =>
   post<ReviewComment>(
     `/project/${encodeURIComponent(name)}/revisions/${encodeURIComponent(String(revision))}/comments`,
-    { body, reply_to: replyTo },
+    { body, reply_to: replyTo, project_id: projectId },
   );

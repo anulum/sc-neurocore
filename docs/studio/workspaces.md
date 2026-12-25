@@ -284,6 +284,19 @@ the project is not opened: your work, its undo history and the project it belong
 to stay as they are, and the page says so. Open the project again to replace the
 work.
 
+It carries the project as well as the revision. When another tab or person has
+deleted the project and saved another one under its name, a save, a comment, a
+deletion or the import of a recording from the old view is refused, and the
+other project stays as it is. Its recordings are not listed there either, and
+its evidence is not exported in place of yours.
+Your work and an unsent comment stay on the page: save the work under another
+name, or open the project again to see what has the name now. **Review** does
+not show the discussion of the other project under yours.
+
+If you save under one name and then under another before the first save has been
+answered, the page stays with the project you saved last, whichever answer
+arrives first. Both projects are saved.
+
 ## Keeping the edit that was refused
 
 When another writer saves first, **Keep refused edit** saves the exact workspace
@@ -291,10 +304,14 @@ you submitted, even if you have since edited the equation or opened another
 project in the same tab. The form identifies the original project and base
 revision. Leave **Branch name (optional)** empty to let Studio name the branch,
 or enter an unused name. If the name is taken, enter another and try again.
-The form keeps one refused submission in this tab. Recover it before another
-conflicting save. Wait for **Kept as** before reloading or closing the tab.
-Refresh the project
-list to reopen the recovered edit at revision 1 and compare it with the original.
+If the original project was deleted or replaced meanwhile, there is nothing to
+branch from: enter a name, and the edit is saved as a project of its own.
+When you save the same work again and that is refused as well, the form is for
+the later submission and starts without a name. If you opened another project in
+between, both edits stay, each with a form of its own, numbered in the order
+they were submitted. They are kept in this tab only: wait for **Kept as** before
+reloading or closing it. Refresh the project list to reopen the recovered edit
+at revision 1 and compare it with the original.
 
 If you want the changes currently visible in the editor, or your installation
 only offers **Save project**, save a copy before changing the editor again.
@@ -450,7 +467,9 @@ nobody has opened it since. The refusal is HTTP 409:
 has none yet. Library callers receive `WorkspaceNameTaken`, a `WorkspaceConflict`.
 
 The Studio projects panel shows the trash under **Deleted (restorable)** with a
-restore action per entry, so recovery does not require an API call.
+restore action per entry, so recovery does not require an API call. Each entry
+has the time of its deletion. Projects of one name that were deleted within one
+second are numbered, the last one deleted first.
 
 Nothing leaves the trash on its own. Retention is an operator decision: remove
 a trashed directory to purge it, and it is gone.

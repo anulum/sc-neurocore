@@ -22,6 +22,10 @@ const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The first of the refused edits the page offers to keep. */
+const offered = () => get().refusedEdits[0];
+/** Keep that one, under a name of its own or one the service gives. */
+const keep = (branchName?: string) => get().keepRefusedEdit(offered()?.submission ?? 0, branchName);
 const password = randomUUID();
 let server: CandidateTestServer;
 /** Every request as it leaves: its method and its path. */
@@ -93,7 +97,7 @@ async function refuseAnEdit(name: string): Promise<void> {
   await get().saveProjectToServer(name);
   await saveProject(name, { duration: 5 }, 1);
   await get().saveProjectToServer(name);
-  expect(get().refusedEdit).toMatchObject({ name, baseRevision: 1 });
+  expect(offered()).toMatchObject({ name, baseRevision: 1 });
 }
 
 /** The names of the projects the service holds, once the same person has signed in again. */
@@ -126,12 +130,12 @@ it("a refused save leaves neither its conflict nor its reason", async () => {
   expect(await answeredAfterSignOut("/api/project/save", async () => { told = await get().saveProjectToServer("moved"); })).toEqual([]);
   // Whoever asked for the save is told how it ended; only the page is not changed by it.
   expect(told).toContain("Use Keep refused edit");
-  expect(get()).toMatchObject({ error: null, projectSaveNotice: null, refusedEdit: null });
+  expect(get()).toMatchObject({ error: null, projectSaveNotice: null, refusedEdits: [] });
 }, 60_000);
 
 it("a branch that was made stands at the service, and the page says nothing of it", async () => {
   await refuseAnEdit("shared");
-  expect(await answeredAfterSignOut("/api/project/shared/branch-refused-edit", () => get().keepRefusedEdit("shared-kept"))).toEqual([]);
+  expect(await answeredAfterSignOut("/api/project/shared/branch-refused-edit", () => keep("shared-kept"))).toEqual([]);
   expect(get().projectBranchMessage).toBeNull();
   expect(await heldProjects()).toContain("shared-kept");
 }, 60_000);
@@ -139,16 +143,16 @@ it("a branch that was made stands at the service, and the page says nothing of i
 it("a refused branch leaves no reason, and the next person can keep an edit", async () => {
   await refuseAnEdit("taken");
   await saveProject("taken-kept", {}, null);
-  expect(await answeredAfterSignOut("/api/project/taken/branch-refused-edit", () => get().keepRefusedEdit("taken-kept"))).toEqual([]);
+  expect(await answeredAfterSignOut("/api/project/taken/branch-refused-edit", () => keep("taken-kept"))).toEqual([]);
   expect(get().projectBranchMessage).toBeNull();
   await get().loginBrowserUser("alice", password);
-  await get().keepRefusedEdit("taken-kept-too");
+  await keep("taken-kept-too");
   expect(get().projectBranchMessage).toBe('Kept as "taken-kept-too".');
 }, 60_000);
 
 it("a delete and a restore stand at the service, and ask for no list", async () => {
   await saveProject("dropped", {}, null);
-  expect(await answeredAfterSignOut("/api/project/dropped", () => get().deleteServerProject("dropped"))).toEqual([]);
+  expect(await answeredAfterSignOut("/api/project/dropped", () => get().deleteServerProject("dropped", null))).toEqual([]);
   expect(await heldProjects()).not.toContain("dropped");
   const [trashed] = (await listDeletedProjects()).deleted.filter((project) => project.name === "dropped");
   if (trashed === undefined) throw new Error("The service has no trashed project.");
@@ -158,7 +162,7 @@ it("a delete and a restore stand at the service, and ask for no list", async () 
 }, 60_000);
 
 it.each([
-  ["delete", "/api/project/never-there", () => get().deleteServerProject("never-there")],
+  ["delete", "/api/project/never-there", () => get().deleteServerProject("never-there", null)],
   ["restore", "/api/project/restore", () => get().restoreDeletedServerProject("never-there")],
 ])("a refused %s leaves no reason", async (_what, path, action) => {
   await action();

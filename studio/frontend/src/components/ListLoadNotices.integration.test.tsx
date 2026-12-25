@@ -58,7 +58,7 @@ beforeAll(async () => {
   dom.happyDOM.setURL(origin);
   await get().saveProjectToServer("kept");
   await get().saveProjectToServer("thrown away");
-  await get().deleteServerProject("thrown away");
+  await get().deleteServerProject("thrown away", null);
   useStudioStore.setState(initial, true);
 }, 90_000);
 

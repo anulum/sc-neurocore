@@ -73,7 +73,7 @@ it("opens a browser session without inheriting an unrelated server revision or l
       await expect.poll(() => get().result, { timeout: 15_000 }).not.toBe(baseline);
       await get().saveProjectToServer(project);
     });
-    expect(get().projectRevision).toEqual({ name: project, revision: 1 });
+    expect(get().projectRevision).toMatchObject({ name: project, revision: 1 });
     const receipt = "Export " + project + " project evidence bundle";
     expect(button(receipt)).toBeDefined();
 

@@ -101,6 +101,12 @@ export interface StudioProjectStateSnapshot
 export interface StudioProjectRevisionPointer {
   name: string;
   revision: number;
+  /**
+   * Which project had the name when it was opened or saved; null when the
+   * service did not say. A project can be deleted and another one saved under
+   * its name, beginning with revision 1 again.
+   */
+  projectId: string | null;
 }
 
 /** A save succeeded: the revision it wrote and when. */
@@ -192,13 +198,14 @@ export function studioProjectSavedState(
     projectRevision: {
       name: projectSaveResult.name,
       revision: projectSaveResult.revision,
+      projectId: projectSaveResult.project_id,
     },
     projectSaveResult,
   };
 }
 
 /**
- * The revision to send as `expected_revision` when saving under `name`.
+ * What a save under `name` started from: the revision and the project it states.
  *
  * Null means "the editor has not loaded this workspace", which the server
  * reads as a claim that it is new. Saving under a different name than the one
@@ -207,13 +214,34 @@ export function studioProjectSavedState(
  *
  * @param pointer - The revision the editor loaded, if it loaded one.
  * @param name - The workspace being saved under.
- * @returns The revision to claim, or `null` for a new workspace.
+ * @returns The revision and project to claim, or `null` for a new workspace.
  */
-export function studioProjectExpectedRevision(
+export function studioProjectSavedFrom(
   pointer: StudioProjectRevisionPointer | null,
   name: string,
-): number | null {
-  return pointer !== null && pointer.name === name ? pointer.revision : null;
+): StudioProjectRevisionPointer | null {
+  return pointer !== null && pointer.name === name ? pointer : null;
+}
+
+/**
+ * Whether the service refused because the name holds another project, or none.
+ *
+ * @param error - Whatever the request threw or rejected with.
+ * @returns Whether the project that was opened is gone from its name.
+ */
+export function isReplacedProject(error: unknown): boolean {
+  return error instanceof StudioRequestError && recordValue(error.detail).error === "workspace_replaced";
+}
+
+/**
+ * Whether the service refused to branch an edit because what it was made from is not there any more: the
+ * name holds another project, or neither the project nor its revision is found.
+ *
+ * @param error - Whatever the request threw or rejected with.
+ * @returns Whether there is nothing to branch from.
+ */
+export function hasNothingToBranchFrom(error: unknown): boolean {
+  return isReplacedProject(error) || (error instanceof StudioRequestError && error.status === 404);
 }
 
 /**
@@ -227,11 +255,11 @@ export function studioProjectRevisionFromLoadResponse(
   response: unknown,
   name: string,
 ): StudioProjectRevisionPointer | null {
-  const revision = recordValue(response).revision;
+  const { revision, project_id: projectId } = recordValue(response);
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
     return null;
   }
-  return { name, revision };
+  return { name, revision, projectId: typeof projectId === "string" ? projectId : null };
 }
 
 /**
@@ -248,6 +276,9 @@ export function studioProjectRevisionFromLoadResponse(
  * as an ordinary failure would push a user into reloading and reapplying work
  * that was never in conflict with anything.
  *
+ * A name that holds another project by now has nothing to branch from either.
+ * The service's own sentence says what can be done, and the work stays here.
+ *
  * @param error - Whatever the save threw or rejected with.
  * @param name - The workspace the save was for.
  * @param baseRevision - The revision the edit started from, or `null`.
@@ -258,7 +289,7 @@ export function studioProjectSaveFailureState(
   name = "",
   baseRevision: number | null = null,
 ): StudioProjectFailureStatePatch {
-  if (error instanceof StudioRequestError && error.status === 409) {
+  if (error instanceof StudioRequestError && error.status === 409 && !isReplacedProject(error)) {
     // The refusal protected the other editor. It did not keep this one's work,
     // which still exists only here — so say that it can be kept, and carry what
     // keeping it needs.

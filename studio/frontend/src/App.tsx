@@ -40,6 +40,7 @@ import ModelInfo from "./components/ModelInfo";
 import ModelDocViewer from "./components/ModelDocViewer";
 import BackendMatrix from "./components/BackendMatrix";
 import DclsPanel from "./components/DclsPanel";
+import DeletedProjects from "./components/DeletedProjects";
 import SpikeStats from "./components/SpikeStats";
 import ModelBrowser from "./components/ModelBrowser";
 import VerilogPreview from "./components/VerilogPreview";
@@ -227,6 +228,7 @@ export default function App() {
       include_audit: true,
       job_ids: [],
       model_scan_results: [],
+      project_id: s.projectSaveResult.project_id,
       project_name: s.projectSaveResult.name,
       project_revision: s.projectSaveResult.revision,
       simulation_results: [],
@@ -746,27 +748,14 @@ export default function App() {
                       </button>
                       <button type="button" style={{ ...projectListControl, color: "var(--text-muted)" }}
                         aria-label={`Delete project ${p.name}`}
-                        onClick={() => { void s.deleteServerProject(p.name); }}>x</button>
+                        onClick={() => { void s.deleteServerProject(p.name, p.project_id); }}>x</button>
                     </div>
                   );
                 })}
               </div>
             )}
             {s.deletedProjects.length > 0 && (
-              <div style={{ maxHeight: 60, overflowY: "auto", marginTop: 4 }}>
-                <div style={{ fontSize: "var(--fs-meta)", color: "var(--text-muted)" }}>Deleted (restorable)</div>
-                {s.deletedProjects.map((entry) => (
-                  <div key={entry.token} style={{
-                    display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)",
-                    padding: "1px 4px", color: "var(--text-secondary)",
-                  }}>
-                    <span>{entry.name}</span>
-                    <button type="button" aria-label={`Restore ${entry.name}`}
-                      style={{ ...projectListControl, color: "var(--text-muted)" }}
-                      onClick={() => void s.restoreDeletedServerProject(entry.token)}>restore</button>
-                  </div>
-                ))}
-              </div>
+              <DeletedProjects projects={s.deletedProjects} restore={(token) => { void s.restoreDeletedServerProject(token); }} />
             )}
             {s.projectSaveResult && (
               <ProjectEvidenceStrip

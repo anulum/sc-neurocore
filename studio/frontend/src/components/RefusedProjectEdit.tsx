@@ -9,32 +9,37 @@
 import { useStudioStore } from "../stores/studio";
 
 /**
- * Offer to save the refused submission under a separate project name.
+ * Offer to save each refused submission under a separate project name.
+ *
+ * A name typed here is for the submission it was typed beside: each submission has a form of its own, and the one that
+ * takes the place of an earlier one begins anew.
  *
  * @returns The recovery controls and the outcome of the last branch request.
  */
 export default function RefusedProjectEdit() {
-  const pending = useStudioStore(s => s.refusedEdit);
+  const pending = useStudioStore(s => s.refusedEdits);
   const busy = useStudioStore(s => s.keepingRefusedEdit);
   const message = useStudioStore(s => s.projectBranchMessage);
   const keep = useStudioStore(s => s.keepRefusedEdit);
   return (
     <>
-      {pending && (
-        <form className="error-banner" aria-label="Keep refused edit"
-          key={JSON.stringify([pending.name, pending.baseRevision])}
-          onSubmit={event => {
-            event.preventDefault();
-            const name = new FormData(event.currentTarget).get("branchName");
-            void keep(typeof name === "string" ? name.trim() || undefined : undefined);
-          }}>
-          <span>Keep the submitted edit of {pending.name} from revision {pending.baseRevision}.</span>
-          <label>Branch name (optional) <input name="branchName" /></label>
-          <button type="submit" className="btn-simulate btn btn--ghost" disabled={busy}>
-            Keep refused edit
-          </button>
-        </form>
-      )}
+      {pending.map(({ submission, name: project, baseRevision }, index) => {
+        const place = pending.length > 1 ? `, ${String(index + 1)} of ${String(pending.length)}` : "";
+        return (
+          <form className="error-banner" aria-label={`Keep refused edit${place}`} key={submission}
+            onSubmit={event => {
+              event.preventDefault();
+              const name = new FormData(event.currentTarget).get("branchName");
+              void keep(submission, typeof name === "string" ? name.trim() || undefined : undefined);
+            }}>
+            <span>Keep the submitted edit of {project} from revision {baseRevision}{place}.</span>
+            <label>Branch name (optional) <input name="branchName" /></label>
+            <button type="submit" className="btn-simulate btn btn--ghost" disabled={busy}>
+              Keep refused edit
+            </button>
+          </form>
+        );
+      })}
       {message && (
         <div className="error-banner" role="status">
           {message}{" "}

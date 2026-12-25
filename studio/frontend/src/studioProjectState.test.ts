@@ -15,7 +15,9 @@ import eventData from "./studioEventTrainingData.fixture.json";
 import { StudioRequestError } from "./api/client";
 import {
   studioProjectDeletedListedState,
-  studioProjectExpectedRevision,
+  hasNothingToBranchFrom,
+  isReplacedProject,
+  studioProjectSavedFrom,
   studioProjectFailureState,
   studioProjectListLoadedState,
   studioProjectRestoreState,
@@ -306,6 +308,7 @@ describe("Studio project state helpers", () => {
       schema_version: "studio.project-save.v1" as const,
       state_sha256: "b".repeat(64),
       version: "studio.project.v1",
+      project_id: "c".repeat(64),
     };
     const summaries = [{
       name: "demo",
@@ -313,10 +316,11 @@ describe("Studio project state helpers", () => {
       revision_count: 3,
       saved_at: 1782028800,
       version: "studio.project.v1",
+      project_id: "c".repeat(64),
     }];
 
     expect(studioProjectSavedState(saved)).toEqual({
-      projectRevision: { name: saved.name, revision: 3 },
+      projectRevision: { name: saved.name, revision: 3, projectId: "c".repeat(64) },
       projectSaveResult: saved,
     });
     expect(studioProjectListLoadedState(summaries)).toEqual({ serverProjects: summaries });
@@ -332,29 +336,32 @@ describe("Studio project state helpers", () => {
   });
 });
 
-describe("the revision an editor saves from", () => {
-  it("is the one it loaded, for the workspace it loaded", () => {
-    expect(studioProjectExpectedRevision({ name: "demo", revision: 4 }, "demo")).toBe(4);
+describe("the revision and the project an editor saves from", () => {
+  const opened = { name: "demo", revision: 4, projectId: "c".repeat(64) };
+
+  it("are the ones it loaded, for the workspace it loaded", () => {
+    expect(studioProjectSavedFrom(opened, "demo")).toBe(opened);
   });
 
-  it("is absent under a different name, so a save-as claims a new workspace", () => {
+  it("are absent under a different name, so a save-as claims a new workspace", () => {
     // Sending revision 4 under "copy" would refuse a legitimate first save of
     // a workspace that does not exist yet.
-    expect(studioProjectExpectedRevision({ name: "demo", revision: 4 }, "copy")).toBeNull();
+    expect(studioProjectSavedFrom(opened, "copy")).toBeNull();
   });
 
-  it("is absent before anything is loaded", () => {
-    expect(studioProjectExpectedRevision(null, "demo")).toBeNull();
+  it("are absent before anything is loaded", () => {
+    expect(studioProjectSavedFrom(null, "demo")).toBeNull();
   });
 
-  it("comes back from a load response", () => {
-    expect(studioProjectRevisionFromLoadResponse({ revision: 7, state: {} }, "demo")).toEqual({
-      name: "demo",
-      revision: 7,
-    });
+  it("come back from a load response, the project only when the response names it", () => {
+    expect(studioProjectRevisionFromLoadResponse({ revision: 7, project_id: "c".repeat(64), state: {} }, "demo"))
+      .toEqual({ name: "demo", revision: 7, projectId: "c".repeat(64) });
+    for (const answer of [{ revision: 7 }, { revision: 7, project_id: null }, { revision: 7, project_id: 7 }]) {
+      expect(studioProjectRevisionFromLoadResponse(answer, "demo")).toEqual({ name: "demo", revision: 7, projectId: null });
+    }
   });
 
-  it("is null when the response carries no usable revision", () => {
+  it("are null when the response carries no usable revision", () => {
     // A legacy payload, an error body, or a nonsense number: the editor then
     // saves as if the workspace were new, and the server decides.
     expect(studioProjectRevisionFromLoadResponse({ state: {} }, "demo")).toBeNull();
@@ -393,6 +400,20 @@ describe("a refused save", () => {
       name: "column",
       baseRevision: 3,
     });
+  });
+
+  it("offers no branch from a project that is gone from its name, and says what the service advises", () => {
+    const reason = "this name no longer holds the project that was opened; save the work under another name.";
+    const replaced = new StudioRequestError(reason, 409, { error: "workspace_replaced", reason });
+    expect(isReplacedProject(replaced)).toBe(true);
+    expect(studioProjectSaveFailureState(replaced, "column", 3)).toEqual({ error: reason });
+    for (const other of [
+      new StudioRequestError("moved on", 409, { error: "workspace_conflict" }), new StudioRequestError("taken", 409, null),
+      new Error(reason), "workspace_replaced",
+    ]) expect([isReplacedProject(other), hasNothingToBranchFrom(other)]).toEqual([false, false]);
+    expect(hasNothingToBranchFrom(replaced)).toBe(true);
+    const missing = new StudioRequestError("Project 'column' revision 3 not found", 404, "Project 'column' revision 3 not found");
+    expect([isReplacedProject(missing), hasNothingToBranchFrom(missing)]).toEqual([false, true]);
   });
 
   it("offers nothing to keep when the failure was not a conflict", () => {
@@ -441,7 +462,7 @@ describe("the project names at sign-out", () => {
     const signedIn = {
       ...snapshot(),
       ...studioProjectListLoadedState([
-        { name: "demo", revision: 3, revision_count: 3, saved_at: 1782028800, version: "studio.project.v1" },
+        { name: "demo", revision: 3, revision_count: 3, project_id: "p", saved_at: 1782028800, version: "studio.project.v1" },
       ]),
       ...studioProjectDeletedListedState([
         { deleted_at: 1782028800, name: "old demo", token: "old-demo.1782028800000" },

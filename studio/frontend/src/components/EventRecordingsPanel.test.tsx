@@ -27,7 +27,7 @@ const catalogue: RecordingCatalogue = {
   dataset_attachment_available: true, dataset_export_available: true,
 };
 const recordings = "/api/recordings";
-const project = { name: "Saved recording", revision: 7 };
+const project = { name: "Saved recording", projectId: "e".repeat(64), revision: 7 };
 const datasets = "/api/project/Saved%20recording/datasets";
 const uploadId = "c".repeat(48);
 const jobId = "sj_0123456789abcdef";
@@ -277,9 +277,9 @@ it.each([false, true])("binds attachment to the original saved revision on impor
   const submitted = sent("POST", datasets);
   expect(submitted).toHaveLength(1);
   expect(JSON.parse(submitted[0]?.body.toString("utf8") ?? "null")).toEqual({
-    expected_revision: project.revision, job_id: jobId,
+    expected_revision: project.revision, job_id: jobId, project_id: project.projectId,
   });
-  await settled(() => sent("GET", datasets).length === (refused ? 1 : 2));
+  await settled(() => sent("GET", `${datasets}?project_id=${project.projectId}`).length === (refused ? 1 : 2));
 });
 
 it("disables absent native providers before an upload can be started", async () => {

@@ -61,6 +61,20 @@ export interface StudioExampleWaiting {
   title: string;
 }
 
+/** A submission the service refused because its project had moved on, with what keeping it needs. */
+export interface StudioRefusedEdit {
+  /** Its number among the saves of the page. */
+  submission: number;
+  /** The work it was made of, which changes when another project or session is opened. */
+  work: number;
+  /** The project it was for, the revision it was based on, and the identity of that project. */
+  name: string;
+  baseRevision: number;
+  projectId: string | null;
+  /** What was submitted, whatever has been edited since. */
+  state: Record<string, unknown>;
+}
+
 /** Whether a run is driven by a catalogue model or by an ODE. */
 export type SourceMode = "model" | "ode";
 /** Every panel the Studio can show. */
@@ -327,11 +341,8 @@ export interface StudioState extends StudioSettledEquations {
   experimentOpenNotice: string | null;
   /** The template or example that was chosen while the reader's own equations stood unsaved, until they decide. */
   exampleWaiting: StudioExampleWaiting | null;
-  /**
-   * Where a refused edit diverged from, set only by a save conflict.
-   * `null` means there is nothing waiting to be kept.
-   */
-  refusedEdit: { name: string; baseRevision: number; state: Record<string, unknown> } | null;
+  /** What save conflicts have refused and the page offers to keep, in the order it was submitted. */
+  refusedEdits: StudioRefusedEdit[];
   /** Whether a request to keep a refused edit is in flight. */
   keepingRefusedEdit: boolean;
   /** Outcome of the last attempt to save a refused edit as a separate project. */
@@ -477,12 +488,12 @@ export interface StudioState extends StudioSettledEquations {
   /** Resolves to why the service refused the save, or `null` once it stands. */
   saveProjectToServer: (name: string) => Promise<string | null>;
   /**
-   * Store the edit a save conflict refused, as its own branch.
+   * Store an edit a save conflict refused, as its own branch.
    *
-   * A no-op unless a conflict has set `refusedEdit`, which is the only
-   * thing that can: there is nothing to keep otherwise.
+   * A no-op unless the edit is still among `refusedEdits`, to which only a
+   * conflict adds: there is nothing to keep otherwise.
    */
-  keepRefusedEdit: (branchName?: string) => Promise<void>;
+  keepRefusedEdit: (submission: number, branchName?: string) => Promise<void>;
   /**
    * Apply the workspace a share link was opened with.
    *
@@ -493,7 +504,8 @@ export interface StudioState extends StudioSettledEquations {
   applyShareLink: () => Promise<void>;
   loadProjectFromServer: (name: string, revision?: number | null) => Promise<void>;
   listServerProjects: () => Promise<void>;
-  deleteServerProject: (name: string) => Promise<void>;
+  /** Delete the project a list showed; one that has taken its name since stays. */
+  deleteServerProject: (name: string, projectId: string | null) => Promise<void>;
   listDeletedServerProjects: () => Promise<void>;
   restoreDeletedServerProject: (token: string) => Promise<void>;
   runPipelineAction: () => Promise<void>;

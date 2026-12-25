@@ -28,7 +28,7 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
   const root = createRoot(host);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const open = (name: string, revision = 1) => {
-    act(() => { useStudioStore.setState({ projectRevision: { name, revision } }); });
+    act(() => { useStudioStore.setState({ projectRevision: { name, revision, projectId: null } }); });
   };
   const settle = async () => {
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });

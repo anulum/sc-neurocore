@@ -269,6 +269,7 @@ export const projectSaveResult = {
   evidence_classification: "project_workspace",
   name: "saved-network",
   parent_revision: null,
+  project_id: "f".repeat(64),
   project_sha256: "b".repeat(64),
   revision: 1,
   saved_at: 1782010000,

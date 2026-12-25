@@ -61,6 +61,7 @@ test("project evidence strip exports saved project bundles", async ({ page }) =>
       route: "/api/project/save",
     },
     include_audit: true,
+    project_id: "f".repeat(64),
     project_name: "saved-network",
   });
 

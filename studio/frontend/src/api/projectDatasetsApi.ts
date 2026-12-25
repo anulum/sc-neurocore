@@ -44,30 +44,36 @@ function collection(name: string): string {
  *
  * @param name - Existing workspace name.
  * @param revision - Revision selected when starting the import.
+ * @param projectId - The project open when the import started, or `null` for whichever has the name.
  * @param jobId - Completed actor-owned import.
  * @param signal - Request cancellation signal.
  * @returns The durable association.
  */
 export async function attachProjectDataset(
-  name: string, revision: number, jobId: string, signal?: AbortSignal,
+  name: string, revision: number, projectId: string | null, jobId: string, signal?: AbortSignal,
 ): Promise<ProjectDataset> {
   return json<ProjectDataset>(await fetch(collection(name), {
     method: "POST",
     headers: { ...authHeaders(), "Content-Type": "application/json" },
-    body: JSON.stringify({ expected_revision: revision, job_id: jobId }),
+    body: JSON.stringify({ expected_revision: revision, job_id: jobId, project_id: projectId }),
     signal,
   }));
 }
 
 /**
- * List durable dataset attachments for the authenticated actor.
+ * List durable dataset attachments for the authenticated actor. The answer does not name its project, so
+ * the service refuses the request when the name belongs to another one.
  *
  * @param name - Existing workspace name.
+ * @param projectId - The project meant, or `null` for whichever has the name.
  * @param signal - Request cancellation signal.
  * @returns The actor's attachments.
  */
-export async function listProjectDatasets(name: string, signal: AbortSignal): Promise<ProjectDataset[]> {
-  return json<ProjectDataset[]>(await fetch(collection(name), { headers: authHeaders(), signal }));
+export async function listProjectDatasets(
+  name: string, projectId: string | null, signal: AbortSignal,
+): Promise<ProjectDataset[]> {
+  const project = projectId === null ? "" : "?project_id=" + encodeURIComponent(projectId);
+  return json<ProjectDataset[]>(await fetch(collection(name) + project, { headers: authHeaders(), signal }));
 }
 
 /**

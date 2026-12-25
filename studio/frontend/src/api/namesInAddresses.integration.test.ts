@@ -80,15 +80,17 @@ describe("a project whose name would mean something else in an address", () => {
     const comment = await addReviewComment(name, 1, "Why ten?", null);
     expect((await listReviewComments(name, 1)).comments).toEqual([{ ...comment, revision_status: "matches" }]);
     expect((await listReviewComments(other, 1)).comments).toEqual([]);
-    expect(await listProjectDatasets(name, signal)).toEqual([]);
+    expect(await listProjectDatasets(name, null, signal)).toEqual([]);
 
+    const identity = (await listProjects()).find((project) => project.name === name)?.project_id;
+    expect(identity).toEqual(expect.any(String));
     expect(await deleteProject(name)).toMatchObject({ deleted: name });
     expect((await listProjects()).map((project) => project.name).sort()).toEqual([other, branch].sort());
     await expect(loadProject(name)).rejects.toThrow(StudioRequestError);
     expect(await loadProject(other)).toMatchObject({ name: other, state: { duration: 1 } });
     const [deleted] = (await listDeletedProjects()).deleted;
     expect(deleted?.name).toBe(name);
-    expect(await restoreProject(deleted?.token ?? "")).toMatchObject({ restored: name, revision: 2 });
+    expect(await restoreProject(deleted?.token ?? "")).toEqual({ restored: name, revision: 2, project_id: identity });
     expect(await loadProject(name)).toMatchObject({ name, revision: 2, state: { duration: 20 } });
   }, 60_000);
 });

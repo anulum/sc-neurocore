@@ -1237,6 +1237,8 @@ export interface StudioEvidenceBundleRequest {
   include_audit: boolean;
   job_ids: string[];
   model_scan_results: Record<string, unknown>[];
+  /** The project that the name held when it was saved. Omission exports whichever has the name. */
+  project_id?: string | null;
   project_name: string | null;
   /** Immutable revision to export. Omission selects the current revision. */
   project_revision?: number;
@@ -2666,6 +2668,8 @@ export interface ProjectSummary {
   revision: number | null;
   revision_count: number;
   version: string;
+  /** Which project has the name; null when the service cannot tell, as for one stored before revisions. */
+  project_id: string | null;
 }
 
 /** One workspace waiting in the recoverable trash. */
@@ -2694,6 +2698,8 @@ export interface ProjectSaveResponse {
   schema_version: "studio.project-save.v1";
   state_sha256: string;
   version: string;
+  /** Which project was written; another one saved under the same name has another. */
+  project_id: string | null;
 }
 
 /** One immutable revision as reported by `/api/project/{name}/revisions`. */

@@ -148,15 +148,15 @@ it("lists the actor's datasets, attaches the selected revision, and offers its c
     else if (request.method === "POST") json(response, data);
     else json(response, [data]);
   };
-  const signal = new AbortController().signal;
-  expect(await listProjectDatasets(project, signal)).toEqual([data]);
-  expect(await attachProjectDataset(project, data.revision, data.job_id, signal)).toEqual(data);
+  const signal = new AbortController().signal, projectId = "d".repeat(64);
+  expect(await listProjectDatasets(project, projectId, signal)).toEqual([data]);
+  expect(await attachProjectDataset(project, data.revision, projectId, data.job_id, signal)).toEqual(data);
   await downloadProjectDataset(data);
 
   expect(requests).toEqual([
-    { method: "GET", path: collection, authorization: "Bearer dataset-test-actor", body: null },
+    { method: "GET", path: `${collection}?project_id=${projectId}`, authorization: "Bearer dataset-test-actor", body: null },
     { method: "POST", path: collection, authorization: "Bearer dataset-test-actor",
-      body: { expected_revision: 4, job_id: data.job_id } },
+      body: { expected_revision: 4, job_id: data.job_id, project_id: projectId } },
     { method: "GET", path: recordingRoute, authorization: "Bearer dataset-test-actor", body: null },
   ]);
   expect(downloads).toEqual(["recording.slog"]);
@@ -253,7 +253,7 @@ async function mountPanel(exportAvailable = true): Promise<HTMLDivElement> {
   const panel = document.createElement("div");
   document.body.append(panel);
   root = createRoot(panel);
-  await act(async () => { root?.render(<ProjectDatasets name={project} refresh={0} exportAvailable={exportAvailable} />); });
+  await act(async () => { root?.render(<ProjectDatasets name={project} projectId={null} refresh={0} exportAvailable={exportAvailable} />); });
   return panel;
 }
 
@@ -366,7 +366,7 @@ it("keeps the datasets it has and the reason of a refused download while the lis
   };
   /** Have the panel ask for the list again, as it does after an attachment. */
   const refresh = (count: number) => act(async () => {
-    root?.render(<ProjectDatasets name={project} refresh={count} exportAvailable={false} />);
+    root?.render(<ProjectDatasets name={project} projectId={null} refresh={count} exportAvailable={false} />);
   });
   const alerts = () => [...panel.querySelectorAll("[role='alert']")].map((alert) => alert.textContent);
   const panel = await mountPanel(false);
@@ -412,7 +412,7 @@ it("abandons an old workspace request when switching projects", async () => {
   const panel = await mountPanel(false);
   await vi.waitFor(() => { expect(requests.map(item => item.path)).toEqual([collection]); });
   await act(async () => {
-    root?.render(<ProjectDatasets key="next" name="Next workspace" refresh={0} exportAvailable={false} />);
+    root?.render(<ProjectDatasets key="next" name="Next workspace" projectId={null} refresh={0} exportAvailable={false} />);
   });
   await expectPanel(panel, "Revision 8");
   await vi.waitFor(() => { expect(previousRequestClosed).toBe(true); });

@@ -82,7 +82,7 @@ describe("server projects", () => {
   it("moves a deleted project to the trash and lists both again, since a delete can be undone", async () => {
     await get().saveProjectToServer("beta");
     requests.length = 0;
-    await get().deleteServerProject("beta");
+    await get().deleteServerProject("beta", null);
     expect(get().error).toBeNull();
     expect(get().serverProjects.map((project) => project.name)).not.toContain("beta");
     expect(get().deletedProjects.map((project) => project.name)).toContain("beta");
@@ -90,7 +90,7 @@ describe("server projects", () => {
 
   it("restores a deleted project by its token and lists both again", async () => {
     await get().saveProjectToServer("gamma");
-    await get().deleteServerProject("gamma");
+    await get().deleteServerProject("gamma", null);
     const deleted = get().deletedProjects.find((project) => project.name === "gamma");
     if (deleted === undefined) throw new Error("The trash does not list the deleted project.");
     await get().restoreDeletedServerProject(deleted.token);
@@ -101,7 +101,7 @@ describe("server projects", () => {
 
   it("reports the service's refusal to delete a project it does not hold", async () => {
     const refusal = await refusalOf(() => deleteProject("never-saved"));
-    await get().deleteServerProject("never-saved");
+    await get().deleteServerProject("never-saved", null);
     expect(get().error).toBe(refusal);
   }, 60_000);
 

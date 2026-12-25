@@ -221,7 +221,7 @@ export default function RecordingsPanel() {
         }
         if (target !== null && !runState.cancelRequested) {
           setMessage("Verifying the signed project dataset…");
-          await attachProjectDataset(target.name, target.revision, current.job_id, controller.signal);
+          await attachProjectDataset(target.name, target.revision, target.projectId, current.job_id, controller.signal);
           setDatasetRefresh(refresh => refresh + 1);
           setMessage("Recording verified and attached to the project.");
         } else if (action === "inspect" && explicitGeometry) {
@@ -402,7 +402,8 @@ export default function RecordingsPanel() {
         }}>Download verified recording</button>
       )}
       {projectRevision !== null && (
-        <ProjectDatasets key={projectRevision.name} name={projectRevision.name} refresh={datasetRefresh} exportAvailable={catalogue?.dataset_export_available === true} />
+        <ProjectDatasets key={JSON.stringify([projectRevision.name, projectRevision.projectId])} name={projectRevision.name}
+          projectId={projectRevision.projectId} refresh={datasetRefresh} exportAvailable={catalogue?.dataset_export_available === true} />
       )}
     </section>
   );

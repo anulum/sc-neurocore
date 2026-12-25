@@ -11,7 +11,7 @@
  * what they answer, and both come back when the project is opened again.
  */
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -64,4 +64,55 @@ test("a saved revision is reviewed, replied to, and the thread survives reopenin
   await expect(review.getByRole("textbox")).toHaveValue("");
   await expect(review.getByRole("button", { name: "Add comment" })).toBeDisabled();
   await expect(comments).toHaveCount(0);
+});
+
+test("a tab whose project was deleted does not write into the one that took its name", async ({ page, context }) => {
+  const name = `replaced-${Date.now()}`;
+  /**
+   * Save the open work of a tab under the name.
+   *
+   * @param tab - The tab.
+   */
+  const save = async (tab: Page) => {
+    await tab.getByLabel("Save project", { exact: true }).click();
+    const dialog = tab.getByRole("dialog", { name: "Save project" });
+    await dialog.getByLabel("Project name").fill(name);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  };
+  const review = page.getByRole("region", { name: "Review" });
+  await page.goto("./");
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  await save(page);
+  await expect(review.getByRole("heading")).toHaveText(`Review of ${name}, revision 1`);
+  await page.getByLabel("Comment on this revision", { exact: true }).fill("Meant for the first project");
+
+  // Another tab deletes the project and saves its own work under the name.
+  const peer = await context.newPage();
+  await peer.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await peer.goto("./");
+  await peer.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await peer.getByRole("button", { name: `Delete project ${name}`, exact: true }).click();
+  await expect(peer.getByRole("button", { name: `Restore ${name}, deleted ` })).toBeVisible();
+  await save(peer);
+  await peer.getByRole("tab", { name: "Review", exact: true }).click();
+  await expect(peer.getByRole("region", { name: "Review" }).getByRole("heading")).toHaveText(`Review of ${name}, revision 1`);
+
+  // The first tab is told so, and keeps its comment and its work.
+  const replaced = /no longer holds the project .* save the work under another name/;
+  await page.getByRole("button", { name: "Add comment", exact: true }).click();
+  await expect(review.getByRole("alert")).toHaveText(replaced);
+  await expect(page.getByLabel("Comment on this revision", { exact: true })).toHaveValue("Meant for the first project");
+  await save(page);
+  await expect(page.locator(".error-banner").filter({ hasText: replaced })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Keep refused edit" })).toHaveCount(0);
+  await expect(review.getByRole("heading")).toHaveText(`Review of ${name}, revision 1`);
+
+  // The second project has neither the comment nor a second revision.
+  await peer.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await expect(peer.getByRole("button", { name: `Open project ${name} r1`, exact: true })).toBeVisible();
+  await peer.reload();
+  await peer.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await peer.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await peer.getByRole("tab", { name: "Review", exact: true }).click();
+  await expect(peer.getByRole("region", { name: "Review" })).toContainText("No comments on this revision yet.");
 });

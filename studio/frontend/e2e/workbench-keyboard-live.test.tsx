@@ -842,14 +842,14 @@ it("keeps a restored project visible when earlier project lists arrive late", as
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     const name = "restoration-order";
     const button = (label: string) => Array.from(host.querySelectorAll("button"))
-      .find(item => item.getAttribute("aria-label") === label);
+      .find(item => item.getAttribute("aria-label")?.startsWith(label));
     const press = (label: string): void => {
       const control = button(label);
       if (!control || control.disabled) throw new Error("Unavailable action " + label);
       act(() => { control.click(); });
     };
     const open = "Open project " + name + " r1";
-    const restore = "Restore " + name;
+    const restore = "Restore " + name + ", deleted ";
     await act(async () => { await get().saveProjectToServer(name); });
     expect(get().error).toBeNull();
     expect(button(open)).toBeDefined();

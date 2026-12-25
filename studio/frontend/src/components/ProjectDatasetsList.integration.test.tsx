@@ -11,6 +11,9 @@ import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
+import { buildAnalysisJobRequest } from "../analysisJobRequest";
+import { deleteProject, saveProject, submitAnalysisJob } from "../api/client";
+import { attachProjectDataset } from "../api/projectDatasetsApi";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import ProjectDatasets from "./ProjectDatasets";
@@ -41,7 +44,7 @@ beforeAll(async () => {
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
     afterAsyncResponse: async ({ request }) => {
-      if (!request.url.endsWith("/datasets")) return;
+      if (!new URL(request.url).pathname.endsWith("/datasets")) return;
       const until = hold;
       hold = null;
       await until;
@@ -71,7 +74,7 @@ afterAll(async () => {
 
 it("says that it is waiting, why it was refused, and that there are none only when the service says so", async () => {
   holdList();
-  root.render(<ProjectDatasets name="not-saved-yet" refresh={0} exportAvailable={false} />);
+  root.render(<ProjectDatasets name="not-saved-yet" projectId={null} refresh={0} exportAvailable={false} />);
   await expect.poll(said).toEqual([[null, LOADING]]);
   release();
   await expect.poll(() => said()[0]?.[0], { timeout: 10_000 }).toBe("alert");
@@ -81,9 +84,31 @@ it("says that it is waiting, why it was refused, and that there are none only wh
   await useStudioStore.getState().saveProjectToServer("not-saved-yet");
   expect(useStudioStore.getState().projectSaveResult?.name).toBe("not-saved-yet");
   holdList();
-  root.render(<ProjectDatasets name="not-saved-yet" refresh={1} exportAvailable={false} />);
+  root.render(<ProjectDatasets name="not-saved-yet" projectId={null} refresh={1} exportAvailable={false} />);
   await new Promise((settle) => { setTimeout(settle, 200); });
   expect(said()).toEqual([refusal]);
   release();
+  await expect.poll(said, { timeout: 10_000 }).toEqual([[null, NONE]]);
+}, 60_000);
+
+it("neither lists the recordings of another project that has the name by now nor adds one to it", async () => {
+  const name = "taken-recordings";
+  const { project_id: mine } = await saveProject(name, { duration: 1 });
+  await deleteProject(name);
+  const { project_id: other } = await saveProject(name, { duration: 2 });
+  expect(mine).toMatch(/^[0-9a-f]{64}$/);
+  expect(other).not.toBe(mine);
+
+  root.render(<ProjectDatasets name={name} projectId={mine} refresh={0} exportAvailable={false} />);
+  await expect.poll(said, { timeout: 10_000 }).toEqual([["alert", expect.stringMatching(/no longer holds the project/)]]);
+  // The service looks for the job first, so this is a real one, though not of a recording.
+  const request = buildAnalysisJobRequest({ ...initial, sourceMode: "ode" }, { analysis: "fi_curve" });
+  if (!request.ok) throw new Error(request.error);
+  const { job_id: job } = await submitAnalysisJob(request.value);
+  await expect(attachProjectDataset(name, 1, mine, job)).rejects.toMatchObject({ status: 409, detail: { error: "workspace_replaced" } });
+  // The project that has the name is asked for itself, and only the recording is missing.
+  await expect(attachProjectDataset(name, 1, other, job)).rejects.toMatchObject({ status: 404 });
+
+  root.render(<ProjectDatasets name={name} projectId={other} refresh={0} exportAvailable={false} />);
   await expect.poll(said, { timeout: 10_000 }).toEqual([[null, NONE]]);
 }, 60_000);

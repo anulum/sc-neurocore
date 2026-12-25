@@ -176,7 +176,7 @@ describe("showing a restored experiment", () => {
     await get().saveProjectToServer("alpha");
     useStudioStore.setState({ duration: 30 });
     await get().saveProjectToServer("alpha");
-    expect(get().projectRevision).toEqual({ name: "alpha", revision: 2 });
+    expect(get().projectRevision).toMatchObject({ name: "alpha", revision: 2 });
     requests.length = 0;
     const release = holdAnswer("GET /api/project/load/alpha?revision=1");
     const older = get().loadProjectFromServer("alpha", 1);

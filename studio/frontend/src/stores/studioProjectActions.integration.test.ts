@@ -26,6 +26,10 @@ const original = { headers: settings.requestHeaders, interceptor: settings.inter
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 const SAVE = "POST /api/project/save";
+/** The first of the refused edits the page offers to keep. */
+const offered = () => get().refusedEdits[0];
+/** Keep that one, under a name of its own or one the service gives. */
+const keep = (branchName?: string) => get().keepRefusedEdit(offered()?.submission ?? 0, branchName);
 let server: CandidateTestServer | undefined;
 /** Every request, as method and address, with what it carried. */
 const requests: { line: string; body: string | null }[] = [];
@@ -139,18 +143,22 @@ const sent = (line: string) => asked(line).map((request) => parseStudioJson(requ
 async function staleProject(name: string): Promise<void> {
   await get().saveProjectToServer(name);
   await saveProject(name, { duration: 5 }, 1);
-  expect(get().projectRevision).toEqual({ name, revision: 1 });
+  expect(get().projectRevision).toMatchObject({ name, revision: 1 });
 }
 
 describe("saving against a revision", () => {
-  it("states the revision the open project is at, and none for another name", async () => {
+  it("states the project that is open and its revision, and neither for another name", async () => {
     await get().saveProjectToServer("stated");
     await get().saveProjectToServer("stated");
     await get().saveProjectToServer("stated-other");
+    const ids = await Promise.all(["stated", "stated-other"].map(async (name) => (await loadProject(name)).project_id));
+    expect(ids).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), expect.stringMatching(/^[0-9a-f]{64}$/)]);
     expect(sent(SAVE)).toMatchObject([
-      { name: "stated", expected_revision: null }, { name: "stated", expected_revision: 1 }, { name: "stated-other", expected_revision: null },
+      { name: "stated", expected_revision: null, project_id: null },
+      { name: "stated", expected_revision: 1, project_id: ids[0] },
+      { name: "stated-other", expected_revision: null, project_id: null },
     ]);
-    expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1 });
+    expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1, projectId: ids[1] });
   }, 60_000);
 
   it("keeps a stale save's edit so that it can be branched, and branches it", async () => {
@@ -162,11 +170,11 @@ describe("saving against a revision", () => {
       name: "stale",
       message: `${refusal} Use Keep refused edit to save the submitted version. To save later edits, use Save project with a new name.`,
     });
-    expect(get().refusedEdit).toMatchObject({ name: "stale", baseRevision: 1 });
+    expect(offered()).toMatchObject({ name: "stale", baseRevision: 1 });
 
-    await get().keepRefusedEdit();
+    await keep();
     const branch = "stale (from revision 1)";
-    expect(get()).toMatchObject({ projectBranchMessage: `Kept as "${branch}".`, refusedEdit: null, projectSaveNotice: null });
+    expect(get()).toMatchObject({ projectBranchMessage: `Kept as "${branch}".`, refusedEdits: [], projectSaveNotice: null });
     expect(get().serverProjects.map((project) => project.name)).toContain(branch);
     expect(await loadProject(branch)).toMatchObject({ state: { duration: 33, equations: ["dv/dt = -v"] } });
   }, 60_000);
@@ -189,17 +197,19 @@ describe("saving against a revision", () => {
     await get().loadProjectFromServer("opened-meanwhile");
 
     const branching = "POST /api/project/submitted/branch-refused-edit";
-    const keep = get().keepRefusedEdit;
     await Promise.all([keep(), keep()]);
     expect(asked(branching)).toHaveLength(1);
-    expect(get().refusedEdit?.state).toEqual(submitted);
+    expect(offered()?.state).toEqual(submitted);
     expect(get().projectBranchMessage).toContain("unused name");
     await keep("submitted-alternate");
+    const { project_id } = await loadProject("submitted");
+    expect(project_id).toMatch(/^[0-9a-f]{64}$/);
     expect(sent(branching)).toEqual([
-      { state: submitted, base_revision: 1 }, { state: submitted, base_revision: 1, branch_name: "submitted-alternate" },
+      { state: submitted, base_revision: 1, project_id },
+      { state: submitted, base_revision: 1, project_id, branch_name: "submitted-alternate" },
     ]);
-    expect(get().refusedEdit).toBeNull();
-    expect(get().projectRevision).toEqual({ name: "opened-meanwhile", revision: 1 });
+    expect(offered()).toBeUndefined();
+    expect(get().projectRevision).toMatchObject({ name: "opened-meanwhile", revision: 1 });
   }, 60_000);
 
   it("leaves another project's conflict and an unrelated error alone when a busy project is saved after all", async () => {
@@ -208,31 +218,31 @@ describe("saving against a revision", () => {
     await get().saveProjectToServer("busy");
     expect(get().projectSaveNotice).toMatchObject({ name: "busy" });
     expect(get().projectSaveNotice?.message).toContain("can be retried");
-    expect(get().refusedEdit).toBeNull();
+    expect(offered()).toBeUndefined();
     letGo();
 
     await staleProject("conflicting");
     await get().saveProjectToServer("conflicting");
     const conflict = get().projectSaveNotice;
     expect(conflict?.name).toBe("conflicting");
-    useStudioStore.setState({ error: "An unrelated simulation failed.", projectRevision: { name: "busy", revision: 1 } });
+    useStudioStore.setState({ error: "An unrelated simulation failed.", projectRevision: { name: "busy", revision: 1, projectId: null } });
     await get().saveProjectToServer("busy");
-    expect(get().projectRevision).toEqual({ name: "busy", revision: 2 });
+    expect(get().projectRevision).toMatchObject({ name: "busy", revision: 2 });
     expect(get().error).toBe("An unrelated simulation failed.");
     expect(get().projectSaveNotice).toBe(conflict);
-    expect(get().refusedEdit).toMatchObject({ name: "conflicting", baseRevision: 1 });
+    expect(offered()).toMatchObject({ name: "conflicting", baseRevision: 1 });
   }, 90_000);
 
   it("keeps a refused edit when the name chosen instead is taken as well", async () => {
     await staleProject("first-name");
     await saveProject("second-name", {});
     await get().saveProjectToServer("first-name");
-    const pending = get().refusedEdit;
+    const pending = offered();
     expect(pending).toMatchObject({ name: "first-name", baseRevision: 1 });
     await get().saveProjectToServer("second-name");
     expect(get().projectSaveNotice?.name).toBe("second-name");
     expect(get().projectSaveNotice?.message).toContain("Choose an unused project name");
-    expect(get().refusedEdit).toBe(pending);
+    expect(offered()).toBe(pending);
   }, 60_000);
 
   it("replaces the advice to retry when the retry meets a storage that fails", async () => {
@@ -257,11 +267,11 @@ describe("saving against a revision", () => {
     await get().loadProjectFromServer(name);
     await settled();
     expect(get().projectSaveNotice?.name).toBe(name);
-    expect(get().refusedEdit === null).toBe(status === 503);
+    expect(offered() === undefined).toBe(status === 503);
     useStudioStore.setState({ error: "A job failed." });
     await get().saveProjectToServer(name);
     expect(get()).toMatchObject({
-      projectSaveNotice: null, refusedEdit: null, error: "A job failed.", projectRevision: { name, revision: 3 },
+      projectSaveNotice: null, refusedEdits: [], error: "A job failed.", projectRevision: { name, revision: 3 },
     });
   }, 90_000);
 
@@ -280,14 +290,16 @@ describe("saving against a revision", () => {
     const older = get().saveProjectToServer(name);
     await answer.answered;
     const latest = await refuse();
-    const { refusedEdit } = get();
+    const { refusedEdits } = get();
     expect(latest?.name).toBe(name);
     expect(latest).not.toBe(earlier);
     answer.release();
     await older;
-    expect(get().projectRevision).toEqual({ name, revision: 3 });
+    expect(get().projectRevision).toMatchObject({ name, revision: 3 });
     expect(get().projectSaveNotice).toBe(latest);
-    expect(get().refusedEdit).toBe(refusedEdit);
+    // It settles what was refused before it was asked for, and nothing refused after that.
+    expect(refusedEdits).toHaveLength(status === 409 ? 2 : 0);
+    expect(get().refusedEdits).toEqual(refusedEdits.slice(-1));
   }, 90_000);
 
   it("lists a save that completes after another project was opened, and leaves that project open", async () => {
@@ -304,20 +316,126 @@ describe("saving against a revision", () => {
     expect(get().serverProjects.map((project) => project.name)).toContain("left-behind");
   }, 60_000);
 
+  it("keeps the project saved last open when an earlier save is answered after it", async () => {
+    const answer = holdAnswer(SAVE);
+    const earlier = get().saveProjectToServer("saved-first");
+    await answer.answered;
+    get().setDuration(35);
+    await get().saveProjectToServer("saved-last");
+    const { projectRevision, projectSaveResult } = get();
+    expect(projectRevision).toMatchObject({ name: "saved-last", revision: 1 });
+    answer.release();
+    await earlier;
+    expect(get()).toMatchObject({ duration: 35, error: null, projectSaveNotice: null });
+    expect(get().projectRevision).toBe(projectRevision);
+    expect(get().projectSaveResult).toBe(projectSaveResult);
+    // The earlier save stands all the same, and the next one goes where the page is.
+    expect(get().serverProjects.map((project) => project.name)).toEqual(expect.arrayContaining(["saved-first", "saved-last"]));
+    expect(await loadProject("saved-first")).toMatchObject({ state: { duration: 20 } });
+    await get().saveProjectToServer("saved-last");
+    expect(get().projectRevision).toMatchObject({ name: "saved-last", revision: 2 });
+  }, 60_000);
+
   it("branches nothing when no edit was refused", async () => {
-    await get().keepRefusedEdit();
+    await keep();
     expect(requests).toEqual([]);
   });
 
-  it("says why the service cannot keep a refused edit, and keeps it here", async () => {
-    await staleProject("removed");
-    await get().saveProjectToServer("removed");
-    const pending = get().refusedEdit;
-    await deleteProject("removed");
-    await get().keepRefusedEdit();
-    expect(get().projectBranchMessage).toBe("Project 'removed' revision 1 not found");
-    expect(get().refusedEdit).toBe(pending);
-    expect(get().keepingRefusedEdit).toBe(false);
+  it.each([
+    ["was deleted", "removed", false], ["was deleted, and another one has its name", "replaced", true],
+  ])("keeps a refused edit whose project %s until it is saved under a name of its own", async (_, name, replaced) => {
+    await staleProject(name);
+    useStudioStore.setState({ duration: 33 });
+    await get().saveProjectToServer(name);
+    const pending = offered();
+    await deleteProject(name);
+    if (replaced) await saveProject(name, { duration: 5 });
+    const taken = `${name}-taken`, copy = `${name}-copy`;
+    await saveProject(taken, { duration: 1 });
+    useStudioStore.setState({ duration: 44 });
+
+    await keep();
+    expect(get().projectBranchMessage).toBe("The project this edit was made in is not there any more. "
+      + "Enter an unused name to keep the edit as a project of its own.");
+    await keep(taken);
+    expect(get().projectBranchMessage).toContain("unused name");
+    expect(get()).toMatchObject({ refusedEdits: [pending], keepingRefusedEdit: false });
+    expect(await loadProject(taken)).toMatchObject({ revision: 1, state: { duration: 1 } });
+
+    await keep(copy);
+    expect(get()).toMatchObject({ projectBranchMessage: `Kept as "${copy}".`, refusedEdits: [], keepingRefusedEdit: false });
+    expect(await loadProject(copy)).toMatchObject({ revision: 1, state: { duration: 33 } });
+    if (replaced) expect(await loadProject(name)).toMatchObject({ revision: 1, state: { duration: 5 } });
+  }, 60_000);
+});
+
+describe("a name that another project has taken", () => {
+  /**
+   * Delete a project and save another one under its name, as another tab of the browser does.
+   *
+   * @param name - The name.
+   * @returns The new project, as the service keeps it.
+   */
+  async function replace(name: string): Promise<unknown> {
+    await deleteProject(name);
+    await saveProject(name, { sourceMode: "ode", equations: ["dv/dt = 1"], duration: 5 });
+    return loadProject(name);
+  }
+
+  it("is not written into by the project that had it, whose work stays on the page", async () => {
+    await get().saveProjectToServer("taken-over");
+    const mine = get().projectRevision;
+    const other = await replace("taken-over");
+    useStudioStore.setState({ duration: 33 });
+    const refusal = await get().saveProjectToServer("taken-over");
+    expect(refusal).toMatch(/no longer holds the project .* save the work under another name/);
+    expect(get()).toMatchObject({
+      projectSaveNotice: { name: "taken-over", message: refusal }, refusedEdits: [], projectRevision: mine, duration: 33, error: null,
+    });
+    expect(await loadProject("taken-over")).toEqual(other);
+
+    // What the service advises works, and so does opening what has the name now.
+    expect(await get().saveProjectToServer("taken-over-mine")).toBeNull();
+    expect(await loadProject("taken-over-mine")).toMatchObject({ state: { duration: 33 } });
+    await get().loadProjectFromServer("taken-over");
+    expect(get().projectRevision?.projectId).not.toBe(mine?.projectId);
+    expect(await get().saveProjectToServer("taken-over")).toBeNull();
+    expect(get().projectRevision).toMatchObject({ name: "taken-over", revision: 2 });
+  }, 90_000);
+
+  it("keeps an edit that was refused earlier when a later save finds the name taken", async () => {
+    await staleProject("taken-later");
+    await get().saveProjectToServer("taken-later");
+    const pending = offered();
+    expect(pending).toMatchObject({ name: "taken-later", baseRevision: 1 });
+    await replace("taken-later");
+    await get().saveProjectToServer("taken-later");
+    expect(offered()).toBe(pending);
+  }, 60_000);
+
+  it("is not deleted from a list that showed the project before it, and the list shows the new one", async () => {
+    await get().saveProjectToServer("taken-listed");
+    const listed = () => get().serverProjects.find((project) => project.name === "taken-listed");
+    const before = listed();
+    if (before === undefined) throw new Error("The list does not show the saved project.");
+    const other = await replace("taken-listed");
+    await get().deleteServerProject(before.name, before.project_id);
+    expect(get().error).toMatch(/no longer holds the project/);
+    expect(await loadProject("taken-listed")).toEqual(other);
+    const after = listed();
+    expect(after?.project_id).toMatch(/^[0-9a-f]{64}$/);
+    expect(after?.project_id).not.toBe(before.project_id);
+    expect(get().deletedProjects.filter((project) => project.name === "taken-listed")).toHaveLength(1);
+
+    useStudioStore.setState({ error: null });
+    await get().deleteServerProject("taken-listed", after?.project_id ?? null);
+    expect(get().error).toBeNull();
+    expect(listed()).toBeUndefined();
+    // Gone by now, and the page's list still names it.
+    useStudioStore.setState({ serverProjects: after === undefined ? [] : [after] });
+    await get().deleteServerProject("taken-listed", after?.project_id ?? null);
+    expect(get().error).toMatch(/not found/i);
+    expect(listed()).toBeUndefined();
   }, 60_000);
 });
 
@@ -396,22 +514,23 @@ describe("listing the projects", () => {
   }, 60_000);
 });
 
-it.each(["success", "conflict"] as const)("keeps the newer refused edit when an older branch ends in %s", async (outcome) => {
+it.each(["success", "conflict"] as const)("keeps the refused edit of another work when an older branch ends in %s", async (outcome) => {
   const name = `branched-${outcome}`;
   await staleProject(name);
   await saveProject(name, { duration: 6 }, 2);
   await get().saveProjectToServer(name);
-  expect(get().refusedEdit).toMatchObject({ baseRevision: 1 });
+  expect(offered()).toMatchObject({ baseRevision: 1 });
   if (outcome === "conflict") await saveProject(`${name}-copy`, {});
   const answer = holdAnswer(`POST /api/project/${name}/branch-refused-edit`);
-  const older = get().keepRefusedEdit(`${name}-copy`);
+  const older = keep(`${name}-copy`);
   await answer.answered;
   await get().loadProjectFromServer(name, 2);
   await get().saveProjectToServer(name);
-  const newer = get().refusedEdit;
-  expect(newer).toMatchObject({ name, baseRevision: 2 });
+  const [first, second] = get().refusedEdits;
+  expect([first, second]).toMatchObject([{ name, baseRevision: 1 }, { name, baseRevision: 2 }]);
   answer.release();
   await older;
-  expect(get().refusedEdit).toBe(newer);
-  expect(get()).toMatchObject({ projectBranchMessage: null, keepingRefusedEdit: false });
+  expect(get().refusedEdits).toEqual(outcome === "success" ? [second] : [first, second]);
+  expect(get().projectBranchMessage).toContain(outcome === "success" ? `Kept as "${name}-copy".` : "unused name");
+  expect(get().keepingRefusedEdit).toBe(false);
 }, 60_000);

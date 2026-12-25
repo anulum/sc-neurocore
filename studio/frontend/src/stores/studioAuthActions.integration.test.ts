@@ -342,7 +342,7 @@ describe("signing out", () => {
   it("forgets the names of the projects, the kept and the deleted ones", async () => {
     await get().loginBrowserUser("alice", password);
     for (const name of ["kept", "thrown-away"]) await get().saveProjectToServer(name);
-    await get().deleteServerProject("thrown-away");
+    await get().deleteServerProject("thrown-away", null);
     expect(get().serverProjects.map((project) => project.name)).toContain("kept");
     expect(get().deletedProjects.map((project) => project.name)).toContain("thrown-away");
     useStudioStore.setState({

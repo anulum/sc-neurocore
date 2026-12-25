@@ -169,8 +169,10 @@ test("keep the submitted edit after switching projects and resolving a branch na
       await keep.click();
       expect((await saved).status()).toBe(200);
       await expect(form).toHaveCount(0);
+      const { project_id } = await won.json() as { project_id: string };
+      expect(project_id).toMatch(/^[0-9a-f]{64}$/);
       expect(attempts).toEqual([
-        { state, base_revision: 1 }, { state, base_revision: 1, branch_name: alternate },
+        { state, base_revision: 1, project_id }, { state, base_revision: 1, project_id, branch_name: alternate },
       ]);
       const projects = [
         { name: alternate, revision: 1, equation: loser, state },

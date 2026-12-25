@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
+import { deleteProject, emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
 import { readModelCompilerChoices } from "../src/modelCompilerPersistence";
 import { useStudioStore } from "../src/stores/studio";
@@ -468,10 +468,24 @@ it("exports the saved receipt across another write and retires it on opening the
   });
   expect(store().current).toBe(93);
   expect(store().result?.states.v).toEqual([53.5, 100]);
-  expect(store().projectRevision).toEqual({ name, revision: latest.revision });
+  expect(store().projectRevision).toMatchObject({ name, revision: latest.revision });
   expect(store().projectSaveResult).toBeNull();
   expect(store().serverProjects.some(p => p.name === other)).toBe(true);
   expect(container.querySelector('button[aria-label$="project evidence bundle"]')).toBeNull();
+}, 120_000);
+
+it("exports no evidence of another project that has the name of the saved one", async () => {
+  await openWorkbench();
+  const name = "taken-project-evidence";
+  const store = useStudioStore.getState;
+  await act(async () => { await store().saveProjectToServer(name); });
+  await deleteProject(name);
+  await saveProject(name, { sourceMode: "ode", equations: ["dv/dt = 1"], duration: 5 });
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>(`button[aria-label="Export ${name} project evidence bundle"]`)?.click();
+    await expect.poll(() => store().projectEvidenceBundleError, { timeout: 60_000 }).toMatch(/no longer holds the project/);
+  });
+  expect(store().projectEvidenceBundle).toBeNull();
 }, 120_000);
 
 it("retries guided synthesis after selecting a routable target without repeating co-simulation", async () => {
