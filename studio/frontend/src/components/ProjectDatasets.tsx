@@ -103,6 +103,7 @@ export default function ProjectDatasets({ name, projectId, refresh, exportAvaila
           {datasets.map(dataset => (
             <li key={dataset.dataset_id}>
               <p>{SOURCE_LABELS[dataset.source_kind]} to Spike Log · Revision {dataset.revision} · Verified lossless</p>
+              <p>Current eligibility: {dataset.artifact.current_eligibility}</p>
               <details>
                 <summary>Signed conversion evidence</summary>
                 <dl>

@@ -108,6 +108,7 @@ function fileFormat(file: File): RecordingFormat | "" {
  */
 export default function RecordingsPanel() {
   const projectRevision = useStudioStore(state => state.projectRevision);
+  const projectOpened = useStudioStore(state => state.projectOpened);
   const [datasetRefresh, setDatasetRefresh] = useState(0);
   const [catalogue, setCatalogue] = useState<RecordingCatalogue | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -394,7 +395,7 @@ export default function RecordingsPanel() {
         }}>Download verified recording</button>
       )}
       {projectRevision !== null && (
-        <ProjectDatasets key={JSON.stringify([projectRevision.name, projectRevision.projectId])} name={projectRevision.name}
+        <ProjectDatasets key={JSON.stringify([projectOpened, projectRevision.name, projectRevision.projectId])} name={projectRevision.name}
           projectId={projectRevision.projectId} refresh={datasetRefresh} exportAvailable={catalogue?.dataset_export_available === true} />
       )}
     </section>

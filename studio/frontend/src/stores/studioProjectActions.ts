@@ -225,6 +225,7 @@ export function createStudioProjectActions(
         modelDetail: null,
         ...compilerConfigurationInvalidatedState(),
         projectRevision: studioProjectRevisionFromLoadResponse(data, name),
+        projectOpened: versions.opened,
       });
       runRestoredExperiment(projectState);
     } catch (e) {

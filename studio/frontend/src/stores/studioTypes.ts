@@ -268,6 +268,8 @@ export interface StudioState extends StudioSettledEquations {
   projectSaveResult: ProjectSaveResponse | null;
   /** The workspace revision the editor loaded or last wrote. */
   projectRevision: StudioProjectRevisionPointer | null;
+  /** Rises with each project that is opened, also with the same one again. What belongs to one opening begins anew with it. */
+  projectOpened: number;
   /** Workspaces waiting in the recoverable trash, newest first. */
   deletedProjects: DeletedProjectSummary[];
   /** Failure of the list of deleted projects, shown apart from other errors with a retry of its own. */

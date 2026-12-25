@@ -41,6 +41,7 @@ export default defineConfig({
     "notebook-export-live.spec.ts",
     "operator-readiness-live.spec.ts",
     "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
+    "project-datasets-live.spec.ts",
     "render-timing-live.spec.ts",
     "recording-form-live.spec.ts",
     "review-live.spec.ts",

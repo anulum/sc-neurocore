@@ -58,7 +58,7 @@ export const studioInitialData = {
   graphWorkspaceId: initialGraphWorkspaceId(), graphContextToken: { restored: false }, graphJobRecovery: null,
   populationModelContract: null,
   graphHistory: emptyGraphHistory(),
-  projectSaveResult: null, projectRevision: null, serverProjects: [], serverProjectsError: null,
+  projectSaveResult: null, projectRevision: null, projectOpened: 0, serverProjects: [], serverProjectsError: null,
   deletedProjects: [], deletedProjectsError: null, pipelineResult: null, pipelineRunning: false, pipelineInputRevision: 0,
   synthTarget: "ice40", synthTargetRevision: 0, synthResult: null, synthEstimate: null, multiTargetResult: null,
   latestSynthesisJobId: null, latestMultiTargetSynthesisJobId: null, toolsAvailable: null, toolsAvailableError: null,

@@ -154,8 +154,10 @@ into project** also attaches the verified evidence to the revision selected
 when you start the import. **Project datasets** lists the recording owner's
 attachments with the signed manifest and conversion identities. **Download
 Spike Log** checks the saved native file against the signed target reference
-before sending it. Saving a later project revision keeps the earlier
-attachments. A competing save before attachment asks you to retry against
+before sending it. **Current eligibility** states what the selected policy said
+of the conversion when it was attached. Saving a later project revision keeps
+the earlier attachments, and opening the project again reads the list anew.
+A competing save before attachment asks you to retry against
 the current revision. If the signature or approval is unavailable, the job
 still offers its verified import ZIP.
 
