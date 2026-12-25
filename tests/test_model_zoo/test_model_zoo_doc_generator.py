@@ -34,7 +34,13 @@ class _Bare(DecayPlugin):
 
 
 class _Announcing(PluginRegistry):
-    """A registry that lists a model before its plugin is there."""
+    """A registry that lists a model before its plugin is there.
+
+    The registry is a public class that others may extend, and ``get`` states that a
+    name can be without a plugin. The registry of this package drops no name, so an
+    extension that finds its plugins later is the one caller that brings such a name to
+    the index.
+    """
 
     def list_plugins(self) -> list[str]:
         """Add a name that ``get`` does not know yet."""
@@ -95,8 +101,20 @@ class TestDocGenerator:
             "**Description**: Decays.",
         ]
 
+    def test_the_registry_lists_no_name_without_its_plugin(self) -> None:
+        """Every listed name is found, also after a plugin took the place of another."""
+        registry = PluginRegistry.with_builtins()
+        registry.register(DecayPlugin())
+        replacement = LIFPlugin()
+        registry.register(replacement)
+        names = registry.list_plugins()
+        assert names == ["AdEx", "Decay", "Hodgkin-Huxley", "Izhikevich", "LIF"]
+        found = [registry.get(name) for name in names]
+        assert [plugin.meta().name for plugin in found if plugin is not None] == names
+        assert registry.get("LIF") is replacement
+
     def test_the_index_skips_a_name_without_a_plugin(self) -> None:
-        """Only models that can be used are listed."""
+        """Only models that can be used are listed when an extension announces another."""
         registry = _Announcing()
         registry.register(LIFPlugin())
         index = DocGenerator().generate_index(registry)
