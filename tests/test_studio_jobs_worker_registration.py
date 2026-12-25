@@ -126,19 +126,25 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
         ]
     elif case in {"grant-silent", "registration-behind-held-lock"}:
         # The real entry point runs unchanged; a profile hook only marks the moment
-        # at which the worker begins to wait for its grant.
+        # at which the worker begins to wait for its grant, and says whether the
+        # worker had asked by then how long its own start took.
         entrypoint = [
             "-c",
             "import sys\n"
             "from pathlib import Path\n"
             "from sc_neurocore.studio.platform import jobs_worker_registration as registration\n"
+            "from sc_neurocore.studio.platform import worker_host\n"
             "from sc_neurocore.studio.platform.process_worker import main\n"
             "marker = Path(sys.argv.pop(1))\n"
             "wait = registration.await_worker_registration.__code__\n"
+            "measure = worker_host.worker_start_allowance.__code__\n"
+            "measured = []\n"
             "def observe(frame, event, argument):\n"
+            "    if event == 'call' and frame.f_code is measure:\n"
+            "        measured.append('start measured')\n"
             "    if event == 'call' and frame.f_code is wait:\n"
             "        sys.setprofile(None)\n"
-            "        marker.touch()\n"
+            "        marker.write_text(' '.join(measured))\n"
             "sys.setprofile(observe)\n"
             "raise SystemExit(main())\n",
             str(grant_wait),
@@ -217,6 +223,9 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
         assert child.returncode == (0 if valid else 1), stderr
         if case == "no-worker-db":
             assert b"sqlite3.connect events: 0" in stderr
+        if case in {"grant-silent", "registration-behind-held-lock"}:
+            # A measure taken after the wait would count the wait as the host's slowness.
+            assert grant_wait.read_text() == "start measured"
         evidence = json.loads(result.read_text())
         assert evidence["status"] == ("completed" if valid else "failed")
         # Only a start that took too long is told to the caller as a busy host.

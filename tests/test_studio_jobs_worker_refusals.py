@@ -15,7 +15,10 @@ import pytest
 from sc_neurocore.studio.graph_job import GraphJobRefused
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE, public_job_error
 from sc_neurocore.studio.platform.jobs_worker_refusals import (
+    ANALYSIS_INPUT_REFUSED,
+    ANALYSIS_RUN_FAILED,
     WORKER_FAILURE_SCHEMA,
+    WorkerRunRefused,
     worker_job_error,
     worker_refusal_code,
 )
@@ -74,6 +77,19 @@ def test_the_state_of_stored_weights_reaches_the_public_side(message: str) -> No
         {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": code}, diagnostic="private"
     )
     assert public_job_error(projected) == message
+
+
+@pytest.mark.parametrize("message", [ANALYSIS_INPUT_REFUSED, ANALYSIS_RUN_FAILED])
+def test_a_refused_run_tells_its_sentence_and_keeps_its_diagnostic(message: str) -> None:
+    """The sentence alone selects the code; a sentence in the diagnostic selects none."""
+    refusal = WorkerRunRefused(message, diagnostic="constructor: /operator-private/example")
+    projected = worker_job_error(
+        {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": worker_refusal_code(refusal)},
+        diagnostic=str(refusal),
+    )
+    assert public_job_error(projected) == message
+    assert str(projected) == "constructor: /operator-private/example"
+    assert worker_refusal_code(WorkerRunRefused("not reviewed", diagnostic=message)) is None
 
 
 @pytest.mark.parametrize(

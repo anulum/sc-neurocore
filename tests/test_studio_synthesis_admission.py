@@ -11,7 +11,9 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,15 @@ SOURCE = (COMPILE, "source_payload")
 NOT_EXACT = "Selected RTL co-simulation is not bit-exact and completed."
 BAD_PARAMETERS = "Selected RTL compile source parameters are invalid."
 NO_JSON = "Selected RTL compile evidence holds a value that JSON cannot carry."
+SHARED_FIELDS = (
+    "dt",
+    "integrator",
+    "model_name",
+    "q_format",
+    "rng_seed",
+    "schema_name",
+    "schema_sha256",
+)
 
 
 @pytest.fixture(scope="module")
@@ -133,10 +144,13 @@ def _refusal(studio: TestClient, route: str, request: dict[str, Any]) -> object:
             "0" * 64,
             "Selected RTL does not match the co-simulated source digest.",
         ),
-        (
-            (PARITY, "configuration", "q_format"),
-            "Q16.16",
-            "Selected RTL compile/co-simulation field 'q_format' does not match.",
+        *(
+            (
+                (PARITY, "configuration", key),
+                "another",
+                f"Selected RTL compile/co-simulation field '{key}' does not match.",
+            )
+            for key in SHARED_FIELDS
         ),
         (
             (PARITY, "module_name"),
@@ -211,3 +225,23 @@ def test_a_record_from_python_needs_names_and_json_values(selected: dict[str, An
                 cosim_parity=request[PARITY],
             )
         assert str(refused.value) == reason
+
+
+def test_a_record_too_deep_for_the_encoder_is_refused(selected: dict[str, Any]) -> None:
+    """The depth it can write depends on the stack, so the call gets a stack of a known size."""
+    nested: dict[str, object] = {}
+    for _ in range(100_000):  # one level takes far more than the ten bytes there are for it
+        nested = {"deeper": nested}
+    request = _changed(selected, (*SOURCE, "note"), nested)
+    usual = threading.stack_size(1024 * 1024)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as own_stack:
+            fault = own_stack.submit(
+                selected_rtl_chain,
+                request["verilog"],
+                compile_traceability=request[COMPILE],
+                cosim_parity=request[PARITY],
+            ).exception()
+    finally:
+        threading.stack_size(usual)
+    assert isinstance(fault, AuthoredRefusal) and str(fault) == NO_JSON

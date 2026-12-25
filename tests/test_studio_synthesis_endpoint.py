@@ -79,6 +79,7 @@ class TestSynthesisEndpoint:
         response = client.post("/api/synth/terminal", json=payload)
 
         assert response.status_code == 422
+        assert [fault["loc"] for fault in response.json()["detail"]] == [["body", missing]]
 
     def test_terminal_rejects_target_without_pnr(self, client: TestClient) -> None:
         """A terminal request for a target without place and route is rejected with 422."""
@@ -93,6 +94,7 @@ class TestSynthesisEndpoint:
         )
 
         assert response.status_code == 422
+        assert [fault["loc"] for fault in response.json()["detail"]] == [["body", "target"]]
 
     def test_synth_all_valid_targets(self, client: TestClient) -> None:
         """Each valid target synthesises and reports itself."""

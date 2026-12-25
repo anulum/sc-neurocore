@@ -34,9 +34,11 @@ from tests.studio_worker_guard_support import GuardInterrupter, guard_gone, next
 REPOSITORY = Path(__file__).resolve().parents[1]
 ATTEMPTS = 20
 _ALLOWANCE = """
-import resource, sys, time
+import os, resource, sys, time
 from sc_neurocore.studio.platform.worker_host import worker_start_allowance
 time.sleep(1.0)
+if sys.argv[1] == "new" and os.fork():
+    os._exit(os.waitstatus_to_exitcode(os.wait()[1]))
 descriptors = resource.getrlimit(resource.RLIMIT_NOFILE)
 if sys.argv[1] == "unreadable":
     resource.setrlimit(resource.RLIMIT_NOFILE, (0, descriptors[1]))
@@ -81,7 +83,7 @@ def _interpreters_that_start_slowly(folder: Path, seconds: float) -> Iterator[Pa
 
 
 def _allowance(case: str) -> tuple[float, float]:
-    """Return what a process one second old allows, and how long that process lived."""
+    """Return what a process one second old, or its new child, allows, and how long it lived."""
     path = os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY)))
     started = time.monotonic()
     done = subprocess.run(
@@ -100,6 +102,12 @@ def test_the_allowance_grows_with_the_start_of_the_process() -> None:
     allowance, lifetime = _allowance("readable")
     assert allowance >= START_ALLOWANCE_FACTOR * 1.0
     assert allowance <= START_ALLOWANCE_FACTOR * (lifetime + 0.02)
+
+
+def test_a_process_that_has_just_started_allows_no_less_than_the_least() -> None:
+    """Ten times the start of a process that is only just there would be next to nothing."""
+    allowance, _ = _allowance("new")
+    assert allowance >= LEAST_START_SECONDS
 
 
 def test_a_process_whose_start_cannot_be_read_allows_the_least() -> None:

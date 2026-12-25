@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from sc_neurocore.studio.api import synthesis as synthesis_routes
 from sc_neurocore.studio.api.runtime import build_studio_api_context
 from sc_neurocore.studio.platform import build_default_studio_runtime_settings
+from tests.test_studio_synthesis_terminal import selected_request
 
 
 def test_process_receipt_names_exact_job_and_preserves_stored_result(tmp_path: Path) -> None:
@@ -75,16 +76,7 @@ def test_default_process_response_retains_existing_shape(tmp_path: Path) -> None
     [
         ("run", "SYNTHESIS_RUN_PROCESS_TASK", {"verilog": "module t; endmodule"}),
         ("multi-target", "SYNTHESIS_MULTI_TARGET_PROCESS_TASK", {"verilog": "module t; endmodule"}),
-        (
-            "terminal",
-            "SYNTHESIS_TERMINAL_PROCESS_TASK",
-            {
-                "verilog": "module t; endmodule",
-                "target": "ice40",
-                "compile_traceability": {},
-                "cosim_parity": {},
-            },
-        ),
+        ("terminal", "SYNTHESIS_TERMINAL_PROCESS_TASK", None),
         ("pnr", "SYNTHESIS_PNR_PROCESS_TASK", {"json_path": "controlled.json"}),
     ],
 )
@@ -93,9 +85,11 @@ def test_synthesis_routes_return_the_executed_process_receipt(
     monkeypatch: pytest.MonkeyPatch,
     route: str,
     task_constant: str,
-    payload: dict[str, object],
+    payload: dict[str, object] | None,
 ) -> None:
     """Real routing and process execution preserve identity; substitute EDA task only."""
+    if payload is None:  # the terminal judges its records first, so it gets real ones
+        payload = selected_request()
     monkeypatch.setattr(synthesis_routes, task_constant, "tests.studio_job_tasks:process_echo_task")
     app = FastAPI()
     context = build_studio_api_context(

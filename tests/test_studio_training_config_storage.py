@@ -234,6 +234,10 @@ def _completed_training(
         json.loads(line)
         for line in manager.read_artifact(job_id, "training/events.jsonl").payload.splitlines()
     ]
+    if endpoint.endswith("/attach"):
+        # A run that starts from given weights tells first that it has loaded them.
+        loaded = events.pop(0)
+        assert loaded["event"] == "attach" and loaded["data"]["loaded_key_count"] > 0
     assert [event["event"] for event in events] == [
         "config",
         *(["epoch"] * len(epochs)),

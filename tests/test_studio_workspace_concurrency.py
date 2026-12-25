@@ -51,6 +51,7 @@ from sc_neurocore.studio.workspace_lock import (
 )
 from sc_neurocore.studio.workspace_store import (
     WorkspaceConflict,
+    WorkspaceNameTaken,
     WorkspaceRevision,
     WorkspaceStore,
 )
@@ -540,7 +541,7 @@ class TestLifecycleUnderTheLock:
         refused = [item for item in outcomes if isinstance(item, BaseException)]
 
         assert len(restored) == 1
-        assert [type(error) for error in refused] == [WorkspaceConflict]
+        assert [type(error) for error in refused] == [WorkspaceNameTaken]
         assert (root / "demo" / "head.json").is_file()
         assert not (root / "demo" / "demo").exists(), "a restore moved into the other's directory"
 

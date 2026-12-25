@@ -104,8 +104,9 @@ LIVE = {**STATE, "note": "live"}
 
 
 def _save_live(client: TestClient, root: Path) -> None:
-    """Save another project under the name of the deleted one."""
+    """Save another project twice under the name of the deleted one."""
     _save(client, "reviewed", LIVE, None)
+    _save(client, "reviewed", LIVE, 1)
 
 
 def _copy_an_old_file(client: TestClient, root: Path) -> None:
@@ -154,10 +155,10 @@ def _stored(root: Path) -> dict[str, bytes]:
 @pytest.mark.parametrize(
     ("occupy", "revision", "readable"),
     [
-        (_save_live, 1, True),
+        (_save_live, 2, True),
         (_copy_an_old_file, 0, True),
-        (_damage_the_head, 1, False),
-        (_lose_the_head, 1, False),
+        (_damage_the_head, 2, False),
+        (_lose_the_head, 2, False),
     ],
 )
 def test_a_deleted_project_waits_while_its_name_is_in_use(
