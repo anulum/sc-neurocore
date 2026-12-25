@@ -15,7 +15,7 @@ from typing import Any, Sequence
 import numpy as np
 
 from ..compiler.equation_compiler import Q88, compile_to_verilog
-from ..hdl_gen._ident import sanitize_ident
+from ..hdl_gen._ident import equation_ident, sanitize_ident
 from ..neurons.equation_builder import EquationNeuron, from_equations
 from .neuron_graph import NeuronSpec
 from .neuron_templates import NEURON_TEMPLATES
@@ -72,7 +72,7 @@ def _neuron_param_override(
         raw = int(arr[neuron_idx]) if arr.shape[0] == pop.n_neurons else int(arr[0])
         qval = raw & mask
         if qval != defaults[pname]:
-            vname = f"P_{sanitize_ident(pname, context='parameter name').upper()}"
+            vname = f"P_{equation_ident(pname, state=False).upper()}"
             fragments.append(f".{vname}({data_width}'sd{qval})")
     if rng_stream is not None:
         # Each instance draws from its own Philox stream (see population_stream).
@@ -389,7 +389,7 @@ def plan_population_modules(
                 if dt_varies:
                     parts.append(f"dt_{dt_code:0{hex_width}x}")
                 for pname in varying_params:
-                    safe_p = sanitize_ident(pname, context="parameter name").lower()
+                    safe_p = equation_ident(pname, state=False).lower()
                     parts.append(f"{safe_p}_{qmap[pname]:0{hex_width}x}")
                 candidate = f"{ntype}_{'_'.join(parts)}"
             else:

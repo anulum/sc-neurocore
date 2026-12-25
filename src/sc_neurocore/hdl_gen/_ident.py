@@ -343,8 +343,26 @@ def sanitize_ident(name: str, context: str = "identifier") -> str:
     return _checked_ident(name, context, _VERILOG_RESERVED)
 
 
-def _equation_ident(name: str, *, state: bool) -> str:
-    """Check a model stem and the derivative wire that can itself form a keyword."""
+def equation_ident(name: str, *, state: bool) -> str:
+    """Check a model stem and the derivative wire that can itself form a keyword.
+
+    Parameters
+    ----------
+    name : str
+        State or parameter name in the equation.
+    state : bool
+        Whether the compiler creates a derivative wire for this name.
+
+    Returns
+    -------
+    str
+        The unchanged name before the compiler adds a prefix or suffix.
+
+    Raises
+    ------
+    HardwareNameRefused
+        If the model name is invalid or its derivative is a keyword.
+    """
     context = "state variable" if state else "parameter name"
     stem = _checked_ident(name, context, _EQUATION_RESERVED)
     # P_NAME, name_reg, name_next and name_out cannot be keywords.

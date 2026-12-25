@@ -32,7 +32,7 @@ from xml.etree.ElementTree import Element, SubElement, tostring  # nosec B405
 
 from sc_neurocore.compiler.equivalence_miter import MiterPort, parse_module_interface
 
-from ._ident import sanitize_ident
+from ._ident import equation_ident, sanitize_ident
 from .bus_interface import generate_bus_wrapper, generate_register_map
 
 parseString = importlib.import_module("defusedxml.minidom").parseString
@@ -193,7 +193,7 @@ def _neuron_ports(
         ports.append(MiterPort(given, width, True, "input"))
     ports.append(MiterPort("spike_out", 1, False, "output"))
     for state in states:
-        output = sanitize_ident(state, context="state name") + "_out"
+        output = equation_ident(state, state=True) + "_out"
         ports.append(MiterPort(output, data_width, True, "output"))
     names = [port.name for port in ports]
     repeated = sorted({name for name in names if names.count(name) > 1})

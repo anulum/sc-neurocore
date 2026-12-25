@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -158,8 +159,7 @@ def test_reserved_identifiers_across_hdl_outputs(word: str) -> None:
         equation_to_fpga("dv/dt = I", init={"v": 0.0}, module_name=word)
     with pytest.raises(HardwareNameRefused, match=f"module name: '{word}'"):
         neuron_wrapper(word)
-    with pytest.raises(HardwareNameRefused, match=f"state name: '{word}'"):
-        neuron_wrapper("dut", state_vars=[word])
+    assert f"{word}_out" in neuron_wrapper("dut", state_vars=[word])
     with pytest.raises(HardwareNameRefused, match=f"parameter name: '{word}'"):
         neuron_wrapper("dut", params={word: 16})
     with pytest.raises(HardwareNameRefused, match=f"layer name: '{word}'"):
@@ -278,3 +278,81 @@ def test_derivative_wire_cannot_be_a_keyword(wire: str) -> None:
         equation_to_fpga(f"d{name}/dt = I", init={name: 0.0})
     _, rtl = equation_to_fpga("dv/dt = I", params={name: 1.0}, init={"v": 0.0})
     assert f"P_{name.upper()}" in rtl
+
+
+def test_equation_keyword_matrix(tmp_path: Path) -> None:
+    """Compile every accepted model stem as both a state and a parameter."""
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import (
+        generate_bittrue_kernel_from_neuron,
+    )
+    from sc_neurocore.hdl_gen._ident import _VERILOG_RESERVED
+
+    if not shutil.which("iverilog") or not shutil.which("gcc"):
+        pytest.skip("The keyword matrix needs Icarus and GCC")
+    assert len(_VERILOG_RESERVED) == 248
+    words = sorted(_VERILOG_RESERVED) + sorted(
+        w[1:] for w in _VERILOG_RESERVED if w.startswith("d")
+    )
+    circuits: list[str] = []
+    kernels: list[str] = []
+    rejected: set[str] = set()
+    for state in (True, False):
+        start = len(circuits)
+        for index, name in enumerate(words):
+            var = name if state else "v"
+            module = f"probe_{int(state)}_{index}"
+            try:
+                neuron, rtl = equation_to_fpga(
+                    f"d{var}/dt = I",
+                    init={var: 0.0},
+                    params={} if state else {name: 1.0},
+                    module_name=module,
+                )
+            except HardwareNameRefused as error:
+                assert repr(name) in str(error)
+                continue
+            circuits.append(rtl)
+            try:
+                kernel = generate_bittrue_kernel_from_neuron(neuron, module)
+            except HardwareNameRefused as error:
+                assert state and repr(name) in str(error) and "reserved word of C" in str(error)
+                rejected.add(name)
+                continue
+            path = tmp_path / f"{module}.c"
+            path.write_text(kernel, encoding="utf-8")
+            kernels.append(str(path))
+        assert len(circuits) - start == (155 if state else 162)
+    assert rejected == set(
+        [
+            "break",
+            "continue",
+            "return",
+            "const",
+            "do",
+            "enum",
+            "extern",
+            "int",
+            "restrict",
+            "static",
+            "struct",
+            "typedef",
+            "union",
+            "void",
+        ]
+    )
+    source = tmp_path / "models.sv"
+    source.write_text("\n".join(circuits), encoding="utf-8")
+    subprocess.run(["iverilog", "-g2012", "-tnull", str(source)], check=True)
+    subprocess.run(["gcc", "-std=c11", "-fsyntax-only", *kernels], check=True)
+
+
+@pytest.mark.parametrize("name", ["fn", "match", "self", "type"])
+def test_rust_state_field_cannot_be_a_keyword(name: str) -> None:
+    """Rust emits the state name as a bare field."""
+    from sc_neurocore.compiler.intelligence.bit_true_kernel import (
+        generate_bittrue_kernel_from_neuron,
+    )
+
+    neuron, _ = equation_to_fpga(f"d{name}/dt = I", init={name: 0.0})
+    with pytest.raises(HardwareNameRefused, match=f"'{name}'.*reserved word of Rust"):
+        generate_bittrue_kernel_from_neuron(neuron, language="rust")

@@ -29062,6 +29062,26 @@ This is the shared project policy for generated HDL names, not a
 complete parser for escaped Verilog identifiers. It has no side effects
 and does not qualify the generated circuit or a synthesis target.
 
+### Function `equation_ident(name, *, state)`
+Check a model stem and the derivative wire that can itself form a keyword.
+
+Parameters
+----------
+name : str
+    State or parameter name in the equation.
+state : bool
+    Whether the compiler creates a derivative wire for this name.
+
+Returns
+-------
+str
+    The unchanged name before the compiler adds a prefix or suffix.
+
+Raises
+------
+HardwareNameRefused
+    If the model name is invalid or its derivative is a keyword.
+
 ---
 
 ## Module `hdl_gen._live_parameter_bank`

@@ -12,7 +12,7 @@ from typing import Mapping, Sequence
 import numpy as np
 
 from ..compiler.equation_compiler import Q88, compile_to_datapath
-from ..hdl_gen._ident import comment_text, sanitize_ident
+from ..hdl_gen._ident import comment_text, equation_ident, sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
 from .fpga_compilation_result import FoldedResourceMetrics
 from .fpga_connection_routing import (
@@ -650,7 +650,7 @@ def build_folded_interconnect(
             param_ports=type_het_params.get(ntype, []),
             random_precision=random_precision,
         )
-        svars = [sanitize_ident(v, context="state variable") for v in pop_neuron.equations]
+        svars = [equation_ident(v, state=True) for v in pop_neuron.equations]
         type_svars[ntype] = svars
         type_state_w[ntype] = len(svars) * data_width
         type_init_packed[ntype] = pop_init_packed[-1]
@@ -801,7 +801,7 @@ def build_folded_interconnect(
     for ntype, het_names in type_het_params.items():
         same_type = [pi for pi, pop in enumerate(pops) if pop.neuron_type == ntype]
         for pname in het_names:
-            pkey = sanitize_ident(pname, context="parameter name").lower()
+            pkey = equation_ident(pname, state=False).lower()
             for pi in same_type:
                 pop = pops[pi]
                 sig = f"param_{pkey}_{pi}"
@@ -913,8 +913,8 @@ def build_folded_interconnect(
             lines.append(f"        .P_RNG_STREAM({stream_mux}),")
         # Heterogeneous parameters streamed from the per-neuron ROM into the PE's ports.
         for pname in type_het_params.get(ntype, []):
-            pkey = sanitize_ident(pname, context="parameter name").lower()
-            vname = f"P_{sanitize_ident(pname, context='parameter name').upper()}"
+            pkey = equation_ident(pname, state=False).lower()
+            vname = f"P_{equation_ident(pname, state=False).upper()}"
             lines.append(f"        .{vname}(param_{pkey}_{ntype}),")
         lines.extend(
             f"        .{svars[k]}_reg(cur_state_{ntype}{slice_of(k)})," for k in range(len(svars))

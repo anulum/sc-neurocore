@@ -40,7 +40,7 @@ import math
 import re
 
 from ...neurons.equation_builder import EquationNeuron
-from ...hdl_gen._ident import sanitize_ident
+from ...hdl_gen._ident import HardwareNameRefused, equation_ident, sanitize_ident
 from ..c_fixed_emitter import (
     _emit_neuron_expr,
     emit_c_fixed_expr,
@@ -343,6 +343,125 @@ def _validate_modes(q: Q88) -> None:
         )
 
 
+_FIELD_KEYWORDS = {
+    "c": frozenset(
+        [
+            "auto",
+            "break",
+            "case",
+            "char",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "extern",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "inline",
+            "int",
+            "long",
+            "register",
+            "restrict",
+            "return",
+            "short",
+            "signed",
+            "sizeof",
+            "static",
+            "struct",
+            "switch",
+            "typedef",
+            "union",
+            "unsigned",
+            "void",
+            "volatile",
+            "while",
+            "_Alignas",
+            "_Alignof",
+            "_Atomic",
+            "_Bool",
+            "_Complex",
+            "_Generic",
+            "_Imaginary",
+            "_Noreturn",
+            "_Static_assert",
+            "_Thread_local",
+        ]
+    ),
+    "rust": frozenset(
+        [
+            "as",
+            "async",
+            "await",
+            "break",
+            "const",
+            "continue",
+            "crate",
+            "dyn",
+            "else",
+            "enum",
+            "extern",
+            "false",
+            "fn",
+            "for",
+            "if",
+            "impl",
+            "in",
+            "let",
+            "loop",
+            "match",
+            "mod",
+            "move",
+            "mut",
+            "pub",
+            "ref",
+            "return",
+            "self",
+            "Self",
+            "static",
+            "struct",
+            "super",
+            "trait",
+            "true",
+            "type",
+            "unsafe",
+            "use",
+            "where",
+            "while",
+            "abstract",
+            "become",
+            "box",
+            "do",
+            "final",
+            "gen",
+            "macro",
+            "override",
+            "priv",
+            "try",
+            "typeof",
+            "unsized",
+            "virtual",
+            "yield",
+            "_",
+        ]
+    ),
+}
+
+
+def _kernel_state(name: str, language: str) -> str:
+    """State fields occur verbatim in C and Rust, unlike the decorated HDL wires."""
+    stem = equation_ident(name, state=True)
+    if stem in _FIELD_KEYWORDS[language]:
+        raise HardwareNameRefused(
+            f"Invalid state variable: {stem!r}. It is a reserved word of {language.title()}."
+        )
+    return stem
+
+
 def _preamble_c(q: Q88) -> list[str]:
     """Emit C word arithmetic helpers and constants for the chosen format.
 
@@ -602,7 +721,7 @@ def generate_bittrue_kernel(
     q = Q88(data_width=data_width, fraction=fraction)
     _validate_modes(q)
 
-    safe = {v: sanitize_ident(v, context="state variable") for v in equations}
+    safe = {v: _kernel_state(v, language) for v in equations}
     ref = "self." if language == "rust" else "s->"
     state_map = {v: f"{ref}{safe[v]}" for v in equations}
     q.require_in_range(1.0, "dt")  # this form steps by dt = 1.0, outside a Q1.f word
@@ -844,12 +963,8 @@ def generate_bittrue_kernel_from_neuron(
         own_fields.add("threshold_lfsr")
     if neuron.threshold_expr and getattr(neuron, "_edge_detection", False):
         own_fields.add("thr_prev")
-    state_fields = {
-        field
-        for var in neuron.equations
-        for field in (sanitize_ident(var, context="state variable"),)
-        for field in (field, f"{field}_out")
-    }
+    safe = {v: _kernel_state(v, language) for v in neuron.equations}
+    state_fields = {field for stem in safe.values() for field in (stem, f"{stem}_out")}
     clashes = sorted(state_fields & own_fields)
     if clashes:
         raise ValueError(
@@ -865,7 +980,6 @@ def generate_bittrue_kernel_from_neuron(
             "increase fraction or dt."
         )
 
-    safe = {v: sanitize_ident(v, context="state variable") for v in neuron.equations}
     ref = "self." if language == "rust" else "s->"
     state_map = {v: f"{ref}{safe[v]}" for v in neuron.equations}
     param_map = {p: signed_q(q, v) for p, v in {**neuron.parameters, **neuron.constants}.items()}

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import NamedTuple
 
-from ..hdl_gen._ident import _equation_ident
+from ..hdl_gen._ident import equation_ident
 from ..neurons.equation_builder import EquationNeuron
 from .equation_lowering import prepare_neuron
 from .verilog_compiler_config import Q88
@@ -40,7 +40,7 @@ def parameter_ports(neuron: EquationNeuron) -> dict[str, str]:
     """
     names: dict[str, str] = {}
     for name in {**neuron.parameters, **neuron.constants}:
-        safe = _equation_ident(name, state=False)
+        safe = equation_ident(name, state=False)
         candidates = [f"P_{safe.upper()}", f"P_{safe}"]
         suffix = 2
         while candidates[0] in names.values():
@@ -204,6 +204,6 @@ def neuron_ports(
     return NeuronPorts(
         data_width=data_width,
         fraction=fraction,
-        states=tuple(_equation_ident(name, state=True) for name in lowered.equations),
+        states=tuple(equation_ident(name, state=True) for name in lowered.equations),
         parameters=MappingProxyType({ports[name]: q.encode(values[name]) for name in names}),
     )

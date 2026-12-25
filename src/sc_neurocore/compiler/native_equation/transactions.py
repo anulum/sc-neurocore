@@ -14,7 +14,7 @@ import ast
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from ...hdl_gen._ident import sanitize_ident
+from ...hdl_gen._ident import equation_ident
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions, prepare_neuron
 from .arithmetic import EquationArithmetic
@@ -111,7 +111,7 @@ def lower_neuron(
     if pipeline_stages and pipeline_points:
         raise ValueError("global and explicit multiply pipelining are mutually exclusive")
     neuron = prepare_neuron(neuron)
-    names = {name: sanitize_ident(name, context="state variable") for name in neuron.equations}
+    names = {name: equation_ident(name, state=True) for name in neuron.equations}
     if "spike" in names.values() or neuron.spike_value_expr and "spike_value" in names.values():
         raise ValueError("state output collides with a spike output")
     if neuron.substeps > 1 and not getattr(neuron, "_edge_detection", False):

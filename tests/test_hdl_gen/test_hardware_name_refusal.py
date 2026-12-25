@@ -112,8 +112,6 @@ def test_a_text_for_a_comment_never_ends_it(text: str) -> None:
     [
         ("θ", f"Invalid state variable: 'θ'. {_RULE}"),
         ("end", "Invalid state variable: 'end'. It is a reserved word of Verilog."),
-        ("cell", "Invalid state variable: 'cell'. It is a reserved word of Verilog."),
-        ("logic", "Invalid state variable: 'logic'. It is a reserved word of Verilog."),
     ],
 )
 def test_a_state_that_runs_but_has_no_circuit_is_refused_with_its_reason(
@@ -130,3 +128,11 @@ def test_a_state_that_runs_but_has_no_circuit_is_refused_with_its_reason(
         "field": "equations",
         "reason": reason,
     }
+
+
+@pytest.mark.parametrize("state", ["cell", "logic"])
+def test_precision_accepts_a_decorated_state(client: TestClient, state: str) -> None:
+    """The fixed-point comparison accepts the same state as the circuit."""
+    model = {"equations": [f"d{state}/dt = (-{state} + I) / 5"], "params": {}, "duration": 1.0}
+    answer = client.post("/api/precision", json=model)
+    assert answer.status_code == 200, answer.text

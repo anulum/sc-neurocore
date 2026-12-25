@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from ...hdl_gen._ident import sanitize_ident
+from ...hdl_gen._ident import equation_ident
 from ...neurons.equation_builder import EquationNeuron
 from .arithmetic import EquationArithmetic
 from .expressions import EquationExpressions
@@ -101,7 +101,7 @@ def integrate(
         candidates: dict[str, int] = {}
         environment = dict(states)
         for name, expression in neuron.equations.items():
-            safe = sanitize_ident(name, context="state variable")
+            safe = equation_ident(name, state=True)
             increment = scaled(
                 evaluate(expression, environment, wide), neuron.dt, f"_dt_mul_{safe}"
             )

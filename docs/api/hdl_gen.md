@@ -33,6 +33,12 @@ named `cell` produces `P_CELL`. These are legal identifiers. A state named
 `o` would produce the reserved word `do` as its derivative wire, so the
 compiler refuses it and names both the state and the wire.
 
+The bit-true C and Rust kernels use the state name itself as a field.
+A state called `cell` works in both kernels and in the circuit. A state
+called `int` works in the circuit but the C kernel refuses it because
+it is a C keyword. A parameter wired directly to a bus port must still
+be a valid port name.
+
 The BRAM array, DVS–AER bridge and weight ROM check the module name before
 writing Verilog. COE and MIF files contain only memory data and ignore the
 module name. An equivalence miter checks its own name, both module names,

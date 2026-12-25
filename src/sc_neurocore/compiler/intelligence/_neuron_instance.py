@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from ...hdl_gen._ident import sanitize_ident
+from ...hdl_gen._ident import equation_ident, sanitize_ident
 
 _FIXED_PORTS = ("clk", "rst", "en", "I_t", "spike_out")
 
@@ -141,7 +141,7 @@ def wrapped_neuron(
         if type(width) is not int or width < 1:
             raise ValueError(f"width of {name!r} must be a positive integer, got {width!r}")
     states = tuple(
-        sanitize_ident(state, context="state name")
+        equation_ident(state, state=True)
         for state in (("v",) if state_vars is None else state_vars)
     )
     if not states:

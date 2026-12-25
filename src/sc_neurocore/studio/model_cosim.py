@@ -24,7 +24,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import (
 )
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler_config import Q88
-from sc_neurocore.hdl_gen import sanitize_ident
+from sc_neurocore.hdl_gen._ident import equation_ident
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.bit_true_execution import (
@@ -410,7 +410,7 @@ def simulate_phases(
 def _signal_names(neuron: EquationNeuron) -> list[str]:
     return [
         "spike_out",
-        *(f"{sanitize_ident(name, context='state variable')}_out" for name in neuron.equations),
+        *(f"{equation_ident(name, state=True)}_out" for name in neuron.equations),
     ]
 
 
@@ -425,7 +425,7 @@ def _rtl_testbench(
     A reset pulse is asynchronous: it lands between two edges, after the row
     of the previous cycle is printed and before the next edge.
     """
-    variables = [sanitize_ident(name, context="state variable") for name in neuron.equations]
+    variables = [equation_ident(name, state=True) for name in neuron.equations]
     ports = [
         "    .clk(clk),",
         "    .rst_n(rst_n),",
@@ -482,7 +482,7 @@ def _c_main(
     data_width: int,
 ) -> str:
     """Step the generated C kernel through ``phases``, printing one row per step."""
-    variables = [sanitize_ident(name, context="state variable") for name in neuron.equations]
+    variables = [equation_ident(name, state=True) for name in neuron.equations]
     fmt = " ".join(["%d", *("%lld" for _ in variables)])
     args = ", ".join(["spike", *(f"(long long)st.{name}_out" for name in variables)])
     word_type = c_word_type(data_width)

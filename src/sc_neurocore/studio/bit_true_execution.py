@@ -42,7 +42,7 @@ from sc_neurocore.hdl.native_tools import (
     native_tool_version as native_tool_version,
     run_native_command as run_native_command,
 )
-from sc_neurocore.hdl_gen import sanitize_ident
+from sc_neurocore.hdl_gen._ident import equation_ident
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 NATIVE_TOOL_NAMES: tuple[str, ...] = ("gcc", "iverilog", "vvp")
@@ -154,7 +154,7 @@ def harness_main(neuron: EquationNeuron, module_name: str, data_width: int) -> s
     by its second argument. Binary rows avoid any text formatting of the
     words on either side.
     """
-    variables = [sanitize_ident(name, context="state variable") for name in neuron.equations]
+    variables = [equation_ident(name, state=True) for name in neuron.equations]
     word_type = c_word_type(data_width)
     row_assignments = "".join(
         f"        row[{index + 1}] = (int64_t)st.{name}_out;\n"
