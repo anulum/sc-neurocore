@@ -26,8 +26,14 @@ the Rust, Julia, Go and Mojo backends agree bit-for-bit; the parity tolerance is
 exactly zero.
 
 **Accumulation contract.** The kernel accumulates in signed 64-bit integers. The
-caller keeps `max|weight| * max|input| * n_inputs` within `int64`; the reference
-checks this conservative bound up front and fails closed rather than wrapping.
+caller keeps `max|weight| * max|input| * n_inputs` within `int64`; the reference and
+every other backend check this conservative bound up front and fail closed rather than
+wrapping.
+
+**Codes.** A weight that is not a whole number from −32768 to 32767, or an input that is
+not a whole number from −2³¹ to 2³¹ − 1, is refused with a `ValueError` by every backend;
+no number is cut to its lowest bits. Both shape numbers must be positive. A batch without
+a row gives arrays of the shape `(0, n_outputs)`.
 
 ## Kernel sources
 
@@ -37,7 +43,11 @@ checks this conservative bound up front and fails closed rather than wrapping.
 | Rust | `engine/src/ir/qformat.rs` (`mixed_dense_forward_batch_q88_q1616`) + `py_mixed_dense_forward_batch_q88_q1616` | `maturin develop --release` |
 | Julia | `src/sc_neurocore/accel/julia/mixed_dense/mixed_dense.jl` | `juliacall` (lazy include) |
 | Go | `src/sc_neurocore/accel/go/mixed_dense/mixed_dense.go` | `go build -buildmode=c-shared` |
-| Mojo | `src/sc_neurocore/accel/mojo/mixed_dense/mixed_dense.mojo` | `mojo build --emit shared-lib` |
+| Mojo | `src/sc_neurocore/accel/mojo/mixed_dense/mixed_dense.mojo` | `mojo build --emit shared-lib --target-cpu x86-64-v3` |
+
+The Go and the Mojo library are built in the folder of their source and are not part of
+the package. A backend asked for by name whose library is missing raises an `ImportError`
+that states the complete command.
 
 `mixed_dense_forward_batch(...)` dispatches through `backend="auto"` (fastest-first
 fallback) or an explicit `backend=` name; `available_backends()` reports which
@@ -49,7 +59,7 @@ buffer, `inputs_q1616` a row-major `n_batch * n_inputs` buffer; the result carri
 ## Cross-language parity and throughput
 
 Measured on an 11th Gen Intel Core i5-11600K at 3.90 GHz, CPU affinity pinned to
-cores 10-11, workload 256 outputs × 256 inputs × 64-batch (1 048 576
+cores 10-11, workload 256 outputs × 256 inputs × 64-batch (4 194 304
 multiply-accumulates), via `benchmarks/bench_mixed_dense_kernel.py`
 (`benchmarks/results/bench_mixed_dense_kernel.json`):
 
@@ -78,4 +88,5 @@ speedup claim. The zero parity delta is independent of host load.
 | --- | --- |
 | `tests/test_mixed_dense_kernel*.py` | Contraction, signed floor division, saturation, underflow, validation, accumulation bound, dispatch and fallback |
 | `tests/test_mixed_dense_kernel_parity.py` | Bit-exact parity of every built backend against the Python floor across deterministic, all-zero, saturating, underflow and large random workloads |
+| `tests/test_mixed_dense_backend_contract.py` | The same results at the limits of the contract and the same refusals beyond them, for every backend |
 | `engine/src/ir/qformat.rs` (`#[cfg(test)]`) | Rust batch arithmetic, signed floor division, overflow/underflow flags and shape validation |

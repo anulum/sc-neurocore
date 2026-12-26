@@ -6,12 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Mojo-backed mixed-precision dense MAC (ctypes dispatch)
 
-"""Python entry point for the Mojo-compiled mixed-precision dense kernel.
+r"""Python entry point for the Mojo-compiled mixed-precision dense kernel.
 
 Build::
 
     cd src/sc_neurocore/accel/mojo/mixed_dense
-    mojo build --emit shared-lib -o libmixed_dense.so mixed_dense.mojo
+    mojo build --emit shared-lib --target-cpu x86-64-v3 -o libmixed_dense.so mixed_dense.mojo
 
 The ``.so`` is platform-specific and gitignored; the ``.mojo`` source is tracked.
 ``_HAS_MOJO_MIXED_DENSE`` is ``True`` iff the shared library is present at import
@@ -21,34 +21,27 @@ bit-identical to the Rust, Julia, Go and Python references.
 
 from __future__ import annotations
 
-import ctypes
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.mixed_dense_contract import MIXED_DENSE_ARGTYPES, contract_mixed_dense
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
 
-_LIB_PATH = Path(__file__).resolve().parent / "libmixed_dense.so"
-_lib: ctypes.CDLL | None
-
-try:
-    _lib = load_mojo_library(str(_LIB_PATH))
-    _lib.mixed_dense_forward_batch_q88_q1616_c.argtypes = [
-        ctypes.c_long,
-        ctypes.c_long,
-        ctypes.c_long,  # n_outputs, n_inputs, n_batch
-        ctypes.c_void_p,
-        ctypes.c_void_p,  # weights, inputs
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,  # outputs, overflow, underflow
-    ]
-    _lib.mixed_dense_forward_batch_q88_q1616_c.restype = ctypes.c_long
-    _HAS_MOJO_MIXED_DENSE = True
-except OSError:
-    _lib = None
-    _HAS_MOJO_MIXED_DENSE = False
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libmixed_dense.so",
+    "mixed_dense_forward_batch_q88_q1616_c",
+    MIXED_DENSE_ARGTYPES,
+    build=(
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libmixed_dense.so mixed_dense.mojo"
+    ),
+    load=load_mojo_library,
+)
+_HAS_MOJO_MIXED_DENSE = _KERNEL.available
 
 
 def mixed_dense_forward_batch(
@@ -57,63 +50,29 @@ def mixed_dense_forward_batch(
     n_outputs: int,
     n_inputs: int,
 ) -> dict[str, npt.NDArray[Any]]:
-    """Mojo-accelerated batched mixed-precision dense MAC.
+    """Contract one batch with the Mojo kernel.
+
+    An :class:`ImportError` says when the library is not there, a :class:`ValueError` when the batch is out of the
+    contract of :mod:`sc_neurocore.accel.mixed_dense_contract`.
 
     Parameters
     ----------
-    weights_q88, inputs_q1616, n_outputs, n_inputs
-        See
-        :func:`sc_neurocore.compiler.mixed_dense_kernel.mixed_dense_forward_batch_q88_q1616`.
+    weights_q88 : npt.ArrayLike
+        Row-major ``n_outputs * n_inputs`` Q8.8 weight codes.
+    inputs_q1616 : npt.ArrayLike
+        Row-major ``n_batch * n_inputs`` Q16.16 input codes.
+    n_outputs : int
+        Number of dense output channels.
+    n_inputs : int
+        Number of dense input channels.
 
     Returns
     -------
-    dict
-        Flat ``outputs_q1616``, ``overflow`` and ``underflow`` arrays of length
-        ``n_batch * n_outputs`` — bit-identical to the Python floor.
-
-    Raises
-    ------
-    ImportError
-        If ``libmixed_dense.so`` is not built.
-    ValueError
-        If shapes are inconsistent.
+    dict[str, npt.NDArray[Any]]
+        Flat ``outputs_q1616``, ``overflow`` and ``underflow`` arrays of length ``n_batch * n_outputs``,
+        bit-identical to the Python floor.
     """
-    if _lib is None:
-        raise ImportError(
-            f"libmixed_dense.so not built. Run: cd {_LIB_PATH.parent} && "
-            f"mojo build --emit shared-lib -o {_LIB_PATH.name} mixed_dense.mojo"
-        )
-    weights = np.ascontiguousarray(weights_q88, dtype=np.int16).reshape(-1)
-    inputs = np.ascontiguousarray(inputs_q1616, dtype=np.int32).reshape(-1)
-    if weights.size != int(n_outputs) * int(n_inputs):
-        raise ValueError(f"weights length must be n_outputs * n_inputs: got {weights.size}")
-    if inputs.size == 0 or inputs.size % int(n_inputs) != 0:
-        raise ValueError(f"inputs length {inputs.size} is not a multiple of n_inputs {n_inputs}")
-    n_batch = inputs.size // int(n_inputs)
-    count = n_batch * int(n_outputs)
-
-    outputs: npt.NDArray[np.int32] = np.empty(count, dtype=np.int32)
-    overflow: npt.NDArray[np.uint8] = np.empty(count, dtype=np.uint8)
-    underflow: npt.NDArray[np.uint8] = np.empty(count, dtype=np.uint8)
-
-    rc = _lib.mixed_dense_forward_batch_q88_q1616_c(
-        ctypes.c_long(int(n_outputs)),
-        ctypes.c_long(int(n_inputs)),
-        ctypes.c_long(n_batch),
-        weights.ctypes.data,
-        inputs.ctypes.data,
-        outputs.ctypes.data,
-        overflow.ctypes.data,
-        underflow.ctypes.data,
-    )
-    if rc != 0:
-        raise ValueError(f"Mojo mixed_dense_forward_batch_q88_q1616_c returned non-zero: {rc}")
-
-    return {
-        "outputs_q1616": outputs,
-        "overflow": overflow.astype(np.bool_),
-        "underflow": underflow.astype(np.bool_),
-    }
+    return contract_mixed_dense(_KERNEL.require(), weights_q88, inputs_q1616, n_outputs, n_inputs)
 
 
 __all__ = ["mixed_dense_forward_batch"]

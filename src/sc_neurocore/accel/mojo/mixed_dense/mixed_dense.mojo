@@ -28,7 +28,7 @@ comptime I32_MIN = Int64(-2147483648)
 
 
 @export
-fn mixed_dense_forward_batch_q88_q1616_c(
+def mixed_dense_forward_batch_q88_q1616_c(
     n_outputs: Int,
     n_inputs: Int,
     n_batch: Int,

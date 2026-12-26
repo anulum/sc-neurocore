@@ -625,18 +625,15 @@ omit = [
     # (tests/test_neuroml_import.py, 100%); no longer omitted.
     # NIR bridge: all of its modules are measured; the interoperability job adds what needs
     # NIR 1.0.4 or snnTorch.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",                # JAX GPU backend
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",           # JAX dense layer
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",     # Optional Julia backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py",     # Optional Julia backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/scpn/__init__.py",        # Optional Julia backend shim (DCLS tent)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/mixed_dense/__init__.py", # Optional Julia backend shim (mixed dense)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/rk4_neurons/__init__.py",    # Optional Go backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/dcls_tent/__init__.py",      # Optional Go backend shim (DCLS tent)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/mixed_dense/__init__.py",    # Optional Go backend shim (mixed dense)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py",  # Optional Mojo backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/dcls_tent/__init__.py",    # Optional Mojo backend shim (DCLS tent)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/mixed_dense/__init__.py",  # Optional Mojo backend shim (mixed dense)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",               # JAX GPU backend
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",          # JAX dense layer
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",    # Optional Julia backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py",    # Optional Julia backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/scpn/__init__.py",       # Optional Julia backend shim (DCLS tent)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/rk4_neurons/__init__.py",   # Optional Go backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/dcls_tent/__init__.py",     # Optional Go backend shim (DCLS tent)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py", # Optional Mojo backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/dcls_tent/__init__.py",   # Optional Mojo backend shim (DCLS tent)
     # --- Neuron model files below 100 % in the measured union (114 of 177) ---
     # Listed one by one; every other neurons/models/ file is measured and must stay at 100 %.
     # Measurement and reasons: tests/fixtures/neuron_models_coverage_ml350_0babf4e1c.json,

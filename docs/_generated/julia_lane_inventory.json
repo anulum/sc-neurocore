@@ -9162,7 +9162,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/mixed_dense/__init__.py",
-      "line": 42,
+      "line": 27,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/mixed_dense/mixed_dense.jl"
     },

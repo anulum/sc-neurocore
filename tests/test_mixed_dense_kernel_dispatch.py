@@ -20,8 +20,28 @@ from sc_neurocore.compiler.mixed_dense_kernel import (
     available_backends,
     mixed_dense_forward_batch,
     mixed_dense_forward_batch_q88_q1616,
-    MixedDenseBatchResult,
 )
+
+from tests.bare_host import COMPILED_LANES, BareHost, bare_host
+
+_AUTOMATIC = """
+import json, sys
+from sc_neurocore.compiler.mixed_dense_kernel import available_backends, mixed_dense_forward_batch
+backend = sys.argv[1] if len(sys.argv) > 1 else "auto"
+result = mixed_dense_forward_batch([256, 128, -256, 0], [512, 1024], 2, 2, backend=backend)
+print(json.dumps({"status": available_backends(), "codes": result.outputs_q1616.tolist()}))
+"""
+_BY_NAME = """
+import json
+from sc_neurocore.compiler.mixed_dense_kernel import mixed_dense_forward_batch
+refusals = {}
+for name in ("rust", "julia", "go", "mojo"):
+    try:
+        mixed_dense_forward_batch([256], [512], 1, 1, backend=name)
+    except ImportError as error:
+        refusals[name] = str(error)
+print(json.dumps(refusals))
+"""
 
 
 class TestDispatch:
@@ -62,30 +82,34 @@ class TestDispatch:
         assert status["python"] is True
         assert set(status) == set(kernel.FASTEST_FIRST_BACKENDS)
 
-    def test_auto_falls_back_to_python(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Without a native backend the call falls back to Python."""
 
-        def _boom(*_args: object, **_kwargs: object) -> MixedDenseBatchResult:
-            raise ImportError("forced unavailable")
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BareHost:
+    """Lay out a host without the engine, juliacall and the compiled libraries."""
+    return bare_host(tmp_path_factory.mktemp("bare-host"), "mixed_dense")
 
-        patched = dict(kernel._BACKEND_DISPATCH)
-        for name in ("rust", "mojo", "julia", "go"):
-            patched[name] = _boom
-        monkeypatch.setattr(kernel, "_BACKEND_DISPATCH", patched)
-        weights, inputs, n_outputs, n_inputs = self._workload()
-        ref = mixed_dense_forward_batch_q88_q1616(weights, inputs, n_outputs, n_inputs)
-        out = mixed_dense_forward_batch(weights, inputs, n_outputs, n_inputs, backend="auto")
-        npt.assert_array_equal(out.outputs_q1616, ref.outputs_q1616)
 
-    def test_available_backends_marks_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A failing backend is reported unavailable."""
+def test_a_bare_host_contracts_with_the_python_floor(host: BareHost) -> None:
+    """Without an accelerator the automatic choice still returns the exact result."""
+    answer = host.run(_AUTOMATIC)
+    assert answer["status"] == {name: name == "python" for name in kernel.FASTEST_FIRST_BACKENDS}
+    assert answer["codes"] == [[1024, -512]]
 
-        def _boom(*_args: object, **_kwargs: object) -> MixedDenseBatchResult:
-            raise OSError("library missing")
 
-        patched = dict(kernel._BACKEND_DISPATCH)
-        patched["mojo"] = _boom
-        monkeypatch.setattr(kernel, "_BACKEND_DISPATCH", patched)
-        status = available_backends()
-        assert status["mojo"] is False
-        assert status["python"] is True
+def test_a_bare_host_names_what_each_backend_needs(host: BareHost) -> None:
+    """A backend that was asked for by name is never replaced by another one."""
+    refusals = host.run(_BY_NAME)
+    assert set(refusals) == {"rust", "julia", *COMPILED_LANES}
+    assert "sc_neurocore_engine" in refusals["rust"]
+    assert "install the `julia` extra" in refusals["julia"]
+    for lane in COMPILED_LANES:
+        host.expect_the_command(lane, refusals[lane])
+
+
+@pytest.mark.parametrize("lane", COMPILED_LANES)
+def test_the_named_command_builds_the_library(lane: str, host: BareHost) -> None:
+    """What the refusal tells the user to run makes the backend available."""
+    host.build(lane, host.run(_BY_NAME)[lane])
+    answer = host.run(_AUTOMATIC, lane)
+    assert answer["status"][lane] is True
+    assert answer["codes"] == [[1024, -512]]

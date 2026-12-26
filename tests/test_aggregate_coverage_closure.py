@@ -66,24 +66,6 @@ def test_spike_stats_native_dispatch_paths(monkeypatch: pytest.MonkeyPatch) -> N
     assert variability.permutation_entropy(train) == 0.3
 
 
-@pytest.mark.parametrize("backend", ("go", "mojo"))
-def test_mixed_dense_language_dispatch_converts_native_mapping(
-    monkeypatch: pytest.MonkeyPatch, backend: str
-) -> None:
-    """Go and Mojo dense results enter the same typed public receipt."""
-    module = importlib.import_module("sc_neurocore.compiler.mixed_dense_kernel")
-    native_name = f"sc_neurocore.accel.{backend}.mixed_dense"
-    fake = ModuleType(native_name)
-    fake.mixed_dense_forward_batch = lambda *_args: {
-        "outputs_q1616": [1],
-        "overflow": [False],
-        "underflow": [False],
-    }
-    monkeypatch.setitem(sys.modules, native_name, fake)
-    result = getattr(module, f"_backend_{backend}")([1], [256], 1, 1)
-    assert result.outputs_q1616.tolist() == [[1]]
-
-
 def test_circt_success_writes_exported_verilog(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:

@@ -47,10 +47,10 @@ const (
 //
 //export mixed_dense_forward_batch_q88_q1616_c
 func mixed_dense_forward_batch_q88_q1616_c(
-	nOutputs, nInputs, nBatch C.int,
+	nOutputs, nInputs, nBatch C.int64_t,
 	weightsPtr, inputsPtr unsafe.Pointer,
 	outputsPtr, overflowPtr, underflowPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	no := int(nOutputs)
 	ni := int(nInputs)
 	nb := int(nBatch)

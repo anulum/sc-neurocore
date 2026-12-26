@@ -1963,6 +1963,60 @@ Execute the complete source state/event trace on one selected runtime.
 
 ---
 
+## Module `accel.mixed_dense_contract`
+
+### Function `mixed_dense_codes(weights_q88, inputs_q1616, n_outputs, n_inputs)`
+Check the shapes, the codes and the bound of the sums of one batch.
+
+Parameters
+----------
+weights_q88 : npt.ArrayLike
+    Row-major ``n_outputs * n_inputs`` Q8.8 weight codes.
+inputs_q1616 : npt.ArrayLike
+    Row-major ``n_batch * n_inputs`` Q16.16 input codes.
+n_outputs : int
+    Number of dense output channels.
+n_inputs : int
+    Number of dense input channels.
+
+Returns
+-------
+tuple&#91;npt.NDArray&#91;np.int16&#93;, npt.NDArray&#91;np.int32&#93;&#93;
+    The weights and the inputs, each in one row.
+
+Raises
+------
+ValueError
+    If the shapes are inconsistent, a number is not a code of its format or a sum can exceed 64 bits.
+
+### Function `contract_mixed_dense(kernel, weights_q88, inputs_q1616, n_outputs, n_inputs)`
+Contract one batch through a compiled kernel.
+
+Parameters
+----------
+kernel : Callable&#91;..., int&#93;
+    ``mixed_dense_forward_batch_q88_q1616_c`` of the Go or the Mojo library.
+weights_q88 : npt.ArrayLike
+    Row-major ``n_outputs * n_inputs`` Q8.8 weight codes.
+inputs_q1616 : npt.ArrayLike
+    Row-major ``n_batch * n_inputs`` Q16.16 input codes.
+n_outputs : int
+    Number of dense output channels.
+n_inputs : int
+    Number of dense input channels.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;Any&#93;&#93;
+    ``outputs_q1616``, ``overflow`` and ``underflow`` in one row of ``n_batch * n_outputs`` each.
+
+Raises
+------
+RuntimeError
+    If the kernel declines the checked batch.
+
+---
+
 ## Module `accel.mojo.isa_baseline`
 
 ### Function `pin_isa(argv)`
@@ -16853,11 +16907,11 @@ Each array has shape ``(n_batch, n_outputs)``.
 
 Attributes
 ----------
-outputs_q1616 : numpy.ndarray
+outputs_q1616 : npt.NDArray&#91;np.int32&#93;
     Saturated Q16.16 accumulator codes, ``int32``.
-overflow : numpy.ndarray
+overflow : npt.NDArray&#91;np.bool_&#93;
     ``True`` where the accumulator left the Q16.16 range, ``bool_``.
-underflow : numpy.ndarray
+underflow : npt.NDArray&#91;np.bool_&#93;
     ``True`` where a non-zero contraction rounded to zero without
     overflowing, ``bool_``.
 
@@ -16865,11 +16919,14 @@ underflow : numpy.ndarray
 ### Function `mixed_dense_forward_batch_q88_q1616(weights_q88, inputs_q1616, n_outputs, n_inputs)`
 Pure-Python batched mixed-precision dense MAC — the bit-true floor reference.
 
+A :class:`ValueError` says when shapes are inconsistent, a number is not a code of
+its format or the accumulation can exceed ``int64``.
+
 Parameters
 ----------
-weights_q88 : array_like
+weights_q88 : npt.ArrayLike
     Row-major ``n_outputs * n_inputs`` Q8.8 weights (``int16`` range).
-inputs_q1616 : array_like
+inputs_q1616 : npt.ArrayLike
     Row-major ``n_batch * n_inputs`` Q16.16 input codes (``int32`` range).
 n_outputs : int
     Number of dense output channels.
@@ -16881,28 +16938,31 @@ Returns
 MixedDenseBatchResult
     Per-batch, per-output saturated Q16.16 codes with overflow/underflow flags.
 
-Raises
-------
-ValueError
-    If shapes are inconsistent or the accumulation can exceed ``int64``.
-
 ### Function `available_backends()`
 Probe which acceleration backends can run the mixed-dense kernel.
 
 Returns
 -------
-dict
+dict&#91;str, bool&#93;
     Mapping of backend name to availability, in fastest-first order. The
     ``python`` floor is always ``True``.
 
 ### Function `mixed_dense_forward_batch(weights_q88, inputs_q1616, n_outputs, n_inputs, *, backend)`
 Run the batched mixed-precision dense MAC through the fastest available backend.
 
+Every backend refuses the same batches as :func:`mixed_dense_forward_batch_q88_q1616`.
+
 Parameters
 ----------
-weights_q88, inputs_q1616, n_outputs, n_inputs
-    See :func:`mixed_dense_forward_batch_q88_q1616`.
-backend : str, optional
+weights_q88 : npt.ArrayLike
+    Row-major ``n_outputs * n_inputs`` Q8.8 weights (``int16`` range).
+inputs_q1616 : npt.ArrayLike
+    Row-major ``n_batch * n_inputs`` Q16.16 input codes (``int32`` range).
+n_outputs : int
+    Number of dense output channels.
+n_inputs : int
+    Number of dense input channels.
+backend : str, default="auto"
     ``"auto"`` (default) selects the fastest available backend in
     :data:`FASTEST_FIRST_BACKENDS` order. A specific name forces that backend.
 
@@ -16914,9 +16974,8 @@ MixedDenseBatchResult
 Raises
 ------
 ValueError
-    If ``backend`` is not a known name.
-ImportError
-    If an explicitly requested accelerator backend is unavailable.
+    If ``backend`` is not a known name; an explicitly requested backend
+    that is unavailable raises :class:`ImportError`.
 
 ---
 

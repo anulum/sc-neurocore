@@ -87,7 +87,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
-extern int mixed_dense_forward_batch_q88_q1616_c(int nOutputs, int nInputs, int nBatch, void* weightsPtr, void* inputsPtr, void* outputsPtr, void* overflowPtr, void* underflowPtr);
+extern int64_t mixed_dense_forward_batch_q88_q1616_c(int64_t nOutputs, int64_t nInputs, int64_t nBatch, void* weightsPtr, void* inputsPtr, void* outputsPtr, void* overflowPtr, void* underflowPtr);
 
 #ifdef __cplusplus
 }

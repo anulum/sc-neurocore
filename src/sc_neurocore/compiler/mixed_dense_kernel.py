@@ -24,13 +24,15 @@ the parity tolerance is exactly zero.
 Accumulation contract
 ---------------------
 The kernel accumulates in signed 64-bit integers. The caller must keep
-``max|weight| * max|input| * n_inputs`` within ``int64`` range; the reference
+``max|weight| * max|input| * n_inputs`` within ``int64`` range; every backend
 checks this conservative bound up front and fails closed rather than wrapping.
+A number that is not a code of its format is refused as well.
 The Q16.16 saturation range is ``[-2**31, 2**31 - 1]``.
 """
 
 from __future__ import annotations
 
+import operator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -39,6 +41,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import FASTEST_FIRST_BACKENDS
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.mixed_dense_contract import mixed_dense_codes
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -48,7 +51,6 @@ WEIGHT_FRACTION = 8
 #: Saturation bounds of the Q16.16 accumulator code range.
 ACCUM_MIN = -(1 << 31)
 ACCUM_MAX = (1 << 31) - 1
-_I64_MAX = (1 << 63) - 1
 
 
 @dataclass(frozen=True)
@@ -59,11 +61,11 @@ class MixedDenseBatchResult:
 
     Attributes
     ----------
-    outputs_q1616 : numpy.ndarray
+    outputs_q1616 : npt.NDArray[np.int32]
         Saturated Q16.16 accumulator codes, ``int32``.
-    overflow : numpy.ndarray
+    overflow : npt.NDArray[np.bool_]
         ``True`` where the accumulator left the Q16.16 range, ``bool_``.
-    underflow : numpy.ndarray
+    underflow : npt.NDArray[np.bool_]
         ``True`` where a non-zero contraction rounded to zero without
         overflowing, ``bool_``.
     """
@@ -71,34 +73,6 @@ class MixedDenseBatchResult:
     outputs_q1616: npt.NDArray[np.int32]
     overflow: npt.NDArray[np.bool_]
     underflow: npt.NDArray[np.bool_]
-
-
-def _validate_and_shape(
-    weights_q88: npt.ArrayLike,
-    inputs_q1616: npt.ArrayLike,
-    n_outputs: int,
-    n_inputs: int,
-) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-    """Validate shapes and the accumulation bound; return (weights, inputs) int64."""
-    if n_outputs <= 0 or n_inputs <= 0:
-        raise ValueError(f"n_outputs and n_inputs must be positive, got {n_outputs}, {n_inputs}")
-    weights = np.ascontiguousarray(weights_q88, dtype=np.int64).reshape(-1)
-    inputs = np.ascontiguousarray(inputs_q1616, dtype=np.int64).reshape(-1)
-    if weights.size != n_outputs * n_inputs:
-        raise ValueError(
-            "weights length must be n_outputs * n_inputs "
-            f"({n_outputs * n_inputs}): got {weights.size}"
-        )
-    if inputs.size % n_inputs != 0:
-        raise ValueError(f"inputs length {inputs.size} is not a multiple of n_inputs {n_inputs}")
-    if weights.size and inputs.size:
-        bound = int(np.abs(weights).max()) * int(np.abs(inputs).max()) * n_inputs
-        if bound > _I64_MAX:
-            raise ValueError(
-                "mixed-dense accumulation can exceed int64; reduce n_inputs or value range "
-                f"(conservative bound {bound} > {_I64_MAX})"
-            )
-    return weights, inputs
 
 
 def mixed_dense_forward_batch_q88_q1616(
@@ -109,11 +83,14 @@ def mixed_dense_forward_batch_q88_q1616(
 ) -> MixedDenseBatchResult:
     """Pure-Python batched mixed-precision dense MAC — the bit-true floor reference.
 
+    A :class:`ValueError` says when shapes are inconsistent, a number is not a code of
+    its format or the accumulation can exceed ``int64``.
+
     Parameters
     ----------
-    weights_q88 : array_like
+    weights_q88 : npt.ArrayLike
         Row-major ``n_outputs * n_inputs`` Q8.8 weights (``int16`` range).
-    inputs_q1616 : array_like
+    inputs_q1616 : npt.ArrayLike
         Row-major ``n_batch * n_inputs`` Q16.16 input codes (``int32`` range).
     n_outputs : int
         Number of dense output channels.
@@ -124,15 +101,10 @@ def mixed_dense_forward_batch_q88_q1616(
     -------
     MixedDenseBatchResult
         Per-batch, per-output saturated Q16.16 codes with overflow/underflow flags.
-
-    Raises
-    ------
-    ValueError
-        If shapes are inconsistent or the accumulation can exceed ``int64``.
     """
-    weights, inputs = _validate_and_shape(weights_q88, inputs_q1616, n_outputs, n_inputs)
-    weight_matrix = weights.reshape(n_outputs, n_inputs)
-    input_matrix = inputs.reshape(-1, n_inputs)
+    weights, inputs = mixed_dense_codes(weights_q88, inputs_q1616, n_outputs, n_inputs)
+    weight_matrix = weights.astype(np.int64).reshape(n_outputs, n_inputs)
+    input_matrix = inputs.astype(np.int64).reshape(-1, n_inputs)
 
     raw = input_matrix @ weight_matrix.T
     scaled = raw >> WEIGHT_FRACTION
@@ -165,7 +137,7 @@ def _backend_python(
 
 
 def _n_batch(inputs_q1616: npt.ArrayLike, n_inputs: int) -> int:
-    return int(np.asarray(inputs_q1616).size // n_inputs)
+    return np.asarray(inputs_q1616).size // operator.index(n_inputs)
 
 
 def _backend_rust(
@@ -173,13 +145,11 @@ def _backend_rust(
 ) -> MixedDenseBatchResult:
     from sc_neurocore_engine import py_mixed_dense_forward_batch_q88_q1616
 
-    payload = py_mixed_dense_forward_batch_q88_q1616(
-        np.ascontiguousarray(weights_q88, dtype=np.int16).reshape(-1),
-        np.ascontiguousarray(inputs_q1616, dtype=np.int32).reshape(-1),
-        int(n_outputs),
-        int(n_inputs),
-    )
-    return _result_from_mapping(payload, _n_batch(inputs_q1616, n_inputs), n_outputs)
+    weights, inputs = mixed_dense_codes(weights_q88, inputs_q1616, n_outputs, n_inputs)
+    if inputs.size == 0:  # the engine declines a batch without a row
+        return _backend_python(weights, inputs, n_outputs, n_inputs)
+    payload = py_mixed_dense_forward_batch_q88_q1616(weights, inputs, n_outputs, n_inputs)
+    return _result_from_mapping(payload, _n_batch(inputs, n_inputs), n_outputs)
 
 
 def _backend_julia(
@@ -226,7 +196,7 @@ def available_backends() -> dict[str, bool]:
 
     Returns
     -------
-    dict
+    dict[str, bool]
         Mapping of backend name to availability, in fastest-first order. The
         ``python`` floor is always ``True``.
     """
@@ -240,7 +210,7 @@ def available_backends() -> dict[str, bool]:
         try:
             _BACKEND_DISPATCH[name](probe_weights, probe_inputs, 1, 1)
             status[name] = True
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+        except (ImportError, OSError, RuntimeError):
             status[name] = False
     return status
 
@@ -255,11 +225,19 @@ def mixed_dense_forward_batch(
 ) -> MixedDenseBatchResult:
     """Run the batched mixed-precision dense MAC through the fastest available backend.
 
+    Every backend refuses the same batches as :func:`mixed_dense_forward_batch_q88_q1616`.
+
     Parameters
     ----------
-    weights_q88, inputs_q1616, n_outputs, n_inputs
-        See :func:`mixed_dense_forward_batch_q88_q1616`.
-    backend : str, optional
+    weights_q88 : npt.ArrayLike
+        Row-major ``n_outputs * n_inputs`` Q8.8 weights (``int16`` range).
+    inputs_q1616 : npt.ArrayLike
+        Row-major ``n_batch * n_inputs`` Q16.16 input codes (``int32`` range).
+    n_outputs : int
+        Number of dense output channels.
+    n_inputs : int
+        Number of dense input channels.
+    backend : str, default="auto"
         ``"auto"`` (default) selects the fastest available backend in
         :data:`FASTEST_FIRST_BACKENDS` order. A specific name forces that backend.
 
@@ -271,9 +249,8 @@ def mixed_dense_forward_batch(
     Raises
     ------
     ValueError
-        If ``backend`` is not a known name.
-    ImportError
-        If an explicitly requested accelerator backend is unavailable.
+        If ``backend`` is not a known name; an explicitly requested backend
+        that is unavailable raises :class:`ImportError`.
     """
     if backend != "auto":
         if backend not in _BACKEND_DISPATCH:
@@ -281,12 +258,11 @@ def mixed_dense_forward_batch(
                 f"unknown backend {backend!r}; choose from {('auto', *FASTEST_FIRST_BACKENDS)}"
             )
         return _BACKEND_DISPATCH[backend](weights_q88, inputs_q1616, n_outputs, n_inputs)
-    for name in select_backend_order("mixed_dense_forward_batch_q88_q1616"):
-        if name == "python":
-            break
+    *accelerators, _floor = select_backend_order("mixed_dense_forward_batch_q88_q1616")
+    for name in accelerators:
         try:
             return _BACKEND_DISPATCH[name](weights_q88, inputs_q1616, n_outputs, n_inputs)
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+        except (ImportError, OSError, RuntimeError):
             continue
     return _backend_python(weights_q88, inputs_q1616, n_outputs, n_inputs)
 

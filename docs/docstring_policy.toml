@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6318
+expected_file_count = 6324
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25043,6 +25043,30 @@ rationale = "Numbers of many types are converted to integer codes."
 [[file]]
 path = "tests/test_accel_julia_kernel.py"
 rationale = "Hosts without a working Julia are asked for the Julia backend."
+
+[[file]]
+path = "src/sc_neurocore/accel/mixed_dense_contract.py"
+rationale = "Every backend of the mixed dense kernel accepts the same batches."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/mixed_dense/__init__.py"
+rationale = "The Go backend contracts Q8.8 weights with Q16.16 inputs."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/mixed_dense/__init__.py"
+rationale = "The Julia backend contracts Q8.8 weights with Q16.16 inputs."
+
+[[file]]
+path = "src/sc_neurocore/compiler/mixed_dense_kernel.py"
+rationale = "Contract Q8.8 weights with Q16.16 inputs on the fastest backend."
+
+[[file]]
+path = "tests/bare_host.py"
+rationale = "Lay out a host without accelerators for tests of optional backends."
+
+[[file]]
+path = "tests/test_mixed_dense_backend_contract.py"
+rationale = "The dense backends are compared at the limits of their contract."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

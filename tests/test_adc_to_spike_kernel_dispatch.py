@@ -10,10 +10,6 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-from pathlib import Path
-
 import numpy as np
 import numpy.testing as npt
 import numpy.typing as nptyping
@@ -26,9 +22,7 @@ from sc_neurocore.sensors.adc_to_spike_kernel import (
     adc_to_spike_windows_q,
     available_backends,
 )
-from tests.studio_linked_installation import linked_installation, run_in_installation
-from tests.studio_reduced_interpreter import reduced_interpreter
-from tools.host_limits import time_limit
+from tests.bare_host import COMPILED_LANES, BareHost, bare_host
 
 _AUTOMATIC = """
 import json, sys
@@ -51,6 +45,11 @@ for name in ("rust", "julia", "go", "mojo"):
         refusals[name] = str(refusal)
 print(json.dumps(refusals))
 """
+
+
+def _floor_codes() -> list[int]:
+    codes: list[int] = adc_to_spike_windows_q(range(0, 1 << 16, 1 << 11)).window_values_q.tolist()
+    return codes
 
 
 class TestDispatch:
@@ -90,60 +89,32 @@ class TestDispatch:
 
 
 @pytest.fixture(scope="module")
-def bare_host(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
-    """Lay out the package without built libraries, for an interpreter without the engine and juliacall."""
-    root = tmp_path_factory.mktemp("bare-host")
-    installation = linked_installation(
-        root / "installed",
-        real_files=[f"accel/{lane}/adc_to_spike/__init__.py" for lane in ("go", "mojo")],
-        withheld=[f"accel/{lane}/adc_to_spike/libadc_to_spike.so" for lane in ("go", "mojo")],
-    )
-    withheld = ["sc-neurocore-engine", "juliacall"]
-    return installation, reduced_interpreter(root / "environment", withheld=withheld)
+def host(tmp_path_factory: pytest.TempPathFactory) -> BareHost:
+    """Lay out a host without the engine, juliacall and the compiled libraries."""
+    return bare_host(tmp_path_factory.mktemp("bare-host"), "adc_to_spike")
 
 
-def test_a_bare_host_encodes_with_the_python_floor(bare_host: tuple[Path, Path]) -> None:
+def test_a_bare_host_encodes_with_the_python_floor(host: BareHost) -> None:
     """Without an accelerator the automatic choice still returns the exact result."""
-    installation, interpreter = bare_host
-    answer = run_in_installation(installation, _AUTOMATIC, interpreter=interpreter)
+    answer = host.run(_AUTOMATIC)
     assert answer["status"] == {name: name == "python" for name in kernel.FASTEST_FIRST_BACKENDS}
-    floor = adc_to_spike_windows_q(range(0, 1 << 16, 1 << 11))
-    assert answer["codes"] == floor.window_values_q.tolist()
+    assert answer["codes"] == _floor_codes()
 
 
-def test_a_bare_host_names_what_each_backend_needs(bare_host: tuple[Path, Path]) -> None:
+def test_a_bare_host_names_what_each_backend_needs(host: BareHost) -> None:
     """A backend that was asked for by name is never replaced by another one."""
-    installation, interpreter = bare_host
-    refusals = run_in_installation(installation, _BY_NAME, interpreter=interpreter)
-    assert set(refusals) == {"rust", "julia", "go", "mojo"}
+    refusals = host.run(_BY_NAME)
+    assert set(refusals) == {"rust", "julia", *COMPILED_LANES}
     assert "sc_neurocore_engine" in refusals["rust"]
     assert "install the `julia` extra" in refusals["julia"]
-    for lane in ("go", "mojo"):
-        folder = installation / "sc_neurocore/accel" / lane / "adc_to_spike"
-        assert refusals[lane].startswith(
-            f"libadc_to_spike.so is not built. Run: cd {folder} && {lane} build "
-        )
+    for lane in COMPILED_LANES:
+        host.expect_the_command(lane, refusals[lane])
 
 
-@pytest.mark.parametrize("lane", ["go", "mojo"])
-def test_the_named_command_builds_the_library(
-    lane: str, bare_host: tuple[Path, Path], request: pytest.FixtureRequest
-) -> None:
+@pytest.mark.parametrize("lane", COMPILED_LANES)
+def test_the_named_command_builds_the_library(lane: str, host: BareHost) -> None:
     """What the refusal tells the user to run makes the backend available."""
-    if lane == "mojo":
-        request.getfixturevalue("mojo_cli")
-    elif shutil.which("go") is None:
-        pytest.skip("the Go command is not installed")
-    installation, interpreter = bare_host
-    refusal = run_in_installation(installation, _BY_NAME, interpreter=interpreter)[lane]
-    subprocess.run(
-        refusal.partition(" Run: ")[2],
-        shell=True,
-        check=True,
-        capture_output=True,
-        timeout=time_limit(300),
-    )
-    answer = run_in_installation(installation, _AUTOMATIC, lane, interpreter=interpreter)
+    host.build(lane, host.run(_BY_NAME)[lane])
+    answer = host.run(_AUTOMATIC, lane)
     assert answer["status"][lane] is True
-    floor = adc_to_spike_windows_q(range(0, 1 << 16, 1 << 11))
-    assert answer["codes"] == floor.window_values_q.tolist()
+    assert answer["codes"] == _floor_codes()

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6029
+    "test_files": 6031
   },
   "documentation": {
     "public_pages": [
@@ -3411,6 +3411,7 @@
       "tests/alternative_path_support.py",
       "tests/augmentation_support.py",
       "tests/backend_selection_support.py",
+      "tests/bare_host.py",
       "tests/behavior_probe_support.py",
       "tests/bench_iqif_support.py",
       "tests/benchmark_history_support.py",
@@ -6075,6 +6076,7 @@
       "tests/test_microtubule_superradiance.py",
       "tests/test_mihalas_niebur_backends.py",
       "tests/test_mihalas_niebur_engine_binding.py",
+      "tests/test_mixed_dense_backend_contract.py",
       "tests/test_mixed_dense_engine_binding.py",
       "tests/test_mixed_dense_kernel_dispatch.py",
       "tests/test_mixed_dense_kernel_forward.py",
