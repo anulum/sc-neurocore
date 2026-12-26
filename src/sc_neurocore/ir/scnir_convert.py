@@ -30,6 +30,7 @@ from .scnir_schema import (
     SCNIRSourceKind,
     SCNIRStream,
     SCNIRStreamTransform,
+    SCNIRValidationError,
     SCNIRSignalKind,
     write_scnir,
 )
@@ -58,7 +59,7 @@ class SCNIRConversionConfig:
     online_learning: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        """Refuse a setting outside the range the conversion supports."""
+        """Refuse a width, a seed or a bound that no SC-NIR document can carry."""
         if not isinstance(self.bitstream_length, int) or self.bitstream_length <= 0:
             raise ValueError("bitstream_length must be a positive integer")
         if not isinstance(self.data_width, int) or self.data_width <= 0:
@@ -92,11 +93,13 @@ def build_scnir_from_neuron_graph(
     """Build an SC-NIR document from an existing NIR-derived NeuronGraph."""
     streams: list[SCNIRStream] = []
     pop_stream_ids: dict[str, str] = {}
+    owners: dict[str, str] = {}
 
     for pop in neuron_graph.populations:
         neuron_type = str(pop.neuron_type)
         signal_kind = _population_signal_kind(neuron_type)
         stream_id = _population_stream_id(str(pop.name), signal_kind=signal_kind)
+        _claim_stream_id(owners, stream_id, f"population {pop.name!r}")
         pop_stream_ids[str(pop.name)] = stream_id
         streams.append(
             SCNIRStream(
@@ -118,10 +121,12 @@ def build_scnir_from_neuron_graph(
         if dst_stream_id is None:
             raise ValueError(f"Connection destination {dst!r} has no population stream")
 
+        stream_id = _connection_stream_id(str(conn.src), dst)
+        _claim_stream_id(owners, stream_id, f"connection {conn.src!r} -> {conn.dst!r}")
         stream_index = len(streams)
         streams.append(
             SCNIRStream(
-                stream_id=_connection_stream_id(str(conn.src), dst),
+                stream_id=stream_id,
                 layer=dst,
                 bitstream_length=config.bitstream_length,
                 encoding="bipolar",
@@ -130,9 +135,7 @@ def build_scnir_from_neuron_graph(
                 signal_kind="weight",
                 delay_steps=_connection_delay_steps(conn),
                 transforms=_connection_transforms(conn),
-                online_learning=_online_learning_annotation(
-                    config, _connection_stream_id(str(conn.src), dst)
-                ),
+                online_learning=_online_learning_annotation(config, stream_id),
                 correlation_constraints=(
                     SCNIRCorrelationConstraint(
                         peer_stream_id=dst_stream_id,
@@ -345,6 +348,21 @@ def _population_stream_id(name: str, *, signal_kind: SCNIRSignalKind) -> str:
 
 def _connection_stream_id(src: str, dst: str) -> str:
     return f"conn.{_stream_fragment(src)}_to_{_stream_fragment(dst)}.weight"
+
+
+def _claim_stream_id(owners: dict[str, str], stream_id: str, owner: str) -> None:
+    """Refuse a second owner of one stream, and name both by their names in the graph."""
+    if owners.get(stream_id) == owner:
+        raise SCNIRValidationError(
+            f"{owner} occurs twice; an SC-NIR document holds one stream of weights between two "
+            "nodes, so add the weights up first"
+        )
+    if stream_id in owners:
+        raise SCNIRValidationError(
+            f"{owners[stream_id]} and {owner} both become the SC-NIR stream {stream_id!r}; "
+            "rename one of the nodes"
+        )
+    owners[stream_id] = owner
 
 
 def _stream_fragment(value: str) -> str:

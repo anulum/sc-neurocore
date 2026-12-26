@@ -156,11 +156,12 @@ def test_the_compiler_refuses_the_file_before_it_reads_a_value(tmp_path: Path, c
 def test_the_compile_route_returns_nothing_from_another_file(
     client: TestClient, tmp_path: Path, change: Any
 ) -> None:
-    """The job of the route fails, and its answer holds no weight and no version."""
+    """The route answers with the reason alone, without a weight or a version."""
     content = files.changed_graph(tmp_path / "graph.nir", change).read_bytes()
     response = _compile(client, content)
-    assert response.status_code >= 400
-    assert "weight_rom" not in response.text
+    assert response.status_code == 422
+    assert list(response.json()["detail"]) == ["reason"]
+    assert "this NIR file" in response.json()["detail"]["reason"]
     _assert_nothing_foreign(response.text, tmp_path)
 
 

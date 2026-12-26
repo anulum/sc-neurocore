@@ -24,6 +24,8 @@ from pathlib import Path
 import re
 from typing import Any, Literal, Mapping, Sequence, cast
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 SCNIR_SCHEMA_VERSION = "sc-neurocore.scnir.v0.7"
 SCNIR_V06_SCHEMA_VERSION = "sc-neurocore.scnir.v0.6"
 SCNIR_PREVIOUS_SCHEMA_VERSION = "sc-neurocore.scnir.v0.5"
@@ -100,7 +102,7 @@ _HDL_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 _MAX_SEED = (1 << 64) - 1
 
 
-class SCNIRValidationError(ValueError):
+class SCNIRValidationError(AuthoredRefusal, ValueError):
     """Raised when an SC-NIR payload violates the fail-closed contract."""
 
 
@@ -199,7 +201,6 @@ class SCNIRDocument:
 
 def validate_scnir_dict(payload: Mapping[str, Any]) -> None:
     """Validate a decoded SC-NIR payload or raise ``SCNIRValidationError``."""
-
     _expect_keys(payload, {"schema_version", "producer", "streams", "hierarchy"}, "document")
     if payload["schema_version"] != SCNIR_SCHEMA_VERSION:
         raise SCNIRValidationError(
@@ -246,7 +247,6 @@ def validate_scnir_dict(payload: Mapping[str, Any]) -> None:
 
 def scnir_from_dict(payload: Mapping[str, Any]) -> SCNIRDocument:
     """Build a typed SC-NIR document from a decoded mapping."""
-
     validate_scnir_dict(payload)
     streams_payload = _expect_sequence(payload["streams"], "streams")
     streams = tuple(
@@ -266,7 +266,6 @@ def scnir_from_dict(payload: Mapping[str, Any]) -> SCNIRDocument:
 
 def scnir_to_dict(document: SCNIRDocument) -> dict[str, Any]:
     """Convert a typed SC-NIR document to deterministic JSON-ready data."""
-
     payload: dict[str, Any] = {
         "schema_version": document.schema_version,
         "producer": document.producer,
@@ -279,14 +278,12 @@ def scnir_to_dict(document: SCNIRDocument) -> dict[str, Any]:
 
 def load_scnir(path: str | Path) -> SCNIRDocument:
     """Load and validate an SC-NIR JSON document."""
-
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     return scnir_from_dict(_expect_mapping(raw, "document"))
 
 
 def write_scnir(path: str | Path, document: SCNIRDocument) -> None:
     """Write an SC-NIR JSON document after validating it."""
-
     payload = scnir_to_dict(document)
     Path(path).write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n",
@@ -308,7 +305,6 @@ def upgrade_scnir_dict(payload: Mapping[str, Any]) -> dict[str, Any]:
     through the typed schema.  Current documents are canonicalised through the
     same deterministic writer.
     """
-
     version = payload.get("schema_version")
     if not isinstance(version, str) or version not in SCNIR_SUPPORTED_SCHEMA_VERSIONS:
         raise SCNIRValidationError(f"unsupported SC-NIR schema_version {version!r}")
@@ -814,7 +810,6 @@ def _expect_non_negative_int(value: Any, path: str) -> int:
 
 def _expect_delay_steps(value: Any, path: str) -> int | tuple[int, ...]:
     """Validate scalar or per-source-column stream delay metadata."""
-
     if isinstance(value, int) and not isinstance(value, bool):
         return _expect_non_negative_int(value, path)
     sequence = _expect_sequence(value, path)

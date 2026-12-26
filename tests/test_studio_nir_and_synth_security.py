@@ -18,7 +18,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-import h5py
 import numpy as np
 import pytest
 
@@ -172,26 +171,6 @@ def test_nir_routes_refuse_a_missing_runtime_before_job_admission(tmp_path: Path
     assert answer["health"] == {"status": "ok"}
     assert answer["worker"] == reason
     assert not list((tmp_path / "jobs").rglob("compiler/nir-result.json"))
-
-
-def test_nir_worker_processing_failure_keeps_the_generic_http_500(tmp_path: Path) -> None:
-    """Keep failed HDF5 parsing in the compiler job failure contract."""
-    path = tmp_path / "non-nir.h5"
-    with h5py.File(path, "w") as handle:
-        handle.create_dataset("observed_voltage", data=[0.0, 1.0])
-    response = _client(tmp_path).post(
-        "/api/nir/compile",
-        content=path.read_bytes(),
-        headers={"Content-Type": "application/octet-stream"},
-    )
-    assert response.status_code == 500
-    assert (
-        response.json()["detail"].items()
-        >= {
-            "error": "studio_job_failed",
-            "message": "Studio job failed.",
-        }.items()
-    )
 
 
 def test_api_nir_compile_executes_in_isolated_worker_process(tmp_path: Path) -> None:

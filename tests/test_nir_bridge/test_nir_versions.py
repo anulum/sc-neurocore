@@ -33,6 +33,8 @@ from sc_neurocore.nir_bridge.node_map import (
     SCOutputNode,
 )
 from sc_neurocore.nir_bridge.parser import SCNetwork
+from sc_neurocore.nir_bridge.refusals import NirRefusal
+from sc_neurocore.studio.nir_compile import compile_nir_file_bytes
 
 HOLDS_RESET = "v_reset" in {field.name for field in fields(nir.LIF)}
 HOLDS_CUBALI = hasattr(nir, "CubaLI")
@@ -122,3 +124,12 @@ def test_a_single_stored_node_is_no_network(tmp_path: Path) -> None:
     message = "^Failed to read NIR file .*single.nir$|^Expected NIRGraph, got .*Linear'>$"
     with pytest.raises((TypeError, ValueError), match=message):
         from_nir(path)
+
+
+def test_the_studio_refuses_a_single_stored_node(tmp_path: Path) -> None:
+    """The caller of the Studio reads a sentence of this package, not the message of NIR."""
+    path = tmp_path / "single.nir"
+    nir.write(path, nir.Linear(np.eye(1)))
+    message = "^NIR cannot read this file as a graph: |^The file holds one node and no graph$"
+    with pytest.raises(NirRefusal, match=message):
+        compile_nir_file_bytes(path.read_bytes())

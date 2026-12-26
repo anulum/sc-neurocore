@@ -2613,6 +2613,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/ir/scnir_schema.py",
         "src/sc_neurocore/nir_bridge/execution_metadata.py",
         "src/sc_neurocore/nir_bridge/export.py",
         "src/sc_neurocore/nir_bridge/graph_identity.py",

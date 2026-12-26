@@ -20,7 +20,10 @@ from starlette.concurrency import run_in_threadpool
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.api.common import _safe
-from sc_neurocore.studio.api.compiler_result import decode_equation_ir_response
+from sc_neurocore.studio.api.compiler_result import (
+    decode_equation_ir_response,
+    decode_nir_compile_response,
+)
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
     CompileRequest,
@@ -275,11 +278,13 @@ def _add_nir_route(router: APIRouter, context: StudioApiContext) -> None:
         }
         return await run_in_threadpool(
             _safe,
-            lambda: context.run_studio_process_job_sync(
-                kind="compiler",
-                owner="studio-nir-compiler",
-                task_path=NIR_COMPILE_PROCESS_TASK,
-                payload=payload,
+            lambda: decode_nir_compile_response(
+                context.run_studio_process_job_sync(
+                    kind="compiler",
+                    owner="studio-nir-compiler",
+                    task_path=NIR_COMPILE_PROCESS_TASK,
+                    payload=payload,
+                )
             ),
         )
 

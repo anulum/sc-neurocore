@@ -757,6 +757,14 @@ HDF5 import and `POST /api/nir/compile` answer HTTP 422 with
 `pip install "sc-neurocore[studio]"`. Import and compilation refuse before
 creating a job. The legacy graph JSON envelope remains readable through the import route.
 
+`POST /api/nir/compile` reads the uploaded file in a job of its own. A graph
+that cannot become a circuit answers `422` with
+`{"detail": {"reason": "<why>"}}`, and the reason names the node, the parameter
+or the setting. A file that NIR cannot read as a graph receives a fixed
+sentence. A reason longer than 2000 characters is cut, because the names in a
+file have no limit. The job itself is recorded as completed, with the refusal
+as its result; `Studio job failed.` is left for a fault of the service.
+
 ### Files other frameworks wrote
 
 `tests/fixtures/nir_interop/` holds the NIR graphs published with the NIR

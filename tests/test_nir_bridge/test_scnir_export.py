@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+from typing import Any
 
+import numpy as np
 import pytest
 
 nir = pytest.importorskip("nir")
@@ -20,6 +22,7 @@ from sc_neurocore.ir.scnir_convert import (
     SCNIRConversionConfig,
     build_scnir_from_neuron_graph,
 )
+from sc_neurocore.ir.scnir_schema import SCNIRValidationError
 from sc_neurocore.learning.online_o1 import OnlineO1Config
 from sc_neurocore.nir_bridge import from_nir, from_scnetwork
 
@@ -224,3 +227,53 @@ def test_scnir_export_preserves_online_learning_annotation_on_weight_stream() ->
     assert streams["conn.li_to_lif.weight"]["online_learning"] == annotation
     assert streams["conn.input_to_li.weight"]["online_learning"] is None
     assert streams["pop.li.state"]["online_learning"] is None
+
+
+def _graph_of(names: list[str], edges: list[tuple[str, str]]) -> Any:
+    """Return a graph whose nodes ``w…`` are weights and whose other nodes are neurons."""
+    ones = np.ones(2)
+    neurons = {"tau": 5 * ones, "r": ones, "v_leak": 0 * ones, "v_threshold": ones}
+    nodes = {
+        name: nir.Linear(np.eye(2)) if name.startswith("w") else nir.LIF(**neurons)
+        for name in names
+    }
+    ends = {"input": nir.Input(np.array([2])), "output": nir.Output(np.array([2]))}
+    return nir.NIRGraph(nodes={**ends, **nodes}, edges=edges, type_check=False)
+
+
+@pytest.mark.parametrize(
+    ("names", "edges", "reason"),
+    [
+        (
+            ["a", "w1", "b_to_c", "w2", "a_to_b", "w3", "c"],
+            [],
+            "connection 'a' -> 'b_to_c' and connection 'a_to_b' -> 'c' both become the SC-NIR "
+            "stream 'conn.a_to_b_to_c.weight'; rename one of the nodes",
+        ),
+        (
+            ["n" * 96 + "1", "w1", "n" * 96 + "2"],
+            [],
+            f"population '{'n' * 96}1' and population '{'n' * 96}2' both become the SC-NIR "
+            f"stream 'pop.{'n' * 96}.spike'; rename one of the nodes",
+        ),
+        (
+            ["w0", "a"],
+            [("a", "w1"), ("w1", "a"), ("a", "w2"), ("w2", "a")],
+            "connection 'a' -> 'a' occurs twice; an SC-NIR document holds one stream of weights "
+            "between two nodes, so add the weights up first",
+        ),
+    ],
+)
+def test_two_owners_of_one_stream_are_named(
+    names: list[str], edges: list[tuple[str, str]], reason: str
+) -> None:
+    """The names in the refusal are those of the graph, not the ones of the document."""
+    path = ["input", *names, "output"]
+    more = sorted({name for edge in edges for name in edge} - set(names))
+    graph = _graph_of([*names, *more], [*zip(path, path[1:], strict=False), *edges])
+    config = SCNIRConversionConfig(bitstream_length=256, data_width=16, fraction=8)
+
+    with pytest.raises(SCNIRValidationError) as refused:
+        build_scnir_from_neuron_graph(from_scnetwork(from_nir(graph)), config=config)
+
+    assert str(refused.value) == reason

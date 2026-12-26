@@ -20,10 +20,12 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+from types import ModuleType
 from typing import Any, Literal, cast
 
 from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
 from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 from sc_neurocore.studio.nir_dependency import require_studio_nir
 
 MAX_NIR_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -31,8 +33,19 @@ MAX_NIR_UPLOAD_BYTES = 10 * 1024 * 1024
 #: Studio exports needs half of it.
 MAX_NIR_CONTENT_BYTES = 128 * 1024 * 1024
 _HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
-_VALID_MODULE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+_VALID_MODULE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 _ALLOWED_SOURCE_KINDS = frozenset({"lfsr", "sobol"})
+#: What NIR and h5py raise for a damaged document. A lack of memory is no fault of the file.
+_UNREADABLE = (
+    ArithmeticError,
+    AssertionError,
+    AttributeError,
+    LookupError,
+    OSError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+)
 
 
 def validate_nir_upload(
@@ -69,7 +82,7 @@ def validate_nir_upload(
         raise ValueError(f"NIR upload exceeded maximum size limit ({MAX_NIR_UPLOAD_BYTES} bytes).")
     if not data.startswith(_HDF5_SIGNATURE):
         raise ValueError("Invalid NIR upload: payload does not carry an HDF5 header.")
-    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.match(module_name):
+    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.fullmatch(module_name):
         raise ValueError("Invalid module_name: expected a Verilog identifier up to 128 chars.")
     if source_kind not in _ALLOWED_SOURCE_KINDS:
         raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
@@ -91,7 +104,7 @@ def compile_nir_graph(
     The result carries ``interchange_notes``: what importing the graph assumed
     (the timestep, the reset rule, recurrent delays) or approximated.
     """
-    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.match(module_name):
+    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.fullmatch(module_name):
         raise ValueError("Invalid module_name: expected a Verilog identifier up to 128 chars.")
     if source_kind not in _ALLOWED_SOURCE_KINDS:
         raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
@@ -119,19 +132,50 @@ def compile_nir_graph(
     }
 
 
+def _read_graph(nir: ModuleType, path: str) -> Any:
+    """Return the graph of a file, or refuse the file without repeating NIR's message."""
+    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
+
+    try:
+        graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
+    except NirRefusal:
+        raise
+    except _UNREADABLE as exc:
+        raise NirRefusal(
+            "NIR cannot read this file as a graph: a node, one of its parameters or an edge "
+            "is missing, or the widths of two connected nodes differ"
+        ) from exc
+    if not isinstance(graph, nir.NIRGraph):
+        raise NirRefusal("The file holds one node and no graph")
+    return graph
+
+
 def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     """Compile a standard ``.nir`` (HDF5) document supplied as raw bytes.
 
-    Options are forwarded to :func:`compile_nir_graph`. The result also
-    records ``nir_version``, the NIR version the document stores (``None``
-    when it stores none). A document that refers to values outside itself, or whose
-    values take more than :data:`MAX_NIR_CONTENT_BYTES`, is refused before NIR reads it.
+    Parameters
+    ----------
+    data : bytes
+        The document as it was uploaded.
+    **options : Any
+        Forwarded to :func:`compile_nir_graph`.
+
+    Returns
+    -------
+    dict[str, Any]
+        The result of :func:`compile_nir_graph` and ``nir_version``, the NIR
+        version the document stores (``None`` when it stores none).
+
+    Raises
+    ------
+    NirRefusal
+        If NIR cannot read the document as a graph, or the document refers to values
+        outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of them.
     """
     module_name = options.get("module_name", "sc_nir_network")
     source_kind = options.get("source_kind", "lfsr")
     validate_nir_upload(data, module_name=module_name, source_kind=source_kind)
-    require_studio_nir()
-    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
+    nir = require_studio_nir()
     from sc_neurocore.nir_bridge.interchange_notes import read_nir_file_version
 
     handle, path = tempfile.mkstemp(suffix=".nir")
@@ -139,7 +183,7 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     try:
         with open(path, "wb") as sink:
             sink.write(data)
-        graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
+        graph = _read_graph(nir, path)
         version = read_nir_file_version(path)
     finally:
         os.unlink(path)

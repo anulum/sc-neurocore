@@ -30749,7 +30749,7 @@ evidence_root:
 Configuration for deterministic SC-NIR metadata export.
 
 - **__post_init__**()
-  - Refuse a setting outside the range the conversion supports.
+  - Refuse a width, a seed or a bound that no SC-NIR document can carry.
 - **resolved_accumulator_bits**()
   - Accumulator width used by exported precision metadata.
 
@@ -54365,7 +54365,7 @@ response : Mapping of str to object
 
 Returns
 -------
-dict of str to object
+dict&#91;str, object&#93;
     Validated compiler result and the original runtime receipt.
 
 Raises
@@ -54373,6 +54373,25 @@ Raises
 HTTPException
     Sanitized status 500 for a malformed worker envelope, or the validated
     controlled refusal status with its reason and original job receipt.
+
+### Function `decode_nir_compile_response(response)`
+Return a compiled network, or answer the refusal of its graph.
+
+Parameters
+----------
+response : dict&#91;str, Any&#93;
+    JSON-decoded result of a finished NIR compile job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The response itself, when the job compiled the graph.
+
+Raises
+------
+HTTPException
+    Status 422 with ``detail.reason`` when the graph was refused, status 500
+    when the refusal is malformed.
 
 ---
 
@@ -60095,10 +60114,24 @@ The result carries ``interchange_notes``: what importing the graph assumed
 ### Function `compile_nir_file_bytes(data, **options)`
 Compile a standard ``.nir`` (HDF5) document supplied as raw bytes.
 
-Options are forwarded to :func:`compile_nir_graph`. The result also
-records ``nir_version``, the NIR version the document stores (``None``
-when it stores none). A document that refers to values outside itself, or whose
-values take more than :data:`MAX_NIR_CONTENT_BYTES`, is refused before NIR reads it.
+Parameters
+----------
+data : bytes
+    The document as it was uploaded.
+**options : Any
+    Forwarded to :func:`compile_nir_graph`.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The result of :func:`compile_nir_graph` and ``nir_version``, the NIR
+    version the document stores (``None`` when it stores none).
+
+Raises
+------
+NirRefusal
+    If NIR cannot read the document as a graph, or the document refers to values
+    outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of them.
 
 ---
 
@@ -63172,6 +63205,12 @@ Resolve one selected model and emit real external-tool parity evidence.
 
 ## Module `studio.platform.nir_compile_process`
 
+### Class `NirCompileRefusal`
+The result of a finished job whose graph cannot be compiled.
+
+The reason in ``refused`` is written for the caller and may quote names of the file.
+
+
 ### Function `run_nir_compile_process_task(context, payload)`
 Decode and compile one uploaded NIR graph inside a bounded worker subprocess.
 
@@ -63185,7 +63224,14 @@ payload : Mapping&#91;str, object&#93;
 Returns
 -------
 dict&#91;str, object&#93;
-    Compiled Verilog artefact mapping matching :func:`compile_nir_file_bytes`.
+    Compiled Verilog artefact mapping matching :func:`compile_nir_file_bytes`,
+    or ``{"refused": reason}`` for a graph that cannot be compiled. Any other
+    fault ends the job, and its text stays in the service.
+
+Raises
+------
+ValueError
+    The payload lacks one of its texts, or its document is not base64.
 
 ---
 

@@ -577,7 +577,6 @@
 "src/sc_neurocore/interfaces/zenith_bci_loop.py" = { DOC605 = 2 }
 "src/sc_neurocore/ir/scnir_compatibility.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/ir/scnir_handoff_audit.py" = { DOC105 = 2 }
-"src/sc_neurocore/ir/scnir_schema.py" = { D202 = 7 }
 "src/sc_neurocore/layers/attention.py" = { D100 = 1, D105 = 1, DOC105 = 3, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/layers/circuit_primitives.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/layers/fusion.py" = { DOC203 = 1, DOC601 = 1, DOC603 = 1 }
@@ -927,7 +926,7 @@
 "src/sc_neurocore/studio/api/candidate_jobs.py" = { DOC105 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/api/candidates.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/api/compiler.py" = { DOC203 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/api/compiler_result.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/api/compiler_result.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/api/design.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/api/evidence_jobs.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/api/fit_jobs.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
@@ -1034,7 +1033,6 @@
 "src/sc_neurocore/studio/platform/jobs_worker_limits.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/platform/jobs_worker_refusals.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
 "src/sc_neurocore/studio/platform/model_cosim_process.py" = { D202 = 1 }
-"src/sc_neurocore/studio/platform/nir_compile_process.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/operator.py" = { D202 = 7 }
 "src/sc_neurocore/studio/platform/policy_gateway.py" = { D202 = 12, DOC301 = 2 }
 "src/sc_neurocore/studio/platform/policy_models.py" = { DOC301 = 1 }
