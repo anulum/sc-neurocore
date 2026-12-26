@@ -593,8 +593,9 @@ pub struct AdaptResult {
 /// * `correlation` — latest SCC observation.
 ///
 /// Hysteresis rules:
-///   * SCC > 0.15: double length; enable ECC if the new length exceeds 2048.
-///   * SCC < 0.05 and length > 256: halve length; disable ECC.
+///   * SCC > 0.15: double length, up to `u32::MAX`; enable ECC if the new length
+///     exceeds 2048.
+///   * SCC < 0.05 and length > 256: halve length, down to 256; disable ECC.
 ///   * otherwise: unchanged.
 #[inline]
 pub fn sc_doctor_adapt(current_length: u32, current_ecc: bool, correlation: f64) -> AdaptResult {
@@ -606,7 +607,7 @@ pub fn sc_doctor_adapt(current_length: u32, current_ecc: bool, correlation: f64)
         }
     } else if correlation < 0.05 && current_length > 256 {
         AdaptResult {
-            new_length: current_length / 2,
+            new_length: (current_length / 2).max(256),
             ecc_enabled: false,
         }
     } else {
@@ -1032,6 +1033,11 @@ mod tests {
     fn adapt_floor_at_256() {
         let r = sc_doctor_adapt(256, false, 0.02);
         assert_eq!(r.new_length, 256, "must not halve below 256 floor");
+        for length in [257, 300, 511, 512, 513] {
+            assert_eq!(sc_doctor_adapt(length, true, 0.02).new_length, 256);
+        }
+        let r = sc_doctor_adapt(100, true, 0.02);
+        assert_eq!((r.new_length, r.ecc_enabled), (100, true));
     }
 
     #[test]

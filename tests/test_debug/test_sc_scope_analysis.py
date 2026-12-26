@@ -10,56 +10,13 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
-from sc_neurocore.debug import sc_scope as scope_module
 from sc_neurocore.debug.sc_scope import (
     LayerErrorBudget,
     LiveAnalyzer,
-    _compute_scc_python,
-    compute_scc,
 )
 from tests.test_debug.sc_scope_edges_support import _sample
-
-
-@pytest.fixture
-def python_scc(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Force the pure-Python SCC by disabling the Rust extension dispatch."""
-    monkeypatch.setattr(scope_module, "_HAS_RUST_SCC", False)
-
-
-def test_python_scc_zero_for_uncorrelated_streams(python_scc: None) -> None:
-    """Two empty streams have a zero numerator and report no correlation."""
-    zeros = np.zeros(2, dtype=np.uint32)
-
-    assert compute_scc(zeros, zeros) == 0.0
-
-
-def test_python_scc_positive_for_identical_streams(python_scc: None) -> None:
-    """Identical half-dense streams are maximally positively correlated."""
-    stream = np.array([0x0000FFFF, 0xFFFF0000], dtype=np.uint32)
-
-    assert compute_scc(stream, stream) == pytest.approx(1.0)
-
-
-def test_python_scc_negative_for_disjoint_streams(python_scc: None) -> None:
-    """Streams with disjoint active bits are maximally negatively correlated."""
-    a = np.array([0x0000FFFF, 0x00000000], dtype=np.uint32)
-    b = np.array([0xFFFF0000, 0x00000000], dtype=np.uint32)
-
-    assert compute_scc(a, b) == pytest.approx(-1.0)
-
-
-def test_compute_scc_handles_odd_length_arrays() -> None:
-    """The dispatcher accepts odd-length word arrays (padded for the u64 kernel)."""
-    a = np.array([0x0000FFFF], dtype=np.uint32)
-    b = np.array([0x0000FFFF], dtype=np.uint32)
-
-    result = compute_scc(a, b)
-
-    assert -1.0 <= result <= 1.0
-    assert result == pytest.approx(_compute_scc_python(a, b))
 
 
 def test_live_analyzer_creates_window_for_unknown_layer() -> None:

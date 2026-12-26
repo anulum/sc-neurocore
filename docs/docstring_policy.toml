@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6293
+expected_file_count = 6296
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24943,6 +24943,18 @@ rationale = "Without the engine the search selects its parents in Python, by the
 [[file]]
 path = "tests/test_bci/test_bci_primitives_without_the_bridge.py"
 rationale = "Without the learning bridge the closed loop adapts its weights in Python."
+
+[[file]]
+path = "tests/test_debug/test_sc_doctor_python_fallback.py"
+rationale = "The length control and its code behave alike with and without the native core."
+
+[[file]]
+path = "tests/test_debug/test_sc_scope_analysis.py"
+rationale = "Contracts for live analyzer windows and layer error budgets."
+
+[[file]]
+path = "tests/test_aggregate_coverage_closure.py"
+rationale = "Behaviour contracts of small branches in several packages."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

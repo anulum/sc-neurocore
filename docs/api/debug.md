@@ -121,15 +121,18 @@ analyses and is not called by the scope (see the limitations below).
 $$
 L_{t+1} =
 \begin{cases}
-2 L_{t}, & \mathrm{SCC}_{t} > 0.15 \\
-\max(256,\, L_{t}/2), & \mathrm{SCC}_{t} < 0.05 \\
+\min(2^{32}-1,\, 2 L_{t}), & \mathrm{SCC}_{t} > 0.15 \\
+\max(256,\, \lfloor L_{t}/2 \rfloor), & \mathrm{SCC}_{t} < 0.05 \text{ and } L_{t} > 256 \\
 L_{t}, & \text{otherwise}
 \end{cases}
 $$
 
 with ECC auto-enabled when $L_{t} > 2048$. The hysteresis window
 $[0.05,\,0.15]$ prevents the length from oscillating on noisy streams;
-the $L \geq 256$ floor guarantees the 8-bit effective precision target.
+the $L \geq 256$ floor guarantees the 8-bit effective precision target
+of a doctor that starts at 256 bits or more. A shorter start is left as
+it is. The native core counts in 32 bits, so a start outside
+$[0,\,2^{32}-1]$ is refused in both implementations.
 
 ### 1.6 Hamming(7,4) single-bit correction
 

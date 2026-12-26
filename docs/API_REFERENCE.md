@@ -23608,9 +23608,21 @@ str
 Adaptive bitstream length controller with optional ECC.
 
 Correlation-driven feedback loop:
-- High correlation (>0.15): double bitstream length
+- High correlation (>0.15): double bitstream length, up to 4294967295
 - Low correlation (<0.05): halve bitstream length (floor 256)
 - ECC auto-enabled when length exceeds 2048
+
+Parameters
+----------
+initial_length : int, default=256
+    First bitstream length. A length below 256 is kept and is not halved.
+target_precision : float, default=0.95
+    Kept for the caller; the control law does not read it.
+
+Raises
+------
+ValueError
+    If ``initial_length`` is below 0 or above 4294967295.
 
 - **__init__**(initial_length, target_precision)
 - **adapt**(current_correlation, popcount)

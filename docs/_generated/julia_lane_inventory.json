@@ -1100,7 +1100,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/audio/evs_engine.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "36/172",
+      "verbatim_line_share": "34/172",
       "transcription_candidates": []
     },
     {
@@ -2237,7 +2237,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/advanced_demo.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "21/34",
+      "verbatim_line_share": "3/34",
       "transcription_candidates": []
     },
     {
@@ -2251,7 +2251,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/agent_synergy_demo.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "17/25",
+      "verbatim_line_share": "0/25",
       "transcription_candidates": []
     },
     {
@@ -2293,7 +2293,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_adaptive_audio.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "119/129",
+      "verbatim_line_share": "14/129",
       "transcription_candidates": []
     },
     {
@@ -2307,7 +2307,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_param_sweep.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "80/112",
+      "verbatim_line_share": "16/112",
       "transcription_candidates": []
     },
     {
@@ -2321,7 +2321,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_pattern_classification.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "86/107",
+      "verbatim_line_share": "4/107",
       "transcription_candidates": []
     },
     {
@@ -2335,7 +2335,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_pattern_classification_3class.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "80/108",
+      "verbatim_line_share": "0/108",
       "transcription_candidates": []
     },
     {
@@ -2349,7 +2349,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_poisson_spikes.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "14/22",
+      "verbatim_line_share": "10/22",
       "transcription_candidates": []
     },
     {
@@ -2363,7 +2363,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_sleep_optimization.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "70/87",
+      "verbatim_line_share": "13/87",
       "transcription_candidates": []
     },
     {
@@ -2377,7 +2377,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_swarm_control.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "71/82",
+      "verbatim_line_share": "8/82",
       "transcription_candidates": []
     },
     {
@@ -2433,7 +2433,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/l7_symbolic_coupling.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "53/64",
+      "verbatim_line_share": "22/64",
       "transcription_candidates": []
     },
     {
@@ -2461,7 +2461,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/quantum_neuromorphic_demo.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "29/42",
+      "verbatim_line_share": "2/42",
       "transcription_candidates": []
     },
     {
@@ -2517,7 +2517,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/whitepaper_benchmark.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "27/40",
+      "verbatim_line_share": "2/40",
       "transcription_candidates": []
     },
     {
@@ -2701,7 +2701,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/graphs/gnn.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "3/21",
+      "verbatim_line_share": "0/21",
       "transcription_candidates": []
     },
     {
@@ -3079,7 +3079,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/layers/vectorized_layer.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "39/120",
+      "verbatim_line_share": "36/120",
       "transcription_candidates": []
     },
     {
@@ -3135,7 +3135,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/learning/neuroevolution.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "8/46",
+      "verbatim_line_share": "6/46",
       "transcription_candidates": []
     },
     {
@@ -6167,7 +6167,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nir_bridge/node_map.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "169/495",
+      "verbatim_line_share": "164/495",
       "transcription_candidates": []
     },
     {
@@ -6181,7 +6181,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nir_bridge/parser.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/166",
+      "verbatim_line_share": "14/166",
       "transcription_candidates": []
     },
     {
@@ -6267,7 +6267,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/optimizer/sc_optimizer.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "166/328",
+      "verbatim_line_share": "163/328",
       "transcription_candidates": []
     },
     {
@@ -7043,7 +7043,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/sleep/sleep_stage_detector.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/67",
+      "verbatim_line_share": "11/67",
       "transcription_candidates": []
     },
     {
@@ -7997,7 +7997,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/transformers/block.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "6/28",
+      "verbatim_line_share": "5/28",
       "transcription_candidates": []
     },
     {
@@ -8109,7 +8109,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/utils/model_bridge.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "20/48",
+      "verbatim_line_share": "12/48",
       "transcription_candidates": []
     },
     {

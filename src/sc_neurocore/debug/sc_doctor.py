@@ -14,7 +14,8 @@ Enables ECC when length exceeds threshold to protect against noise.
 The three hot methods (:meth:`ScDoctor.adapt`, :meth:`ScDoctor.encode_ecc`,
 :meth:`ScDoctor.decode_ecc`) dispatch to the Rust ``stochastic_doctor_core``
 PyO3 extension when the compiled `.so` is importable. When it is not, a
-bit-exact pure-Python fallback is used so behaviour is identical.
+bit-exact pure-Python fallback is used so behaviour is identical. The core
+counts lengths in 32 bits, so both end a length at 4294967295.
 """
 
 from __future__ import annotations
@@ -33,17 +34,34 @@ except ImportError:
     _sdc = None
     _HAS_RUST_DOCTOR = False
 
+SHORTEST_ADAPTED_LENGTH = 256
+LONGEST_LENGTH = 2**32 - 1
+
 
 class ScDoctor:
     """Adaptive bitstream length controller with optional ECC.
 
     Correlation-driven feedback loop:
-    - High correlation (>0.15): double bitstream length
+    - High correlation (>0.15): double bitstream length, up to 4294967295
     - Low correlation (<0.05): halve bitstream length (floor 256)
     - ECC auto-enabled when length exceeds 2048
+
+    Parameters
+    ----------
+    initial_length : int, default=256
+        First bitstream length. A length below 256 is kept and is not halved.
+    target_precision : float, default=0.95
+        Kept for the caller; the control law does not read it.
+
+    Raises
+    ------
+    ValueError
+        If ``initial_length`` is below 0 or above 4294967295.
     """
 
-    def __init__(self, initial_length: int = 256, target_precision: float = 0.95):
+    def __init__(self, initial_length: int = 256, target_precision: float = 0.95) -> None:
+        if not 0 <= initial_length <= LONGEST_LENGTH:
+            raise ValueError(f"initial_length must be from 0 to {LONGEST_LENGTH}")
         self.current_bitstream_length = initial_length
         self.target_precision = target_precision
         self.error_correction_enabled = False
@@ -58,7 +76,7 @@ class ScDoctor:
         ----------
         current_correlation : float
             Current SC correlation metric (SCC estimate).
-        popcount : int
+        popcount : int, default=0
             Current popcount (reserved for future use).
         """
         if _HAS_RUST_DOCTOR:
@@ -72,11 +90,13 @@ class ScDoctor:
             return
 
         if current_correlation > 0.15:
-            self.current_bitstream_length *= 2
+            self.current_bitstream_length = min(self.current_bitstream_length * 2, LONGEST_LENGTH)
             if self.current_bitstream_length > 2048:
                 self.error_correction_enabled = True
-        elif current_correlation < 0.05 and self.current_bitstream_length > 256:
-            self.current_bitstream_length //= 2
+        elif current_correlation < 0.05 and self.current_bitstream_length > SHORTEST_ADAPTED_LENGTH:
+            self.current_bitstream_length = max(
+                self.current_bitstream_length // 2, SHORTEST_ADAPTED_LENGTH
+            )
             self.error_correction_enabled = False
 
     def encode_ecc(self, data: int) -> int:
@@ -84,12 +104,22 @@ class ScDoctor:
 
         If ECC is disabled, returns lower 4 bits unchanged. Hot path
         dispatches to ``stochastic_doctor_core.py_hamming74_encode``.
+
+        Parameters
+        ----------
+        data : int
+            Word whose lowest four bits are encoded.
+
+        Returns
+        -------
+        int
+            Codeword from 0 to 127, or the four bits when ECC is disabled.
         """
         if not self.error_correction_enabled:
             return data & 0x0F
 
         if _HAS_RUST_DOCTOR:
-            return int(_sdc.py_hamming74_encode(int(data)))
+            return int(_sdc.py_hamming74_encode(int(data) & 0x0F))
 
         d1 = (data >> 3) & 1
         d2 = (data >> 2) & 1
@@ -107,12 +137,22 @@ class ScDoctor:
 
         If ECC is disabled, returns lower 4 bits unchanged. Hot path
         dispatches to ``stochastic_doctor_core.py_hamming74_decode``.
+
+        Parameters
+        ----------
+        encoded : int
+            Word whose lowest seven bits are the codeword.
+
+        Returns
+        -------
+        int
+            The four data bits.
         """
         if not self.error_correction_enabled:
             return encoded & 0x0F
 
         if _HAS_RUST_DOCTOR:
-            return int(_sdc.py_hamming74_decode(int(encoded)))
+            return int(_sdc.py_hamming74_decode(int(encoded) & 0x7F))
 
         p1 = (encoded >> 6) & 1
         p2 = (encoded >> 5) & 1

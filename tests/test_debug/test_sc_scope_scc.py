@@ -6,34 +6,121 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSCC from former test_sc_scope.py
 
-"""Focused suite: TestSCC from former test_sc_scope.py."""
+"""Hold the correlation of two packed streams to one value in both installations.
+
+One program runs in this source tree, which uses the native core where that is built, and in an
+installation that has no native core. The second answer is compared with values worked out from
+the counted ones, and the first must be the same to the last bit.
+"""
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.studio_linked_installation import linked_installation, run_in_installation
+
+SOURCE = Path(__file__).resolve().parents[2] / "src"
+
+PROGRAM = """
+import json
+from importlib.util import find_spec
 import numpy as np
-from sc_neurocore.debug.sc_scope import (
-    compute_scc,
+from sc_neurocore.debug.sc_scope import compute_scc
+
+def correlation(a, b):
+    return compute_scc(np.array(a, dtype=np.uint32), np.array(b, dtype=np.uint32))
+
+random = np.random.default_rng(42).integers(0, 2**32, size=(2, 40, 7), dtype=np.uint32)
+print(json.dumps({
+    "package": find_spec("sc_neurocore.stochastic_doctor") is not None,
+    "answers": {
+        "empty": correlation([], []),
+        "unequal": correlation([1], [1, 2]),
+        "silent": correlation([0, 0], [0, 0]),
+        "same": correlation([0x0000FFFF, 0xFFFF0000], [0x0000FFFF, 0xFFFF0000]),
+        "same word": correlation([0x0000FFFF], [0x0000FFFF]),
+        "disjoint": correlation([0x0000FFFF, 0], [0xFFFF0000, 0]),
+        "independent": correlation([0x0000FFFF], [0x00FF00FF]),
+        "third": correlation([0x0000FFFF], [0x000FFF00]),
+        "less a third": correlation([0x0000FFFF], [0x00FFF000]),
+        "dense": correlation([0x00FFFFFF], [0xFFFFFF00]),
+        "three words": correlation([0x0000FFFF] * 3, [0x000FFF00] * 3),
+        "random": [correlation(a, b) for a, b in zip(*random)],
+    },
+}))
+"""
+
+
+@pytest.fixture(scope="module")
+def answers(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Return the correlations where the native core is not installed.
+
+    Parameters
+    ----------
+    tmp_path_factory : pytest.TempPathFactory
+        Source of a folder for the installation.
+
+    Returns
+    -------
+    dict[str, Any]
+        One entry for each pair of streams.
+    """
+    source = linked_installation(
+        tmp_path_factory.mktemp("scope"), real_files=[], withheld=["stochastic_doctor"]
+    )
+    answer = run_in_installation(source, PROGRAM)
+    assert answer["package"] is False
+    found: dict[str, Any] = answer["answers"]
+    return found
+
+
+@pytest.mark.parametrize(
+    ("pair", "value"),
+    [
+        ("empty", 0.0),
+        ("unequal", 0.0),
+        ("silent", 0.0),
+        ("same", 1.0),
+        ("same word", 1.0),
+        ("disjoint", -1.0),
+        # Half of the bits and half of the bits share a quarter, as independent streams do.
+        ("independent", 0.0),
+        # Shares 16/32 and 12/32: 8/32 in common is 1/16 above their product, of 3/16 at most.
+        ("third", 1 / 3),
+        # The same shares with 4/32 in common are 1/16 below it.
+        ("less a third", -1 / 3),
+        # Two shares of 24/32 cannot have less than the 16/32 in common that they have.
+        ("dense", -1.0),
+        ("three words", 1 / 3),
+    ],
 )
+def test_the_correlation_follows_from_the_counted_ones(
+    answers: dict[str, Any], pair: str, value: float
+) -> None:
+    """Each pair gives the value worked out from its shares.
+
+    Parameters
+    ----------
+    answers : dict[str, Any]
+        Correlations without the native core.
+    pair : str
+        Name of the pair.
+    value : float
+        Its correlation.
+    """
+    assert answers[pair] == pytest.approx(value, abs=1e-15)
 
 
-class TestSCC:
-    """The stochastic cross-correlation of two streams."""
+def test_this_source_tree_gives_the_same_correlations(answers: dict[str, Any]) -> None:
+    """Forty random pairs of seven words, an odd number, agree with the native core where it is built.
 
-    def test_identical_bitstreams(self) -> None:
-        """Identical streams have an SCC of 1."""
-        words = np.array([0xAAAA_AAAA] * 4, dtype=np.uint32)
-        scc = compute_scc(words, words)
-        assert abs(scc - 1.0) < 0.01
-
-    def test_empty_bitstreams(self) -> None:
-        """Empty streams have an SCC of 0."""
-        scc = compute_scc(np.array([], dtype=np.uint32), np.array([], dtype=np.uint32))
-        assert scc == 0.0
-
-    def test_scc_range(self) -> None:
-        """The SCC lies between -1 and 1."""
-        rng = np.random.default_rng(42)
-        a = rng.integers(0, 0xFFFF_FFFF, size=16, dtype=np.uint32)
-        b = rng.integers(0, 0xFFFF_FFFF, size=16, dtype=np.uint32)
-        scc = compute_scc(a, b)
-        assert -1.0 <= scc <= 1.0
+    Parameters
+    ----------
+    answers : dict[str, Any]
+        Correlations without the native core.
+    """
+    assert all(-1.0 < value < 1.0 for value in answers["random"])
+    assert run_in_installation(SOURCE, PROGRAM)["answers"] == answers

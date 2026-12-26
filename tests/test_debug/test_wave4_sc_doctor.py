@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import pytest
 from sc_neurocore.debug.sc_doctor import (
     ScDoctor,
 )
@@ -104,30 +103,3 @@ class TestScDoctor:
         d = ScDoctor()
         d.error_correction_enabled = True
         assert d.encode_ecc(0b0000) == 0b0000000
-
-    def test_rust_dispatch_paths(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """With the Rust doctor present, its results are used."""
-        import sc_neurocore.debug.sc_doctor as sc_doctor_mod
-
-        class _FakeRustDoctor:
-            @staticmethod
-            def py_sc_doctor_adapt(length: int, ecc: bool, corr: float) -> tuple[int, bool]:
-                return (length + 16, True)
-
-            @staticmethod
-            def py_hamming74_encode(data: int) -> int:
-                return data ^ 0b1111111
-
-            @staticmethod
-            def py_hamming74_decode(encoded: int) -> int:
-                return encoded ^ 0b1111111
-
-        monkeypatch.setattr(sc_doctor_mod, "_HAS_RUST_DOCTOR", True)
-        monkeypatch.setattr(sc_doctor_mod, "_sdc", _FakeRustDoctor())
-
-        d = sc_doctor_mod.ScDoctor(256)
-        d.adapt(0.1)
-        assert d.current_bitstream_length == 272
-        assert d.error_correction_enabled is True
-        d.error_correction_enabled = True
-        assert d.decode_ecc(d.encode_ecc(0b0110)) == 0b0110

@@ -29,7 +29,6 @@ def test_spike_stats_import_detects_real_extension(
     monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     """Import-time acceleration flags reflect an importable compiled module."""
-
     module = importlib.import_module(f"sc_neurocore.analysis.spike_stats.{name}")
     extension_name = "sc_neurocore.analysis.spike_stats.spike_stats_core"
     fake = ModuleType(extension_name)
@@ -42,7 +41,6 @@ def test_spike_stats_import_detects_real_extension(
 
 def test_spike_stats_native_dispatch_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     """Correlation, distances, and variability pass canonical arrays to Rust."""
-
     correlation = importlib.import_module("sc_neurocore.analysis.spike_stats.correlation")
     distance = importlib.import_module("sc_neurocore.analysis.spike_stats.distance")
     variability = importlib.import_module("sc_neurocore.analysis.spike_stats.variability")
@@ -73,7 +71,6 @@ def test_mixed_dense_language_dispatch_converts_native_mapping(
     monkeypatch: pytest.MonkeyPatch, backend: str
 ) -> None:
     """Go and Mojo dense results enter the same typed public receipt."""
-
     module = importlib.import_module("sc_neurocore.compiler.mixed_dense_kernel")
     native_name = f"sc_neurocore.accel.{backend}.mixed_dense"
     fake = ModuleType(native_name)
@@ -91,7 +88,6 @@ def test_circt_success_writes_exported_verilog(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     """Successful verify/export writes the exact CIRCT stdout artifact."""
-
     module = importlib.import_module("sc_neurocore.compiler.mlir_emitter")
     responses = iter(
         (
@@ -107,27 +103,8 @@ def test_circt_success_writes_exported_verilog(
     assert verilog.read_text(encoding="utf-8") == "module ok;"
 
 
-def test_scc_native_odd_word_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Packed SCC pads odd u32 input and passes the original bit count."""
-
-    module = importlib.import_module("sc_neurocore.debug.sc_scope")
-    observed: dict[str, object] = {}
-
-    def packed(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any], bits: int) -> float:
-        observed.update(a=a, b=b, bits=bits)
-        return 0.5
-
-    monkeypatch.setattr(module, "_HAS_RUST_SCC", True)
-    monkeypatch.setattr(module, "_sdc", SimpleNamespace(py_scc_packed=packed))
-    words = np.asarray([1, 2, 3], dtype=np.uint32)
-    assert module.compute_scc(words, words) == 0.5
-    assert np.asarray(observed["a"]).shape == (2,)
-    assert observed["bits"] == 96
-
-
 def test_evolution_native_import_and_distance(monkeypatch: pytest.MonkeyPatch) -> None:
     """Speciation detects and executes the compiled genomic-distance path."""
-
     module = importlib.import_module("sc_neurocore.evo_substrate.speciation")
     extension_name = "sc_neurocore.evo_substrate.evo_substrate_core"
     fake = ModuleType(extension_name)
@@ -142,7 +119,6 @@ def test_evolution_native_import_and_distance(monkeypatch: pytest.MonkeyPatch) -
 
 def test_reference_trace_loader_skips_v1_payload_without_model(tmp_path: Any) -> None:
     """A v1-adjacent identity payload without a model remains outside the DSL corpus."""
-
     module = importlib.import_module("sc_neurocore.neurons.reference_trace_io")
     payload = {"schema_version": module.REFERENCE_TRACE_SCHEMA_VERSION}
     path = tmp_path / "identity.json"
@@ -152,7 +128,6 @@ def test_reference_trace_loader_skips_v1_payload_without_model(tmp_path: Any) ->
 
 def test_gotm_brain_import_detects_local_llm_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
     """The optional GOTM adapter advertises availability when both symbols exist."""
-
     module = importlib.import_module("sc_neurocore.quantum_cognition.gotm_brain")
     fake = ModuleType("llm")
     fake.Endpoint = object
@@ -166,7 +141,6 @@ def test_gotm_brain_import_detects_local_llm_adapter(monkeypatch: pytest.MonkeyP
 
 def _behavior_run() -> Any:
     """Construct a ten-window receipt with meaningful circular observables."""
-
     backends = importlib.import_module("sc_neurocore.network.sc_compte_wm_backends")
     network = importlib.import_module("sc_neurocore.network.sc_compte_wm_network")
     sc = importlib.import_module("sc_neurocore.network.sc_compte_wm")
@@ -188,7 +162,6 @@ def _behavior_run() -> Any:
 
 def test_behavior_assessment_and_trial_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
     """Behavior classification consumes all ten windows and preserves execution custody."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_behavior")
     run = _behavior_run()
     wrong = replace(run, receipt=replace(run.receipt, duration_ms=1.0))
@@ -213,7 +186,6 @@ def test_behavior_assessment_and_trial_dispatch(monkeypatch: pytest.MonkeyPatch)
 
 def test_behavior_ensemble_requires_references_and_exact_runtime_anchors() -> None:
     """Ensemble acceptance requires all seeds, signed drift, and exact five-lane custody."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_behavior")
     with pytest.raises(ValueError, match="at least one"):
         module.summarize_sc_compte_wm_behavior_ensemble(())
@@ -234,7 +206,6 @@ def test_behavior_ensemble_requires_references_and_exact_runtime_anchors() -> No
 
 def test_sc_compte_spec_and_population_validation() -> None:
     """The frozen network specification rejects every unsafe structural variant."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm")
     with pytest.raises(ValueError, match="positive"):
         module._positive_finite("value", 0.0)
@@ -275,7 +246,6 @@ def test_sc_compte_spec_and_population_validation() -> None:
 
 def test_sc_compte_counter_drive_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
     """Counter-Poisson generation rejects excessive means and bounded-CDF overflow."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_drive")
     with pytest.raises(ValueError, match="mean"):
         module.CounterPoissonDrive(1, 33_000.0, 1.0, 0, 0)
@@ -287,7 +257,6 @@ def test_sc_compte_counter_drive_bounds(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_sc_compte_behavior_protocol_rejects_nonfinite_and_negative_start() -> None:
     """Behavior protocol values and epoch starts remain finite and non-negative."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_behavior")
     with pytest.raises(ValueError, match="finite"):
         module.SCCompteWMBehaviorProtocol(cue_center_deg=np.nan)
@@ -297,7 +266,6 @@ def test_sc_compte_behavior_protocol_rejects_nonfinite_and_negative_start() -> N
 
 def test_sc_compte_stimulus_state_and_run_validation() -> None:
     """Python network validation mirrors the Mojo state and timing envelopes."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_network")
     with pytest.raises(ValueError, match="positive duration"):
         module.SCCompteWMStimulus(0.0, 0.0, 1.0)
@@ -353,7 +321,6 @@ def test_sc_compte_stimulus_state_and_run_validation() -> None:
 
 def test_sc_compte_structured_ei_aggregate_path() -> None:
     """Structured E-to-I recurrence uses its explicit circular convolution."""
-
     sc = importlib.import_module("sc_neurocore.network.sc_compte_wm")
     network_module = importlib.import_module("sc_neurocore.network.sc_compte_wm_network")
     network = network_module.SCCompteWMNetwork(sc.SCCompteWMNetworkSpec(structured_ei=True))
@@ -365,7 +332,6 @@ def test_sc_compte_backend_argument_and_command_boundaries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Backend commands preserve flags and fail explicitly without a runtime."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_backends")
     monkeypatch.setattr(module, "_runtime_executable", lambda _name: None)
     with pytest.raises(module.SCCompteWMBackendUnavailable, match="PATH"):
@@ -384,7 +350,6 @@ def test_sc_compte_backend_argument_and_command_boundaries(
 
 def test_sc_compte_native_command_failure_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
     """Process, identity, and timing failures become one governed unavailable error."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_backends")
     monkeypatch.setattr(module, "_command", lambda *_args: (["runner"], module._REPOSITORY))
     monkeypatch.setattr(
@@ -416,7 +381,6 @@ def test_sc_compte_public_backend_rejects_timeout_and_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Public dispatch validates timeout and selected runtime before launch."""
-
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_backends")
     with pytest.raises(ValueError, match="timeout_s"):
         module.run_sc_compte_wm_network(0.02, backend="python", timeout_s=0.0)

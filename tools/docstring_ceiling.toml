@@ -466,7 +466,6 @@
 "src/sc_neurocore/debug/hil_client.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 1, DOC601 = 1, DOC602 = 1, DOC603 = 2, DOC605 = 5 }
 "src/sc_neurocore/debug/hil_debugger.py" = { D100 = 1, D401 = 2 }
 "src/sc_neurocore/debug/hil_server.py" = { DOC105 = 3, DOC203 = 2, DOC605 = 1 }
-"src/sc_neurocore/debug/sc_doctor.py" = { DOC105 = 1 }
 "src/sc_neurocore/debug/sc_scope.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC203 = 5, DOC601 = 1, DOC602 = 2, DOC603 = 3, DOC605 = 6 }
 "src/sc_neurocore/debug/tracer.py" = { DOC101 = 1, DOC103 = 1, DOC605 = 1 }
 "src/sc_neurocore/digital_twin/twinsync.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 15, DOC203 = 16, DOC601 = 3, DOC602 = 2, DOC603 = 5, DOC605 = 6 }
