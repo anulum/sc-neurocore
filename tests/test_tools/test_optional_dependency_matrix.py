@@ -127,6 +127,16 @@ EXPECTED_ROWS = (
         ),
     ),
     DependencyRow(
+        import_name="qiskit_ibm_runtime",
+        distribution="qiskit-ibm-runtime",
+        declared_extra="quantum",
+        test_paths=(
+            "tests/test_quantum_cognition_ibm_client.py",
+            "requirements/ci-quantum-cognition.txt",
+            ".github/workflows/ci.yml",
+        ),
+    ),
+    DependencyRow(
         import_name="watchdog",
         distribution="watchdog>=7.1.1,<8",
         declared_extra="quantum-cognition",

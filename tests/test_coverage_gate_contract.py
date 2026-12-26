@@ -364,6 +364,30 @@ def test_the_union_counts_the_statements_of_both_nir_profiles() -> None:
     assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
 
 
+def test_the_union_counts_the_statements_of_the_optional_extras() -> None:
+    """Each leg with an extra of its own hands over the statements that only it can run."""
+    steps = ci_job("test-optional-extras")["steps"]
+    record = next(step for step in steps if step.get("name") == "Run optional selector")
+    assert "if" not in record
+    assert record["env"]["SC_NEUROCORE_SOURCE_ROOT"] == "${{ github.workspace }}"
+    assert "python -m coverage run -m pytest" in record["run"]
+    assert "--rcfile" not in record["run"]
+    upload = steps[steps.index(record) + 1]["with"]
+    assert upload["if-no-files-found"] == "error"
+    assert upload["include-hidden-files"] is True
+    folder = upload["path"].replace("${{ runner.temp }}", "$RUNNER_TEMP")
+    assert f'COVERAGE_FILE="{folder}.coverage.${{{{ matrix.name }}}}"' in record["run"]
+    union = ci_job("coverage-union")
+    assert "test-optional-extras" in union["needs"]
+    pattern = upload["name"].replace("${{ matrix.name }}", "*")
+    download = next(
+        step for step in union["steps"] if step.get("with", {}).get("pattern") == pattern
+    )
+    assert download["with"]["merge-multiple"] is True
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+
+
 def test_hosted_full_suite_uses_memory_reclaiming_batches() -> None:
     """Run every matrix leg in bounded batches without weakening coverage."""
     workflow_text = ci_job_text("test")
@@ -434,6 +458,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
         "STORAGE_IDENTITY_RESULT": "${{ needs.storage-identity-acceptance.result }}",
         "NIR_INTEROPERABILITY_RESULT": "${{ needs.test-nir-interoperability.result }}",
+        "OPTIONAL_EXTRAS_RESULT": "${{ needs.test-optional-extras.result }}",
         "DESKTOP_BUNDLE_RESULT": "${{ needs.studio-desktop-runtime.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
@@ -443,6 +468,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$STORAGE_IDENTITY_RESULT" = success '
         '&& test "$NIR_INTEROPERABILITY_RESULT" = success '
+        '&& test "$OPTIONAL_EXTRAS_RESULT" = success '
         '&& test "$DESKTOP_BUNDLE_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
@@ -1183,6 +1209,7 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
         "GPU_REFUSAL_RESULT",
         "STORAGE_IDENTITY_RESULT",
         "NIR_INTEROPERABILITY_RESULT",
+        "OPTIONAL_EXTRAS_RESULT",
         "DESKTOP_BUNDLE_RESULT",
         "FRONTEND_COVERAGE_RESULT",
         "SHARD_PLAN_RESULT",
@@ -1214,6 +1241,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         GPU_REFUSAL_RESULT="success",
         STORAGE_IDENTITY_RESULT="success",
         NIR_INTEROPERABILITY_RESULT="success",
+        OPTIONAL_EXTRAS_RESULT="success",
         DESKTOP_BUNDLE_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
     )

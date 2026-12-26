@@ -7,7 +7,8 @@
 # SC-NeuroCore — Local CPU quantum simulator CI dependency input
 
 # Local CPU simulators exercised by quantum hardware bridge regressions in CI.
-# Cloud-only IBM Quantum runtime credentials/clients remain outside this profile.
+# Cloud-only IBM Quantum runtime credentials/clients remain outside this profile; the client
+# without an account is tested with requirements/ci-quantum-cognition.txt.
 qiskit==2.6.3
 qiskit-aer==0.18.4
 pennylane==0.45.1

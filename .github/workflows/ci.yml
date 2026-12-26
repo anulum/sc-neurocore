@@ -3604,6 +3604,7 @@ jobs:
       - gpu-software-adapter-refusal
       - storage-identity-acceptance
       - test-nir-interoperability
+      - test-optional-extras
       - studio-desktop-runtime
       - frontend-coverage-ratchet
     # A skipped job would report success to branch protection, so this job
@@ -3624,6 +3625,7 @@ jobs:
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
           STORAGE_IDENTITY_RESULT: ${{ needs.storage-identity-acceptance.result }}
           NIR_INTEROPERABILITY_RESULT: ${{ needs.test-nir-interoperability.result }}
+          OPTIONAL_EXTRAS_RESULT: ${{ needs.test-optional-extras.result }}
           DESKTOP_BUNDLE_RESULT: ${{ needs.studio-desktop-runtime.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
@@ -3633,6 +3635,7 @@ jobs:
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
           && test "$STORAGE_IDENTITY_RESULT" = success
           && test "$NIR_INTEROPERABILITY_RESULT" = success
+          && test "$OPTIONAL_EXTRAS_RESULT" = success
           && test "$DESKTOP_BUNDLE_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
 
@@ -3713,6 +3716,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: nir-interoperability-coverage-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/shd-platform-coverage
+
+      - name: Retrieve the coverage of the optional extras
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: optional-extra-coverage-*
           merge-multiple: true
           path: ${{ runner.temp }}/shd-platform-coverage
 
@@ -4159,6 +4170,10 @@ jobs:
             requirements: requirements/ci-mpi.txt
             apt_packages: "libopenmpi-dev openmpi-bin"
             test_selector: tests/test_mpi_runner_real.py
+          - name: quantum-cognition
+            requirements: requirements/ci-quantum-cognition.txt
+            apt_packages: ""
+            test_selector: tests/test_quantum_cognition_ibm_client.py
     env:
       PYTHONPATH: "src:."
     steps:
@@ -4186,7 +4201,22 @@ jobs:
         run: python -m pip install --require-hashes -r "${{ matrix.requirements }}"
 
       - name: Run optional selector
-        run: python -m pytest ${{ matrix.test_selector }} -q -rs
+        # The coverage union counts these statements too: no shard has the packages of these legs.
+        env:
+          SC_NEUROCORE_SOURCE_ROOT: ${{ github.workspace }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/optional-extra"
+          COVERAGE_FILE="$RUNNER_TEMP/optional-extra/.coverage.${{ matrix.name }}" \
+            python -m coverage run -m pytest ${{ matrix.test_selector }} -q -rs
+
+      - name: Preserve this extra's statements for the coverage union
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: optional-extra-coverage-${{ matrix.name }}
+          path: ${{ runner.temp }}/optional-extra/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   test-nir-interoperability:
     name: NIR interoperability (${{ matrix.profile }})

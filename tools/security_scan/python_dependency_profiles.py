@@ -30,6 +30,7 @@ REQUIRED_PROFILES = tuple(
         "ci-next",
         "ci-optics",
         "ci-quantum",
+        "ci-quantum-cognition",
         "ci-studio-mnist",
         "ci-torch-cpu",
         "cibuildwheel",

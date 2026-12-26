@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6024
+    "test_files": 6025
   },
   "documentation": {
     "public_pages": [
@@ -7487,6 +7487,7 @@
       "tests/test_quantum_cognition_file_watcher.py",
       "tests/test_quantum_cognition_fisher_posner_quantum_bridge.py",
       "tests/test_quantum_cognition_hybrid_fisher_posner_lif.py",
+      "tests/test_quantum_cognition_ibm_client.py",
       "tests/test_quantum_cognition_import_path.py",
       "tests/test_quantum_cognition_kane_mapper_topologies.py",
       "tests/test_quantum_cognition_non_locality.py",

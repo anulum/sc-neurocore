@@ -48,6 +48,13 @@ OPTIONAL_CI_LANES = (
         apt_packages="libopenmpi-dev openmpi-bin",
         test_selector="tests/test_mpi_runner_real.py",
     ),
+    OptionalCiLane(
+        name="quantum-cognition",
+        install_extra=".[quantum-cognition]",
+        requirements="requirements/ci-quantum-cognition.txt",
+        apt_packages="",
+        test_selector="tests/test_quantum_cognition_ibm_client.py",
+    ),
 )
 
 
@@ -93,7 +100,7 @@ def test_optional_extra_ci_matrix_runs_import_skipped_selectors() -> None:
     assert job["strategy"]["fail-fast"] is False
     assert "python tools/ci_install_editable_only.py" in run_text
     assert 'python -m pip install --require-hashes -r "${{ matrix.requirements }}"' in run_text
-    assert "python -m pytest ${{ matrix.test_selector }} -q -rs" in run_text
+    assert "python -m coverage run -m pytest ${{ matrix.test_selector }} -q -rs" in run_text
     assert "sudo apt-get install -y -qq ${{ matrix.apt_packages }}" in run_text
 
     for lane in OPTIONAL_CI_LANES:
