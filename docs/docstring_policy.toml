@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6362
+expected_file_count = 6363
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25219,6 +25219,10 @@ rationale = "Benchmark whose record binds the files that hold the code."
 [[file]]
 path = "benchmarks/bench_wong_wang.py"
 rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/_runtime.py"
+rationale = "Shared start of Julia for the neuron kernels."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

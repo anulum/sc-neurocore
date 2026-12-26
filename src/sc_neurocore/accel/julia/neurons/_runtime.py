@@ -10,8 +10,11 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
+
+from ..kernel import started_julia
 
 __all__ = [
     "HAS_JULIA_NEURONS",
@@ -21,21 +24,14 @@ __all__ = [
     "is_julia_error",
 ]
 
-JULIA_MAIN: Any
-JULIA_ERROR_TYPE: type[BaseException] | None
-HAS_JULIA_NEURONS: bool
+JULIA_MAIN: Any = None
+JULIA_ERROR_TYPE: type[BaseException] | None = None
+HAS_JULIA_NEURONS = False
 
-try:
-    from juliacall import JuliaError as _JuliacallError
-    from juliacall import Main as _JuliacallMain
-
-    JULIA_MAIN = _JuliacallMain
-    JULIA_ERROR_TYPE = _JuliacallError
+# A host without a Julia that starts keeps the three values above.
+with suppress(ImportError):
+    JULIA_MAIN, JULIA_ERROR_TYPE = started_julia()
     HAS_JULIA_NEURONS = True
-except ImportError:
-    JULIA_MAIN = None
-    JULIA_ERROR_TYPE = None
-    HAS_JULIA_NEURONS = False
 
 
 KERNEL_DIR = Path(__file__).resolve().parent

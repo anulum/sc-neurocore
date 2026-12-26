@@ -1810,6 +1810,22 @@ module : str
 - **run**(function, \*arguments)
   - Call a function of a module that marks its refusals, and raise them as errors of Python.
 
+### Function `started_julia()`
+Return ``Main`` of Julia and the error type of ``juliacall``.
+
+``juliacall`` looks for Julia and runs it each time it is imported after a start that failed. That start is
+therefore remembered, and the process that made it has no Julia lane.
+
+Returns
+-------
+tuple&#91;Any, type&#91;Exception&#93;&#93;
+    ``juliacall.Main`` and ``juliacall.JuliaError``.
+
+Raises
+------
+ImportError
+    If ``juliacall`` is missing or Julia does not start.
+
 ---
 
 ## Module `accel.julia.neurons._runtime`

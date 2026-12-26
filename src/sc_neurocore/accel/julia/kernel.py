@@ -8,14 +8,48 @@
 
 """Start Julia for one kernel on its first call and include the source of the kernel once.
 
-Importing a wrapper does not start Julia. A host without ``juliacall``, or on which Julia does not start, has no
-Julia lane: every such failure is an :class:`ImportError`, so that a dispatcher goes on with its next backend.
+A :class:`JuliaKernel` starts nothing when it is made. A host without ``juliacall``, or on which Julia does not start or
+does not take the source, has no Julia lane: every such failure is an :class:`ImportError`, so that a dispatcher goes on
+with its next backend.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+
+_failed_start: Exception | None = None
+
+
+def started_julia() -> tuple[Any, type[Exception]]:
+    """Return ``Main`` of Julia and the error type of ``juliacall``.
+
+    ``juliacall`` looks for Julia and runs it each time it is imported after a start that failed. That start is
+    therefore remembered, and the process that made it has no Julia lane.
+
+    Returns
+    -------
+    tuple[Any, type[Exception]]
+        ``juliacall.Main`` and ``juliacall.JuliaError``.
+
+    Raises
+    ------
+    ImportError
+        If ``juliacall`` is missing or Julia does not start.
+    """
+    global _failed_start
+    if _failed_start is None:
+        try:
+            from juliacall import JuliaError, Main
+
+            return Main, JuliaError
+        except Exception as error:  # juliacall reports a failed start with a bare Exception
+            if isinstance(error, ImportError):
+                raise ImportError(
+                    "The Julia backend needs juliacall with a started Julia; install the `julia` extra"
+                ) from error
+            _failed_start = error
+    raise ImportError("Julia did not start. Check the PYTHON_JULIACALL settings") from _failed_start
 
 
 class JuliaKernel:
@@ -45,23 +79,19 @@ class JuliaKernel:
         Raises
         ------
         ImportError
-            If ``juliacall`` is missing or Julia does not start.
+            If ``juliacall`` is missing, Julia does not start or it does not take the source.
         FileNotFoundError
             If the source of the kernel is missing.
         """
         if self._module is None:
             if not self.source.is_file():
                 raise FileNotFoundError(f"{self.source.name} is missing at {self.source.parent}")
+            main, julia_error = started_julia()
             try:
-                from juliacall import Main
-            except Exception as error:  # juliacall reports a failed start with a bare Exception
-                raise ImportError(
-                    "The Julia backend needs juliacall with a started Julia; install the `julia` extra"
-                    if isinstance(error, ImportError)
-                    else "Julia did not start. Check the PYTHON_JULIACALL settings"
-                ) from error
-            Main.include(str(self.source))
-            self._module = getattr(Main, self.name)
+                main.include(str(self.source))
+                self._module = getattr(main, self.name)
+            except (julia_error, AttributeError) as error:
+                raise ImportError(f"{self.source.name} does not load in this Julia") from error
         return self._module
 
     def run(self, function: str, *arguments: Any) -> Any:
@@ -105,4 +135,4 @@ class JuliaKernel:
             raise
 
 
-__all__ = ["JuliaKernel"]
+__all__ = ["JuliaKernel", "started_julia"]

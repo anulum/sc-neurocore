@@ -136,12 +136,15 @@ def test_julia_package_init_defines_no_function_and_no_class() -> None:
 
 
 def test_julia_shared_runtime_is_owned_by_an_internal_module() -> None:
-    """Keep optional Julia state out of the package facade."""
+    """Keep optional Julia state out of the package facade, and its start in the one place that every kernel uses."""
+    start = ROOT / "src/sc_neurocore/accel/julia/kernel.py"
     runtime = ROOT / "src/sc_neurocore/accel/julia/neurons/_runtime.py"
     package_init = ROOT / "src/sc_neurocore/accel/julia/neurons/__init__.py"
     runtime_text = runtime.read_text()
     init_text = package_init.read_text()
     assert runtime.is_file()
     assert "def is_julia_error" in runtime_text
-    assert "from juliacall import Main" in runtime_text
-    assert "from juliacall import Main" not in init_text
+    assert "= started_julia()" in runtime_text
+    assert "from juliacall import" in start.read_text()
+    assert "from juliacall import" not in runtime_text
+    assert "from juliacall import" not in init_text

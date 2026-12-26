@@ -6,13 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia neurons in an installation without JuliaCall
 
-"""Ask for a Julia simulation where JuliaCall or the source of the kernel is missing."""
+"""Ask for a Julia simulation where JuliaCall, a working Julia or the source of the kernel is missing."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+from tests.julia_requirement import require_julia_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
@@ -86,6 +87,74 @@ def test_every_model_names_the_missing_package(tmp_path: Path) -> None:
         "ImportError: The Julia backend needs juliacall with a started Julia; "
         "install the `julia` extra"
     )
+    assert answer == {
+        "refusals": dict.fromkeys([*_PARAMETERS, "rk4_neurons"], reason),
+        "available": [],
+    }
+
+
+_DISPATCHERS = (
+    "adaptive_threshold_if",
+    "aihara_map",
+    "alpha",
+    "amari_field",
+    "benda_herz",
+    "brunel_wang",
+    "compte_wm",
+    "energy_lif",
+    "ermentrout_kopell_pop",
+    "jansen_rit",
+    "mat",
+    "mckean",
+    "nagumo_sato_map",
+    "non_resetting_lif",
+    "resonate_and_fire",
+    "sc_adaptive_threshold_map",
+    "sc_chaotic_map",
+    "sc_non_resetting_adaptive_lif",
+    "sc_normalized_energy_lif",
+    "sc_resetting_mat",
+    "sc_sigma_delta_accumulator",
+    "sc_stochastic_rate_adaptation",
+    "sigma_delta",
+    "wilson_cowan",
+    "wong_wang",
+)
+_SELECTIONS = """
+import importlib, json, sys
+answers = {}
+for name in json.loads(sys.argv[1]):
+    dispatcher = importlib.import_module("sc_neurocore.accel." + name)
+    try:
+        answers[name] = [dispatcher.backend_available("julia"), dispatcher.auto_backend()]
+    except Exception as error:
+        answers[name] = f"{type(error).__name__}: {error}"
+print(json.dumps(answers))
+"""
+
+
+def test_a_julia_that_does_not_start_is_an_absent_lane(tmp_path: Path) -> None:
+    """The bridge is installed and its Julia is missing: every model runs on, in Python here."""
+    require_julia_package()
+    source = linked_installation(
+        tmp_path / "installed",
+        real_files=[f"{_PACKAGE}/_runtime.py"],
+        withheld=["accel/go", "accel/mojo"],
+    )
+    python = reduced_interpreter(tmp_path / "plain", withheld=["sc-neurocore-engine"])
+    broken = {
+        "PYTHON_JULIACALL_EXE": str(tmp_path / "no-julia"),
+        "PYTHON_JULIACALL_PROJECT": str(tmp_path),
+        "PYTHON_JULIACALL_INIT": "yes",
+    }
+    selections = run_in_installation(
+        source, _SELECTIONS, json.dumps(_DISPATCHERS), environment=broken, interpreter=python
+    )
+    assert selections == dict.fromkeys(_DISPATCHERS, [False, "python"])
+    answer = run_in_installation(
+        source, _REFUSALS, json.dumps(_PARAMETERS), environment=broken, interpreter=python
+    )
+    reason = "ImportError: Julia did not start. Check the PYTHON_JULIACALL settings"
     assert answer == {
         "refusals": dict.fromkeys([*_PARAMETERS, "rk4_neurons"], reason),
         "available": [],

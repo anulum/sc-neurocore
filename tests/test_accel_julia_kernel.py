@@ -92,6 +92,70 @@ def test_a_host_without_juliacall_names_the_extra(tmp_path: Path) -> None:
     }
 
 
+_TWO_CALLS = """
+import json
+from pathlib import Path
+from sc_neurocore.accel import wilson_cowan
+from sc_neurocore.accel.julia.adc_to_spike import adc_to_spike_windows
+from sc_neurocore.accel.julia.mixed_dense import mixed_dense_forward_batch
+
+refusals = []
+for call in (
+    lambda: adc_to_spike_windows([1] * 8, 16, 8, 8, 8, 1, 256),
+    lambda: mixed_dense_forward_batch([256], [512], 1, 1),
+):
+    try:
+        call()
+    except ImportError as refusal:
+        refusals.append(str(refusal))
+print(json.dumps({
+    "refusals": refusals,
+    "rate model": wilson_cowan.backend_available("julia"),
+    "starts": Path("starts").read_text().count("started"),
+}))
+"""
+
+
+def test_a_failed_start_is_not_tried_again(tmp_path: Path) -> None:
+    """The executable is there and ends with an error; no other kernel or model runs it once more."""
+    require_julia_package()
+    julia = tmp_path / "julia"
+    julia.write_text("#!/bin/sh\necho started >> starts\nexit 1\n", encoding="utf-8")
+    julia.chmod(0o755)
+    answer = run_in_installation(
+        linked_installation(tmp_path / "installed", real_files=["accel/julia/kernel.py"]),
+        _TWO_CALLS,
+        environment={
+            "PYTHON_JULIACALL_INIT": "yes",
+            "PYTHON_JULIACALL_EXE": str(julia),
+            "PYTHON_JULIACALL_PROJECT": str(tmp_path),
+        },
+    )
+    assert answer == {
+        "refusals": ["Julia did not start. Check the PYTHON_JULIACALL settings"] * 2,
+        "rate model": False,
+        "starts": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["module UnfinishedAccel\n", "module AnotherAccel\nend\n"],
+    ids=["a part of a module", "a module with another name"],
+)
+def test_a_source_that_julia_does_not_take_leaves_the_lane_unavailable(
+    tmp_path: Path, text: str
+) -> None:
+    """Such a kernel is written for another Julia; the error of the bridge stays the cause."""
+    require_julia()
+    source = tmp_path / "unfinished.jl"
+    source.write_text(text, encoding="utf-8")
+    kernel = JuliaKernel(source, "UnfinishedAccel")
+    with pytest.raises(ImportError, match="^unfinished.jl does not load in this Julia$") as refusal:
+        kernel.require()
+    assert type(refusal.value.__cause__).__name__ in {"JuliaError", "AttributeError"}
+
+
 def test_a_julia_that_does_not_start_leaves_the_lane_unavailable(tmp_path: Path) -> None:
     """The executable that the settings name is not there."""
     require_julia_package()
