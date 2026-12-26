@@ -48,7 +48,6 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `psutil` | `quantum_cognition/bridge_adapter.py` | inside a function, under a guard | Falls back to `/proc/meminfo`. |
 | `pynq` | `drivers/sc_neurocore_driver.py` | inside a function, under a guard | Comes with the PYNQ board image. |
 | `sc_neurocore_engine` | 28 files | under a guard, inside functions, or by `importlib.import_module` | The companion Rust wheel, installed separately. |
-| `scpn_cross_layer_integration_L1_L7` | `experiments/l7_symbolic_coupling.py` | **at module level, without a guard** | A private research package the script puts on `sys.path`. The module cannot be imported without it. Follow-up. |
 | `scpn_evo2_real_interface`, `scpn_opentrions_verify` | `drivers/verify_hardware_link.py` | inside a function, under a guard | Private laboratory interfaces. |
 | `setuptools` | `src/build_support.py` | at module level | The build backend helper; `setuptools` is a build requirement, not a runtime one. |
 | `tonic` | `sensors/dvs.py` | inside a function, under a guard | The optional event-camera dataset loader. |
@@ -75,7 +74,6 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 
 Each is a separate change with its own review; none is made automatically.
 
-1. `experiments/l7_symbolic_coupling.py`: guard the private import, or move the script out of the package.
-2. The `chemistry` extra, `networkx` in the `full` and `research` extras, and `libNeuroML` in the `neuroml` extra:
+1. The `chemistry` extra, `networkx` in the `full` and `research` extras, and `libNeuroML` in the `neuroml` extra:
    remove, or document what installs them for.
-3. `gdstk`: declare it in the `optics` extra.
+2. `gdstk`: declare it in the `optics` extra.

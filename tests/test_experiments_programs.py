@@ -27,6 +27,9 @@ from tools.host_limits import time_limit
         ("demo_sc_dense_layer", "Spike matrix shape: ", "Average firing rate (Hz): "),
         ("demo_sc_pipeline", "Total spikes: ", "ISI bin edges (ms): "),
         ("demo_pattern_pca", "Figure written to ", "Figure written to "),
+        ("deep_research_demo", "[1] Transformer block: ", "[6] Graph layer, "),
+        ("quantum_neuromorphic_demo", "[1] Ising chain: ", "[6] Digit classifier: "),
+        ("l7_symbolic_coupling", "Indices of the symbolic layer:", "Firing rate (Hz): "),
     ],
 )
 def test_the_program_prints_its_results(module: str, first: str, last: str, tmp_path: Path) -> None:

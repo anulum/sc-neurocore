@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6248
+expected_file_count = 6254
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24763,6 +24763,30 @@ rationale = "Public layer with its formula and shapes."
 [[file]]
 path = "tests/test_graphs/test_gnn.py"
 rationale = "Outputs are compared node by node with the formula."
+
+[[file]]
+path = "src/sc_neurocore/experiments/deep_research_demo.py"
+rationale = "Public demonstration of six research components."
+
+[[file]]
+path = "src/sc_neurocore/experiments/quantum_neuromorphic_demo.py"
+rationale = "Public demonstration of six components around a network."
+
+[[file]]
+path = "src/sc_neurocore/experiments/l7_symbolic_coupling.py"
+rationale = "Public coupling of the symbolic layer to one neuron."
+
+[[file]]
+path = "tests/test_experiments_deep_research_demo.py"
+rationale = "Results are compared with the exact heat solution and definitions."
+
+[[file]]
+path = "tests/test_experiments_quantum_neuromorphic_demo.py"
+rationale = "Results are compared with their definitions."
+
+[[file]]
+path = "tests/test_experiments_l7_symbolic_coupling.py"
+rationale = "The rate is compared with a second integration."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

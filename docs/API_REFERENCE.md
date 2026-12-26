@@ -26367,7 +26367,68 @@ p_fire : float
 
 ## Module `experiments.deep_research_demo`
 
+### Class `ResearchDemoResult`
+Inputs and outputs of the six components.
+
+Attributes
+----------
+token : Array
+    Input of the transformer block.
+transformed : Array
+    Its output.
+chaotic_bits : NDArray&#91;np.uint8&#93;
+    Bits of the chaotic map for the probability 0.5.
+truth_table : dict&#91;tuple&#91;int, int&#93;, int&#93;
+    Output of the dendritic neuron for each pair of binary inputs.
+temperature : Array
+    Density of the walkers in 20 cells of the bar.
+ideal_weights : Array
+    Weights of the layer before the faults of the devices.
+faulty_weights : Array
+    The same weights in the memristive layer.
+graph_features : Array
+    New features of two connected nodes.
+
+
+### Function `heat_profile(time, walkers)`
+Spread heat from the middle of a bar of length 20.
+
+Parameters
+----------
+time : float, default=10.0
+    Time after the heat was placed. The diffusivity is 0.1, so the profile is a
+    normal distribution with the variance ``0.2 * time`` until it reaches an end.
+walkers : int, default=1000
+    Random walkers.
+
+Returns
+-------
+Array
+    Density in 20 cells of length 1.
+
+### Function `faulty_layer(stuck_rate, seed)`
+Map one layer onto a memristor crossbar with faults.
+
+Parameters
+----------
+stuck_rate : float, default=0.1
+    Share of the devices that hold 0 or 1 whatever was written.
+seed : int, default=1
+    Seed of the weights. The faults come from the global generator of NumPy.
+
+Returns
+-------
+tuple&#91;Array, Array&#93;
+    The weights that were meant, and those that the devices hold.
+
 ### Function `run_deep_research_demo()`
+Run the six components and print their results.
+
+Returns
+-------
+ResearchDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.demo_adaptive_audio`
@@ -26643,8 +26704,49 @@ Run each module once and print what it returns.
 
 ## Module `experiments.l7_symbolic_coupling`
 
-### Function `gather_symbolic_features()`
-### Function `run()`
+### Function `gather_symbolic_features(steps, dt, seed)`
+Run the layer and return its six indices.
+
+Parameters
+----------
+steps : int, default=100
+    Steps of the layer.
+dt : float, default=0.005
+    Length of a step in seconds.
+seed : int, default=42
+    Seed of the layer.
+
+Returns
+-------
+list&#91;float&#93;
+    The indices after the last step, in the order of ``GLYPH_FEATURE_ORDER``.
+
+### Function `glyph_source(features)`
+Weight the six indices in a current source.
+
+Parameters
+----------
+features : list&#91;float&#93;
+    Indices in the order of ``GLYPH_FEATURE_ORDER``.
+
+Returns
+-------
+BitstreamCurrentSource
+    Source whose mean current is 0.3 times the mean product of index and weight.
+
+### Function `run(steps)`
+Couple layer and neuron, and print the indices and the firing rate.
+
+Parameters
+----------
+steps : int, default=2000
+    Steps of the neuron, one millisecond each.
+
+Returns
+-------
+BitstreamSpikeRecorder
+    The recorder with the spike train.
+
 ---
 
 ## Module `experiments.learning_demo`
@@ -26756,7 +26858,51 @@ PatternClassification
 
 ## Module `experiments.quantum_neuromorphic_demo`
 
+### Class `NeuromorphicDemoResult`
+Results of the six components.
+
+Attributes
+----------
+spins : NDArray&#91;np.int8&#93;
+    Configuration of a chain of three spins after the annealing, as zeros and ones.
+energy : float
+    Its energy.
+activity : NDArray&#91;np.float32&#93;
+    Activity of the camera pixels after three events.
+frame : NDArray&#91;np.uint8&#93;
+    The activity as bitstreams of ten bits.
+majority : NDArray&#91;np.uint8&#93;
+    Gradient bits that most of the three clients sent.
+connections : NDArray&#91;np.int64&#93;
+    Adjacency matrix of ten neurons.
+threshold : float
+    Threshold of the neuron after 50 steps with a strong input.
+digit : int
+    Class that the classifier gives for noise.
+
+
+### Function `adapted_threshold(steps)`
+Drive a neuron so strongly that it fires in every step.
+
+Parameters
+----------
+steps : int, default=50
+    Steps of one millisecond.
+
+Returns
+-------
+float
+    The threshold, which began at 1 and rises because the rate is above the target
+    of one spike in two steps.
+
 ### Function `run_demo()`
+Run the six components and print their results.
+
+Returns
+-------
+NeuromorphicDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.spatial_generative_demo`
