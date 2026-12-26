@@ -7,6 +7,7 @@
 # SC-NeuroCore — Published standalone runtime qualification inputs
 
 # Exact original published wheel selection; CPython 3.14.11, Linux x86_64.
+# python-dotenv alone is newer than that selection, for GHSA-3f4c-pq79-c39p.
 # Generated from the validated desktop wheel catalog; no dependency resolution.
 # This test baseline is separate from artifacts built for a new release.
 annotated-doc==0.0.5 --hash=sha256:117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101
@@ -44,7 +45,7 @@ pydantic-core==2.50.4 --hash=sha256:f1d62fb172db35c6478c9323da34ff37d1f3d37d7d44
 pyside6-addons==6.12.0 --hash=sha256:4ab38c0017f0453671a9313d3a53ca1c0e378924f54b07e596bcea94a9642391
 pyside6-essentials==6.12.0 --hash=sha256:16f4b5e41daf49235ae048458243da9efe5f3d8040f9cc5aa454ce69893d3bd9
 pyside6-webengine==6.12.0.140 --hash=sha256:c041c9921d7c91c9e51a2c027f434d05c3c59baa2c8f17b71dc8194e77791f06
-python-dotenv==1.2.4 --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc
+python-dotenv==1.2.5 --hash=sha256:073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300
 pyyaml==6.0.3 --hash=sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5
 referencing==0.37.0 --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231
 rpds-py==2026.9.1 --hash=sha256:eac2f5dbafd585dfe31f86a23ebf0d3ba480a9d49ebc87947267b5608d4ea0cd
