@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from .execution_metadata import _unique_members
+from .refusals import NirRefusal
 
 GRAPH_ORDER_KEY = "sc_neurocore.graph_order"
 _SCHEMA = "sc-neurocore.nir-order.v1"
@@ -76,6 +77,18 @@ def preserve_definition(original: Any, exported: Any) -> Any:
     return exported
 
 
+def _recorded_order(value: object) -> Any:
+    """Return the document of a recorded order, or name why it cannot be read."""
+    if not isinstance(value, str):
+        raise NirRefusal("order must be JSON text")
+    try:
+        return json.loads(value, object_pairs_hook=_unique_members)
+    except NirRefusal:
+        raise
+    except (ValueError, TypeError, RecursionError) as exc:
+        raise NirRefusal("order is not readable JSON") from exc
+
+
 def graph_order(graph: Any) -> tuple[list[str], list[tuple[str, str]]]:
     """Read a graph's declared scheduling order, refusing stale order metadata.
 
@@ -92,37 +105,34 @@ def graph_order(graph: Any) -> tuple[list[str], list[tuple[str, str]]]:
 
     Raises
     ------
-    ValueError
+    NirRefusal
         Recorded order is malformed or disagrees with the graph topology.
     """
     edges = [(src, dst) for src, dst in graph.edges]
     if GRAPH_ORDER_KEY not in graph.metadata:
         return list(graph.nodes), edges
-    value = graph.metadata[GRAPH_ORDER_KEY]
     try:
-        if not isinstance(value, str):
-            raise ValueError("order must be JSON text")
-        data = json.loads(value, object_pairs_hook=_unique_members)
+        data = _recorded_order(graph.metadata[GRAPH_ORDER_KEY])
         if not isinstance(data, dict) or set(data) != {"schema_version", "nodes", "edges"}:
-            raise ValueError("order fields differ")
+            raise NirRefusal("order fields differ")
         if data["schema_version"] != _SCHEMA:
-            raise ValueError("unsupported order schema")
+            raise NirRefusal("unsupported order schema")
         names = data["nodes"]
         recorded = data["edges"]
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
-            raise ValueError("node order must contain names")
+            raise NirRefusal("node order must contain names")
         if Counter(names) != Counter(graph.nodes.keys()):
-            raise ValueError("node order differs from topology")
+            raise NirRefusal("node order differs from topology")
         if not isinstance(recorded, list) or not all(
             isinstance(e, list) and len(e) == 2 and all(isinstance(n, str) for n in e)
             for e in recorded
         ):
-            raise ValueError("edge order must contain name pairs")
+            raise NirRefusal("edge order must contain name pairs")
         ordered = [(e[0], e[1]) for e in recorded]
         if Counter(ordered) != Counter(edges):
-            raise ValueError("edge order differs from topology")
-    except (ValueError, TypeError, RecursionError) as exc:
-        raise ValueError(f"Invalid NIR graph order metadata: {exc}") from exc
+            raise NirRefusal("edge order differs from topology")
+    except NirRefusal as refused:
+        raise NirRefusal(f"Invalid NIR graph order metadata: {refused}") from refused
     return names, ordered
 
 

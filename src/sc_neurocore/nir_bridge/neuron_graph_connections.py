@@ -34,6 +34,7 @@ from sc_neurocore.nir_bridge.neuron_graph_nodes import (
     _THRESHOLD_NODE_NAME,
     _node_logical_width,
 )
+from .refusals import NirRefusal
 
 ResolvedSource = tuple[
     str,
@@ -72,7 +73,7 @@ def _resolve_weight_source(
             and node_width is not None
             and node_width != required_source_width
         ):
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten input width {required_source_width} does not match "
                 f"source {node_name!r} width {node_width}"
             )
@@ -104,7 +105,7 @@ def _resolve_weight_source(
     threshold = accumulated_threshold
     if class_name == _THRESHOLD_NODE_NAME:
         if threshold is not None:
-            raise ValueError(
+            raise NirRefusal(
                 "Multiple source-side Threshold nodes on one connection require explicit "
                 "pre-lowering before FPGA compilation"
             )
@@ -114,7 +115,7 @@ def _resolve_weight_source(
     if class_name == _FLATTEN_NODE_NAME:
         input_width, output_width = _flatten_widths(node, node_name)
         if required_source_width is not None and output_width != required_source_width:
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten output width {output_width} does not match downstream "
                 f"source width {required_source_width}"
             )
@@ -125,7 +126,7 @@ def _resolve_weight_source(
 
     upstream = predecessors.get(node_name, [])
     if len(upstream) != 1:
-        raise ValueError(
+        raise NirRefusal(
             f"Pass-through node {node_name!r} has {len(upstream)} upstream sources; "
             "explicit pre-lowering is required before FPGA compilation"
         )
@@ -169,7 +170,7 @@ def _resolve_weight_destination(
             and node_width is not None
             and node_width != required_destination_width
         ):
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten output width {required_destination_width} does not match "
                 f"destination {node_name!r} width {node_width}"
             )
@@ -190,7 +191,7 @@ def _resolve_weight_destination(
     if class_name == _DELAY_NODE_NAME:
         post_weight_steps = _delay_steps(node, node_name)
         if isinstance(post_weight_steps, tuple):
-            raise ValueError(
+            raise NirRefusal(
                 f"Post-weight Delay {node_name!r} delays destination neurons differently; "
                 "a connection's delay is per source neuron, so it requires explicit "
                 "pre-lowering before FPGA compilation"
@@ -202,7 +203,7 @@ def _resolve_weight_destination(
     threshold = accumulated_threshold
     if class_name == _THRESHOLD_NODE_NAME:
         if threshold is not None:
-            raise ValueError(
+            raise NirRefusal(
                 "Multiple post-weight Threshold nodes on one connection require explicit "
                 "pre-lowering before FPGA compilation"
             )
@@ -212,7 +213,7 @@ def _resolve_weight_destination(
     if class_name == _FLATTEN_NODE_NAME:
         input_width, output_width = _flatten_widths(node, node_name)
         if required_destination_width is not None and input_width != required_destination_width:
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten input width {input_width} does not match upstream "
                 f"destination width {required_destination_width}"
             )
@@ -223,7 +224,7 @@ def _resolve_weight_destination(
 
     downstream = successors.get(node_name, [])
     if len(downstream) != 1:
-        raise ValueError(
+        raise NirRefusal(
             f"Pass-through node {node_name!r} has {len(downstream)} downstream targets; "
             "explicit pre-lowering is required before FPGA compilation"
         )

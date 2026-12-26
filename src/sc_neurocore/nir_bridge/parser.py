@@ -69,7 +69,7 @@ class SCSubgraphNode:
     def __post_init__(self) -> None:
         """Require one named input and output at a single-port nested boundary."""
         if len(self.network.input_nodes) != 1 or len(self.network.output_nodes) != 1:
-            raise ValueError("Nested NIRGraph nodes must expose exactly one input and one output")
+            raise NirRefusal("Nested NIRGraph nodes must expose exactly one input and one output")
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance the nested graph once using its sole input and output ports."""
@@ -95,7 +95,7 @@ class SCMultiPortSubgraphNode:
     def __post_init__(self) -> None:
         """Require a nested graph with at least one input and output boundary."""
         if not self.network.input_nodes or not self.network.output_nodes:
-            raise ValueError("Multi-port subgraph must have at least one input and one output")
+            raise NirRefusal("Multi-port subgraph must have at least one input and one output")
 
     @property
     def input_ports(self) -> list[str]:
@@ -514,29 +514,29 @@ def _validate_nir_graph_boundary(graph: Any, context: str = "NIR graph") -> None
         raise TypeError(f"Expected NIRGraph, got {type(graph)}")
 
     if not isinstance(graph.nodes, Mapping):
-        raise ValueError(f"{context} nodes must be a mapping")
+        raise NirRefusal(f"{context} nodes must be a mapping")
     node_names = set()
     for name, node in graph.nodes.items():
         if not isinstance(name, str) or not name:
-            raise ValueError(f"{context} node names must be non-empty strings")
+            raise NirRefusal(f"{context} node names must be non-empty strings")
         node_names.add(name)
         if isinstance(node, nir.NIRGraph):
             _validate_nir_graph_boundary(node, context=f"{context}.{name}")
 
     if not isinstance(graph.edges, Sequence) or isinstance(graph.edges, (str, bytes)):
-        raise ValueError(f"{context} edges must be a sequence")
+        raise NirRefusal(f"{context} edges must be a sequence")
     for index, edge in enumerate(graph.edges):
         if not isinstance(edge, Sequence) or isinstance(edge, (str, bytes)) or len(edge) != 2:
-            raise ValueError(f"{context} edge {index} must contain source and destination")
+            raise NirRefusal(f"{context} edge {index} must contain source and destination")
         src, dst = edge
         if not isinstance(src, str) or not src:
-            raise ValueError(f"{context} edge {index} source must be a non-empty string")
+            raise NirRefusal(f"{context} edge {index} source must be a non-empty string")
         if not isinstance(dst, str) or not dst:
-            raise ValueError(f"{context} edge {index} destination must be a non-empty string")
+            raise NirRefusal(f"{context} edge {index} destination must be a non-empty string")
         if src not in node_names:
-            raise ValueError(f"{context} edge {index} source {src!r} not found")
+            raise NirRefusal(f"{context} edge {index} source {src!r} not found")
         if dst not in node_names:
-            raise ValueError(f"{context} edge {index} destination {dst!r} not found")
+            raise NirRefusal(f"{context} edge {index} destination {dst!r} not found")
 
 
 def _parse_graph(

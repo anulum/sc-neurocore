@@ -247,6 +247,13 @@ it is no number any more once it meets a zero. Two parameters may be infinite: a
 neuron with such a threshold integrates and never fires, and one with such a
 time constant keeps its value.
 
+The import, the lowering and the circuit compiler raise `NirRefusal`
+(`sc_neurocore.nir_bridge.refusals`) for whatever they refuse in a graph or in
+their options. Its text is written for the caller and repeats no message of
+Python or of NIR. A node type without a model raises `UnsupportedNirNode`, which
+is a `NotImplementedError` too. The `ValueError` of an unreadable file is no
+`NirRefusal`, because it names the path.
+
 ### Interchange Notes
 
 NIR describes a graph and its parameters but not everything an executable

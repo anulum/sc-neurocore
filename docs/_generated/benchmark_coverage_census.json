@@ -2598,6 +2598,13 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/nir_bridge/execution_metadata.py",
+        "src/sc_neurocore/nir_bridge/graph_identity.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_builder.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_connections.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_dense.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_hierarchy.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_metadata.py",
         "src/sc_neurocore/nir_bridge/node_map.py",
         "src/sc_neurocore/nir_bridge/parser.py"
       ],
@@ -2606,7 +2613,9 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/nir_bridge/execution_metadata.py",
         "src/sc_neurocore/nir_bridge/export.py",
+        "src/sc_neurocore/nir_bridge/graph_identity.py",
         "src/sc_neurocore/nir_bridge/node_map.py",
         "src/sc_neurocore/nir_bridge/parser.py"
       ],

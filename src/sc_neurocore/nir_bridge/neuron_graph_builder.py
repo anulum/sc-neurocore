@@ -35,6 +35,7 @@ from sc_neurocore.nir_bridge.neuron_graph_nodes import (
     _SC_WEIGHT_NODES,
     _extract_neuron_params,
 )
+from .refusals import NirRefusal
 
 logger = logging.getLogger("sc_neurocore.nir_bridge.neuron_graph")
 
@@ -66,11 +67,10 @@ def from_scnetwork(
 
     Raises
     ------
-    ValueError
-        If nested graph boundaries are ambiguous, pass-through metadata cannot
-        be represented exactly, or no neuron population remains after lowering.
     NirRefusal
-        If the convolutions and poolings, or the connections, need more weights than the limit.
+        If nested graph boundaries are ambiguous, pass-through metadata cannot
+        be represented exactly, no neuron population remains after lowering, or
+        the graph or its connections need more weights than the limit.
     """
     network.topo_order
     (
@@ -113,7 +113,7 @@ def from_scnetwork(
         node = nodes[name]
         class_name = type(node).__name__
         if class_name in {"SCLIFNode", "SCIFNode", "SCCubaLIFNode"} and node.reset_mode != "reset":
-            raise ValueError(
+            raise NirRefusal(
                 f"Hardware lowering cannot preserve subtract reset at {name!r}; "
                 "the current neuron templates reset to v_reset"
             )
@@ -218,7 +218,7 @@ def from_scnetwork(
                 source_name = input_pop or "input"
 
         if source_flatten_width is not None and source_flatten_width != int(weights.shape[1]):
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten output width {source_flatten_width} does not match "
                 f"weight input width {int(weights.shape[1])} for connection "
                 f"{source_name}->{population.name}"
@@ -226,7 +226,7 @@ def from_scnetwork(
         if destination_flatten_width is not None and destination_flatten_width != int(
             weights.shape[0]
         ):
-            raise ValueError(
+            raise NirRefusal(
                 f"Flatten input width {destination_flatten_width} does not match "
                 f"weight output width {int(weights.shape[0])} for connection "
                 f"{source_name}->{population.name}"
@@ -300,7 +300,7 @@ def from_scnetwork(
     if not output_pop and populations:
         output_pop = populations[-1].name
     if not populations:
-        raise ValueError(
+        raise NirRefusal(
             "NeuronGraph requires at least one neuron population. "
             "The NIR graph may contain only pass-through nodes."
         )

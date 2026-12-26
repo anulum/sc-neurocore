@@ -17,6 +17,7 @@ from sc_neurocore.nir_bridge.neuron_graph_nodes import (
     _MULTIPORT_SUBGRAPH_NODE,
     _SINGLE_PORT_SUBGRAPH_NODE,
 )
+from .refusals import NirRefusal
 
 
 def _topological_order(nodes: dict[str, Any], edges: list[tuple[str, str]]) -> list[str]:
@@ -25,7 +26,7 @@ def _topological_order(nodes: dict[str, Any], edges: list[tuple[str, str]]) -> l
     in_degree: dict[str, int] = {name: 0 for name in nodes}
     for source, destination in edges:
         if source not in nodes or destination not in nodes:
-            raise ValueError(
+            raise NirRefusal(
                 "Flattened nested NIRGraph edge references unknown node "
                 f"{source!r}->{destination!r}"
             )
@@ -43,7 +44,7 @@ def _topological_order(nodes: dict[str, Any], edges: list[tuple[str, str]]) -> l
                 ready.append(destination)
 
     if len(order) != len(nodes):
-        raise ValueError(
+        raise NirRefusal(
             "Flattened nested NIRGraph contains a cycle without an explicit delay node"
         )
     return order
@@ -92,18 +93,18 @@ def _inline_single_port_subgraphs(
 
             subnetwork = getattr(node, "network", None)
             if subnetwork is None:
-                raise ValueError(f"Nested NIRGraph node {name!r} does not expose a parsed network")
+                raise NirRefusal(f"Nested NIRGraph node {name!r} does not expose a parsed network")
             nested_inputs = tuple(str(item) for item in subnetwork.input_nodes)
             nested_outputs = tuple(str(item) for item in subnetwork.output_nodes)
             if not nested_inputs or not nested_outputs:
-                raise ValueError(
+                raise NirRefusal(
                     f"Nested NIRGraph node {name!r} must expose at least one input and one output "
                     "for SC-NIR/FPGA lowering"
                 )
             if class_name == _SINGLE_PORT_SUBGRAPH_NODE and (
                 len(nested_inputs) != 1 or len(nested_outputs) != 1
             ):
-                raise ValueError(
+                raise NirRefusal(
                     f"Nested NIRGraph node {name!r} must expose exactly one input and one output "
                     "for inline SC-NIR/FPGA lowering"
                 )
@@ -119,14 +120,14 @@ def _inline_single_port_subgraphs(
             }
             collisions = sorted(set(nodes).intersection(prefixed_nodes))
             if collisions:
-                raise ValueError(
+                raise NirRefusal(
                     f"Nested NIRGraph node {name!r} would collide with existing nodes: {collisions}"
                 )
 
             incoming = [source for source, destination in edges if destination == name]
             outgoing = [destination for source, destination in edges if source == name]
             if len(incoming) != len(nested_inputs) or len(outgoing) != len(nested_outputs):
-                raise ValueError(
+                raise NirRefusal(
                     f"Multi-port nested NIRGraph node {name!r} boundary mapping requires "
                     f"{len(nested_inputs)} incoming and {len(nested_outputs)} outgoing edges; "
                     f"got {len(incoming)} incoming and {len(outgoing)} outgoing"

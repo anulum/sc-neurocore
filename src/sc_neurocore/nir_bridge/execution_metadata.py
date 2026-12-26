@@ -22,6 +22,8 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 
+from .refusals import NirRefusal
+
 EXECUTION_METADATA_KEY = "sc_neurocore.execution"
 EXECUTION_METADATA_SCHEMA = "sc-neurocore.nir-execution.v1"
 
@@ -44,17 +46,17 @@ class ExecutionSettings:
 
 def _settings(dt: object, reset_mode: object) -> ExecutionSettings:
     if isinstance(dt, bool) or not isinstance(dt, (int, float)):
-        raise ValueError("NIR import dt must be a finite number")
+        raise NirRefusal("NIR import dt must be a finite number")
     if not math.isfinite(float(dt)):
-        raise ValueError("NIR import dt must be a finite number")
+        raise NirRefusal("NIR import dt must be a finite number")
     if dt <= 0:
-        raise ValueError("NIR import dt must be positive")
+        raise NirRefusal("NIR import dt must be positive")
     if not isinstance(reset_mode, str) or reset_mode not in (
         "reset",
         "subtract",
         "snntorch-subtract",
     ):
-        raise ValueError(
+        raise NirRefusal(
             "NIR import reset_mode must be one of ('reset', 'subtract', 'snntorch-subtract')"
         )
     return ExecutionSettings(float(dt), reset_mode)
@@ -64,29 +66,29 @@ def _unique_members(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"Duplicate NIR metadata member {key!r}")
+            raise NirRefusal(f"Duplicate NIR metadata member {key!r}")
         result[key] = value
     return result
 
 
 def _recorded_settings(metadata: Mapping[str, object]) -> ExecutionSettings | None:
     if not isinstance(metadata, Mapping):
-        raise ValueError("NIR execution metadata must be a mapping")
+        raise NirRefusal("NIR execution metadata must be a mapping")
     if EXECUTION_METADATA_KEY not in metadata:
         return None
     text = metadata[EXECUTION_METADATA_KEY]
     if not isinstance(text, str):
-        raise ValueError("NIR execution metadata must be JSON text")
+        raise NirRefusal("NIR execution metadata must be JSON text")
     try:
         document: object = json.loads(text, object_pairs_hook=_unique_members)
     except (ValueError, RecursionError) as exc:
-        raise ValueError("NIR execution metadata is not readable JSON") from exc
+        raise NirRefusal("NIR execution metadata is not readable JSON") from exc
     if not isinstance(document, dict):
-        raise ValueError("NIR execution metadata must describe an object")
+        raise NirRefusal("NIR execution metadata must describe an object")
     if document.get("schema_version") != EXECUTION_METADATA_SCHEMA:
-        raise ValueError("NIR execution metadata uses an unsupported schema")
+        raise NirRefusal("NIR execution metadata uses an unsupported schema")
     if set(document) != {"schema_version", "dt", "reset_mode"}:
-        raise ValueError("NIR execution metadata has missing or unknown fields")
+        raise NirRefusal("NIR execution metadata has missing or unknown fields")
     return _settings(document["dt"], document["reset_mode"])
 
 
@@ -115,7 +117,7 @@ def read_execution_settings(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         The recorded contract is malformed, options are invalid, or an option
         contradicts a setting already recorded in the graph.
     """
@@ -129,7 +131,7 @@ def read_execution_settings(
         else "reset",
     )
     if recorded is not None and selected != recorded:
-        raise ValueError("NIR import options conflict with recorded execution settings")
+        raise NirRefusal("NIR import options conflict with recorded execution settings")
     return selected
 
 

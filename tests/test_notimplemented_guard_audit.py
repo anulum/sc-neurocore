@@ -27,6 +27,8 @@ class _RaiseSite:
     message_fragment: str
 
 
+_GUARD_CLASSES = frozenset({"NotImplementedError", "UnsupportedNirNode"})
+
 _APPROVED_NOTIMPLEMENTED_GUARDS = {
     _RaiseSite(
         "src/sc_neurocore/learning/advanced.py",
@@ -284,12 +286,12 @@ def _message_fragment(exc: ast.expr | None) -> str:
 
 
 def _is_notimplemented_raise(node: ast.Raise) -> bool:
-    """Return whether ``node`` raises ``NotImplementedError`` directly."""
+    """Return whether ``node`` raises ``NotImplementedError`` or its named subclass."""
     exc = node.exc
     if isinstance(exc, ast.Name):
-        return exc.id == "NotImplementedError"
+        return exc.id in _GUARD_CLASSES
     if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name):
-        return exc.func.id == "NotImplementedError"
+        return exc.func.id in _GUARD_CLASSES
     return False
 
 

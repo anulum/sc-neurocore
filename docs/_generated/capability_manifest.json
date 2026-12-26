@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5975
+    "test_files": 5976
   },
   "documentation": {
     "public_pages": [
@@ -7102,6 +7102,7 @@
       "tests/test_nir_bridge/test_numeric_round_trip.py",
       "tests/test_nir_bridge/test_package_api.py",
       "tests/test_nir_bridge/test_parser.py",
+      "tests/test_nir_bridge/test_refusal_classes.py",
       "tests/test_nir_bridge/test_rockpool_interop.py",
       "tests/test_nir_bridge/test_scalar_broadcast.py",
       "tests/test_nir_bridge/test_scnir_export.py",

@@ -37,6 +37,7 @@ from .fpga_scnir_hierarchy import (
 from .neuron_graph import ConnectionSpec, NeuronSpec
 from .quantise_params import QuantisedGraph
 from .stdp import QuantisedSTDP
+from .refusals import NirRefusal
 
 
 def check_plastic_connection(
@@ -50,17 +51,17 @@ def check_plastic_connection(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         Naming the connection and what is not supported.
     """
     name = f"Connection {conn.src}->{conn.dst}"
     src_pop = pop_by_name.get(conn.src)
     if src_pop is None or _connection_sources_are_analogue(src_pop) or conn.src in graded:
-        raise ValueError(f"{name}: STDP needs a binary spiking source population")
+        raise NirRefusal(f"{name}: STDP needs a binary spiking source population")
     if any(_normalise_connection_delay_steps(conn.delay_steps, src_pop.n_neurons, name)):
-        raise ValueError(f"{name}: STDP is not implemented on a delayed connection")
+        raise NirRefusal(f"{name}: STDP is not implemented on a delayed connection")
     if conn.source_threshold is not None or conn.destination_threshold is not None:
-        raise ValueError(f"{name}: STDP is not implemented with NIR thresholds")
+        raise NirRefusal(f"{name}: STDP is not implemented with NIR thresholds")
 
 
 def stdp_trace_lines(
@@ -167,7 +168,7 @@ def build_direct_interconnect(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If the graph or hierarchy metadata cannot be represented by the direct
         interconnect contract.
     """
@@ -189,7 +190,7 @@ def build_direct_interconnect(
         pops,
     )
     if data_width <= 0:
-        raise ValueError("literal width must be positive")
+        raise NirRefusal("literal width must be positive")
     if population_module_keys is None or module_defaults is None:
         pop_mod_keys, _reps, resolved_defaults = plan_population_modules(
             pops,
@@ -226,7 +227,7 @@ def build_direct_interconnect(
         )
         delay_vectors[id(conn)] = delay_vector
         if any(delay_vector) and src_pop is None:
-            raise ValueError(
+            raise NirRefusal(
                 f"Connection {conn.src}->{conn.dst} is delayed but does not originate from "
                 "a neuron population"
             )

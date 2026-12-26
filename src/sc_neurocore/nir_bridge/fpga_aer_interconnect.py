@@ -33,6 +33,7 @@ from .fpga_scnir_hierarchy import (
 )
 from .neuron_graph import NeuronSpec
 from .quantise_params import QuantisedGraph
+from .refusals import NirRefusal
 
 
 def build_aer_interconnect(
@@ -91,7 +92,7 @@ def build_aer_interconnect(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If hierarchy metadata cannot be represented by the address-event
         interconnect contract.
     """
@@ -113,7 +114,7 @@ def build_aer_interconnect(
         pops,
     )
     if data_width <= 0:
-        raise ValueError("literal width must be positive")
+        raise NirRefusal("literal width must be positive")
     if population_module_keys is None or module_defaults is None:
         pop_mod_keys, _reps, resolved_defaults = plan_population_modules(
             pops,

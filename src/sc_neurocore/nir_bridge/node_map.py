@@ -24,7 +24,7 @@ from typing import Any
 import numpy as np
 
 from .node_parameters import require_usable_parameters
-from .refusals import NirRefusal
+from .refusals import NirRefusal, UnsupportedNirNode
 
 try:
     import nir
@@ -43,7 +43,7 @@ def _shape_tuple_from_type(type_map: Any, key: str) -> tuple[int, ...] | None:
     if shape.size == 0:
         return ()
     if np.any(shape < 0):
-        raise ValueError(f"NIR shape for {key!r} contains negative dimensions: {shape}")
+        raise NirRefusal(f"NIR shape for {key!r} contains negative dimensions: {shape}")
     return tuple(int(dim) for dim in shape)
 
 
@@ -53,7 +53,7 @@ def _shape3_tuple_from_type(type_map: Any, key: str) -> tuple[int, int, int] | N
     if shape is None:
         return None
     if len(shape) != 3:
-        raise ValueError(f"NIR shape for {key!r} must be rank 3, got {shape}")
+        raise NirRefusal(f"NIR shape for {key!r} must be rank 3, got {shape}")
     return (shape[0], shape[1], shape[2])
 
 
@@ -408,7 +408,7 @@ class SCFlattenNode:
         x = np.asarray(x)
         if x.ndim == 0:
             if self.start_dim not in (0, -1) or self.end_dim not in (0, -1):
-                raise ValueError(
+                raise NirRefusal(
                     f"Invalid flatten dims {self.start_dim}:{self.end_dim} for shape {x.shape}"
                 )
             return x.reshape(1)
@@ -416,7 +416,7 @@ class SCFlattenNode:
         start = self.start_dim if self.start_dim >= 0 else x.ndim + self.start_dim
         end = self.end_dim if self.end_dim >= 0 else x.ndim + self.end_dim
         if not 0 <= start < x.ndim or not 0 <= end < x.ndim or start > end:
-            raise ValueError(
+            raise NirRefusal(
                 f"Invalid flatten dims {self.start_dim}:{self.end_dim} for shape {x.shape}"
             )
         if start == end:
@@ -792,9 +792,9 @@ def _conv_integer(value: Any, field_name: str, minimum: int = 1) -> int:
             raise TypeError
         result = index(scalar)
     except (TypeError, ValueError):
-        raise ValueError(f"Convolution {field_name} must be a single integer") from None
+        raise NirRefusal(f"Convolution {field_name} must be a single integer") from None
     if result < minimum:
-        raise ValueError(f"Convolution {field_name} must be at least {minimum}")
+        raise NirRefusal(f"Convolution {field_name} must be at least {minimum}")
     return result
 
 
@@ -813,16 +813,16 @@ def _resolve_conv_padding(spec: int | str, *, kernel: int, dilation: int, stride
             return 0
         if mode == "same":
             if stride != 1:
-                raise ValueError("Conv 'same' padding requires stride 1")
+                raise NirRefusal("Conv 'same' padding requires stride 1")
             span = dilation * (kernel - 1)
             if span % 2 != 0:
-                raise ValueError(
+                raise NirRefusal(
                     "Conv 'same' padding needs an even effective kernel span "
                     "(dilation * (kernel - 1)); use explicit integer padding for "
                     "this kernel/dilation"
                 )
             return span // 2
-        raise ValueError(
+        raise NirRefusal(
             f"Unsupported conv padding mode {spec!r}; use 'same', 'valid', or an integer"
         )
     return _conv_integer(spec, "padding", minimum=0)
@@ -944,7 +944,7 @@ class SCConv2dNode:
                 (width + 2 * padding[1] - dilation[1] * (kw - 1) - 1) // stride[1] + 1,
             )
             if output_shape != expected:
-                raise ValueError(
+                raise NirRefusal(
                     "Conv2d output shape conflicts with its kernel geometry; "
                     "this NIR version infers non-square kernels incorrectly"
                 )
@@ -1043,7 +1043,7 @@ def map_node(name: str, node: nir.NIRNode, **kwargs: Any) -> Any:
     """Convert a single NIR node to its SC-NeuroCore equivalent."""
     factory = NODE_MAP.get(type(node))
     if factory is None:
-        raise NotImplementedError(
+        raise UnsupportedNirNode(
             f"NIR node type {type(node).__name__} not yet supported (node: {name!r})"
         )
     require_usable_parameters(name, node)

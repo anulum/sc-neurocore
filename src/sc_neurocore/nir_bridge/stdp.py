@@ -39,6 +39,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .refusals import NirRefusal
+
 __all__ = ["QuantisedSTDP", "STDPRule", "stdp_tick"]
 
 
@@ -75,15 +77,15 @@ class STDPRule:
         for name in ("a_plus", "a_minus", "tau", "w_min", "w_max"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"STDP {name} must be a real number, got {value!r}")
+                raise NirRefusal(f"STDP {name} must be a real number, got {value!r}")
             if not math.isfinite(value):
-                raise ValueError(f"STDP {name} must be finite, got {value!r}")
+                raise NirRefusal(f"STDP {name} must be finite, got {value!r}")
         if self.a_plus < 0.0 or self.a_minus < 0.0:
-            raise ValueError("STDP amplitudes must be non-negative")
+            raise NirRefusal("STDP amplitudes must be non-negative")
         if self.tau <= 0.0:
-            raise ValueError(f"STDP tau must be positive, got {self.tau!r}")
+            raise NirRefusal(f"STDP tau must be positive, got {self.tau!r}")
         if self.w_min > self.w_max:
-            raise ValueError(f"STDP needs w_min <= w_max, got {self.w_min!r} > {self.w_max!r}")
+            raise NirRefusal(f"STDP needs w_min <= w_max, got {self.w_min!r} > {self.w_max!r}")
 
     def quantised(self, data_width: int, fraction: int) -> QuantisedSTDP:
         """Return the rule's words at a signed ``data_width``/``fraction`` format.
@@ -100,7 +102,7 @@ class STDPRule:
 
         Raises
         ------
-        ValueError
+        NirRefusal
             When a value is outside the format, or a non-zero amplitude or the
             decay factor rounds to zero.
         """
@@ -116,14 +118,14 @@ class STDPRule:
         }
         for name, word in words.items():
             if not low <= word <= high:
-                raise ValueError(f"STDP {name} does not fit Q{data_width - fraction}.{fraction}")
+                raise NirRefusal(f"STDP {name} does not fit Q{data_width - fraction}.{fraction}")
         for name in ("a_plus", "a_minus"):
             if getattr(self, name) > 0.0 and words[name] == 0:
-                raise ValueError(
+                raise NirRefusal(
                     f"STDP {name}={getattr(self, name)!r} rounds to zero at fraction {fraction}"
                 )
         if words["decay"] == 0:
-            raise ValueError(
+            raise NirRefusal(
                 f"STDP decay exp(-1/{self.tau!r}) rounds to zero at fraction {fraction}"
             )
         return QuantisedSTDP(

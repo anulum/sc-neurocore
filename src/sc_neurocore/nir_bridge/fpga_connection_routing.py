@@ -16,6 +16,7 @@ from .fpga_compilation_result import SCNIRExternalInputManifestEntry
 from .neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
 from .neuron_graph_contracts import DelaySteps
 from .quantise_params import QuantisedGraph
+from .refusals import NirRefusal
 
 DelayVector = tuple[int, ...]
 _MAX_SYNTHESISABLE_DELAY_STEPS = 1024
@@ -36,7 +37,7 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If a connection matrix, endpoint width, bias, threshold, or delay is
         inconsistent with its source and destination populations.
     """
@@ -44,7 +45,7 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
     for conn in graph.connections:
         weights = np.asarray(conn.weights)
         if weights.ndim != 2:
-            raise ValueError(f"Connection {conn.src}->{conn.dst} weights must be a 2-D matrix")
+            raise NirRefusal(f"Connection {conn.src}->{conn.dst} weights must be a 2-D matrix")
     _, _, external_widths = _external_input_layout(
         graph.connections,
         pop_by_name,
@@ -54,16 +55,16 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
         weights = np.asarray(conn.weights)
         dst_pop = pop_by_name.get(conn.dst)
         if dst_pop is None:
-            raise ValueError(f"Connection destination {conn.dst!r} is not a neuron population")
+            raise NirRefusal(f"Connection destination {conn.dst!r} is not a neuron population")
         if weights.shape[0] != dst_pop.n_neurons:
-            raise ValueError(
+            raise NirRefusal(
                 f"Connection {conn.src}->{conn.dst} has {weights.shape[0]} "
                 f"destination rows for {dst_pop.n_neurons} destination neurons"
             )
         src_pop = pop_by_name.get(conn.src)
         expected_src = src_pop.n_neurons if src_pop is not None else external_widths[conn.src]
         if weights.shape[1] != expected_src:
-            raise ValueError(
+            raise NirRefusal(
                 f"Connection {conn.src}->{conn.dst} has {weights.shape[1]} "
                 f"source columns for {expected_src} source signals"
             )
@@ -73,21 +74,21 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
             f"Connection {conn.src}->{conn.dst}",
         )
         if conn.bias is not None and np.asarray(conn.bias).reshape(-1).size != dst_pop.n_neurons:
-            raise ValueError(
+            raise NirRefusal(
                 f"Connection {conn.src}->{conn.dst} bias length does not match "
                 f"{dst_pop.n_neurons} destination neurons"
             )
         if conn.source_threshold is not None:
             source_threshold = np.asarray(conn.source_threshold).reshape(-1)
             if source_threshold.size != expected_src:
-                raise ValueError(
+                raise NirRefusal(
                     f"Connection {conn.src}->{conn.dst} source_threshold length "
                     f"does not match {expected_src} source columns"
                 )
         if conn.destination_threshold is not None:
             destination_threshold = np.asarray(conn.destination_threshold).reshape(-1)
             if destination_threshold.size != dst_pop.n_neurons:
-                raise ValueError(
+                raise NirRefusal(
                     f"Connection {conn.src}->{conn.dst} destination_threshold length "
                     f"does not match {dst_pop.n_neurons} destination neurons"
                 )
@@ -96,7 +97,7 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
 def _signed_hex(value: int, width: int) -> str:
     """Emit a width-limited signed Verilog literal."""
     if width < 1:
-        raise ValueError(f"a Verilog literal needs at least one bit, not {width}")
+        raise NirRefusal(f"a Verilog literal needs at least one bit, not {width}")
     n_hex = max(1, (width + 3) // 4)
     return f"{width}'sh{int(value) & ((1 << width) - 1):0{n_hex}x}"
 
@@ -125,11 +126,11 @@ def _external_input_layout(
             continue
         width = int(np.asarray(conn.weights).shape[1])
         if width <= 0:
-            raise ValueError(f"Connection {conn.src}->{conn.dst} has no external source columns")
+            raise NirRefusal(f"Connection {conn.src}->{conn.dst} has no external source columns")
         existing = widths.get(conn.src)
         if existing is not None:
             if existing != width:
-                raise ValueError(
+                raise NirRefusal(
                     f"External source {conn.src!r} is used with inconsistent widths "
                     f"{existing} and {width}"
                 )
@@ -142,7 +143,7 @@ def _external_input_layout(
         return cursor, offsets, widths
     if pops:
         return max(1, pops[0].n_neurons), {}, {}
-    raise ValueError("interconnect requires at least one neuron population")
+    raise NirRefusal("interconnect requires at least one neuron population")
 
 
 def _external_input_manifest(graph: QuantisedGraph) -> tuple[SCNIRExternalInputManifestEntry, ...]:
@@ -170,17 +171,17 @@ def _normalise_connection_delay_steps(
 ) -> DelayVector:
     """Return one validated delay value per source column."""
     if source_width <= 0:
-        raise ValueError(f"{label} source width must be positive")
+        raise NirRefusal(f"{label} source width must be positive")
     steps = (delay_steps,) * source_width if isinstance(delay_steps, int) else tuple(delay_steps)
     if len(steps) != source_width:
-        raise ValueError(
+        raise NirRefusal(
             f"{label} delay_steps vector length {len(steps)} does not match "
             f"source width {source_width}"
         )
     if min(steps) < 0:
-        raise ValueError(f"{label} delay_steps must be non-negative")
+        raise NirRefusal(f"{label} delay_steps must be non-negative")
     if max(steps) > _MAX_SYNTHESISABLE_DELAY_STEPS:
-        raise ValueError(
+        raise NirRefusal(
             f"{label} has delay_steps={max(steps)}, above "
             f"the synthesis guard {_MAX_SYNTHESISABLE_DELAY_STEPS}"
         )

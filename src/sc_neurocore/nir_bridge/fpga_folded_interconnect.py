@@ -43,6 +43,7 @@ from .fpga_direct_interconnect import (
 from .neuron_graph import ConnectionSpec, NeuronSpec
 from .stdp import QuantisedSTDP
 from .quantise_params import QuantisedGraph
+from .refusals import NirRefusal
 
 
 def _cond_mux(terms: Sequence[tuple[str, str]], default: str) -> str:
@@ -495,12 +496,12 @@ def build_folded_interconnect(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If the graph is outside the supported folded subset, or two populations
         share a neuron type but define different neurons.
     """
     if not can_fold(qgraph, data_width=data_width):
-        raise ValueError("graph is outside the folded interconnect's supported subset")
+        raise NirRefusal("graph is outside the folded interconnect's supported subset")
 
     pops = list(qgraph.populations)
     if population_module_keys is None or module_defaults is None:

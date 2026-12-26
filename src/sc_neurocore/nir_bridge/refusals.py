@@ -18,3 +18,10 @@ class NirRefusal(AuthoredRefusal):
 
     It is a ``ValueError``, as the faults it replaces were.
     """
+
+
+class UnsupportedNirNode(NirRefusal, NotImplementedError):
+    """A node whose type the bridge has no model for.
+
+    It is a ``NotImplementedError`` as well, for callers that wait for one.
+    """

@@ -101,6 +101,7 @@ from .fpga_weight_rom import build_weight_rom as _build_weight_rom
 # NeuronSpec is re-exported on fpga_compiler for downstream callers.
 from .neuron_graph import NeuronGraph, NeuronSpec as NeuronSpec
 from .quantise_params import quantise_graph
+from .refusals import NirRefusal
 
 logger = logging.getLogger(__name__)
 
@@ -136,31 +137,31 @@ def _check_synthesis_resource_bounds(
     downstream synthesis tool.
     """
     if total_neurons <= 0:
-        raise ValueError("network must contain at least one neuron")
+        raise NirRefusal("network must contain at least one neuron")
     if not 1 <= data_width <= _MAX_SYNTHESISABLE_DATA_WIDTH:
-        raise ValueError(
+        raise NirRefusal(
             f"data_width {data_width} is outside the synthesisable range "
             f"[1, {_MAX_SYNTHESISABLE_DATA_WIDTH}]"
         )
     if not 0 <= fraction < data_width:
-        raise ValueError(
+        raise NirRefusal(
             f"fraction {fraction} must satisfy 0 <= fraction < data_width ({data_width}); "
             f"a signed Q-format needs at least one integer or sign bit"
         )
     if total_synapses > _MAX_SYNTHESISABLE_SYNAPSES:
-        raise ValueError(
+        raise NirRefusal(
             f"network has {total_synapses} synapses, exceeding the weight-ROM synthesis "
             f"guard {_MAX_SYNTHESISABLE_SYNAPSES}; reduce connection density or fan-out"
         )
     if interconnect == "folded":
         if total_neurons > _MAX_FOLDED_NEURONS:
-            raise ValueError(
+            raise NirRefusal(
                 f"network has {total_neurons} neurons, exceeding the folded synthesis "
                 f"guard {_MAX_FOLDED_NEURONS} (the shared processing element's state-RAM "
                 f"depth)"
             )
     elif total_neurons > _MAX_UNROLLED_NEURONS:
-        raise ValueError(
+        raise NirRefusal(
             f"network has {total_neurons} neurons, exceeding the per-neuron synthesis "
             f"guard {_MAX_UNROLLED_NEURONS} for the direct/AER interconnect; use "
             f"interconnect='folded' to share one processing element across neurons"
@@ -229,13 +230,13 @@ def compile_network_to_fpga(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If the graph is empty or contains unsupported neuron types, if two
         populations of one neuron type differ in parameters or template definition,
         or if ``random_precision`` is unknown.
     """
     if random_precision not in RANDOM_PRECISIONS:
-        raise ValueError(
+        raise NirRefusal(
             f"random_precision must be one of {RANDOM_PRECISIONS}, got {random_precision!r}"
         )
     _check_synthesis_resource_bounds(
@@ -250,7 +251,7 @@ def compile_network_to_fpga(
     if source_kind == "lfsr" or source_kind == "sobol":
         resolved_source_kind: Literal["lfsr", "sobol"] = source_kind
     else:
-        raise ValueError("source_kind must be 'lfsr' or 'sobol' for FPGA source emission")
+        raise NirRefusal("source_kind must be 'lfsr' or 'sobol' for FPGA source emission")
 
     scnir_config = SCNIRConversionConfig(
         bitstream_length=bitstream_length,
@@ -323,12 +324,12 @@ def compile_network_to_fpga(
             if not _same_type_timesteps_match(
                 qgraph.populations, data_width=data_width, fraction=fraction
             ):
-                raise ValueError(
+                raise NirRefusal(
                     "interconnect='folded' shares one PE per neuron type with a single baked "
                     "timestep dt; populations of one neuron type with distinct dt values cannot "
                     "be folded — use interconnect='direct' or None for per-population RTL modules"
                 )
-            raise ValueError(
+            raise NirRefusal(
                 "interconnect='folded' supports populations of supported neuron types with "
                 "external-weighted, recurrent, inter-population, delayed, NIR-thresholded, "
                 "biased spiking, or analogue source connections (the folded subset), and only "
@@ -349,7 +350,7 @@ def compile_network_to_fpga(
         neuron_modules.update(pe_modules)
         folded_metrics = _folded_resource_metrics(qgraph, data_width=data_width)
     elif interconnect not in (None, "direct"):
-        raise ValueError(
+        raise NirRefusal(
             f"unknown interconnect {interconnect!r}; choose 'folded', 'direct', or None (auto)"
         )
     elif (

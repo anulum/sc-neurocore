@@ -43172,7 +43172,7 @@ ExecutionSettings
 
 Raises
 ------
-ValueError
+NirRefusal
     The recorded contract is malformed, options are invalid, or an option
     contradicts a setting already recorded in the graph.
 
@@ -43340,7 +43340,7 @@ str
 
 Raises
 ------
-ValueError
+NirRefusal
     If hierarchy metadata cannot be represented by the address-event
     interconnect contract.
 
@@ -43489,7 +43489,7 @@ NetworkCompilationResult
 
 Raises
 ------
-ValueError
+NirRefusal
     If the graph is empty or contains unsupported neuron types, if two
     populations of one neuron type differ in parameters or template definition,
     or if ``random_precision`` is unknown.
@@ -43513,7 +43513,7 @@ graph : NeuronGraph
 
 Raises
 ------
-ValueError
+NirRefusal
     If a connection matrix, endpoint width, bias, threshold, or delay is
     inconsistent with its source and destination populations.
 
@@ -43530,7 +43530,7 @@ may carry no delay and no NIR threshold.
 
 Raises
 ------
-ValueError
+NirRefusal
     Naming the connection and what is not supported.
 
 ### Function `stdp_trace_lines(name, trace, spike, rule, acc_width, data_width)`
@@ -43588,7 +43588,7 @@ str
 
 Raises
 ------
-ValueError
+NirRefusal
     If the graph or hierarchy metadata cannot be represented by the direct
     interconnect contract.
 
@@ -43702,7 +43702,7 @@ tuple&#91;dict&#91;str, str&#93;, str&#93;
 
 Raises
 ------
-ValueError
+NirRefusal
     If the graph is outside the supported folded subset, or two populations
     share a neuron type but define different neurons.
 
@@ -43740,7 +43740,7 @@ a second definition under the same type name would silently run the first one.
 
 Raises
 ------
-ValueError
+NirRefusal
     If two populations share a type but not their template definition.
 
 ### Function `plan_population_modules(pops, *, data_width, fraction, already_quantised)`
@@ -43865,7 +43865,7 @@ dict&#91;str, tuple&#91;int, ...&#93;&#93;
 
 Raises
 ------
-ValueError
+NirRefusal
     If a weight port references an unknown stream or incompatible packed width.
 
 ### Function `build_scnir_hierarchy_modules(document, *, weight_literals)`
@@ -43885,7 +43885,7 @@ dict&#91;str, str&#93;
 
 Raises
 ------
-ValueError
+NirRefusal
     If module names collide or a hierarchy boundary is malformed.
 
 ### Function `build_scnir_hierarchy_instance_block(hierarchy, *, data_width)`
@@ -43967,7 +43967,7 @@ tuple
 
 Raises
 ------
-ValueError
+NirRefusal
     Recorded order is malformed or disagrees with the graph topology.
 
 ### Function `write_graph_order(metadata, nodes, edges)`
@@ -44140,11 +44140,10 @@ NeuronGraph
 
 Raises
 ------
-ValueError
-    If nested graph boundaries are ambiguous, pass-through metadata cannot
-    be represented exactly, or no neuron population remains after lowering.
 NirRefusal
-    If the convolutions and poolings, or the connections, need more weights than the limit.
+    If nested graph boundaries are ambiguous, pass-through metadata cannot
+    be represented exactly, no neuron population remains after lowering, or
+    the graph or its connections need more weights than the limit.
 
 ---
 
@@ -44651,6 +44650,12 @@ QuantisedGraph
 A graph, a node or a connection that the bridge cannot take.
 
 It is a ``ValueError``, as the faults it replaces were.
+
+
+### Class `UnsupportedNirNode`
+A node whose type the bridge has no model for.
+
+It is a ``NotImplementedError`` as well, for callers that wait for one.
 
 
 ---

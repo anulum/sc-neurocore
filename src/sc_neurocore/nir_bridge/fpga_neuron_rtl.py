@@ -19,6 +19,7 @@ from ..hdl_gen._ident import equation_ident, sanitize_ident
 from ..neurons.equation_builder import EquationNeuron, from_equations
 from .neuron_graph import NeuronSpec
 from .neuron_templates import NEURON_TEMPLATES
+from .refusals import NirRefusal
 
 _NEURON_TEMPLATES = NEURON_TEMPLATES
 
@@ -33,7 +34,7 @@ def _representative_param(values: np.ndarray[Any, Any], label: str) -> float:
     """
     arr = np.asarray(values, dtype=np.float64).reshape(-1)
     if arr.size == 0:
-        raise ValueError(f"Empty parameter array for {label}")
+        raise NirRefusal(f"Empty parameter array for {label}")
     return float(arr[0])
 
 
@@ -64,7 +65,7 @@ def _neuron_param_override(
     fragments: list[str] = []
     for pname in sorted(pop.params):
         if pname not in defaults:
-            raise ValueError(
+            raise NirRefusal(
                 f"population {pop.name!r}: the defaults of module {key!r} do not name "
                 f"its parameter {pname!r}"
             )
@@ -156,16 +157,16 @@ def _template_for(neuron_type: str, pop: NeuronSpec) -> dict[str, Any]:
     if pop.template is None:
         template = _NEURON_TEMPLATES.get(neuron_type)
         if template is None:
-            raise ValueError(f"No ODE template for neuron type: {neuron_type!r}")
+            raise NirRefusal(f"No ODE template for neuron type: {neuron_type!r}")
         return template
     if neuron_type in _NEURON_TEMPLATES:
-        raise ValueError(
+        raise NirRefusal(
             f"population {pop.name!r}: an equation template may not reuse the canonical "
             f"neuron type {neuron_type!r}; give it its own type name"
         )
     variables = [eq.split("/")[0].replace("d", "", 1).strip() for eq in pop.template["equations"]]
     if "v" not in variables:
-        raise ValueError(
+        raise NirRefusal(
             f"population {pop.name!r}: an equation template needs a state 'v' "
             "(the interconnects read v_out)"
         )
@@ -198,7 +199,7 @@ def population_stream(pop: NeuronSpec, global_index: int) -> int:
     base = int((pop.template or {}).get("random_stream", 0))
     stream = base + global_index
     if not 0 <= stream < 1 << 32:
-        raise ValueError(f"population {pop.name!r}: stream {stream} is outside 32 bits")
+        raise NirRefusal(f"population {pop.name!r}: stream {stream} is outside 32 bits")
     return stream
 
 
@@ -221,7 +222,7 @@ def _resolved_population_params(neuron_type: str, pop: NeuronSpec) -> dict[str, 
     }
     for pname, pval in pop.params.items():
         if pname not in params:
-            raise ValueError(
+            raise NirRefusal(
                 f"Parameter {pop.name}.{pname} is not supported by the "
                 f"{neuron_type!r} FPGA template"
             )
@@ -254,7 +255,7 @@ def check_shared_templates(pops: Sequence[NeuronSpec]) -> None:
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If two populations share a type but not their template definition.
     """
     seen: dict[str, tuple[str, str]] = {}
@@ -262,7 +263,7 @@ def check_shared_templates(pops: Sequence[NeuronSpec]) -> None:
         semantics = _template_semantics(pop)
         first = seen.setdefault(pop.neuron_type, (pop.name, semantics))
         if first[1] != semantics:
-            raise ValueError(
+            raise NirRefusal(
                 f"populations {first[0]!r} and {pop.name!r} share the neuron type "
                 f"{pop.neuron_type!r} but define different neurons; give each "
                 "definition its own type name"
@@ -277,7 +278,7 @@ def _quantised_dt_code(dt: float, method: str, q: Q88) -> int:
     raw_dt = q.exact_code(dt)
     if raw_dt <= 0:
         min_rep = 1.0 / (1 << q.fraction)
-        raise ValueError(
+        raise NirRefusal(
             f"dt={dt} underflows in Q{q.data_width - q.fraction}.{q.fraction}: "
             f"smallest representable non-zero value is {min_rep}."
         )

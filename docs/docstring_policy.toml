@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6198
+expected_file_count = 6200
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24851,3 +24851,11 @@ rationale = "The delay benches compare held and free-running taps with a Python 
 [[file]]
 path = "tests/test_nir_bridge/test_graph_execution.py"
 rationale = "Names, loops, length and widths of executed and exported NIR graphs."
+
+[[file]]
+path = "tests/test_nir_bridge/test_refusal_classes.py"
+rationale = "NumPy docstrings for the refusal classes of the NIR bridge"
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/fpga_scnir_hierarchy.py"
+rationale = "NumPy docstrings for the SC-NIR hierarchy modules of the circuit"

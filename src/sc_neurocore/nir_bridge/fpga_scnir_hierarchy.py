@@ -20,6 +20,7 @@ from ..ir.scnir_schema import (
 )
 from .fpga_connection_routing import _signed_hex
 from .quantise_params import QuantisedGraph
+from .refusals import NirRefusal
 
 _SCNIR_STREAM_FRAGMENT_RE = re.compile(r"[^A-Za-z0-9_.:-]+")
 
@@ -58,7 +59,7 @@ def resolve_hierarchy_weight_literals(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If a weight port references an unknown stream or incompatible packed width.
     """
     weights_by_stream: dict[str, np.ndarray[Any, Any]] = {
@@ -75,13 +76,13 @@ def resolve_hierarchy_weight_literals(
                 continue
             weights = weights_by_stream.get(port.stream_id)
             if weights is None:
-                raise ValueError(
+                raise NirRefusal(
                     f"SC-NIR hierarchy port {port.port_name!r} references unknown "
                     f"weight stream {port.stream_id!r}"
                 )
             flat = weights.reshape(-1)
             if port.bit_width % int(flat.size) != 0:
-                raise ValueError(
+                raise NirRefusal(
                     f"SC-NIR hierarchy weight port {port.port_name!r} bit width "
                     f"{port.bit_width} is not divisible by flattened weight count {flat.size}"
                 )
@@ -107,7 +108,7 @@ def _hierarchy_output_wires_by_stream(
                 context="hierarchy top-level wire name",
             )
             if port.stream_id in wires:
-                raise ValueError(f"duplicate hierarchy output for stream {port.stream_id!r}")
+                raise NirRefusal(f"duplicate hierarchy output for stream {port.stream_id!r}")
             wires[port.stream_id] = (wire_name, port.bit_width)
     return wires
 
@@ -133,14 +134,14 @@ def build_scnir_hierarchy_modules(
 
     Raises
     ------
-    ValueError
+    NirRefusal
         If module names collide or a hierarchy boundary is malformed.
     """
     modules: dict[str, str] = {}
     for instance in document.hierarchy:
         module_name = sanitize_ident(instance.module_name, context="hierarchy module name")
         if module_name in modules:
-            raise ValueError(f"duplicate SC-NIR hierarchy module name {module_name!r}")
+            raise NirRefusal(f"duplicate SC-NIR hierarchy module name {module_name!r}")
         modules[module_name] = _build_scnir_hierarchy_module(
             instance,
             module_name=module_name,
@@ -157,7 +158,7 @@ def _build_scnir_hierarchy_module(
 ) -> str:
     """Emit one synthesisable hierarchy boundary module from typed SC-NIR ports."""
     if not instance.ports:
-        raise ValueError(f"SC-NIR hierarchy instance {instance.instance_id!r} has no ports")
+        raise NirRefusal(f"SC-NIR hierarchy instance {instance.instance_id!r} has no ports")
     port_lines = [f"    {_hierarchy_port_declaration(port)}" for port in instance.ports]
     lines = [
         f"// Auto-generated SC-NIR hierarchy boundary: {module_name}",
@@ -183,7 +184,7 @@ def _build_scnir_hierarchy_module(
                 )
             else:
                 if port.bit_width % len(literals) != 0:
-                    raise ValueError(
+                    raise NirRefusal(
                         f"SC-NIR hierarchy port {port.port_name!r} bit width "
                         f"{port.bit_width} is not divisible by literal count {len(literals)}"
                     )
@@ -204,7 +205,7 @@ def _hierarchy_port_declaration(port: SCNIRHierarchyPort) -> str:
     direction = port.direction
     port_name = sanitize_ident(port.port_name, context="hierarchy port name")
     if port.bit_width <= 0:
-        raise ValueError(f"SC-NIR hierarchy port {port.port_name!r} has non-positive bit width")
+        raise NirRefusal(f"SC-NIR hierarchy port {port.port_name!r} has non-positive bit width")
     if port.bit_width == 1:
         return f"{direction} wire {port_name}"
     return f"{direction} wire signed [{port.bit_width - 1}:0] {port_name}"
@@ -274,7 +275,7 @@ def _hierarchy_top_wire_declaration(
     data_width: int,
 ) -> str:
     if port.bit_width <= 0:
-        raise ValueError(f"SC-NIR hierarchy port {port.port_name!r} has non-positive bit width")
+        raise NirRefusal(f"SC-NIR hierarchy port {port.port_name!r} has non-positive bit width")
     if port.bit_width == 1:
         return f"    wire {wire_name};"
     if port.bit_width == data_width:
@@ -298,7 +299,7 @@ def _hierarchy_weight_expr(
         return wire_name
     offset = weight_index * data_width
     if offset + data_width > bit_width:
-        raise ValueError(
+        raise NirRefusal(
             f"SC-NIR hierarchy stream {stream_id!r} width {bit_width} cannot provide "
             f"weight index {weight_index}"
         )

@@ -132,32 +132,32 @@ def _conv1d_to_dense_matrix(
     """Lower a shape-known NIR Conv1d node to an exact dense matrix."""
     weight = np.asarray(getattr(node, "weight", None), dtype=np.float32)
     if weight.ndim != 3:
-        raise ValueError(f"Conv1d node {node_name!r} weight must have shape (C_out, C_in/group, K)")
+        raise NirRefusal(f"Conv1d node {node_name!r} weight must have shape (C_out, C_in/group, K)")
 
     input_shape = getattr(node, "input_shape", None)
     if input_shape is None:
-        raise ValueError(f"Conv1d node {node_name!r} requires input_shape for FPGA lowering")
+        raise NirRefusal(f"Conv1d node {node_name!r} requires input_shape for FPGA lowering")
     input_length = int(np.asarray(input_shape).reshape(-1)[0])
     if input_length <= 0:
-        raise ValueError(f"Conv1d node {node_name!r} input_shape must be positive")
+        raise NirRefusal(f"Conv1d node {node_name!r} input_shape must be positive")
 
     stride = int(getattr(node, "stride", 1))
     padding = getattr(node, "padding", 0)
     if isinstance(padding, str):
-        raise ValueError(f"Conv1d node {node_name!r} string padding requires explicit pre-lowering")
+        raise NirRefusal(f"Conv1d node {node_name!r} string padding requires explicit pre-lowering")
     padding = int(padding)
     dilation = int(getattr(node, "dilation", 1))
     groups = int(getattr(node, "groups", 1))
     if stride <= 0 or padding < 0 or dilation <= 0 or groups <= 0:
-        raise ValueError(f"Conv1d node {node_name!r} has invalid stride/padding/dilation/groups")
+        raise NirRefusal(f"Conv1d node {node_name!r} has invalid stride/padding/dilation/groups")
 
     out_channels, in_channels_per_group, kernel_size = weight.shape
     if out_channels % groups != 0:
-        raise ValueError(f"Conv1d node {node_name!r} output channels must be divisible by groups")
+        raise NirRefusal(f"Conv1d node {node_name!r} output channels must be divisible by groups")
     in_channels = in_channels_per_group * groups
     output_length = (input_length + 2 * padding - dilation * (kernel_size - 1) - 1) // stride + 1
     if output_length <= 0:
-        raise ValueError(f"Conv1d node {node_name!r} output length is not positive")
+        raise NirRefusal(f"Conv1d node {node_name!r} output length is not positive")
 
     dense = room.zeros(node_name, out_channels * output_length, in_channels * input_length)
     cells = dense.reshape(out_channels, output_length, in_channels, input_length)
@@ -174,7 +174,7 @@ def _conv1d_to_dense_matrix(
     else:
         bias = np.asarray(raw_bias, dtype=np.float32).reshape(-1)
     if bias.size != out_channels:
-        raise ValueError(f"Conv1d node {node_name!r} bias length must equal output channels")
+        raise NirRefusal(f"Conv1d node {node_name!r} bias length must equal output channels")
     return dense, np.repeat(bias, output_length).astype(np.float32, copy=False)
 
 
@@ -186,23 +186,23 @@ def _conv2d_to_dense_matrix(
     """Lower a shape-known NIR Conv2d node to an exact dense matrix."""
     weight = np.asarray(getattr(node, "weight", None), dtype=np.float32)
     if weight.ndim != 4:
-        raise ValueError(
+        raise NirRefusal(
             f"Conv2d node {node_name!r} weight must have shape (C_out, C_in/group, K_h, K_w)"
         )
 
     input_shape = getattr(node, "input_shape", None)
     if input_shape is None:
-        raise ValueError(f"Conv2d node {node_name!r} requires input_shape for FPGA lowering")
+        raise NirRefusal(f"Conv2d node {node_name!r} requires input_shape for FPGA lowering")
     if len(input_shape) != 2:
-        raise ValueError(f"Conv2d node {node_name!r} input_shape must be (height, width)")
+        raise NirRefusal(f"Conv2d node {node_name!r} input_shape must be (height, width)")
     input_height, input_width = (int(value) for value in input_shape)
     if input_height <= 0 or input_width <= 0:
-        raise ValueError(f"Conv2d node {node_name!r} input_shape must be positive")
+        raise NirRefusal(f"Conv2d node {node_name!r} input_shape must be positive")
 
     stride_height, stride_width = (int(value) for value in node.stride)
     pad_height, pad_width = node.padding
     if isinstance(pad_height, str) or isinstance(pad_width, str):
-        raise ValueError(f"Conv2d node {node_name!r} string padding requires explicit pre-lowering")
+        raise NirRefusal(f"Conv2d node {node_name!r} string padding requires explicit pre-lowering")
     pad_height = int(pad_height)
     pad_width = int(pad_width)
     dilation_height, dilation_width = (int(value) for value in node.dilation)
@@ -216,11 +216,11 @@ def _conv2d_to_dense_matrix(
         or dilation_width <= 0
         or groups <= 0
     ):
-        raise ValueError(f"Conv2d node {node_name!r} has invalid stride/padding/dilation/groups")
+        raise NirRefusal(f"Conv2d node {node_name!r} has invalid stride/padding/dilation/groups")
 
     out_channels, in_channels_per_group, kernel_height, kernel_width = weight.shape
     if out_channels % groups != 0:
-        raise ValueError(f"Conv2d node {node_name!r} output channels must be divisible by groups")
+        raise NirRefusal(f"Conv2d node {node_name!r} output channels must be divisible by groups")
     in_channels = in_channels_per_group * groups
     output_height = (
         input_height + 2 * pad_height - dilation_height * (kernel_height - 1) - 1
@@ -229,13 +229,13 @@ def _conv2d_to_dense_matrix(
         input_width + 2 * pad_width - dilation_width * (kernel_width - 1) - 1
     ) // stride_width + 1
     if output_height <= 0 or output_width <= 0:
-        raise ValueError(f"Conv2d node {node_name!r} output shape is not positive")
+        raise NirRefusal(f"Conv2d node {node_name!r} output shape is not positive")
 
     output_shape = getattr(node, "output_shape", None)
     if output_shape is not None:
         expected_output_shape = (out_channels, output_height, output_width)
         if tuple(int(value) for value in output_shape) != expected_output_shape:
-            raise ValueError(
+            raise NirRefusal(
                 f"Conv2d node {node_name!r} output_shape {output_shape} does not match "
                 f"computed shape {expected_output_shape}"
             )
@@ -266,7 +266,7 @@ def _conv2d_to_dense_matrix(
     else:
         bias = np.asarray(raw_bias, dtype=np.float32).reshape(-1)
     if bias.size != out_channels:
-        raise ValueError(f"Conv2d node {node_name!r} bias length must equal output channels")
+        raise NirRefusal(f"Conv2d node {node_name!r} bias length must equal output channels")
     return dense, np.repeat(bias, output_height * output_width).astype(np.float32, copy=False)
 
 
@@ -281,18 +281,18 @@ def _pool2d_to_dense_matrix(
     output_shape = getattr(node, "output_shape", None)
     if input_shape is None or output_shape is None:
         primitive = class_name.removeprefix("SC").removesuffix("Node")
-        raise ValueError(
+        raise NirRefusal(
             f"{primitive} node {node_name!r} requires input/output shape metadata for FPGA lowering"
         )
     if len(input_shape) != 3 or len(output_shape) != 3:
-        raise ValueError(f"{class_name} {node_name!r} requires CHW input/output shape metadata")
+        raise NirRefusal(f"{class_name} {node_name!r} requires CHW input/output shape metadata")
 
     channels, input_height, input_width = (int(value) for value in input_shape)
     out_channels, output_height, output_width = (int(value) for value in output_shape)
     if channels <= 0 or input_height <= 0 or input_width <= 0:
-        raise ValueError(f"{class_name} {node_name!r} has invalid input shape {input_shape}")
+        raise NirRefusal(f"{class_name} {node_name!r} has invalid input shape {input_shape}")
     if out_channels != channels or output_height <= 0 or output_width <= 0:
-        raise ValueError(f"{class_name} {node_name!r} has invalid output shape {output_shape}")
+        raise NirRefusal(f"{class_name} {node_name!r} has invalid output shape {output_shape}")
 
     kernel_height, kernel_width = (int(value) for value in node.kernel_size)
     stride_height, stride_width = (int(value) for value in node.stride)
@@ -305,7 +305,7 @@ def _pool2d_to_dense_matrix(
         or pad_height < 0
         or pad_width < 0
     ):
-        raise ValueError(f"{class_name} {node_name!r} has invalid kernel/stride/padding")
+        raise NirRefusal(f"{class_name} {node_name!r} has invalid kernel/stride/padding")
 
     dense = room.zeros(
         node_name, channels * output_height * output_width, channels * input_height * input_width
@@ -345,7 +345,7 @@ def _weight_matrix_and_bias(
     if weight is None:
         weight = getattr(node, "weights", None)
     if weight is None:
-        raise ValueError(f"Weight node {node_name!r} does not expose weights")
+        raise NirRefusal(f"Weight node {node_name!r} does not expose weights")
     dense_weight = np.asarray(weight, dtype=np.float32)
     dense_bias = None if bias is None else np.asarray(bias, dtype=np.float32)
     return dense_weight, dense_bias
