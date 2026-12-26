@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6025
+    "test_files": 6024
   },
   "documentation": {
     "public_pages": [
@@ -5935,7 +5935,6 @@
       "tests/test_jax_adapter_fallback_contracts_holonomic_adapter_gaps.py",
       "tests/test_jax_adapter_fallback_contracts_jax_backend_fallback.py",
       "tests/test_jax_adapter_fallback_contracts_jax_compat_fallback.py",
-      "tests/test_jax_adapter_fallback_contracts_quantum_backend_guards.py",
       "tests/test_jax_adapter_fallback_contracts_swarm_contract_gaps.py",
       "tests/test_jax_adapter_fallback_contracts_vectorized_layer_forward.py",
       "tests/test_jax_backend_bitstream_primitives.py",

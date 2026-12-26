@@ -11,9 +11,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-import subprocess
-import sys
 from typing import Any
 
 import numpy as np
@@ -23,6 +20,7 @@ from qiskit_aer import AerSimulator
 import pennylane as qml
 
 from sc_neurocore.quantum import hardware_bridge as bridge
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 
 @pytest.mark.parametrize("backend", ["aer_simulator", "pennylane.default.qubit"])
@@ -125,54 +123,31 @@ def test_compatibility_backend_aliases_sample(backend: str) -> None:
     assert layer.forward(np.ones((1, 2))).all()
 
 
-@pytest.mark.parametrize(
-    "backend,message",
-    [("aer_simulator", "Qiskit"), ("pennylane.default.qubit", "PennyLane")],
-)
-def test_missing_sdk_import_refuses_public_constructor(
-    backend: str, message: str, tmp_path: Path
-) -> None:
-    """A real isolated runtime with NumPy alone refuses the absent quantum SDK."""
-    dependency_root = tmp_path / "dependencies"
-    dependency_root.mkdir()
-    site_root = Path(np.__file__).resolve().parent.parent
-    for name in ("numpy", "numpy.libs"):
-        source = site_root / name
-        if source.exists():
-            shutil.copytree(source, dependency_root / name)
-    script = """
-import importlib.util
-import runpy
-import sys
-sys.path[:0] = sys.argv[1:3]
-assert importlib.util.find_spec("qiskit") is None
-assert importlib.util.find_spec("qiskit_aer") is None
-assert importlib.util.find_spec("pennylane") is None
-namespace = runpy.run_path(sys.argv[3])
+_WITHOUT_THE_SDKS = """
+import json
 from sc_neurocore.exceptions import SCDependencyError
-try:
-    namespace["QuantumHardwareLayer"](1, backend_type=sys.argv[4])
-except SCDependencyError as error:
-    assert sys.argv[5] in str(error)
-else:
-    raise AssertionError("missing SDK accepted")
+from sc_neurocore.quantum import hardware_bridge as bridge
+
+answers = {}
+for name in ("aer_simulator", "qiskit", "pennylane.default.qubit", "pennylane"):
+    try:
+        bridge.QuantumHardwareLayer(1, backend_type=name)
+    except SCDependencyError as refusal:
+        answers[name] = str(refusal)
+print(json.dumps({"flags": [bridge.HAS_QISKIT, bridge.HAS_PENNYLANE], "answers": answers}))
 """
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "-I",
-            "-S",
-            "-c",
-            script,
-            str(dependency_root),
-            str(Path(bridge.__file__).resolve().parents[2]),
-            str(Path(bridge.__file__).resolve()),
-            backend,
-            message,
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
-    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_an_installation_without_the_sdks_names_the_missing_one(tmp_path: Path) -> None:
+    """The module loads without Qiskit and PennyLane, and each backend says what it needs."""
+    python = reduced_interpreter(tmp_path / "python", withheld=["qiskit", "pennylane"])
+    seen = run_in_reduced_interpreter(python, _WITHOUT_THE_SDKS)
+    aer = "Qiskit is required for aer_simulator backend."
+    pennylane = "PennyLane is required for pennylane backend."
+    assert seen["flags"] == [False, False]
+    assert seen["answers"] == {
+        "aer_simulator": aer,
+        "qiskit": aer,
+        "pennylane.default.qubit": pennylane,
+        "pennylane": pennylane,
+    }

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6307
+expected_file_count = 6306
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -14759,10 +14759,6 @@ rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts jax backend f
 [[file]]
 path = "tests/test_jax_adapter_fallback_contracts_jax_compat_fallback.py"
 rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts jax compat fallback."
-
-[[file]]
-path = "tests/test_jax_adapter_fallback_contracts_quantum_backend_guards.py"
-rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts quantum backend guards."
 
 [[file]]
 path = "tests/test_jax_adapter_fallback_contracts_swarm_contract_gaps.py"
