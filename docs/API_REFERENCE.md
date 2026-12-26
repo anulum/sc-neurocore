@@ -66100,17 +66100,26 @@ pathlib.Path or None
     ``None`` when neither is present.
 
 ### Function `model_documentation(name)`
-Return the rendered reference documentation for a model, or ``None``.
+Return the reference page that a model declares, or ``None``.
 
-The per-model reference page lives at ``docs/api/models/<module>.md`` in a
-checkout and at ``sc_neurocore/studio/model_docs/<module>.md`` in a
-distribution that packages them. The Studio serves the Markdown so the
-documentation is browsable next to the live model.
+The descriptor of a model names its page as ``documentation.slug``, such as
+``models/adex`` for ``docs/api/models/adex.md`` in a checkout and
+``sc_neurocore/studio/model_docs/adex.md`` in a distribution that packages
+the pages. The module of a model does not tell its page, because one module
+can define several models that each have a page of their own. A model whose
+descriptor names no page is looked up under the name of its module, which is
+what the descriptor generator writes.
+
+Parameters
+----------
+name : str
+    The registered model identity.
 
 Returns
 -------
-dict or None
-    The page, or ``None`` when this model has none.
+dict&#91;str, Any&#93; | None
+    The page as ``name``, ``slug`` and ``markdown``, or ``None`` when the name is
+    not registered or the declared page is not installed.
 
 Raises
 ------
@@ -66118,6 +66127,8 @@ ModelDocumentationUnavailable
     When no reference-page directory is installed. Every model is then
     undocumented for the same reason, which is a fact about the
     distribution and not about any model.
+ModelMetadataError
+    When the descriptor cannot be read, so the page it declares is not known.
 
 ---
 

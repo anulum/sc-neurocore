@@ -841,7 +841,7 @@
 "src/sc_neurocore/studio/frontend_resources.py" = { DOC105 = 1, DOC203 = 2 }
 "src/sc_neurocore/studio/graph_job.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/model_capabilities.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/model_catalogue.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 6 }
+"src/sc_neurocore/studio/model_catalogue.py" = { DOC105 = 1, DOC203 = 5 }
 "src/sc_neurocore/studio/model_compile_parameters.py" = { DOC503 = 1, DOC605 = 1 }
 "src/sc_neurocore/studio/model_guarantee.py" = { DOC105 = 4, DOC203 = 3 }
 "src/sc_neurocore/studio/model_numeric_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }

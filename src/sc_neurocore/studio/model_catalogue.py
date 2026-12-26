@@ -14,7 +14,7 @@ import hashlib
 import logging
 import threading
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sc_neurocore.neurons.descriptor_tiers import SILICON_RUNGS, completeness_tiers, is_perfect
@@ -948,17 +948,26 @@ def documentation_root() -> Path | None:
 
 
 def model_documentation(name: str) -> dict[str, Any] | None:
-    """Return the rendered reference documentation for a model, or ``None``.
+    """Return the reference page that a model declares, or ``None``.
 
-    The per-model reference page lives at ``docs/api/models/<module>.md`` in a
-    checkout and at ``sc_neurocore/studio/model_docs/<module>.md`` in a
-    distribution that packages them. The Studio serves the Markdown so the
-    documentation is browsable next to the live model.
+    The descriptor of a model names its page as ``documentation.slug``, such as
+    ``models/adex`` for ``docs/api/models/adex.md`` in a checkout and
+    ``sc_neurocore/studio/model_docs/adex.md`` in a distribution that packages
+    the pages. The module of a model does not tell its page, because one module
+    can define several models that each have a page of their own. A model whose
+    descriptor names no page is looked up under the name of its module, which is
+    what the descriptor generator writes.
+
+    Parameters
+    ----------
+    name : str
+        The registered model identity.
 
     Returns
     -------
-    dict or None
-        The page, or ``None`` when this model has none.
+    dict[str, Any] | None
+        The page as ``name``, ``slug`` and ``markdown``, or ``None`` when the name is
+        not registered or the declared page is not installed.
 
     Raises
     ------
@@ -966,6 +975,8 @@ def model_documentation(name: str) -> dict[str, Any] | None:
         When no reference-page directory is installed. Every model is then
         undocumented for the same reason, which is a fact about the
         distribution and not about any model.
+    ModelMetadataError
+        When the descriptor cannot be read, so the page it declares is not known.
     """
     if name not in MODEL_MODULES:
         return None
@@ -975,8 +986,14 @@ def model_documentation(name: str) -> dict[str, Any] | None:
             "no model reference pages are installed: this distribution packages "
             "none and no checkout was found beside it"
         )
-    module = MODEL_MODULES[name]
-    path = root / f"{module}.md"
+    try:
+        descriptor = load_descriptor(name)
+    except ModelInputError as exc:
+        raise ModelMetadataError(f"Failed to load Studio model descriptor for '{name}'") from exc
+    declared = "" if descriptor is None else descriptor.documentation_slug
+    slug = declared or f"models/{MODEL_MODULES[name]}"
+    # Only the last part names a file, so no slug leads out of the directory of the pages.
+    path = root / f"{PurePosixPath(slug).name}.md"
     if not path.is_file():
         return None
-    return {"name": name, "slug": f"models/{module}", "markdown": path.read_text(encoding="utf-8")}
+    return {"name": name, "slug": slug, "markdown": path.read_text(encoding="utf-8")}

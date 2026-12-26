@@ -79,6 +79,17 @@ def _evaluate_dcls(request: DclsEvaluateRequest) -> dict[str, Any]:
     return {"profile": profile, "forward": forward}
 
 
+def _model_page(name: str) -> dict[str, Any]:
+    """Return the reference page of a model or the HTTP answer that says why there is none."""
+    try:
+        page = model_documentation(name)
+    except ModelDocumentationUnavailable as unavailable:
+        raise HTTPException(503, str(unavailable)) from None
+    if page is None:
+        raise HTTPException(404, f"No documentation for model '{name}'")
+    return page
+
+
 def build_catalogue_router(context: StudioApiContext) -> APIRouter:
     """Build the catalogue and benchmark router over shared Studio runtime state."""
     router = APIRouter()
@@ -186,15 +197,10 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
         A model without a page and a distribution that packages no pages at all
         are different answers. Reporting the second as the first told an
         operator that this model is undocumented when every model is, for a
-        reason that has nothing to do with the model.
+        reason that has nothing to do with the model. A descriptor that cannot
+        be read answers as it does for the details of the model.
         """
-        try:
-            page = model_documentation(name)
-        except ModelDocumentationUnavailable as unavailable:
-            raise HTTPException(503, str(unavailable)) from None
-        if page is None:
-            raise HTTPException(404, f"No documentation for model '{name}'")
-        return page
+        return _safe(lambda: _model_page(name))
 
     @router.get("/api/dcls/info")
     def api_dcls_info() -> Any:
