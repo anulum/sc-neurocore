@@ -162,8 +162,12 @@ properties fail before solving.
   that die's own two-stage synchroniser (`sc_sync_2ff`), asserted at once
   and released on two edges of the die's clock. Until then the die's
   `die_<d>_spike_ready` stays low, so a caller may raise valid as soon as
-  `rst_n` rises and holds it until the handshake. A reset does not
-  keep spikes that are still inside the package. The top exposes per-die AER
+  `rst_n` rises and holds it until the handshake. During reset a bridge
+  suppresses output valid even if its destination clock stops. A packet
+  stalled at that output cannot transfer on the first edge when the clock
+  restarts. Hold `rst_n` low across at least one rising edge of every die
+  clock (see the [hardware guide](../hardware/HARDWARE_GUIDE.md#chiplet-package-reset)).
+  The top exposes per-die AER
   ingress/egress ports and connects every die and bridge AXI-Stream port;
 - an XDC that creates one clock per die, `clk_die_<d>` with the die's
   `clock_mhz` period, on that top port, declares `rst_n` a false path, and

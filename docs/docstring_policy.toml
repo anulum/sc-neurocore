@@ -10618,7 +10618,7 @@ rationale = "Emit the package top with one clock port per die and the XDC that c
 
 [[file]]
 path = "tests/test_chiplet/test_chiplet_rtl_clocks.py"
-rationale = "Hold the chiplet top and XDC to one clock per die, and deliver packets across three clock domains in co-simulation."
+rationale = "Hold the chiplet top and XDC to one clock per die, and check delivery and stalled bridge reset across three clock domains."
 
 [[file]]
 path = "src/sc_neurocore/chiplet/_sv.py"

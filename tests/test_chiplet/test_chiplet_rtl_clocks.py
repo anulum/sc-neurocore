@@ -32,6 +32,7 @@ from sc_neurocore.chiplet import (
     RoutingTable,
 )
 from sc_neurocore.chiplet._rtl_links import bridge_timing
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HDL_PRIMITIVES = (
@@ -42,6 +43,7 @@ HDL_PRIMITIVES = (
 
 
 def _three_clock_ring() -> ChipletTopology:
+    """Build a ring with die clocks at 200, 125 and 80 MHz."""
     return ChipletTopology(
         dies=[
             ChipletDie(die_id=0, clock_mhz=200.0),
@@ -284,9 +286,101 @@ def test_a_ring_of_three_clock_domains_delivers_every_packet_once(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert comp.returncode == 0, comp.stderr
-    run = subprocess.run(["vvp", str(vvp)], capture_output=True, text=True, check=False, timeout=60)
+    run = subprocess.run(
+        ["vvp", str(vvp)], capture_output=True, text=True, check=False, timeout=time_limit(60)
+    )
     assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
     assert "THREE_CLOCKS_PASS" in run.stdout
+
+
+@pytest.mark.parametrize("decorrelate_links", [False, True])
+@pytest.mark.parametrize("latency_ns", [2.0, 50.0])
+def test_a_stalled_packet_does_not_cross_a_package_reset(
+    tmp_path: Path, decorrelate_links: bool, latency_ns: float
+) -> None:
+    """Stall a two-hop packet at the sink, then restart with a distinct payload."""
+    routes = RoutingTable(die_id=0)
+    routes.add_route(5, 2, 19, -128)
+    routes.add_route(6, 2, 20, 127)
+    ring = _three_clock_ring()
+    for link in ring.links:
+        link.latency_ns = latency_ns
+    design = ChipletGenerator().generate(
+        ring, routing={0: routes}, decorrelate_links=decorrelate_links
+    )
+    paths = list(HDL_PRIMITIVES)
+    for name, text in design.to_dict().items():
+        if name.endswith(".sv"):
+            (tmp_path / name).write_text(text, encoding="utf-8")
+            paths.append(tmp_path / name)
+    prefix, marker, _ = _TB_THREE_CLOCKS.partition("    integer local0")
+    assert marker and ".die_2_out_ready(1'b1)" in prefix and "always #6.25 clk2" in prefix
+    prefix = prefix.replace(
+        "always #6.25 clk2", "reg run2 = 1, take = 0; always #6.25 if (run2) clk2"
+    )
+    prefix = prefix.replace(".die_2_out_ready(1'b1)", ".die_2_out_ready(take)")
+    stimulus = """
+    integer received = 0, flush, pause, low_ps;
+    task automatic send0(input [9:0] id);
+        begin
+            s0_id = id;
+            s0_v = 1;
+            @(posedge clk0);
+            while (s0_r !== 1'b1) @(posedge clk0);
+            s0_v <= 0;
+        end
+    endtask
+    always @(posedge clk2) if (rst_n && take) begin
+        if (o2_v === 1'b1) begin
+            if (!flush && received == 0) begin
+                if (o2_id !== 19 || o2_w !== -128) $fatal(1, "old packet changed");
+            end else if (o2_id !== 20 || o2_w !== 127) $fatal(1, "stale packet");
+            received = received + 1;
+        end else if (o2_v !== 1'b0) $fatal(1, "unknown valid");
+    end
+    initial begin
+        if (!$value$plusargs("FLUSH=%d", flush) || !$value$plusargs("PAUSE=%d", pause)
+            || !$value$plusargs("LOW_PS=%d", low_ps)) $fatal;
+        #60.101 rst_n = 1;
+        send0(5);
+        wait(o2_v === 1'b1);
+        repeat (3) @(posedge clk2);
+        @(negedge clk2);
+        if (o2_id !== 19 || o2_w !== -128) $fatal(1, "missing old packet");
+        #0.101 run2 = !pause;
+        #1.234 rst_n = !flush;
+        #(low_ps * 0.001) rst_n = 1;
+        take = 1;
+        fork
+            send0(6);
+            begin #90.123 run2 = 1; end
+        join
+        repeat (160) @(posedge clk2);
+        if (received != (flush ? 1 : 2)) $fatal(1, "wrong delivery count");
+        $display("RESTART_PASS");
+        $finish;
+    end
+    initial #10000 $fatal(1, "timeout");
+endmodule
+"""
+    bench = tmp_path / "restart.sv"
+    bench.write_text(prefix + stimulus, encoding="utf-8")
+    image = tmp_path / "restart.vvp"
+    subprocess.run(
+        ["iverilog", "-g2012", "-s", "tb_three_clocks", "-o", image, *paths, bench],
+        check=True,
+        capture_output=True,
+        timeout=time_limit(60),
+    )
+    for flush, pause, low_ps in [(0, 1, 60013), (1, 0, 60013), (1, 1, 60013), (1, 0, 1013)]:
+        result = subprocess.run(
+            ["vvp", image, f"+FLUSH={flush}", f"+PAUSE={pause}", f"+LOW_PS={low_ps}"],
+            text=True,
+            capture_output=True,
+            timeout=time_limit(10),
+        )
+        assert result.returncode == 0, (flush, pause, low_ps, result.stdout, result.stderr)
+        assert "RESTART_PASS" in result.stdout

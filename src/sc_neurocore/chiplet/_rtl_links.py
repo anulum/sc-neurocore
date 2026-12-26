@@ -119,7 +119,7 @@ module sc_chiplet_bridge_{link.src_die}_to_{link.dst_die} #(
             delay_pipe[k] <= delay_pipe[k-1]; valid_pipe[k] <= valid_pipe[k-1];
         end
     end
-    assign m_tvalid = valid_pipe[LATENCY_CYC-1];
+    assign m_tvalid = !dst_rst && valid_pipe[LATENCY_CYC-1];
     always @(posedge dst_clk) if (dst_rst) rx_lfsr <= DECOR_SEED;
         else if (m_tvalid && m_tready)
             rx_lfsr <= {{rx_lfsr[14:0], rx_lfsr[15] ^ rx_lfsr[13] ^ rx_lfsr[12] ^ rx_lfsr[10]}};

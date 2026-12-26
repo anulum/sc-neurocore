@@ -15,6 +15,20 @@ Stochastic computing maps well to digital hardware because core operations use s
 
 This makes SC designs highly parallel and energy efficient, but precision is controlled by bitstream length rather than word width.
 
+### Chiplet package reset
+
+Hold `rst_n` low across at least one rising edge of **every** die clock.
+If a clock has stopped, restart it while reset is still low. Count edges
+in each domain separately. After `rst_n` rises, each die releases its local
+reset on the second rising edge of its own clock. Wait for the input
+handshake before retiring a spike.
+
+The same pulse requirement applies to release 4.3.0 and earlier. In those
+versions a bridge can still present a stalled packet on the first edge
+after its destination clock restarts if that clock missed the entire
+reset pulse. The updated bridge masks output valid during local reset.
+This mask does not clear every clocked register in the package.
+
 ---
 
 ## 2. FPGA deployment workflow
