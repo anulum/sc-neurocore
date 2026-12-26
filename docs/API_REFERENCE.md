@@ -31535,7 +31535,36 @@ SwarmDemoResult
 
 ## Module `experiments.demo_tcbo_consciousness`
 
-### Function `run_demo()`
+### Class `ScenarioOutcome`
+Course of one scenario.
+
+Attributes
+----------
+first : float
+    ``p_h1`` at the first step.
+last : float
+    ``p_h1`` at the last step.
+open_share : float
+    Share of the steps with an open gate.
+kappa : float
+    Coupling factor at the end, before any decay.
+
+
+### Function `run_demo(seed, dt)`
+Run all scenarios and print their course.
+
+Parameters
+----------
+seed : int, default=42
+    Seed of the first phases and of the noise.
+dt : float, default=0.002
+    Time step in seconds.
+
+Returns
+-------
+dict&#91;ScenarioName, ScenarioOutcome&#93;
+    Outcome of each scenario.
+
 ---
 
 ## Module `experiments.demonstration_convergence`
@@ -32009,73 +32038,193 @@ argv : Sequence&#91;str&#93; | None, default=None
 ## Module `experiments.tcbo_demo_engine`
 
 ### Class `ScenarioName`
-Names of the five scenarios.
+Names of the parameter sets.
 
 
 ### Class `ScenarioConfig`
-What one scenario sets in the oscillators and for how long it runs.
+Parameters of one scenario.
+
+Attributes
+----------
+name : str
+    Name of the scenario.
+description : str
+    What the parameters are and what the gate does with them.
+duration_s : float, default=10.0
+    Simulated time in seconds.
+K_scale : float, default=1.0
+    Factor on the coupling matrix.
+noise_amplitude : float, default=0.3
+    Phase noise in radians per square root of a second.
+use_controller : bool, default=False
+    Whether the controller raises the coupling while the gate is closed.
+phase_scramble : bool, default=False
+    Whether the phases are drawn once more before the scenario settles. They are random in either
+    case.
+alpha_boost : float, default=0.0
+    Factor on the couplings of the second layer, or 0 for none.
+coupling_decay_rate : float, default=0.0
+    Rate per second at which the coupling decays exponentially.
 
 
 ### Class `SyntheticEEGGenerator`
-Configurable Kuramoto oscillator network for synthetic EEG.
+Phases of a network of noisy Kuramoto oscillators.
+
+Parameters
+----------
+N : int, default=16
+    Number of oscillators. Their frequencies are those of the sixteen layers of the
+    model, repeated when there are more.
+dt : float, default=0.001
+    Time step in seconds.
+seed : int, default=42
+    Seed of the first phases and of the noise.
 
 - **__init__**(N, dt, seed)
 - **set_coupling_scale**(scale)
-  - Set the coupling to a multiple of its first values.
+  - Set the coupling to a multiple of the coupling matrix of the model.
+- **scramble_phases**()
+  - Draw all phases anew.
 - **apply_anesthesia**(strength)
-  - Weaken the coupling by a fraction, scramble the phases and raise the noise tenfold.
+  - Weaken the coupling, scramble the phases and raise the noise tenfold.
 - **apply_alpha_boost**(factor)
-  - Raise the coupling of the second oscillator; fewer than three stay as they are.
+  - Strengthen all couplings of the second layer.
 - **apply_coupling_decay**(rate)
-  - Weaken the coupling by a fraction.
+  - Weaken all couplings once.
 - **step**(perturbation)
-  - One Kuramoto timestep. Returns phases in &#91;0, 2pi).
+  - Advance the phases by one Euler-Maruyama step.
 - **run**(n_steps)
-  - Run n_steps, return (n_steps, N) history.
+  - Advance the phases by several steps.
 - **get_order_parameter**()
-  - Return the synchrony of the phases, from 0 to 1.
+  - Return the order parameter of the present phases.
 - **reset**(seed)
-  - Draw new phases and restore coupling and noise; a seed starts the generator again.
+  - Draw new phases and restore the coupling and the noise.
 
 ### Class `TCBOController`
-PI controller for gap-junction coupling kappa.
+Controller that raises the coupling factor while ``p_h1`` is below its threshold.
+
+Parameters
+----------
+tau_h1 : float, default=0.72
+    Threshold of ``p_h1``.
+Kp : float, default=2.0
+    Gain of the deficit.
+Ki : float, default=0.5
+    Gain of the integral of the deficit, which is limited to 10.
+kappa_min : float, default=0.1
+    Smallest coupling factor.
+kappa_max : float, default=5.0
+    Largest coupling factor.
 
 - **__init__**(tau_h1, Kp, Ki, kappa_min, kappa_max)
 - **step**(p_h1, kappa, dt)
-  - Compute new kappa from consciousness deficit.
+  - Return the next coupling factor.
 - **reset**()
-  - Forget the errors that were added up.
+  - Forget the integral of the deficit.
 
 ### Class `TCBODemoSnapshot`
-Per-step snapshot of the TCBO demo state.
+State of the engine after one step.
+
+Attributes
+----------
+step : int, default=0
+    Number of the step, from 1.
+time_s : float, default=0.0
+    Simulated time in seconds.
+phases : list&#91;float&#93;, default=field(default_factory=list)
+    Phases in radians.
+R_global : float, default=0.0
+    Order parameter of the phases.
+p_h1 : float, default=0.0
+    Result of :func:`h1_proxy` for the last five seconds.
+gate_open : bool, default=False
+    Whether ``p_h1`` exceeds the threshold.
+is_conscious : bool, default=False
+    The same as ``gate_open``, under the name that the model gives to it.
+kappa : float, default=1.0
+    Coupling factor of the controller.
+has_tcbo : bool, default=False
+    Whether ``p_h1`` comes from persistent homology. This engine never computes it.
 
 - **to_dict**()
-  - Return the fields with their numbers rounded to four places.
+  - Return the snapshot with rounded numbers.
 
 ### Class `TCBODemoEngine`
-Orchestrates TCBO consciousness detection scenarios.
+Run the scenarios step by step.
+
+Parameters
+----------
+N : int, default=16
+    Number of oscillators.
+dt : float, default=0.001
+    Time step in seconds. The gate takes a sample about every 0.01 s, or every step
+    where a step is longer.
+seed : int, default=42
+    Seed of every scenario.
+
+Attributes
+----------
+TAU_H1 : float, default=0.72
+    Threshold of the gate.
 
 - **__init__**(N, dt, seed)
 - **get_scenarios**()
-  - Return name, description and duration of each scenario.
+  - Describe the scenarios.
 - **start_scenario**(name)
-  - Initialize and start a named scenario.
+  - Prepare a scenario and let its phases settle for ten seconds.
 - **step**()
-  - Advance one timestep.
+  - Advance the scenario by one step.
 - **run_scenario**(name, duration_s, subsample)
-  - Run a full scenario, returning subsampled snapshots.
+  - Run a scenario to its end.
 - **get_state**()
-  - Return the scenario, the step and the values of this moment.
+  - Return the present state with rounded numbers.
 - **get_history**(last_n)
-  - Return the last snapshots as dictionaries.
+  - Return the last steps of the scenario.
 - **reset**()
-  - Stop the scenario and return to the state after construction.
+  - Stop the scenario and return to the state of a new engine.
+
+### Function `order_parameter(theta)`
+Return the Kuramoto order parameter of a set of phases.
+
+Parameters
+----------
+theta : Array
+    Phases in radians.
+
+Returns
+-------
+float
+    Length of the mean phasor: 1 for equal phases, 0 for evenly spread ones.
+
+### Function `h1_proxy(phase_history, tau_h1, beta)`
+Squash the mean phase locking of all pairs to a value between 0 and 1.
+
+Parameters
+----------
+phase_history : Array
+    Phases in radians, one row per sample and one column per oscillator.
+tau_h1 : float, default=0.72
+    Threshold of the gate. The logistic curve has its centre 0.3 below it.
+beta : float, default=8.0
+    Slope of the logistic curve.
+
+Returns
+-------
+float
+    The value that stands for ``p_h1``. It is 0 for fewer than ten samples and for
+    one oscillator, which has no pair. With the default parameters it passes the
+    threshold at a mean locking of 0.54.
 
 ### Function `get_tcbo_demo_engine()`
-Return the engine that this process shares, made at the first call.
+Return the engine that all callers share.
+
+Returns
+-------
+TCBODemoEngine
+    The engine, made at the first call.
 
 ### Function `reset_tcbo_demo_engine()`
-Drop the shared engine; the next call makes a new one.
+Let the next lookup make a new shared engine.
 
 ---
 

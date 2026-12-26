@@ -1,50 +1,39 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestScenarioValidations from former test_tcbo_demo.py
+# SC-NeuroCore — Scenarios of the TCBO demonstration
 
-"""Focused suite: TestScenarioValidations from former test_tcbo_demo.py."""
+"""The gate does in each scenario what the description says, for several seeds."""
 
 from __future__ import annotations
 
-import numpy as np
-import unittest
-from sc_neurocore.experiments.tcbo_demo_engine import (
-    TCBODemoEngine,
-)
+import pytest
+
+from sc_neurocore.experiments.demo_tcbo_consciousness import run_demo
+from sc_neurocore.experiments.tcbo_demo_engine import SCENARIOS, ScenarioName
 
 
-class TestScenarioValidations(unittest.TestCase):
-    """Behaviour of the TCBO demo scenarios."""
+@pytest.mark.parametrize("seed", [42, 1])
+def test_the_gate_follows_the_descriptions(seed: int, capsys: pytest.CaptureFixture[str]) -> None:
+    """Two gates stay open, one stays closed, one closes and one opens."""
+    outcomes = run_demo(seed, dt=0.01)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Gate open above p_h1 = 0.72"
+    assert len(lines) == 1 + 2 * len(outcomes)
+    for number, (name, outcome) in enumerate(outcomes.items()):
+        assert lines[1 + 2 * number] == f"{name.value}: {SCENARIOS[name].description}"
+        assert lines[2 + 2 * number] == (
+            f"  p_h1 {outcome.first:.3f} -> {outcome.last:.3f}, open {outcome.open_share:.0%} "
+            f"of {SCENARIOS[name].duration_s:.0f} s, coupling factor {outcome.kappa:.2f}"
+        )
 
-    def test_healthy_awake_coherence(self) -> None:
-        """The healthy awake scenario ends with a global order above 0.1."""
-        engine = TCBODemoEngine(seed=42)
-        snaps = engine.run_scenario("healthy_awake", duration_s=3.0, subsample=300)
-        last_R = snaps[-1].R_global
-        self.assertGreater(last_R, 0.1)
-
-    def test_anesthesia_lower_R(self) -> None:
-        """Anesthesia should produce lower R than healthy awake."""
-        engine = TCBODemoEngine(seed=42)
-        healthy = engine.run_scenario("healthy_awake", duration_s=3.0, subsample=300)
-        anest = engine.run_scenario("anesthesia", duration_s=3.0, subsample=300)
-        R_healthy = np.mean([s.R_global for s in healthy[-5:]])
-        R_anest = np.mean([s.R_global for s in anest[-5:]])
-        self.assertLess(R_anest, R_healthy + 0.1)
-
-    def test_recovery_kappa_varies(self) -> None:
-        """The recovery scenario varies the coupling gain."""
-        engine = TCBODemoEngine(seed=42)
-        snaps = engine.run_scenario("recovery", duration_s=5.0, subsample=500)
-        kappas = [s.kappa for s in snaps]
-        self.assertNotAlmostEqual(max(kappas), min(kappas), places=2)
-
-    def test_sleep_onset_runs(self) -> None:
-        """The sleep-onset scenario keeps the global order inside [0, 1]."""
-        engine = TCBODemoEngine(seed=42)
-        snaps = engine.run_scenario("sleep_onset", duration_s=2.0, subsample=200)
-        self.assertTrue(all(0 <= s.R_global <= 1 for s in snaps))
+    assert outcomes[ScenarioName.HEALTHY_AWAKE].open_share == 1.0
+    assert outcomes[ScenarioName.MEDITATION].open_share == 1.0
+    assert outcomes[ScenarioName.ANESTHESIA].open_share == 0.0
+    closing, opening = outcomes[ScenarioName.SLEEP_ONSET], outcomes[ScenarioName.RECOVERY]
+    assert closing.first > 0.72 > closing.last
+    assert opening.first < 0.72 < opening.last
+    assert (closing.kappa, opening.kappa) == (2.5, 5.0)

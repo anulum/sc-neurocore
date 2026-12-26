@@ -4,67 +4,79 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — TCBO Consciousness Detection Demo — Standalone Terminal
+# SC-NeuroCore — TCBO demonstration
+
+"""Run the five scenarios of the TCBO demonstration engine and print what the gate does.
+
+The gate compares the phase locking of sixteen simulated layers with a threshold. The names
+of the scenarios are labels of parameter sets; no EEG is measured, and the demonstration
+does not detect the consciousness of anybody.
+"""
 
 from __future__ import annotations
 
-#!/usr/bin/env python3
-"""
-TCBO Consciousness Detection Demo — Standalone Terminal
-========================================================
+from dataclasses import dataclass
 
-Runs all 5 scenarios with ASCII visualization of p_h1, R, gate status.
+import numpy as np
 
-Usage:
-    python -m sc_neurocore.experiments.demo_tcbo_consciousness
-
-"""
+from sc_neurocore.experiments.tcbo_demo_engine import SCENARIOS, ScenarioName, TCBODemoEngine
 
 
-from .tcbo_demo_engine import TCBODemoEngine, ScenarioName, SCENARIOS
+@dataclass(frozen=True)
+class ScenarioOutcome:
+    """Course of one scenario.
+
+    Attributes
+    ----------
+    first : float
+        ``p_h1`` at the first step.
+    last : float
+        ``p_h1`` at the last step.
+    open_share : float
+        Share of the steps with an open gate.
+    kappa : float
+        Coupling factor at the end, before any decay.
+    """
+
+    first: float
+    last: float
+    open_share: float
+    kappa: float
 
 
-def run_demo() -> None:
-    engine = TCBODemoEngine(N=16, dt=0.001, seed=42)
+def run_demo(seed: int = 42, dt: float = 0.002) -> dict[ScenarioName, ScenarioOutcome]:
+    """Run all scenarios and print their course.
 
-    print("=" * 72)
-    print("  TCBO Consciousness Detection Demo")
-    print("  16-layer Kuramoto → persistent homology proxy → consciousness gate")
-    print("=" * 72)
+    Parameters
+    ----------
+    seed : int, default=42
+        Seed of the first phases and of the noise.
+    dt : float, default=0.002
+        Time step in seconds.
 
+    Returns
+    -------
+    dict[ScenarioName, ScenarioOutcome]
+        Outcome of each scenario.
+    """
+    engine = TCBODemoEngine(dt=dt, seed=seed)
+    print(f"Gate open above p_h1 = {engine.TAU_H1}")
+    outcomes = {}
     for name in ScenarioName:
-        cfg = SCENARIOS[name]
-        print(f"\n{'─' * 72}")
-        print(f"  Scenario: {name.value}")
-        print(f"  {cfg.description}")
-        print(f"  Duration: {cfg.duration_s}s | K_scale: {cfg.K_scale}")
-        print(f"{'─' * 72}")
-
-        snapshots = engine.run_scenario(
-            name.value,
-            duration_s=min(cfg.duration_s, 5.0),
-            subsample=500,
+        course = engine.run_scenario(name.value, subsample=1)
+        outcome = ScenarioOutcome(
+            first=course[0].p_h1,
+            last=course[-1].p_h1,
+            open_share=float(np.mean([snapshot.gate_open for snapshot in course])),
+            kappa=course[-1].kappa,
         )
-
-        print(f"  {'Step':>6}  {'p_h1':>7}  {'R':>7}  {'kappa':>7}  {'Gate':>6}")
-        for s in snapshots:
-            gate_str = " OPEN" if s.gate_open else "CLOSE"
-            bar = "█" * int(s.p_h1 * 20) + "░" * (20 - int(s.p_h1 * 20))
-            print(
-                f"  {s.step:>6}  {s.p_h1:>7.3f}  {s.R_global:>7.3f}  "
-                f"{s.kappa:>7.3f}  {gate_str}  |{bar}|"
-            )
-
-        final = snapshots[-1] if snapshots else None
-        if final:
-            print(
-                f"\n  Final: p_h1={final.p_h1:.3f}, R={final.R_global:.3f}, "
-                f"gate={'OPEN' if final.gate_open else 'CLOSED'}"
-            )
-
-    print(f"\n{'=' * 72}")
-    print("  Demo complete.")
-    print("=" * 72)
+        outcomes[name] = outcome
+        print(f"{name.value}: {SCENARIOS[name].description}")
+        print(
+            f"  p_h1 {outcome.first:.3f} -> {outcome.last:.3f}, open {outcome.open_share:.0%} "
+            f"of {SCENARIOS[name].duration_s:.0f} s, coupling factor {outcome.kappa:.2f}"
+        )
+    return outcomes
 
 
 if __name__ == "__main__":

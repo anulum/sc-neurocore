@@ -898,9 +898,7 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/wong_wang.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/yamada.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/bitstream_drive.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py"
  ]
 }

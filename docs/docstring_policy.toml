@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6637
+expected_file_count = 6638
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -294,7 +294,7 @@ rationale = "Show the photonic, DNA storage, swarm and commitment modules on sma
 
 [[file]]
 path = "src/sc_neurocore/experiments/tcbo_demo_engine.py"
-rationale = "Public demonstration of a gate over coupled oscillators."
+rationale = "Public engine of the TCBO demonstration."
 
 [[file]]
 path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
@@ -26255,6 +26255,10 @@ rationale = "Imports of networks in which a node has more than one source are re
 [[file]]
 path = "tests/test_layers/test_recurrent.py"
 rationale = "Radius, step and memory are checked by independent computations."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_tcbo_consciousness.py"
+rationale = "Public demonstration of the TCBO engine."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
