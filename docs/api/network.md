@@ -504,15 +504,14 @@ ranks with `MPI_Allgatherv` spike exchange every timestep:
 each rank r:
   local_pops = {i for i in range(n_pops) if i % size == r}
   for t in range(n_steps):
-    propagate local + cross-rank projections into local_currents
+    deliver the projections onto local_pops → local_currents
     step local populations → local_spikes
     Allgatherv local_spikes → all_spikes
     if r == 0: feed monitors with all_spikes
 ```
 
-Every projection is either **local** (source and target on the same rank) or
-**cross-rank**. A rank steps its populations through the Rust engine when the
-engine is importable, exposes `step_population` and supports every local model
+The rank that steps the target of a projection delivers it. A rank steps its
+populations through the Rust engine when the engine is importable, exposes `step_population` and supports every local model
 as the runner would build it; otherwise it steps them with
 `Population.step_all`.
 
@@ -523,9 +522,9 @@ The runner packs `pop_index | n | spikes` for its local populations into one
 `Allgatherv` (contents). [`api/mpi_runner.md`](mpi_runner.md) describes the
 protocol.
 
-`tests/test_mpi_runner_real.py` starts the runner under `mpirun` with one and
-with two ranks and checks the partition, the projection routing and that rank 0
-holds the monitors; the hosted CI runs it with Open MPI. `tests/test_mpi_runner.py`
+`tests/test_mpi_runner_real.py` starts the runner under `mpirun` on one to three
+ranks and compares its spikes with the ones of the Python backend; the hosted CI
+runs it with Open MPI. `tests/test_mpi_runner.py`
 checks the refusals, the packing and the per-rank Rust stepping on one process.
 
 The runner does not carry spike gating, FIM feedback, embedded stimuli, state
@@ -639,8 +638,6 @@ What the existing tests cover:
 
 What the existing tests do **not** cover:
 
-- `MPIRunner` with more than two ranks, and the agreement of its spike trains
-  with the Python backend under real MPI
 - Performance regressions — no `pytest-benchmark` cases for the network
   loop; §11 numbers are point measurements
 

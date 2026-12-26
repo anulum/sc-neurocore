@@ -112,7 +112,7 @@ EXPECTED_ROWS = (
         declared_extra="mpi",
         test_paths=(
             "tests/test_mpi_runner_real.py",
-            "tests/_mpi_helpers/mpi_runner_worker.py",
+            "tests/_mpi_helpers/network_ranks.py",
             ".github/workflows/ci.yml",
         ),
     ),

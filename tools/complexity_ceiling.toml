@@ -152,7 +152,6 @@ max_complexity = 10
 "src/sc_neurocore/network/cortical_column.py::CorticalColumn._inject_block" = 22
 "src/sc_neurocore/network/cortical_column.py::CorticalColumn._inject_per_pair" = 11
 "src/sc_neurocore/network/export.py::_population_neuron" = 11
-"src/sc_neurocore/network/mpi_runner.py::MPIRunner.run" = 12
 "src/sc_neurocore/network/network.py::Network._run_rust" = 12
 "src/sc_neurocore/network/projection.py::validate_csr_topology" = 13
 "src/sc_neurocore/network/quiescence.py::_value_signature" = 11

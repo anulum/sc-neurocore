@@ -38,7 +38,6 @@ except Exception as error:
 
 from .rust_dispatch import network_divergences
 from .population import Population
-from .projection import Projection
 
 if TYPE_CHECKING:
     from .network import Network
@@ -93,14 +92,17 @@ class MPIRunner:
         self.network = network
 
         self._populations: list[Population] = network.populations
-        self._projections: list[Projection] = network.projections
         self._local_indices: list[int] = []
         self._rank_of: dict[int, int] = {}
         self._partition_populations()
 
-        self._cross_rank_projs: list[tuple[int, Projection]] = []
-        self._local_projs: list[Projection] = []
-        self._identify_cross_rank_projections()
+        self._index_of = {id(p): i for i, p in enumerate(self._populations)}
+        # One rank delivers a projection: the one that steps its target, or the first
+        # where the target is no population of the network and only the delay moves on.
+        self._projection_owners = [
+            (self._rank_of.get(self._index_of.get(id(projection.target), 0), 0), projection)
+            for projection in network.projections
+        ]
 
         self._rust_runner: Any | None = None
         self._rust_local_pop_indices: dict[int, int] = {}
@@ -146,20 +148,6 @@ class MPIRunner:
             if owner == self.rank:
                 self._local_indices.append(i)
 
-    def _identify_cross_rank_projections(self) -> None:
-        """Separate projections into local and cross-rank."""
-        pop_id_to_idx = {id(p): i for i, p in enumerate(self._populations)}
-        for proj in self._projections:
-            src_idx = pop_id_to_idx.get(id(proj.source), -1)
-            tgt_idx = pop_id_to_idx.get(id(proj.target), -1)
-            src_rank = self._rank_of.get(src_idx, -1)
-            tgt_rank = self._rank_of.get(tgt_idx, -1)
-            if src_rank != tgt_rank:
-                self._cross_rank_projs.append((src_idx, proj))
-            else:
-                if tgt_rank == self.rank:
-                    self._local_projs.append(proj)
-
     def _exchange_spikes(
         self, local_spikes: dict[int, np.ndarray[Any, Any]]
     ) -> dict[int, np.ndarray[Any, Any]]:
@@ -201,6 +189,31 @@ class MPIRunner:
             pos += n
 
         return all_spikes
+
+    def _currents(
+        self, last_spikes: dict[int, np.ndarray[Any, Any]]
+    ) -> dict[int, np.ndarray[Any, Any]]:
+        """Return the input of this rank's populations from the spikes of the step before.
+
+        The projections are added in the order of the network, as the Python
+        backend adds them: the order decides the last bit of a sum.
+        """
+        currents = {
+            idx: np.zeros(self._populations[idx].n, dtype=np.float64) for idx in self._local_indices
+        }
+        for owner, projection in self._projection_owners:
+            if owner != self.rank:
+                continue
+            source = self._index_of.get(id(projection.source))
+            target = self._index_of.get(id(projection.target))
+            arriving = projection.propagate(
+                np.zeros(projection.source.n, dtype=np.int8)
+                if source is None
+                else last_spikes[source]
+            )
+            if target is not None:
+                currents[target] += arriving
+        return currents
 
     def _step_local(
         self,
@@ -261,7 +274,6 @@ class MPIRunner:
         projections deliver. Returns the last step's spikes, keyed the same way.
         """
         np.random.seed(self.network.seed + self.rank)
-        pop_id_to_idx = {id(p): i for i, p in enumerate(self._populations)}
         all_spikes: dict[int, np.ndarray[Any, Any]] = {
             i: np.zeros(p.n, dtype=np.int8) for i, p in enumerate(self._populations)
         }
@@ -269,37 +281,18 @@ class MPIRunner:
             all_spikes[index] = np.asarray(spikes, dtype=np.int8).copy()
 
         for t in range(n_steps):
-            pop_to_currents: dict[int, np.ndarray[Any, Any]] = {
-                idx: np.zeros(self._populations[idx].n, dtype=np.float64)
-                for idx in self._local_indices
-            }
-
-            for proj in self._local_projs:
-                src_idx = pop_id_to_idx[id(proj.source)]
-                tgt_idx = pop_id_to_idx[id(proj.target)]
-                src_sp = all_spikes.get(src_idx, np.zeros(proj.source.n, dtype=np.int8))
-                current = proj.propagate(src_sp)
-                if tgt_idx in pop_to_currents:
-                    pop_to_currents[tgt_idx] += current
-
-            for src_idx, proj in self._cross_rank_projs:
-                tgt_idx = pop_id_to_idx[id(proj.target)]
-                src_sp = all_spikes.get(src_idx, np.zeros(proj.source.n, dtype=np.int8))
-                current = proj.propagate(src_sp)
-                if tgt_idx in pop_to_currents:
-                    pop_to_currents[tgt_idx] += current
-
+            pop_to_currents = self._currents(all_spikes)
             local_spikes = self._step_local(pop_to_currents, all_spikes)
             all_spikes = self._exchange_spikes(local_spikes)
 
             if self.rank == 0:
                 net = self.network
                 for mon in net.spike_monitors:
-                    idx = pop_id_to_idx.get(id(mon.population))
+                    idx = self._index_of.get(id(mon.population))
                     if idx is not None and idx in all_spikes:
                         mon.record(all_spikes[idx], start_step + t)
                 for rate_mon in net.rate_monitors:
-                    idx = pop_id_to_idx.get(id(rate_mon.population))
+                    idx = self._index_of.get(id(rate_mon.population))
                     if idx is not None and idx in all_spikes:
                         rate_mon.record(all_spikes[idx], start_step + t, dt)
 

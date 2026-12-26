@@ -4,8 +4,9 @@
 **Source:** `src/sc_neurocore/network/mpi_runner.py`
 
 `MPIRunner` provides distributed execution of a `Network` across MPI ranks.
-It partitions populations round-robin, identifies cross-rank projections,
-and exchanges spike vectors every timestep via `Allgatherv`. The orchestrator
+It deals the populations to the ranks in turn, delivers each projection on the
+rank that steps its target, and exchanges spike vectors every timestep via
+`Allgatherv`. The orchestrator
 that selects this runner lives in [`api/network.md`](network.md) — invoke
 with `Network.run(backend="mpi")`.
 
@@ -84,20 +85,18 @@ has no MPI library for it, the error says that instead.
    │  per rank (constructor)                                          │
    │                                                                  │
    │  comm = MPI.COMM_WORLD; rank = ...; size = ...                   │
-   │  _partition_populations()         # round-robin pop → rank       │
-   │  _identify_cross_rank_projections()  # local vs cross-rank       │
+   │  populations → ranks, in turn                                    │
+   │  projections → the rank that steps the target                    │
    └────────────────────────────────┬────────────────────────────────┘
                                     │
                                     ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │  per rank, per timestep                                          │
    │                                                                  │
-   │  pop_to_currents = {idx: zeros(n) for idx in local_indices}      │
-   │  for proj in local_projs:                                        │
-   │      pop_to_currents[proj.target_idx] += proj.propagate(spikes)  │
-   │  for src_idx, proj in cross_rank_projs:                          │
-   │      pop_to_currents[proj.target_idx] += proj.propagate(spikes)  │
-   │  local_spikes = _step_local(pop_to_currents, all_spikes)         │
+   │  currents = {idx: zeros(n) for idx in local_indices}             │
+   │  for proj in the projections of this rank, in network order:     │
+   │      currents[target] += proj.propagate(all_spikes[source])      │
+   │  local_spikes = _step_local(currents)                            │
    │  all_spikes = _exchange_spikes(local_spikes)   # Allgatherv      │
    │  if rank == 0: monitors.record(all_spikes, t)                    │
    └─────────────────────────────────────────────────────────────────┘
@@ -106,10 +105,9 @@ has no MPI library for it, the error says that instead.
 Three responsibilities sit inside the runner:
 
 1. **Partition** — decide which rank owns each population.
-2. **Route projections** — every projection is either *local* (source and
-   target on the same rank, no MPI traffic) or *cross-rank* (the rank
-   needs the source's spikes to compute the target's input current; the
-   spikes arrive via the per-step Allgatherv).
+2. **Route projections** — the rank that steps the target of a projection
+   delivers it. The spikes of the source are there after the per-step
+   Allgatherv, whichever rank stepped it.
 3. **Exchange spikes** — pack the local population's spikes into a
    contiguous buffer, allgather the buffer sizes, allgather the buffers
    themselves, unpack back into a per-population dict.
@@ -153,31 +151,17 @@ Beyond that, document the imbalance in your run script.
 
 ## 5. Projection routing
 
-`_identify_cross_rank_projections` walks every
-`Projection` and tags it as **local** (source and target on the same
-rank, no MPI needed) or **cross-rank** (source spikes must arrive via
-the global allgather):
+The rank that steps the target of a projection delivers it; the other ranks skip
+it. It takes the projections in the order in which they were added to the
+network, as the Python backend does. The order matters: `0.1 + 0.2 + 0.3` and
+`0.2 + 0.3 + 0.1` differ in the last bit, and a threshold can turn that into
+another spike.
 
-```python
-src_rank = self._rank_of.get(src_idx, -1)
-tgt_rank = self._rank_of.get(tgt_idx, -1)
-if src_rank != tgt_rank:
-    self._cross_rank_projs.append((src_idx, proj))
-else:
-    if tgt_rank == self.rank:
-        self._local_projs.append(proj)
-```
+A projection whose source is not a population of the network gets no spikes. One
+whose target is not a population of the network has no effect on the run; rank 0
+advances its delay. Both are what the Python backend does.
 
-Two consequences:
-
-- A cross-rank projection is processed by the rank that **owns the
-  target** (it computes `proj.propagate(src_spikes)` into its local
-  current accumulator).
-- A local projection is processed only by the rank that owns both
-  endpoints — other ranks skip it entirely.
-
-Both `_local_projs` and `_cross_rank_projs` are stored as plain lists; the
-per-step inner loop walks each list once. There is no batching.
+There is no batching: the per-step loop walks the list once.
 
 ---
 
@@ -271,30 +255,18 @@ np.random.seed(network.seed + rank)         # deterministic per-rank RNG
 all_spikes = {i: zeros(pop.n) for i, pop in enumerate(populations)}
 
 for t in range(n_steps):
-    # 1. Reset local current accumulators
-    pop_to_currents = {idx: zeros(pop[idx].n) for idx in local_indices}
+    # 1. The input of this rank's populations, in the order of the network
+    currents = {idx: zeros(pop[idx].n) for idx in local_indices}
+    for proj in projections_of_this_rank:
+        currents[proj.target_idx] += proj.propagate(all_spikes[proj.source_idx])
 
-    # 2. Local projections (no MPI)
-    for proj in local_projs:
-        pop_to_currents[proj.target_idx] += proj.propagate(
-            all_spikes[src_idx_of_proj]
-        )
+    # 2. Step local populations
+    local_spikes = _step_local(currents)
 
-    # 3. Cross-rank projections (target rank does the work using
-    #    spikes from previous step's Allgather)
-    for src_idx, proj in cross_rank_projs:
-        if proj.target_idx in pop_to_currents:
-            pop_to_currents[proj.target_idx] += proj.propagate(
-                all_spikes[src_idx]
-            )
-
-    # 4. Step local populations
-    local_spikes = _step_local(pop_to_currents, all_spikes)
-
-    # 5. Allgatherv local_spikes → all_spikes (every rank sees everything)
+    # 3. Allgatherv local_spikes → all_spikes (every rank sees everything)
     all_spikes = _exchange_spikes(local_spikes)
 
-    # 6. Rank 0 only: feed monitors
+    # 4. Rank 0 only: feed monitors
     if rank == 0:
         for mon in network.spike_monitors:
             idx = pop_id_to_idx[id(mon.population)]
@@ -306,10 +278,9 @@ for t in range(n_steps):
 
 Key invariants:
 
-- **Spike causality** — cross-rank projections see source spikes from the
-  *previous* step's exchange (steps 5/6 happen after current-step
-  propagation in step 3). This matches the Python backend's invariant:
-  `last_spikes` from step `t-1` drive currents at step `t`.
+- **Spike causality** — projections see the spikes of the *previous* step's
+  exchange, as in the Python backend: the spikes of step `t-1` drive the
+  currents of step `t`.
 - **Random draws** — each rank seeds the process-wide NumPy generator with
   `network.seed + rank`, so a model that draws from it gets another,
   repeatable sequence on each rank. The connectivity is built before the run
@@ -370,20 +341,20 @@ The runner continues an earlier run of the same network: `start_step` and
 PYTHONPATH=src python3 -m pytest tests/test_mpi_runner_real.py tests/test_mpi_runner.py -v
 ```
 
-`tests/test_mpi_runner_real.py` starts `tests/_mpi_helpers/mpi_runner_worker.py`
-under `mpirun` with two ranks and with one. Every rank builds the same network of
-two populations and one projection, runs 50 steps and writes what it saw. The test
-checks the partition, that the projection crosses the ranks (or is local with one
-rank) and that every rank finishes. It skips where `mpirun` or `mpi4py` is
-missing; the hosted CI installs Open MPI and runs it.
+`tests/test_mpi_runner_real.py` starts `tests/_mpi_helpers/network_ranks.py`
+under `mpirun` on one, two and three ranks. Every rank builds the same network,
+runs it with the MPI and with the Python backend and writes what it then holds.
+The test compares the two: noisy populations joined by projections with every
+kind of delay, equation neurons, projections that enter and leave the network. It
+skips where `mpirun` or `mpi4py` is missing; the hosted CI installs Open MPI and
+runs it.
 
 `tests/test_mpi_runner.py` runs on one process with a stand-in for the
 communicator: the refusals of §12.1, the round-robin assignment, the packing and
 unpacking of spikes, the same spike count as the Python backend with one rank, and
 the per-rank Rust stepping.
 
-Not covered: agreement of the spike trains with the Python backend on more than
-one real rank, the loss of a rank and the speed of a real interconnect.
+Not covered: the loss of a rank and the speed of a real interconnect.
 
 ---
 

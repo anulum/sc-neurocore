@@ -4,11 +4,27 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — programs that the tests of the MPI backend start
+# SC-NeuroCore — start a test program on several MPI ranks
 
-"""Programs that the tests of the MPI backend start in processes of their own."""
+"""Start a test program on several MPI ranks and read what each rank wrote."""
 
 from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tools.host_limits import time_limit
+
+#: The program every rank runs: ``network_ranks.py CASE FOLDER``.
+NETWORK_RANKS = Path(__file__).parent / "_mpi_helpers" / "network_ranks.py"
 
 #: Asks for the MPI backend and the driver in one process and prints what they say.
 RUN_ON_MPI = """
@@ -29,3 +45,72 @@ except RuntimeError as error:
     found |= {"error": str(error), "cause": type(error.__cause__).__name__}
 print(json.dumps(found))
 """
+
+
+@dataclass(frozen=True)
+class RankRun:
+    """What a program on several ranks left behind.
+
+    Attributes
+    ----------
+    returncode : int
+        Exit status of the launcher.
+    output : str
+        Everything the ranks and the launcher printed.
+    ranks : list[Any]
+        What each rank wrote, in the order of the ranks; None for a rank that wrote nothing.
+    """
+
+    returncode: int
+    output: str
+    ranks: list[Any]
+
+
+def run_ranks(ranks: int, case: str, folder: Path) -> RankRun:
+    """Run one case of the network program on *ranks* MPI ranks.
+
+    The test is skipped where the launcher or ``mpi4py`` is missing. The launcher
+    ends all ranks when the time limit is over, so a run that hangs is an error.
+
+    Parameters
+    ----------
+    ranks : int
+        Number of processes.
+    case : str
+        Name of the case in the program.
+    folder : Path
+        Empty folder for what the ranks write.
+
+    Returns
+    -------
+    RankRun
+        Exit status, output and the record of each rank.
+    """
+    pytest.importorskip("mpi4py")
+    launcher = shutil.which("mpirun")
+    if launcher is None:
+        pytest.skip("mpirun is not on the PATH: install openmpi-bin")
+    # Open MPI reads its options from the environment too; other launchers ignore these.
+    environment = {
+        **os.environ,
+        "OMPI_ALLOW_RUN_AS_ROOT": "1",
+        "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM": "1",
+        "OMPI_MCA_rmaps_base_oversubscribe": "1",
+        "OMPI_MCA_hwloc_base_binding_policy": "none",
+        "OMPI_MCA_mpi_yield_when_idle": "1",
+    }
+    command = [launcher, "-n", str(ranks), sys.executable, str(NETWORK_RANKS), case, str(folder)]
+    finished = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=time_limit(60),
+        check=False,
+    )
+    records = [folder / f"rank_{rank}.json" for rank in range(ranks)]
+    return RankRun(
+        finished.returncode,
+        finished.stdout + finished.stderr,
+        [json.loads(path.read_text()) if path.is_file() else None for path in records],
+    )

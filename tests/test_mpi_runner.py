@@ -105,29 +105,6 @@ def test_single_rank_matches_python() -> None:
     assert mpi_spikes == py_spikes
 
 
-def test_cross_rank_projection_identification() -> None:
-    """Projections spanning rank boundaries are classified as cross-rank."""
-    net = _make_network()
-
-    comm_mock = MagicMock()
-    comm_mock.Get_rank.return_value = 0
-    comm_mock.Get_size.return_value = 2
-
-    with (
-        patch("sc_neurocore.network.mpi_runner.HAS_MPI", True),
-        patch("sc_neurocore.network.mpi_runner.MPI") as mpi_mock,
-    ):
-        mpi_mock.COMM_WORLD = comm_mock
-        from sc_neurocore.network.mpi_runner import MPIRunner
-
-        runner = MPIRunner(net)
-
-    # pop_a (idx 0) -> rank 0, pop_b (idx 1) -> rank 1
-    # Projection A->B crosses rank boundary
-    assert len(runner._cross_rank_projs) == 1
-    assert len(runner._local_projs) == 0
-
-
 def test_exchange_spikes_mock() -> None:
     """Spike exchange packs/unpacks correctly in single-rank mode."""
     net = _make_network()

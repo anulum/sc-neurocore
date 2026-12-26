@@ -3394,7 +3394,7 @@
     ],
     "test_files": [
       "tests/__init__.py",
-      "tests/_mpi_helpers/mpi_runner_worker.py",
+      "tests/_mpi_helpers/network_ranks.py",
       "tests/accel/test_vector_ops_logic.py",
       "tests/accel/test_vector_ops_packing.py",
       "tests/accel/test_vector_ops_popcount.py",
