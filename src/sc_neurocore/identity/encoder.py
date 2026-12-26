@@ -20,6 +20,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 
 def _tokenize(text: str) -> list[str]:
     """Split text into sentence-like chunks on punctuation boundaries."""
@@ -91,7 +93,7 @@ class TraceEncoder:
         if not chunks:
             chunks = [text] if text.strip() else [""]
 
-        n_steps = int(duration_ms / (dt * 1000))
+        n_steps = steps_within(duration_ms, dt * 1000)
         spikes = np.zeros((self.n_neurons, n_steps), dtype=np.float64)
         rng = np.random.default_rng(self.seed + 1)
 

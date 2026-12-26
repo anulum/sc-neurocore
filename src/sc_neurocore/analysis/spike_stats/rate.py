@@ -11,7 +11,10 @@
 from __future__ import annotations
 
 from typing import Any
+
 import numpy as np
+
+from sc_neurocore.utils.steps import steps_within
 
 
 def instantaneous_rate(
@@ -25,7 +28,7 @@ def instantaneous_rate(
     Kernels: 'gaussian', 'exponential', 'rectangular'.
     """
     n = binary_train.size
-    sigma_steps = max(1, int(sigma_ms / (dt * 1000)))
+    sigma_steps = max(1, steps_within(sigma_ms, dt * 1000))
     if kernel == "gaussian":
         hw = 3 * sigma_steps
         x = np.arange(-hw, hw + 1, dtype=np.float64)
@@ -62,25 +65,37 @@ def population_rate(
 def psth(
     trials: list[np.ndarray[Any, Any]], bin_ms: float = 10.0, dt: float = 0.001
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Peri-stimulus time histogram across trials.
+    """Average the firing rate over trials in time bins (peri-stimulus time histogram).
 
-    Returns (rates_hz, bin_centers_ms).
+    Parameters
+    ----------
+    trials : list[np.ndarray[Any, Any]]
+        Binary spike trains that start at the same event. They can differ in length.
+    bin_ms : float, default=10.0
+        Width of a bin in milliseconds. The whole steps in it make the bin, at least one:
+        2.5 ms at steps of 1 ms make bins of 2 ms.
+    dt : float, default=0.001
+        Length of one step in seconds.
+
+    Returns
+    -------
+    rates : np.ndarray[Any, Any]
+        Mean rate in Hz in each bin, over the trials that last to the end of that bin.
+    centers : np.ndarray[Any, Any]
+        Centre of each bin in milliseconds. Both the rates and the centres follow the
+        width that the bins really have.
+
+    Raises
+    ------
+    ValueError
+        ``bin_ms`` or ``dt`` is no usable length of time.
     """
-    if not trials:
-        return np.array([]), np.array([])
-    max_len = max(t.size for t in trials)
-    bin_steps = max(1, int(bin_ms / (dt * 1000)))
-    n_bins = max_len // bin_steps
-    if n_bins == 0:
-        return np.array([]), np.array([])
-    counts = np.zeros(n_bins, dtype=np.float64)
+    bin_steps = max(1, steps_within(bin_ms, dt * 1000))
+    n_bins = max((t.size // bin_steps for t in trials), default=0)
+    counts, covering = np.zeros(n_bins), np.zeros(n_bins)
     for trial in trials:
-        trimmed = trial[: n_bins * bin_steps]
-        if trimmed.size == 0:
-            continue
-        reshaped = trimmed.reshape(-1, bin_steps) if trimmed.size >= bin_steps else trimmed[None, :]
-        if reshaped.shape[0] <= n_bins:
-            counts[: reshaped.shape[0]] += reshaped.sum(axis=1)
-    rates = counts / (len(trials) * bin_ms / 1000.0)
-    centers = (np.arange(n_bins) + 0.5) * bin_ms
-    return rates, centers
+        whole = trial.size // bin_steps
+        counts[:whole] += trial[: whole * bin_steps].reshape(whole, bin_steps).sum(axis=1)
+        covering[:whole] += 1
+    centers = (np.arange(n_bins) + 0.5) * bin_steps * dt * 1000
+    return counts / (covering * bin_steps * dt), centers

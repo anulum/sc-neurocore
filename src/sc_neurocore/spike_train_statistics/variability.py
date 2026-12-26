@@ -19,6 +19,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 from .basic import _require_finite_train, _require_positive_dt, isi
 
 
@@ -92,7 +94,7 @@ def fano_factor(
     ):
         raise ValueError(f"window_ms must be a finite positive real number, got {window_ms!r}")
     step_s = _require_positive_dt(dt)
-    window_steps = max(1, int(float(window_ms) / (step_s * 1000.0)))
+    window_steps = max(1, steps_within(float(window_ms), step_s * 1000.0))
     n = arr.size
     if n < window_steps:
         return float("nan")

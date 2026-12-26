@@ -17,6 +17,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 from .basic import bin_spike_train, spike_times
 
 _HAS_RUST = False
@@ -96,7 +98,7 @@ def cross_correlation(
     if not (np.all(np.isfinite(arr_a)) and np.all(np.isfinite(arr_b))):
         raise ValueError("spike trains must contain only finite values")
 
-    max_lag = int(max_lag_ms_f / (dt_f * 1000.0))
+    max_lag = steps_within(max_lag_ms_f, dt_f * 1000.0)
     lags = np.arange(-max_lag, max_lag + 1)
     cc = np.zeros(len(lags), dtype=np.float64)
     lags_ms = lags * dt_f * 1000.0
@@ -348,7 +350,7 @@ def autocorrelation_time(
     float
         Estimated autocorrelation timescale in seconds.
     """
-    max_lag = int(max_lag_ms / (dt * 1000))
+    max_lag = steps_within(max_lag_ms, dt * 1000)
     x = binary_train.astype(np.float64) - binary_train.mean()
     var = np.sum(x**2)
     if var == 0:

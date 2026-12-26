@@ -6,36 +6,33 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — TCBO Consciousness Detection Demo Engine
 
+"""Demonstrate a gate that opens and closes with the synchrony of coupled oscillators.
+
+Kuramoto oscillators stand for the channels of an electroencephalogram. The value ``p_h1`` is
+computed from how firmly pairs of them keep their phase. It is a cheap stand-in for a value from
+persistent homology and proves nothing about consciousness. The gate is open while ``p_h1`` lies
+above its threshold.
+
+Five scenarios change the oscillators:
+
+- ``healthy_awake``: strong coupling and little noise.
+- ``anesthesia``: weak coupling, much noise and scrambled phases.
+- ``meditation``: strong coupling, that of the second oscillator raised further.
+- ``sleep_onset``: coupling that decays with every step.
+- ``recovery``: weak coupling that a PI controller raises.
+"""
+
 from __future__ import annotations
-from typing import Any, Optional
-
-"""
-TCBO Consciousness Detection Demo Engine
-==========================================
-
-Self-contained demo proving consciousness boundary detection via
-persistent homology proxy. Generates synthetic multichannel EEG
-(Kuramoto oscillators), detects consciousness gate transitions,
-and demonstrates PI controller recovery.
-
-5 Scenarios:
-    healthy_awake  - high coupling → high R → p_h1 > threshold
-    anesthesia     - coupling drops + noise → p_h1 falls
-    meditation     - alpha coherence sustained
-    sleep_onset    - gradual coupling decay
-    recovery       - PI controller restores kappa
-
-"""
-
 
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
 from sc_neurocore.scpn.params import OMEGA_N, build_knm_matrix
+from sc_neurocore.utils.steps import steps_within
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +84,8 @@ def _compute_p_h1_lightweight(
 
 
 class ScenarioName(str, Enum):
+    """Names of the five scenarios."""
+
     HEALTHY_AWAKE = "healthy_awake"
     ANESTHESIA = "anesthesia"
     MEDITATION = "meditation"
@@ -96,6 +95,8 @@ class ScenarioName(str, Enum):
 
 @dataclass
 class ScenarioConfig:
+    """What one scenario sets in the oscillators and for how long it runs."""
+
     name: str
     description: str
     duration_s: float = 10.0
@@ -177,20 +178,24 @@ class SyntheticEEGGenerator:
         self._step_count = 0
 
     def set_coupling_scale(self, scale: float) -> None:
+        """Set the coupling to a multiple of its first values."""
         self.K = self._K_base * scale
 
     def apply_anesthesia(self, strength: float = 0.9) -> None:
+        """Weaken the coupling by a fraction, scramble the phases and raise the noise tenfold."""
         self.K *= 1.0 - strength
         self.theta = self._rng.uniform(0, 2 * np.pi, self.N)
         self.noise_amplitude *= 10.0
 
     def apply_alpha_boost(self, factor: float = 2.0) -> None:
+        """Raise the coupling of the second oscillator; fewer than three stay as they are."""
         if self.N >= 3:
             self.K[1, :] *= factor
             self.K[:, 1] *= factor
             np.fill_diagonal(self.K, 0)
 
     def apply_coupling_decay(self, rate: float) -> None:
+        """Weaken the coupling by a fraction."""
         self.K *= 1.0 - rate
 
     def step(self, perturbation: Optional[np.ndarray[Any, Any]] = None) -> np.ndarray[Any, Any]:
@@ -224,9 +229,11 @@ class SyntheticEEGGenerator:
         return history
 
     def get_order_parameter(self) -> float:
+        """Return the synchrony of the phases, from 0 to 1."""
         return _compute_order_parameter(self.theta)
 
     def reset(self, seed: Optional[int] = None) -> None:
+        """Draw new phases and restore coupling and noise; a seed starts the generator again."""
         if seed is not None:
             self._rng = np.random.RandomState(seed)
         self.theta = self._rng.uniform(0, 2 * np.pi, self.N)
@@ -267,6 +274,7 @@ class TCBOController:
         return float(np.clip(new_kappa, self.kappa_min, self.kappa_max))
 
     def reset(self) -> None:
+        """Forget the errors that were added up."""
         self._integral = 0.0
 
 
@@ -288,6 +296,7 @@ class TCBODemoSnapshot:
     has_tcbo: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the fields with their numbers rounded to four places."""
         return {
             "step": self.step,
             "time_s": round(self.time_s, 4),
@@ -327,6 +336,7 @@ class TCBODemoEngine:
         self._snapshots: List[TCBODemoSnapshot] = []
 
     def get_scenarios(self) -> dict[str, dict[str, Any]]:
+        """Return name, description and duration of each scenario."""
         return {
             name.value: {
                 "name": cfg.name,
@@ -364,7 +374,7 @@ class TCBODemoEngine:
         self.kappa = cfg.K_scale
         self.p_h1 = 0.0
         self._step_count = 0
-        self._max_steps = int(cfg.duration_s / self.dt)
+        self._max_steps = steps_within(cfg.duration_s, self.dt)
         self._phase_history.clear()
         self._snapshots.clear()
         self.is_running = True
@@ -430,7 +440,7 @@ class TCBODemoEngine:
         """Run a full scenario, returning subsampled snapshots."""
         self.start_scenario(name)
         if duration_s is not None:
-            self._max_steps = int(duration_s / self.dt)
+            self._max_steps = steps_within(duration_s, self.dt)
 
         results = []
         for i in range(self._max_steps):
@@ -441,6 +451,7 @@ class TCBODemoEngine:
         return results
 
     def get_state(self) -> dict[str, Any]:
+        """Return the scenario, the step and the values of this moment."""
         return {
             "running": self.is_running,
             "scenario": self._current_scenario,
@@ -452,9 +463,11 @@ class TCBODemoEngine:
         }
 
     def get_history(self, last_n: int = 100) -> List[dict[str, Any]]:
+        """Return the last snapshots as dictionaries."""
         return [s.to_dict() for s in self._snapshots[-last_n:]]
 
     def reset(self) -> None:
+        """Stop the scenario and return to the state after construction."""
         self.gen.reset(seed=self._seed)
         self.controller.reset()
         self.p_h1 = 0.0
@@ -472,6 +485,7 @@ _engine: Optional[TCBODemoEngine] = None
 
 
 def get_tcbo_demo_engine() -> TCBODemoEngine:
+    """Return the engine that this process shares, made at the first call."""
     global _engine
     if _engine is None:
         _engine = TCBODemoEngine()
@@ -479,5 +493,6 @@ def get_tcbo_demo_engine() -> TCBODemoEngine:
 
 
 def reset_tcbo_demo_engine() -> None:
+    """Drop the shared engine; the next call makes a new one."""
     global _engine
     _engine = None

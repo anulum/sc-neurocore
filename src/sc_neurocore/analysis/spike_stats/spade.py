@@ -21,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 
 def _find_frequent_itemsets(
     binary_matrix: np.ndarray[Any, Any], min_support: int, max_size: int
@@ -74,7 +76,7 @@ def _extend_to_spatiotemporal(
 ) -> list[dict[str, Any]]:
     """Extend synchronous itemsets to spatiotemporal patterns with lags."""
     n_neurons = len(trains)
-    bin_steps = max(1, int(bin_ms / (dt * 1000)))
+    bin_steps = max(1, steps_within(bin_ms, dt * 1000))
     duration = max(t.size for t in trains)
     n_bins = duration // bin_steps
 
@@ -153,7 +155,7 @@ def spade_detect(
     if n_neurons < 2:
         return []
 
-    bin_steps = max(1, int(bin_ms / (dt * 1000)))
+    bin_steps = max(1, steps_within(bin_ms, dt * 1000))
     duration = max(t.size for t in trains)
     n_bins = duration // bin_steps
     if n_bins == 0:

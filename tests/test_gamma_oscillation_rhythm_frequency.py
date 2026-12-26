@@ -58,6 +58,18 @@ def test_a_regular_volley_train_has_the_frequency_of_its_period(period_ms: int) 
     assert measured == pytest.approx(1000.0 / period_ms, abs=0.5 / 0.7)
 
 
+@pytest.mark.parametrize("bin_ms", [0.25, 0.3, 0.6, 1.0])
+def test_a_bin_width_between_the_steps_keeps_the_rate_and_the_frequency(bin_ms: float) -> None:
+    """Cells that fire in every step of 0.1 ms fire at 10 kHz, those in every 10 ms at 100 Hz."""
+    steady = [np.full(4, True) for _ in range(600)]
+    rate = CIRCUIT.population_rate(steady, dt=0.1, bin_ms=bin_ms)
+    assert rate == pytest.approx(np.full(rate.size, 10_000.0))
+    assert rate.size == 600 // {0.25: 2, 0.3: 3, 0.6: 6, 1.0: 10}[bin_ms]
+    volleys = [np.full(4, step % 100 == 3) for step in range(6000)]
+    measured = CIRCUIT.dominant_frequency(volleys, dt=0.1, bin_ms=bin_ms)
+    assert measured == pytest.approx(100.0, abs=0.5 / 0.6)
+
+
 def test_the_band_limits_the_answer() -> None:
     """A rhythm in the band is found; of one below the band only a multiple is."""
     log = _volleys(40, 1000)

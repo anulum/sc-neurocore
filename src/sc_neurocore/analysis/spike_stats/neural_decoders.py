@@ -20,9 +20,11 @@ population decoding algorithms:
 from __future__ import annotations
 
 from dataclasses import dataclass
-
 from typing import Any
+
 import numpy as np
+
+from sc_neurocore.utils.steps import steps_within
 
 
 # ---------------------------------------------------------------------------
@@ -306,7 +308,7 @@ class NDT3Decoder:
         if not spike_trains:
             return np.zeros((0, 0)), np.zeros((0, self.d_model))
         n_neurons = len(spike_trains)
-        samples_per_bin = max(1, int(self.bin_size_ms / dt))
+        samples_per_bin = max(1, steps_within(self.bin_size_ms, dt))
         n_steps = max(len(t) for t in spike_trains)
         n_bins = n_steps // samples_per_bin
         if n_bins == 0:

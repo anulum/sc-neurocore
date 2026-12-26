@@ -14,6 +14,8 @@ from typing import Any, Callable
 
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 
 def surrogate_isi_shuffle(
     binary_train: np.ndarray[Any, Any], seed: int = 0
@@ -39,7 +41,7 @@ def surrogate_dither(
 ) -> np.ndarray[Any, Any]:
     """Generate surrogate by jittering each spike time +/-dither_ms."""
     rng = np.random.default_rng(seed)
-    dither_steps = int(dither_ms / (dt * 1000))
+    dither_steps = steps_within(dither_ms, dt * 1000)
     times = np.where(binary_train > 0)[0]
     out = np.zeros_like(binary_train)
     for t in times:
@@ -63,7 +65,7 @@ def homogeneous_poisson(
 ) -> np.ndarray[Any, Any]:
     """Generate homogeneous Poisson spike train. Heeger 2000."""
     rng = np.random.default_rng(seed)
-    n = int(duration_s / dt)
+    n = steps_within(duration_s, dt)
     return (rng.random(n) < rate_hz * dt).astype(np.float64)
 
 
@@ -75,7 +77,7 @@ def inhomogeneous_poisson(
     rate_func(t) -> float: time-varying rate in Hz.
     """
     rng = np.random.default_rng(seed)
-    n = int(duration_s / dt)
+    n = steps_within(duration_s, dt)
     t = np.arange(n) * dt
     rates = np.array([rate_func(ti) for ti in t])
     max_rate = rates.max()
@@ -95,7 +97,7 @@ def gamma_process(
     shape=1: Poisson. shape>1: more regular. shape<1: more bursty.
     """
     rng = np.random.default_rng(seed)
-    n = int(duration_s / dt)
+    n = steps_within(duration_s, dt)
     train = np.zeros(n)
     if rate_hz <= 0:
         return train
@@ -118,7 +120,7 @@ def compound_poisson_process(
     burst_mean: mean number of spikes per event (Poisson distributed).
     """
     rng = np.random.default_rng(seed)
-    n = int(duration_s / dt)
+    n = steps_within(duration_s, dt)
     train = np.zeros(n)
     events = rng.random(n) < rate_hz * dt
     event_idx = np.where(events)[0]

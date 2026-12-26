@@ -74,6 +74,7 @@ import ctypes
 import logging
 import os
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.utils.steps import steps_within
 
 _logger = logging.getLogger(__name__)
 
@@ -776,12 +777,14 @@ class PINGCircuit:
         """Bin per-step spike booleans into a population rate (Hz).
 
         `spike_log[t]` is a length-N boolean array of spikes at
-        timestep t. Output bin width is `bin_ms`; the array length
-        is `len(spike_log) * dt / bin_ms` (rounded down).
+        timestep t. The whole steps in `bin_ms` make a bin, at least
+        one, and the rate divides by the time that they cover: 0.25 ms
+        at steps of 0.1 ms make bins of 0.2 ms. Steps after the last
+        whole bin are left out.
         """
         if not spike_log:
             return np.array([], dtype=np.float64)
-        steps_per_bin = max(1, int(bin_ms / dt))
+        steps_per_bin = max(1, steps_within(bin_ms, dt))
         n_bins = len(spike_log) // steps_per_bin
         n_neurons = len(spike_log[0])
         rate = np.zeros(n_bins, dtype=np.float64)
@@ -790,7 +793,7 @@ class PINGCircuit:
             hi = lo + steps_per_bin
             spikes_in_bin = sum(int(np.count_nonzero(s)) for s in spike_log[lo:hi])
             # Convert to firing rate (Hz): spikes per neuron per second.
-            rate[b] = spikes_in_bin / (n_neurons * (bin_ms / 1000.0))
+            rate[b] = spikes_in_bin / (n_neurons * (steps_per_bin * dt / 1000.0))
         return rate
 
     def dominant_frequency(
@@ -837,14 +840,15 @@ class PINGCircuit:
             return 0.0
         points = 8 * rate.size
         spectrum = np.abs(np.fft.rfft(rate - np.mean(rate), points))
-        freqs = np.fft.rfftfreq(points, d=bin_ms / 1000.0)
+        width_ms = max(1, steps_within(bin_ms, dt)) * dt
+        freqs = np.fft.rfftfreq(points, d=width_ms / 1000.0)
         band = (freqs >= f_min) & (freqs <= f_max)
         if not np.any(band):
             return 0.0
         spectrum, freqs = spectrum[band], freqs[band]
         strongest = int(np.argmax(spectrum))
         peak = rhythm = float(freqs[strongest])
-        resolution = 1000.0 / (rate.size * bin_ms)
+        resolution = 1000.0 / (rate.size * width_ms)
         for part in range(2, int(peak / max(f_min, resolution)) + 1):
             near = np.abs(freqs - peak / part) <= resolution / 2
             if np.max(spectrum[near]) >= _COMPARABLE_LINE * spectrum[strongest]:

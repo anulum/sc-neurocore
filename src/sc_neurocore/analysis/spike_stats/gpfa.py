@@ -27,6 +27,8 @@ from typing import Any
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 
+from sc_neurocore.utils.steps import steps_within
+
 from .basic import bin_spike_train
 
 
@@ -628,7 +630,7 @@ def _bin_trains(
     trains: list[np.ndarray[Any, Any]], bin_ms: float, dt: float
 ) -> np.ndarray[Any, Any]:
     """Bin parallel spike trains into an aligned ``(n_neurons, n_bins)`` matrix."""
-    bin_steps = max(1, int(bin_ms / (dt * 1000)))
+    bin_steps = max(1, steps_within(bin_ms, dt * 1000))
     binned = [bin_spike_train(t, bin_steps).astype(np.float64) for t in trains]
     min_bins = min(b.size for b in binned)
     return np.array([b[:min_bins] for b in binned])
@@ -719,7 +721,7 @@ def gpfa_transform(
     if n_neurons == 0 or C.size == 0:
         return np.array([])
 
-    bin_steps = max(1, int(bin_ms / (dt * 1000)))
+    bin_steps = max(1, steps_within(bin_ms, dt * 1000))
     binned = [bin_spike_train(t, bin_steps).astype(np.float64) for t in new_trains]
     min_bins = min(b.size for b in binned)
     Y = np.array([b[:min_bins] for b in binned])

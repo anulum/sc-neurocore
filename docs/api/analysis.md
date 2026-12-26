@@ -81,7 +81,7 @@ Instantaneous and population firing rate estimation.
 |----------|-------------|
 | `instantaneous_rate(train, dt, kernel, sigma_ms)` | Kernel-smoothed instantaneous rate (gaussian/exponential/rectangular) |
 | `population_rate(trains, dt, sigma_ms)` | Population-level instantaneous rate across multiple neurons |
-| `psth(trials, bin_ms, dt)` | Peri-stimulus time histogram across trials |
+| `psth(trials, bin_ms, dt)` | Peri-stimulus time histogram across trials. The whole steps in `bin_ms` make a bin, and each bin averages the trials that last to its end |
 
 ### Distance Metrics (`spike_stats.distance`)
 

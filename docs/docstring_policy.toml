@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6140
+expected_file_count = 6146
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -51,6 +51,14 @@ rationale = "Recorded spike times as bitstreams, currents and probabilities."
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/distance.py"
 rationale = "Spike train distance and similarity metrics."
+
+[[file]]
+path = "src/sc_neurocore/analysis/spike_stats/spade.py"
+rationale = "Public search for repeated spike patterns."
+
+[[file]]
+path = "src/sc_neurocore/analysis/spike_stats/surrogates.py"
+rationale = "Public generators of surrogate and synthetic spike trains."
 
 [[file]]
 path = "src/sc_neurocore/bci_studio/bci_studio.py"
@@ -133,8 +141,16 @@ path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
 rationale = "Show the photonic, DNA storage, swarm and commitment modules on small inputs."
 
 [[file]]
+path = "src/sc_neurocore/experiments/tcbo_demo_engine.py"
+rationale = "Public demonstration of a gate over coupled oscillators."
+
+[[file]]
 path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
 rationale = "Auto-generate Triple Modular Redundancy wrappers for Verilog modules."
+
+[[file]]
+path = "src/sc_neurocore/identity/encoder.py"
+rationale = "Public encoder of text into spike patterns."
 
 [[file]]
 path = "src/sc_neurocore/interfaces/bci_closed_loop.py"
@@ -299,6 +315,10 @@ rationale = "The arena of the swarm simulation: distances to neighbours, obstacl
 [[file]]
 path = "src/sc_neurocore/topology/analyzer.py"
 rationale = "Graph-theoretic analysis of SNN connectivity."
+
+[[file]]
+path = "src/sc_neurocore/utils/steps.py"
+rationale = "Count the whole time steps that fit into a duration."
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -1086,6 +1106,10 @@ rationale = "Real Git repositories prove that coverage exclusions only shrink ag
 [[file]]
 path = "tests/test_waveform_compression.py"
 rationale = "Waveform section writers and both Zstandard readers on real frames."
+
+[[file]]
+path = "tests/test_whole_steps_in_durations.py"
+rationale = "Check that a duration holds the steps that it says in every function that counts them."
 
 [[file]]
 path = "tests/tutorial_session_support.py"
