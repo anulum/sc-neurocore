@@ -1,9 +1,18 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of AlphaMotorNeuron -->
+
 # AlphaMotorNeuron
 
 **Module:** `engine/src/neurons/motor/alpha_motor_neuron.rs`
+**Python:** `sc_neurocore.neurons.models.alpha_motor_neuron`
 **Reference:** Powers & Binder, J. Neurophysiol. 86, 2001; Heckman & Enoka, Compr. Physiol. 2(4), 2012
 **Family:** Hodgkin-Huxley variant, spinal motor neuron with PIC and AHP
-**State variables:** `v` (membrane potential), `h` (Na+ inactivation), `n` (K+ activation), `m_pic` (PIC activation), `ca` (intracellular Ca2+)
+**State variables:** `v` (membrane potential), `h` (Na+ inactivation), `n` (K+ activation), `m_pic` (PIC activation), `h_pic` (PIC inactivation), `ca` (free intracellular Ca2+), `ca_buf` (buffered Ca2+)
 
 ---
 
@@ -18,7 +27,7 @@ Key electrophysiological features:
 - Larger soma → higher membrane capacitance (C_m = 1.5 µF/cm²) → slower dynamics
 - Slow and fast motor units have different AHP durations (50-150 ms)
 
-The interplay of PIC (amplifying) and AHP (limiting) creates a bistable system that converts brief cortical commands into sustained, rate-modulated motor output.
+The PIC amplifies a drive and the AHP limits it. The section "Findings" says how much of this the default parameters show.
 
 ---
 
@@ -36,23 +45,29 @@ Standard WB alpha/beta rates with kinetic scaling $\phi = 4.0$.
 
 ### Persistent inward current (L-type Ca2+)
 
-$$m_{PIC,\infty} = \frac{1}{1 + \exp(-(V + 50)/5)}$$
+$$m_{PIC,\infty} = \frac{1}{1 + \exp(-(V + 40)/5)}, \quad \tau_m = 50 \text{ ms}$$
 
-$$\tau_{PIC} = 50 \text{ ms}$$
+$$h_{PIC,\infty} = \frac{1}{1 + \exp((V + 40)/8)}, \quad
+\tau_h = 200 + \frac{100}{1 + ((V + 40)/10)^2} \text{ ms}$$
 
-$$I_{PIC} = g_{PIC} \, m_{PIC} \, (V - E_{Ca})$$
+$$I_{PIC} = g_{PIC} \, m_{PIC} \, h_{PIC} \, (V - E_{Ca})$$
 
-Activates at subthreshold potentials (~-50 mV half-activation), providing depolarising current that contributes to plateau potentials. Slow dynamics (50 ms) allow integration over the inter-spike interval.
+Activation and inactivation are both half complete at -40 mV. The slow activation (50 ms) integrates over the inter-spike interval, and the slower inactivation ends a plateau.
+
+### Ca2+ entry and buffering
+
+$$J = 0.001 \max(-I_{PIC},\, 0) + \begin{cases} 0.02 & V > -10 \text{ mV} \\ 0 & \text{otherwise} \end{cases}$$
+
+$$\frac{d\,ca}{dt} = \beta J - \frac{ca}{\tau_{Ca}}, \quad
+\frac{d\,ca_{buf}}{dt} = (1 - \beta) J - \frac{ca_{buf}}{5\,\tau_{Ca}}$$
+
+$\beta$ is `buf_ratio`, the part of the entering Ca2+ that stays free. Both pools are kept at or above 0.
 
 ### Ca2+-dependent AHP (SK channels)
 
-$$\frac{d[Ca^{2+}]}{dt} = -\frac{[Ca^{2+}]}{\tau_{Ca}} + I_{Ca,entry} + I_{Ca,spike}$$
-
-$$AHP_\infty = \frac{[Ca^{2+}]}{[Ca^{2+}] + 0.5}$$
+$$c = ca + 0.01\, ca_{buf}, \quad AHP_\infty = \frac{c^2}{c^2 + 0.25}$$
 
 $$I_{AHP} = g_{AHP} \, AHP_\infty \, (V - E_K)$$
-
-Ca2+ entry is proportional to PIC activation and includes a transient spike-related component. The AHP limits firing rate by activating SK channels proportionally to accumulated Ca2+.
 
 ---
 
@@ -64,19 +79,22 @@ Ca2+ entry is proportional to PIC activation and includes a transient spike-rela
 | `h` | 0.8 | — | Na+ inactivation |
 | `n` | 0.1 | — | K+ activation |
 | `m_pic` | 0.0 | — | PIC activation |
-| `ca` | 0.0 | µM | Intracellular Ca2+ |
+| `h_pic` | 1.0 | — | PIC inactivation |
+| `ca` | 0.0 | µM | Free intracellular Ca2+ |
+| `ca_buf` | 0.0 | µM | Buffered Ca2+ |
 | `g_na` | 35.0 | mS/cm² | Na+ conductance |
 | `g_k` | 9.0 | mS/cm² | Delayed-rectifier K+ |
-| `g_pic` | 0.5 | mS/cm² | Persistent inward current |
+| `g_pic` | 0.15 | mS/cm² | Persistent inward current |
 | `g_ahp` | 3.0 | mS/cm² | Ca2+-dependent K+ (AHP) |
-| `g_l` | 0.15 | mS/cm² | Leak (larger soma) |
+| `g_l` | 0.3 | mS/cm² | Leak (larger soma) |
 | `e_na` | 55.0 | mV | Na+ reversal |
 | `e_k` | -90.0 | mV | K+ reversal |
 | `e_ca` | 120.0 | mV | Ca2+ reversal |
 | `e_l` | -65.0 | mV | Leak reversal |
 | `c_m` | 1.5 | µF/cm² | Membrane capacitance (large soma) |
 | `phi` | 4.0 | — | Kinetic scaling |
-| `tau_ca` | 150.0 | ms | Ca2+ decay time constant |
+| `tau_ca` | 150.0 | ms | Decay time constant of the free Ca2+; the buffered pool decays five times slower |
+| `buf_ratio` | 0.003 | — | Part of the entering Ca2+ that stays free |
 | `dt` | 0.01 | ms | Integration timestep |
 | `v_threshold` | -20.0 | mV | Spike detection threshold |
 
@@ -116,18 +134,16 @@ Slower than PV+ (4.35 ms/1k) due to higher C_m (1.5 vs 1.0), extra PIC and AHP c
 |----------|-------------------|-------------|--------|------------|
 | PIC | Yes (L-type Ca2+) | No | No | No |
 | AHP (Ca2+-dependent) | Yes (SK channels) | No | No | d param |
-| Plateau potential | Yes | No | No | No |
 | C_m | 1.5 µF/cm² | 1.0 | 1.0 | — |
 | Soma size | 50-80 µm | ~20 µm | ~20 µm | — |
-| f-I relationship | Linear (AHP limited) | Non-linear | Non-linear | Type-dependent |
 
 ---
 
 ## Findings
 
-1. **AHP limits firing rate.** With g_ahp=3.0: fewer spikes than g_ahp=0 at the same input current. Verified.
-2. **PIC responds to depolarisation.** m_pic increases from baseline during sustained input, contributing depolarising current.
-3. **Ca2+ accumulates during spiking.** Verified: ca > 0 after 5000 steps at I=5.0.
+1. **AHP limits firing rate.** The effect is small with the default parameters: 194 spikes in 1000 ms at a current of 5, and 200 with `g_ahp=0`.
+2. **PIC responds to depolarisation.** `m_pic` rises from 0 to 0.26 during 1000 ms at a current of 3 and raises the count from 69 spikes (`g_pic=0`) to 159. After 500 ms at a current of 8 the cell fires 11 more spikes without any input and then rests.
+3. **Ca2+ accumulates during spiking.** After 1000 ms at a current of 5, `ca` is 0.003 and `ca_buf` is 4.05.
 4. **Reset restores deterministic state.** Post-reset neuron matches fresh neuron bit-exactly.
-5. **NaN-safe after reset.** NaN input corrupts state, reset() restores finite values.
-6. **Extreme input tolerant.** ±1e6 input does not cause panics; reset restores finite state.
+5. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state.
+6. **Extreme input tolerant.** An input of ±1e6 does not make the engine model panic, and reset() restores a finite state.

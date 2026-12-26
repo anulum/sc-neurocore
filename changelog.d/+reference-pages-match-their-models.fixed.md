@@ -12,3 +12,6 @@ The reference pages of `MartinottiNeuron` and `SSTNeuron` give the sodium deacti
 the offset of 40 mV; they printed 17 mV, a value that the code no longer uses. Both pages also claimed rebound spikes
 that the default parameters do not produce, and the first one named the wrong journal. The descriptors of
 `CerebellarBasketNeuron`, `ChandelierNeuron`, `MartinottiNeuron` and `PVFastSpikingNeuron` name the pages that exist.
+The page of `AlphaMotorNeuron` described an older form of the model: it lacked the inactivation of the persistent
+inward current and the buffered calcium, and printed 0.5 and 0.15 for `g_pic` and `g_l` instead of 0.15 and 0.3. A test
+compares every default that a page prints with the model.
