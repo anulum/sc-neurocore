@@ -701,7 +701,12 @@ its spike raster equals the Studio's own run.
   by name. So is an `nir.Linear` or `nir.Delay` that does not join two
   populations, such as a weight between `nir.Input` and the first population:
   the graph has no input or output transform, and reading the file without it
-  would import a different network. The graph takes the timestep that the file
+  would import a different network. The same holds for a second source of such a
+  node, for example an `nir.Input` that joins a projection at its weight or delay:
+  the file is refused, and the message names every source. Two populations may
+  share a weight or a delay; each becomes a projection. An `nir.Input` that
+  feeds a population itself is read, and a note says that the population needs a
+  drive, because a file holds no input values. The graph takes the timestep that the file
   states under `sc_neurocore.execution`, and the default of 0.1 ms when it states
   none; a note says which. The runtime's one-step latency is counted in that
   timestep. A file that states reset by subtraction is refused, because a Studio

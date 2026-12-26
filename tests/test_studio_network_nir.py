@@ -807,12 +807,12 @@ class TestForeignImport:
                     "d": nir.Delay(delay=np.full(2, 2.0)),
                 },
                 [("a", "w"), ("w", "d"), ("d", "b"), ("d", "c")],
-                "w: its output reaches , which is not a population",
+                "w: its output reaches b, c, which is not one population",
             ),
             (
                 {"a": _if(2), "w": nir.Linear(weight=np.ones((2, 2))), "o": _output(2)},
                 [("a", "w"), ("w", "o")],
-                "w: its output reaches o, which is not a population",
+                "w: its output reaches o, which is not one population",
             ),
             (
                 {"a": _if(2), "b": _if(2), "w": nir.Linear(weight=np.eye(2))},

@@ -694,6 +694,7 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
             f"the imported network does not validate: {exc.field}: {exc.reason}"
         ) from exc
     _refuse_unread_transforms(nir, nir_graph, read)
+    _refuse_lost_inputs(nir, nir_graph, populations, read, notes)
     return {"graph": graph, "origin": "foreign", "notes": notes}
 
 
@@ -720,9 +721,7 @@ def _refuse_unread_transforms(nir: Any, nir_graph: Any, read: set[str]) -> None:
     NIRMappingRefused
         When a ``nir.Linear`` or ``nir.Delay`` node lies outside every projection.
     """
-    feeders: dict[str, list[str]] = {}
-    for source, target in nir_graph.edges:
-        feeders.setdefault(target, []).append(source)
+    feeders = _feeders(nir_graph)
     for name, node in nir_graph.nodes.items():
         if isinstance(node, (nir.Linear, nir.Delay)) and name not in read:
             fed_by = ", ".join(sorted(feeders.get(name, []))) or "no node"
@@ -730,6 +729,64 @@ def _refuse_unread_transforms(nir: Any, nir_graph: Any, read: set[str]) -> None:
                 f"{name}: a {type(node).__name__} fed by {fed_by} does not join two "
                 "populations; the Studio graph holds no input or output transform, so "
                 "importing the file would drop its values"
+            )
+
+
+def _feeders(nir_graph: Any) -> dict[str, list[str]]:
+    """Return the names of the nodes that feed each node of a graph."""
+    feeders: dict[str, list[str]] = {}
+    for source, target in nir_graph.edges:
+        feeders.setdefault(target, []).append(source)
+    return feeders
+
+
+def _refuse_lost_inputs(
+    nir: Any, nir_graph: Any, populations: Mapping[str, Any], read: set[str], notes: list[str]
+) -> None:
+    """Refuse an edge into a read node that the Studio graph has no place for.
+
+    A weight or delay between two populations may have a second source, such as an
+    ``nir.Input``. NIR adds the two. Reading the projection alone would import a network
+    without that input, so the file is refused. An ``nir.Input`` that feeds a population
+    itself is where a Studio drive belongs, and a note says that the file holds no values.
+
+    Parameters
+    ----------
+    nir : Any
+        The NIR reference package.
+    nir_graph : Any
+        The graph the file holds.
+    populations : Mapping[str, Any]
+        The populations already read, by node name.
+    read : set[str]
+        Names of the ``nir.Linear`` and ``nir.Delay`` nodes the projections consumed.
+    notes : list[str]
+        Notes for the caller; one is added for every population with an outside input.
+
+    Raises
+    ------
+    NIRMappingRefused
+        When a population, or a weight or delay of a projection, has such an input.
+    """
+    for target, sources in _feeders(nir_graph).items():
+        node = nir_graph.nodes[target]
+        held = read if target in populations or isinstance(node, nir.Delay) else set(populations)
+        if target in populations:
+            outside = {name for name in sources if isinstance(nir_graph.nodes[name], nir.Input)}
+            held = held | outside
+            notes.extend(
+                f"{target}: fed from outside by {name}, whose values the file does not hold; "
+                "the population has no drive until you give it one"
+                for name in sorted(outside)
+            )
+        elif target not in read:
+            continue
+        lost = sorted(set(sources) - held)
+        if lost:
+            raise NIRMappingRefused(
+                f"{target}: a {type(node).__name__} fed by {', '.join(sorted(sources))}; the "
+                f"Studio graph has no place for what {', '.join(lost)} adds there, so importing "
+                "the file would drop it"
             )
 
 
@@ -874,16 +931,16 @@ def _foreign_projections(
                     delay_ms = total - latency_ms
                     read.add(after)
                     targets = successors.get(after, [])
-                    target = targets[0] if len(targets) == 1 else ""
                 else:
-                    delay_ms, target = 0.0, after
+                    delay_ms, targets = 0.0, [after]
                     notes.append(
                         f"{weight_name}: the Studio runtime adds a {PROJECTION_LATENCY_STEPS}-step "
                         "propagation latency the file's instantaneous edge does not have"
                     )
-                if target not in populations:
+                if len(targets) != 1 or targets[0] not in populations:
+                    reached = ", ".join(targets) or "no node"
                     raise NIRMappingRefused(
-                        f"{weight_name}: its output reaches {target}, which is not a population"
+                        f"{weight_name}: its output reaches {reached}, which is not one population"
                     )
                 weight = np.asarray(node.weight)
                 if weight.size == 0 or not np.all(weight == weight.flat[0]) or weight.flat[0] == 0:
@@ -896,7 +953,7 @@ def _foreign_projections(
                     {
                         "id": weight_name,
                         "source": source,
-                        "target": target,
+                        "target": targets[0],
                         "weight": float(weight.flat[0]),
                         "delay": delay_ms,
                         "rule": "all_to_all",
