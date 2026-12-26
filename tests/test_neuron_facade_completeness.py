@@ -33,6 +33,7 @@ import tests.test_rust_python_neuron_parity as harness
 from sc_neurocore import neurons as facade
 from sc_neurocore.neurons import models as py_models
 from tests.engine_requirement import require_engine
+from tests.studio_reduced_interpreter import reduced_interpreter
 
 _ROOT = Path(__file__).resolve().parents[1]
 _STEPS = 500
@@ -123,7 +124,7 @@ def test_listed_name_keeps_constructor_and_trajectory_parity(
         assert _same(py_value, rs_value), (name, step, py_value, rs_value)
 
 
-def _resolved_modules(env_extra: dict[str, str]) -> dict[str, str]:
+def _resolved_modules(env_extra: dict[str, str], python: Path | None = None) -> dict[str, str]:
     """Resolve every facade model name in a fresh interpreter and return each class's module."""
     code = (
         "import json\nfrom sc_neurocore import neurons\n"
@@ -132,7 +133,7 @@ def _resolved_modules(env_extra: dict[str, str]) -> dict[str, str]:
     env = {**os.environ, **env_extra}
     env["PYTHONPATH"] = os.pathsep.join([str(_ROOT), str(_ROOT / "src"), env.get("PYTHONPATH", "")])
     out = subprocess.run(
-        [sys.executable, "-c", code],
+        [str(python or sys.executable), "-c", code],
         check=True,
         capture_output=True,
         text=True,
@@ -153,6 +154,22 @@ def test_only_listed_names_dispatch_to_rust() -> None:
 def test_no_rust_flag_disables_every_dispatch() -> None:
     """With SC_NEUROCORE_NO_RUST=1 every facade name resolves to its Python class."""
     modules = _resolved_modules({"SC_NEUROCORE_NO_RUST": "1"})
+    assert not [
+        name for name, module in modules.items() if module.startswith("sc_neurocore_engine")
+    ]
+
+
+def test_without_the_engine_every_name_is_its_python_class(tmp_path: Path) -> None:
+    """Where the engine is not installed, nothing dispatches to it and no name is missing.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, for an interpreter in which the engine is not installed.
+    """
+    python = reduced_interpreter(tmp_path / "plain", withheld=["sc-neurocore-engine"])
+    modules = _resolved_modules({"SC_NEUROCORE_NO_RUST": ""}, python)
+    assert set(modules) == facade._MODEL_NAMES
     assert not [
         name for name, module in modules.items() if module.startswith("sc_neurocore_engine")
     ]

@@ -289,7 +289,7 @@ def _load_rust_map() -> None:
 
     _rust_map = {}
     if not os.environ.get("SC_NEUROCORE_NO_RUST"):
-        try:  # pragma: no cover
+        try:
             from sc_neurocore_engine import sc_neurocore_engine as _eng
 
             _rust_map = {
@@ -306,7 +306,7 @@ def __getattr__(name: str) -> type:
     if name in _MODEL_NAMES:
         _load_rust_map()
         rust_map = _rust_map if _rust_map is not None else {}
-        if name in rust_map:  # pragma: no cover
+        if name in rust_map:
             obj = rust_map[name]
         else:
             from . import models

@@ -496,16 +496,6 @@
    "code_sha256": "15b958f3a98cea97f1bd93ef1eabff7f873fbd9e34b7e6251e26f742530307fd"
   },
   {
-   "path": "src/sc_neurocore/neurons/__init__.py",
-   "function": "_load_rust_map",
-   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
-  },
-  {
-   "path": "src/sc_neurocore/neurons/__init__.py",
-   "function": "__getattr__",
-   "code_sha256": "600cbe44a2df5dc6054dcfe89529c5ba43deaddc78510179637568c4dff7047c"
-  },
-  {
    "path": "src/sc_neurocore/neurons/_units.py",
    "function": "<module>",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
@@ -584,16 +574,6 @@
    "path": "src/sc_neurocore/sensors/dvs.py",
    "function": "from_tonic",
    "code_sha256": "52ea39df81431041bbc7df31856b14a9062b890cb179fe0542952e0cace12538"
-  },
-  {
-   "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
-   "function": "<module>",
-   "code_sha256": "e6baba9709f196de63484d27d3f697e2f7dbec5cce56be9ea6203f93b433f77a"
-  },
-  {
-   "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
-   "function": "<module>",
-   "code_sha256": "40590a3164313294537545e07d579bd03b61116ecbf494c74a4db07703e0065a"
   },
   {
    "path": "src/sc_neurocore/spike_norm/normalizers.py",
@@ -881,11 +861,6 @@
    "code_sha256": "ad5f69b612024bf36f99736763e71cbdfe8b769cc369127147710513591bf1a8"
   },
   {
-   "path": "src/sc_neurocore/studio/replay_pack.py",
-   "function": "<module>",
-   "code_sha256": "3412809c1cf42d7343047cba6a497584fa6c468737e2ef3fc443e11211447ea5"
-  },
-  {
    "path": "src/sc_neurocore/studio/trace_projection.py",
    "function": "display_sample_indices",
    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
@@ -904,11 +879,6 @@
    "path": "src/sc_neurocore/studio/workspace_lifecycle.py",
    "function": "<module>",
    "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
-  },
-  {
-   "path": "src/sc_neurocore/symbolic/spike_logic.py",
-   "function": "read_bits",
-   "code_sha256": "f81fa6624ef12f59a347edcaed920bb4d9ee7ca3a94d6379948153b3378a6a24"
   },
   {
    "path": "src/sc_neurocore/viz/plots.py",

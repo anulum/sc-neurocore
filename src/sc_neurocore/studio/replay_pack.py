@@ -1038,5 +1038,5 @@ __all__ = [
 ]
 
 
-if __name__ == "__main__":  # pragma: no cover - exercised through subprocess tests
+if __name__ == "__main__":
     raise SystemExit(main())

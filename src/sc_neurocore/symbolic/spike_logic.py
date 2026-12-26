@@ -100,7 +100,7 @@ class SpikeRegister:
         """Write raw bit array."""
         self._state = bits[: self.n_bits].astype(np.int8)
 
-    def read_bits(self) -> np.ndarray[Any, Any]:  # pragma: no cover
+    def read_bits(self) -> np.ndarray[Any, Any]:
         """Return a copy of the register's raw bit array."""
         return self._state.copy()
 

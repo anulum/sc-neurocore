@@ -65,8 +65,8 @@ try:
     _rust_predict_lfsr = py_predict_xor_lfsr
     _rust_recover_ema = py_recover_xor_ema
     _rust_recover_lfsr = py_recover_xor_lfsr
-    _HAS_RUST = True  # pragma: no cover
-except (ImportError, AttributeError):  # pragma: no cover
+    _HAS_RUST = True
+except (ImportError, AttributeError):
     _HAS_RUST = False
 
 

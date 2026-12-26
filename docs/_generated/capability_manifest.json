@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6012
+    "test_files": 6013
   },
   "documentation": {
     "public_pages": [
@@ -7992,6 +7992,7 @@
       "tests/test_spike_codec_spike_codec.py",
       "tests/test_spike_codec_spike_codec_huffman.py",
       "tests/test_spike_codec_spike_codec_module_exports.py",
+      "tests/test_spike_codecs_without_the_engine.py",
       "tests/test_spike_dsp_spike_convolve.py",
       "tests/test_spike_dsp_spike_fft.py",
       "tests/test_spike_dsp_spike_fir.py",
