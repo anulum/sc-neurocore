@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6282
+expected_file_count = 6284
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24899,6 +24899,14 @@ rationale = "Stages, band shares and the agreement are computed once more."
 [[file]]
 path = "tests/test_audio_evs_band_powers.py"
 rationale = "Band powers, dominance and increase of sine waves with known power."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_adaptive_audio.py"
+rationale = "Public demonstration of the adaptive audio engine."
+
+[[file]]
+path = "tests/test_experiments_demo_adaptive_audio.py"
+rationale = "The sweep finds two rhythms, and the lines show the session."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

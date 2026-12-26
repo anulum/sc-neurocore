@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6011
+    "test_files": 6012
   },
   "documentation": {
     "public_pages": [
@@ -5243,6 +5243,7 @@
       "tests/test_experiments_bitstream_drive_contract.py",
       "tests/test_experiments_convergence_bundle_contract.py",
       "tests/test_experiments_deep_research_demo.py",
+      "tests/test_experiments_demo_adaptive_audio.py",
       "tests/test_experiments_demo_param_sweep.py",
       "tests/test_experiments_demo_pattern_classification.py",
       "tests/test_experiments_demo_pattern_classification_3class.py",

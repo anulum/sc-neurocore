@@ -26499,7 +26499,58 @@ ResearchDemoResult
 
 ## Module `experiments.demo_adaptive_audio`
 
-### Function `run_demo()`
+### Class `AudioDemoResult`
+Outcome of the sweep.
+
+Attributes
+----------
+targets : NDArray&#91;np.float64&#93;
+    Target frequency of the engine at each tick, in hertz.
+scores : NDArray&#91;np.float64&#93;
+    Entrainment score at each tick, from 0 to 100.
+found : float
+    Target with the highest score, in hertz.
+report : AdaptiveSessionReport
+    Report of the engine.
+profile : UserProfile
+    Profile of the listener after the session.
+
+
+### Function `simulated_eeg(rhythm, amplitude, samples, rng)`
+Add noise to a sine wave.
+
+Parameters
+----------
+rhythm : float
+    Frequency of the wave in hertz.
+amplitude : float
+    Amplitude of the wave. The noise has a standard deviation of 0.3.
+samples : int
+    Number of samples at 256 per second.
+rng : np.random.Generator
+    Source of the noise.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    The simulated voltage.
+
+### Function `run_demo(rhythm, ticks)`
+Run the first phase of an adaptive session and print the sweep.
+
+Parameters
+----------
+rhythm : float, default=9.0
+    Frequency of the listener in hertz.
+ticks : int, default=150
+    Updates of the engine, two per second. After 150 the target has been everywhere
+    between 5 and 15 Hz.
+
+Returns
+-------
+AudioDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.demo_param_sweep`
