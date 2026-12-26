@@ -798,22 +798,16 @@
  ],
  "exclude_lines": [
   "pragma: no cover",
-  "if HAS_MPI",
   "if HAS_CUPY",
-  "if HAS_JAX",
   "if HAS_LAVA",
   "except ImportError",
   "if TYPE_CHECKING",
   "^\\s*\\.\\.\\.\\s*$",
-  "import jax",
-  "HAS_JAX = True",
   "raise ValueError\\(f\"Unknown"
  ],
  "omit": [
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_if.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_moe.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adex.py",

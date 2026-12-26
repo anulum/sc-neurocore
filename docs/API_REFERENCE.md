@@ -1668,7 +1668,25 @@ Move a NumPy array to the JAX device.
 Bring a JAX array back to host RAM as a NumPy array.
 
 ### Function `jax_pack_bitstream(bits)`
-Pack uint8 {0,1} array into uint64 words using JAX.
+Pack a uint8 array of zeros and ones into uint64 words, the first bit lowest.
+
+Parameters
+----------
+bits : Any
+    One stream, or a batch with one stream in each row.
+
+Returns
+-------
+Any
+    JAX array with one word for each 64 bits; the last word is filled with zeros.
+
+Raises
+------
+SCDependencyError
+    If JAX is missing.
+SCEncodingError
+    If the array is empty, has another type or another number of dimensions, or
+    holds something else than zeros and ones.
 
 ---
 

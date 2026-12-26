@@ -4175,6 +4175,12 @@ jobs:
             requirements: requirements/ci-quantum-cognition.txt
             apt_packages: ""
             test_selector: tests/test_quantum_cognition_ibm_client.py
+          - name: jax
+            requirements: requirements/ci-jax.txt
+            apt_packages: ""
+            test_selector: >-
+              tests/test_jax_*.py tests/test_accel/test_jax_custom_vjp.py
+              tests/test_brunel_translator_v15_jax.py
     env:
       PYTHONPATH: "src:."
     steps:

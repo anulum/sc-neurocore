@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The jax extra on a processor without an accelerator
+
+# The packages of the extra come from pyproject.toml, which names no versions. The
+# development lock has no JAX, so this profile has an environment of its own.
+jax==0.12.2
+pytest==9.2.0
+filelock
+coverage

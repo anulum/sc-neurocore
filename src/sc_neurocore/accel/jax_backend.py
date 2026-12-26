@@ -6,8 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — JAX backend for SC-NeuroCore
 
-"""
-JAX backend for SC-NeuroCore.
+"""JAX backend for SC-NeuroCore.
 
 Provides JAX-accelerated primitives for stochastic computing, unlocking
 automatic differentiation, JIT compilation (XLA), and native TPU/GPU scaling.
@@ -71,8 +70,6 @@ def to_jax(arr: Any) -> Any:
 
 def to_host(arr: Any) -> np.ndarray[Any, Any]:
     """Bring a JAX array back to host RAM as a NumPy array."""
-    if HAS_JAX and isinstance(arr, jax.Array):
-        return np.asarray(arr)
     return np.asarray(arr)
 
 
@@ -228,10 +225,6 @@ if HAS_JAX:
 
         return validated_weights, x_arr
 
-    def _fast_sigmoid_proxy(v: jax.Array, beta: jax.Array, threshold: jax.Array) -> jax.Array:
-        centered = v - threshold
-        return centered / (1.0 + jnp.abs(beta * centered))
-
     def _fast_sigmoid_grad(v: jax.Array, beta: jax.Array, threshold: jax.Array) -> jax.Array:
         centered = v - threshold
         return 1.0 / (1.0 + jnp.abs(beta * centered)) ** 2
@@ -351,8 +344,25 @@ if HAS_JAX:
 
 
 def jax_pack_bitstream(bits: Any) -> Any:
-    """
-    Pack uint8 {0,1} array into uint64 words using JAX.
+    """Pack a uint8 array of zeros and ones into uint64 words, the first bit lowest.
+
+    Parameters
+    ----------
+    bits : Any
+        One stream, or a batch with one stream in each row.
+
+    Returns
+    -------
+    Any
+        JAX array with one word for each 64 bits; the last word is filled with zeros.
+
+    Raises
+    ------
+    SCDependencyError
+        If JAX is missing.
+    SCEncodingError
+        If the array is empty, has another type or another number of dimensions, or
+        holds something else than zeros and ones.
     """
     if not HAS_JAX:
         from sc_neurocore.exceptions import SCDependencyError
@@ -364,21 +374,15 @@ def jax_pack_bitstream(bits: Any) -> Any:
     host_bits = np.asarray(bits)
     if host_bits.dtype != np.uint8:
         raise SCEncodingError("Expected a uint8 binary bitstream containing only 0 and 1")
-    if host_bits.ndim not in (1, 2):
+    pack = {1: _jax_pack_1d, 2: _jax_pack_2d}.get(host_bits.ndim)
+    if pack is None:
         raise SCEncodingError(f"Expected 1-D or 2-D, got {host_bits.ndim}-D")
     if host_bits.size == 0 or 0 in host_bits.shape:
         raise SCEncodingError("Expected a non-empty uint8 binary bitstream")
     if not np.isin(host_bits, np.array([0, 1], dtype=np.uint8)).all():
         raise SCEncodingError("Expected a uint8 binary bitstream containing only 0 and 1")
 
-    bits = jnp.asarray(host_bits, dtype=jnp.uint8)
-
-    if bits.ndim == 1:
-        return _jax_pack_1d(bits)
-    if bits.ndim == 2:
-        return _jax_pack_2d(bits)
-
-    raise SCEncodingError(f"Expected 1-D or 2-D, got {bits.ndim}-D")
+    return pack(jnp.asarray(host_bits, dtype=jnp.uint8))
 
 
 if HAS_JAX:
@@ -399,9 +403,7 @@ if HAS_JAX:
 
     @jax.jit
     def _jax_popcount_impl(packed: jax.Array) -> jax.Array:
-        """
-        Vectorised SWAR popcount on uint64 arrays using JAX.
-        """
+        """Count the ones of each word by adding neighbouring groups of bits."""
         x = packed.astype(jnp.uint64)
         m1 = jnp.uint64(0x5555555555555555)
         m2 = jnp.uint64(0x3333333333333333)
@@ -415,26 +417,38 @@ if HAS_JAX:
         return res
 
     def jax_popcount(packed: Any) -> jax.Array:
-        """
-        Vectorised SWAR popcount on a non-empty uint64 array using JAX.
-        """
+        """Count the ones in each word of a non-empty uint64 array."""
         packed_arr = _validate_uint64_array("packed", packed)
         result: jax.Array = _jax_popcount_impl(packed_arr)
         return result
 
     @jax.jit
     def _jax_vec_mac_impl(packed_weights: jax.Array, packed_inputs: jax.Array) -> jax.Array:
-        """
-        JAX-accelerated multiply-accumulate for a dense SC layer.
-        """
+        """Add up the ones of the products of each row of weights with all inputs."""
         products = jnp.bitwise_and(packed_weights, packed_inputs[None, :, :])
         counts = _jax_popcount_impl(products)
         res: jax.Array = jnp.sum(counts, axis=(1, 2))
         return res
 
     def jax_vec_mac(packed_weights: Any, packed_inputs: Any) -> jax.Array:
-        """
-        JAX-accelerated multiply-accumulate for packed uint64 dense SC layers.
+        """Multiply packed streams with AND and count the ones of each output.
+
+        Parameters
+        ----------
+        packed_weights : Any
+            uint64 words of shape (outputs, inputs, words).
+        packed_inputs : Any
+            uint64 words of shape (inputs, words).
+
+        Returns
+        -------
+        jax.Array
+            Number of ones of each output.
+
+        Raises
+        ------
+        ValueError
+            If an array is empty, has another type or does not fit the other one.
         """
         weight_arr = _validate_uint64_array("packed_weights", packed_weights)
         input_arr = _validate_uint64_array("packed_inputs", packed_inputs)
@@ -466,11 +480,7 @@ if HAS_JAX:
         resistance: float,
         noise: jax.Array,
     ) -> tuple[jax.Array, jax.Array]:
-        """
-        Vectorized LIF step using JAX.
-
-        dv = (v_rest - v) * alpha + I_t * resistance + noise
-        """
+        """Advance the voltages of :func:`jax_lif_step` without its checks."""
         v_next = v + (v_rest - v) * alpha + I_t * resistance + noise
         spikes = v_next >= v_threshold
         v_next = jnp.where(spikes, v_reset, v_next)
@@ -486,10 +496,35 @@ if HAS_JAX:
         resistance: float,
         noise: Any,
     ) -> tuple[jax.Array, jax.Array]:
-        """
-        Vectorized LIF step using JAX with fail-closed public input guards.
+        """Advance a vector of leaky integrate-and-fire neurons by one step.
 
-        dv = (v_rest - v) * alpha + I_t * resistance + noise
+        ``dv = (v_rest - v) * alpha + I_t * resistance + noise``. The step has no time
+        of its own: the caller scales the current and the noise with it.
+
+        Parameters
+        ----------
+        v : Any
+            Voltage of each neuron.
+        I_t : Any
+            Input current of each neuron.
+        v_rest : float
+            Voltage without input.
+        v_reset : float
+            Voltage after a spike.
+        v_threshold : float
+            A voltage that reaches it is a spike.
+        alpha : float
+            Part of the distance to rest that a step takes away.
+        resistance : float
+            Voltage for one unit of current.
+        noise : Any
+            Voltage added to each neuron.
+
+        Returns
+        -------
+        tuple[jax.Array, jax.Array]
+            The new voltages and the spikes as uint8. A :class:`ValueError` says which
+            argument is not finite, has another shape or is out of its range.
         """
         _validate_finite_scalar("v_rest", v_rest)
         _validate_finite_scalar("v_reset", v_reset)
@@ -520,11 +555,34 @@ if HAS_JAX:
         v_threshold: float = 1.0,
         alpha: float = 0.9,
     ) -> tuple[list[jax.Array], jax.Array]:
-        """
-        Multi-layer SNN forward pass with LIF neurons.
+        """Run a stack of layers of leaky integrate-and-fire neurons.
 
-        Returns (spike_trains_per_layer, final_membrane_potentials).
-        Each layer: s = Heaviside(v - threshold), v = alpha * v * (1-s) + W @ s_prev
+        Each layer: ``s = Heaviside(v - threshold)``, ``v = alpha * v * (1-s) + W @ s_prev``.
+        The next layer gets the mean rate of the spikes over all steps.
+
+        Parameters
+        ----------
+        weights : list[jax.Array]
+            One matrix of shape (outputs, inputs) for each layer.
+        x : Any
+            Input of shape (batch, inputs), the same in every step.
+        n_steps : int
+            Number of steps of each layer.
+        v_rest : float, default=0.0
+            Voltage at the start.
+        v_reset : float, default=0.0
+            Voltage after a spike.
+        v_threshold : float, default=1.0
+            A voltage that reaches it is a spike.
+        alpha : float, default=0.9
+            Part of the voltage that is left after a step.
+
+        Returns
+        -------
+        tuple[list[jax.Array], jax.Array]
+            The spikes of each layer, of shape (steps, batch, outputs), and the last
+            voltages of the last layer. A :class:`ValueError` says which argument is not
+            finite or does not fit the others.
         """
         weights, x = _validate_forward_inputs(
             weights=weights,
@@ -566,16 +624,35 @@ if HAS_JAX:
         threshold: float = 1.0,
         surrogate_path: str = "custom_vjp",
     ) -> jax.Array:
-        """
-        Cross-entropy loss for JAX SNN training with explicit surrogate paths.
+        """Return the cross-entropy loss of a spiking network with a surrogate gradient.
 
-        Available paths:
-        - ``custom_vjp``: hard spikes forward, fast-sigmoid proxy backward
-          via ``jax.custom_vjp``
-        - ``legacy_stop_gradient``: historical straight-through reset path
-          using ``jax.lax.stop_gradient``
-        """
+        ``custom_vjp`` has hard spikes in the forward pass and the gradient of a fast
+        sigmoid in the backward pass. ``legacy_stop_gradient`` is the older route, which
+        adds up surrogate rates.
 
+        Parameters
+        ----------
+        weights : list[jax.Array]
+            One matrix of shape (outputs, inputs) for each layer.
+        x : jax.Array
+            Input of shape (batch, inputs), the same in every step.
+        targets : jax.Array
+            Target distribution of shape (batch, outputs of the last layer).
+        n_steps : int, default=25
+            Number of steps of each layer.
+        beta : float, default=10.0
+            Steepness of the surrogate.
+        threshold : float, default=1.0
+            A voltage that reaches it is a spike.
+        surrogate_path : str, default="custom_vjp"
+            One of ``JAX_SURROGATE_PATHS``.
+
+        Returns
+        -------
+        jax.Array
+            Mean loss of the batch. A :class:`ValueError` says which argument is not
+            finite or does not fit the others.
+        """
         weights, x, targets = _validate_surrogate_inputs(
             weights=weights,
             x=x,
@@ -614,13 +691,33 @@ if HAS_JAX:
         threshold: float = 1.0,
         surrogate_path: str = "custom_vjp",
     ) -> tuple[list[jax.Array], float]:
-        """
-        One training step with surrogate gradient over an explicit JAX path.
+        """Take one step of gradient descent on :func:`jax_surrogate_loss`.
 
-        ``custom_vjp`` is the modern path. ``legacy_stop_gradient`` keeps the
-        historical training route available for side-by-side verification.
-        """
+        Parameters
+        ----------
+        weights : list[jax.Array]
+            One matrix of shape (outputs, inputs) for each layer.
+        x : jax.Array
+            Input of shape (batch, inputs), the same in every step.
+        targets : jax.Array
+            Target distribution of shape (batch, outputs of the last layer).
+        n_steps : int, default=25
+            Number of steps of each layer.
+        lr : float, default=1e-3
+            Learning rate.
+        beta : float, default=10.0
+            Steepness of the surrogate.
+        threshold : float, default=1.0
+            A voltage that reaches it is a spike.
+        surrogate_path : str, default="custom_vjp"
+            One of ``JAX_SURROGATE_PATHS``.
 
+        Returns
+        -------
+        tuple[list[jax.Array], float]
+            The new weights and the loss before the step. A :class:`ValueError` says
+            which argument is not finite or does not fit the others.
+        """
         _validate_positive_finite_scalar("lr", lr)
         weights, x, targets = _validate_surrogate_inputs(
             weights=weights,

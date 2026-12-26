@@ -25,6 +25,7 @@ REQUIRED_PROFILES = tuple(
         "build",
         "ci-annealing",
         "ci-dev",
+        "ci-jax",
         "ci-minimum",
         "ci-mpi",
         "ci-next",
@@ -109,6 +110,8 @@ def _logical_lines(text: str) -> list[str]:
 def read_dependency_profile(repo_root: Path, path: str) -> DependencyProfile:
     """Read a complete hashlocked profile, including inactive marker branches.
 
+    An :class:`OSError` of a profile that cannot be read passes through.
+
     Parameters
     ----------
     repo_root : Path
@@ -126,8 +129,6 @@ def read_dependency_profile(repo_root: Path, path: str) -> DependencyProfile:
     ValueError
         A pin/hash is missing, syntax is unsupported, or a local build has no
         reviewed advisory mapping. No package installation or file mutation occurs.
-    OSError
-        The profile cannot be read.
     """
     raw = (repo_root / path).read_bytes()
     lines = _logical_lines(raw.decode("utf-8"))
@@ -170,6 +171,9 @@ def read_dependency_profile(repo_root: Path, path: str) -> DependencyProfile:
 def discover_dependency_profiles(repo_root: Path) -> tuple[DependencyProfile, ...]:
     """Read required profiles and every additional requirements/*.txt lock.
 
+    New profiles are audited automatically. An :class:`OSError` of an input that cannot be read
+    passes through.
+
     Parameters
     ----------
     repo_root : Path
@@ -177,15 +181,13 @@ def discover_dependency_profiles(repo_root: Path) -> tuple[DependencyProfile, ..
 
     Returns
     -------
-    tuple of DependencyProfile
+    tuple[DependencyProfile, ...]
         Sorted profiles; only the reviewed Semgrep constraint file is excluded.
 
     Raises
     ------
     ValueError
         A maintained profile is absent or an override disagrees with its lock.
-    OSError
-        Any required input is unreadable. New profiles are audited automatically.
     """
     paths = {
         p.relative_to(repo_root).as_posix() for p in (repo_root / "requirements").glob("*.txt")
@@ -220,7 +222,7 @@ def dependency_batches(profile: DependencyProfile) -> tuple[tuple[PinnedDependen
 
     Returns
     -------
-    tuple of tuple of PinnedDependency
+    tuple[tuple[PinnedDependency, ...], ...]
         Batches with one query version per name. Exact query duplicates share a
         result; differing versions are audited separately. No host marker is applied.
     """

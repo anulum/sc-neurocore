@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for JAX Layer
 
+"""The dense layer on JAX: its arguments, its weights and its steps."""
+
 import pytest
 import numpy as np
 
@@ -16,6 +18,7 @@ from sc_neurocore.layers.jax_dense_layer import JaxSCDenseLayer
 
 
 def test_jax_dense_layer_init():
+    """Every neuron starts at rest."""
     layer = JaxSCDenseLayer(n_neurons=10, n_inputs=5, seed=42)
     assert layer.v.shape == (10,)
     assert np.all(to_host(layer.v) == 0.0)
@@ -34,6 +37,7 @@ def test_jax_dense_layer_init():
     ],
 )
 def test_jax_dense_layer_rejects_invalid_configuration(kwargs, match):
+    """The refusal names the argument that is out of its range."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(**kwargs)
 
@@ -48,11 +52,13 @@ def test_jax_dense_layer_rejects_invalid_configuration(kwargs, match):
     ],
 )
 def test_jax_dense_layer_rejects_unknown_params_and_invalid_seed(kwargs, match):
+    """A misspelt parameter is not ignored, and a seed fits the generator of JAX."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(**kwargs)
 
 
 def test_jax_dense_layer_preserves_zero_seed_reproducibly():
+    """Zero is a seed like any other."""
     layer_a = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=0)
     layer_b = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=0)
     current = np.array([1.2, 0.1, 1.2, 0.1], dtype=np.float32)
@@ -61,6 +67,7 @@ def test_jax_dense_layer_preserves_zero_seed_reproducibly():
 
 
 def test_jax_dense_layer_projects_input_vector_through_dense_weights():
+    """Two inputs reach four neurons through the weights."""
     weights = np.array(
         [
             [1.0, 0.0],
@@ -87,11 +94,13 @@ def test_jax_dense_layer_projects_input_vector_through_dense_weights():
     ],
 )
 def test_jax_dense_layer_rejects_invalid_dense_weights(weights, match):
+    """The weights have one row for each neuron and one column for each input."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(n_neurons=4, n_inputs=2, weights=weights)
 
 
 def test_jax_dense_layer_step():
+    """A vector with one value for each neuron is its current."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
 
     # Apply high current to force spikes
@@ -118,13 +127,26 @@ def test_jax_dense_layer_step():
     ],
 )
 def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
+    """The refusal says what is wrong with the vector."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
 
     with pytest.raises(ValueError, match=match):
         layer.step(current)
 
 
+def test_jax_dense_layer_reset_returns_every_neuron_to_rest():
+    """The voltages start again; the weights stay."""
+    layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, neuron_params={"v_rest": 0.25}, seed=123)
+    weights = to_host(layer.weights).copy()
+    layer.step(np.array([0.5, 0.1, 0.2, 0.3]))
+    assert not np.any(to_host(layer.v) == 0.25)
+    layer.reset()
+    assert np.array_equal(to_host(layer.v), np.full(4, 0.25))
+    assert np.array_equal(to_host(layer.weights), weights)
+
+
 def test_jax_dense_layer_run():
+    """Only the neuron with a current spikes."""
     layer = JaxSCDenseLayer(n_neurons=2, n_inputs=2, seed=456)
 
     # 5 time steps
@@ -143,6 +165,7 @@ def test_jax_dense_layer_run():
 
 
 def test_jax_dense_layer_run_projects_input_sequence_through_dense_weights():
+    """Each row of a sequence goes through the weights."""
     weights = np.array(
         [
             [1.0, 0.0],
@@ -177,10 +200,12 @@ def test_jax_dense_layer_run_projects_input_sequence_through_dense_weights():
         (np.array([2.0, 0.0], dtype=np.float32), "2-D"),
         (np.zeros((0, 2), dtype=np.float32), "non-empty"),
         (np.zeros((3, 3), dtype=np.float32), "shape"),
+        (np.zeros((3, 2), dtype=np.int64), "floating-point"),
         (np.array([[2.0, np.inf]], dtype=np.float32), "finite"),
     ],
 )
 def test_jax_dense_layer_run_rejects_invalid_currents(currents, match):
+    """The refusal says what is wrong with the sequence."""
     layer = JaxSCDenseLayer(n_neurons=2, n_inputs=2, seed=456)
 
     with pytest.raises(ValueError, match=match):

@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for explicit JAX surrogate execution paths
 
+"""The two routes of the surrogate gradient on JAX."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -16,48 +18,49 @@ import jax.numpy as jnp
 
 from sc_neurocore.accel.jax_backend import (
     JAX_SURROGATE_PATHS,
-    _custom_vjp_superspike,
     jax_surrogate_gradient_step,
     jax_surrogate_loss,
 )
 
 
 def _numpy_fast_sigmoid_proxy(values: np.ndarray, beta: float, threshold: float) -> np.ndarray:
+    """Return the function whose slope the backward pass uses."""
     centered = values - threshold
     return centered / (1.0 + np.abs(beta * centered))
 
 
 def test_jax_surrogate_paths_are_explicit():
+    """Both routes are named."""
     assert JAX_SURROGATE_PATHS == ("custom_vjp", "legacy_stop_gradient")
 
 
 def test_custom_vjp_gradient_matches_numpy_proxy_finite_difference():
-    beta = 6.0
-    threshold = 1.0
-    voltages = np.array([0.65, 1.35], dtype=np.float64)
+    """In one step the gradient of the weights is the chain rule with that slope."""
+    beta, threshold, eps = 6.0, 1.0, 1e-6
+    x = np.array([[1.0, 0.4], [0.2, 1.5]])
+    targets = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    weights = np.array([[0.5, 0.3], [0.9, 0.7], [1.2, -0.1]])
 
-    def grad_target(values: jax.Array) -> jax.Array:
-        beta_arr = jnp.asarray(beta, dtype=values.dtype)
-        threshold_arr = jnp.asarray(threshold, dtype=values.dtype)
-        return jnp.sum(_custom_vjp_superspike(values, beta_arr, threshold_arr))
+    voltages = x @ weights.T
+    slope = (
+        _numpy_fast_sigmoid_proxy(voltages + eps, beta, threshold)
+        - _numpy_fast_sigmoid_proxy(voltages - eps, beta, threshold)
+    ) / (2.0 * eps)
+    spikes = (voltages >= threshold).astype(float)
+    assert 0 < spikes.sum() < spikes.size
+    softmax = np.exp(spikes) / np.exp(spikes).sum(axis=1, keepdims=True)
+    expected = ((softmax - targets) * slope).T @ x / len(x)
 
-    autodiff = np.asarray(jax.grad(grad_target)(jnp.asarray(voltages)))
-
-    eps = 1e-6
-    finite_diff = np.empty_like(voltages)
-    for idx in range(voltages.size):
-        plus = voltages.copy()
-        minus = voltages.copy()
-        plus[idx] += eps
-        minus[idx] -= eps
-        forward = _numpy_fast_sigmoid_proxy(plus, beta, threshold).sum()
-        backward = _numpy_fast_sigmoid_proxy(minus, beta, threshold).sum()
-        finite_diff[idx] = (forward - backward) / (2.0 * eps)
-
-    assert np.allclose(autodiff, finite_diff, rtol=1e-3, atol=1e-3)
+    gradient = jax.grad(
+        lambda matrix: jax_surrogate_loss(
+            [matrix], jnp.asarray(x), jnp.asarray(targets), 1, beta, threshold
+        )
+    )(jnp.asarray(weights))
+    np.testing.assert_allclose(np.asarray(gradient), expected, rtol=1e-6)
 
 
 def test_jax_surrogate_loss_rejects_unknown_path():
+    """A misspelt route is not replaced by another one."""
     x = jnp.asarray([[1.2, 0.0]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0]], dtype=jnp.float32)
     weights = [jnp.asarray([[0.5, 0.1], [0.0, 0.4]], dtype=jnp.float32)]
@@ -75,6 +78,7 @@ def test_jax_surrogate_loss_rejects_unknown_path():
     ],
 )
 def test_jax_surrogate_loss_rejects_invalid_training_parameters(kwargs, match):
+    """The refusal names the parameter."""
     x = jnp.asarray([[1.2, 0.0]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0]], dtype=jnp.float32)
     weights = [jnp.asarray([[0.5, 0.1], [0.0, 0.4]], dtype=jnp.float32)]
@@ -84,6 +88,7 @@ def test_jax_surrogate_loss_rejects_invalid_training_parameters(kwargs, match):
 
 
 def test_jax_surrogate_loss_rejects_shape_mismatches_before_jax_matmul():
+    """The refusal names the layer that does not fit."""
     x = jnp.asarray([[1.0, 0.2, 0.1]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0]], dtype=jnp.float32)
     weights = [jnp.asarray([[0.5, -0.2], [0.1, 0.4]], dtype=jnp.float32)]
@@ -92,7 +97,26 @@ def test_jax_surrogate_loss_rejects_shape_mismatches_before_jax_matmul():
         jax_surrogate_loss(weights, x, targets)
 
 
+@pytest.mark.parametrize(
+    ("weights", "x", "targets", "match"),
+    [
+        ([], np.ones((1, 2)), np.ones((1, 2)), "at least one layer"),
+        ([np.ones((2, 2))], np.ones(2), np.ones((1, 2)), "x must be 2-D, got 1-D"),
+        ([np.ones((2, 2))], np.ones((1, 2)), np.ones(2), "targets must be 2-D, got 1-D"),
+        ([np.ones((2, 2))], np.ones((3, 2)), np.ones((1, 2)), "does not match x batch"),
+        ([np.ones(2)], np.ones((1, 2)), np.ones((1, 2)), "must be 2-D, got 1-D"),
+        ([np.ones((0, 2))], np.ones((1, 2)), np.ones((1, 2)), "must not have empty dimensions"),
+        ([np.ones((2, 2))], np.ones((1, 2)), np.ones((1, 3)), "targets output dimension 3"),
+    ],
+)
+def test_jax_surrogate_loss_rejects_arrays_that_do_not_fit_together(weights, x, targets, match):
+    """The refusal names the array and the dimension."""
+    with pytest.raises(ValueError, match=match):
+        jax_surrogate_loss(weights, x, targets)
+
+
 def test_jax_surrogate_loss_rejects_nonfinite_concrete_inputs():
+    """A value that is not a number would spoil every weight."""
     x = jnp.asarray([[1.0, np.nan]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0]], dtype=jnp.float32)
     weights = [jnp.asarray([[0.5, -0.2], [0.1, 0.4]], dtype=jnp.float32)]
@@ -102,6 +126,7 @@ def test_jax_surrogate_loss_rejects_nonfinite_concrete_inputs():
 
 
 def test_jax_surrogate_gradient_step_rejects_invalid_learning_rate():
+    """The learning rate is a positive number."""
     x = jnp.asarray([[1.0, 0.2]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0]], dtype=jnp.float32)
     weights = [jnp.asarray([[0.5, -0.2], [0.1, 0.4]], dtype=jnp.float32)]
@@ -111,6 +136,7 @@ def test_jax_surrogate_gradient_step_rejects_invalid_learning_rate():
 
 
 def test_custom_vjp_path_supports_jit_vmap_grad():
+    """The loss can be compiled and mapped over several networks."""
     x = jnp.asarray([[1.1, 0.3], [0.8, 0.6]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0], [0.0, 1.0]], dtype=jnp.float32)
     weight_batch = jnp.asarray(
@@ -139,6 +165,7 @@ def test_custom_vjp_path_supports_jit_vmap_grad():
 
 
 def test_gradient_step_supports_both_paths():
+    """Both routes give finite weights and a finite loss."""
     x = jnp.asarray([[1.0, 0.2], [0.3, 1.1]], dtype=jnp.float32)
     targets = jnp.asarray([[1.0, 0.0], [0.0, 1.0]], dtype=jnp.float32)
     initial = [jnp.asarray([[0.5, -0.2], [0.1, 0.4]], dtype=jnp.float32)]

@@ -55,6 +55,16 @@ OPTIONAL_CI_LANES = (
         apt_packages="",
         test_selector="tests/test_quantum_cognition_ibm_client.py",
     ),
+    OptionalCiLane(
+        name="jax",
+        install_extra=".[jax]",
+        requirements="requirements/ci-jax.txt",
+        apt_packages="",
+        test_selector=(
+            "tests/test_jax_*.py tests/test_accel/test_jax_custom_vjp.py "
+            "tests/test_brunel_translator_v15_jax.py"
+        ),
+    ),
 )
 
 

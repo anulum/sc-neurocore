@@ -17,6 +17,7 @@ from tests.jax_backend_support import jax_forward_pass, to_host
 
 
 def test_jax_forward_pass_returns_layer_spikes_and_final_voltage() -> None:
+    """Spikes come for each step, sample and neuron; voltages for the last layer."""
     x = np.array([[0.5, 0.25], [0.0, 1.0]], dtype=np.float64)
     weights = [
         np.array([[0.6, 0.1], [0.2, 0.4]], dtype=np.float64),
@@ -46,6 +47,9 @@ def test_jax_forward_pass_returns_layer_spikes_and_final_voltage() -> None:
             {},
             "input dimension",
         ),
+        ([np.ones((1, 2))], np.ones((0, 2)), {}, "x must not have empty dimensions"),
+        ([np.ones(2)], np.ones((1, 2)), {}, "must be 2-D, got 1-D"),
+        ([np.ones((0, 2))], np.ones((1, 2)), {}, "must not have empty dimensions"),
         (
             [np.ones((1, 2), dtype=np.float64)],
             np.array([[np.nan, 0.0]], dtype=np.float64),
@@ -61,6 +65,7 @@ def test_jax_forward_pass_returns_layer_spikes_and_final_voltage() -> None:
     ],
 )
 def test_jax_forward_pass_rejects_invalid_contracts(weights, x, kwargs, match) -> None:
+    """The refusal names the argument."""
     params = {
         "n_steps": 2,
         "v_rest": 0.0,

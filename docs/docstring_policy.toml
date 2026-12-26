@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6379
+expected_file_count = 6386
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -14753,14 +14753,6 @@ path = "tests/test_jax_adapter_fallback_contracts_holonomic_adapter_gaps.py"
 rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts holonomic adapter gaps."
 
 [[file]]
-path = "tests/test_jax_adapter_fallback_contracts_jax_backend_fallback.py"
-rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts jax backend fallback."
-
-[[file]]
-path = "tests/test_jax_adapter_fallback_contracts_jax_compat_fallback.py"
-rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts jax compat fallback."
-
-[[file]]
 path = "tests/test_jax_adapter_fallback_contracts_swarm_contract_gaps.py"
 rationale = "Exercise SC-NeuroCore: jax adapter fallback contracts swarm contract gaps."
 
@@ -25287,6 +25279,42 @@ rationale = "Program that each rank of the MPI driver tests runs."
 [[file]]
 path = "tests/test_accel_mpi_driver_contracts.py"
 rationale = "Checks the MPI driver in one process, where nothing has to travel."
+
+[[file]]
+path = "src/sc_neurocore/accel/jax_backend.py"
+rationale = "Public JAX primitives, forward pass and surrogate training of the package."
+
+[[file]]
+path = "tests/test_accel/test_jax_custom_vjp.py"
+rationale = "Compares the surrogate gradient on JAX with finite differences."
+
+[[file]]
+path = "tests/test_jax_backend_bitstream_primitives.py"
+rationale = "Compares packed streams on JAX with the ones of NumPy."
+
+[[file]]
+path = "tests/test_jax_backend_forward_pass.py"
+rationale = "Checks the spikes, voltages and refusals of the forward pass on JAX."
+
+[[file]]
+path = "tests/test_jax_backend_lif_step.py"
+rationale = "Checks one step of the JAX neurons and its refusals."
+
+[[file]]
+path = "tests/test_jax_layer.py"
+rationale = "Checks the arguments, weights and steps of the dense layer on JAX."
+
+[[file]]
+path = "tests/test_jax_absence.py"
+rationale = "Runs the JAX modules in an interpreter without JAX."
+
+[[file]]
+path = "tests/test_jax_compat_random_numbers.py"
+rationale = "Compares the draws of the holonomic adapters with the ones of JAX."
+
+[[file]]
+path = "tests/test_jax_backend_vector_ops.py"
+rationale = "Vector operations of the JAX backend against NumPy."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

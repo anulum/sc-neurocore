@@ -17,6 +17,7 @@ from tests.jax_backend_support import jax_lif_step, to_host
 
 
 def test_jax_lif_step_updates_voltage_and_spikes() -> None:
+    """The neuron that reaches the threshold spikes and is reset."""
     v_next, spikes = jax_lif_step(
         np.array([0.0, 0.9], dtype=np.float64),
         np.array([0.4, 0.8], dtype=np.float64),
@@ -40,6 +41,7 @@ def test_jax_lif_step_updates_voltage_and_spikes() -> None:
     ],
 )
 def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs, match) -> None:
+    """The refusal names the parameter."""
     params = {
         "v_rest": 0.0,
         "v_reset": 0.0,
@@ -72,6 +74,7 @@ def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs, match) -> None:
             np.zeros(2, dtype=np.float64),
             "shape",
         ),
+        (np.zeros(0), np.zeros(0), np.zeros(0), "non-empty"),
         (
             np.array([0.0, np.nan], dtype=np.float64),
             np.array([0.2, 0.3], dtype=np.float64),
@@ -81,6 +84,7 @@ def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs, match) -> None:
     ],
 )
 def test_jax_lif_step_rejects_invalid_array_contracts(v, current, noise, match) -> None:
+    """The refusal says what is wrong with the array."""
     with pytest.raises(ValueError, match=match):
         jax_lif_step(
             v,

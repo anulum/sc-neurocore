@@ -108,7 +108,6 @@
 "src/sc_neurocore/accel/go/services/web_viz/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/gpu_backend.py" = { DOC001 = 2 }
 "src/sc_neurocore/accel/host_isa.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
-"src/sc_neurocore/accel/jax_backend.py" = { D200 = 5, D202 = 2 }
 "src/sc_neurocore/accel/jit_kernels.py" = { DOC105 = 2 }
 "src/sc_neurocore/accel/julia/analysis/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/autofit/__init__.py" = { D104 = 1 }
@@ -1303,7 +1302,6 @@
 "tools/security_scan/python_advisory_exceptions.py" = { DOC105 = 4, DOC203 = 4 }
 "tools/security_scan/python_code_scanner_plan.py" = { D103 = 3 }
 "tools/security_scan/python_dependency_audit.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
-"tools/security_scan/python_dependency_profiles.py" = { DOC203 = 2 }
 "tools/security_scan/release_security_artifact_index.py" = { D103 = 2, DOC105 = 2, DOC203 = 1 }
 "tools/security_scan/release_security_sweep.py" = { DOC203 = 1 }
 "tools/security_scan/run_benchmark_regression_scanners.py" = { D103 = 3 }

@@ -119,6 +119,17 @@ EXPECTED_ROWS = (
         ),
     ),
     DependencyRow(
+        import_name="jax",
+        distribution="jax",
+        declared_extra="jax",
+        test_paths=(
+            "tests/test_jax_layer.py",
+            "tests/test_accel/test_jax_custom_vjp.py",
+            "requirements/ci-jax.txt",
+            ".github/workflows/ci.yml",
+        ),
+    ),
+    DependencyRow(
         import_name="qiskit",
         distribution="qiskit",
         declared_extra="quantum",
