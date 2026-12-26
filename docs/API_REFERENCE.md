@@ -26377,78 +26377,233 @@ p_fire : float
 
 ## Module `experiments.demo_param_sweep`
 
+### Class `SweepPoint`
+One setting of the sweep and its test accuracy.
+
+Attributes
+----------
+n_neurons : int
+    Neurons in the layer.
+steps : int
+    Steps of one millisecond per presentation, and bits per stream.
+noise_std : float
+    Standard deviation of the membrane noise.
+accuracy : float
+    Share of test presentations with the right class.
+
+
 ### Function `run_pattern_trials(label, x_inputs, weight_values, n_neurons, T, noise_std, n_trials, base_seed)`
-Run multiple trials of SCDenseLayer for a given pattern (x_inputs).
-Return matrix of shape (n_trials, n_neurons) with firing rates.
+Present one pattern several times with streams as long as the presentation.
 
-### Function `nearest_centroid_multi(sample, centroids)`
-Nearest-centroid classifier over K classes.
-centroids&#91;k&#93;: firing-rate centroid for class k.
+Parameters
+----------
+label : int
+    Class of the pattern.
+x_inputs : Sequence&#91;float&#93;
+    Input of each channel, from 0 to 0.1.
+weight_values : Sequence&#91;float&#93;
+    Weight of each channel, from 0 to 1.
+n_neurons : int
+    Neurons in the layer.
+T : int
+    Steps of one millisecond per presentation, and bits per stream.
+noise_std : float
+    Standard deviation of the membrane noise.
+n_trials : int
+    Presentations.
+base_seed : int, default=42
+    Seed of the whole set.
 
-### Function `demo()`
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    Firing rates in hertz, one row per presentation and one column per neuron.
+
+### Function `demo(n_neurons_grid, steps_grid, noise_std_grid, n_train, n_test)`
+Classify three patterns at every setting and print the best one.
+
+The full default sweep simulates 90 presentations at each of 27 settings. The
+best of many settings on one test set is optimistic: measure a chosen setting
+again on new presentations before relying on its figure.
+
+Parameters
+----------
+n_neurons_grid : Sequence&#91;int&#93;, default=(5, 7, 10)
+    Layer sizes to try.
+steps_grid : Sequence&#91;int&#93;, default=(2500, 3000, 4000)
+    Durations to try.
+noise_std_grid : Sequence&#91;float&#93;, default=(0.03, 0.05, 0.07)
+    Noise levels to try.
+n_train : int, default=12
+    Training presentations per pattern.
+n_test : int, default=18
+    Test presentations per pattern.
+
+Returns
+-------
+list&#91;SweepPoint&#93;
+    Every setting in the order of the sweep.
+
 ---
 
 ## Module `experiments.demo_pattern_classification`
 
-### Function `run_pattern_trials(label, x_inputs, weight_values, n_neurons, T, n_trials, base_seed)`
-Run multiple trials of SCDenseLayer for a given pattern (x_inputs).
-Return matrix of shape (n_trials, n_neurons) with firing rates.
-
 ### Function `nearest_centroid_classify(sample, centroid_A, centroid_B)`
-Simple nearest-centroid classifier in firing-rate space.
-Returns label 0 or 1.
+Return which of two mean rate vectors is nearer to the sample.
 
-### Function `demo()`
+Parameters
+----------
+sample : NDArray&#91;np.float64&#93;
+    Firing rates of one presentation.
+centroid_A : NDArray&#91;np.float64&#93;
+    Mean rate vector of the first class.
+centroid_B : NDArray&#91;np.float64&#93;
+    Mean rate vector of the second class.
+
+Returns
+-------
+int
+    0 for the first class, also when both are equally near, and 1 for the second.
+
+### Function `demo(n_train, n_test)`
+Classify new presentations of both patterns and print the result.
+
+Parameters
+----------
+n_train : int, default=10
+    Training presentations per pattern.
+n_test : int, default=10
+    Test presentations per pattern.
+
+Returns
+-------
+PatternClassification
+    Centroids, true classes and given classes.
+
 ---
 
 ## Module `experiments.demo_pattern_classification_3class`
 
-### Function `run_pattern_trials(label, x_inputs, weight_values, n_neurons, T, n_trials, base_seed)`
-Run multiple trials of SCDenseLayer for a given pattern (x_inputs).
-Return matrix of shape (n_trials, n_neurons) with firing rates.
+### Function `demo(n_train, n_test)`
+Classify new presentations of the patterns and print the confusion matrix.
 
-### Function `nearest_centroid_multi(sample, centroids)`
-Nearest-centroid classifier over K classes.
-centroids&#91;k&#93;: firing-rate centroid for class k.
+Parameters
+----------
+n_train : int, default=12
+    Training presentations per pattern.
+n_test : int, default=18
+    Test presentations per pattern.
 
-### Function `demo()`
+Returns
+-------
+PatternClassification
+    Centroids, true classes and given classes.
+
 ---
 
 ## Module `experiments.demo_pattern_pca`
 
 ### Function `compute_pca_2d(X)`
-Simple 2D PCA using SVD.
+Project samples onto their two directions of largest variance.
 
 Parameters
 ----------
-X : np.ndarray
-    Data matrix of shape (n_samples, n_features)
+X : NDArray&#91;np.float64&#93;
+    One sample per row.
 
 Returns
 -------
-X_2d : np.ndarray
-    Projection of X into 2D principal component space, shape (n_samples, 2)
-mean : np.ndarray
-    Mean vector of original data (n_features,)
-components : np.ndarray
-    PCA components (2, n_features)
+tuple&#91;NDArray&#91;np.float64&#93;, NDArray&#91;np.float64&#93;, NDArray&#91;np.float64&#93;&#93;
+    The projected samples, the mean of the samples, and the two directions as
+    unit rows.
 
-### Function `demo_pca_plot()`
+### Function `demo_pca_plot(output, n_samples)`
+Plot the samples of both patterns in the plane of the two components.
+
+Parameters
+----------
+output : Path | None, default=None
+    Image file to write. Without it the figure opens in a window.
+n_samples : int, default=20
+    Presentations per pattern.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    Projected samples, those of the first pattern first.
+
+### Function `main(argv)`
+Read the command line and draw the figure.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Arguments without the program name, or None for those of the process.
+
 ---
 
 ## Module `experiments.demo_poisson_spikes`
 
-### Function `run_demo()`
+### Function `run_demo(steps, current)`
+Simulate the neuron, print its spike count and rate, and return the train.
+
+Parameters
+----------
+steps : int, default=2000
+    Steps of one millisecond.
+current : float, default=0.06
+    Constant input current.
+
+Returns
+-------
+NDArray&#91;np.int64&#93;
+    One entry per step, 1 where the neuron fired.
+
 ---
 
 ## Module `experiments.demo_sc_dense_layer`
 
-### Function `demo()`
+### Function `demo(steps)`
+Simulate five neurons with shared weights and print what they fired.
+
+Parameters
+----------
+steps : int, default=3000
+    Steps of one millisecond.
+
+Returns
+-------
+SCDenseLayer
+    The layer with its recorded spike trains.
+
 ---
 
 ## Module `experiments.demo_sc_pipeline`
 
-### Function `demo()`
+### Function `pipeline_source()`
+Build the current source of the demonstration.
+
+Its mean current is about 0.065. With the time constant of 20 ms this holds the
+membrane near 1.3, above the threshold of 1, so the neuron fires.
+
+Returns
+-------
+BitstreamCurrentSource
+    Source with three channels and 3,000 bits per stream.
+
+### Function `demo(steps)`
+Run source, neuron and recorder, and print the rate and the intervals.
+
+Parameters
+----------
+steps : int, default=2000
+    Steps of one millisecond.
+
+Returns
+-------
+BitstreamSpikeRecorder
+    The recorder with the spike train.
+
 ---
 
 ## Module `experiments.demo_sleep_optimization`
@@ -26500,6 +26655,103 @@ Run each module once and print what it returns.
 ## Module `experiments.mega_advancements_demo`
 
 ### Function `run_demo()`
+---
+
+## Module `experiments.pattern_trials`
+
+### Class `PatternClassification`
+Outcome of one classification run.
+
+Attributes
+----------
+centroids : NDArray&#91;np.float64&#93;
+    Mean training rates, one row per class.
+labels : NDArray&#91;np.int64&#93;
+    True class of each test presentation.
+predictions : NDArray&#91;np.int64&#93;
+    Class given to each test presentation.
+
+- **accuracy**()
+  - Share of test presentations with the right class.
+- **confusion**()
+  - Test presentations by true class (row) and given class (column).
+
+### Function `run_pattern_trials(label, x_inputs, weight_values, n_neurons, T, n_trials, base_seed, noise_std, length)`
+Present one pattern several times and return the firing rates.
+
+Every presentation draws its own bitstreams and membrane noise. The seeds of two
+presentations come from a hash of ``base_seed``, ``label`` and the trial number,
+because a layer derives the seeds of its channels by adding small offsets, and
+consecutive seeds would give neighbouring trials the same streams.
+
+Parameters
+----------
+label : int
+    Class of the pattern.
+x_inputs : Sequence&#91;float&#93;
+    Input of each channel, from 0 to 0.1.
+weight_values : Sequence&#91;float&#93;
+    Weight of each channel, from 0 to 1.
+n_neurons : int, default=5
+    Neurons in the layer.
+T : int, default=2500
+    Steps of one millisecond per presentation.
+n_trials : int, default=10
+    Presentations.
+base_seed : int, default=42
+    Seed of the whole set, by default that of the training sets. Test sets use another.
+noise_std : float, default=0.03
+    Standard deviation of the membrane noise.
+length : int, default=4096
+    Bits per stream. After its last bit a stream repeats that bit's current.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    Firing rates in hertz, one row per presentation and one column per neuron.
+
+### Function `nearest_centroid(sample, centroids)`
+Return the class whose mean rate vector is nearest to the sample.
+
+Parameters
+----------
+sample : NDArray&#91;np.float64&#93;
+    Firing rates of one presentation.
+centroids : NDArray&#91;np.float64&#93; | Sequence&#91;NDArray&#91;np.float64&#93;&#93;
+    Mean rate vector of each class, one per row.
+
+Returns
+-------
+int
+    Row of the nearest vector, the lower one if two are equally near.
+
+### Function `classify_patterns(patterns, weight_values, *, n_train, n_test, n_neurons, T, noise_std, length)`
+Learn one mean rate vector per pattern and classify new presentations.
+
+Parameters
+----------
+patterns : Sequence&#91;Sequence&#91;float&#93;&#93;
+    Channel inputs of each class.
+weight_values : Sequence&#91;float&#93;
+    Weight of each channel, the same for all neurons.
+n_train : int
+    Training presentations per class.
+n_test : int
+    Test presentations per class, with streams the training did not use.
+n_neurons : int, default=5
+    Neurons in the layer.
+T : int, default=2500
+    Steps of one millisecond per presentation.
+noise_std : float, default=0.03
+    Standard deviation of the membrane noise.
+length : int, default=4096
+    Bits per stream.
+
+Returns
+-------
+PatternClassification
+    Centroids, true classes and given classes.
+
 ---
 
 ## Module `experiments.quantum_neuromorphic_demo`

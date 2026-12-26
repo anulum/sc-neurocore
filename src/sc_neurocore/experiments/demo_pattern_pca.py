@@ -4,103 +4,99 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Simple 2D PCA using SVD
+# SC-NeuroCore — Rate samples in two principal components
+
+"""Project the firing-rate samples of two patterns onto two principal components."""
 
 from __future__ import annotations
-from typing import Any
-import numpy as np
-import matplotlib.pyplot as plt
 
-from sc_neurocore.experiments.demo_pattern_classification import run_pattern_trials
+import argparse
+from collections.abc import Sequence
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from numpy.typing import NDArray
+
+from sc_neurocore.experiments.demo_pattern_classification import PATTERNS, WEIGHTS
+from sc_neurocore.experiments.pattern_trials import run_pattern_trials
 
 
 def compute_pca_2d(
-    X: np.ndarray[Any, Any],
-) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """
-    Simple 2D PCA using SVD.
+    X: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Project samples onto their two directions of largest variance.
 
     Parameters
     ----------
-    X : np.ndarray
-        Data matrix of shape (n_samples, n_features)
+    X : NDArray[np.float64]
+        One sample per row.
 
     Returns
     -------
-    X_2d : np.ndarray
-        Projection of X into 2D principal component space, shape (n_samples, 2)
-    mean : np.ndarray
-        Mean vector of original data (n_features,)
-    components : np.ndarray
-        PCA components (2, n_features)
+    tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]
+        The projected samples, the mean of the samples, and the two directions as
+        unit rows.
     """
-    # Center the data
-    mean = X.mean(axis=0, keepdims=True)
-    X_centered = X - mean
-
-    # SVD: X = U S V^T ; rows of V^T are principal directions
-    U, S, Vt = np.linalg.svd(X_centered, full_matrices=False)
-
-    # Take first 2 components
-    components = Vt[:2]  # shape (2, n_features)
-    X_2d = X_centered @ components.T  # (n_samples, 2)
-
-    return X_2d, mean.squeeze(), components
+    mean = X.mean(axis=0)
+    centred = X - mean
+    _, _, directions = np.linalg.svd(centred, full_matrices=False)
+    components = directions[:2]
+    return centred @ components.T, mean, components
 
 
-def demo_pca_plot() -> None:
-    # Two patterns (same as in demo_pattern_classification)
-    pattern_A = [0.02, 0.05, 0.08]  # class 0
-    pattern_B = [0.08, 0.05, 0.02]  # class 1
-    weight_values = [0.3, 0.6, 0.9]
+def demo_pca_plot(output: Path | None = None, n_samples: int = 20) -> NDArray[np.float64]:
+    """Plot the samples of both patterns in the plane of the two components.
 
-    n_neurons = 5
-    T = 2500
-    n_samples_per_class = 20
+    Parameters
+    ----------
+    output : Path | None, default=None
+        Image file to write. Without it the figure opens in a window.
+    n_samples : int, default=20
+        Presentations per pattern.
 
-    # Collect firing-rate signatures
-    rates_A = run_pattern_trials(
-        label=0,
-        x_inputs=pattern_A,
-        weight_values=weight_values,
-        n_neurons=n_neurons,
-        T=T,
-        n_trials=n_samples_per_class,
-        base_seed=42,
-    )
-    rates_B = run_pattern_trials(
-        label=1,
-        x_inputs=pattern_B,
-        weight_values=weight_values,
-        n_neurons=n_neurons,
-        T=T,
-        n_trials=n_samples_per_class,
-        base_seed=42,
-    )
+    Returns
+    -------
+    NDArray[np.float64]
+        Projected samples, those of the first pattern first.
+    """
+    rates = [
+        run_pattern_trials(label, pattern, WEIGHTS, n_trials=n_samples)
+        for label, pattern in enumerate(PATTERNS)
+    ]
+    projected, _, _ = compute_pca_2d(np.vstack(rates))
 
-    X = np.vstack([rates_A, rates_B])
-    y = np.concatenate(
-        [np.zeros(rates_A.shape[0], dtype=int), np.ones(rates_B.shape[0], dtype=int)]
-    )
+    figure, axes = plt.subplots()
+    for label, marker in enumerate("ox"):
+        part = projected[label * n_samples : (label + 1) * n_samples]
+        axes.scatter(part[:, 0], part[:, 1], marker=marker, label=f"Pattern {label}")
+    axes.set_xlabel("First component (Hz)")
+    axes.set_ylabel("Second component (Hz)")
+    axes.set_title("Firing rates of the layer in two principal components")
+    axes.legend()
+    axes.grid(True)
+    figure.tight_layout()
+    if output is None:
+        plt.show()
+    else:
+        figure.savefig(output)
+        print(f"Figure written to {output}")
+    plt.close(figure)
+    return projected
 
-    # PCA to 2D
-    X_2d, mean_vec, components = compute_pca_2d(X)
 
-    # Split back by class
-    X_A = X_2d[y == 0]
-    X_B = X_2d[y == 1]
+def main(argv: Sequence[str] | None = None) -> None:
+    """Read the command line and draw the figure.
 
-    plt.figure()
-    plt.scatter(X_A[:, 0], X_A[:, 1], marker="o", label="Pattern A")
-    plt.scatter(X_B[:, 0], X_B[:, 1], marker="x", label="Pattern B")
-    plt.xlabel("PC1")
-    plt.ylabel("PC2")
-    plt.title("PCA of SC Dense Layer Firing-Rate Signatures")
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.show()
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Arguments without the program name, or None for those of the process.
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="image file to write instead of a window")
+    demo_pca_plot(parser.parse_args(argv).output)
 
 
 if __name__ == "__main__":
-    demo_pca_plot()
+    main()

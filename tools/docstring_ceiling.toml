@@ -497,13 +497,6 @@
 "src/sc_neurocore/experiments/bitstream_drive.py" = { D100 = 1, D103 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/experiments/deep_research_demo.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demo_adaptive_audio.py" = { D100 = 1, D103 = 1, DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/experiments/demo_param_sweep.py" = { D100 = 1, D103 = 1, D205 = 2 }
-"src/sc_neurocore/experiments/demo_pattern_classification.py" = { D100 = 1, D103 = 1, D205 = 2, D401 = 1 }
-"src/sc_neurocore/experiments/demo_pattern_classification_3class.py" = { D100 = 1, D103 = 1, D205 = 2 }
-"src/sc_neurocore/experiments/demo_pattern_pca.py" = { D100 = 1, D103 = 1, D401 = 1, DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/experiments/demo_poisson_spikes.py" = { D100 = 1, D103 = 1 }
-"src/sc_neurocore/experiments/demo_sc_dense_layer.py" = { D100 = 1, D103 = 1 }
-"src/sc_neurocore/experiments/demo_sc_pipeline.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demo_sleep_optimization.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demo_swarm_control.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demo_tcbo_consciousness.py" = { D100 = 1, D103 = 1 }

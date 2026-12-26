@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5984
+    "test_files": 5993
   },
   "documentation": {
     "public_pages": [
@@ -5239,7 +5239,16 @@
       "tests/test_experimental_runner.py",
       "tests/test_experiments_bitstream_drive_contract.py",
       "tests/test_experiments_convergence_bundle_contract.py",
+      "tests/test_experiments_demo_param_sweep.py",
+      "tests/test_experiments_demo_pattern_classification.py",
+      "tests/test_experiments_demo_pattern_classification_3class.py",
+      "tests/test_experiments_demo_pattern_pca.py",
+      "tests/test_experiments_demo_poisson_spikes.py",
+      "tests/test_experiments_demo_sc_dense_layer.py",
+      "tests/test_experiments_demo_sc_pipeline.py",
       "tests/test_experiments_horizons_demo.py",
+      "tests/test_experiments_pattern_trials.py",
+      "tests/test_experiments_programs.py",
       "tests/test_expif_backends_auto_dispatch.py",
       "tests/test_expif_backends_backend_parity.py",
       "tests/test_expif_backends_batch_atomicity.py",

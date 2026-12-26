@@ -4,150 +4,144 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Run multiple trials of SCDenseLayer for a given pattern
+# SC-NeuroCore — Parameter sweep of the pattern classifier
+
+"""Search layer size, duration and noise for the best pattern classification."""
 
 from __future__ import annotations
-from typing import Any
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import product
+
 import numpy as np
-from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
+from numpy.typing import NDArray
+
+from sc_neurocore.experiments import pattern_trials
+from sc_neurocore.experiments.demo_pattern_classification_3class import PATTERNS, WEIGHTS
+from sc_neurocore.experiments.pattern_trials import classify_patterns
+from sc_neurocore.experiments.pattern_trials import nearest_centroid as nearest_centroid_multi
+
+__all__ = ["SweepPoint", "demo", "nearest_centroid_multi", "run_pattern_trials"]
+
+
+@dataclass(frozen=True)
+class SweepPoint:
+    """One setting of the sweep and its test accuracy.
+
+    Attributes
+    ----------
+    n_neurons : int
+        Neurons in the layer.
+    steps : int
+        Steps of one millisecond per presentation, and bits per stream.
+    noise_std : float
+        Standard deviation of the membrane noise.
+    accuracy : float
+        Share of test presentations with the right class.
+    """
+
+    n_neurons: int
+    steps: int
+    noise_std: float
+    accuracy: float
 
 
 def run_pattern_trials(
     label: int,
-    x_inputs: list[float],
-    weight_values: list[float],
+    x_inputs: Sequence[float],
+    weight_values: Sequence[float],
     n_neurons: int,
     T: int,
     noise_std: float,
     n_trials: int,
     base_seed: int = 42,
-) -> np.ndarray[Any, Any]:
+) -> NDArray[np.float64]:
+    """Present one pattern several times with streams as long as the presentation.
+
+    Parameters
+    ----------
+    label : int
+        Class of the pattern.
+    x_inputs : Sequence[float]
+        Input of each channel, from 0 to 0.1.
+    weight_values : Sequence[float]
+        Weight of each channel, from 0 to 1.
+    n_neurons : int
+        Neurons in the layer.
+    T : int
+        Steps of one millisecond per presentation, and bits per stream.
+    noise_std : float
+        Standard deviation of the membrane noise.
+    n_trials : int
+        Presentations.
+    base_seed : int, default=42
+        Seed of the whole set.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Firing rates in hertz, one row per presentation and one column per neuron.
     """
-    Run multiple trials of SCDenseLayer for a given pattern (x_inputs).
-    Return matrix of shape (n_trials, n_neurons) with firing rates.
+    return pattern_trials.run_pattern_trials(
+        label, x_inputs, weight_values, n_neurons, T, n_trials, base_seed, noise_std, length=T
+    )
+
+
+def demo(
+    n_neurons_grid: Sequence[int] = (5, 7, 10),
+    steps_grid: Sequence[int] = (2500, 3000, 4000),
+    noise_std_grid: Sequence[float] = (0.03, 0.05, 0.07),
+    n_train: int = 12,
+    n_test: int = 18,
+) -> list[SweepPoint]:
+    """Classify three patterns at every setting and print the best one.
+
+    The full default sweep simulates 90 presentations at each of 27 settings. The
+    best of many settings on one test set is optimistic: measure a chosen setting
+    again on new presentations before relying on its figure.
+
+    Parameters
+    ----------
+    n_neurons_grid : Sequence[int], default=(5, 7, 10)
+        Layer sizes to try.
+    steps_grid : Sequence[int], default=(2500, 3000, 4000)
+        Durations to try.
+    noise_std_grid : Sequence[float], default=(0.03, 0.05, 0.07)
+        Noise levels to try.
+    n_train : int, default=12
+        Training presentations per pattern.
+    n_test : int, default=18
+        Test presentations per pattern.
+
+    Returns
+    -------
+    list[SweepPoint]
+        Every setting in the order of the sweep.
     """
-    rates = []
-    for trial in range(n_trials):
-        layer = SCDenseLayer(
+    points = []
+    for n_neurons, steps, noise_std in product(n_neurons_grid, steps_grid, noise_std_grid):
+        result = classify_patterns(
+            PATTERNS,
+            WEIGHTS,
+            n_train=n_train,
+            n_test=n_test,
             n_neurons=n_neurons,
-            x_inputs=x_inputs,
-            weight_values=weight_values,
-            x_min=0.0,
-            x_max=0.1,
-            w_min=0.0,
-            w_max=1.0,
-            length=T,  # Use T for length
-            y_min=0.0,
-            y_max=0.1,
-            dt_ms=1.0,
-            neuron_params=dict(
-                v_rest=0.0,
-                v_reset=0.0,
-                v_threshold=1.0,
-                tau_mem=25.0,
-                noise_std=noise_std,
-                resistance=1.0,
-            ),
-            base_seed=base_seed + label * 1000 + trial,
+            T=steps,
+            noise_std=noise_std,
+            length=steps,
         )
-        layer.reset()
-        layer.run(T)
-        summary = layer.summary()
-        rates.append([s["firing_rate_hz"] for s in summary["stats"]])
-    return np.array(rates, dtype=float)
-
-
-def nearest_centroid_multi(
-    sample: np.ndarray[Any, Any],
-    centroids: list[np.ndarray[Any, Any]],
-) -> int:
-    """
-    Nearest-centroid classifier over K classes.
-    centroids[k]: firing-rate centroid for class k.
-    """
-    dists = [np.linalg.norm(sample - c) for c in centroids]
-    return int(np.argmin(dists))
-
-
-def demo() -> None:
-    # Three different 3-channel patterns
-    pattern_A = [0.02, 0.05, 0.08]  # class 0
-    pattern_B = [0.08, 0.05, 0.02]  # class 1
-    pattern_C = [0.04, 0.09, 0.01]  # class 2 (distinct mix)
-    weight_values = [0.3, 0.6, 0.9]
-    patterns = [pattern_A, pattern_B, pattern_C]
-
-    # Grid search parameters
-    n_neurons_grid = [5, 7, 10]
-    T_grid = [2500, 3000, 4000]
-    noise_std_grid = [0.03, 0.05, 0.07]
-
-    best_accuracy = 0
-    best_params = {}
-
-    for n_neurons in n_neurons_grid:
-        for T in T_grid:
-            for noise_std in noise_std_grid:
-                n_train = 12
-                n_test_per_class = 18
-
-                # --- TRAINING: centroids for 3 classes ---
-                centroids = []
-                for label, pattern in enumerate(patterns):
-                    rates = run_pattern_trials(
-                        label=label,
-                        x_inputs=pattern,
-                        weight_values=weight_values,
-                        n_neurons=n_neurons,
-                        T=T,
-                        noise_std=noise_std,
-                        n_trials=n_train,
-                        base_seed=42,
-                    )
-                    centroid = rates.mean(axis=0)
-                    centroids.append(centroid)
-
-                # --- TESTING: confusion matrix for 3 classes ---
-                all_rates = []
-                all_labels_true = []
-                for label, pattern in enumerate(patterns):
-                    rates, labels_true = (
-                        run_pattern_trials(
-                            label=label,
-                            x_inputs=pattern,
-                            weight_values=weight_values,
-                            n_neurons=n_neurons,
-                            T=T,
-                            noise_std=noise_std,
-                            n_trials=n_test_per_class,
-                            base_seed=999,
-                        ),
-                        np.full((n_test_per_class,), label, dtype=int),
-                    )
-                    all_rates.append(rates)
-                    all_labels_true.append(labels_true)
-
-                X = np.vstack(all_rates)
-                y_true = np.concatenate(all_labels_true)
-
-                pred_list: list[int] = []
-                for sample in X:
-                    pred_list.append(nearest_centroid_multi(sample, centroids))
-                preds = np.array(pred_list, dtype=int)
-
-                accuracy = float(np.mean(preds == y_true))
-
-                print(
-                    f"Params: n_neurons={n_neurons}, T={T}, noise_std={noise_std} -> Accuracy: {accuracy * 100:.2f}%"
-                )
-
-                if accuracy > best_accuracy:
-                    best_accuracy = accuracy  # type: ignore[assignment]
-                    best_params = {"n_neurons": n_neurons, "T": T, "noise_std": noise_std}
-
-    print("\n--- Best Parameters ---")
-    print(f"Accuracy: {best_accuracy * 100:.2f}%")
-    print(best_params)
+        points.append(SweepPoint(n_neurons, steps, noise_std, result.accuracy))
+        print(
+            f"n_neurons={n_neurons}, steps={steps}, noise_std={noise_std}: "
+            f"accuracy {result.accuracy * 100:.2f}%"
+        )
+    best = max(points, key=lambda point: point.accuracy)
+    print(
+        f"Best: n_neurons={best.n_neurons}, steps={best.steps}, "
+        f"noise_std={best.noise_std}, accuracy {best.accuracy * 100:.2f}%"
+    )
+    return points
 
 
 if __name__ == "__main__":

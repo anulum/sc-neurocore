@@ -4,57 +4,80 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Demo SC Pipeline
+# SC-NeuroCore — Bitstream current into one neuron
+
+"""Drive one neuron with a bitstream current source and record its spikes.
+
+Three inputs and their weights become bitstreams, the products of the streams become
+a current, and the current drives a leaky integrate-and-fire neuron.
+"""
 
 from __future__ import annotations
 
-from ..sources.bitstream_current_source import BitstreamCurrentSource
-from ..neurons.stochastic_lif import StochasticLIFNeuron
-from ..recorders.spike_recorder import BitstreamSpikeRecorder
+from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
+from sc_neurocore.recorders.spike_recorder import BitstreamSpikeRecorder
+from sc_neurocore.sources.bitstream_current_source import BitstreamCurrentSource
 
 
-def demo() -> None:
-    # Multi-channel inputs
-    x_inputs = [0.03, 0.05, 0.08]
-    weight_values = [0.4, 0.7, 0.2]
+def pipeline_source() -> BitstreamCurrentSource:
+    """Build the current source of the demonstration.
 
-    source = BitstreamCurrentSource(
-        x_inputs=x_inputs,
+    Its mean current is about 0.065. With the time constant of 20 ms this holds the
+    membrane near 1.3, above the threshold of 1, so the neuron fires.
+
+    Returns
+    -------
+    BitstreamCurrentSource
+        Source with three channels and 3,000 bits per stream.
+    """
+    return BitstreamCurrentSource(
+        x_inputs=[0.03, 0.05, 0.08],
         x_min=0.0,
         x_max=0.1,
-        weight_values=weight_values,
+        weight_values=[0.4, 0.7, 0.2],
         w_min=0.0,
         w_max=1.0,
         length=3000,
         y_min=0.0,
-        y_max=0.1,
+        y_max=0.3,
         seed=123,
     )
 
+
+def demo(steps: int = 2000) -> BitstreamSpikeRecorder:
+    """Run source, neuron and recorder, and print the rate and the intervals.
+
+    Parameters
+    ----------
+    steps : int, default=2000
+        Steps of one millisecond.
+
+    Returns
+    -------
+    BitstreamSpikeRecorder
+        The recorder with the spike train.
+    """
+    source = pipeline_source()
     neuron = StochasticLIFNeuron(
         v_rest=0.0,
         v_reset=0.0,
         v_threshold=1.0,
         tau_mem=20.0,
-        dt=1.0,  # ms
+        dt=1.0,
         noise_std=0.02,
         resistance=1.0,
         seed=999,
     )
-
     recorder = BitstreamSpikeRecorder(dt_ms=neuron.dt)
+    for _ in range(steps):
+        recorder.record(neuron.step(source.step()))
 
-    T = 2000  # simulation steps
-    for t in range(T):
-        I_t = source.step()
-        spike = neuron.step(I_t)
-        recorder.record(spike)
-
+    counts, edges = recorder.isi_histogram(bins=10)
     print("Total spikes:", recorder.total_spikes())
-    print("Firing rate (Hz):", recorder.firing_rate_hz())
-    hist, edges = recorder.isi_histogram(bins=10)
-    print("ISI histogram counts:", hist)
+    print(f"Firing rate (Hz): {recorder.firing_rate_hz():.2f}")
+    print("ISI histogram counts:", counts)
     print("ISI bin edges (ms):", edges)
+    return recorder
 
 
 if __name__ == "__main__":

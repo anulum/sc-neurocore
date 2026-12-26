@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6227
+expected_file_count = 6244
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24679,6 +24679,74 @@ rationale = "A real program imports a former name and is told the line that need
 [[file]]
 path = "src/sc_neurocore/drivers/sc_neurocore_driver.py"
 rationale = "Load the overlay of the PYNQ-Z2 board and write the parameters of its layers."
+
+[[file]]
+path = "src/sc_neurocore/experiments/pattern_trials.py"
+rationale = "Public trial, classification and scoring functions of the pattern demonstrations."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_param_sweep.py"
+rationale = "Public sweep of the pattern classifier and its record."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_pattern_classification.py"
+rationale = "Public demonstration with two patterns."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_pattern_classification_3class.py"
+rationale = "Public demonstration with three patterns."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_pattern_pca.py"
+rationale = "Public projection of rate samples and its figure."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_poisson_spikes.py"
+rationale = "Public demonstration of a noisy neuron at constant current."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_sc_dense_layer.py"
+rationale = "Public demonstration of the stochastic dense layer."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_sc_pipeline.py"
+rationale = "Public demonstration of the bitstream current source."
+
+[[file]]
+path = "tests/test_experiments_pattern_trials.py"
+rationale = "Rates follow from the membrane equation and trials draw fresh streams."
+
+[[file]]
+path = "tests/test_experiments_demo_param_sweep.py"
+rationale = "Every setting of the sweep is measured once."
+
+[[file]]
+path = "tests/test_experiments_demo_pattern_classification.py"
+rationale = "The reversed pattern is told apart."
+
+[[file]]
+path = "tests/test_experiments_demo_pattern_classification_3class.py"
+rationale = "The confusion matrix reports every presentation."
+
+[[file]]
+path = "tests/test_experiments_demo_pattern_pca.py"
+rationale = "Components are compared with the covariance matrix."
+
+[[file]]
+path = "tests/test_experiments_demo_poisson_spikes.py"
+rationale = "The rate is compared with the membrane equation."
+
+[[file]]
+path = "tests/test_experiments_demo_sc_dense_layer.py"
+rationale = "Printed counts are those of the recorded trains."
+
+[[file]]
+path = "tests/test_experiments_demo_sc_pipeline.py"
+rationale = "The rate is compared with a second integration."
+
+[[file]]
+path = "tests/test_experiments_programs.py"
+rationale = "Quick demonstrations run from the command line."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

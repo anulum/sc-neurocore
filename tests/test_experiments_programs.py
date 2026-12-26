@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Demonstrations as programs
+
+"""Each quick demonstration runs from the command line and prints its results."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tools.host_limits import time_limit
+
+
+@pytest.mark.parametrize(
+    ("module", "first", "last"),
+    [
+        ("demo_poisson_spikes", "Total spikes: ", "Total spikes: "),
+        ("demo_sc_dense_layer", "Spike matrix shape: ", "Average firing rate (Hz): "),
+        ("demo_sc_pipeline", "Total spikes: ", "ISI bin edges (ms): "),
+        ("demo_pattern_pca", "Figure written to ", "Figure written to "),
+    ],
+)
+def test_the_program_prints_its_results(module: str, first: str, last: str, tmp_path: Path) -> None:
+    """Start the module the way its reader does, in a folder of its own."""
+    options = ["--output", "figure.png"] if module == "demo_pattern_pca" else []
+    done = subprocess.run(
+        [sys.executable, "-m", f"sc_neurocore.experiments.{module}", *options],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, sys.path))},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(60.0),
+    )
+    lines = done.stdout.splitlines()
+    assert lines[0].startswith(first)
+    assert lines[-1].startswith(last)
+    assert [path.name for path in tmp_path.iterdir()] == options[1:]
