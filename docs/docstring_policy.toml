@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6638
+expected_file_count = 6640
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26259,6 +26259,14 @@ rationale = "Radius, step and memory are checked by independent computations."
 [[file]]
 path = "src/sc_neurocore/experiments/demo_tcbo_consciousness.py"
 rationale = "Public demonstration of the TCBO engine."
+
+[[file]]
+path = "src/sc_neurocore/experiments/bitstream_drive.py"
+rationale = "Public demonstration of a neuron driven by a bitstream."
+
+[[file]]
+path = "tests/test_experiments_bitstream_drive_contract.py"
+rationale = "Spike times from the membrane equation for three kinds of streams."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

@@ -31041,31 +31041,34 @@ NDArray&#91;np.float64&#93;
 ## Module `experiments.bitstream_drive`
 
 ### Function `run_bitstream_driven_lif(x_input, x_min, x_max, length, neuron_params)`
-Drive a StochasticLIFNeuron with a bitstream-encoded input current.
+Encode an input current as a bitstream and give it to a neuron bit by bit.
 
-Steps:
-1. Encode scalar input current x_input in &#91;x_min, x_max&#93; as a unipolar
-   bitstream of length `length`.
-2. At each time step t, set:
-   I_t = I_high if bitstream&#91;t&#93; == 1 else I_low
-   or more simply, treat the bit directly as a scaled current.
-3. Run neuron for `length` steps, collect spike bitstream.
-4. Estimate:
-   - input probability p_in from the input bitstream
-   - firing probability p_fire from the spike bitstream
+Parameters
+----------
+x_input : float
+    Mean input current, from ``x_min`` to ``x_max``.
+x_min : float, default=0.0
+    Current of a 0.
+x_max : float, default=0.1
+    Current of a 1.
+length : int, default=1024
+    Number of bits, one per time step of the neuron.
+neuron_params : dict&#91;str, Any&#93; | None, default=None
+    Arguments of :class:`StochasticLIFNeuron`.
 
 Returns
 -------
-input_bits : np.ndarray
-    Input bitstream (0/1).
-spike_bits : np.ndarray
-    Output spike bitstream (0/1).
-p_in : float
-    Estimated input probability.
-p_fire : float
-    Estimated firing probability.
+tuple&#91;Bits, Bits, float, float&#93;
+    Bits of the input, spikes, and the share of ones in each of them.
 
 ### Function `demo()`
+Drive a neuron with a mean current of 0.06 for 2000 steps and print the shares.
+
+Returns
+-------
+tuple&#91;Bits, Bits, float, float&#93;
+    Results of :func:`run_bitstream_driven_lif`.
+
 ---
 
 ## Module `experiments.deep_research_demo`

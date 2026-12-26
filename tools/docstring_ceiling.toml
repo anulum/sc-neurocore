@@ -415,7 +415,6 @@
 "src/sc_neurocore/evo_substrate/genome.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC201 = 4, DOC203 = 4 }
 "src/sc_neurocore/evo_substrate/selection.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/experimental/builtins.py" = { D100 = 1, D202 = 2 }
-"src/sc_neurocore/experiments/bitstream_drive.py" = { D100 = 1, D103 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/experiments/demonstration_convergence.py" = { D103 = 1 }
 "src/sc_neurocore/explain/spike_explain.py" = { DOC105 = 5, DOC203 = 1 }
 "src/sc_neurocore/explainability/explainability.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 13, DOC203 = 7, DOC601 = 3, DOC602 = 4, DOC603 = 7, DOC605 = 5 }

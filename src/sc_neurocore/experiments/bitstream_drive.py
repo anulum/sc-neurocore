@@ -4,18 +4,24 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Drive a StochasticLIFNeuron with a bitstream-encoded
+# SC-NeuroCore — Neuron driven by a bitstream
+
+"""Drive a stochastic leaky integrate-and-fire neuron with a current that is a bitstream.
+
+The current has only two values. The share of the larger one makes its mean equal to the
+wanted input, and the membrane averages over its time constant.
+"""
 
 from __future__ import annotations
+
 from typing import Any
-from typing import Tuple
+
 import numpy as np
 
-from ..neurons.stochastic_lif import StochasticLIFNeuron
-from ..utils.bitstreams import (
-    BitstreamEncoder,
-    bitstream_to_probability,
-)
+from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
+from sc_neurocore.utils.bitstreams import BitstreamEncoder, bitstream_to_probability
+
+Bits = np.ndarray[Any, Any]
 
 
 def run_bitstream_driven_lif(
@@ -24,83 +30,66 @@ def run_bitstream_driven_lif(
     x_max: float = 0.1,
     length: int = 1024,
     neuron_params: dict[str, Any] | None = None,
-) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], float, float]:
-    """
-    Drive a StochasticLIFNeuron with a bitstream-encoded input current.
+) -> tuple[Bits, Bits, float, float]:
+    """Encode an input current as a bitstream and give it to a neuron bit by bit.
 
-    Steps:
-    1. Encode scalar input current x_input in [x_min, x_max] as a unipolar
-       bitstream of length `length`.
-    2. At each time step t, set:
-       I_t = I_high if bitstream[t] == 1 else I_low
-       or more simply, treat the bit directly as a scaled current.
-    3. Run neuron for `length` steps, collect spike bitstream.
-    4. Estimate:
-       - input probability p_in from the input bitstream
-       - firing probability p_fire from the spike bitstream
+    Parameters
+    ----------
+    x_input : float
+        Mean input current, from ``x_min`` to ``x_max``.
+    x_min : float, default=0.0
+        Current of a 0.
+    x_max : float, default=0.1
+        Current of a 1.
+    length : int, default=1024
+        Number of bits, one per time step of the neuron.
+    neuron_params : dict[str, Any] | None, default=None
+        Arguments of :class:`StochasticLIFNeuron`.
 
     Returns
     -------
-    input_bits : np.ndarray
-        Input bitstream (0/1).
-    spike_bits : np.ndarray
-        Output spike bitstream (0/1).
-    p_in : float
-        Estimated input probability.
-    p_fire : float
-        Estimated firing probability.
+    tuple[Bits, Bits, float, float]
+        Bits of the input, spikes, and the share of ones in each of them.
     """
-    if neuron_params is None:
-        neuron_params = {}
-
     encoder = BitstreamEncoder(x_min=x_min, x_max=x_max, length=length, seed=123)
     input_bits = encoder.encode(x_input)
-
-    neuron = StochasticLIFNeuron(**neuron_params)
-
-    spike_bits = np.zeros(length, dtype=np.uint8)
-    for t in range(length):
-        # Simple mapping: 1 -> x_max, 0 -> x_min
-        # You can choose something more nuanced if desired.
-        I_t = encoder.decode(np.array([input_bits[t]], dtype=np.uint8))
-        spike_bits[t] = neuron.step(I_t)
-
-    # Decode probabilities
-    p_in = bitstream_to_probability(input_bits)
-    p_fire = bitstream_to_probability(spike_bits)
-
-    return input_bits, spike_bits, p_in, p_fire
-
-
-def demo() -> None:
-    neuron_params = dict(
-        v_rest=0.0,
-        v_reset=0.0,
-        v_threshold=1.0,
-        tau_mem=20.0,
-        dt=1.0,
-        noise_std=0.05,
-        resistance=1.0,
-        seed=42,
+    neuron = StochasticLIFNeuron(**(neuron_params or {}))
+    currents = np.where(input_bits == 1, x_max, x_min)
+    spike_bits = np.array([neuron.step(float(current)) for current in currents], dtype=np.uint8)
+    return (
+        input_bits,
+        spike_bits,
+        bitstream_to_probability(input_bits),
+        bitstream_to_probability(spike_bits),
     )
 
-    x_min = 0.0
-    x_max = 0.1
-    x_input = 0.06  # some current in physical space
-    length = 2000
 
-    input_bits, spike_bits, p_in, p_fire = run_bitstream_driven_lif(
-        x_input=x_input,
-        x_min=x_min,
-        x_max=x_max,
-        length=length,
-        neuron_params=neuron_params,
-    )
+def demo() -> tuple[Bits, Bits, float, float]:
+    """Drive a neuron with a mean current of 0.06 for 2000 steps and print the shares.
 
+    Returns
+    -------
+    tuple[Bits, Bits, float, float]
+        Results of :func:`run_bitstream_driven_lif`.
+    """
+    x_input, length = 0.06, 2000
+    params = {
+        "v_rest": 0.0,
+        "v_reset": 0.0,
+        "v_threshold": 1.0,
+        "tau_mem": 20.0,
+        "dt": 1.0,
+        "noise_std": 0.05,
+        "resistance": 1.0,
+        "seed": 42,
+    }
+    result = run_bitstream_driven_lif(x_input, length=length, neuron_params=params)
+    _, spike_bits, p_in, p_fire = result
     print(f"Input scalar x_input = {x_input}")
     print(f"Estimated input p_in = {p_in:.3f}")
     print(f"Estimated firing p_fire = {p_fire:.3f}")
     print(f"Total spikes: {spike_bits.sum()} / {length}")
+    return result
 
 
 if __name__ == "__main__":
