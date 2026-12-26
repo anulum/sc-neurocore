@@ -25,7 +25,12 @@ from typing import Any
 import numpy.typing as npt
 
 from sc_neurocore.accel.native_kernel import open_native_kernel
-from sc_neurocore.accel.rk4_neurons_contract import RK4_MODELS, rk4_model, simulate_rk4_trace
+from sc_neurocore.accel.rk4_neurons_contract import (
+    RK4_MODELS,
+    library_kernel,
+    rk4_model,
+    simulate_rk4_trace,
+)
 
 _KERNELS = {
     model.symbol: open_native_kernel(
@@ -67,7 +72,8 @@ def simulate_rk4_neuron(
         and ``n_steps``.
     """
     model = rk4_model(model_name)
-    return simulate_rk4_trace(_KERNELS[model.symbol].require(), model, current_trace, dt)
+    kernel = library_kernel(_KERNELS[model.symbol].require())
+    return simulate_rk4_trace(kernel, model, current_trace, dt)
 
 
 __all__ = ["simulate_rk4_neuron"]

@@ -18,12 +18,19 @@ These functions mirror the Python RK4 implementations in:
 
 They intentionally use fixed-step RK4 arithmetic instead of Julia's
 adaptive ODE solvers so parity tests can compare trajectories directly.
+
+Each simulator writes one state per sample and returns the number of spikes.
+It stops at the first sample `k` (counted from zero) whose integrated state is
+not finite or leaves the physical bounds of its model, and then returns `-k - 1`.
 """
 module Rk4NeuronsAccel
 
 export simulate_izhikevich_rk4!, simulate_hodgkin_huxley_rk4!, simulate_adex_rk4!
 
 const IZH_SPIKE_THRESHOLD = 30.0
+
+"""Result of a simulator that stopped at the one-based position `idx`, sample `idx - 1`."""
+@inline _refusal(idx::Int) = -idx
 
 @inline function _izh_rhs(v::Float64, u::Float64, current::Float64)
     dv = 0.04 * v^2 + 5.0 * v + 140.0 - u + current
@@ -58,6 +65,7 @@ function simulate_izhikevich_rk4!(
         v += (δt / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
         u += (δt / 6.0) * (k1u + 2.0 * k2u + 2.0 * k3u + k4u)
 
+        (isfinite(v) && isfinite(u)) || return _refusal(idx)
         if v >= IZH_SPIKE_THRESHOLD
             v = -65.0
             u += 8.0
@@ -106,6 +114,7 @@ function simulate_adex_rk4!(
         v += (δt / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
         w += (δt / 6.0) * (k1w + 2.0 * k2w + 2.0 * k3w + k4w)
 
+        (isfinite(v) && isfinite(w)) || return _refusal(idx)
         if v >= -50.0
             v = -68.0
             w += 7.0
@@ -159,6 +168,11 @@ end
     return dv, dm, dh, dn
 end
 
+"""Physical bounds of the Python model; NaN lies in none."""
+@inline function _hh_in_bounds(v::Float64, gates::NTuple{3,Float64})
+    return -250.0 <= v <= 250.0 && all(gate -> -0.05 <= gate <= 1.05, gates)
+end
+
 function simulate_hodgkin_huxley_rk4!(
     currents::AbstractVector{<:Real},
     dt::Real,
@@ -176,6 +190,7 @@ function simulate_hodgkin_huxley_rk4!(
     length(spikes_out) >= n_steps || throw(ArgumentError("spikes_out length mismatch"))
 
     δt = Float64(dt)
+    # A half goes to the even count, as in the Python reference.
     substeps = round(Int, 1.0 / δt)
     v = -65.0
     m = 0.05
@@ -216,6 +231,7 @@ function simulate_hodgkin_huxley_rk4!(
             n += (δt / 6.0) * (k1n + 2.0 * k2n + 2.0 * k3n + k4n)
         end
 
+        _hh_in_bounds(v, (m, h, n)) || return _refusal(idx)
         if v >= 0.0 && v_prev < 0.0
             n_spikes += 1
             spikes_out[n_spikes] = UInt64(idx - 1)

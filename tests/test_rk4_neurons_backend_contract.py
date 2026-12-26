@@ -8,8 +8,8 @@
 
 """The compiled RK4 neuron backends integrate as the Python neurons do, or refuse where those refuse.
 
-The libraries are the real ones of this host. A Go or Mojo library that was not built is a skip here and a failure in
-the hosted run, which builds both.
+The libraries and the Julia are the real ones of this host. A lane that the host does not have is a skip here and a
+failure in the hosted run, which builds both libraries and starts Julia.
 """
 
 from __future__ import annotations
@@ -32,12 +32,17 @@ _REFERENCES: dict[str, Callable[[float], Any]] = {
     "hodgkin_huxley": lambda dt: HodgkinHuxleyNeuron(dt=dt, integrator="rk4"),
     "adex": lambda dt: AdExNeuron(dt=dt, integrator="rk4"),
 }
+_MODULES = {
+    "go": "sc_neurocore.accel.go.rk4_neurons",
+    "mojo": "sc_neurocore.accel.mojo.rk4_neurons",
+    "julia": "sc_neurocore.accel.julia.neurons.rk4_neurons",
+}
 _STATES = {"izhikevich": "vu", "hodgkin_huxley": "vmhn", "adex": "vw"}
 
 
 def _simulator(lane: str) -> Callable[..., dict[str, Any]]:
-    """Return the entry point of ``lane``, or skip when its library is absent and the run does not demand it."""
-    module = importlib.import_module(f"sc_neurocore.accel.{lane}.rk4_neurons")
+    """Return the entry point of ``lane``, or skip when the host lacks it and the run does not demand it."""
+    module = importlib.import_module(_MODULES[lane])
     simulate: Callable[..., dict[str, Any]] = module.simulate_rk4_neuron
     try:
         simulate("izhikevich", [0.0])
@@ -48,7 +53,7 @@ def _simulator(lane: str) -> Callable[..., dict[str, Any]]:
     return simulate
 
 
-@pytest.mark.parametrize("lane", COMPILED_LANES)
+@pytest.mark.parametrize("lane", _MODULES)
 @pytest.mark.parametrize(
     ("model", "drive", "dt"),
     [
@@ -76,7 +81,7 @@ def test_a_trace_equals_the_steps_of_the_python_neuron(
         assert result[name][-1] == pytest.approx(getattr(neuron, name), rel=1e-9, abs=1e-12)
 
 
-@pytest.mark.parametrize("lane", COMPILED_LANES)
+@pytest.mark.parametrize("lane", _MODULES)
 @pytest.mark.parametrize(
     ("model", "drive", "dt"),
     [
@@ -103,7 +108,7 @@ def test_a_run_ends_where_the_python_neuron_refuses_the_state(
         simulate(model, drive, dt)
 
 
-@pytest.mark.parametrize("lane", COMPILED_LANES)
+@pytest.mark.parametrize("lane", _MODULES)
 @pytest.mark.parametrize(
     ("model", "drive", "dt", "reason"),
     [
@@ -126,7 +131,7 @@ def test_a_run_out_of_the_contract_is_refused_before_the_kernel(
         simulate(model, drive, dt)
 
 
-@pytest.mark.parametrize("lane", COMPILED_LANES)
+@pytest.mark.parametrize("lane", _MODULES)
 @pytest.mark.parametrize(
     ("model", "default"), [("Izhikevich", 1.0), ("Hodgkin-Huxley", 0.01), ("AdExNeuron", 0.1)]
 )

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Contract of the RK4 neuron backends
 
-"""What every compiled backend of the RK4 neuron simulators accepts and refuses, and the call of its C interface.
+"""What the Go, Mojo and Julia backends of the RK4 neuron simulators accept and refuse, and the call of their kernels.
 
 A kernel integrates one neuron over a current trace. It ends at the first sample whose integrated state is not finite
 or, for Hodgkin-Huxley, lies outside the physical bounds of
@@ -20,24 +20,35 @@ from __future__ import annotations
 
 import ctypes
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
+#: A kernel of one model: step, currents, one output array for each state, output array of the spike indices.
+Rk4Kernel = Callable[
+    [
+        float,
+        npt.NDArray[np.float64],
+        Sequence[npt.NDArray[np.float64]],
+        npt.NDArray[np.uint64],
+    ],
+    int,
+]
+
 
 @dataclass(frozen=True)
 class Rk4Model:
-    """One neuron model of the RK4 libraries.
+    """One neuron model of the RK4 kernels.
 
     Attributes
     ----------
     label : str
         Name of the model in messages.
     symbol : str
-        Exported function of the libraries.
+        Exported function of the Go and Mojo libraries.
     default_dt : float
         Step in milliseconds when the caller gives none.
     states : tuple[str, ...]
@@ -61,7 +72,7 @@ class Rk4Model:
         return (ctypes.c_int64, ctypes.c_double, *[ctypes.c_void_p] * (len(self.states) + 2))
 
 
-#: The models that every RK4 library exports.
+#: The models that every RK4 backend integrates.
 RK4_MODELS: tuple[Rk4Model, ...] = (
     Rk4Model(
         "Izhikevich",
@@ -104,7 +115,7 @@ def rk4_model(model_name: str) -> Rk4Model:
     Raises
     ------
     ValueError
-        If the libraries have no such model.
+        If the backends have no such model.
     """
     alias = "".join(ch.lower() for ch in model_name if ch.isalnum())
     for model in RK4_MODELS:
@@ -135,18 +146,44 @@ def _step(model: Rk4Model, dt: float | None) -> float:
     return float(value)
 
 
+def library_kernel(function: Callable[..., int]) -> Rk4Kernel:
+    """Give a function of a library the arrays that :func:`simulate_rk4_trace` prepares.
+
+    Parameters
+    ----------
+    function : Callable[..., int]
+        Exported function with the signature :attr:`Rk4Model.argtypes`.
+
+    Returns
+    -------
+    Rk4Kernel
+        The kernel, which passes the addresses of the arrays.
+    """
+
+    def run(
+        step: float,
+        currents: npt.NDArray[np.float64],
+        traces: Sequence[npt.NDArray[np.float64]],
+        spikes: npt.NDArray[np.uint64],
+    ) -> int:
+        outputs = [trace.ctypes.data for trace in traces]
+        return function(currents.size, step, currents.ctypes.data, *outputs, spikes.ctypes.data)
+
+    return run
+
+
 def simulate_rk4_trace(
-    kernel: Callable[..., int], model: Rk4Model, current_trace: npt.ArrayLike, dt: float | None
+    kernel: Rk4Kernel, model: Rk4Model, current_trace: npt.ArrayLike, dt: float | None
 ) -> dict[str, Any]:
-    """Integrate one neuron over a current trace with a compiled kernel.
+    """Integrate one neuron over a current trace with the kernel of a backend.
 
     A :class:`ValueError` says when the trace or the step is out of the contract.
 
     Parameters
     ----------
-    kernel : Callable[..., int]
-        Function ``model.symbol`` of a library. It returns the number of spikes or, when it stops at sample ``k``,
-        ``-k - 1``.
+    kernel : Rk4Kernel
+        The kernel of ``model``. It fills one array for each state and the spike indices from the step and the
+        currents, and returns the number of spikes or, when it stops at sample ``k``, ``-k - 1``.
     model : Rk4Model
         The model of the kernel.
     current_trace : npt.ArrayLike
@@ -171,8 +208,7 @@ def simulate_rk4_trace(
         name: np.empty(currents.size, dtype=np.float64) for name in model.states
     }
     spikes: npt.NDArray[np.uint64] = np.empty(currents.size, dtype=np.uint64)
-    outputs = [trace.ctypes.data for trace in traces.values()]
-    found = kernel(currents.size, step, currents.ctypes.data, *outputs, spikes.ctypes.data)
+    found = kernel(step, currents, tuple(traces.values()), spikes)
     if found < 0:
         raise FloatingPointError(
             f"the {model.label} state left its finite bounds at sample {-found - 1} with dt {step}"
@@ -180,4 +216,11 @@ def simulate_rk4_trace(
     return {**traces, "spikes": spikes[:found].copy(), "n_steps": currents.size}
 
 
-__all__ = ["RK4_MODELS", "Rk4Model", "rk4_model", "simulate_rk4_trace"]
+__all__ = [
+    "RK4_MODELS",
+    "Rk4Kernel",
+    "Rk4Model",
+    "library_kernel",
+    "rk4_model",
+    "simulate_rk4_trace",
+]

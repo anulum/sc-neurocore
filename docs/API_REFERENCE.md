@@ -2086,31 +2086,28 @@ dict&#91;str, npt.NDArray&#91;np.float64&#93; | float | int&#93;
 ## Module `accel.julia.neurons.rk4_neurons`
 
 ### Function `simulate_rk4_neuron(model_name, current_trace, dt)`
-Julia-backed RK4 batch simulator for the first priority neuron models.
+Integrate one neuron over a current trace with the Julia kernel.
 
-The returned schema mirrors ``sc_neurocore_engine.py_rk4_neuron_simulate``:
-state trajectories, zero-based spike indices, and ``n_steps``. An
-:class:`ImportError` says that the host has no working Julia, a
-:class:`FileNotFoundError` that the source of the kernel is missing.
+An :class:`ImportError` says when the host has no working Julia, a :class:`FileNotFoundError` when the source of
+the kernel is missing, a :class:`ValueError` when the model, the trace or the step is out of the contract of
+:mod:`sc_neurocore.accel.rk4_neurons_contract`, and a :class:`FloatingPointError` when the state stops being
+finite or leaves its physical bounds.
 
 Parameters
 ----------
 model_name : str
-    Name of the model: Izhikevich, Hodgkin-Huxley or AdEx, in any spelling of the case.
+    ``"izhikevich"``, ``"hodgkin_huxley"``, ``"adex"`` or the name of the Python class.
 current_trace : npt.ArrayLike
-    Input current, one finite value per sample.
+    One finite input current for each sample.
 dt : float | None, default=None
-    Time step; without it the default of the model.
+    Step in milliseconds; ``None`` takes 1.0, 0.01 or 0.1 in the order of the models above. One sample of
+    Hodgkin-Huxley covers one millisecond in ``round(1 / dt)`` steps.
 
 Returns
 -------
 dict&#91;str, Any&#93;
-    The state traces, the indices of the samples with a spike and the number of samples.
-
-Raises
-------
-ValueError
-    If the model is unknown or the trace is not a non-empty row of finite numbers.
+    One array for each state after each sample, ``spikes`` with the zero-based indices of the samples that fired,
+    and ``n_steps``.
 
 ---
 
@@ -2932,14 +2929,14 @@ FloatingPointError
 ## Module `accel.rk4_neurons_contract`
 
 ### Class `Rk4Model`
-One neuron model of the RK4 libraries.
+One neuron model of the RK4 kernels.
 
 Attributes
 ----------
 label : str
     Name of the model in messages.
 symbol : str
-    Exported function of the libraries.
+    Exported function of the Go and Mojo libraries.
 default_dt : float
     Step in milliseconds when the caller gives none.
 states : tuple&#91;str, ...&#93;
@@ -2968,18 +2965,31 @@ Rk4Model
 Raises
 ------
 ValueError
-    If the libraries have no such model.
+    If the backends have no such model.
+
+### Function `library_kernel(function)`
+Give a function of a library the arrays that :func:`simulate_rk4_trace` prepares.
+
+Parameters
+----------
+function : Callable&#91;..., int&#93;
+    Exported function with the signature :attr:`Rk4Model.argtypes`.
+
+Returns
+-------
+Rk4Kernel
+    The kernel, which passes the addresses of the arrays.
 
 ### Function `simulate_rk4_trace(kernel, model, current_trace, dt)`
-Integrate one neuron over a current trace with a compiled kernel.
+Integrate one neuron over a current trace with the kernel of a backend.
 
 A :class:`ValueError` says when the trace or the step is out of the contract.
 
 Parameters
 ----------
-kernel : Callable&#91;..., int&#93;
-    Function ``model.symbol`` of a library. It returns the number of spikes or, when it stops at sample ``k``,
-    ``-k - 1``.
+kernel : Rk4Kernel
+    The kernel of ``model``. It fills one array for each state and the spike indices from the step and the
+    currents, and returns the number of spikes or, when it stops at sample ``k``, ``-k - 1``.
 model : Rk4Model
     The model of the kernel.
 current_trace : npt.ArrayLike
