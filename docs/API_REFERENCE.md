@@ -26743,7 +26743,53 @@ Return *n_samples* of simulated EEG voltage for *stage*.
 
 ## Module `experiments.demo_swarm_control`
 
-### Function `run_demo()`
+### Class `SwarmDemoResult`
+Scores of the evolution and of the comparison.
+
+Attributes
+----------
+history : list&#91;float&#93;
+    Best score of every generation, each from an arena of its own.
+random : float
+    Mean score of a random weight vector over the arenas of the comparison.
+evolved : float
+    Mean score of the evolved vector over the same arenas.
+
+
+### Function `mean_fitness(weights, steps, arenas)`
+Score a weight vector in several arenas.
+
+Parameters
+----------
+weights : NDArray&#91;np.float64&#93;
+    Weights that all ten agents share.
+steps : int
+    Steps of each run.
+arenas : int, default=8
+    Number of arenas. Their seeds are always the same.
+
+Returns
+-------
+float
+    Mean of the composite scores.
+
+### Function `run_demo(generations, population, steps)`
+Evolve a swarm and print the scores.
+
+Parameters
+----------
+generations : int, default=6
+    Generations to evaluate.
+population : int, default=12
+    Weight vectors in each generation. The best quarter survives.
+steps : int, default=40
+    Steps of each run.
+
+Returns
+-------
+SwarmDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.demo_tcbo_consciousness`

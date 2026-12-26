@@ -774,7 +774,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/bitstream_drive.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_adaptive_audio.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_sleep_optimization.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_swarm_control.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",

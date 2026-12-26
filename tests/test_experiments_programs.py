@@ -44,6 +44,7 @@ OPTIONS = {
         ("system_level_demo", "[1] Packed 1024 bits ", "[5] Drawn in "),
         ("spatial_generative_demo", "[1] Distance to the goal: ", "[4] Goals of the agents: "),
         ("whitepaper_benchmark", "Layer: 50 inputs, 50 neurons, ", "Not measured: "),
+        ("demo_swarm_control", "12 vectors of 608 weights", "In the same arenas: "),
         ("deep_research_demo", "[1] Transformer block: ", "[6] Graph layer, "),
         ("quantum_neuromorphic_demo", "[1] Ising chain: ", "[6] Digit classifier: "),
         ("l7_symbolic_coupling", "Indices of the symbolic layer:", "Firing rate (Hz): "),

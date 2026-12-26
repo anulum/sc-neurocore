@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6273
+expected_file_count = 6275
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24863,6 +24863,14 @@ rationale = "Plan, attention, sound and points are computed once more."
 [[file]]
 path = "tests/test_swarm_agent_evolver_contracts.py"
 rationale = "Refusals of the swarm surface, and the best weights are those of the best fitness."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demo_swarm_control.py"
+rationale = "Public demonstration of the swarm evolution."
+
+[[file]]
+path = "tests/test_experiments_demo_swarm_control.py"
+rationale = "Scores of fixed arenas are computed once more."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

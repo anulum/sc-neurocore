@@ -6,23 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuromorphic Swarm Control Demo
 
+"""Evolve the weights of a swarm and compare the best swarm with a random one.
+
+All agents of a swarm share one weight vector. The genetic algorithm scores every vector
+once, in an arena of its own, so most of a score is luck, and a few generations do not
+reliably beat a random vector. The comparison at the end shows this: both vectors run in
+the same arenas, which the evolution has not seen.
+"""
+
 from __future__ import annotations
 
-#!/usr/bin/env python3
-"""
-Neuromorphic Swarm Control Demo
-================================
-
-Evolves spiking-neural-network agents via genetic algorithm, then
-visualises the best swarm in a 100x100 arena with obstacles and targets.
-
-Usage:
-    python -m sc_neurocore.experiments.demo_swarm_control
-
-"""
-
+from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from sc_neurocore.swarm import (
     AgentConfig,
@@ -33,105 +30,97 @@ from sc_neurocore.swarm import (
     SwarmFitness,
 )
 
-
-def _bar(value: float, width: int = 30) -> str:
-    """Tiny ASCII bar chart helper."""
-    filled = int(np.clip(value, 0, 1) * width)
-    return "[" + "#" * filled + "." * (width - filled) + "]"
+AGENTS = AgentConfig(n_sensory=20, n_hidden=16, n_motor=2, seed=42)
 
 
-def run_demo() -> None:
-    print("=" * 64)
-    print("  Neuromorphic Swarm Control -- Neuroevolution Demo")
-    print("  SNN agents (soft-LIF) evolved via genetic algorithm")
-    print("=" * 64)
+@dataclass(frozen=True)
+class SwarmDemoResult:
+    """Scores of the evolution and of the comparison.
 
-    # --- Configuration ---
-    agent_cfg = AgentConfig(n_sensory=20, n_hidden=16, n_motor=2, seed=42)
-    env_cfg = EnvConfig(
-        width=100,
-        height=100,
-        n_agents=10,
-        n_obstacles=3,
-        n_targets=3,
-        agent_config=agent_cfg,
-        seed=7,
-    )
-    evolver_cfg = EvolverConfig(
-        pop_size=12,
-        n_elite=3,
-        mutation_rate=0.15,
-        mutation_std=0.3,
-        n_eval_steps=100,
-        agent_config=agent_cfg,
-        env_config=env_cfg,
-        seed=123,
-    )
+    Attributes
+    ----------
+    history : list[float]
+        Best score of every generation, each from an arena of its own.
+    random : float
+        Mean score of a random weight vector over the arenas of the comparison.
+    evolved : float
+        Mean score of the evolved vector over the same arenas.
+    """
 
-    evolver = SwarmEvolver(evolver_cfg)
+    history: list[float]
+    random: float
+    evolved: float
 
-    print(f"\n  Population : {evolver_cfg.pop_size}")
-    print(f"  Weights/ind: {evolver.n_weights}")
-    print(f"  Eval steps : {evolver_cfg.n_eval_steps}")
-    print(f"  Agents     : {env_cfg.n_agents}")
-    print(f"  Obstacles  : {env_cfg.n_obstacles}")
-    print(f"  Targets    : {env_cfg.n_targets}")
 
-    # --- Evolution ---
-    n_gen = 5
-    print(f"\n  Evolving {n_gen} generations ...\n")
-    for g in range(n_gen):
-        best = evolver.evolve_generation()
-        print(f"    Gen {g + 1:2d}  best fitness = {best:.4f}  {_bar(best)}")
+def mean_fitness(weights: NDArray[np.float64], steps: int, arenas: int = 8) -> float:
+    """Score a weight vector in several arenas.
 
-    hist = evolver.best_fitness_history
-    delta = hist[-1] - hist[0]
-    sign = "+" if delta >= 0 else ""
-    print(f"\n  Improvement over {n_gen} gens: {sign}{delta:.4f}")
+    Parameters
+    ----------
+    weights : NDArray[np.float64]
+        Weights that all ten agents share.
+    steps : int
+        Steps of each run.
+    arenas : int, default=8
+        Number of arenas. Their seeds are always the same.
 
-    # --- Replay best individual ---
-    print("\n" + "-" * 64)
-    print("  Replaying best agent for 100 steps")
-    print("-" * 64)
+    Returns
+    -------
+    float
+        Mean of the composite scores.
+    """
+    scores = []
+    for arena in range(arenas):
+        swarm = SwarmEnvironment(EnvConfig(n_agents=10, agent_config=AGENTS, seed=1000 + arena))
+        for agent in swarm.agents:
+            agent.weights = weights
+        for _ in range(steps):
+            swarm.step()
+        scores.append(SwarmFitness.composite(swarm))
+    return float(np.mean(scores))
 
-    best_weights = evolver.get_best_weights()
-    replay_env = SwarmEnvironment(
-        EnvConfig(
-            width=100,
-            height=100,
-            n_agents=10,
-            n_obstacles=3,
-            n_targets=3,
-            agent_config=agent_cfg,
-            seed=999,
+
+def run_demo(generations: int = 6, population: int = 12, steps: int = 40) -> SwarmDemoResult:
+    """Evolve a swarm and print the scores.
+
+    Parameters
+    ----------
+    generations : int, default=6
+        Generations to evaluate.
+    population : int, default=12
+        Weight vectors in each generation. The best quarter survives.
+    steps : int, default=40
+        Steps of each run.
+
+    Returns
+    -------
+    SwarmDemoResult
+        What the lines show.
+    """
+    evolver = SwarmEvolver(
+        EvolverConfig(
+            pop_size=population,
+            n_elite=max(1, population // 4),
+            mutation_rate=0.15,
+            mutation_std=0.3,
+            n_eval_steps=steps,
+            agent_config=AGENTS,
+            env_config=EnvConfig(n_agents=10),
+            seed=123,
         )
     )
-    for agent in replay_env.agents:
-        agent.weights = best_weights
+    start = evolver.population[0].copy()
+    print(f"{population} vectors of {evolver.n_weights} weights, {steps} steps each")
+    for generation in range(1, generations + 1):
+        print(f"Generation {generation}: best score {evolver.evolve_generation():.3f}")
 
-    for step in range(100):
-        replay_env.step(dt=1.0)
-        if step % 20 == 0:
-            positions = replay_env.get_positions()
-            cx = positions[:, 0].mean()
-            cy = positions[:, 1].mean()
-            spread = np.sqrt(((positions - positions.mean(axis=0)) ** 2).sum(axis=-1)).mean()
-            fitness = SwarmFitness.composite(replay_env)
-            print(
-                f"    step {step:3d}  centroid=({cx:5.1f},{cy:5.1f})  "
-                f"spread={spread:5.1f}  fitness={fitness:.3f}"
-            )
-
-    # --- Final state ---
-    state = replay_env.get_state()
-    print(f"\n  Targets captured : {state['targets_captured']}")
-    print("  Final positions:")
-    for i, (x, y) in enumerate(state["positions"]):
-        print(f"    Agent {i:2d}: ({x:6.1f}, {y:6.1f})")
-
-    print("\n" + "=" * 64)
-    print("  Demo complete.")
-    print("=" * 64)
+    result = SwarmDemoResult(
+        history=list(evolver.best_fitness_history),
+        random=mean_fitness(start, steps),
+        evolved=mean_fitness(evolver.get_best_weights(), steps),
+    )
+    print(f"In the same arenas: random {result.random:.3f}, evolved {result.evolved:.3f}")
+    return result
 
 
 if __name__ == "__main__":
