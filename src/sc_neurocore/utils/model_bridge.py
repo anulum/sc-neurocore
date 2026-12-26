@@ -6,14 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bridge utilities for converting weights between DL
 
-from __future__ import annotations
-
-from typing import Any
-
 """Bridge utilities for converting weights between DL frameworks and SC-NeuroCore."""
 
+from __future__ import annotations
+
 import logging
-from typing import Dict
+from typing import Any, Dict
 
 import numpy as np
 
@@ -21,9 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def normalize_weights(weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-    """
-    Normalizes weights to [0, 1] range for unipolar SC.
-    """
+    """Scale weights linearly to [0, 1] for unipolar streams; equal weights become 0.5."""
     w_min = weights.min()
     w_max = weights.max()
     if w_max == w_min:
@@ -33,10 +29,70 @@ def normalize_weights(weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     return normalised
 
 
+def layer_weights(layer: Any) -> Any:
+    """Give the weights that a layer computes with.
+
+    Parameters
+    ----------
+    layer : Any
+        Any layer.
+
+    Returns
+    -------
+    Any
+        Matrix with one row per neuron: the sparse matrix of a layer with sparse
+        connections, an array for other layers, and ``None`` for a layer without weights.
+    """
+    if hasattr(layer, "weights_csr"):
+        return layer.weights_csr
+    if hasattr(layer, "get_weights"):
+        return layer.get_weights()
+    return getattr(layer, "weights", None)
+
+
+def store_layer_weights(layer: Any, weights: Any) -> None:
+    """Write weights into a layer and into the copies that the layer computes with.
+
+    Assigning ``layer.weights`` alone is not enough: a vectorised layer multiplies packed
+    bits made from its weights, and a learning layer the weights of its synapses.
+
+    Parameters
+    ----------
+    layer : Any
+        Layer for which :func:`layer_weights` gives a matrix.
+    weights : Any
+        Array of the same shape, one row per neuron. A layer with sparse connections takes
+        a sparse matrix too, and has afterwards the connections of the matrix.
+
+    Raises
+    ------
+    ValueError
+        If the layer has no weights, or weights of another shape.
+    """
+    present = layer_weights(layer)
+    if present is None or present.shape != weights.shape:
+        raise ValueError(
+            f"weights of shape {weights.shape} do not fit a layer with "
+            f"{'none' if present is None else f'weights of shape {present.shape}'}"
+        )
+    if hasattr(layer, "weights_csr"):
+        layer.weights_csr = type(present)(weights)
+        layer.mask_csr = layer.weights_csr.copy()
+        layer.mask_csr.data = np.ones(layer.weights_csr.nnz, dtype=np.float32)
+        layer._pack_sparse_weights()
+        return
+    if hasattr(layer, "synapses"):
+        for synapses, row in zip(layer.synapses, weights, strict=True):
+            for synapse, weight in zip(synapses, row, strict=True):
+                synapse.update_weight(float(weight))
+    if hasattr(layer, "weights"):
+        layer.weights = weights
+    if hasattr(layer, "_refresh_packed_weights"):
+        layer._refresh_packed_weights()
+
+
 class SCBridge:
-    """
-    Bridge between standard DL frameworks (like PyTorch) and SC-NeuroCore.
-    """
+    """Bridge between standard DL frameworks (like PyTorch) and SC-NeuroCore."""
 
     @staticmethod
     def load_from_state_dict(state_dict: Dict[str, Any], layer_mapping: Dict[str, Any]) -> None:
@@ -60,40 +116,26 @@ class SCBridge:
                 # Normalize for SC
                 w_norm = normalize_weights(w)
 
-                # Check dimensions
-                if hasattr(layer, "weights"):
-                    if layer.weights.shape == w_norm.shape:
-                        layer.weights = w_norm
-                        # If vectorized, refresh
-                        if hasattr(layer, "_refresh_packed_weights"):
-                            layer._refresh_packed_weights()
-                        # If learning layer, update synapse objects
-                        if hasattr(layer, "synapses"):
-                            # Update individual synapses
-                            for i in range(w_norm.shape[0]):
-                                for j in range(w_norm.shape[1]):
-                                    layer.synapses[i][j].update_weight(w_norm[i, j])
-                    else:
-                        logger.warning(
-                            "  Shape mismatch for %s. SC: %s, Dict: %s",
-                            name,
-                            layer.weights.shape,
-                            w.shape,
-                        )
-                else:
+                # Scaled weights would connect all neurons of a layer with sparse connections.
+                present = None if hasattr(layer, "weights_csr") else layer_weights(layer)
+                if present is None:
                     logger.warning("  Layer %s does not have 'weights' attribute.", name)
+                elif present.shape == w_norm.shape:
+                    store_layer_weights(layer, w_norm)
+                else:
+                    logger.warning(
+                        "  Shape mismatch for %s. SC: %s, Dict: %s", name, present.shape, w.shape
+                    )
             else:
                 logger.debug("  No weights found for %s", name)
 
     @staticmethod
     def export_to_numpy(layers: Dict[str, Any]) -> Dict[str, np.ndarray[Any, Any]]:
-        """
-        Export SC weights back to numpy dictionary.
-        """
+        """Export the weights of the layers as a dictionary of NumPy arrays."""
         state = {}
         for name, layer in layers.items():
-            if hasattr(layer, "get_weights"):
-                state[f"{name}.weight"] = layer.get_weights()
-            elif hasattr(layer, "weights"):
-                state[f"{name}.weight"] = layer.weights
+            weights = layer_weights(layer)
+            if weights is not None:
+                dense = weights.toarray() if hasattr(weights, "toarray") else weights
+                state[f"{name}.weight"] = dense
         return state

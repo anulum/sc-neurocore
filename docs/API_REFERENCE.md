@@ -31973,7 +31973,7 @@ Genetic algorithm for evolving SNN weights and parameters.
 
 - **__init__**(layer_factory, fitness_func)
 - **evolve**(generations)
-  - Run the GA for the given number of generations and return the best individual.
+  - Run the genetic algorithm.
 
 ---
 
@@ -76494,10 +76494,43 @@ Bridge between standard DL frameworks (like PyTorch) and SC-NeuroCore.
 - **load_from_state_dict**(state_dict, layer_mapping)
   - Load weights from a state_dict (numpy or torch tensors) into SC layers.
 - **export_to_numpy**(layers)
-  - Export SC weights back to numpy dictionary.
+  - Export the weights of the layers as a dictionary of NumPy arrays.
 
 ### Function `normalize_weights(weights)`
-Normalizes weights to &#91;0, 1&#93; range for unipolar SC.
+Scale weights linearly to &#91;0, 1&#93; for unipolar streams; equal weights become 0.5.
+
+### Function `layer_weights(layer)`
+Give the weights that a layer computes with.
+
+Parameters
+----------
+layer : Any
+    Any layer.
+
+Returns
+-------
+Any
+    Matrix with one row per neuron: the sparse matrix of a layer with sparse
+    connections, an array for other layers, and ``None`` for a layer without weights.
+
+### Function `store_layer_weights(layer, weights)`
+Write weights into a layer and into the copies that the layer computes with.
+
+Assigning ``layer.weights`` alone is not enough: a vectorised layer multiplies packed
+bits made from its weights, and a learning layer the weights of its synapses.
+
+Parameters
+----------
+layer : Any
+    Layer for which :func:`layer_weights` gives a matrix.
+weights : Any
+    Array of the same shape, one row per neuron. A layer with sparse connections takes
+    a sparse matrix too, and has afterwards the connections of the matrix.
+
+Raises
+------
+ValueError
+    If the layer has no weights, or weights of another shape.
 
 ---
 

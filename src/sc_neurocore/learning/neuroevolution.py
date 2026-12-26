@@ -16,7 +16,32 @@ from typing import Any, Callable
 
 import numpy as np
 
+from ..utils.model_bridge import layer_weights, store_layer_weights
+
 logger = logging.getLogger(__name__)
+
+
+def _weight_range(layer: Any) -> tuple[float, float]:
+    """Return the smallest and the largest weight that the layer can hold."""
+    if getattr(layer, "sc_mode", "unipolar") == "bipolar":
+        return -1.0, 1.0
+    return getattr(layer, "w_min", 0.0), getattr(layer, "w_max", 1.0)
+
+
+def _mixed_connections(first: Any, second: Any) -> Any:
+    """Take each place of two sparse matrices from one of them, a missing connection too."""
+    width = first.shape[1]
+    parts = [matrix.tocoo() for matrix in (first, second)]
+    places = [part.row.astype(np.int64) * width + part.col for part in parts]
+    union = np.union1d(*places)
+    from_first = np.random.rand(union.size) > 0.5
+    kept = [
+        from_first[np.searchsorted(union, places[0])],
+        ~from_first[np.searchsorted(union, places[1])],
+    ]
+    values = np.concatenate([part.data[keep] for part, keep in zip(parts, kept, strict=True)])
+    chosen = np.concatenate([place[keep] for place, keep in zip(places, kept, strict=True)])
+    return type(first)((values, np.divmod(chosen, width)), shape=first.shape)
 
 
 @dataclass
@@ -34,7 +59,25 @@ class SNNGeneticEvolver:
         self.population = [layer_factory() for _ in range(self.population_size)]
 
     def evolve(self, generations: int) -> Any:
-        """Run the GA for the given number of generations and return the best individual."""
+        """Run the genetic algorithm.
+
+        Parameters
+        ----------
+        generations : int
+            How often the population is evaluated and renewed, at least once.
+
+        Returns
+        -------
+        Any
+            The best layer of the last evaluation. It stays in the population.
+
+        Raises
+        ------
+        ValueError
+            If ``generations`` is below one.
+        """
+        if generations < 1:
+            raise ValueError(f"generations must be >= 1, got {generations}")
         for gen in range(generations):
             # 1. Evaluate Fitness
             scores = [self.fitness_func(ind) for ind in self.population]
@@ -46,7 +89,7 @@ class SNNGeneticEvolver:
             logger.info("Gen %d: Best Fitness = %.4f", gen, scores[ranked_indices[0]])
 
             # 2. Selection (Elitism)
-            n_elite = int(self.population_size * self.elite_fraction)
+            n_elite = max(1, int(self.population_size * self.elite_fraction))
             next_gen = ranked_pop[:n_elite]
 
             # 3. Crossover & Mutation
@@ -64,20 +107,27 @@ class SNNGeneticEvolver:
     def _crossover(self, p1: Any, p2: Any) -> Any:
         # Create new instance
         child = self.layer_factory()
-        if not hasattr(p1, "weights"):
+        first, second = layer_weights(p1), layer_weights(p2)
+        if first is None:
             return child
 
         # Uniform crossover
-        mask = np.random.rand(*p1.weights.shape) > 0.5
-        child.weights = np.where(mask, p1.weights, p2.weights)
+        if hasattr(first, "tocoo"):
+            mixed = _mixed_connections(first, second)
+        else:
+            mixed = np.where(np.random.rand(*first.shape) > 0.5, first, second)
+        store_layer_weights(child, mixed)
         return child
 
     def _mutate(self, ind: Any) -> None:
-        if not hasattr(ind, "weights"):
+        weights = layer_weights(ind)
+        if weights is None:
             return
 
-        # Gaussian mutation
-        mutation_mask = np.random.rand(*ind.weights.shape) < self.mutation_rate
-        noise = np.random.normal(0, 0.1, ind.weights.shape)
-        ind.weights[mutation_mask] += noise[mutation_mask]
-        ind.weights = np.clip(ind.weights, 0, 1)
+        # Gaussian mutation of the weights; a sparse matrix keeps its connections.
+        mutated = weights.copy()
+        values = mutated.data if hasattr(weights, "tocoo") else mutated
+        mutation_mask = np.random.rand(*values.shape) < self.mutation_rate
+        noise = np.random.normal(0, 0.1, values.shape)
+        np.clip(values + noise * mutation_mask, *_weight_range(ind), out=values)
+        store_layer_weights(ind, mutated)
