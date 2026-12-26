@@ -48,7 +48,7 @@ $v \ge 30$ mV. Four presets (Izhikevich 2003 Table 1):
 | RS     | 0.02 | 0.2  | -65  | 8    | regular spiking          |
 | IB     | 0.02 | 0.2  | -55  | 4    | intrinsically bursting   |
 | CH     | 0.02 | 0.2  | -50  | 2    | chattering               |
-| LTS    | 0.02 | 0.25 | -65  | 2    | low-threshold spiking    |
+| FS     | 0.1  | 0.2  | -65  | 2    | fast spiking             |
 
 ### 1.3 Hodgkin-Huxley
 
