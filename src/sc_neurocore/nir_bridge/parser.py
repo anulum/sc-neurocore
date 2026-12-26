@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal
 
 import numpy as np
@@ -29,6 +30,9 @@ from .execution_metadata import read_execution_settings
 from .graph_identity import graph_order
 from .node_map import map_node
 from .refusals import NirRefusal
+
+# A lock of each network would keep it from being copied or pickled.
+_FIRST_ORDER = Lock()
 
 
 @dataclass
@@ -118,6 +122,64 @@ class SCMultiPortSubgraphNode:
     def reset(self) -> None:
         """Restore every stateful node across all nested ports."""
         self.network.reset()
+
+
+def _links(nodes: dict[str, Any], edges: list[tuple[str, str]]) -> list[tuple[int, int]]:
+    """Return every edge as the places of its two nodes among the nodes.
+
+    Each name is looked up once. Names that are equal without having the same hash, such as a
+    float and a NumPy integer, would otherwise be one node here and two nodes there.
+    """
+    places = {name: at for at, name in enumerate(nodes)}
+    links = []
+    for src, dst in edges:
+        start, end = places.get(src), places.get(dst)
+        if start is None or end is None:
+            raise NirRefusal(f"edge {src!r}->{dst!r} names a node that the network does not have")
+        links.append((start, end))
+    return links
+
+
+def _closing_links(size: int, links: list[tuple[int, int]]) -> list[int]:
+    """Return which links close a cycle in a depth-first walk of any length."""
+    leaving: list[list[int]] = [[] for _ in range(size)]
+    for at, (start, _) in enumerate(links):
+        leaving[start].append(at)
+    finished: set[int] = set()
+    closing: list[int] = []
+    for root in range(size):
+        if root in finished:
+            continue
+        path = {root: iter(leaving[root])}
+        while path:
+            node = next(reversed(path))
+            for at in path[node]:
+                following = links[at][1]
+                if following in path:
+                    closing.append(at)
+                elif following not in finished:
+                    path[following] = iter(leaving[following])
+                    break
+            else:
+                del path[node]
+                finished.add(node)
+    return closing
+
+
+def _order(size: int, links: list[tuple[int, int]]) -> list[int]:
+    """Return the nodes that stand in no cycle, each one behind all that lead to it."""
+    targets: list[list[int]] = [[] for _ in range(size)]
+    missing = [0] * size
+    for start, end in links:
+        targets[start].append(end)
+        missing[end] += 1
+    order = [at for at, count in enumerate(missing) if count == 0]
+    for node in order:
+        for following in targets[node]:
+            missing[following] -= 1
+            if missing[following] == 0:
+                order.append(following)
+    return order
 
 
 @dataclass
@@ -227,74 +289,49 @@ class SCNetwork:
         )
 
     def _find_back_edges(self) -> list[tuple[str, str]]:
-        """DFS-based back-edge detection."""
-        WHITE, GRAY, BLACK = 0, 1, 2
-        color: dict[str, int] = {n: WHITE for n in self.nodes}
-        adj: dict[str, list[str]] = {n: [] for n in self.nodes}
-        for src, dst in self.edges:
-            adj[src].append(dst)
-
-        back_edges: list[tuple[str, str]] = []
-
-        def dfs(u: str) -> None:
-            color[u] = GRAY
-            for v in adj[u]:
-                if v not in color:
-                    continue
-                if color[v] == GRAY:
-                    back_edges.append((u, v))
-                elif color[v] == WHITE:
-                    dfs(v)
-            color[u] = BLACK
-
-        for n in self.nodes:
-            if color[n] == WHITE:
-                dfs(n)
-        return back_edges
-
-    def _break_cycles(self) -> None:
-        """Replace back edges with unit-delay source nodes."""
-        back_edges = self._find_back_edges()
-        if not back_edges:
-            return
-
-        for src, dst in back_edges:
-            delay_name = f"_delay_{src}_to_{dst}"
-            self.edges.remove((src, dst))
-            # Delay node is a DAG source (no incoming edges) — feeds dst
-            self.nodes[delay_name] = _UnitDelayNode(name=delay_name)
-            self.edges.append((delay_name, dst))
-            self._recurrent_map[delay_name] = src
+        """Return the edges that close a cycle in the network as it stands."""
+        edges, nodes = list(self.edges), dict(self.nodes)
+        return [edges[at] for at in _closing_links(len(nodes), _links(nodes, edges))]
 
     def _topological_sort(self) -> list[str]:
         """Kahn's algorithm with automatic cycle breaking via delay nodes."""
-        self._break_cycles()
+        # Another thread may change the network meanwhile, so every step reads one copy.
+        edges, nodes = list(self.edges), dict(self.nodes)
+        names, sources, links = list(nodes), dict(self._recurrent_map), _links(nodes, edges)
+        closing = _closing_links(len(names), links)
+        for at in closing:
+            src, dst = edges[at]
+            delay_name = f"_delay_{src}_to_{dst}"
+            while delay_name in nodes:
+                delay_name += "_"
+            # Delay node is a DAG source (no incoming edges) — feeds dst
+            nodes[delay_name] = _UnitDelayNode(name=delay_name)
+            sources[delay_name] = src
+            edges.append((delay_name, dst))
+            links.append((len(names), links[at][1]))
+            names.append(delay_name)
+        for at in sorted(closing, reverse=True):
+            del edges[at], links[at]
 
-        adj: dict[str, list[str]] = {n: [] for n in self.nodes}
-        in_deg: dict[str, int] = {n: 0 for n in self.nodes}
-        for src, dst in self.edges:
-            adj[src].append(dst)
-            in_deg[dst] = in_deg.get(dst, 0) + 1
-
-        queue = [n for n, d in in_deg.items() if d == 0]
-        order = []
-        while queue:
-            node = queue.pop(0)
-            order.append(node)
-            for nxt in adj[node]:
-                in_deg[nxt] -= 1
-                if in_deg[nxt] == 0:
-                    queue.append(nxt)
-
-        if len(order) != len(self.nodes):
+        order = _order(len(names), links)
+        # Named invariant (owner rule 2026-12-21): every loop was opened above, and the sort
+        # reads only numbers of its own, so each node has found its place.
+        if len(order) != len(names):  # pragma: no cover - named invariant
             raise ValueError("NIR graph contains a cycle that cannot be broken by delay insertion")
-        return order
+        self.nodes, self.edges, self._recurrent_map = nodes, edges, sources
+        return [names[at] for at in order]
 
     @property
     def topo_order(self) -> list[str]:
-        """Return the execution order, inserting declared recurrent delays once."""
+        """Return the execution order, inserting declared recurrent delays once.
+
+        Several threads may ask for the first order of a network at the same time. Its nodes and
+        edges have to be complete by then: a later change has no place in the order.
+        """
         if self._topo_order is None:
-            self._topo_order = self._topological_sort()
+            with _FIRST_ORDER:
+                if self._topo_order is None:
+                    self._topo_order = self._topological_sort()
         return self._topo_order
 
     def step(self, inputs: dict[str, np.ndarray[Any, Any]]) -> dict[str, np.ndarray[Any, Any]]:
@@ -302,12 +339,22 @@ class SCNetwork:
 
         Parameters
         ----------
-        inputs : dict mapping input node name → input array
+        inputs : dict[str, np.ndarray[Any, Any]]
+            Values by the name of the input node. An input that is left out is zero.
 
         Returns
         -------
-        dict mapping output node name → output array
+        dict[str, np.ndarray[Any, Any]]
+            Values by the name of the output node.
+
+        Raises
+        ------
+        NirRefusal
+            ``inputs`` names a node that is no input of this network.
         """
+        unknown = sorted(set(inputs) - set(self.input_nodes))
+        if unknown:
+            raise NirRefusal(f"the network has the inputs {self.input_nodes}, not {unknown}")
         values: dict[str, np.ndarray[Any, Any]] = {}
 
         for name in self.topo_order:
@@ -329,18 +376,8 @@ class SCNetwork:
                     x = np.array([0.0])
                 values[name] = node.forward(x)
 
-            # Primitive executors use flat state vectors or squeeze convolution
-            # results internally. Restore the NIR edge's declared tensor rank
-            # before the next graph node consumes it. A scalar broadcast import
-            # without a matching declared width retains its inferred width.
             definition = self.nir_node_definitions.get(name)
-            declared = getattr(definition, "output_type", None)
-            if declared and len(declared) == 1:
-                shape = next(iter(declared.values()))
-                if shape is not None:
-                    dimensions = tuple(int(value) for value in np.asarray(shape).reshape(-1))
-                    if np.prod(dimensions, dtype=np.int64) == np.size(values[name]):
-                        values[name] = np.asarray(values[name]).reshape(dimensions)
+            values[name] = _in_declared_shape(definition, values[name])
 
         # Update delay buffers with this timestep's source values
         for delay_name, src_name in self._recurrent_map.items():
@@ -356,12 +393,15 @@ class SCNetwork:
 
         Parameters
         ----------
-        inputs : dict mapping input node name → input array (constant across steps)
-        steps : number of timesteps
+        inputs : dict[str, np.ndarray[Any, Any]]
+            Values by the name of the input node, the same in every step.
+        steps : int, default=100
+            Number of timesteps.
 
         Returns
         -------
-        dict mapping output node name → list of output arrays per timestep
+        dict[str, list[np.ndarray[Any, Any]]]
+            One array for every timestep, by the name of the output node.
         """
         results: dict[str, list[np.ndarray[Any, Any]]] = {n: [] for n in self.output_nodes}
         for _ in range(steps):
@@ -378,8 +418,9 @@ class SCNetwork:
 
     def summary(self) -> str:
         """Human-readable network summary."""
+        order = self.topo_order
         lines = [f"SCNetwork: {len(self.nodes)} nodes, {len(self.edges)} edges"]
-        for name in self.topo_order:
+        for name in order:
             node = self.nodes[name]
             lines.append(f"  {name}: {type(node).__name__}")
         if self._recurrent_map:
@@ -387,6 +428,25 @@ class SCNetwork:
         lines.append(f"  inputs: {self.input_nodes}")
         lines.append(f"  outputs: {self.output_nodes}")
         return "\n".join(lines)
+
+
+def _in_declared_shape(definition: Any, value: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return a node's value in the tensor shape that its NIR definition declares.
+
+    Primitive executors use flat state vectors or squeeze convolution results
+    internally, so the next graph node needs the declared rank again. A scalar
+    broadcast import without a matching declared width retains its inferred width.
+    """
+    declared = getattr(definition, "output_type", None)
+    if not declared or len(declared) != 1:
+        return value
+    shape = next(iter(declared.values()))
+    if shape is None:
+        return value
+    dimensions = tuple(int(size) for size in np.asarray(shape).reshape(-1))
+    if np.prod(dimensions, dtype=np.int64) != np.size(value):
+        return value
+    return np.asarray(value).reshape(dimensions)
 
 
 def from_nir(source: object, dt: float | None = None, reset_mode: str | None = None) -> SCNetwork:

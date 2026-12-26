@@ -265,18 +265,14 @@
    "path": "src/sc_neurocore/studio/api/export.py",
    "function": "ws_progress",
    "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a"
-  }
- ],
- "licences_pending": [
+  },
   {
    "path": "src/sc_neurocore/nir_bridge/parser.py",
    "function": "_topological_sort",
-   "code_sha256": "ba112dca39d2cc9baf8e6a75ceb2b4fefbbca06bb73b7c7476173c91a349f39f",
-   "ruling": "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-21T16:56:21Z",
-   "record": "maintainers' coordination decision of 2026-12-21T16:56:21Z, kept outside the public tree"
+   "code_sha256": "ba112dca39d2cc9baf8e6a75ceb2b4fefbbca06bb73b7c7476173c91a349f39f"
   }
  ],
+ "licences_pending": [],
  "omit_licences_pending": [],
  "pragmas": [
   {
@@ -553,6 +549,11 @@
    "path": "src/sc_neurocore/neurons/readiness.py",
    "function": "verify_model",
    "code_sha256": "2012bd07c66315d02c3e2bea779cce77761ca49daeebfde3e7cf9985580cbd2b"
+  },
+  {
+   "path": "src/sc_neurocore/nir_bridge/parser.py",
+   "function": "_topological_sort",
+   "code_sha256": "ba112dca39d2cc9baf8e6a75ceb2b4fefbbca06bb73b7c7476173c91a349f39f"
   },
   {
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
@@ -959,7 +960,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_record.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_dispatch.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_native.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/export.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/snntorch_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",

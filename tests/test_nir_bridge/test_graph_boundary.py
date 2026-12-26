@@ -18,7 +18,6 @@ import numpy as np
 import pytest
 
 from sc_neurocore.nir_bridge import from_nir
-from sc_neurocore.nir_bridge.node_map import SCScaleNode
 from sc_neurocore.nir_bridge.parser import SCMultiPortSubgraphNode, SCNetwork
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
@@ -170,26 +169,6 @@ def test_a_reset_reaches_a_nested_graph_with_two_outputs() -> None:
     assert levels() == [0.5, 0.75, 0.875]
     network.reset()
     assert levels() == [0.5, 0.75, 0.875]
-
-
-def _scales(names: list[Any], edges: list[tuple[Any, Any]]) -> SCNetwork:
-    """Return a network made by hand, without the checks of the importer."""
-    nodes = {name: SCScaleNode(str(name), np.array([1.0])) for name in names}
-    return SCNetwork(nodes=nodes, edges=edges)
-
-
-def test_a_network_made_by_hand_needs_every_node_of_its_edges() -> None:
-    """An edge to a node that is not there leaves the network without an order."""
-    with pytest.raises(KeyError, match="gone"):
-        _scales(["a"], [("a", "gone")]).topo_order
-
-
-def test_a_loop_that_no_delay_can_open_is_refused() -> None:
-    """Two names that are equal but not the same key hide the edge that closes the loop."""
-    first, second = 2.0**53, np.int64(2**53 + 1)
-    assert first == second and hash(first) != hash(second)
-    with pytest.raises(ValueError, match="cycle that cannot be broken by delay insertion$"):
-        _scales([first, second], [(first, second), (second, second)]).topo_order
 
 
 def test_the_bridge_names_the_missing_package(tmp_path: Path) -> None:

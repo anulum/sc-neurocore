@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6197
+expected_file_count = 6198
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -682,7 +682,7 @@ rationale = "Give one NIR file to each command and function that opens such file
 
 [[file]]
 path = "tests/test_nir_bridge/test_graph_boundary.py"
-rationale = "Give the NIR importer graphs, files and environments that it cannot use."
+rationale = "Graphs, files and environments that the NIR importer cannot use."
 
 [[file]]
 path = "tests/test_nir_bridge/test_neuron_graph_dense_positions.py"
@@ -1108,7 +1108,6 @@ rationale = "Verify Studio precision admission and the emitted fixed-point words
 path = "src/sc_neurocore/accel/dvs_native.py"
 rationale = "Describe native DVS decoder selection, owned output, and subprocess cancellation and deadline behavior."
 
-
 [[file]]
 path = "src/sc_neurocore/studio/api/fit_jobs.py"
 rationale = "Laboratory fit and cohort jobs with their request limits and refusals."
@@ -1132,7 +1131,6 @@ rationale = "Describe the authenticated catalogue for Studio recording uploads, 
 [[file]]
 path = "tests/test_accel_julia_dvs_backends.py"
 rationale = "Check native Julia DVS reader selection, failure boundaries and complete chunked output."
-
 
 [[file]]
 path = "tests/test_studio_policy_architecture.py"
@@ -1286,7 +1284,6 @@ rationale = "Verify concrete codec option and state contracts through the consol
 path = "tests/test_tools/test_coverage_exclusion_ratchet.py"
 rationale = "Real Git repositories prove that coverage exclusions only shrink against a trusted base, and that unusable input is refused."
 
-
 [[file]]
 path = "tests/test_waveform_compression.py"
 rationale = "Waveform section writers and both Zstandard readers on real frames."
@@ -1330,7 +1327,6 @@ rationale = "Hold every Python function to a recorded cyclomatic complexity."
 [[file]]
 path = "tools/coverage_exclusion_ratchet.py"
 rationale = "Ratchet that refuses any coverage exclusion a trusted base revision does not already record."
-
 
 [[file]]
 path = "tools/dead_code_report.py"
@@ -1395,7 +1391,6 @@ rationale = "Exercise public raster, waveform and stream workflows using determi
 [[file]]
 path = "tools/installed_codec_stream_reset.py"
 rationale = "Verify installed stateful waveform and event codecs at independent capture boundaries."
-
 
 [[file]]
 path = "tools/installed_codec_wire.py"
@@ -4209,371 +4204,297 @@ rationale = "Pickle-free file form of a converted network whose reload is refuse
 path = "src/sc_neurocore/hardware/experiment.py"
 rationale = "Preregistered hardware experiment protocol and a recomputable receipt that refuses uninstrumented energy."
 
-
 [[file]]
 path = "benchmarks/bench_model_non_resetting_lif.py"
 rationale = "Documented benchmark configuration, runtime and measured-record contracts; these checks execute no timed workload."
-
 
 [[file]]
 path = "benchmarks/bench_model_sc_non_resetting_adaptive_lif.py"
 rationale = "Documented benchmark configuration, runtime and measured-record contracts; these checks execute no timed workload."
 
-
 [[file]]
 path = "benchmarks/scaling_benchmark.py"
 rationale = "Documented benchmark configuration, runtime and measured-record contracts; these checks execute no timed workload."
-
 
 [[file]]
 path = "bridge/sc_neurocore_engine/__init__.py"
 rationale = "Explicit engine re-exports with preserved installed identity, availability and producer-consumer boundary."
 
-
 [[file]]
 path = "src/sc_neurocore/neurons/models/energy_lif.py"
 rationale = "Complete neuron configuration, finite-state admission, candidate-first transitions and recovery contracts."
-
 
 [[file]]
 path = "src/sc_neurocore/neurons/models/mat.py"
 rationale = "Complete neuron configuration, finite-state admission, candidate-first transitions and recovery contracts."
 
-
 [[file]]
 path = "src/sc_neurocore/neurons/models/sc_non_resetting_adaptive_lif.py"
 rationale = "Complete neuron configuration, finite-state admission, candidate-first transitions and recovery contracts."
-
 
 [[file]]
 path = "src/sc_neurocore/neurons/models/sc_normalized_energy_lif.py"
 rationale = "Complete neuron configuration, finite-state admission, candidate-first transitions and recovery contracts."
 
-
 [[file]]
 path = "src/sc_neurocore/neurons/models/sc_resetting_mat.py"
 rationale = "Complete neuron configuration, finite-state admission, candidate-first transitions and recovery contracts."
-
 
 [[file]]
 path = "tests/energy_lif_contract_support.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_brunel_fixed_point_engine_binding.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_brunel_fixed_point_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_brunel_wang_engine_binding.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_default_neuron_engine_binding.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_energy_lif_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_energy_lif_c_abi.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_energy_lif_engine_binding.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_energy_lif_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_energy_lif_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_fixed_point_lif_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_fixed_point_lif_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_fixed_point_lif_engine_binding_wide_difference.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_mat_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_mat_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_mat_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_mat_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_mat_family_c_abi.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_mckean_source_engine_binding.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_model_energy_lif_state_contracts.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_model_mat_state_contracts.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_model_sc_non_resetting_adaptive_lif_state_contracts.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_model_sc_normalized_energy_lif_state_contracts.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_model_sc_resetting_mat_state_contracts.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_non_resetting_lif_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_non_resetting_lif_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_non_resetting_lif_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_non_resetting_lif_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_non_resetting_lif_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_public_docstring_policy.py"
 rationale = "Actual maintained documentation policy gate with native failure propagation and readable-input checks."
-
 
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_c_abi.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_non_resetting_adaptive_lif_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_c_abi.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_resetting_mat_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_resetting_mat_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_resetting_mat_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_resetting_mat_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_sigma_delta_accumulator_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_sigma_delta_accumulator_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_sigma_delta_accumulator_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sc_sigma_delta_accumulator_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sc_sigma_delta_accumulator_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_scaling_benchmark_rust_brunel.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sigma_delta_backend_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sigma_delta_engine_binding_allocation.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sigma_delta_engine_binding_configuration.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_sigma_delta_engine_binding_inputs.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
-
 
 [[file]]
 path = "tests/test_sigma_delta_engine_binding_serialization.py"
 rationale = "Actual source/native state, extraction, empty-input, allocation, serialization and ABI consumer regression contracts."
 
-
 [[file]]
 path = "tests/test_tools/test_engine_abi_contracts.py"
 rationale = "Real inventory producer and evidence-contract admission with malformed and incomplete input refusal."
-
 
 [[file]]
 path = "tests/test_tools/test_engine_abi_inventory.py"
 rationale = "Real inventory producer and evidence-contract admission with malformed and incomplete input refusal."
 
-
 [[file]]
 path = "tests/test_tools/test_engine_abi_inventory_capture_admission.py"
 rationale = "Real inventory producer and evidence-contract admission with malformed and incomplete input refusal."
-
 
 [[file]]
 path = "tools/engine_abi_contracts.py"
 rationale = "Actual engine ABI capture and default-consumer inventory with provenance and failure admission."
 
-
 [[file]]
 path = "tools/engine_abi_inventory.py"
 rationale = "Actual engine ABI capture and default-consumer inventory with provenance and failure admission."
-
 
 [[file]]
 path = "tools/preflight.py"
 rationale = "Single preflight gate dispatch refuses unavailable Cargo and non-directory engine prerequisites on every call."
 
-
 [[file]]
 path = "tests/test_tools/test_preflight_native_requirements.py"
 rationale = "Actual isolated single-gate API and native Cargo process prerequisite, success, nonzero-exit and stale-state regression contracts."
-
 
 [[file]]
 path = "tests/test_tools/test_strict_typing_docstring_policy.py"
@@ -7191,7 +7112,6 @@ rationale = "Installed native builders retain temporal windows and probability d
 path = "examples/03_ir_compile_demo.py"
 rationale = "The executable public example builds typed synapse and matrix graphs, verifies their saved text and emits compilable hardware through the installed native bridge."
 
-
 [[file]]
 path = "tests/test_ir_scalar_runtime.py"
 rationale = "Normally installed public scalar builders preserve typed text and real RTL results; invalid names, implicit coercions and unrepresentable literal bounds refuse through the native boundary."
@@ -7219,7 +7139,6 @@ allow_missing = []
 path = "tests/test_studio_catalogue_receipt_batch.py"
 require_module_docstring = true
 allow_missing = []
-
 
 [[file]]
 path = "tests/test_ir_state_runtime.py"
@@ -7728,6 +7647,7 @@ rationale = "Euclidean magnitude preserves both coordinates, physical dimensions
 [[file]]
 path = "tests/test_native_equation_functions.py"
 rationale = "Native equation function lowering preserves actual numerical results and source-bound emitted targets."
+
 [[file]]
 path = "src/sc_neurocore/studio/equation_ir_schema.py"
 rationale = "Ordered equation requests preserve declarations, physical quantities and exact random keys across HTTP and worker serialization."
@@ -8971,213 +8891,283 @@ rationale = "Require productive optimized/source/collection/result refusals and 
 [[file]]
 path = "tests/test_tools/test_function_synthesis_aiger.py"
 rationale = "Exercise native complete-domain checks and deliberate corruption of actual receipts."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_bdd.py"
 rationale = "Exercise complete original-domain native proofs, actual result faults and changed retained protocol evidence."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_cache.py"
 rationale = "Exercise real mapping reuse, preserved failures and stale evidence refusal."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_checkpoints.py"
 rationale = "Exercise real native checkpoint exports and refuse altered sources, commands, streams and retained custody."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_cli.py"
 rationale = "Exercise command outputs and exit status using the installed native synthesis tools."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_dsp_contracts.py"
 rationale = "Exercise all required real macro configurations and complete retained-proof custody."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_dsp_ports.py"
 rationale = "Actual native DSP graphs exercise complete interface extensions, invalid parameters and controls, observable added outputs, and changed retained evidence."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_dsp_proof.py"
 rationale = "Prove complete native residuals and refuse faults in actual DSP checkpoints."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_exports.py"
 rationale = "Exercise complete native exports while preserving the original physical mapping."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_gia.py"
 rationale = "Exercise actual complete GIA proofs, last-output defects and retained-proof custody."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_gia_fallback.py"
 rationale = "Keep the large real exp qualification independent of fast native proof-contract tests."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_json.py"
 rationale = "Exercise lossless acquisition and adverse retained artifacts using actual Yosys output."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_netlist.py"
 rationale = "Actual synthesis netlists preserve complete independent ports, exact parameters and source custody while refusing malformed or aliased hardware."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_partition.py"
 rationale = "Exercises actual native cofactor proofs and refuses missing, overlapping, duplicate or swapped restrictions and altered retained commands, graphs and budgets."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_partition_acquisition.py"
 rationale = "Runs native acquisition boundaries with real elapsed cohort budgets and concurrent artifact corruption, preserving incomplete outcomes and original proof custody."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_polynomial.py"
 rationale = "Exact word polynomials match exhaustive signed integer arithmetic and refuse invalid widths, slices, floors and expansion budgets."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_proof.py"
 rationale = "Exercise actual integrated DSP proofs and refusal of damaged retained evidence."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_records.py"
 rationale = "Check the resource records against emitted RTL and real mapped circuits."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_report.py"
 rationale = "Exercise reports through actual cache, mapping, proof and numerical measurements."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_retention.py"
 rationale = "Actual native proof retention preserves source, output and time while refusing corrupt streams, changed custody, unsafe paths and unqualified native artifacts."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_source_proof.py"
 rationale = "Prove real normalization graphs and reject damaged or genuinely different native evidence."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_structural_proof.py"
 rationale = "Exercise structural comparison on native muxes and a real oversized wire interface."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_toolchain.py"
 rationale = "Exercise installed tools, their actual library data and bounded subprocesses."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_word_graph.py"
 rationale = "Validate independent operands and exact arithmetic against actual native graph faults."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_word_proof.py"
 rationale = "Refuse corrupted correspondences and arithmetic in real native DSP checkpoints."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_words.py"
 rationale = "Real native checkpoints preserve original word products, complete structural dependencies and independently validated DSP configuration."
+
 [[file]]
 path = "tests/test_tools/test_function_synthesis_yosys.py"
 rationale = "Exercise real mapped RTL, complete port bindings and corrupted export refusal."
+
 [[file]]
 path = "tools/function_synthesis.py"
 rationale = "Measure function hardware or report the complete source-bound comparison matrix.  Run from the source checkout with ``python -m tools.function_synthesis``. The compiler package and tooling must originate in that checkout."
+
 [[file]]
 path = "tools/function_synthesis_aiger.py"
 rationale = "Require explicit native equivalence of every declared primary input and output."
+
 [[file]]
 path = "tools/function_synthesis_bdd.py"
 rationale = "Prove all original results over every independent primary input through bounded complete native BDD construction."
+
 [[file]]
 path = "tools/function_synthesis_cache.py"
 rationale = "Reuse exact successful mappings while retaining failed native attempts."
+
 [[file]]
 path = "tools/function_synthesis_checkpoints.py"
 rationale = "Export complete original RTL and physical graphs through native compressed checkpoints with immutable source-bound readback."
+
 [[file]]
 path = "tools/function_synthesis_dsp_contracts.py"
 rationale = "Prove actual configured DSP arithmetic against the inspected native library model."
+
 [[file]]
 path = "tools/function_synthesis_dsp_ports.py"
 rationale = "Complete native DSP configurations and source interface derivations preserve original graphs and require independent unobserved additions with exact retained readback."
+
 [[file]]
 path = "tools/function_synthesis_dsp_proof.py"
 rationale = "Prove all connected DSP inputs and original outputs under universal primitive values."
+
 [[file]]
 path = "tools/function_synthesis_exports.py"
 rationale = "Preserve physical mapping while exporting complete native models only when needed."
+
 [[file]]
 path = "tools/function_synthesis_gia.py"
 rationale = "Compare every named model bit through a retained, full-domain singleton miter."
+
 [[file]]
 path = "tools/function_synthesis_json.py"
 rationale = "Keep original native JSON while admitting its lossless compact serialization."
+
 [[file]]
 path = "tools/function_synthesis_netlist.py"
 rationale = "Read the actual words, ports and primitive connections used by a proof."
+
 [[file]]
 path = "tools/function_synthesis_partition.py"
 rationale = "Native original-input cofactors retain every output difference, with independent full-domain coverage verification and source-bound bounded proof readback."
+
 [[file]]
 path = "tools/function_synthesis_polynomial.py"
 rationale = "Check universal integer word identities with explicit floor and wrap semantics."
+
 [[file]]
 path = "tools/function_synthesis_proof.py"
 rationale = "Qualify actual DSP mappings without changing the original physical synthesis flow."
+
 [[file]]
 path = "tools/function_synthesis_records.py"
 rationale = "Describe function measurements and read the actual mapped Yosys statistics."
+
 [[file]]
 path = "tools/function_synthesis_report.py"
 rationale = "Combine admitted mappings with separately measured numerical error and domains."
+
 [[file]]
 path = "tools/function_synthesis_retention.py"
 rationale = "Complete native proof artifacts retain every original byte and mode in bounded lossless storage, with temporary views for unchanged proof validation."
+
 [[file]]
 path = "tools/function_synthesis_source_proof.py"
 rationale = "Require exact structural keys or a complete native original-domain proof."
+
 [[file]]
 path = "tools/function_synthesis_structural_proof.py"
 rationale = "Compare complete original output functions using exact canonical bit expressions."
+
 [[file]]
 path = "tools/function_synthesis_toolchain.py"
 rationale = "Inspect the actual synthesis executables and libraries used by a measurement."
+
 [[file]]
 path = "tools/function_synthesis_word_graph.py"
 rationale = "Interpret checked combinational word cones over their actual connected bits."
+
 [[file]]
 path = "tools/function_synthesis_word_proof.py"
 rationale = "Prove local product identities and every original word-function connection."
+
 [[file]]
 path = "tools/function_synthesis_yosys.py"
 rationale = "Map standalone RTL and require explicit equivalence of every input/output bit."
+
 [[file]]
 path = "tests/test_removed_engine_loader_shims.py"
 rationale = "Bind the changelog's removed engine-loader re-exports to their old modules and to the engine modules that still provide them."
+
 [[file]]
 path = "src/sc_neurocore/edge/aer_router.py"
 rationale = "Supervise the Go AER router build, start and stop, reporting each through the module logger."
+
 [[file]]
 path = "src/sc_neurocore/accel/julia/solvers/__init__.py"
 rationale = "Run the reference Julia fusion-solver script and log its run and failure instead of printing them."
+
 [[file]]
 path = "tests/test_accel/test_mojo_runner_branches.py"
 rationale = "Exercise the Mojo runner against real stand-in pixi executables and its logged failures."
+
 [[file]]
 path = "tests/test_edge/test_aer_router_daemon.py"
 rationale = "Run the AER router supervisor against real router processes, including a real Go build."
+
 [[file]]
 path = "tests/test_accel/test_julia_fusion_solver.py"
 rationale = "Run the Julia fusion-solver wrapper against real stand-in executables and its logged results."
+
 [[file]]
 path = "src/sc_neurocore/compiler/guarantee_summary.py"
 rationale = "Classify every IR operation by the formal job, co-simulation or stochastic estimate its emitted hardware rests on."
+
 [[file]]
 path = "src/sc_neurocore/cli/commands/compile_ir.py"
 rationale = "Emit one verified IR graph as SystemVerilog with its guarantee summary beside it."
+
 [[file]]
 path = "tests/test_guarantee_summary.py"
 rationale = "Bind the guarantee table to the IR operations, the emitter, the committed formal jobs and real graphs."
+
 [[file]]
 path = "tests/test_cli_dispatch.py"
 rationale = "Exercise version, grouped help and per-command help through the public CLI."
+
 [[file]]
 path = "tests/test_cli_equation.py"
 rationale = "Compile equations through the public CLI, including Yosys synthesis of the emitted module and its failure and skip reports."
+
 [[file]]
 path = "tests/test_cli_architecture.py"
 rationale = "Protect the command package boundary, its single registrations and the removed CLI mirrors."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/dense_cosim.py"
 rationale = "Co-simulate an emitted dense layer graph against its bit-true Python reference, cycle by cycle."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/evidence_packet.py"
 rationale = "Export and verify hash-bound evidence packets for Dense and independently admitted compiler graphs."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/_graph_rtl_check.py"
 rationale = "Qualify graph RTL against its independent reference by co-simulation and bounded proof."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/_graph_runtime_checks.py"
 rationale = "Describe independent Boolean checks and how Icarus terminations are matched."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/_graph_cosim_model.py"
 rationale = "Document the independent raw-word graph simulation and deterministic stimulus contract."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/graph_cosim.py"
 rationale = "Document the exact RTL sources, output comparison and trace contract used by graph evidence packets."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/evidence_toolchain.py"
 rationale = "Run the committed formal jobs, Yosys synthesis and out-of-context place and route a packet records, and identify the tools and the source."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/_ecp5_route_evidence.py"
 rationale = "Document the exact ECP5 routing input, reported clocks and comparable resource bounds."
@@ -9185,6 +9175,7 @@ rationale = "Document the exact ECP5 routing input, reported clocks and comparab
 [[file]]
 path = "tests/test_ecp5_route_evidence.py"
 rationale = "Drive every refusal of the ECP5 route evidence with real tools, compiler output and a recorded route."
+
 [[file]]
 path = "src/sc_neurocore/safety_cert/_vivado_route_evidence.py"
 rationale = "Document the exact Vivado inputs, measured Zynq resources and internal setup timing."
@@ -9204,78 +9195,103 @@ rationale = "Pin the inline coverage pragmas and the exclude_lines list of the p
 [[file]]
 path = "tests/test_vivado_ci_contract.py"
 rationale = "Hold the coverage omit of the Vivado runner to one path and to its real-Vivado measurement."
+
 [[file]]
 path = "tests/test_evidence_toolchain_division.py"
 rationale = "Bind the packet and toolchain division: historical imports reach the same objects, the runners own their qualified names and pickles, and the packet defines only the packet."
+
 [[file]]
 path = "src/sc_neurocore/cli/commands/evidence_packet.py"
 rationale = "Export or verify an evidence packet from the command line with exit status zero or one."
+
 [[file]]
 path = "tests/test_dense_cosim.py"
 rationale = "Bind the dense layer reference to the emitted RTL, the neuron models, planted faults and refusals."
+
 [[file]]
 path = "tests/test_evidence_packet.py"
 rationale = "Export real packets, run their formal and synthesis members, and refuse every tamper class."
+
 [[file]]
 path = "tests/test_graph_evidence_packet.py"
 rationale = "Run composed graphs through the actual export, verification, and bit-true Icarus comparison."
+
 [[file]]
 path = "tests/test_fixed_kernel_evidence_packet.py"
 rationale = "Check concrete Kuramoto and attention outputs through the public evidence exporter, simulator, verifier, and bounded miter."
+
 [[file]]
 path = "tests/test_stream_evidence_packet.py"
 rationale = "Check packed bitwidths, completed temporal windows, counting and decoding through the evidence CLI and bounded miter."
+
 [[file]]
 path = "tests/test_arithmetic_evidence_packet.py"
 rationale = "Check signed and wide raw arithmetic through the public evidence CLI, Icarus and the bounded miter."
+
 [[file]]
 path = "tests/test_runtime_check_evidence_packet.py"
 rationale = "Verify matching and mismatching native runtime failures through the packet and proof paths."
+
 [[file]]
 path = "tests/test_typed_register_evidence_packet.py"
 rationale = "Verify native typed words and simultaneous enabled stores through the real evidence CLI."
+
 [[file]]
 path = "src/sc_neurocore/studio/hardware_path.py"
 rationale = "Take one catalogue model through its capability gate, RTL, bit-exact co-simulation, guarantee summary and synthesis, refusing by name at each stage; the guarantee names it re-exports are the classification module's own objects."
+
 [[file]]
 path = "src/sc_neurocore/studio/model_guarantee.py"
 rationale = "Classify what one model's emitted RTL is guaranteed by: co-simulated only, the catalogue formal job by byte identity, and the sealed readiness labels, with no formal job run here."
+
 [[file]]
 path = "tests/test_studio_model_guarantee_split.py"
 rationale = "Bind the hardware path and guarantee split: historical imports reach the same objects, the classification owns its qualified names and pickles, and the moved helpers left the hardware path."
+
 [[file]]
 path = "src/sc_neurocore/cli/commands/hardware_path.py"
 rationale = "Run the hardware path of one model or list the supported set from the command line with exit status zero or one."
+
 [[file]]
 path = "tools/hardware_path_support.py"
 rationale = "Write or check the supported-set table derived from the per-model capability matrix."
+
 [[file]]
 path = "tests/test_studio_hardware_path.py"
 rationale = "Run real models through every stage, bind every artefact digest and reach every refusal, including the bit-exact stop and both formal classes."
+
 [[file]]
 path = "tests/test_cli_hardware_path.py"
 rationale = "Check the hardware-path command's exit statuses, refusal messages, parameter parsing and list output."
+
 [[file]]
 path = "tests/test_hardware_path_support_doc.py"
 rationale = "Keep the tracked supported-set table equal to the derivation from the capability matrix."
+
 [[file]]
 path = "src/sc_neurocore/studio/resource_feedback.py"
 rationale = "Synthesise, place and route one graph out of context on the iCE40 UP5K and judge I/O, capacity, timing and the static estimate as pass, violation or undetermined."
+
 [[file]]
 path = "src/sc_neurocore/cli/commands/resource_check.py"
 rationale = "Run the resource and timing check of one IR graph from the command line with exit status zero, one or two."
+
 [[file]]
 path = "tools/ice40_up5k_calibration.py"
 rationale = "Refit the iCE40 UP5K calibration from its record, check every design and weight probe, print the cited figures and generate the engine constants."
+
 [[file]]
 path = "tests/test_studio_resource_feedback.py"
 rationale = "Judge real graphs with Yosys and nextpnr and reach every verdict branch, boundary and planted estimate violation."
+
 [[file]]
 path = "tests/test_cli_resource_check.py"
 rationale = "Check the resource-check command's exit statuses, report file and refusals."
+
 [[file]]
 path = "tests/test_ir_sv_target_report.py"
 rationale = "Bind the device-target emission and its report to the committed calibration record through the native bridge."
+
 [[file]]
 path = "tests/test_tools/test_ice40_up5k_calibration.py"
 rationale = "Refit the committed record and refuse every planted violation of its bound, probe rules and held-out isolation."
@@ -10043,9 +10059,11 @@ rationale = "Fixtures and integer reference traces for the NIR command-line test
 [[file]]
 path = "tests/test_cosim_sc_wb_nmda_magnesium_block.py"
 rationale = "Co-simulation of the NMDA magnesium-block RTL against its integer oracle and its source model."
+
 [[file]]
 path = "tests/test_surrogate_lif_gradient_at_the_pre_reset_membrane.py"
 rationale = "Pin the surrogate LIF gradient at the membrane before any reset on spike and sub-threshold steps, and 0 while refractory."
+
 [[file]]
 path = "tests/dna_kinetics_refusal_cases.py"
 rationale = "Hold the DNA kinetic runs both simulators refuse, with the one message each gives, and the circuit their accepted traces are compared on."
@@ -10061,9 +10079,11 @@ rationale = "Bind the engine's kinetic refusals to ValueError in a live interpre
 [[file]]
 path = "tests/test_bridges/test_dna_mapper_new_gate_types.py"
 rationale = "Bind MUX, AMPLIFIER and BUFFER compilation and rate dispatch, and the refusal of a kind without a rate law."
+
 [[file]]
 path = "tests/test_surrogate_parameters_refused.py"
 rationale = "A surrogate steepness that is not finite and above 0 raises ValueError through every class that takes one."
+
 [[file]]
 path = "tools/security_scan/python_dependency_audit.py"
 rationale = "Run pip-audit on every committed lock with coverage proof and block every finding that no reviewed exception accepts."
@@ -10299,10 +10319,10 @@ rationale = "Bind the inference server to authored refusals, fixed fault answers
 [[file]]
 path = "src/sc_neurocore/serve/server.py"
 rationale = "Serve one network step per request with authored refusals, fixed fault answers, a bounded body and a locked reset."
+
 [[file]]
 path = "src/sc_neurocore/asic_flow/liberty_corners.py"
 rationale = "Public verified open-PDK Liberty suffix tables and PVT corner definitions."
-
 
 [[file]]
 path = "benchmarks/bench_asic_flow.py"
@@ -10883,6 +10903,7 @@ rationale = "Hold the generated JSON sidecars to the ownership contract and to t
 [[file]]
 path = "tests/test_tools/test_build_accel_backends_discover_and_paths.py"
 rationale = "Verify that accelerator discovery recognises guarded native loaders and pairs their library paths with the right sources."
+
 [[file]]
 path = "tools/julia_lane_inventory.py"
 rationale = "Classify every tracked Julia source by its declarations, its exact Python loader paths and whether Julia parses it, generated and checked for drift."
@@ -10994,6 +11015,7 @@ rationale = "Read every shipped module's syntax tree and hold each import of a w
 [[file]]
 path = "src/sc_neurocore/bridges/photonic_codesign.py"
 rationale = "Photonic co-design bridge; it needs sc_neurocore.optics as a whole, so an installed wheel refuses its import with the source-checkout reason."
+
 [[file]]
 path = "tools/accel_stub_triage.py"
 rationale = "Class the Python original of every accelerated-lane stub as a compute kernel or application code by a stated rule, generated and checked for drift."
@@ -22053,6 +22075,7 @@ rationale = "Document stochastic-computing recurrent reservoir layer and input v
 [[file]]
 path = "tests/test_bitstream_encoder_and_layers_nonfinite_refusal.py"
 rationale = "Verify non-finite and shape refusals across BitstreamEncoder and SC layers."
+
 [[file]]
 path = "tests/test_neurons_seed_domain.py"
 rationale = "Pin every seeded catalogue model to the seed domain it declares and its constructor enforces, and check that populations and the experiment contract use that domain."
@@ -22068,6 +22091,7 @@ rationale = "Verify constructor, runtime, multi-backend, and overflow-rollback g
 [[file]]
 path = "tests/test_equation_neuron_transactional_rollback.py"
 rationale = "Verify atomic rollback of EquationNeuron state, graded spike value and RNG streams."
+
 [[file]]
 path = "tests/hdl_gen/test_verilog_generator_dense_matrix.py"
 rationale = "Pin 1-D Dense emission to its base digests, bind 2-D weight matrices to sc_dense_matrix_layer with seeds and current range, refuse unhonourable seeds, and witness per-row spikes in Icarus and Rust mirror parity."
@@ -22435,9 +22459,11 @@ rationale = "Verify engine-free finiteness, domain, overflow-safety, rollback gu
 [[file]]
 path = "tests/test_huber_braun_rust_python_parity.py"
 rationale = "Verify require_engine()-gated bit-exact Huber-Braun Rust/Python libm parity."
+
 [[file]]
 path = "tests/test_readme_landing_page.py"
 rationale = "Exercise SC-NeuroCore: the README stays a landing page whose Documentation links reach site pages, including every page that took a README reference section."
+
 [[file]]
 path = "src/sc_neurocore/neurons/models/glm_neuron.py"
 rationale = "Generalised linear model neuron with stimulus and spike-history filters and a seed checked against its declared domain."
@@ -22577,6 +22603,7 @@ rationale = "Document and verify numerical boundaries, physical accounting or bo
 [[file]]
 path = "tests/test_bipolar_streaming.py"
 rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
 [[file]]
 path = "src/sc_neurocore/network/_spike_capture.py"
 rationale = "Record the source interval and event slice for a completed simulation capture."
@@ -23080,6 +23107,7 @@ rationale = "Verify model-documentation identity, descriptor, re-export, classif
 [[file]]
 path = "tests/test_studio_action_evidence.py"
 rationale = "Verify the public worker evidence payload, type annotations, and cold imports."
+
 [[file]]
 path = "studio/desktop/tests/test_release_archive.py"
 rationale = "Exercise the Linux release layout, verify all extracted modes and contents, preserve the original runtime and refuse ambiguous Qt directories."
@@ -23371,7 +23399,6 @@ rationale = "Document derivation and verification of retained co-simulation resu
 [[file]]
 path = "tests/test_cosim_packet_evidence.py"
 rationale = "Exercise the installed packet contract for Dense and checked graph traces."
-
 
 [[file]]
 path = "src/sc_neurocore/safety_cert/_packet_publication.py"
@@ -23704,6 +23731,7 @@ rationale = "Exercise native graph replay and reject a substituted Dense provide
 [[file]]
 path = "tests/test_studio_model_cosim.py"
 rationale = "Exercise model cosimulation through the shared native command boundary."
+
 [[file]]
 path = "tests/test_studio_analysis_costs.py"
 rationale = "Verify published analysis cost formulas, weighted sample caps and invalid cost inputs."
@@ -24819,3 +24847,7 @@ rationale = "Exercises changed limits, file moves and deliberate expiry against 
 [[file]]
 path = "tools/cosim_axonal_delay_verilog.py"
 rationale = "The delay benches compare held and free-running taps with a Python model."
+
+[[file]]
+path = "tests/test_nir_bridge/test_graph_execution.py"
+rationale = "Names, loops, length and widths of executed and exported NIR graphs."

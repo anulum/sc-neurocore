@@ -57,6 +57,14 @@ def _shape3_tuple_from_type(type_map: Any, key: str) -> tuple[int, int, int] | N
     return (shape[0], shape[1], shape[2])
 
 
+def _lanes(name: str, x: np.ndarray[Any, Any], neurons: int) -> np.ndarray[Any, Any]:
+    """Return a population's input as one vector, refused in any other width."""
+    lanes = np.atleast_1d(x).flatten()
+    if neurons != 1 and len(lanes) not in (1, neurons):
+        raise NirRefusal(f"node {name!r} has {neurons} neurons and got {len(lanes)} input values")
+    return lanes
+
+
 @dataclass
 class SCInputNode:
     """Graph entry point — passes input through unchanged."""
@@ -146,10 +154,9 @@ class SCLIFNode:
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance Euler voltage, detect spikes and apply the selected reset."""
         assert self.v is not None
-        x = np.atleast_1d(x).flatten()
+        x = _lanes(self.name, x, self.n_neurons)
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
-        x = x[: self.n_neurons]
         prior_reset = (
             (self.v > self.v_threshold) if self.reset_mode == "snntorch-subtract" else None
         )
@@ -223,10 +230,9 @@ class SCIFNode:
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Integrate input current, detect spikes and apply the selected IF reset."""
-        x = np.atleast_1d(x).flatten()
+        x = _lanes(self.name, x, self.n_neurons)
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
-        x = x[: self.n_neurons]
         if self.v is None:
             raise RuntimeError("IF state was not initialised")
         prior_reset = (
@@ -286,10 +292,9 @@ class SCLINode:
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance the leaky Euler state and return the resulting voltage."""
         assert self.v is not None
-        x = np.atleast_1d(x).flatten()
+        x = _lanes(self.name, x, self.n_neurons)
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
-        x = x[: self.n_neurons]
         dv = (self.v_leak - self.v + self.r * x) * (self.dt / self.tau)
         self.v += dv
         return self.v.copy()
@@ -587,10 +592,9 @@ class SCCubaLIFNode:
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance synaptic current before membrane voltage, then detect and reset spikes."""
         assert self.v is not None and self.i_syn is not None
-        x = np.atleast_1d(x).flatten()
+        x = _lanes(self.name, x, self.n_neurons)
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
-        x = x[: self.n_neurons]
         di = (-self.i_syn + self.w_in * x) * (self.dt / self.tau_syn)
         self.i_syn += di
         prior_reset = (
@@ -670,10 +674,9 @@ class SCCubaLINode:
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance the synaptic and membrane Euler states and return voltage."""
         assert self.v is not None and self.i_syn is not None
-        x = np.atleast_1d(x).flatten()
+        x = _lanes(self.name, x, self.n_neurons)
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
-        x = x[: self.n_neurons]
         di = (-self.i_syn + self.w_in * x) * (self.dt / self.tau_syn)
         self.i_syn += di
         dv = (self.v_leak - self.v + self.r * self.i_syn) * (self.dt / self.tau_mem)

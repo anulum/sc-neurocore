@@ -794,7 +794,7 @@
 "src/sc_neurocore/nir_bridge/hardware_targets.py" = { D202 = 7 }
 "src/sc_neurocore/nir_bridge/neuron_graph_builder.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/neuron_graph_contracts.py" = { DOC601 = 4, DOC603 = 4 }
-"src/sc_neurocore/nir_bridge/parser.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 3, DOC503 = 2 }
+"src/sc_neurocore/nir_bridge/parser.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 2 }
 "src/sc_neurocore/nir_bridge/quantise_params.py" = { DOC605 = 1 }
 "src/sc_neurocore/nir_bridge/snntorch_bridge.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/nir_bridge/stdp.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }

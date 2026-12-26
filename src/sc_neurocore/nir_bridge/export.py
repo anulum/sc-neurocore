@@ -216,15 +216,7 @@ def to_nir(network, path: str | Path | None = None) -> nir.NIRGraph:  # type: ig
     # Replace delay edges with original recurrent edges
     clean_edges = []
     for src, dst in edges:
-        if src.startswith("_delay_") and src in network._recurrent_map:
-            # Restore original back edge: recurrent_source -> dst
-            original_src = network._recurrent_map[src]
-            clean_edges.append((original_src, dst))
-        elif dst.startswith("_delay_"):
-            # Skip the edge feeding INTO the delay node (it's implicit)
-            continue
-        else:
-            clean_edges.append((src, dst))
+        clean_edges.append((network._recurrent_map.get(src, src), dst))
 
     if Counter(clean_edges) == Counter(network._nir_source_edges):
         clean_edges = network._nir_source_edges.copy()

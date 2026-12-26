@@ -210,7 +210,19 @@ does for every upload.
 Graphs with cycles (feedback connections) are automatically handled by
 inserting unit-delay nodes on back edges. The delay node buffers the
 previous timestep's value, breaking algebraic loops while preserving
-temporal dynamics. See `_UnitDelayNode`.
+temporal dynamics. See `_UnitDelayNode`. The added node takes a name that the
+graph does not use, and `to_nir()` writes the edges of the source again, so no
+name of your own nodes is reserved. A graph may be of any length. Complete
+`nodes` and `edges` before the first use of a network: its order is found once,
+and a later change has no place in it.
+
+### Running a Network
+
+`network.step(inputs)` and `network.run(inputs, steps)` take the values by the
+name of the input node. An input that is left out is zero; a name that is no
+input of the network raises `NirRefusal`. A population takes one value for each
+of its neurons, or a single value for all of them, and names itself when it gets
+any other number. A population of one neuron takes the width of its first input.
 
 ### Multi-Port Subgraphs
 
