@@ -33,7 +33,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from sc_neurocore.studio.workspace_lock import LOCK_DIR, MAX_FILE_NAME_BYTES, lock_path
+from sc_neurocore.studio.workspace_lock import (
+    LOCK_DIR,
+    MAX_FILE_NAME_BYTES,
+    lock_path,
+    name_fits,
+)
 from sc_neurocore.studio.workspace_records import (
     project_identity,
     recorded_time,
@@ -228,6 +233,14 @@ def fork_workspace(
     )
 
 
+def _branch_name(name: str, base_revision: int) -> str:
+    """Name a branch after its source, which is cut where the whole would be too long."""
+    origin = f" (from revision {base_revision})"
+    while not name_fits(name + origin):
+        name = name[:-1].rstrip()
+    return name + origin
+
+
 def branch_conflicting_edit(
     store: WorkspaceStore,
     name: str,
@@ -253,7 +266,8 @@ def branch_conflicting_edit(
     base_revision : int
         The revision the editor was working from.
     branch_name : str | None, default=None
-        Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
+        Name for the branch. Defaults to ``"<name> (from revision <n>)"``, with the end of a
+        long name left out.
     owner : str, default="local"
         Owner recorded on the newly created branch workspace.
     actor : str | None, default=None
@@ -279,7 +293,7 @@ def branch_conflicting_edit(
         A workspace of that name already exists; branching never overwrites one.
     """
     store.load(name, revision=base_revision, actor=actor, is_admin=is_admin, project_id=project_id)
-    target = branch_name or f"{name} (from revision {base_revision})"
+    target = branch_name or _branch_name(name, base_revision)
     return store.save(
         target,
         state,

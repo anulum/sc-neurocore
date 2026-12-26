@@ -73,6 +73,30 @@ def test_the_longest_name_works_in_every_operation(
     assert client.post(f"/api/project/{name}/fork", json={"new_name": "copy"}).status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        ("n" * 128, "n" * 110),
+        ("n" * 109 + " end", "n" * 109),
+        ("名" * 78, "名" * 72),
+        ("n" * 110, "n" * 110),
+    ],
+)
+def test_a_branch_of_a_long_name_needs_no_name_of_its_own(
+    client: TestClient, name: str, kept: str
+) -> None:
+    """The refused edit is kept under a name that fits and says what it diverged from."""
+    _save(client, name, STATE, None)
+    response = client.post(
+        f"/api/project/{name}/branch-refused-edit",
+        json={"base_revision": 1, "state": {"note": "refused"}},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["branched"] == f"{kept} (from revision 1)"
+    stored = client.get(f"/api/project/load/{kept} (from revision 1)")
+    assert stored.json()["state"] == {"note": "refused"}
+
+
 @pytest.mark.parametrize("name", ["n" * 129, "ž" * 117 + "n", "名" * 78 + "n", "😀" * 59])
 def test_a_longer_name_is_refused_with_its_limits(
     client: TestClient, tmp_path: Path, name: str

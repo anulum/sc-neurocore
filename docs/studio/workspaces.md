@@ -338,8 +338,8 @@ endpoint checks that the source revision exists before creating the branch.
 
 `POST /api/project/{name}/branch-refused-edit` stores the refused state as the
 first revision of its own workspace, named for what it diverged from —
-`column (from revision 1)`. Both edits then exist as revisions and either can
-be loaded, exported or compared; nothing merges them automatically, because a
+`column (from revision 1)`; the end of a long name is left out. Both edits then
+exist as revisions and either can be loaded, exported or compared; nothing merges them automatically, because a
 merge of two Studio states is a scientific judgement and not a textual one.
 
 It refuses a `base_revision` that does not exist — an edit that diverged from
