@@ -43,7 +43,9 @@ def add_scnir_command(
     parser.add_argument("action", nargs="?", choices=_ACTIONS, help="SC-NIR operation")
     parser.add_argument("scnir_path", nargs="?", help="Document, NIR model, or evidence root")
     parser.add_argument("--output", "-o", default=None, help="Optional output document or report")
-    parser.add_argument("--dt", type=float, default=1.0, help="NIR simulation timestep")
+    parser.add_argument(
+        "--dt", type=float, default=None, help="NIR timestep (recorded clock, otherwise 1)"
+    )
     parser.add_argument("--T", type=int, default=256, help="Stochastic bitstream length")
     parser.set_defaults(handler=run_scnir)
 
@@ -162,7 +164,7 @@ def run_scnir(args: argparse.Namespace) -> int:
             path,
             output_path=args.output,
             config=SCNIRConversionConfig(bitstream_length=int(args.T)),
-            dt=float(args.dt),
+            dt=args.dt,
         )
     except (OSError, SCNIRValidationError, ValueError, ImportError) as exc:
         print(f"SC-NIR export failed: {exc}")

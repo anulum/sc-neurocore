@@ -93,7 +93,7 @@ def compile_nir_graph(
     graph: Any,
     *,
     module_name: str = "sc_nir_network",
-    dt: float = 1.0,
+    dt: float | None = 1.0,
     data_width: int = 16,
     fraction: int = 8,
     source_kind: Literal["lfsr", "sobol"] = "lfsr",
@@ -101,7 +101,11 @@ def compile_nir_graph(
 ) -> dict[str, Any]:
     """Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
-    The result carries ``interchange_notes``: what importing the graph assumed
+    ``dt`` is the timestep of the circuit, by default one time unit. With ``None`` the circuit
+    keeps the step that the graph records, and a graph without one is compiled for one time
+    unit. A step that contradicts the graph is refused. The result states the step as ``dt``.
+
+    It also carries ``interchange_notes``: what importing the graph assumed
     (the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says
     how many steps the spikes come behind their input, and which loops are late.
     """
@@ -110,7 +114,7 @@ def compile_nir_graph(
     if source_kind not in _ALLOWED_SOURCE_KINDS:
         raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
     network = from_nir(graph, dt=dt)
-    neuron_graph = from_scnetwork(network, dt=dt, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
+    neuron_graph = from_scnetwork(network, dt=network.dt, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
     result = compile_network_to_fpga(
         neuron_graph,
         module_name=module_name,
@@ -121,6 +125,7 @@ def compile_nir_graph(
     )
     return {
         "module_name": result.module_name,
+        "dt": network.dt,
         "total_neurons": result.total_neurons,
         "total_synapses": result.total_synapses,
         "q_format": result.q_format,
@@ -160,7 +165,8 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     data : bytes
         The document as it was uploaded.
     **options : Any
-        Forwarded to :func:`compile_nir_graph`.
+        Forwarded to :func:`compile_nir_graph`. Without ``dt`` the circuit keeps the timestep of the
+        document.
 
     Returns
     -------
@@ -189,4 +195,5 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
         version = read_nir_file_version(path)
     finally:
         os.unlink(path)
-    return {**compile_nir_graph(graph, **options), "nir_version": version}
+    settings = {"dt": None, **options}
+    return {**compile_nir_graph(graph, **settings), "nir_version": version}

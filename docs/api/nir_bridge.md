@@ -275,7 +275,7 @@ detail)`:
 
 | Kind | Recorded when |
 | --- | --- |
-| `assumed` | dt/reset where the graph has no execution extension; a recurrent edge realised with a one-timestep delay |
+| `assumed` | dt/reset where the graph states neither itself, in the execution extension or in Studio's metadata; a recurrent edge realised with a one-timestep delay |
 | `approximated` | a delay that is not a whole number of timesteps; an `Input` or `Output` with more than one port (only the first is used); a multi-port subgraph used as one node |
 | `not-carried` | live node state on export; pooling input shapes are derived from the graph rather than written as primitive fields |
 
@@ -284,12 +284,14 @@ values raise `ValueError`. The last convention includes the previous membrane
 reset signal in detection and is distinct from ordinary SC subtract after
 overshoot. Graph and primitive metadata are copied independently. The versioned
 `sc_neurocore.execution` extension carries dt/reset; default import restores it
-and conflicting explicit options are refused. `sc_neurocore.graph_order` retains
+and conflicting explicit options are refused. A file from Studio without the
+extension gives its timestep from `sc_neurocore.studio`. `sc_neurocore.graph_order` retains
 node/edge ordering through HDF5 and refuses stale topology declarations. A network read from a `.nir` file keeps the NIR
 version the file records in `network.nir_version` (`None` for an in-memory
 graph or a file that stores no version). `sc-neurocore compile-nir` prints the
 notes, and the Studio's `/api/nir/compile` returns them as
-`interchange_notes` together with `nir_version`.
+`interchange_notes` together with `nir_version` and with `dt`, the timestep of
+the circuit: the one that the file states, or else one time unit.
 
 Exporting cannot carry everything either:
 `sc_neurocore.nir_bridge.interchange_notes.export_notes(network)` lists what

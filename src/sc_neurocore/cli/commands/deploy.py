@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from typing import Any
 
 from sc_neurocore.hdl.native_tools import absolute_tool_path
 
@@ -47,7 +48,9 @@ def add_deploy_command(
         choices=["ice40", "ecp5", "artix7", "zynq", "web"],
     )
     parser.add_argument("--output", "-o", default="build", help="Deployment output directory")
-    parser.add_argument("--dt", type=float, default=1.0, help="Model timestep")
+    parser.add_argument(
+        "--dt", type=float, default=None, help="Model timestep (recorded clock, otherwise 1)"
+    )
     parser.add_argument("--T", type=int, default=256, help="Stochastic bitstream length")
     parser.add_argument(
         "--checkpoint-sha256",
@@ -118,7 +121,7 @@ def run_deploy(args: argparse.Namespace) -> int:
         str(args.model),
         str(args.target),
         str(args.output),
-        float(args.dt),
+        args.dt,
         int(args.T),
         checkpoint_sha256=args.checkpoint_sha256,
         calibration_path=args.calibration,
@@ -131,11 +134,28 @@ def _is_valid_sha256_digest(value: str) -> bool:
     return bool(_SHA256_RE.fullmatch(value))
 
 
+def _load_nir(model_path: str, dt: float | None) -> Any:
+    """Read a NIR file at its own timestep or the given one; None after printing a refusal."""
+    from sc_neurocore.nir_bridge import from_nir
+    from sc_neurocore.refusals import AuthoredRefusal
+
+    if not Path(model_path).is_file():
+        print(f"Error: model file not found: {model_path}")
+        return None
+    try:
+        return from_nir(model_path, dt=dt)
+    except AuthoredRefusal as refusal:
+        print(f"Error: {refusal}")
+    except (OSError, TypeError, ValueError):
+        print(f"Error: {model_path} is not a NIR graph that can be read")
+    return None
+
+
 def _deploy_model(
     model_path: str,
     target: str,
     output_dir: str,
-    dt: float,
+    dt: float | None,
     bitstream_length: int,
     *,
     checkpoint_sha256: str | None = None,
@@ -153,8 +173,8 @@ def _deploy_model(
         Hardware family or ``web`` deployment target.
     output_dir : str
         Destination directory for generated artefacts.
-    dt : float
-        Imported model timestep.
+    dt : float | None
+        Timestep of the model, or ``None`` for the one that a NIR file states.
     bitstream_length : int
         Stochastic bitstream length used by the generated workload model.
     checkpoint_sha256 : str | None, default=None
@@ -189,21 +209,15 @@ def _deploy_model(
         print(f"Error: unsupported file format '{ext}'. Supported: .nir, .pt")
         return 1
     files = _project_files(target, converted=ext != ".nir")
-    changed = [] if overwrite else _changed_files(output_dir, files)
-    if changed:
-        print(f"Error: {output_dir} holds files that differ from those of this deployment:")
-        for name in changed:
-            print(f"  {name}")
-        print("Choose another --output, or replace them with --overwrite.")
+    if not overwrite and _holds_other_files(output_dir, files):
         return 1
 
     # Step 1: Load model
     if ext == ".nir":
-        print("[1/5] Loading NIR graph...")
-        from sc_neurocore.nir_bridge import from_nir
-
-        network = from_nir(model_path, dt=dt)
-        print(f"  Loaded {len(network.topo_order)} nodes")
+        network = _load_nir(model_path, dt)
+        if network is None:
+            return 1
+        print(f"[1/5] Loaded {len(network.topo_order)} nodes, timestep {network.dt!r}")
         print("[2/5] The NIR graph is validated only; no RTL is generated for it")
     else:
         print("[1/5] Loading the trusted PyTorch checkpoint and converting its network...")
@@ -293,12 +307,19 @@ def _print_next_step(output_dir: str, tool: str) -> None:
         print(f"  cd {output_dir} && vivado -mode batch -source project.tcl")
 
 
-def _deploy_web(model_path: str, output_dir: str, dt: float, bitstream_length: int) -> int:
+def _deploy_web(model_path: str, output_dir: str, dt: float | None, bitstream_length: int) -> int:
     """Write the browser deployment and return the status of the command."""
     from sc_neurocore.edge.web_deploy import WebDeploymentConfig, build_web_deployment
 
+    if model_path.lower().endswith(".nir"):
+        network = _load_nir(model_path, dt)
+        if network is None:
+            return 1
+        dt = network.dt
     try:
-        config = WebDeploymentConfig(dt=dt, bitstream_length=bitstream_length)
+        config = WebDeploymentConfig(
+            dt=1.0 if dt is None else dt, bitstream_length=bitstream_length
+        )
         manifest = build_web_deployment(model_path, output_dir, config)
     except (OSError, ValueError) as exc:
         print(f"Error: {exc}")
@@ -549,6 +570,17 @@ clean:
 \trm -f *.json *.{placed_suffix} *.{bitstream}
 """,
     )
+
+
+def _holds_other_files(output_dir: str, files: dict[str, str]) -> bool:
+    """Print the files of the output directory that a deployment would change, if there are any."""
+    changed = _changed_files(output_dir, files)
+    if changed:
+        print(f"Error: {output_dir} holds files that differ from those of this deployment:")
+        for name in changed:
+            print(f"  {name}")
+        print("Choose another --output, or replace them with --overwrite.")
+    return bool(changed)
 
 
 def _changed_files(output_dir: str, files: dict[str, str]) -> list[str]:

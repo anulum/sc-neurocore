@@ -36566,6 +36566,23 @@ for anything but a weight stream of the graph, end in a
 ### Function `export_scnir_from_nir(model_path, *, output_path, config, dt)`
 Read a NIR model, export SC-NIR metadata, and write it to JSON.
 
+Parameters
+----------
+model_path : str | Path
+    The NIR file.
+output_path : str | Path
+    Where the JSON document is written.
+config : SCNIRConversionConfig
+    Number format and streams of the document.
+dt : float | None, default=1.0
+    Timestep. With ``None`` it is the one that the file records, or else one time unit. A value
+    that contradicts the file is refused.
+
+Returns
+-------
+SCNIRDocument
+    The document that was written.
+
 ---
 
 ## Module `ir.scnir_handoff_audit`
@@ -49690,6 +49707,25 @@ dt : float
 reset_mode : str
     Immediate reset to the declared reset potential, or threshold subtraction.
 
+
+### Function `recorded_execution_settings(metadata)`
+Return the timestep and the reset convention that a graph states itself.
+
+Parameters
+----------
+metadata : Mapping&#91;str, object&#93;
+    Graph metadata read by the reference NIR library.
+
+Returns
+-------
+ExecutionSettings | None
+    The settings of the execution extension, or else those of the metadata that
+    Studio writes. ``None`` when the graph holds neither.
+
+Raises
+------
+NirRefusal
+    The metadata is no mapping, or the statement it holds cannot be read.
 
 ### Function `read_execution_settings(metadata, *, dt, reset_mode)`
 Resolve import options against the execution contract in NIR metadata.
@@ -67590,7 +67626,11 @@ ValueError
 ### Function `compile_nir_graph(graph, *, module_name, dt, data_width, fraction, source_kind, target)`
 Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
-The result carries ``interchange_notes``: what importing the graph assumed
+``dt`` is the timestep of the circuit, by default one time unit. With ``None`` the circuit
+keeps the step that the graph records, and a graph without one is compiled for one time
+unit. A step that contradicts the graph is refused. The result states the step as ``dt``.
+
+It also carries ``interchange_notes``: what importing the graph assumed
 (the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says
 how many steps the spikes come behind their input, and which loops are late.
 
@@ -67602,7 +67642,8 @@ Parameters
 data : bytes
     The document as it was uploaded.
 **options : Any
-    Forwarded to :func:`compile_nir_graph`.
+    Forwarded to :func:`compile_nir_graph`. Without ``dt`` the circuit keeps the timestep of the
+    document.
 
 Returns
 -------

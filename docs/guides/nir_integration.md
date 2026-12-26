@@ -87,8 +87,10 @@ incorrect inferred output shape are refused with the conflicting geometry.
 the timestep and reset convention as JSON text under `sc_neurocore.execution`
 (schema `sc-neurocore.nir-execution.v1`). A default `from_nir(path)` restores
 those settings. Explicit options that contradict the recorded settings fail.
-A graph without this extension uses the SC reference defaults: `dt=1.0` and
-reset to `v_reset`.
+A file that Studio exports holds the same extension. One that Studio exported
+before it did so states its timestep under `sc_neurocore.studio` only, and that
+timestep is used as well. A graph with neither uses the SC reference defaults:
+`dt=1.0` and reset to `v_reset`.
 
 The `sc_neurocore.graph_order` extension (schema
 `sc-neurocore.nir-order.v1`) retains node and edge order, including repeated

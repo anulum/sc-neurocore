@@ -770,7 +770,7 @@ sc-neurocore compile-nir <model> [options]
 | `--target` | `ice40` | FPGA target |
 | `-o, --output` | `build` | Output directory |
 | `--module-name` | `sc_equation_neuron` | Top module name |
-| `--dt` | `1.0` | Simulation timestep |
+| `--dt` | that of the file, else `1.0` | Simulation timestep |
 | `--T` | `256` | SC-NIR bitstream length |
 | `--source-kind` | `lfsr` | Source modules to emit: `lfsr` or `sobol` |
 | `--base-seed` | `1` | First deterministic source seed |

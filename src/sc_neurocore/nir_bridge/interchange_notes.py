@@ -37,7 +37,7 @@ from typing import Any, Literal
 import nir
 import numpy as np
 
-from .execution_metadata import EXECUTION_METADATA_KEY
+from .execution_metadata import recorded_execution_settings
 
 NoteKind = Literal["assumed", "approximated", "not-carried"]
 
@@ -145,9 +145,10 @@ def import_notes(
     list[InterchangeNote]
         Graph-level notes first, then per-node and per-edge notes in graph order.
     """
+    recorded = recorded_execution_settings(graph.metadata) is not None
     notes = (
         []
-        if EXECUTION_METADATA_KEY in graph.metadata
+        if recorded
         else [
             InterchangeNote(
                 "assumed",
@@ -156,7 +157,7 @@ def import_notes(
             )
         ]
     )
-    if EXECUTION_METADATA_KEY not in graph.metadata and _contains_spiking(graph):
+    if not recorded and _contains_spiking(graph):
         notes.append(
             InterchangeNote(
                 "assumed",

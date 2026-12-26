@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6634
+expected_file_count = 6635
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1407,6 +1407,7 @@ rationale = "The hosted step prepares every dependency of a Rust documentation m
 [[file]]
 path = "tests/test_tools/test_scan_wheel_isa.py"
 rationale = "Compares counts on compiled libraries, tests both reporting modes and measures memory during a scan."
+
 [[file]]
 path = "tests/test_tools/test_scanner_lane.py"
 rationale = "A run of a scanner has a judgement only if the program ended and wrote its report."
@@ -26242,6 +26243,10 @@ rationale = "Exercises the choice of a runtime for the working-memory network wi
 [[file]]
 path = "tests/test_sc_compte_wm_network_spec.py"
 rationale = "Exercises the settings and stimuli of the working-memory network."
+
+[[file]]
+path = "tests/test_studio_nir_timestep.py"
+rationale = "One network runs from its file at one timestep in Studio, the bridge and the compiler."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

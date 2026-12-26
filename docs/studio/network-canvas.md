@@ -678,7 +678,10 @@ rather than dropping it silently:
 
 Each node also carries the Studio fields it came from, as JSON under the
 `sc_neurocore.studio` metadata key, with the graph's timestep, duration and
-seed on the graph. The exported network is checked by execution: run through
+seed on the graph. The timestep and the reset rule stand once more under
+`sc_neurocore.execution`, the
+[settings of the NIR bridge](../guides/nir_integration.md#graph-and-execution-round-trips),
+so a run or a compilation of the file keeps the network's timestep. The exported network is checked by execution: run through
 the NIR bridge (`sc_neurocore.nir_bridge.from_nir`) with the recorded drive,
 its spike raster equals the Studio's own run.
 
@@ -687,7 +690,8 @@ its spike raster equals the Studio's own run.
 - **A file this Studio wrote** is rebuilt from its metadata, in the graph's
   original order (seeds a graph does not state are derived from that order),
   and then re-exported and compared tensor by tensor. A file whose tensors were
-  edited after export is refused, not silently overridden by the metadata.
+  edited after export is refused, not silently overridden by the metadata. So is
+  a file whose execution settings state another timestep or reset than the network.
 - **A file another tool wrote** is read where the graph can hold it:
   populations of uniform `nir.LIF` or `nir.IF` neurons joined by all-to-all
   `nir.Linear` weights of one value, with an optional `nir.Delay` of at least
@@ -697,9 +701,14 @@ its spike raster equals the Studio's own run.
   by name. So is an `nir.Linear` or `nir.Delay` that does not join two
   populations, such as a weight between `nir.Input` and the first population:
   the graph has no input or output transform, and reading the file without it
-  would import a different network. The graph takes the default timestep,
-  and the notes state the threshold difference and any latency the file's
-  instantaneous edge lacks.
+  would import a different network. The graph takes the timestep that the file
+  states under `sc_neurocore.execution`, and the default of 0.1 ms when it states
+  none; a note says which. The runtime's one-step latency is counted in that
+  timestep. A file that states reset by subtraction is refused, because a Studio
+  population resets to a fixed potential. No file states a duration: the graph
+  gets 200 ms, or 2,000 steps when its timestep is below 0.1 ms. The notes
+  also state the threshold difference and any latency the file's instantaneous
+  edge lacks.
 - **A `.json` file** contains a Studio graph envelope. The current format
   `sc-neurocore.studio.network-graph` uses version `"3"`. It preserves the
   timestep, duration, graph seed, drives, projection identifiers and layout

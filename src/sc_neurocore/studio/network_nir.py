@@ -26,12 +26,15 @@ no unit.
 
 Every node also carries the Studio fields it came from under
 :data:`STUDIO_METADATA_KEY`, so a file Studio wrote reads back as the same
-network. Reading such a file rebuilds the graph from that metadata and then
+network. The timestep and the reset rule stand once more in the execution metadata
+of the NIR bridge, so that a run or a compilation outside Studio keeps them.
+Reading such a file rebuilds the graph from that metadata and then
 checks that re-exporting it reproduces every tensor in the file; an edited
 tensor is refused, not silently overridden. A file from another tool is read
 only where the Studio graph can hold it: populations of uniform ``nir.LIF`` or
 ``nir.IF`` neurons joined by all-to-all ``nir.Linear`` weights of one value,
-with an optional ``nir.Delay`` of whole steps.
+with an optional ``nir.Delay`` of whole steps. Its timestep is the one the execution
+metadata states, or else :data:`DEFAULT_DT_MS`; reset by subtraction is refused.
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import math
 import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -48,11 +52,19 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.nir_bridge.execution_metadata import (
+    STUDIO_METADATA_KEY,
+    STUDIO_NIR_EXPORT_SCHEMA_VERSION,
+    ExecutionSettings,
+    recorded_execution_settings,
+    write_execution_metadata,
+)
 from sc_neurocore.nir_bridge.refusals import NirRefusal
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.network_execution import PROJECTION_LATENCY_STEPS, connectivity_arrays
 from sc_neurocore.studio.network_graph_spec import (
     DEFAULT_DT_MS,
+    DEFAULT_DURATION_MS,
     MAX_NEURONS,
     GraphRejected,
     GraphSpec,
@@ -63,8 +75,6 @@ from sc_neurocore.studio.network_graph_spec import (
 from sc_neurocore.studio.nir_compile import MAX_NIR_CONTENT_BYTES, MAX_NIR_UPLOAD_BYTES
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable, require_studio_nir
 
-STUDIO_NIR_EXPORT_SCHEMA_VERSION = "sc-neurocore.studio.nir-export.v1"
-STUDIO_METADATA_KEY = "sc_neurocore.studio"
 NIR_EXPORT_FILENAME = "network.nir"
 #: NIR stores a weight for every pair of neurons: each pair of the largest network twice.
 MAX_NIR_EXPORT_WEIGHTS = 2 * MAX_NEURONS**2
@@ -318,18 +328,19 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
         f"each projection's nir.Delay includes the Studio runtime's {PROJECTION_LATENCY_STEPS}-step "
         f"spike propagation latency at dt = {spec.dt!r} ms"
     )
-    metadata = {
-        STUDIO_METADATA_KEY: json.dumps(
-            {
-                "schema_version": STUDIO_NIR_EXPORT_SCHEMA_VERSION,
-                "dt": spec.dt,
-                "duration": spec.duration_ms,
-                "seed": spec.seed,
-                "time_unit": "ms",
-            },
-            sort_keys=True,
-        )
-    }
+    studio = json.dumps(
+        {
+            "schema_version": STUDIO_NIR_EXPORT_SCHEMA_VERSION,
+            "dt": spec.dt,
+            "duration": spec.duration_ms,
+            "seed": spec.seed,
+            "time_unit": "ms",
+        },
+        sort_keys=True,
+    )
+    metadata = write_execution_metadata(
+        {STUDIO_METADATA_KEY: studio}, dt=spec.dt, reset_mode="reset"
+    )
     return nir.NIRGraph(nodes=nodes, edges=edges, metadata=metadata), notes
 
 
@@ -441,6 +452,14 @@ def _projection_metadata(projection: ProjectionSpec) -> dict[str, Any]:
     }
 
 
+def _recorded_settings(metadata: Mapping[str, Any]) -> ExecutionSettings | None:
+    """Return the timestep and reset a file states, refusing a statement nobody can read."""
+    try:
+        return recorded_execution_settings(metadata)
+    except NirRefusal as exc:
+        raise NIRMappingRefused(str(exc)) from exc
+
+
 def _studio_metadata(metadata: Mapping[str, Any]) -> dict[str, Any] | None:
     raw = metadata.get(STUDIO_METADATA_KEY)
     if raw is None:
@@ -519,7 +538,17 @@ def _studio_graph(nir: Any, nir_graph: Any, studio: Mapping[str, Any]) -> dict[s
                 f"node {name} does not match the Studio network its metadata describes; "
                 "the file was changed after Studio wrote it"
             )
+    _refuse_other_settings(nir_graph.metadata, spec.dt)
     return {"graph": graph, "origin": "studio", "notes": []}
+
+
+def _refuse_other_settings(metadata: Mapping[str, Any], dt: float) -> None:
+    """Refuse a Studio file that states another timestep or reset than its network has."""
+    if _recorded_settings(metadata) != ExecutionSettings(dt, "reset"):
+        raise NIRMappingRefused(
+            "the timestep or the reset in the file's execution metadata is not that of the "
+            "Studio network its metadata describes; the file was changed after Studio wrote it"
+        )
 
 
 def _first(item: tuple[int, dict[str, Any]]) -> int:
@@ -562,10 +591,52 @@ def _same_tensors(expected: Any, actual: Any) -> bool:
     return True
 
 
+def _foreign_clock(metadata: Mapping[str, Any], notes: list[str]) -> tuple[float, float]:
+    """Return the timestep and the duration of a file that another tool wrote.
+
+    A file states no duration. It gets the default one, or as many steps as that has at
+    the default timestep, whichever is shorter, so a small step needs no more of them. A
+    step longer than the default duration is run once.
+
+    Parameters
+    ----------
+    metadata : Mapping[str, Any]
+        Metadata of the graph.
+    notes : list[str]
+        Notes for the caller; the origin of the timestep is added.
+
+    Returns
+    -------
+    tuple[float, float]
+        Timestep and duration in milliseconds.
+
+    Raises
+    ------
+    NIRMappingRefused
+        When the file states settings that cannot be read, or reset by subtraction.
+    """
+    recorded = _recorded_settings(metadata)
+    if recorded is None:
+        notes.append(
+            f"the file states no timestep; the graph takes the Studio's default, {DEFAULT_DT_MS!r} ms"
+        )
+        return DEFAULT_DT_MS, DEFAULT_DURATION_MS
+    if recorded.reset_mode != "reset":
+        raise NIRMappingRefused(
+            f"the file states the reset mode {recorded.reset_mode}: a spike lowers the membrane "
+            "by the threshold; a Studio population resets it to a fixed potential and would "
+            "fire at other times"
+        )
+    notes.append(f"the graph takes the timestep the file states, {recorded.dt!r}, in milliseconds")
+    steps = round(DEFAULT_DURATION_MS / DEFAULT_DT_MS)
+    return recorded.dt, max(recorded.dt, min(DEFAULT_DURATION_MS, steps * recorded.dt))
+
+
 def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
     """Read a file another tool wrote, where the Studio graph can hold it."""
     populations: dict[str, dict[str, Any]] = {}
     notes = [_TIME_UNIT_NOTE]
+    dt, duration = _foreign_clock(nir_graph.metadata, notes)
     for name, node in nir_graph.nodes.items():
         if isinstance(node, (nir.Input, nir.Output, nir.Linear, nir.Delay)):
             continue
@@ -607,13 +678,14 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
                 "the Studio graph reads nir.LIF and nir.IF neurons joined by nir.Linear"
             )
     read: set[str] = set()
-    projections = _foreign_projections(nir, nir_graph, populations, notes, read)
+    projections = _foreign_projections(nir, nir_graph, populations, notes, read, dt)
     _foreign_neuron_types(populations, projections, notes)
     _foreign_ids(populations, projections, notes)
     graph = {
         "populations": list(populations.values()),
         "projections": projections,
-        "dt": DEFAULT_DT_MS,
+        "dt": dt,
+        "duration": duration,
     }
     try:
         resolve_graph(graph)
@@ -733,12 +805,20 @@ def _foreign_population(
     }
 
 
+def _unrounded_delay(delay: float, dt: float) -> float:
+    """Return the whole number of steps where a delay is one but for single precision."""
+    steps = delay / dt
+    whole = round(steps) * dt if math.isfinite(steps) else math.inf
+    return whole if math.isclose(delay, whole, rel_tol=float(np.finfo(np.float32).eps)) else delay
+
+
 def _foreign_projections(
     nir: Any,
     nir_graph: Any,
     populations: Mapping[str, Any],
     notes: list[str],
     read: set[str],
+    dt: float,
 ) -> list[dict[str, Any]]:
     """Read population -> Linear -> (Delay ->) population chains as projections.
 
@@ -755,6 +835,8 @@ def _foreign_projections(
     read : set of str
         Receives the name of every ``nir.Linear`` and ``nir.Delay`` node a projection
         consumes.
+    dt : float
+        The timestep of the graph in milliseconds.
 
     Returns
     -------
@@ -780,9 +862,10 @@ def _foreign_projections(
                     f"{source} -> {weight_name}: a population may feed only nir.Linear or nir.Output"
                 )
             for after in successors.get(weight_name, []):
-                latency_ms = PROJECTION_LATENCY_STEPS * DEFAULT_DT_MS
+                latency_ms = PROJECTION_LATENCY_STEPS * dt
                 if isinstance(nir_graph.nodes[after], nir.Delay):
-                    total = _uniform(after, nir_graph.nodes[after], ("delay",))["delay"]
+                    stated = _uniform(after, nir_graph.nodes[after], ("delay",))["delay"]
+                    total = _unrounded_delay(stated, dt)
                     if total < latency_ms:
                         raise NIRMappingRefused(
                             f"{after}: a delay of {total!r} ms is shorter than the Studio "

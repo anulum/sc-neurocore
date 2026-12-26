@@ -96,6 +96,10 @@ Export SC-NIR metadata from a NIR graph:
 sc-neurocore scnir export model.nir --output model.scnir.json --T 1024
 ```
 
+The delays are counted in the timestep that the file states, or in steps of one
+time unit when it states none. `--dt` gives the timestep of such a file; one that
+contradicts the file is refused.
+
 Exit code `0` means the document passed the SC-NIR validator. Exit code `1`
 means validation, upgrade, export, or input loading failed.
 

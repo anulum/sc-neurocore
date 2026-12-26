@@ -96,6 +96,9 @@ print(sorted(path.name for path in Path("project").iterdir()))
 `deploy` reads a NIR file to see whether it is valid. Nothing of it enters the project, and the estimate is made for
 one neuron with one input.
 
+The time step is the one that the file states. For a file that states none, `--dt` gives it, and it is one time unit
+without that option. A value that contradicts the file is refused.
+
 | Target | Device | Build |
 |--------|--------|-------|
 | `ice40` | Lattice iCE40 HX8K | `make synth`, `make bitstream` with Yosys, nextpnr and IceStorm |

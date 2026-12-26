@@ -326,13 +326,31 @@ def export_scnir_from_nir(
     *,
     output_path: str | Path,
     config: SCNIRConversionConfig,
-    dt: float = 1.0,
+    dt: float | None = 1.0,
 ) -> SCNIRDocument:
-    """Read a NIR model, export SC-NIR metadata, and write it to JSON."""
+    """Read a NIR model, export SC-NIR metadata, and write it to JSON.
+
+    Parameters
+    ----------
+    model_path : str | Path
+        The NIR file.
+    output_path : str | Path
+        Where the JSON document is written.
+    config : SCNIRConversionConfig
+        Number format and streams of the document.
+    dt : float | None, default=1.0
+        Timestep. With ``None`` it is the one that the file records, or else one time unit. A value
+        that contradicts the file is refused.
+
+    Returns
+    -------
+    SCNIRDocument
+        The document that was written.
+    """
     from sc_neurocore.nir_bridge import from_nir, from_scnetwork
 
     network = from_nir(model_path, dt=dt)
-    neuron_graph = from_scnetwork(network, dt=dt)
+    neuron_graph = from_scnetwork(network, dt=network.dt)
     document = build_scnir_from_neuron_graph(neuron_graph, config=config)
     write_scnir(output_path, document)
     return document

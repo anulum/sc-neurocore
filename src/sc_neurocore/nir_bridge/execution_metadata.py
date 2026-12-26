@@ -10,7 +10,10 @@
 
 The extension is JSON text inside ordinary NIR metadata, so the reference NIR
 reader and writer carry it without changes to their graph or file schema.
-Foreign graphs without this extension retain the historical default settings.
+A file that Studio wrote states its timestep under :data:`STUDIO_METADATA_KEY`;
+one written before Studio added the extension states it there only.
+:func:`recorded_execution_settings` is the one place that reads either.
+Foreign graphs without both retain the historical default settings.
 An explicit importer option cannot silently contradict a recorded setting.
 """
 
@@ -26,6 +29,8 @@ from .refusals import NirRefusal
 
 EXECUTION_METADATA_KEY = "sc_neurocore.execution"
 EXECUTION_METADATA_SCHEMA = "sc-neurocore.nir-execution.v1"
+STUDIO_METADATA_KEY = "sc_neurocore.studio"
+STUDIO_NIR_EXPORT_SCHEMA_VERSION = "sc-neurocore.studio.nir-export.v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,10 +76,45 @@ def _unique_members(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _recorded_settings(metadata: Mapping[str, object]) -> ExecutionSettings | None:
+def _studio_settings(recorded: object) -> ExecutionSettings:
+    """Return the settings of a file that Studio wrote; its neurons reset at once."""
+    try:
+        document: object = json.loads(recorded) if isinstance(recorded, str) else recorded
+    except (ValueError, RecursionError) as exc:
+        raise NirRefusal("NIR execution metadata of Studio is not readable JSON") from exc
+    if (
+        not isinstance(document, Mapping)
+        or document.get("schema_version") != STUDIO_NIR_EXPORT_SCHEMA_VERSION
+        or "dt" not in document
+    ):
+        raise NirRefusal("NIR execution metadata of Studio names no timestep this version reads")
+    return _settings(document["dt"], "reset")
+
+
+def recorded_execution_settings(metadata: Mapping[str, object]) -> ExecutionSettings | None:
+    """Return the timestep and the reset convention that a graph states itself.
+
+    Parameters
+    ----------
+    metadata : Mapping[str, object]
+        Graph metadata read by the reference NIR library.
+
+    Returns
+    -------
+    ExecutionSettings | None
+        The settings of the execution extension, or else those of the metadata that
+        Studio writes. ``None`` when the graph holds neither.
+
+    Raises
+    ------
+    NirRefusal
+        The metadata is no mapping, or the statement it holds cannot be read.
+    """
     if not isinstance(metadata, Mapping):
         raise NirRefusal("NIR execution metadata must be a mapping")
     if EXECUTION_METADATA_KEY not in metadata:
+        if STUDIO_METADATA_KEY in metadata:
+            return _studio_settings(metadata[STUDIO_METADATA_KEY])
         return None
     text = metadata[EXECUTION_METADATA_KEY]
     if not isinstance(text, str):
@@ -121,7 +161,7 @@ def read_execution_settings(
         The recorded contract is malformed, options are invalid, or an option
         contradicts a setting already recorded in the graph.
     """
-    recorded = _recorded_settings(metadata)
+    recorded = recorded_execution_settings(metadata)
     selected = _settings(
         dt if dt is not None else recorded.dt if recorded is not None else 1.0,
         reset_mode
@@ -160,7 +200,7 @@ def write_execution_metadata(
         Existing execution metadata is not a recognised contract, or the
         supplied settings are invalid.
     """
-    _recorded_settings(metadata)
+    recorded_execution_settings(metadata)
     settings = _settings(dt, reset_mode)
     result = deepcopy(dict(metadata))
     result[EXECUTION_METADATA_KEY] = json.dumps(

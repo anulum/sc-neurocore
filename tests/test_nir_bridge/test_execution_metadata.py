@@ -22,7 +22,13 @@ from sc_neurocore.nir_bridge import SCNetwork, from_nir, to_nir
 from sc_neurocore.nir_bridge.execution_metadata import (
     EXECUTION_METADATA_KEY,
     EXECUTION_METADATA_SCHEMA,
+    STUDIO_METADATA_KEY,
+    STUDIO_NIR_EXPORT_SCHEMA_VERSION,
+    ExecutionSettings,
+    recorded_execution_settings,
+    write_execution_metadata,
 )
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 
 
 def _graph(metadata: dict[str, object] | None = None) -> Any:
@@ -137,6 +143,60 @@ def test_invalid_recorded_settings_refuse_before_execution(text: object) -> None
     """Malformed or unsupported metadata is refused instead of defaulting silently."""
     with pytest.raises(ValueError, match="NIR (execution|import)"):
         from_nir(_graph({EXECUTION_METADATA_KEY: text}))
+
+
+def _studio(**changes: object) -> str:
+    """Encode the metadata that Studio writes on a graph."""
+    return json.dumps(
+        {"schema_version": STUDIO_NIR_EXPORT_SCHEMA_VERSION, "dt": 0.25, "time_unit": "ms"}
+        | changes
+    )
+
+
+@pytest.mark.parametrize("form", ["text", "group"])
+def test_a_file_of_studio_without_the_extension_keeps_its_timestep(
+    form: str, tmp_path: Path
+) -> None:
+    """Studio stated the timestep in metadata of its own before it wrote the extension."""
+    recorded = _studio() if form == "text" else json.loads(_studio())
+    path = tmp_path / "network.nir"
+    nir.write(path, _graph({STUDIO_METADATA_KEY: recorded}))
+    network = from_nir(path)
+    assert network.dt == 0.25 and network.reset_mode == "reset"
+    assert network.interchange_notes == []
+    assert from_nir(path, dt=0.25, reset_mode="reset").dt == 0.25
+    for option in ({"dt": 1.0}, {"reset_mode": "subtract"}):
+        with pytest.raises(NirRefusal, match="conflict with recorded execution settings"):
+            from_nir(path, **option)
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [
+        "{",
+        "[" * 100_000,
+        "null",
+        "[]",
+        7,
+        _studio(schema_version="sc-neurocore.studio.nir-export.v9"),
+        json.dumps({"schema_version": STUDIO_NIR_EXPORT_SCHEMA_VERSION}),
+        _studio(dt="0.25"),
+        _studio(dt=0),
+    ],
+)
+def test_a_statement_of_studio_that_cannot_be_read_is_no_default(recorded: object) -> None:
+    """The file is refused and does not run at a timestep that nobody stated."""
+    with pytest.raises(NirRefusal, match="^NIR (execution|import) "):
+        from_nir(_graph({STUDIO_METADATA_KEY: recorded}))
+
+
+def test_the_extension_comes_before_the_statement_of_studio() -> None:
+    """One function reads the settings of a graph, in a fixed order."""
+    studio: dict[str, object] = {STUDIO_METADATA_KEY: _studio()}
+    assert recorded_execution_settings({}) is None
+    assert recorded_execution_settings(studio) == ExecutionSettings(0.25, "reset")
+    both = write_execution_metadata(studio, dt=0.5, reset_mode="subtract")
+    assert recorded_execution_settings(both) == ExecutionSettings(0.5, "subtract")
 
 
 def test_a_foreign_graph_keeps_the_documented_defaults() -> None:
