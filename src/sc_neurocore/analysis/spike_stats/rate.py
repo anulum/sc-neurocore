@@ -17,33 +17,79 @@ import numpy as np
 from sc_neurocore.utils.steps import steps_within
 
 
+def smoothed(
+    train: np.ndarray[Any, Any], kernel: np.ndarray[Any, Any], origin: int
+) -> np.ndarray[Any, Any]:
+    """Convolve a train with a kernel and keep one value for each step of the train.
+
+    Parameters
+    ----------
+    train : np.ndarray[Any, Any]
+        Spike train, one sample per step. It can be shorter than the kernel.
+    kernel : np.ndarray[Any, Any]
+        Answer to one spike, one sample per step.
+    origin : int
+        Index of the kernel's sample at the time of the spike.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Smoothed train of the same length.
+    """
+    if train.size == 0:
+        return np.zeros(0)
+    return np.convolve(train.astype(np.float64), kernel)[origin : origin + train.size]
+
+
 def instantaneous_rate(
     binary_train: np.ndarray[Any, Any],
     dt: float = 0.001,
     kernel: str = "gaussian",
     sigma_ms: float = 10.0,
 ) -> np.ndarray[Any, Any]:
-    """Instantaneous firing rate via kernel convolution (Hz).
+    """Estimate the firing rate at each step by smoothing the train.
 
-    Kernels: 'gaussian', 'exponential', 'rectangular'.
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds.
+    kernel : str, default='gaussian'
+        ``'gaussian'`` and ``'rectangular'`` lie symmetrically around a spike.
+        ``'exponential'`` begins at the spike and decays after it, so its rate depends
+        on past spikes only.
+    sigma_ms : float, default=10.0
+        Standard deviation, half width or time constant of the kernel in milliseconds.
+        The whole steps in it count, at least one.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Rate in Hz, one value for each step of the train. The area of each spike is one.
+        Near the ends a part of it lies outside the train.
+
+    Raises
+    ------
+    ValueError
+        The kernel is unknown, or ``sigma_ms`` or ``dt`` is no usable length of time.
     """
-    n = binary_train.size
     sigma_steps = max(1, steps_within(sigma_ms, dt * 1000))
     if kernel == "gaussian":
-        hw = 3 * sigma_steps
+        origin = hw = 3 * sigma_steps
         x = np.arange(-hw, hw + 1, dtype=np.float64)
         k = np.exp(-0.5 * (x / sigma_steps) ** 2)
     elif kernel == "exponential":
-        hw = 5 * sigma_steps
+        origin, hw = 0, 5 * sigma_steps
         x = np.arange(0, hw, dtype=np.float64)
         k = np.exp(-x / sigma_steps)
     elif kernel == "rectangular":
-        hw = sigma_steps
+        origin = hw = sigma_steps
         k = np.ones(2 * hw + 1, dtype=np.float64)
     else:
         raise ValueError(f"Unknown kernel: {kernel}")
     k /= k.sum() * dt
-    return np.convolve(binary_train.astype(np.float64), k, mode="same")
+    return smoothed(binary_train, k, origin)
 
 
 def population_rate(

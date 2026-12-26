@@ -79,7 +79,7 @@ Instantaneous and population firing rate estimation.
 
 | Function | Description |
 |----------|-------------|
-| `instantaneous_rate(train, dt, kernel, sigma_ms)` | Kernel-smoothed instantaneous rate (gaussian/exponential/rectangular) |
+| `instantaneous_rate(train, dt, kernel, sigma_ms)` | Kernel-smoothed instantaneous rate, one value for each step. `gaussian` and `rectangular` lie around a spike, `exponential` begins at it |
 | `population_rate(trains, dt, sigma_ms)` | Population-level instantaneous rate across multiple neurons |
 | `psth(trials, bin_ms, dt)` | Peri-stimulus time histogram across trials. The whole steps in `bin_ms` make a bin, and each bin averages the trials that last to its end |
 

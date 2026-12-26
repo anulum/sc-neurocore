@@ -74,7 +74,7 @@ def voltage_trace(state_monitor: Any, neuron_ids: Any = None, ax: Any = None) ->
 
 
 def firing_rate_plot(spike_monitor: Any, bin_ms: int = 10, ax: Any = None) -> Any:
-    """Population firing rate histogram (spikes per bin)."""
+    """Draw how many spikes the population fires in each bin."""
     _require_mpl()
     ax = _get_ax(ax)
     times, _ = spike_monitor.raster_data()
@@ -165,7 +165,7 @@ def phase_portrait(
 
 
 def weight_matrix(projection: Any, ax: Any = None, cmap: str = "RdBu_r") -> Any:
-    """Connectivity weight heatmap from a Projection's CSR data."""
+    """Draw the weights of a projection as a map of source and target neurons."""
     _require_mpl()
     ax = _get_ax(ax)
     n_src = projection.source.n
@@ -252,7 +252,8 @@ def instantaneous_rate_plot(
     kernel_x = np.arange(-kernel_width, kernel_width + 1, dtype=np.float64)
     kernel = np.exp(-0.5 * (kernel_x / sigma_ms) ** 2)
     kernel /= kernel.sum()
-    rate = np.convolve(binary, kernel, mode="same")
+    # From the kernel's centre on, one value for each step: "same" would give more for a short run.
+    rate = np.convolve(binary, kernel)[kernel_width : kernel_width + t_max]
     ax.plot(np.arange(t_max), rate, linewidth=0.8)
     ax.set_xlabel("Timestep")
     ax.set_ylabel("Rate (spikes/step)")
@@ -267,10 +268,17 @@ def spike_train_comparison(
 
     Parameters
     ----------
-    trains : list of np.ndarray[Any, Any]
-        Each element is a 1-D array of spike timesteps.
-    labels : list of str, optional
-        Labels for each train.
+    trains : list[np.ndarray[Any, Any]]
+        One array for each train, with the numbers of the steps in which it spikes.
+    labels : list[str] | None, default=None
+        One label for each train; without them the trains are numbered.
+    ax : Any, default=None
+        Axes to draw in; without them a new figure is made.
+
+    Returns
+    -------
+    Any
+        The axes with the drawing.
     """
     _require_mpl()
     ax = _get_ax(ax)

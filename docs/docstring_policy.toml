@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6146
+expected_file_count = 6147
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -319,6 +319,10 @@ rationale = "Graph-theoretic analysis of SNN connectivity."
 [[file]]
 path = "src/sc_neurocore/utils/steps.py"
 rationale = "Count the whole time steps that fit into a duration."
+
+[[file]]
+path = "src/sc_neurocore/viz/plots.py"
+rationale = "Public plots of recorded activity."
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
