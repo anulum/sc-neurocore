@@ -10,10 +10,14 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from sc_neurocore.meta_plasticity.meta_plasticity import (
     EngineConfig,
     MetaPlasticityEngine,
 )
+from tests.studio_linked_installation import linked_installation, run_in_installation
 
 
 class TestMetaPlasticityEngine:
@@ -67,3 +71,24 @@ class TestMetaPlasticityEngine:
             engine.step({"novelty": 0.9, "surprise": 0.9, "gci": 0.3})
         # LR should have been modulated
         assert engine.rules.stdp.lr != initial_lr
+
+    def test_the_engine_steps_without_the_learning_bridge(self, tmp_path: Path) -> None:
+        """An installation without the bridge to the native rules gives the same step.
+
+        Parameters
+        ----------
+        tmp_path : Path
+            Folder of the test, for an installation without the bridge.
+        """
+        source = linked_installation(
+            tmp_path, real_files=[], withheld=["_native/learning_bridge.py"]
+        )
+        answer = run_in_installation(
+            source,
+            "import json\n"
+            "from sc_neurocore.meta_plasticity.meta_plasticity import MetaPlasticityEngine\n"
+            "step = MetaPlasticityEngine().step({'novelty': 0.5, 'surprise': 0.1, 'gci': 0.7})\n"
+            "print(json.dumps(step, default=str))",
+        )
+        here = MetaPlasticityEngine().step({"novelty": 0.5, "surprise": 0.1, "gci": 0.7})
+        assert answer == json.loads(json.dumps(here, default=str))

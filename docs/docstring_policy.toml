@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6290
+expected_file_count = 6293
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24931,6 +24931,18 @@ rationale = "The first SCPN layer: a quantum field as bitstreams."
 [[file]]
 path = "tests/test_scpn_l1_quantum_contracts.py"
 rationale = "Contracts of the first SCPN layer: its seed, its field, its core and its refusals."
+
+[[file]]
+path = "tests/test_optics/test_photonic_crosstalk_without_the_engine.py"
+rationale = "Without the engine the crosstalk follows the coupling formula."
+
+[[file]]
+path = "tests/test_nas/test_sc_nas_engine_without_the_engine.py"
+rationale = "Without the engine the search selects its parents in Python, by the seed."
+
+[[file]]
+path = "tests/test_bci/test_bci_primitives_without_the_bridge.py"
+rationale = "Without the learning bridge the closed loop adapts its weights in Python."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
