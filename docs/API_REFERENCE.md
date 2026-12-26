@@ -10266,7 +10266,7 @@ or ``"exact"``, as for :func:`compile_to_verilog`.
 
 ## Module `compiler._verilog_registered_module`
 
-### Function `compile_to_verilog(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, control_ports, param_ports)`
+### Function `compile_to_verilog(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, control_ports, param_ports, clock_enable)`
 Compile an EquationNeuron to synthesizable Verilog RTL.
 
 Parameters
@@ -10314,6 +10314,10 @@ param_ports : Sequence&#91;str&#93;, default=()
     Names of parameters and constants that become signed inputs
     ``P_<NAME>``, for instance to be written over a bus. The others stay
     Verilog parameters with the value of the model.
+clock_enable : bool, default=False
+    ``True`` gives a module without ``control_ports`` the enable ``en`` beside
+    ``rst_n``. A clock without ``en`` changes no register, so the outputs of the
+    last step stay until the next one.
 
 Returns
 -------
@@ -17607,23 +17611,32 @@ TypeError
 ValueError
     If a name appears twice or is not a parameter of the model.
 
-### Function `control_text(control_ports, data_width, *, graded)`
+### Function `control_text(control_ports, data_width, *, graded, clock_enable)`
 Write the reset and the enable of a compiled neuron.
 
 Parameters
 ----------
 control_ports : bool
     Whether a wrapper drives the module: ``rst`` is active high and ``en`` starts a step.
-    A standalone module has the active-low reset ``rst_n`` and steps on every clock.
+    A standalone module has the active-low reset ``rst_n``.
 data_width : int
     Bit width of the spike value.
 graded : bool
     Whether a spike carries a value.
+clock_enable : bool, default=False
+    Whether a standalone module steps only on a clock with ``en`` rather than on
+    every clock.
 
 Returns
 -------
 ControlText
-    The texts. A clock without the enable ends a spike pulse and changes no state.
+    The texts. A clock without the enable changes no state. It ends a spike pulse in
+    a module for a wrapper and keeps the spike of a standalone module.
+
+Raises
+------
+ValueError
+    Both ``control_ports`` and ``clock_enable`` are set.
 
 ### Function `neuron_ports(neuron, data_width, fraction, *, param_ports)`
 Describe the module ``compile_to_verilog(..., control_ports=True)`` writes.
@@ -43814,7 +43827,8 @@ bool
 Build a Verilog module for one canonical neuron type or parameter-keyed variant.
 
 Uses the existing ``equation_compiler.compile_to_verilog()`` with
-canonical ODE templates.
+canonical ODE templates. A clock without the module's input ``en`` changes
+nothing, so the network keeps its state between two steps.
 
 Parameters
 ----------

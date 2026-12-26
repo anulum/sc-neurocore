@@ -328,6 +328,7 @@ def build_direct_interconnect(
                     f"    {mod}{override} {prefix}_inst (",
                     "        .clk(clk),",
                     "        .rst_n(rst_n),",
+                    "        .en(en),",
                     f"        .I_t({prefix}_I),",
                     f"        .spike_out({prefix}_spike),",
                     *([f"        .spike_value_out({prefix}_val),"] if graded else []),
@@ -538,9 +539,7 @@ def build_direct_interconnect(
             lines.extend(term_defs)
             acc_expr = " + ".join(term_names) if term_names else f"{acc_width}'sd0"
             lines.append(f"    wire signed [ACC_WIDTH - 1:0] {prefix}_I_acc = {acc_expr};")
-            lines.append(
-                f"    assign {prefix}_I = en ? sat_acc({prefix}_I_acc) : {data_width}'sd0;"
-            )
+            lines.append(f"    assign {prefix}_I = sat_acc({prefix}_I_acc);")
 
     lines.append("")
     for pop in pops:

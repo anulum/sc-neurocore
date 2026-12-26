@@ -36,6 +36,7 @@ def circuit_spikes(
     drive: np.ndarray[Any, Any],
     folder: Path,
     interconnect: Literal["direct", "folded"] | None = None,
+    idle_clocks: int = 0,
 ) -> dict[str, list[list[int]]]:
     """Return the spikes of every population in every step of the compiled graph.
 
@@ -49,6 +50,9 @@ def circuit_spikes(
         New folder for the sources and the simulation.
     interconnect : str or None
         Circuit between the populations; ``None`` leaves the choice to the compiler.
+    idle_clocks : int
+        Clocks without ``en`` after every clock with it. The spikes of a step are read
+        after them.
 
     Returns
     -------
@@ -70,11 +74,13 @@ module bench;
     reg clk = 1'b0;
     reg rst_n = 1'b0;
     integer step = 0;
+    integer phase = 0;
     reg [{_WIDTH * drive.shape[1] - 1}:0] drive [0:{len(drive)}];
     wire [{result.total_neurons - 1}:0] spikes;
     wire done;
     always #5 clk = ~clk;
-    dut dut (.clk(clk), .rst_n(rst_n), .en(rst_n), .I_ext_flat(drive[step]),
+    always @(posedge clk) if (rst_n) phase <= phase == {idle_clocks} ? 0 : phase + 1;
+    dut dut (.clk(clk), .rst_n(rst_n), .en(rst_n && phase == 0), .I_ext_flat(drive[step]),
         .spike_bus(spikes){", .tick_done(done)" if folded else ""});
     {"" if folded else "assign done = rst_n;"}
     initial begin
@@ -83,7 +89,7 @@ module bench;
         #23 rst_n = 1'b1;
         while (step < {len(drive)}) begin
             @(posedge clk) #1;
-            if (done) begin
+            if (done && phase == 0) begin
                 $display("%b", spikes);
                 step = step + 1;
             end

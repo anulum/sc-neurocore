@@ -35,6 +35,7 @@ def compile_to_verilog(
     random_precision: str = "standard",
     control_ports: bool = False,
     param_ports: Sequence[str] = (),
+    clock_enable: bool = False,
 ) -> str:
     """Compile an EquationNeuron to synthesizable Verilog RTL.
 
@@ -83,6 +84,10 @@ def compile_to_verilog(
         Names of parameters and constants that become signed inputs
         ``P_<NAME>``, for instance to be written over a bus. The others stay
         Verilog parameters with the value of the model.
+    clock_enable : bool, default=False
+        ``True`` gives a module without ``control_ports`` the enable ``en`` beside
+        ``rst_n``. A clock without ``en`` changes no register, so the outputs of the
+        last step stay until the next one.
 
     Returns
     -------
@@ -212,7 +217,9 @@ def compile_to_verilog(
         # No parameters: an empty #() clause is malformed; drop it entirely.
         lines[-1] = f"module {safe_module_name} ("
     lines.append("    input wire clk,")
-    control = control_text(control_ports, data_width, graded=bool(spike_value))
+    control = control_text(
+        control_ports, data_width, graded=bool(spike_value), clock_enable=clock_enable
+    )
     lines.extend(control.ports)
     lines.extend(f"    input wire signed [{data_width - 1}:0] {port}," for port in live_ports)
     lines.append(f"    input wire signed [{data_width - 1}:0] I_t,")

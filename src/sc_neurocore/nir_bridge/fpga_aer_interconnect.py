@@ -232,6 +232,7 @@ def build_aer_interconnect(
                     f"    {mod}{override} {prefix}_inst (",
                     "        .clk(clk),",
                     "        .rst_n(rst_n),",
+                    "        .en(en),",
                     f"        .I_t({prefix}_I),",
                     f"        .spike_out({prefix}_spike),",
                     f"        .v_out({prefix}_v)",
@@ -350,9 +351,7 @@ def build_aer_interconnect(
     for pop in pops:
         for neuron_idx in range(pop.n_neurons):
             prefix = neuron_prefix(pop, neuron_idx)
-            lines.append(
-                f"    assign {prefix}_I = en ? sat_acc({prefix}_I_acc_next) : {data_width}'sd0;"
-            )
+            lines.append(f"    assign {prefix}_I = sat_acc({prefix}_I_acc_next);")
 
     lines.append("")
     for pop in pops:

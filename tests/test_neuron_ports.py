@@ -190,6 +190,38 @@ def test_an_equation_over_two_lines_stays_in_its_comment(compiler: Callable[...,
 
 
 @needs_icarus
+@pytest.mark.parametrize(("model", "options"), _CASES)
+def test_a_standalone_module_waits_between_its_steps(
+    tmp_path: Path, model: Callable[[], EquationNeuron], options: dict[str, Any]
+) -> None:
+    """With a clock enable the outputs of a step stay until the next enabled clock."""
+    free = compile_to_verilog(model(), "neuron", WIDTH, FRACTION, **options)
+    gated = compile_to_verilog(model(), "neuron", WIDTH, FRACTION, clock_enable=True, **options)
+    draws = random.Random(11)
+    steps, clocks, waits = [], [], []
+    for _ in range(80):
+        while draws.random() < 0.3:
+            clocks.append(f"en = 0; drive = {draws.randrange(1 << 14)};")
+            waits.append(True)
+        steps.append(f"drive = {draws.randrange(-(1 << 10), 1 << 13)};")
+        clocks.append(f"en = 1; {steps[-1]}")
+        waits.append(False)
+    expected = simulate(tmp_path, _bench(free, ".rst_n(!reset), ", steps), free)
+    seen = simulate(tmp_path, _bench(gated, ".rst_n(!reset), .en(en), ", clocks), gated)
+    rows = iter(expected)
+    held = [next(rows)]
+    for waiting in waits:
+        held.append(held[-1] if waiting else next(rows))
+    assert seen == held
+
+
+def test_a_module_takes_one_enable() -> None:
+    """The ports of a wrapper hold an enable that treats a spike in another way."""
+    with pytest.raises(ValueError, match="control_ports already gives the module an enable"):
+        compile_to_verilog(_leaky(), control_ports=True, clock_enable=True)
+
+
+@needs_icarus
 def test_a_parameter_input_replaces_the_value_of_the_model(tmp_path: Path) -> None:
     """Another word on the input gives the module of a model with that value."""
     live = compile_to_verilog(

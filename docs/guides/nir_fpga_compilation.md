@@ -409,6 +409,8 @@ for every connection of the loop.
 - One module per exact neuron type/parameter set (instantiated once per neuron)
 - Combined weight ROM artefact with per-connection offset tracking
 - Exact direct weighted interconnect with vector external input `I_ext_flat`
+- Step enable `en` of every interconnect: a clock without it changes no register, so
+  inputs may arrive slower than the clock and `spike_bus` holds the spikes of the last step
 - Resource count reporting (total neurons, synapses)
 - Warning accumulation across all pipeline stages
 

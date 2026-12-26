@@ -75,6 +75,7 @@ def test_public_signatures_remain_explicit_and_stable() -> None:
         "random_precision",
         "control_ports",
         "param_ports",
+        "clock_enable",
     )
     assert tuple(inspect.signature(verilog_compiler.compile_to_datapath).parameters) == (
         "neuron",

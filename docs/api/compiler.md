@@ -1011,6 +1011,11 @@ in Icarus Verilog, with idle clocks between the steps. A name that is not a
 parameter of the model is refused. The generated testbench and the
 adaptive-precision pair drive `rst_n`, so they use the standalone form.
 
+A standalone module steps on every clock. `clock_enable=True` adds the input `en`
+beside `rst_n`: a clock without it changes no register, so the outputs of a step,
+the spike among them, stay until the next one. The network compiler uses this form
+for its neurons, whose spikes other neurons read in the next step.
+
 Both forms call the same `_verilog_neuron_core` arithmetic builder. Registered
 modules may insert multiply pipeline registers. Folded processing elements are
 combinational and expose an `rng_sample` input for stochastic models.

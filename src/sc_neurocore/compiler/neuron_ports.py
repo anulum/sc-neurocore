@@ -143,26 +143,42 @@ class ControlText(NamedTuple):
     idle: tuple[str, ...]
 
 
-def control_text(control_ports: bool, data_width: int, *, graded: bool) -> ControlText:
+def control_text(
+    control_ports: bool, data_width: int, *, graded: bool, clock_enable: bool = False
+) -> ControlText:
     """Write the reset and the enable of a compiled neuron.
 
     Parameters
     ----------
     control_ports : bool
         Whether a wrapper drives the module: ``rst`` is active high and ``en`` starts a step.
-        A standalone module has the active-low reset ``rst_n`` and steps on every clock.
+        A standalone module has the active-low reset ``rst_n``.
     data_width : int
         Bit width of the spike value.
     graded : bool
         Whether a spike carries a value.
+    clock_enable : bool, default=False
+        Whether a standalone module steps only on a clock with ``en`` rather than on
+        every clock.
 
     Returns
     -------
     ControlText
-        The texts. A clock without the enable ends a spike pulse and changes no state.
+        The texts. A clock without the enable changes no state. It ends a spike pulse in
+        a module for a wrapper and keeps the spike of a standalone module.
+
+    Raises
+    ------
+    ValueError
+        Both ``control_ports`` and ``clock_enable`` are set.
     """
+    if control_ports and clock_enable:
+        raise ValueError("control_ports already gives the module an enable; leave clock_enable out")
+    if clock_enable:
+        ports: tuple[str, ...] = ("    input wire rst_n,", "    input wire en,")
+        return ControlText(ports, "negedge rst_n", "!rst_n", "end else if (en) begin", ())
     if not control_ports:
-        ports: tuple[str, ...] = ("    input wire rst_n,",)
+        ports = ("    input wire rst_n,",)
         return ControlText(ports, "negedge rst_n", "!rst_n", "end else begin", ())
     idle: tuple[str, ...] = ("    end else begin", "        spike_out <= 1'b0;")
     if graded:

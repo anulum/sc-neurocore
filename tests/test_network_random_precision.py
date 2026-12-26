@@ -31,8 +31,8 @@ import pytest
 from sc_neurocore.compiler import exact_normal as xn
 from sc_neurocore.compiler import random_units as ru
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
+from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.nir_bridge.fpga_compiler import compile_network_to_fpga
-from sc_neurocore.nir_bridge.fpga_neuron_rtl import _population_neuron
 from sc_neurocore.nir_bridge.neuron_graph_contracts import ConnectionSpec, NeuronGraph, NeuronSpec
 from tests.cosim_support import HAS_IVERILOG
 
@@ -86,9 +86,17 @@ def test_every_module_is_compiled_in_the_requested_precision(
         interconnect=interconnect,
         random_precision=precision,
     )
-    neuron = _population_neuron("noise", _graph().populations[0])
+    neuron = from_equations(
+        "dv/dt = randn()",
+        threshold="v > 1.0",
+        reset="v = v",
+        init={"v": 0.0},
+        dt=1.0,
+        method="map",
+        rng_seed=_SEED,
+    )
     assert result.neuron_modules["noise"] == compile_to_verilog(
-        neuron, "sc_nir_noise", _DW, _FR, random_precision=precision
+        neuron, "sc_nir_noise", _DW, _FR, clock_enable=True, random_precision=precision
     )
     assert ("exact mode" in result.neuron_modules["noise"]) is (precision == "exact")
     if interconnect == "folded":

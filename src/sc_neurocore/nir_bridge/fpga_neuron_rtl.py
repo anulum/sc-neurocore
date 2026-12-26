@@ -514,7 +514,8 @@ def build_neuron_module(
     """Build a Verilog module for one canonical neuron type or parameter-keyed variant.
 
     Uses the existing ``equation_compiler.compile_to_verilog()`` with
-    canonical ODE templates.
+    canonical ODE templates. A clock without the module's input ``en`` changes
+    nothing, so the network keeps its state between two steps.
 
     Parameters
     ----------
@@ -552,6 +553,7 @@ def build_neuron_module(
         data_width=data_width,
         fraction=fraction,
         random_precision=random_precision,
+        clock_enable=True,
     )
 
 
