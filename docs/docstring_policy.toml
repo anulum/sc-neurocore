@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6302
+expected_file_count = 6303
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24979,6 +24979,10 @@ rationale = "Without the native core the diagnostics give the same answers."
 [[file]]
 path = "tests/test_universal_dsl_module_name.py"
 rationale = "Names of the hardware modules that models give themselves."
+
+[[file]]
+path = "tests/test_neurons_dsl_cli.py"
+rationale = "Requests to the command line of the neuron models and its answers."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

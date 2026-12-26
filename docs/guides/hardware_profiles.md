@@ -359,11 +359,14 @@ python -m sc_neurocore.neurons platforms
 ### `compile --target` — Target-specific compilation
 
 ```bash
-# --target sets defaults; --precision/--overflow/--rounding override
+# --target sets the format, overflow and rounding; --overflow/--rounding override their part
 python -m sc_neurocore.neurons compile lif --target artix7 -o lif.v
 python -m sc_neurocore.neurons compile lif --target loihi2 --overflow saturate -o lif.v
-python -m sc_neurocore.neurons compile lif --target asic_custom --rounding stochastic -o lif.v
+python -m sc_neurocore.neurons compile lif --target asic_custom --rounding bankers -o lif.v
 ```
+
+`stochastic` rounding is a word of the command line that the equation compiler refuses, because its datapath has
+no generator of random numbers for rounding. The command ends with that reason and status 1.
 
 ### Precedence
 

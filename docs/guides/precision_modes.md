@@ -97,8 +97,11 @@ verilog = neuron.to_verilog(module_name="sc_lif", data_width=8, fraction=7)
 ```bash
 python -m sc_neurocore.neurons compile lif -p q88 -o lif.v
 python -m sc_neurocore.neurons compile theta -p q412 -o theta_hp.v
-python -m sc_neurocore.neurons compile lif -p q115 -o lif_arm.v
+python -m sc_neurocore.neurons compile theta -p q115 -o theta_arm.v
 ```
+
+Q1.15 holds values from -1 up to just below 1. The LIF model divides by `tau_m=10.0`, so the compiler refuses it in
+this format and names the divisor.
 
 For LIF and other millivolt-scale schemas, run `precision lif` before choosing
 Q4.12. The LIF schema has `v_rest=-65.0`, initial `v=-65.0`, and `tau_m=10.0`,

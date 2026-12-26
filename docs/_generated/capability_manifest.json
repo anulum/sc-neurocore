@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6021
+    "test_files": 6022
   },
   "documentation": {
     "public_pages": [
@@ -7064,6 +7064,7 @@
       "tests/test_neuron_runtime_state_contracts.py",
       "tests/test_neurons.py",
       "tests/test_neurons_base_abstract_methods.py",
+      "tests/test_neurons_dsl_cli.py",
       "tests/test_neurons_package.py",
       "tests/test_neurons_seed_domain.py",
       "tests/test_neurons_units.py",

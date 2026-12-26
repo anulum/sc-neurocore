@@ -11,25 +11,35 @@
 Subcommands
 -----------
 list
-    List all 18 bundled model schemas with state variables and DOIs.
+    List the bundled model schemas with state variables and DOIs.  A model that is
+    described and cannot be run is marked.
 
 validate [model]
-    Validate all schemas (or a specific one) against the JSON meta-schema.
+    Validate all schemas (or a specific one) against the JSON meta-schema.  A
+    specific one that is no mere description must also build.
 
 info <model>
-    Display model metadata, equations, parameters, threshold, and reset rules.
+    Display model metadata, equations, parameters, threshold, and reset rules, and
+    why the model cannot be run where it is a description only.
 
-compile <model> [-p {q88,q412,q1616}] [-o output.v]
+compile <model> [-p mode | -t target] [-o output.v]
     Compile a model schema to synthesizable Verilog RTL.  The ``-p`` flag
-    selects the fixed-point precision mode (default: ``q88``).
+    selects the fixed-point precision mode (default: ``q88``), ``-t`` a hardware
+    target with its format, overflow and rounding.
 
 simulate <model> [-n steps] [-I current]
     Run the Python simulation for N steps with constant input current.
 
 precision <model>
-    Analyse how each parameter and the integration timestep encode
-    across Q8.8, Q4.12, and Q16.16, with overflow/underflow warnings
-    and a recommended precision mode.
+    Analyse how each parameter and the integration timestep encode in every
+    precision mode, with overflow/underflow warnings and a recommended mode.
+
+platforms
+    List the hardware targets.
+
+A model is the name of a bundled schema or the path of a ``.toml`` or ``.json`` file.
+A request that cannot be met ends with the reason on the error stream and status 1,
+a command line that cannot be read with status 2.
 
 Usage::
 
@@ -43,9 +53,75 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, NoReturn
 
-from sc_neurocore.neurons.schema_validator import validate_all_bundled, validate_schema
-from sc_neurocore.neurons.universal_dsl import UniversalNeuron, list_bundled_schemas
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
+from sc_neurocore.neurons.model_profile import resolve_profile
+from sc_neurocore.neurons.schema_validator import (
+    SchemaError,
+    validate_all_bundled,
+    validate_schema,
+    validate_schema_dict,
+)
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron, list_bundled_schemas, load_schema
+from sc_neurocore.refusals import AuthoredRefusal
+
+# The sections of a schema that this program reads by name.
+_SECTIONS = (
+    "metadata",
+    "state",
+    "parameters",
+    "integration",
+    "dynamics",
+    "threshold",
+    "reset",
+    "extensions",
+)
+
+
+def _refuse(reason: str) -> NoReturn:
+    """End the program with the reason on the error stream."""
+    print(f"error: {reason}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _described(source: str) -> dict[str, Any]:
+    """Read the schema of a model, which need not be one that can be run."""
+    try:
+        schema = load_schema(source)
+        if all(isinstance(schema.get(name, {}), dict) for name in _SECTIONS):
+            return schema
+        _refuse(f"{source!r} is not a model schema: one of its sections is not a table")
+    except FileNotFoundError:
+        _refuse(
+            f"there is no model {source!r}; 'list' names the bundled ones, "
+            "and a file is named with its ending"
+        )
+    except (OSError, ValueError, AttributeError, TypeError):
+        _refuse(f"{source!r} is not a TOML or JSON file with a schema this version reads")
+
+
+def _built(schema: dict[str, Any]) -> UniversalNeuron:
+    """Build the described model, or raise an ``EquationRefusal`` that says why not."""
+    try:
+        return UniversalNeuron.from_dict(schema)
+    except EquationRefusal:
+        raise
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise EquationRefusal(
+            "the model cannot be built from its schema; 'validate' names the faults"
+        ) from exc
+
+
+def _obstacle(schema: dict[str, Any]) -> str | None:
+    """Say why a described model cannot be run, or nothing where it can."""
+    try:
+        _built(schema)
+    except EquationRefusal as refusal:
+        return str(refusal)
+    return None
 
 
 def cmd_list(args: argparse.Namespace) -> None:
@@ -53,16 +129,31 @@ def cmd_list(args: argparse.Namespace) -> None:
     schemas = list_bundled_schemas()
     print(f"Bundled model schemas: {len(schemas)}")
     for name in schemas:
-        n = UniversalNeuron.from_schema(name)
-        vars_ = ", ".join(n.list_state_variables())
-        doi = n.doi or "—"
-        print(f"  {name:20s}  state=[{vars_}]  doi={doi}")
+        schema = _described(name)
+        vars_ = ", ".join(schema.get("state", {}))
+        doi = schema["metadata"].get("doi") or "—"
+        note = "  (description only)" if _obstacle(schema) else ""
+        print(f"  {name:20s}  state=[{vars_}]  doi={doi}{note}")
+
+
+def _faults(source: str) -> list[SchemaError]:
+    """Validate one model, and build it where no fault was found and it is one to run."""
+    schema = _described(source)
+    if Path(source).suffix:
+        faults = validate_schema_dict(schema, source)
+    else:
+        faults = validate_schema(source)
+    if not any(e.level == "error" for e in faults) and resolve_profile(schema).is_executable:
+        obstacle = _obstacle(schema)
+        if obstacle:
+            faults.append(SchemaError("error", obstacle, "model"))
+    return faults
 
 
 def cmd_validate(args: argparse.Namespace) -> None:
     """Validate the named schema, or every bundled schema, and print the problems."""
     if args.model:
-        errors = validate_schema(args.model)
+        errors = _faults(args.model)
         real_errors = [e for e in errors if e.level == "error"]
         warnings = [e for e in errors if e.level == "warning"]
         for e in errors:
@@ -94,21 +185,20 @@ def cmd_validate(args: argparse.Namespace) -> None:
 
 def cmd_info(args: argparse.Namespace) -> None:
     """Show model information."""
-    n = UniversalNeuron.from_schema(args.model)
-    schema = n.schema
+    schema = _described(args.model)
     meta = schema.get("metadata", {})
 
-    print(f"Model: {n.name}")
+    print(f"Model: {meta.get('name', 'UnnamedModel')}")
     print(f"Author: {meta.get('author', '—')}")
     print(f"Year: {meta.get('year', '—')}")
     print(f"DOI: {meta.get('doi', '—')}")
     print(f"Description: {meta.get('description', '—')}")
     print()
-    print(f"State variables: {n.list_state_variables()}")
-    print(f"Parameters: {n.list_parameters()}")
+    print(f"State variables: {list(schema.get('state', {}))}")
+    print(f"Parameters: {list(schema.get('parameters', {}))}")
     print()
     print("ODEs:")
-    for var, eq in n.list_equations().items():
+    for var, eq in schema.get("dynamics", {}).items():
         print(f"  d{var}/dt = {eq}")
 
     if schema.get("threshold"):
@@ -117,8 +207,11 @@ def cmd_info(args: argparse.Namespace) -> None:
         print("Reset:")
         for var, expr in schema["reset"].items():
             print(f"  {var} ← {expr}")
-    if n.extensions:
-        print(f"\nExtensions: {n.extensions}")
+    if schema.get("extensions"):
+        print(f"\nExtensions: {schema['extensions']}")
+    obstacle = _obstacle(schema)
+    if obstacle:
+        print(f"\nDescription only: {obstacle}")
 
 
 # ── Precision mode registry ─────────────────────────────────────────────
@@ -150,11 +243,14 @@ def cmd_compile(args: argparse.Namespace) -> None:
     """Compile model to Verilog with optional hardware target profile."""
     from sc_neurocore.compiler.platforms import get_profile
 
-    n = UniversalNeuron.from_schema(args.model)
+    n = _built(_described(args.model))
 
-    # Determine precision: --target overrides --precision defaults
+    # The parser admits a target or a precision, not both.
     if args.target:
-        profile = get_profile(args.target)
+        try:
+            profile = get_profile(args.target)
+        except KeyError:
+            _refuse(f"there is no hardware target {args.target!r}; 'platforms' names them")
         dw = profile.data_width
         frac = profile.fraction
         display = f"{profile.q_format_label} ({profile.name})"
@@ -173,15 +269,17 @@ def cmd_compile(args: argparse.Namespace) -> None:
             overflow=overflow,
             rounding=rounding,
         )
-    except Exception as e:
-        print(f"Compilation error: {e}", file=sys.stderr)
-        sys.exit(1)
+    except (ValueError, NotImplementedError) as refusal:
+        _refuse(f"the model does not compile: {refusal}")
 
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(verilog)
+        content = verilog.encode("utf-8")
+        try:
+            Path(args.output).write_bytes(content)
+        except OSError as failure:
+            _refuse(f"cannot write {args.output!r}: {failure.strerror}")
         print(
-            f"Written: {args.output} ({len(verilog)} bytes, {display}, "
+            f"Written: {args.output} ({len(content)} bytes, {display}, "
             f"overflow={overflow}, rounding={rounding})"
         )
     else:
@@ -190,7 +288,7 @@ def cmd_compile(args: argparse.Namespace) -> None:
 
 def cmd_simulate(args: argparse.Namespace) -> None:
     """Simulate model for N steps."""
-    n = UniversalNeuron.from_schema(args.model)
+    n = _built(_described(args.model))
     spikes = 0
     for step in range(args.steps):
         fired = n.step(I=args.current)
@@ -208,14 +306,14 @@ def cmd_simulate(args: argparse.Namespace) -> None:
 def cmd_precision(args: argparse.Namespace) -> None:
     """Show precision diagnostics for a model at every supported format.
 
-    Analyses all 9 precision modes, checking parameter range,
+    Analyses every precision mode, checking parameter range,
     dt encoding, and providing a recommended mode.
     """
     from sc_neurocore.compiler.equation_compiler import Q88
 
-    n = UniversalNeuron.from_schema(args.model)
+    n = _built(_described(args.model))
     schema = n.schema
-    dt = schema.get("integration", {}).get("dt", 0.001)
+    dt = n.admitted_overrides.dt
     params = {
         **schema.get("parameters", {}),
         **schema.get("state", {}),
@@ -299,8 +397,25 @@ def cmd_platforms(args: argparse.Namespace) -> None:
     print("Usage: python -m sc_neurocore.neurons compile lif --target loihi2")
 
 
-def main() -> None:
-    """Parse CLI arguments and dispatch to the requested subcommand."""
+def _steps(text: str) -> int:
+    """Read a number of steps from the command line."""
+    try:
+        steps = int(text)
+    except ValueError:
+        steps = 0
+    if steps < 1:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number from 1 on")
+    return steps
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Parse CLI arguments and dispatch to the requested subcommand.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Arguments after the name of the program, those of this process by default.
+    """
     parser = argparse.ArgumentParser(
         prog="sc_neurocore.neurons.dsl_cli",
         description="SC-NeuroCore UniversalNeuron DSL command-line interface",
@@ -323,7 +438,8 @@ def main() -> None:
     p_comp.add_argument("model", help="Model name")
     p_comp.add_argument("--output", "-o", help="Output file (default: stdout)")
     p_comp.add_argument("--module-name", help="Verilog module name (default: auto)")
-    p_comp.add_argument(
+    number_format = p_comp.add_mutually_exclusive_group()
+    number_format.add_argument(
         "--precision",
         "-p",
         default="q88",
@@ -331,12 +447,12 @@ def main() -> None:
         help="Fixed-point format (default: q88). Options: "
         + ", ".join(f"{k} ({v[2]})" for k, v in PRECISION_MODES.items()),
     )
-    p_comp.add_argument(
+    number_format.add_argument(
         "--target",
         "-t",
         default=None,
-        help="Hardware target profile (e.g. 'loihi2', 'artix7'). "
-        "Overrides --precision with optimal settings for the target.",
+        help="Hardware target profile (e.g. 'loihi2', 'artix7') with its format, overflow "
+        "and rounding, in place of --precision.",
     )
     p_comp.add_argument(
         "--overflow",
@@ -354,7 +470,7 @@ def main() -> None:
     # simulate
     p_sim = sub.add_parser("simulate", help="Simulate model for N steps")
     p_sim.add_argument("model", help="Model name")
-    p_sim.add_argument("--steps", "-n", type=int, default=100, help="Number of steps")
+    p_sim.add_argument("--steps", "-n", type=_steps, default=100, help="Number of steps")
     p_sim.add_argument("--current", "-I", type=float, default=10.0, help="Input current")
     p_sim.add_argument("--quiet", "-q", action="store_true", help="Suppress per-spike output")
 
@@ -365,7 +481,7 @@ def main() -> None:
     # platforms
     sub.add_parser("platforms", help="List all available hardware target profiles")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     commands = {
         "list": cmd_list,
@@ -376,7 +492,10 @@ def main() -> None:
         "precision": cmd_precision,
         "platforms": cmd_platforms,
     }
-    commands[args.command](args)
+    try:
+        commands[args.command](args)
+    except AuthoredRefusal as refusal:
+        _refuse(str(refusal))
 
 
 if __name__ == "__main__":

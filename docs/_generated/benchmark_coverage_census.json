@@ -2552,6 +2552,7 @@
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/__init__.py",
         "src/sc_neurocore/neurons/_units.py",
+        "src/sc_neurocore/neurons/dsl_cli.py",
         "src/sc_neurocore/neurons/equation_builder.py",
         "src/sc_neurocore/neurons/model_catalogue.py",
         "src/sc_neurocore/neurons/model_identity.py",

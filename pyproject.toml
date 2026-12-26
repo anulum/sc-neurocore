@@ -765,8 +765,6 @@ omit = [
     # test_fim_symmetry_dynamics, test_identity_lazarus.
     # Remaining omits: mpi_runner.py (requires mpi4py)
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/network/mpi_runner.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/__main__.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/dsl_cli.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/__main__.py",
     # --- Hardware/IP packaging tooling ---
     # ip_xact.py is now covered (tests/test_ip_xact.py, 100%); no longer omitted.

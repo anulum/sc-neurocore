@@ -35738,14 +35738,19 @@ Simulate model for N steps.
 ### Function `cmd_precision(args)`
 Show precision diagnostics for a model at every supported format.
 
-Analyses all 9 precision modes, checking parameter range,
+Analyses every precision mode, checking parameter range,
 dt encoding, and providing a recommended mode.
 
 ### Function `cmd_platforms(args)`
 List all available hardware target profiles.
 
-### Function `main()`
+### Function `main(argv)`
 Parse CLI arguments and dispatch to the requested subcommand.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Arguments after the name of the program, those of this process by default.
 
 ---
 
