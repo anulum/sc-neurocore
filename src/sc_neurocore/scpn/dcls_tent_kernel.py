@@ -37,6 +37,7 @@ shape the acceleration backends and the benchmark exercise.
 
 from __future__ import annotations
 
+import operator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -45,6 +46,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import FASTEST_FIRST_BACKENDS
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.dcls_tent_contract import dcls_tent_batch, q88_words, spike_flags
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -96,15 +98,15 @@ class DclsBatchResult:
 
     Attributes
     ----------
-    outputs_q88 : numpy.ndarray
+    outputs_q88 : npt.NDArray[np.int16]
         Saturated Q8.8 outputs, ``int16``.
-    accumulators_q16_16 : numpy.ndarray
+    accumulators_q16_16 : npt.NDArray[np.int32]
         Saturated Q16.16 accumulators, ``int32``.
-    overflow : numpy.ndarray
+    overflow : npt.NDArray[np.bool_]
         Saturation flags, ``bool_``.
-    active_tap_counts : numpy.ndarray
+    active_tap_counts : npt.NDArray[np.int64]
         Active spike-tap counts per channel, ``int64``.
-    max_gates_q88 : numpy.ndarray
+    max_gates_q88 : npt.NDArray[np.int16]
         Largest applied tent gate per channel, ``int16``.
     """
 
@@ -113,22 +115,6 @@ class DclsBatchResult:
     overflow: npt.NDArray[np.bool_]
     active_tap_counts: npt.NDArray[np.int64]
     max_gates_q88: npt.NDArray[np.int16]
-
-
-def _active_taps(spikes: npt.ArrayLike) -> npt.NDArray[np.uint8]:
-    """Return one flag per tap: any spike entry other than zero marks an active tap."""
-    given = np.asarray(spikes).reshape(-1)
-    return given if given.dtype == np.uint8 else (given != 0).astype(np.uint8)
-
-
-def _q88_words(name: str, values: npt.ArrayLike) -> npt.NDArray[np.int16]:
-    """Return the values as the signed 16-bit words that every backend computes with."""
-    given = np.asarray(values).reshape(-1)
-    if given.dtype == np.int16:
-        return given
-    if not np.all((given >= _I16_MIN) & (given <= _I16_MAX)):
-        raise ValueError(f"DCLS {name} must be signed Q8.8 words, from {_I16_MIN} to {_I16_MAX}")
-    return given.astype(np.int16)
 
 
 def tent_gate_q88(tap_index: int, centre_q88: int, sigma_q88: int) -> int:
@@ -190,9 +176,9 @@ def dcls_max_forward_q88(
 
     Parameters
     ----------
-    spikes : array_like
+    spikes : npt.ArrayLike
         Per-tap spike flags; any non-zero entry marks an active tap.
-    weights_q88 : array_like
+    weights_q88 : npt.ArrayLike
         Per-tap synaptic weights in Q8.8, same length as ``spikes``.
     centre_q88 : int
         Learnable tent centre in Q8.8.
@@ -210,9 +196,9 @@ def dcls_max_forward_q88(
         If the inputs are empty, length-mismatched, a weight, the centre or the
         width is no signed Q8.8 word, or ``sigma_q88`` is not positive.
     """
-    spike_arr = _active_taps(spikes)
-    weight_arr = _q88_words("weights", weights_q88)
-    _q88_words("centre and sigma", [centre_q88, sigma_q88])
+    spike_arr = spike_flags(spikes)
+    weight_arr = q88_words(weights_q88, "weights")
+    q88_words([centre_q88, sigma_q88], "centre and sigma")
     if spike_arr.size == 0:
         raise ValueError("DCLS forward pass requires at least one tap")
     if spike_arr.size != weight_arr.size:
@@ -243,32 +229,6 @@ def dcls_max_forward_q88(
     )
 
 
-def _validate_batch(
-    spikes: npt.NDArray[np.uint8],
-    weights: npt.NDArray[np.int16],
-    centres: npt.NDArray[np.int16],
-    sigmas: npt.NDArray[np.int16],
-    n_taps: int,
-) -> int:
-    """Validate batch shapes and return the channel count ``B``."""
-    if n_taps <= 0:
-        raise ValueError(f"n_taps must be positive, got {n_taps}")
-    if centres.size != sigmas.size:
-        raise ValueError(f"centres/sigmas length mismatch: {centres.size} vs {sigmas.size}")
-    n_channels = int(centres.size)
-    if n_channels == 0:
-        raise ValueError("DCLS batch requires at least one output channel")
-    expected = n_channels * n_taps
-    if spikes.size != expected or weights.size != expected:
-        raise ValueError(
-            "DCLS batch spike/weight length must be n_channels * n_taps "
-            f"({expected}): spikes={spikes.size}, weights={weights.size}"
-        )
-    if np.any(sigmas <= 0):
-        raise ValueError("every DCLS sigma must be positive")
-    return n_channels
-
-
 def dcls_max_forward_batch_q88(
     spikes: npt.ArrayLike,
     weights_q88: npt.ArrayLike,
@@ -280,17 +240,19 @@ def dcls_max_forward_batch_q88(
 
     Each output channel ``b`` contracts its own ``n_taps``-long spike/weight row
     through a tent kernel with channel-specific learnable ``centre``/``sigma``.
+    A :class:`ValueError` says when shapes are inconsistent, a weight, centre or sigma
+    is no signed Q8.8 word, or any ``sigma`` is non-positive.
 
     Parameters
     ----------
-    spikes : array_like
+    spikes : npt.ArrayLike
         Flattened ``n_channels * n_taps`` spike flags (row-major per channel);
         any non-zero entry marks an active tap.
-    weights_q88 : array_like
+    weights_q88 : npt.ArrayLike
         Flattened ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
-    centres_q88 : array_like
+    centres_q88 : npt.ArrayLike
         Per-channel learnable tent centres in Q8.8, length ``n_channels``.
-    sigmas_q88 : array_like
+    sigmas_q88 : npt.ArrayLike
         Per-channel tent half-widths in Q8.8, length ``n_channels``; positive.
     n_taps : int
         Number of delay taps per channel.
@@ -299,18 +261,11 @@ def dcls_max_forward_batch_q88(
     -------
     DclsBatchResult
         Per-channel saturated outputs, accumulators and diagnostics.
-
-    Raises
-    ------
-    ValueError
-        If shapes are inconsistent, a weight, centre or sigma is no signed Q8.8
-        word, or any ``sigma`` is non-positive.
     """
-    spike_arr = _active_taps(spikes)
-    weight_arr = _q88_words("weights", weights_q88)
-    centre_arr = _q88_words("centres", centres_q88)
-    sigma_arr = _q88_words("sigmas", sigmas_q88)
-    n_channels = _validate_batch(spike_arr, weight_arr, centre_arr, sigma_arr, n_taps)
+    spike_arr, weight_arr, centre_arr, sigma_arr = dcls_tent_batch(
+        spikes, weights_q88, centres_q88, sigmas_q88, n_taps
+    )
+    n_channels, n_taps = int(centre_arr.size), operator.index(n_taps)
 
     outputs = np.empty(n_channels, dtype=np.int16)
     accumulators = np.empty(n_channels, dtype=np.int32)
@@ -380,11 +335,7 @@ def _backend_rust(
     from sc_neurocore_engine import py_dcls_max_forward_batch_q88
 
     payload = py_dcls_max_forward_batch_q88(
-        np.ascontiguousarray(spikes, dtype=np.uint8).reshape(-1),
-        np.ascontiguousarray(weights_q88, dtype=np.int16).reshape(-1),
-        np.ascontiguousarray(centres_q88, dtype=np.int16).reshape(-1),
-        np.ascontiguousarray(sigmas_q88, dtype=np.int16).reshape(-1),
-        int(n_taps),
+        *dcls_tent_batch(spikes, weights_q88, centres_q88, sigmas_q88, n_taps), n_taps
     )
     return _result_from_mapping(payload)
 
@@ -445,7 +396,7 @@ def available_backends() -> dict[str, bool]:
 
     Returns
     -------
-    dict
+    dict[str, bool]
         Mapping of backend name to availability, in fastest-first order. The
         ``python`` floor is always ``True``.
     """
@@ -463,7 +414,7 @@ def available_backends() -> dict[str, bool]:
                 1,
             )
             status[name] = True
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+        except (ImportError, OSError, RuntimeError):
             status[name] = False
     return status
 
@@ -481,9 +432,18 @@ def dcls_max_forward_batch(
 
     Parameters
     ----------
-    spikes, weights_q88, centres_q88, sigmas_q88, n_taps
-        See :func:`dcls_max_forward_batch_q88`.
-    backend : str, optional
+    spikes : npt.ArrayLike
+        ``n_channels * n_taps`` spike flags (row-major per channel); any non-zero
+        entry marks an active tap.
+    weights_q88 : npt.ArrayLike
+        ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
+    centres_q88 : npt.ArrayLike
+        Per-channel tent centres in Q8.8.
+    sigmas_q88 : npt.ArrayLike
+        Per-channel tent half-widths in Q8.8; positive.
+    n_taps : int
+        Number of delay taps per channel.
+    backend : str, default="auto"
         ``"auto"`` (default) picks the fastest available backend in
         :data:`FASTEST_FIRST_BACKENDS` order. A specific name (``"rust"``,
         ``"mojo"``, ``"julia"``, ``"go"``, ``"python"``) forces that backend.
@@ -496,30 +456,23 @@ def dcls_max_forward_batch(
     Raises
     ------
     ValueError
-        If ``backend`` is not a known name, or a weight, centre or sigma is no
-        signed Q8.8 word.
-    ImportError
-        If an explicitly requested accelerator backend is unavailable.
+        If ``backend`` is not a known name, or the batch is one that
+        :func:`dcls_max_forward_batch_q88` refuses; an explicitly requested
+        backend that is unavailable raises :class:`ImportError`.
     """
-    words = (
-        _active_taps(spikes),
-        _q88_words("weights", weights_q88),
-        _q88_words("centres", centres_q88),
-        _q88_words("sigmas", sigmas_q88),
-    )
     if backend != "auto":
         if backend not in _BACKEND_DISPATCH:
             raise ValueError(
                 f"unknown backend {backend!r}; choose from {('auto', *FASTEST_FIRST_BACKENDS)}"
             )
-        return _BACKEND_DISPATCH[backend](*words, n_taps)
+        return _BACKEND_DISPATCH[backend](spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
     *compiled, _floor = select_backend_order("dcls_max_forward_batch_q88")
     for name in compiled:
         try:
-            return _BACKEND_DISPATCH[name](*words, n_taps)
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+            return _BACKEND_DISPATCH[name](spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
+        except (ImportError, OSError, RuntimeError):
             continue
-    return _backend_python(*words, n_taps)
+    return _backend_python(spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
 
 
 __all__ = [

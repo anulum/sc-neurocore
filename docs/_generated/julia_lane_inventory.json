@@ -9330,7 +9330,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/scpn/__init__.py",
-      "line": 44,
+      "line": 28,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/scpn/dcls.jl"
     },

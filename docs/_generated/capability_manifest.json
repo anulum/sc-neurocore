@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6031
+    "test_files": 6032
   },
   "documentation": {
     "public_pages": [
@@ -4854,6 +4854,7 @@
       "tests/test_dcls_q88_cosim.py",
       "tests/test_dcls_rtl_emission.py",
       "tests/test_dcls_synth_zu3eg.py",
+      "tests/test_dcls_tent_backend_contract.py",
       "tests/test_dcls_tent_kernel_batch_forward.py",
       "tests/test_dcls_tent_kernel_dispatch.py",
       "tests/test_dcls_tent_kernel_parity.py",

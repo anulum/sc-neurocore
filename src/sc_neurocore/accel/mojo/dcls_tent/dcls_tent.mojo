@@ -32,7 +32,7 @@ comptime I16_MIN_Q16_16 = Int64(-8388608)  # -32768 << 8
 
 
 @always_inline
-fn tent_gate_q88(tap_index: Int64, centre_q88: Int64, sigma_q88: Int64) -> Int64:
+def tent_gate_q88(tap_index: Int64, centre_q88: Int64, sigma_q88: Int64) -> Int64:
     var delay = tap_index << FRACTION
     var distance = delay - centre_q88
     if distance < 0:
@@ -48,7 +48,7 @@ fn tent_gate_q88(tap_index: Int64, centre_q88: Int64, sigma_q88: Int64) -> Int64
 
 
 @export
-fn dcls_max_forward_batch_q88_c(
+def dcls_max_forward_batch_q88_c(
     n_channels: Int,
     n_taps: Int,
     spikes_addr: Int,

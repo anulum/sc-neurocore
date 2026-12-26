@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6324
+expected_file_count = 6328
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25067,6 +25067,22 @@ rationale = "Lay out a host without accelerators for tests of optional backends.
 [[file]]
 path = "tests/test_mixed_dense_backend_contract.py"
 rationale = "The dense backends are compared at the limits of their contract."
+
+[[file]]
+path = "src/sc_neurocore/accel/dcls_tent_contract.py"
+rationale = "Every backend of the tent kernel accepts the same batches."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/dcls_tent/__init__.py"
+rationale = "The Go backend contracts spikes through learnable delay tents."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/scpn/__init__.py"
+rationale = "The Julia backend contracts spikes through learnable delay tents."
+
+[[file]]
+path = "tests/test_dcls_tent_backend_contract.py"
+rationale = "The tent backends are compared at the limits of their contract."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

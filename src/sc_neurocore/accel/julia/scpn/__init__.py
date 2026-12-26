@@ -16,37 +16,16 @@ is a few seconds; warm calls are sub-millisecond).
 
 from __future__ import annotations
 
+import operator
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import numpy.typing as npt
 
-try:
-    from juliacall import Main as _jl
+from sc_neurocore.accel.dcls_tent_contract import dcls_tent_batch, dcls_tent_buffers
+from sc_neurocore.accel.julia.kernel import JuliaKernel
 
-    _HAS_JULIA_SCPN = True
-except ImportError:
-    _jl = None
-    _HAS_JULIA_SCPN = False
-
-
-_KERNEL_DIR = Path(__file__).resolve().parent
-_DCLS_LOADED = False
-
-
-def _ensure_dcls_loaded() -> Any:
-    """Include ``dcls.jl`` into Julia ``Main`` on first use; return the module."""
-    global _DCLS_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _DCLS_LOADED:
-        jl_path = _KERNEL_DIR / "dcls.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"dcls.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _DCLS_LOADED = True
-    return _jl.DclsTentAccel
+_KERNEL = JuliaKernel(Path(__file__).resolve().parent / "dcls.jl", "DclsTentAccel")
 
 
 def dcls_max_forward_batch(
@@ -56,60 +35,35 @@ def dcls_max_forward_batch(
     sigmas_q88: npt.ArrayLike,
     n_taps: int,
 ) -> dict[str, npt.NDArray[Any]]:
-    """Julia-accelerated batched DCLS-max tent kernel.
+    """Contract one batch with the Julia kernel.
+
+    An :class:`ImportError` says when Julia is not there, a :class:`ValueError` when the batch is out of the contract
+    of :mod:`sc_neurocore.accel.dcls_tent_contract`.
 
     Parameters
     ----------
-    spikes, weights_q88, centres_q88, sigmas_q88, n_taps
-        See :func:`sc_neurocore.scpn.dcls_tent_kernel.dcls_max_forward_batch_q88`.
+    spikes : npt.ArrayLike
+        ``n_channels * n_taps`` spike flags, row-major per channel.
+    weights_q88 : npt.ArrayLike
+        ``n_channels * n_taps`` Q8.8 weights, row-major per channel.
+    centres_q88 : npt.ArrayLike
+        One tent centre for each channel.
+    sigmas_q88 : npt.ArrayLike
+        One tent half-width for each channel.
+    n_taps : int
+        Number of delay taps per channel.
 
     Returns
     -------
-    dict
-        Mapping with ``outputs_q88``, ``accumulators_q16_16``, ``overflow``,
-        ``active_tap_counts`` and ``max_gates_q88`` arrays — bit-identical to the
-        Python floor.
+    dict[str, npt.NDArray[Any]]
+        ``outputs_q88``, ``accumulators_q16_16``, ``overflow``, ``active_tap_counts`` and ``max_gates_q88``,
+        bit-identical to the Python floor.
     """
-    mod = _ensure_dcls_loaded()
-    spike_arr = np.ascontiguousarray(spikes, dtype=np.uint8).reshape(-1)
-    weight_arr = np.ascontiguousarray(weights_q88, dtype=np.int16).reshape(-1)
-    centre_arr = np.ascontiguousarray(centres_q88, dtype=np.int16).reshape(-1)
-    sigma_arr = np.ascontiguousarray(sigmas_q88, dtype=np.int16).reshape(-1)
-    n_channels = int(centre_arr.size)
-    if sigma_arr.size != n_channels:
-        raise ValueError(f"centres/sigmas length mismatch: {n_channels} vs {sigma_arr.size}")
-    expected = n_channels * int(n_taps)
-    if spike_arr.size != expected or weight_arr.size != expected:
-        raise ValueError(
-            "DCLS batch spike/weight length must be n_channels * n_taps "
-            f"({expected}): spikes={spike_arr.size}, weights={weight_arr.size}"
-        )
-
-    outputs: npt.NDArray[np.int16] = np.empty(n_channels, dtype=np.int16)
-    accumulators: npt.NDArray[np.int32] = np.empty(n_channels, dtype=np.int32)
-    overflow: npt.NDArray[np.uint8] = np.empty(n_channels, dtype=np.uint8)
-    active_counts: npt.NDArray[np.int64] = np.empty(n_channels, dtype=np.int64)
-    max_gates: npt.NDArray[np.int16] = np.empty(n_channels, dtype=np.int16)
-
-    mod.dcls_max_forward_batch_q88_b(
-        spike_arr,
-        weight_arr,
-        centre_arr,
-        sigma_arr,
-        int(n_taps),
-        outputs,
-        accumulators,
-        overflow,
-        active_counts,
-        max_gates,
-    )
-    return {
-        "outputs_q88": outputs,
-        "accumulators_q16_16": accumulators,
-        "overflow": overflow.astype(np.bool_),
-        "active_tap_counts": active_counts,
-        "max_gates_q88": max_gates,
-    }
+    kernel = _KERNEL.require()
+    batch = dcls_tent_batch(spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
+    buffers = dcls_tent_buffers(batch[2].size)
+    kernel.dcls_max_forward_batch_q88_b(*batch, operator.index(n_taps), *buffers.values())
+    return buffers
 
 
 __all__ = ["dcls_max_forward_batch"]

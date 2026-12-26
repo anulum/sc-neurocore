@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import numpy.testing as npt
 import pytest
@@ -23,8 +21,7 @@ from sc_neurocore.scpn.dcls_tent_kernel import (
     dcls_max_forward_batch,
     dcls_max_forward_batch_q88,
 )
-from tests.studio_linked_installation import linked_installation
-from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+from tests.bare_host import COMPILED_LANES, BareHost, bare_host
 
 
 class TestDispatch:
@@ -67,49 +64,55 @@ class TestDispatch:
         assert set(status) == set(kernel.FASTEST_FIRST_BACKENDS)
 
 
-#: Prints which backends run and whether the automatic choice gives the reference's words.
-WITHOUT_BACKENDS = """
+_AUTOMATIC = """
 import json, sys
-sys.path.insert(0, sys.argv[1])
-import numpy as np
-from sc_neurocore.scpn.dcls_tent_kernel import (
-    available_backends, dcls_max_forward_batch, dcls_max_forward_batch_q88
+from sc_neurocore.scpn.dcls_tent_kernel import available_backends, dcls_max_forward_batch
+backend = sys.argv[1] if len(sys.argv) > 1 else "auto"
+result = dcls_max_forward_batch(
+    [1, 1, 1, 0, 1, 0], [256, 128, -64, 256, 128, -64], [256, 256], [512, 512], 3, backend=backend
 )
-rng = np.random.default_rng(3)
-arguments = (
-    rng.integers(0, 2, 512, dtype=np.uint8), rng.integers(-2048, 2048, 512, dtype=np.int16),
-    rng.integers(-128, 2048, 32, dtype=np.int16), rng.integers(1, 2048, 32, dtype=np.int16), 16
-)
-chosen, reference = (
-    run(*arguments) for run in (dcls_max_forward_batch, dcls_max_forward_batch_q88)
-)
-print(json.dumps({
-    "status": available_backends(),
-    "chosen": chosen.accumulators_q16_16.tolist(),
-    "reference": reference.accumulators_q16_16.tolist(),
-}))
+print(json.dumps({"status": available_backends(), "words": result.outputs_q88.tolist()}))
+"""
+_BY_NAME = """
+import json
+from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_batch
+refusals = {}
+for name in ("rust", "julia", "go", "mojo"):
+    try:
+        dcls_max_forward_batch([1], [256], [0], [512], 1, backend=name)
+    except ImportError as error:
+        refusals[name] = str(error)
+print(json.dumps(refusals))
 """
 
 
-def test_without_a_compiled_backend_the_reference_answers(tmp_path: Path) -> None:
-    """No engine and no Julia are installed, one library is not built and one is no library."""
-    lanes = [f"accel/{name}/dcls_tent" for name in ("go", "mojo")]
-    source = linked_installation(
-        tmp_path / "package",
-        real_files=[f"{lane}/__init__.py" for lane in lanes],
-        withheld=[f"{lane}/libdcls_tent.so" for lane in lanes],
-    )
-    (source / "sc_neurocore" / lanes[0] / "libdcls_tent.so").write_text("no library")
-    python = reduced_interpreter(
-        tmp_path / "environment", withheld=["sc-neurocore-engine", "juliacall"]
-    )
-    answer = run_in_reduced_interpreter(python, WITHOUT_BACKENDS, str(source))
-    assert answer["status"] == {
-        "rust": False,
-        "mojo": False,
-        "julia": False,
-        "go": False,
-        "python": True,
-    }
-    assert answer["chosen"] == answer["reference"]
-    assert len(set(answer["reference"])) > 16
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BareHost:
+    """Lay out a host without the engine, juliacall and the compiled libraries."""
+    return bare_host(tmp_path_factory.mktemp("bare-host"), "dcls_tent")
+
+
+def test_without_a_compiled_backend_the_reference_answers(host: BareHost) -> None:
+    """Without an accelerator the automatic choice still returns the exact result."""
+    answer = host.run(_AUTOMATIC)
+    assert answer["status"] == {name: name == "python" for name in kernel.FASTEST_FIRST_BACKENDS}
+    assert answer["words"] == [224, 128]
+
+
+def test_a_bare_host_names_what_each_backend_needs(host: BareHost) -> None:
+    """A backend that was asked for by name is never replaced by another one."""
+    refusals = host.run(_BY_NAME)
+    assert set(refusals) == {"rust", "julia", *COMPILED_LANES}
+    assert "sc_neurocore_engine" in refusals["rust"]
+    assert "install the `julia` extra" in refusals["julia"]
+    for lane in COMPILED_LANES:
+        host.expect_the_command(lane, refusals[lane])
+
+
+@pytest.mark.parametrize("lane", COMPILED_LANES)
+def test_the_named_command_builds_the_library(lane: str, host: BareHost) -> None:
+    """What the refusal tells the user to run makes the backend available."""
+    host.build(lane, host.run(_BY_NAME)[lane])
+    answer = host.run(_AUTOMATIC, lane)
+    assert answer["status"][lane] is True
+    assert answer["words"] == [224, 128]

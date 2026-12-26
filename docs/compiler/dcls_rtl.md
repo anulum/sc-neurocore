@@ -137,7 +137,11 @@ no last-ULP allowance.
 | Rust | `engine/src/scpn/dcls.rs` + `py_dcls_max_forward_batch_q88` | `maturin develop --release` |
 | Julia | `src/sc_neurocore/accel/julia/scpn/dcls.jl` | `juliacall` (lazy include) |
 | Go | `src/sc_neurocore/accel/go/dcls_tent/dcls_tent.go` | `go build -buildmode=c-shared` |
-| Mojo | `src/sc_neurocore/accel/mojo/dcls_tent/dcls_tent.mojo` | `mojo build --emit shared-lib` |
+| Mojo | `src/sc_neurocore/accel/mojo/dcls_tent/dcls_tent.mojo` | `mojo build --emit shared-lib --target-cpu x86-64-v3` |
+
+The Go and the Mojo library are built in the folder of their source and are not part of
+the package. A backend asked for by name whose library is missing raises an `ImportError`
+that states the complete command.
 
 `dcls_max_forward_batch(...)` dispatches fastest-first (Rust → Mojo → Julia → Go
 → Python) and accepts an explicit `backend=` override; `available_backends()`
@@ -146,6 +150,11 @@ reports which compiled artefacts are present. Inputs are a row-major
 `int16` `centres`/`sigmas`. The result carries `outputs_q88` (`int16`),
 `accumulators_q16_16` (`int32`), `overflow` (`bool`), `active_tap_counts`
 (`int64`) and `max_gates_q88` (`int16`).
+
+Every backend and the Python floor refuse the same batches with a `ValueError`: a weight,
+a centre or a half-width that is not a whole number from −32768 to 32767, a half-width
+that is not positive, no channel, no tap, and lengths that do not match. Any spike entry
+other than zero marks an active tap.
 
 ### Cross-language parity and throughput
 
@@ -175,6 +184,7 @@ toolchain versions.
 | --- | --- |
 | `tests/test_dcls_tent_kernel*.py` | Gate, single/batch contraction, saturation, validation, dispatch and fallback |
 | `tests/test_dcls_tent_kernel_parity.py` | Bit-exact parity of every built backend against the Python floor across deterministic, all-silent, saturating and large random workloads |
+| `tests/test_dcls_tent_backend_contract.py` | The same results at the limits of the contract and the same refusals beyond them, for every backend |
 | `engine/src/scpn/dcls.rs` (`#[cfg(test)]`) | Rust single + batch arithmetic, error boundaries and saturation |
 
 ## Open hardware evidence

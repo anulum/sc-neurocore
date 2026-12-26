@@ -76,16 +76,16 @@ def test_any_spike_entry_other_than_zero_is_an_active_tap(
 @pytest.mark.parametrize(
     ("place", "name"), [(0, "weights"), (1, "centres"), (2, "sigmas")], ids=["w", "c", "s"]
 )
-@pytest.mark.parametrize("value", [32768, -32769, 65792, 2**70, float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [32768, -32769, 65792, 2**70, 0.5, float("nan"), float("inf")])
 @pytest.mark.parametrize("as_array", [False, True], ids=["list", "array"])
 def test_a_value_that_is_no_word_is_refused_by_every_backend(
     backend: str, place: int, name: str, value: Any, as_array: bool
 ) -> None:
-    """A wider number would be cut to its low 16 bits by the compiled backends only."""
+    """A wider number would be cut to its low 16 bits and a fraction would be lost."""
     words: list[Any] = [[256], [0], [512]]
     words[place] = np.array([value]) if as_array else [value]
     weights, centres, sigmas = words
-    reason = f"DCLS {name} must be signed Q8.8 words, from -32768 to 32767"
+    reason = rf"^DCLS {name} \(signed Q8.8 words\) must be whole numbers from -32768 to 32767$"
     with pytest.raises(ValueError, match=reason):
         dcls_max_forward_batch([1], weights, centres, sigmas, 1, backend=backend)
     with pytest.raises(ValueError, match=reason):
@@ -134,13 +134,14 @@ def test_the_limits_of_a_word_are_accepted(backend_name: str) -> None:
         (256, 32768, 512, "centre and sigma"),
         (256, 0, 32768, "centre and sigma"),
         (256, 0, 2**70, "centre and sigma"),
+        (256, 0.5, 512, "centre and sigma"),
     ],
 )
 def test_the_single_contraction_reads_the_same_words(
-    weight: int, centre: int, sigma: int, name: str
+    weight: int, centre: Any, sigma: int, name: str
 ) -> None:
     """One synapse follows the contract of the batch."""
-    with pytest.raises(ValueError, match=f"DCLS {name} must be signed Q8.8 words"):
+    with pytest.raises(ValueError, match=rf"^DCLS {name} \(signed Q8.8 words\) must be"):
         dcls_max_forward_q88([1], [weight], centre, sigma)
     assert dcls_max_forward_q88([256, 2**70, 0], [256, 0, 256], 0, 512).active_tap_count == 2
 

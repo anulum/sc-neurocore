@@ -95,10 +95,10 @@ func saturateContraction(accumulator int64) (int64, int64, bool) {
 //
 //export dcls_max_forward_batch_q88_c
 func dcls_max_forward_batch_q88_c(
-	nChannels, nTaps C.int,
+	nChannels, nTaps C.int64_t,
 	spikesPtr, weightsPtr, centresPtr, sigmasPtr unsafe.Pointer,
 	outputsPtr, accumulatorsPtr, overflowPtr, activePtr, maxGatesPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	nc := int(nChannels)
 	nt := int(nTaps)
 	if nc <= 0 || nt <= 0 {

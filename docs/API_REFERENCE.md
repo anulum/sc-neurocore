@@ -1037,6 +1037,108 @@ RuntimeError
 
 ---
 
+## Module `accel.dcls_tent_contract`
+
+### Function `spike_flags(spikes)`
+Return one flag for each tap; any entry other than zero marks an active tap.
+
+Parameters
+----------
+spikes : npt.ArrayLike
+    Numbers of any type and shape.
+
+Returns
+-------
+npt.NDArray&#91;np.uint8&#93;
+    The flags in row-major order.
+
+### Function `q88_words(values, name)`
+Return numbers as the signed 16-bit words that every backend computes with.
+
+A :class:`ValueError` says when one of them is no such word.
+
+Parameters
+----------
+values : npt.ArrayLike
+    Whole numbers of any type and shape.
+name : str
+    What the numbers are, for the refusal.
+
+Returns
+-------
+npt.NDArray&#91;np.int16&#93;
+    The words in row-major order.
+
+### Function `dcls_tent_batch(spikes, weights_q88, centres_q88, sigmas_q88, n_taps)`
+Check the words and the shapes of one batch.
+
+Parameters
+----------
+spikes : npt.ArrayLike
+    ``n_channels * n_taps`` spike flags, row-major per channel.
+weights_q88 : npt.ArrayLike
+    ``n_channels * n_taps`` Q8.8 weights, row-major per channel.
+centres_q88 : npt.ArrayLike
+    One tent centre for each channel.
+sigmas_q88 : npt.ArrayLike
+    One tent half-width for each channel.
+n_taps : int
+    Number of delay taps per channel.
+
+Returns
+-------
+tuple&#91;npt.NDArray&#91;np.uint8&#93;, npt.NDArray&#91;np.int16&#93;, npt.NDArray&#91;np.int16&#93;, npt.NDArray&#91;np.int16&#93;&#93;
+    The flags, the weights, the centres and the half-widths.
+
+Raises
+------
+ValueError
+    If shapes are inconsistent, a weight, a centre or a half-width is no signed Q8.8 word, or a half-width is not
+    positive.
+
+### Function `dcls_tent_buffers(n_channels)`
+Return the arrays that a kernel fills, in the order of its arguments.
+
+Parameters
+----------
+n_channels : int
+    Number of output channels.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;Any&#93;&#93;
+    ``outputs_q88``, ``accumulators_q16_16``, ``overflow``, ``active_tap_counts`` and ``max_gates_q88``.
+
+### Function `contract_dcls_tent(kernel, spikes, weights_q88, centres_q88, sigmas_q88, n_taps)`
+Contract one batch through a compiled kernel.
+
+Parameters
+----------
+kernel : Callable&#91;..., int&#93;
+    ``dcls_max_forward_batch_q88_c`` of the Go or the Mojo library.
+spikes : npt.ArrayLike
+    ``n_channels * n_taps`` spike flags, row-major per channel.
+weights_q88 : npt.ArrayLike
+    ``n_channels * n_taps`` Q8.8 weights, row-major per channel.
+centres_q88 : npt.ArrayLike
+    One tent centre for each channel.
+sigmas_q88 : npt.ArrayLike
+    One tent half-width for each channel.
+n_taps : int
+    Number of delay taps per channel.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;Any&#93;&#93;
+    The filled arrays of :func:`dcls_tent_buffers`.
+
+Raises
+------
+RuntimeError
+    If the kernel declines the checked batch.
+
+---
+
 ## Module `accel.dpi_neuron`
 
 ### Function `ensure_julia_loaded()`
@@ -51150,15 +51252,15 @@ Each array is indexed by output channel and has length ``B`` (the number of
 
 Attributes
 ----------
-outputs_q88 : numpy.ndarray
+outputs_q88 : npt.NDArray&#91;np.int16&#93;
     Saturated Q8.8 outputs, ``int16``.
-accumulators_q16_16 : numpy.ndarray
+accumulators_q16_16 : npt.NDArray&#91;np.int32&#93;
     Saturated Q16.16 accumulators, ``int32``.
-overflow : numpy.ndarray
+overflow : npt.NDArray&#91;np.bool_&#93;
     Saturation flags, ``bool_``.
-active_tap_counts : numpy.ndarray
+active_tap_counts : npt.NDArray&#91;np.int64&#93;
     Active spike-tap counts per channel, ``int64``.
-max_gates_q88 : numpy.ndarray
+max_gates_q88 : npt.NDArray&#91;np.int16&#93;
     Largest applied tent gate per channel, ``int16``.
 
 
@@ -51192,9 +51294,9 @@ Run one DCLS-max tent contraction in bit-true Q8.8 arithmetic.
 
 Parameters
 ----------
-spikes : array_like
+spikes : npt.ArrayLike
     Per-tap spike flags; any non-zero entry marks an active tap.
-weights_q88 : array_like
+weights_q88 : npt.ArrayLike
     Per-tap synaptic weights in Q8.8, same length as ``spikes``.
 centre_q88 : int
     Learnable tent centre in Q8.8.
@@ -51217,17 +51319,19 @@ Pure-Python batched DCLS-max contraction — the bit-true floor reference.
 
 Each output channel ``b`` contracts its own ``n_taps``-long spike/weight row
 through a tent kernel with channel-specific learnable ``centre``/``sigma``.
+A :class:`ValueError` says when shapes are inconsistent, a weight, centre or sigma
+is no signed Q8.8 word, or any ``sigma`` is non-positive.
 
 Parameters
 ----------
-spikes : array_like
+spikes : npt.ArrayLike
     Flattened ``n_channels * n_taps`` spike flags (row-major per channel);
     any non-zero entry marks an active tap.
-weights_q88 : array_like
+weights_q88 : npt.ArrayLike
     Flattened ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
-centres_q88 : array_like
+centres_q88 : npt.ArrayLike
     Per-channel learnable tent centres in Q8.8, length ``n_channels``.
-sigmas_q88 : array_like
+sigmas_q88 : npt.ArrayLike
     Per-channel tent half-widths in Q8.8, length ``n_channels``; positive.
 n_taps : int
     Number of delay taps per channel.
@@ -51237,18 +51341,12 @@ Returns
 DclsBatchResult
     Per-channel saturated outputs, accumulators and diagnostics.
 
-Raises
-------
-ValueError
-    If shapes are inconsistent, a weight, centre or sigma is no signed Q8.8
-    word, or any ``sigma`` is non-positive.
-
 ### Function `available_backends()`
 Probe which acceleration backends can run the DCLS batch kernel.
 
 Returns
 -------
-dict
+dict&#91;str, bool&#93;
     Mapping of backend name to availability, in fastest-first order. The
     ``python`` floor is always ``True``.
 
@@ -51257,9 +51355,18 @@ Run the batched DCLS-max tent kernel through the fastest available backend.
 
 Parameters
 ----------
-spikes, weights_q88, centres_q88, sigmas_q88, n_taps
-    See :func:`dcls_max_forward_batch_q88`.
-backend : str, optional
+spikes : npt.ArrayLike
+    ``n_channels * n_taps`` spike flags (row-major per channel); any non-zero
+    entry marks an active tap.
+weights_q88 : npt.ArrayLike
+    ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
+centres_q88 : npt.ArrayLike
+    Per-channel tent centres in Q8.8.
+sigmas_q88 : npt.ArrayLike
+    Per-channel tent half-widths in Q8.8; positive.
+n_taps : int
+    Number of delay taps per channel.
+backend : str, default="auto"
     ``"auto"`` (default) picks the fastest available backend in
     :data:`FASTEST_FIRST_BACKENDS` order. A specific name (``"rust"``,
     ``"mojo"``, ``"julia"``, ``"go"``, ``"python"``) forces that backend.
@@ -51272,10 +51379,9 @@ DclsBatchResult
 Raises
 ------
 ValueError
-    If ``backend`` is not a known name, or a weight, centre or sigma is no
-    signed Q8.8 word.
-ImportError
-    If an explicitly requested accelerator backend is unavailable.
+    If ``backend`` is not a known name, or the batch is one that
+    :func:`dcls_max_forward_batch_q88` refuses; an explicitly requested
+    backend that is unavailable raises :class:`ImportError`.
 
 ---
 

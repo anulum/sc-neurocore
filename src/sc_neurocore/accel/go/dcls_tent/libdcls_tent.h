@@ -87,7 +87,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
-extern int dcls_max_forward_batch_q88_c(int nChannels, int nTaps, void* spikesPtr, void* weightsPtr, void* centresPtr, void* sigmasPtr, void* outputsPtr, void* accumulatorsPtr, void* overflowPtr, void* activePtr, void* maxGatesPtr);
+extern int64_t dcls_max_forward_batch_q88_c(int64_t nChannels, int64_t nTaps, void* spikesPtr, void* weightsPtr, void* centresPtr, void* sigmasPtr, void* outputsPtr, void* accumulatorsPtr, void* overflowPtr, void* activePtr, void* maxGatesPtr);
 
 #ifdef __cplusplus
 }
