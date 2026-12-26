@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
+from tools.host_limits import time_limit
 
 _PROBE = r"""
 import atexit
@@ -89,7 +90,7 @@ def test_stored_public_julia_callbacks_refuse_after_actual_shutdown(
         env=environment,
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     environment.update(
         PYTHONPATH=str(root / "src"),
@@ -109,7 +110,7 @@ def test_stored_public_julia_callbacks_refuse_after_actual_shutdown(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     (tmp_path / "native-stdout.txt").write_text(result.stdout)
     (tmp_path / "native-stderr.txt").write_text(result.stderr)

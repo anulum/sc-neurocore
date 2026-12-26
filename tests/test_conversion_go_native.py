@@ -22,6 +22,7 @@ import pytest
 from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
 from sc_neurocore.conversion.if_replay import IFReplayResult
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +37,7 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         env=dict(os.environ, GOEXPERIMENT="cgocheck2"),
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return target
 
@@ -207,7 +208,7 @@ def test_go_public_native_race_profile(tmp_path: Path) -> None:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     reports = list(tmp_path.glob("race-report.*"))
     details = "\n".join(p.read_text() for p in reports)

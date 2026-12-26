@@ -23,6 +23,7 @@ from tests.test_conversion_measured_order import (
     mojo_library,
     rust_library,
 )
+from tools.host_limits import time_limit
 
 __all__ = ["comparison", "environment", "go_library", "mojo_library", "rust_library"]
 
@@ -109,7 +110,7 @@ def test_corrupt_measurement_evidence_cannot_select_a_runtime(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     (tmp_path / "stderr.txt").write_text(result.stderr)
     assert result.returncode == 0, result.stdout + result.stderr

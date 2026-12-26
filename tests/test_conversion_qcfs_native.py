@@ -30,6 +30,7 @@ from sc_neurocore.conversion.qcfs import QCFSActivation
 from sc_neurocore.conversion.qcfs_native import load_qcfs_library
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 ACCEL = ROOT / "src/sc_neurocore/accel"
@@ -41,14 +42,14 @@ def qcfs_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
 
     Parameters
     ----------
-    accel:
+    accel : Path
         The ``sc_neurocore/accel`` directory whose sources are built.
-    workspace:
+    workspace : Path
         Directory receiving the build outputs.
 
     Returns
     -------
-    dict of str to pathlib.Path
+    dict[str, Path]
         Configuration variable name to built shared library.
     """
     subprocess.run(
@@ -64,7 +65,7 @@ def qcfs_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         ],
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     subprocess.run(
         [
@@ -80,7 +81,7 @@ def qcfs_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         env=dict(os.environ, GOEXPERIMENT="cgocheck2"),
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     kernels = accel / "mojo/kernels"
     subprocess.run(
@@ -103,7 +104,7 @@ def qcfs_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         ),
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     return {
         "SC_NEUROCORE_QCFS_RUST_LIB": workspace / "rust/release/libsc_neurocore_qcfs.so",
@@ -150,7 +151,7 @@ def qcfs_environment(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]
         env=settings,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return settings
 
@@ -166,16 +167,16 @@ def run_probe(
 
     Parameters
     ----------
-    program:
+    program : str
         Python source; ``sys.argv[1]`` is the coverage data file or empty and
         ``sys.argv[2]`` the measured source directory.
-    settings:
+    settings : dict[str, str]
         Process environment.
-    label:
+    label : str
         Coverage data suffix.
-    arguments:
+    *arguments : str
         Further probe arguments.
-    source:
+    source : Path, default=ROOT / "src/sc_neurocore/conversion"
         Conversion package directory the probe imports and measures.
 
     Returns
@@ -197,7 +198,7 @@ def run_probe(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout
@@ -531,7 +532,7 @@ def test_public_calls_refuse_a_foreign_library(
         ],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     program = (
         _MEASURE

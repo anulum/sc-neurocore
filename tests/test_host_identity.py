@@ -28,6 +28,7 @@ from sc_neurocore import _host_identity
 from sc_neurocore.accel import backend_selection
 from sc_neurocore.conversion import if_benchmark_order
 from sc_neurocore.studio import benchmark_contribution
+from tools.host_limits import time_limit
 
 
 def _cpuinfo(tmp_path: Path, text: str | bytes) -> Path:
@@ -127,6 +128,10 @@ def test_reading_the_rule_does_not_import_the_acceleration_package() -> None:
         "print('sc_neurocore.accel' in sys.modules)\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", probe], capture_output=True, text=True, check=True, timeout=120
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(120),
     )
     assert result.stdout.strip() == "False"

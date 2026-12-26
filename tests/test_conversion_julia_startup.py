@@ -18,6 +18,7 @@ from typing import cast
 import pytest
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
 from tests.studio_linked_installation import linked_installation, run_in_installation
+from tools.host_limits import time_limit
 
 _PROBE = r"""
 import os
@@ -94,7 +95,7 @@ def julia_environment(
         env=environment,
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     environment.update(
         PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"),
@@ -146,7 +147,7 @@ def test_public_julia_refuses_conflicting_actual_startup(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     (tmp_path / "native-stdout.txt").write_text(result.stdout)
     (tmp_path / "native-stderr.txt").write_text(result.stderr)

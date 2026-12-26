@@ -18,6 +18,8 @@ import sys
 import coverage
 from packaging.requirements import Requirement
 
+from tools.host_limits import time_limit
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -125,7 +127,7 @@ def test_base_dependency_environment_refuses_torch_conversion(tmp_path: Path) ->
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert result.returncode == 0, result.stderr
     assert '"torch_absent": true' in result.stdout

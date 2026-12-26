@@ -15,6 +15,7 @@ from pathlib import Path
 from tests.test_conversion_if_distribution import installed
 from tests.test_conversion_qcfs_native import _PARITY, qcfs_environment, qcfs_libraries
 from tests.test_studio_distribution import distribution_source, installation_environment
+from tools.host_limits import time_limit
 
 __all__ = ["distribution_source", "installed", "qcfs_environment"]
 
@@ -45,7 +46,7 @@ def test_installed_wheel_builds_and_matches_every_qcfs_runtime(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "five runtimes bit-identical over" in result.stdout

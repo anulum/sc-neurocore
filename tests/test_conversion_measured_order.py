@@ -24,6 +24,7 @@ from tests.test_bench_ann_to_snn_replay import (
     mojo_library,
     rust_library,
 )
+from tools.host_limits import time_limit
 
 __all__ = ["comparison", "environment", "go_library", "mojo_library", "rust_library"]
 
@@ -52,7 +53,7 @@ def comparison(environment: dict[str, str], tmp_path_factory: pytest.TempPathFac
         env=settings,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return path
@@ -176,7 +177,7 @@ def test_measured_public_runtime_selection_and_report_refusal(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     (tmp_path / "stdout.txt").write_text(result.stdout)
     (tmp_path / "stderr.txt").write_text(result.stderr)

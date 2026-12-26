@@ -27,6 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tools.host_limits import time_limit
+
 __all__ = [
     "julia_runtime",
     "julia_runtime_variable",
@@ -60,7 +62,7 @@ def julia_runtime(runtime: str) -> Path | None:
                 "print(joinpath(Sys.BINDIR, Base.julia_exename()))",
             ],
             text=True,
-            timeout=20,
+            timeout=time_limit(20),
             stderr=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):

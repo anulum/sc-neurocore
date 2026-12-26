@@ -20,6 +20,7 @@ from sc_neurocore.conversion import ConvertedSNN
 from sc_neurocore.conversion.if_parameters import OutputMode
 from sc_neurocore.conversion.if_replay import IFReplayResult
 from sc_neurocore.conversion.if_dispatch import ReplayBackend
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +41,7 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return target / "release/libsc_neurocore_if_replay.so"
 

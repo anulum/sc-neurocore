@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6331
+expected_file_count = 6347
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25095,6 +25095,70 @@ rationale = "Python entry point for the Go-compiled RK4 neuron simulators."
 [[file]]
 path = "tests/test_rk4_neurons_backend_contract.py"
 rationale = "Contract tests of the compiled RK4 neuron backends against the Python neurons."
+
+[[file]]
+path = "tests/julia_runtimes.py"
+rationale = "Shared helpers find and start the pinned Julia runtimes."
+
+[[file]]
+path = "tests/test_bench_qcfs_runtimes.py"
+rationale = "The benchmark of the QCFS runtimes is run and its record is checked."
+
+[[file]]
+path = "tests/test_conversion_foreign_native_abi.py"
+rationale = "Replay libraries with another interface are refused."
+
+[[file]]
+path = "tests/test_conversion_go_native.py"
+rationale = "The Go replay library is built and compared with the reference."
+
+[[file]]
+path = "tests/test_conversion_if_distribution.py"
+rationale = "Built archives are installed and their measured order is admitted."
+
+[[file]]
+path = "tests/test_conversion_julia_lifetime.py"
+rationale = "Stored Julia calls are used before and after a real shutdown of Julia."
+
+[[file]]
+path = "tests/test_conversion_julia_native.py"
+rationale = "The Julia replay is compared with the reference in the locked runtime."
+
+[[file]]
+path = "tests/test_conversion_julia_resources.py"
+rationale = "A Julia replay that cannot allocate under a real limit is refused."
+
+[[file]]
+path = "tests/test_conversion_loss_report.py"
+rationale = "The report of the conversion loss is compared with the two networks."
+
+[[file]]
+path = "tests/test_conversion_measured_order.py"
+rationale = "The replay follows an order that was measured on these sources."
+
+[[file]]
+path = "tests/test_conversion_measured_record_admission.py"
+rationale = "Corrupt records of a comparison are refused."
+
+[[file]]
+path = "tests/test_conversion_native_replay.py"
+rationale = "The native replays are compared with the reference."
+
+[[file]]
+path = "tests/test_conversion_optional_torch.py"
+rationale = "Conversion without PyTorch names the missing package."
+
+[[file]]
+path = "tests/test_conversion_qcfs_distribution.py"
+rationale = "An installed wheel builds every QCFS runtime with equal results."
+
+[[file]]
+path = "tests/test_conversion_qcfs_native.py"
+rationale = "The native QCFS kernels are compared with the reference."
+
+[[file]]
+path = "tests/test_conversion_random_custody.py"
+rationale = "Conversion leaves the random state of its caller untouched."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

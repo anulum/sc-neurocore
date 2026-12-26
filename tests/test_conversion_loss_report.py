@@ -18,28 +18,33 @@ from __future__ import annotations
 import os
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pytest
 
-torch = pytest.importorskip("torch")
-nn = torch.nn
+if TYPE_CHECKING:
+    import torch
+else:
+    torch = pytest.importorskip("torch")
 
-from sc_neurocore.conversion import (  # noqa: E402
+from sc_neurocore.conversion import (
     ConversionLossReport,
+    ConvertedSNN,
     convert,
     measure_conversion_loss,
     replace_relu_with_qcfs,
 )
-from sc_neurocore.conversion.if_dispatch import resolve_replay_backend  # noqa: E402
-from sc_neurocore.conversion.loss_report import (  # noqa: E402
+from sc_neurocore.conversion.if_dispatch import resolve_replay_backend
+from sc_neurocore.conversion.loss_report import (
     LOSS_REPORT_SCHEMA_VERSION,
     converted_sha256,
     data_sha256,
     source_sha256,
 )
+from tools.host_limits import time_limit
 
+nn = torch.nn
 _NATIVE = (
     "SC_NEUROCORE_IF_RUST_LIB",
     "SC_NEUROCORE_IF_GO_LIB",
@@ -66,8 +71,8 @@ def _blobs(samples: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 @pytest.fixture(scope="module")
-def trained() -> nn.Module:
-    """A QCFS MLP trained on the blobs until the source separates them."""
+def trained() -> nn.Sequential:
+    """Return a QCFS network that was trained on the blobs until it separates them."""
     torch.manual_seed(7)
     model = replace_relu_with_qcfs(
         nn.Sequential(nn.Linear(6, 16), nn.ReLU(), nn.Linear(16, 3)), T=8, theta=1.0
@@ -78,12 +83,15 @@ def trained() -> nn.Module:
     optimiser = torch.optim.Adam(model.parameters(), lr=0.03)
     for _ in range(300):
         optimiser.zero_grad()
-        nn.functional.cross_entropy(model(x), y).backward()
+        torch.autograd.backward(nn.functional.cross_entropy(model(x), y))
         optimiser.step()
+    assert isinstance(model, nn.Sequential)
     return model
 
 
-def _independent(model: nn.Module, snn: object, inputs: np.ndarray, labels: np.ndarray) -> dict:
+def _independent(
+    model: nn.Module, snn: ConvertedSNN, inputs: np.ndarray, labels: np.ndarray
+) -> dict[str, float]:
     """Recompute the report's measurements directly from both networks."""
     with torch.no_grad():
         source = model.eval()(torch.as_tensor(inputs, dtype=torch.float32)).double().numpy()
@@ -98,7 +106,10 @@ def _independent(model: nn.Module, snn: object, inputs: np.ndarray, labels: np.n
 
 
 class TestMeasurement:
-    def test_a_trained_qcfs_network_is_reported_as_measured(self, trained: nn.Module) -> None:
+    """The figures of a report are those of the two networks."""
+
+    def test_a_trained_qcfs_network_is_reported_as_measured(self, trained: nn.Sequential) -> None:
+        """Every figure equals the one computed directly from both networks."""
         inputs, labels = _blobs(250, seed=2)
         snn = convert(trained)
         report = measure_conversion_loss(trained, snn, inputs, labels, batch_size=64)
@@ -117,6 +128,7 @@ class TestMeasurement:
         assert ConversionLossReport(**public) == report
 
     def test_an_exact_conversion_reports_no_loss(self) -> None:
+        """One linear layer converts without any difference."""
         torch.manual_seed(3)
         model = nn.Sequential(nn.Linear(5, 4)).double()
         inputs = np.random.default_rng(4).random((40, 5))
@@ -128,13 +140,15 @@ class TestMeasurement:
         assert report.rate_max_abs_error < 1e-12
 
     def test_source_shaped_inputs_are_flattened_for_the_converted_network(self) -> None:
+        """The source sees its own shape and the converted network one vector."""
         torch.manual_seed(5)
         model = nn.Sequential(nn.Flatten(), nn.Linear(6, 3))
         inputs = np.random.default_rng(6).random((12, 2, 3))
         report = measure_conversion_loss(model, convert(model), inputs, np.zeros(12, np.int64))
         assert report.samples == 12 and report.rate_max_abs_error < 1e-5
 
-    def test_every_training_flag_is_restored(self, trained: nn.Module) -> None:
+    def test_every_training_flag_is_restored(self, trained: nn.Sequential) -> None:
+        """Each module is in the mode afterwards in which it was before."""
         inputs, labels = _blobs(20, seed=3)
         trained.train()
         trained[1].eval()
@@ -142,7 +156,8 @@ class TestMeasurement:
         assert trained.training and trained[0].training and not trained[1].training
         trained.eval()
 
-    def test_poisson_batches_use_consecutive_wrapping_seeds(self, trained: nn.Module) -> None:
+    def test_poisson_batches_use_consecutive_wrapping_seeds(self, trained: nn.Sequential) -> None:
+        """The third batch begins again at seed zero."""
         inputs, labels = _blobs(5, seed=9)
         snn = convert(trained)
         seed = 2**32 - 2
@@ -161,7 +176,10 @@ class TestMeasurement:
 
 
 class TestDigests:
-    def test_each_digest_binds_its_own_object(self, trained: nn.Module) -> None:
+    """A digest changes with its own object and with nothing else."""
+
+    def test_each_digest_binds_its_own_object(self, trained: nn.Sequential) -> None:
+        """One changed label, weight or bias changes the digest of its object."""
         inputs, labels = _blobs(30, seed=4)
         snn = convert(trained)
         before = measure_conversion_loss(trained, snn, inputs, labels)
@@ -179,16 +197,21 @@ class TestDigests:
         )
         copy.load_state_dict(trained.state_dict())
         assert source_sha256(copy) == before.source_sha256
+        assert isinstance(copy, nn.Sequential)
+        last = copy[2]
+        assert isinstance(last, nn.Linear)
         with torch.no_grad():
-            copy[2].bias[0] += 1e-6
+            last.bias[0] += 1e-6
         assert source_sha256(copy) != before.source_sha256
 
     def test_the_data_digest_binds_the_source_shape(self) -> None:
+        """The same numbers in another shape are other data."""
         labels = np.zeros(2, np.int64)
         flat = np.zeros((2, 6))
         assert data_sha256(flat, labels) != data_sha256(flat.reshape(2, 2, 3), labels)
 
     def test_an_absent_bias_differs_from_a_zero_bias(self) -> None:
+        """The two compute the same and are not the same network."""
         model = nn.Linear(3, 2, bias=False)
         with_zero = nn.Linear(3, 2)
         with torch.no_grad():
@@ -199,6 +222,7 @@ class TestDigests:
         assert converted_sha256(absent) != converted_sha256(zero)
 
     def test_dtypes_numpy_lacks_are_digested(self) -> None:
+        """A network in bfloat16 has a digest of its own."""
         model = nn.Linear(3, 2).to(torch.bfloat16)
         assert len(source_sha256(model)) == 64
         assert source_sha256(model) != source_sha256(model.float())
@@ -223,20 +247,25 @@ class TestDigests:
         ({"backend": "cuda"}, "unsupported dense IF backend"),
     ],
 )
-def test_an_unmeasurable_request_is_refused(trained: nn.Module, change: dict, message: str) -> None:
+def test_an_unmeasurable_request_is_refused(
+    trained: nn.Sequential, change: dict[str, Any], message: str
+) -> None:
+    """The refusal names the part of the request that cannot be used."""
     request = {"inputs": np.full((4, 6), 0.5), "labels": np.array([0, 1, 2, 0]), **change}
     inputs, labels = request.pop("inputs"), request.pop("labels")
     with pytest.raises(ValueError, match=message):
         measure_conversion_loss(trained, convert(trained), inputs, labels, **request)
 
 
-def test_networks_of_different_widths_are_refused(trained: nn.Module) -> None:
+def test_networks_of_different_widths_are_refused(trained: nn.Sequential) -> None:
+    """Two classes cannot be compared with three."""
     other = convert(nn.Sequential(nn.Linear(6, 2)))
     with pytest.raises(ValueError, match="output width"):
         measure_conversion_loss(trained, other, np.full((2, 6), 0.5), np.array([0, 1]))
 
 
 def test_a_source_without_one_vector_per_sample_is_refused() -> None:
+    """One vector for the whole batch names no class of a sample."""
     model = nn.Sequential(nn.Flatten(0), nn.Linear(12, 3))
     with pytest.raises(ValueError, match="one output vector per sample"):
         measure_conversion_loss(
@@ -245,7 +274,10 @@ def test_a_source_without_one_vector_per_sample_is_refused() -> None:
 
 
 class TestExecutedRuntime:
+    """A report names the runtime that computed it."""
+
     def test_auto_names_the_floor_without_native_configuration(self) -> None:
+        """Without settings NumPy computes, and an unknown name is refused."""
         assert resolve_replay_backend("auto") == "numpy"
         for name in ("numpy", "rust", "go", "mojo", "julia"):
             assert resolve_replay_backend(name) == name
@@ -254,6 +286,7 @@ class TestExecutedRuntime:
             resolve_replay_backend(unsupported)
 
     def test_a_malformed_julia_opt_in_is_refused(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Only 0 and 1 switch Julia."""
         monkeypatch.setenv("SC_NEUROCORE_IF_JULIA_ENABLED", "yes")
         with pytest.raises(RuntimeError, match="0 or 1"):
             resolve_replay_backend("auto")
@@ -261,6 +294,7 @@ class TestExecutedRuntime:
     def test_auto_follows_the_static_order_without_loading(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        """The name follows from the settings alone, though no library is there."""
         monkeypatch.setenv("SC_NEUROCORE_IF_JULIA_ENABLED", "1")
         assert resolve_replay_backend("auto") == "julia"
         monkeypatch.setenv("SC_NEUROCORE_IF_MOJO_LIB", str(tmp_path / "absent.so"))
@@ -271,8 +305,9 @@ class TestExecutedRuntime:
         assert resolve_replay_backend("auto") == "rust"
 
     def test_a_configured_native_runtime_is_named_and_agrees(
-        self, trained: nn.Module, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, trained: nn.Sequential, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        """The library built from the Go source gives the figures of NumPy."""
         library = tmp_path / "if-replay.so"
         subprocess.run(
             ["go", "build", "-buildmode=c-shared", "-o", str(library), "./conversion/cshared"],
@@ -280,7 +315,7 @@ class TestExecutedRuntime:
             env=dict(os.environ, CGO_ENABLED="1"),
             capture_output=True,
             check=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         inputs, labels = _blobs(40, seed=5)
         snn = convert(trained)

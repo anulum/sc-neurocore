@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tests.julia_runtimes import juliacall_host_environment, require_julia_runtime
+from tools.host_limits import time_limit
 
 _PROBE = r"""
 import gc
@@ -112,7 +113,7 @@ def test_actual_julia_allocation_failure_preserves_inputs_and_recovers(tmp_path:
         env=environment,
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     parent_data = os.environ.get("COVERAGE_FILE", "")
     child_data = f"{parent_data}-julia-oom" if parent_data else ""
@@ -122,7 +123,7 @@ def test_actual_julia_allocation_failure_preserves_inputs_and_recovers(tmp_path:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     (tmp_path / "native-stdout.txt").write_text(result.stdout)
     (tmp_path / "native-stderr.txt").write_text(result.stderr)

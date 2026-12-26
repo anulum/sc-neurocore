@@ -28,6 +28,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from tools.host_limits import time_limit
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 SOURCE_PACKAGE = REPOSITORY / "src" / "sc_neurocore"
 
@@ -42,19 +44,19 @@ def linked_installation(
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         An empty directory owned by the test.
-    real_files : iterable of str
+    real_files : Iterable[str]
         Package-relative files copied as real files, for example
         ``"neurons/universal_dsl.py"``, so their own location decides where
         they look for resources.
-    withheld : iterable of str
+    withheld : Iterable[str], default=()
         Package-relative entries neither linked nor copied, so the test can lay
         out its own, for example ``"neurons/model_schemas"``.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The directory to put on the child's ``PYTHONPATH``.
     """
     copied = {Path(name) for name in real_files}
@@ -92,22 +94,22 @@ def run_in_installation(
 
     Parameters
     ----------
-    source : pathlib.Path
+    source : Path
         The directory :func:`linked_installation` returned.
     script : str
         Python source; its last printed line must be one JSON object.
     *arguments : str
         Passed to the script as ``sys.argv[1:]``.
-    environment : mapping of str to str, optional
+    environment : Mapping[str, str] | None, default=None
         Variables set for the child only, for example Studio's storage
         locations; this process's own environment is left as it is.
-    interpreter : pathlib.Path, optional
+    interpreter : Path | None, default=None
         The interpreter of the child, for example a reduced one in which a
         distribution is not installed. Without it the running one is used.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The decoded JSON object.
     """
     child = subprocess.run(
@@ -116,7 +118,7 @@ def run_in_installation(
         text=True,
         env={**os.environ, **(environment or {}), "PYTHONPATH": str(source)},
         cwd=source.parent,
-        timeout=600,
+        timeout=time_limit(600),
         check=False,
     )
     assert child.returncode == 0, child.stderr

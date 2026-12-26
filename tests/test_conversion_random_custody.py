@@ -26,6 +26,7 @@ from torch import nn
 from sc_neurocore.conversion import convert
 from sc_neurocore.conversion.calibration import calibrate_activation_thresholds
 from sc_neurocore.conversion.random_custody import preserved_random_state
+from tools.host_limits import time_limit
 
 
 class DrawingNetwork(nn.Module):
@@ -110,7 +111,7 @@ def test_concurrent_conversions_do_not_interleave_their_restores() -> None:
 
     def worker(owned: list[DrawingNetwork]) -> None:
         try:
-            barrier.wait(timeout=30)
+            barrier.wait(timeout=time_limit(30))
             for model in owned:
                 convert(model, calibration_data=data)
         except BaseException as error:  # the main thread reports any worker failure
@@ -120,7 +121,7 @@ def test_concurrent_conversions_do_not_interleave_their_restores() -> None:
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=120)
+        thread.join(timeout=time_limit(120))
     assert not failures, failures
     assert not any(thread.is_alive() for thread in threads)
     assert_unchanged(before)

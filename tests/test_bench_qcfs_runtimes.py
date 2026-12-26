@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_conversion_qcfs_native import ROOT, qcfs_environment
+from tools.host_limits import time_limit
 
 __all__ = ["qcfs_environment"]
 
@@ -34,16 +35,16 @@ def capture(
 
     Parameters
     ----------
-    settings:
+    settings : dict[str, str]
         Process environment.
-    output:
+    output : Path
         Report path.
-    arguments:
+    *arguments : str
         Further command arguments.
 
     Returns
     -------
-    subprocess.CompletedProcess
+    subprocess.CompletedProcess[str]
         The finished command.
     """
     return subprocess.run(
@@ -60,7 +61,7 @@ def capture(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=time_limit(900),
     )
 
 
@@ -95,7 +96,7 @@ def test_complete_capture_binds_five_runtimes(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=time_limit(900),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     record = json.loads(output.read_text())
@@ -130,7 +131,7 @@ def test_invalid_arguments_preserve_existing_report(
     settings = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
     command = [sys.executable, str(SCRIPT), "--output", str(output), "--cpu", "0", argument, value]
     result = subprocess.run(
-        command, cwd=ROOT, env=settings, capture_output=True, text=True, timeout=60
+        command, cwd=ROOT, env=settings, capture_output=True, text=True, timeout=time_limit(60)
     )
     assert result.returncode == 2
     assert output.read_text() == "prior owner report"
@@ -175,7 +176,7 @@ def test_wrong_bits_refuse_publication(qcfs_environment: dict[str, str], tmp_pat
         ["cc", "-shared", "-fPIC", "-Wall", "-Werror", "-o", str(library), str(source)],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     output = tmp_path / "qcfs.json"
     output.write_text("prior owner report")
@@ -210,18 +211,18 @@ def test_library_drift_during_capture_refuses_publication(
         start_new_session=True,
     )
     try:
-        deadline = time.monotonic() + 300
+        deadline = time.monotonic() + time_limit(300)
         while not output.with_suffix(".numpy.stdout").exists():
             assert process.poll() is None, "comparison ended before the first runtime finished"
             assert time.monotonic() < deadline, "first runtime did not finish"
             time.sleep(0.05)
         with library.open("ab") as stream:
             stream.write(b"owned drift trailer")
-        stdout, stderr = process.communicate(timeout=900)
+        stdout, stderr = process.communicate(timeout=time_limit(900))
         assert process.returncode != 0, stdout + stderr
         assert "changed during capture" in stderr
         assert output.read_text() == "prior owner report"
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
-            process.communicate(timeout=30)
+            process.communicate(timeout=time_limit(30))

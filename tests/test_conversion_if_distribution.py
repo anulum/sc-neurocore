@@ -42,6 +42,7 @@ from tests.test_studio_distribution import (
     installation_environment,
 )
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 __all__ = [
     "comparison",
@@ -115,16 +116,16 @@ def built_wheel(source: Path, workspace: Path, *, through_sdist: bool = False) -
 
     Parameters
     ----------
-    source:
+    source : Path
         Source tree containing the real build inputs.
-    workspace:
+    workspace : Path
         Directory receiving the distributions and any unpacked sdist.
-    through_sdist:
+    through_sdist : bool, default=False
         Build the sdist first and the wheel from its unpacked contents.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The single built wheel.
     """
     if through_sdist:
@@ -145,14 +146,14 @@ def native_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
 
     Parameters
     ----------
-    accel:
+    accel : Path
         The ``sc_neurocore/accel`` directory whose shipped sources are built.
-    workspace:
+    workspace : Path
         Directory receiving the build outputs.
 
     Returns
     -------
-    dict of str to pathlib.Path
+    dict[str, Path]
         Configuration variable name to built shared library.
     """
     subprocess.run(
@@ -168,7 +169,7 @@ def native_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         ],
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     subprocess.run(
         [
@@ -186,7 +187,7 @@ def native_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         env=dict(os.environ, GOEXPERIMENT="cgocheck2"),
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     kernels = accel / "mojo/kernels"
     subprocess.run(
@@ -209,7 +210,7 @@ def native_libraries(accel: Path, workspace: Path) -> dict[str, Path]:
         ),
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     return {
         "SC_NEUROCORE_IF_RUST_LIB": workspace / "rust/release/libsc_neurocore_if_replay.so",
@@ -223,14 +224,14 @@ def installed_settings(environment: dict[str, str], libraries: dict[str, Path]) 
 
     Parameters
     ----------
-    environment:
+    environment : dict[str, str]
         Actual configured provider and offline Julia settings.
-    libraries:
+    libraries : dict[str, Path]
         Native libraries to configure in place of the checkout builds.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Settings under which only the installed ``sc_neurocore`` is importable.
     """
     settings = dict(environment)
@@ -342,7 +343,7 @@ def test_installed_wheel_reproduces_and_admits_measured_order(
         env=settings,
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     record = json.loads(report.read_text())
@@ -372,7 +373,7 @@ def test_installed_wheel_reproduces_and_admits_measured_order(
             env=dict(configured, SC_NEUROCORE_IF_BENCHMARK=str(path)),
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         assert admission.returncode == 0, label + admission.stdout + admission.stderr
         assert "installed measured admission passed" in admission.stdout
@@ -402,7 +403,7 @@ def test_installed_command_refuses_a_package_without_its_resources(
         env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"},
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert result.returncode != 0
     assert "the complete dense IF comparison resource is absent" in result.stderr
@@ -431,7 +432,7 @@ def test_checkout_command_runs_the_owning_script(tmp_path: Path) -> None:
         ),
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert result.returncode == 2
     assert "at least three samples and one warmup required" in result.stderr
@@ -495,7 +496,7 @@ def test_installed_wheel_types_a_strict_consumer(
         },
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
     if consumer == "typed":
         assert result.returncode == 0, result.stdout + result.stderr
@@ -567,7 +568,7 @@ def test_installed_julia_boundary_from_another_abi_is_refused(
         env=installed_settings(environment, {}),
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "skewed Julia boundary refused" in result.stdout

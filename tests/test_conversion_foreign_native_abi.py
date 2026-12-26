@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.host_limits import time_limit
+
 ROOT = Path(__file__).resolve().parents[1]
 
 _LIBRARY = r"""
@@ -117,7 +119,7 @@ def test_public_run_refuses_a_foreign_library_breaking_one_clause(
         ],
         capture_output=True,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     parent_data = os.environ.get("COVERAGE_FILE", "")
     result = subprocess.run(
@@ -136,7 +138,7 @@ def test_public_run_refuses_a_foreign_library_breaking_one_clause(
         ),
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert message in result.stdout, result.stdout
