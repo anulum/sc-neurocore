@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import math
+import tomllib
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -34,10 +36,7 @@ from sc_neurocore.neurons.universal_dsl import (
     schema_to_toml,
 )
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - exercised on Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 REPRESENTATIVES = (
     "lapicque",
@@ -188,6 +187,32 @@ def test_sc_lapicque_lif_exponential_euler_is_verified_exact_and_stays_an_sc_ide
         neuron.step(I=current)
         v = resistance * current + (v - resistance * current) * math.exp(-1.0 / tau)
         assert neuron.state["v"] == pytest.approx(v, abs=1e-12)
+
+
+def test_without_sympy_the_exactness_claim_is_not_granted(tmp_path: Path) -> None:
+    """A claim that nothing can verify falls back to the class that the method gives.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, for an interpreter in which SymPy is not installed.
+    """
+    python = reduced_interpreter(tmp_path / "plain", withheld=["sympy"])
+    answer = run_in_reduced_interpreter(
+        python,
+        "import json\n"
+        "from sc_neurocore.neurons.model_profile import resolve_profile\n"
+        "from sc_neurocore.neurons.universal_dsl import load_schema\n"
+        "profile = resolve_profile(load_schema('sc_lapicque_lif'), stem='sc_lapicque_lif')\n"
+        "print(json.dumps({'exactness': profile.numerical.exactness,\n"
+        "    'claimed': profile.numerical.exactness_claimed, 'problems': profile.problems}))",
+    )
+    assert answer["exactness"] == "linearised-exponential"
+    assert answer["claimed"] is False
+    assert answer["problems"] == [
+        "exactness claim 'exact-linear-relaxation' rejected: "
+        "the exact-linear-relaxation claim needs the symbolic extra to verify"
+    ]
 
 
 def test_euler_lif_is_first_order_and_cannot_claim_exactness(

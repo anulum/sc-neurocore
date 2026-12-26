@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from sc_neurocore.neurons import _units
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 _UR = _units.UNIT_REGISTRY
 
@@ -102,10 +105,38 @@ def test_require_quantity_rejects_non_quantity() -> None:
         _units.require_quantity(5.0, "weight")
 
 
-def test_require_pint_raises_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """require_pint raises a dependency error when pint is not installed."""
-    from sc_neurocore.exceptions import SCDependencyError
+def test_without_pint_strict_units_are_refused_and_plain_numbers_work(tmp_path: Path) -> None:
+    """The refusal names the extra to install, and no value counts as a quantity.
 
-    monkeypatch.setattr(_units, "HAS_PINT", False)
-    with pytest.raises(SCDependencyError, match="pint is not available"):
-        _units.require_pint()
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test, for an interpreter in which pint is not installed.
+    """
+    python = reduced_interpreter(tmp_path / "plain", withheld=["pint"])
+    answer = run_in_reduced_interpreter(
+        python,
+        "import json\n"
+        "from sc_neurocore.exceptions import SCDependencyError\n"
+        "from sc_neurocore.neurons import _units\n"
+        "from sc_neurocore.neurons.equation_builder import from_equations\n"
+        "def neuron(**options):\n"
+        "    return from_equations('dv/dt = I - v / tau', threshold='v > 1', reset='v = 0',\n"
+        "        params={'tau': 10.0}, dt=0.5, **options)\n"
+        "plain = neuron()\n"
+        "spikes = [int(plain.step(I=1.0)) for _ in range(6)]\n"
+        "try:\n"
+        "    neuron(units='strict')\n"
+        "except SCDependencyError as error:\n"
+        "    refusal = str(error)\n"
+        "print(json.dumps({'spikes': spikes, 'refusal': refusal, 'pint': _units.HAS_PINT,\n"
+        "    'quantity': _units.is_quantity(1.0),\n"
+        "    'mismatch': issubclass(_units.DimensionalError, ValueError)}))",
+    )
+    assert answer["pint"] is answer["quantity"] is False
+    assert answer["mismatch"] is True
+    assert answer["refusal"] == (
+        "pint is not available. Install with: pip install sc-neurocore[units]"
+    )
+    # v runs 0.5, 0.975, 1.42625 and starts again at 0.
+    assert answer["spikes"] == [0, 0, 1, 0, 0, 1]

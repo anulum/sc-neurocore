@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6016
+    "test_files": 6020
   },
   "documentation": {
     "public_pages": [
@@ -5944,6 +5944,7 @@
       "tests/test_jax_backend_vector_ops.py",
       "tests/test_jax_layer.py",
       "tests/test_julia_lane_inventory.py",
+      "tests/test_julia_neurons_without_juliacall.py",
       "tests/test_julia_requirement_gate.py",
       "tests/test_julia_rk4_neuron_parity.py",
       "tests/test_kilinc_bhatt_map_backends.py",
@@ -7425,6 +7426,7 @@
       "tests/test_qat_ste_quantize.py",
       "tests/test_qat_ternary_weights.py",
       "tests/test_qat_torch.py",
+      "tests/test_qat_without_pytorch.py",
       "tests/test_qc_e2e_content_indexer_adversarial.py",
       "tests/test_qc_e2e_cross_backend_parity.py",
       "tests/test_qc_e2e_directive_driven_coherence.py",
@@ -8181,6 +8183,7 @@
       "tests/test_stochastic_doctor/test_diagnostics_input_validation.py",
       "tests/test_stochastic_doctor/test_diagnostics_scc.py",
       "tests/test_stochastic_doctor/test_diagnostics_stochastic_doctor.py",
+      "tests/test_stochastic_doctor/test_diagnostics_without_the_native_core.py",
       "tests/test_stochastic_doctor_diagnostics_fallback.py",
       "tests/test_stochastic_error.py",
       "tests/test_stochastic_graph_engine_binding_runtime.py",
@@ -8301,6 +8304,7 @@
       "tests/test_studio_desktop_configuration.py",
       "tests/test_studio_desktop_http_admission.py",
       "tests/test_studio_desktop_paths.py",
+      "tests/test_studio_desktop_program_without_qt.py",
       "tests/test_studio_desktop_runtime.py",
       "tests/test_studio_desktop_startup.py",
       "tests/test_studio_distribution.py",
