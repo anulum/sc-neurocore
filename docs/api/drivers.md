@@ -81,7 +81,9 @@ layer.
 ### 2.3 Run as a module
 
 `python -m sc_neurocore.drivers.sc_neurocore_driver` builds the driver in
-HARDWARE mode and prints whether the board answered.
+HARDWARE mode and prints whether the board answered. Without a board it prints
+`No connection to the hardware.` and the reason. `connect(mode)` of the same
+module prints this text and returns the driver, or `None` when there is no connection.
 
 ---
 

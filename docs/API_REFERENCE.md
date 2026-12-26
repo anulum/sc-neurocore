@@ -24631,17 +24631,47 @@ Raised when physical hardware is required but missing.
 
 
 ### Class `SC_NeuroCore_Driver`
-Primary driver for the sc-neurocore FPGA overlay on PYNQ-Z2.
+Drive the sc-neurocore FPGA overlay on PYNQ-Z2.
 
 This driver enforces 'Reality Checks'. It will NOT run on standard x86 CPUs
 unless explicitly in 'EMULATION' mode.
 
+Parameters
+----------
+bitstream_path : str, default="sc_neurocore.bit"
+    Path to the ``.bit`` file for HARDWARE mode.
+mode : str, default="HARDWARE"
+    ``'HARDWARE'`` or ``'EMULATION'``.
+seed : int, default=42
+    Per-instance RNG seed used by EMULATION ``run_step`` so
+    successive calls are deterministic given the same seed.
+    Two drivers built with the same seed produce identical
+    output sequences.
+
+Raises
+------
+ValueError
+    If the mode is neither of the two.
+
 - **__init__**(bitstream_path, mode, seed)
-  - Construct a driver in HARDWARE or EMULATION mode.
 - **write_layer_params**(layer_id, params)
-  - Writes parameters to a specific layer's AXI-Lite registers.
+  - Write parameters to a specific layer's AXI-Lite registers.
 - **run_step**(input_vector)
-  - Executes one integration step on the FPGA.
+  - Execute one integration step on the FPGA.
+
+### Function `connect(mode)`
+Create a driver and print whether it is ready.
+
+Parameters
+----------
+mode : str, default="HARDWARE"
+    Mode of the driver.
+
+Returns
+-------
+SC_NeuroCore_Driver | None
+    The driver, or None after the reason why the hardware cannot be used. On a computer without
+    the board this reason is the expected answer.
 
 ---
 

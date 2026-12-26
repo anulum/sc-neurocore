@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6226
+expected_file_count = 6227
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24675,6 +24675,10 @@ rationale = "Former names give their value, a warning and the reason; every othe
 [[file]]
 path = "tests/test_utils_released_names.py"
 rationale = "A real program imports a former name and is told the line that needs a change."
+
+[[file]]
+path = "src/sc_neurocore/drivers/sc_neurocore_driver.py"
+rationale = "Load the overlay of the PYNQ-Z2 board and write the parameters of its layers."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

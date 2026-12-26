@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Raised when physical hardware is required but missing
+# SC-NeuroCore — Driver of the PYNQ-Z2 overlay
+
+"""Load the overlay of the PYNQ-Z2 board and write the parameters of its layers."""
 
 from __future__ import annotations
 
@@ -24,11 +26,27 @@ class RealityHardwareError(ImportError):
 
 
 class SC_NeuroCore_Driver:
-    """
-    Primary driver for the sc-neurocore FPGA overlay on PYNQ-Z2.
+    """Drive the sc-neurocore FPGA overlay on PYNQ-Z2.
 
     This driver enforces 'Reality Checks'. It will NOT run on standard x86 CPUs
     unless explicitly in 'EMULATION' mode.
+
+    Parameters
+    ----------
+    bitstream_path : str, default="sc_neurocore.bit"
+        Path to the ``.bit`` file for HARDWARE mode.
+    mode : str, default="HARDWARE"
+        ``'HARDWARE'`` or ``'EMULATION'``.
+    seed : int, default=42
+        Per-instance RNG seed used by EMULATION ``run_step`` so
+        successive calls are deterministic given the same seed.
+        Two drivers built with the same seed produce identical
+        output sequences.
+
+    Raises
+    ------
+    ValueError
+        If the mode is neither of the two.
     """
 
     def __init__(
@@ -37,20 +55,6 @@ class SC_NeuroCore_Driver:
         mode: str = "HARDWARE",
         seed: int = 42,
     ) -> None:
-        """Construct a driver in HARDWARE or EMULATION mode.
-
-        Parameters
-        ----------
-        bitstream_path : str
-            Path to the ``.bit`` file for HARDWARE mode.
-        mode : str
-            ``'HARDWARE'`` or ``'EMULATION'``.
-        seed : int
-            Per-instance RNG seed used by EMULATION ``run_step`` so
-            successive calls are deterministic given the same seed.
-            Two drivers built with the same seed produce identical
-            output sequences.
-        """
         self.mode = mode
         self.overlay = None
         self.dma = None
@@ -67,31 +71,15 @@ class SC_NeuroCore_Driver:
             raise ValueError("Invalid mode. Use 'HARDWARE' or 'EMULATION'.")
 
     def _connect_to_fpga(self) -> None:
-        """
-        Attempts to load the PYNQ libraries and flash the bitstream.
+        """Load the overlay and turn every failure into one refusal.
+
+        Raises
+        ------
+        RealityHardwareError
+            If the library, the bitstream or the expected layer is missing.
         """
         try:
-            from pynq import Overlay, allocate  # type: ignore[import-not-found]  # noqa: F401
-
-            if not os.path.exists(self.bitstream_path):
-                # Look in standard install location if not local
-                fallback_path = f"/usr/local/lib/pynq/overlays/sc_neurocore/{self.bitstream_path}"
-                if os.path.exists(fallback_path):
-                    self.bitstream_path = fallback_path
-                else:
-                    raise FileNotFoundError(f"Bitstream not found at {self.bitstream_path}")
-
-            logger.info(f"Loading bitstream: {self.bitstream_path}")
-            self.overlay = Overlay(self.bitstream_path)
-
-            # Check for specific IP blocks to verify it's the right bitstream
-            if not hasattr(self.overlay, "scpn_layer_1_0"):
-                from sc_neurocore.exceptions import SCHardwareError
-
-                raise SCHardwareError("Loaded bitstream does not contain SCPN Layer 1 IP.")
-
-            logger.info("FPGA Overlay loaded successfully.")
-
+            self._load_overlay()
         except ImportError:
             logger.error("PYNQ library not found.")
             raise RealityHardwareError(
@@ -102,9 +90,51 @@ class SC_NeuroCore_Driver:
             logger.error(f"FPGA Connection Failed: {e}")
             raise RealityHardwareError(f"Hardware initialization failed: {e}")
 
-    def write_layer_params(self, layer_id: int, params: dict[str, float]) -> None:
+    def _load_overlay(self) -> None:
+        """Load the PYNQ libraries and flash the bitstream.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the bitstream is neither at its path nor among the installed overlays.
+        SCHardwareError
+            If the bitstream does not contain the expected layer.
         """
-        Writes parameters to a specific layer's AXI-Lite registers.
+        from pynq import Overlay, allocate  # type: ignore[import-not-found]  # noqa: F401
+
+        if not os.path.exists(self.bitstream_path):
+            # Look in standard install location if not local
+            fallback_path = f"/usr/local/lib/pynq/overlays/sc_neurocore/{self.bitstream_path}"
+            if os.path.exists(fallback_path):
+                self.bitstream_path = fallback_path
+            else:
+                raise FileNotFoundError(f"Bitstream not found at {self.bitstream_path}")
+
+        logger.info(f"Loading bitstream: {self.bitstream_path}")
+        self.overlay = Overlay(self.bitstream_path)
+
+        # Check for specific IP blocks to verify it's the right bitstream
+        if not hasattr(self.overlay, "scpn_layer_1_0"):
+            from sc_neurocore.exceptions import SCHardwareError
+
+            raise SCHardwareError("Loaded bitstream does not contain SCPN Layer 1 IP.")
+
+        logger.info("FPGA Overlay loaded successfully.")
+
+    def write_layer_params(self, layer_id: int, params: dict[str, float]) -> None:
+        """Write parameters to a specific layer's AXI-Lite registers.
+
+        Parameters
+        ----------
+        layer_id : int
+            Number of the layer in the overlay.
+        params : dict[str, float]
+            ``"gain"`` and ``"threshold"``; other names are ignored.
+
+        Raises
+        ------
+        ValueError
+            If the overlay has no such layer.
         """
         if self.mode == "EMULATION":
             logger.debug(f"Emulating write to Layer {layer_id}: {params}")
@@ -122,13 +152,27 @@ class SC_NeuroCore_Driver:
             layer_ip.write(0x14, int(params["threshold"] * 65536))
 
     def run_step(self, input_vector: object) -> np.ndarray[Any, Any]:
-        """
-        Executes one integration step on the FPGA.
+        """Execute one integration step on the FPGA.
 
         EMULATION mode returns a 16-element pseudo-random vector from
         the per-instance RNG seeded in ``__init__``. Two drivers built
         with the same seed produce identical sequences. HARDWARE mode
         is not yet implemented (DMA transfer requires PYNQ overlay).
+
+        Parameters
+        ----------
+        input_vector : object
+            Input of the step. EMULATION mode ignores it.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Sixteen numbers from 0 up to 1, without 1.
+
+        Raises
+        ------
+        NotImplementedError
+            In HARDWARE mode.
         """
         if self.mode == "EMULATION":
             # Deterministic mock — uses per-instance RNG, not global numpy.
@@ -139,12 +183,28 @@ class SC_NeuroCore_Driver:
         )
 
 
-if __name__ == "__main__":
-    # Test strict mode
+def connect(mode: str = "HARDWARE") -> SC_NeuroCore_Driver | None:
+    """Create a driver and print whether it is ready.
+
+    Parameters
+    ----------
+    mode : str, default="HARDWARE"
+        Mode of the driver.
+
+    Returns
+    -------
+    SC_NeuroCore_Driver | None
+        The driver, or None after the reason why the hardware cannot be used. On a computer without
+        the board this reason is the expected answer.
+    """
     try:
-        driver = SC_NeuroCore_Driver(mode="HARDWARE")
-        print("Hardware connected.")
-    except RealityHardwareError as e:
-        print(f"\n[STRICT CHECK PASSED]: Driver correctly failed on non-FPGA host.\nError: {e}")
-    except (OSError, RuntimeError) as e:
-        print(f"An unexpected error occurred: {e}")
+        ready = SC_NeuroCore_Driver(mode=mode)
+    except RealityHardwareError as error:
+        print(f"No connection to the hardware.\nError: {error}")
+        return None
+    print(f"Driver ready in {mode} mode.")
+    return ready
+
+
+if __name__ == "__main__":
+    driver = connect()

@@ -19,6 +19,7 @@ import types
 from sc_neurocore.drivers.sc_neurocore_driver import (
     RealityHardwareError,
     SC_NeuroCore_Driver,
+    connect,
 )
 
 
@@ -101,7 +102,7 @@ def test_driver_hardware_mode_fails_without_fpga() -> None:
 
 
 def test_module_entry_point_runs_the_strict_reality_check() -> None:
-    """``python -m sc_neurocore.drivers.sc_neurocore_driver`` refuses HARDWARE mode on a host without the FPGA."""
+    """``python -m sc_neurocore.drivers.sc_neurocore_driver`` names the missing library on this host."""
     run = subprocess.run(
         [sys.executable, "-m", "sc_neurocore.drivers.sc_neurocore_driver"],
         capture_output=True,
@@ -110,8 +111,19 @@ def test_module_entry_point_runs_the_strict_reality_check() -> None:
         check=False,
     )
     assert run.returncode == 0, run.stderr
-    assert "[STRICT CHECK PASSED]: Driver correctly failed on non-FPGA host." in run.stdout
-    assert "Hardware connected." not in run.stdout
+    first, reason = run.stdout.splitlines()
+    assert first == "No connection to the hardware."
+    assert reason.startswith("Error: CRITICAL: PYNQ library missing. ")
+
+
+def test_a_ready_driver_is_returned_and_announced(capsys: pytest.CaptureFixture[str]) -> None:
+    """The emulation needs no board; without one the hardware mode gives nothing to work with."""
+    driver = connect("EMULATION")
+    assert isinstance(driver, SC_NeuroCore_Driver)
+    assert driver.mode == "EMULATION"
+    assert capsys.readouterr().out == "Driver ready in EMULATION mode.\n"
+    assert connect() is None
+    assert capsys.readouterr().out.startswith("No connection to the hardware.\nError: CRITICAL: ")
 
 
 def test_driver_hardware_mode_uses_install_fallback_bitstream(
