@@ -26735,10 +26735,63 @@ BitstreamSpikeRecorder
 
 ## Module `experiments.demo_sleep_optimization`
 
-### Function `generate_eeg_epoch(stage, n_samples, sample_rate, rng)`
-Return *n_samples* of simulated EEG voltage for *stage*.
+### Class `SleepDemoResult`
+Outcome of the simulated night.
 
-### Function `run_demo()`
+Attributes
+----------
+agreement : float
+    Share of the epochs in which the detected stage is the simulated one.
+report : SleepReport
+    Report of the optimiser on the detected stages.
+
+
+### Function `simulated_stages(minutes)`
+Repeat a cycle of 90 minutes, one stage for every epoch of 30 seconds.
+
+Parameters
+----------
+minutes : int
+    Length of the night.
+
+Returns
+-------
+list&#91;SleepStage&#93;
+    Stages of the epochs.
+
+### Function `generate_eeg_epoch(stage, n_samples, sample_rate, rng)`
+Draw noise with the band shares of a stage.
+
+Parameters
+----------
+stage : SleepStage
+    Stage whose signature the noise has.
+n_samples : int, default=256
+    Length of the epoch. The frequencies of a short one lie far apart, and a band between two of
+    them has no part in the noise.
+sample_rate : int, default=256
+    Samples per second.
+rng : np.random.Generator | None, default=None
+    Source of the random phases. Without one every epoch is another.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    One epoch, with a variance of 1 if every band has a part in it.
+
+### Function `run_demo(minutes)`
+Simulate a night with the protocol ``insomnia_relief`` and print its report.
+
+Parameters
+----------
+minutes : int, default=480
+    Length of the night.
+
+Returns
+-------
+SleepDemoResult
+    The agreement and the report that the lines show.
+
 ---
 
 ## Module `experiments.demo_swarm_control`

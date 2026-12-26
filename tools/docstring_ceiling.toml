@@ -495,7 +495,6 @@
 "src/sc_neurocore/experimental/builtins.py" = { D100 = 1, D202 = 2 }
 "src/sc_neurocore/experiments/bitstream_drive.py" = { D100 = 1, D103 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/experiments/demo_adaptive_audio.py" = { D100 = 1, D103 = 1, DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/experiments/demo_sleep_optimization.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demo_tcbo_consciousness.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/demonstration_convergence.py" = { D103 = 1 }
 "src/sc_neurocore/explain/spike_explain.py" = { DOC105 = 5, DOC203 = 1 }
