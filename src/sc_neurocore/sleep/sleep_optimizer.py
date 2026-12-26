@@ -32,7 +32,20 @@ from .protocol_library import SleepProtocol, StageAudioParams, get_protocol
 
 @dataclass
 class SleepOptimizerConfig:
-    """Tuneable knobs for the optimiser loop."""
+    """Tuneable knobs for the optimiser loop.
+
+    Attributes
+    ----------
+    sample_rate : int, default=256
+        EEG samples per second.
+    fft_window : int, default=512
+        Samples that the stage detector analyses at a time.
+    stage_check_interval : int, default=256
+        Samples between two stage checks.
+    max_reinduction_attempts : int, default=3
+        Re-induction sequences in one session. A sequence lasts from the second check of an
+        unwanted awakening to its end.
+    """
 
     sample_rate: int = 256
     fft_window: int = 512
@@ -196,7 +209,8 @@ class SleepOptimizer:
         if stage == SleepStage.WAKE and target != SleepStage.WAKE:
             self._consecutive_wake += 1
             if (
-                self._consecutive_wake >= 2
+                not self._reinduction_active
+                and self._consecutive_wake >= 2
                 and self._reinduction_count < self.config.max_reinduction_attempts
             ):
                 self._reinduction_active = True

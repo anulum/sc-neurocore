@@ -51711,6 +51711,18 @@ Generates a :class:`SleepReport` from a completed optimiser session.
 ### Class `SleepOptimizerConfig`
 Tuneable knobs for the optimiser loop.
 
+Attributes
+----------
+sample_rate : int, default=256
+    EEG samples per second.
+fft_window : int, default=512
+    Samples that the stage detector analyses at a time.
+stage_check_interval : int, default=256
+    Samples between two stage checks.
+max_reinduction_attempts : int, default=3
+    Re-induction sequences in one session. A sequence lasts from the second check of an
+    unwanted awakening to its end.
+
 
 ### Class `SleepTick`
 Snapshot produced every ``stage_check_interval`` samples.

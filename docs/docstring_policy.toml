@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6277
+expected_file_count = 6279
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24879,6 +24879,14 @@ rationale = "Public sleep-stage detector; its band powers are comparable with th
 [[file]]
 path = "tests/test_sleep_stage_detector_band_shares.py"
 rationale = "Signals with the exact band shares of a stage are detected as this stage."
+
+[[file]]
+path = "src/sc_neurocore/sleep/sleep_optimizer.py"
+rationale = "Public loop of the sleep optimiser with one re-induction sequence per awakening."
+
+[[file]]
+path = "tests/test_sleep_optimizer_reinduction_sequences.py"
+rationale = "Active checks and the number of sequences follow from the awakenings."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

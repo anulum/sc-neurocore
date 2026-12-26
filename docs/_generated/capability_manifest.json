@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6008
+    "test_files": 6009
   },
   "documentation": {
     "public_pages": [
@@ -7928,6 +7928,7 @@
       "tests/test_sleep_edge_contracts.py",
       "tests/test_sleep_optimizer_circadian_optimizer.py",
       "tests/test_sleep_optimizer_protocol_library.py",
+      "tests/test_sleep_optimizer_reinduction_sequences.py",
       "tests/test_sleep_optimizer_sleep_integration.py",
       "tests/test_sleep_optimizer_sleep_optimizer.py",
       "tests/test_sleep_optimizer_sleep_optimizer_branch_coverage.py",
