@@ -43530,6 +43530,44 @@ NirRefusal
     If a connection matrix, endpoint width, bias, threshold, or delay is
     inconsistent with its source and destination populations.
 
+### Function `external_lane(lane, delay)`
+Return the Verilog name of an input lane as it was some steps ago.
+
+Parameters
+----------
+lane : int
+    Lane of the input bus.
+delay : int
+    Steps between the input and its use.
+
+Returns
+-------
+str
+    ``ext_input_{lane}``, with ``_d{delay}`` behind it for an earlier step.
+
+### Function `delayed_input_lines(conns, offsets, lanes, data_width, when)`
+Return the registers that keep the external inputs for the connections with a delay.
+
+:func:`external_lane` names the wires. Before the first step every lane counts as zero.
+
+Parameters
+----------
+conns : list&#91;ConnectionSpec&#93;
+    Connections of the network.
+offsets : dict&#91;str, int&#93;
+    First lane of every external input. The other sources are populations.
+lanes : int
+    Lanes of the input bus.
+data_width : int
+    Bits of one lane.
+when : str
+    Verilog condition of the clock that ends a step.
+
+Returns
+-------
+list&#91;str&#93;
+    Verilog lines, none if no external input is delayed.
+
 ---
 
 ## Module `nir_bridge.fpga_direct_interconnect`
@@ -43566,6 +43604,8 @@ affine weights are emitted explicitly in fixed-point arithmetic:
   contribute ``(spike_value_out * weight) >>> fraction``, the value their
   module emits on a spike and zero otherwise, so a value of 1.0 is the
   binary case; a source threshold compares that value;
+* a connection with a delay reads its source from a register chain, an
+  external input as well as a population;
 * all fan-in terms and biases accumulate in a widened signed accumulator
   before saturation back to the neuron input Q-format.
 
@@ -43621,7 +43661,8 @@ parameter cannot be streamed and falls back to the direct path), and every
 connection is one of:
 
 * **connection-less** — neurons driven only by their own external ``I_ext`` lane;
-* **external-weighted** — fed by external (non-population) source columns;
+* **external-weighted** — fed by external (non-population) source columns, optionally
+  delayed through a history of the input bus;
 * **spiking fan-in** — recurrent (self) or inter-population spikes from another
   population, read from the prior-tick global spike bus, optionally delayed or
   gated by a source/destination NIR ``Threshold`` transform;
@@ -43630,10 +43671,9 @@ connection is one of:
   global voltage bus (optionally delayed via a voltage-bus history register) and
   multiplied (or threshold-gated) by the weight.
 
-Connections may also carry a per-destination-neuron bias constant. Only a *delayed
-external* (non-population) source connection is not folded — a synaptic delay has
-registered semantics only from a neuron population — and falls back to the direct
-interconnect.
+Connections may also carry a per-destination-neuron bias constant. A template that
+fires at random or on a rising edge is not folded: the sequencer keeps neither a
+random threshold nor a former value for each neuron.
 
 Parameters
 ----------

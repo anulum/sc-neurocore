@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6215
+expected_file_count = 6216
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24919,3 +24919,7 @@ rationale = "Refused and composed delays, scales, thresholds and flattens."
 [[file]]
 path = "tests/test_nir_bridge/test_circuit_enable.py"
 rationale = "Real Icarus runs show that a compiled network keeps its state on a clock without its enable."
+
+[[file]]
+path = "tests/test_fpga_direct_interconnect.py"
+rationale = "The direct circuit refuses unfit connections and states its delays, thresholds and biases."

@@ -212,6 +212,14 @@ GRAPHS: dict[str, tuple[dict[str, Any], Edges]] = {
         {"a": _cells(), "d": _WAIT, "w": _DOUBLE, "e": _ALIKE, "b": _cells()},
         [("input", "a"), ("a", "d"), ("d", "w"), ("w", "e"), ("e", "b"), ("b", "output")],
     ),
+    "a delay of the input": (
+        {"d": _WAIT, "w": _DOUBLE, "a": _cells(), "v": _HALF, "b": _cells()},
+        [("input", "d"), ("d", "w"), ("w", "a"), ("input", "v"), ("v", "b"), ("a", "output")],
+    ),
+    "a delay and a threshold of the input": (
+        {"t": _LEVEL, "d": nir.Delay(np.array([1.0, 0.0])), "w": _HALF, "a": _cells()},
+        [("input", "t"), ("t", "d"), ("d", "w"), ("w", "a"), ("a", "output")],
+    ),
     "a threshold and a delay of the spikes": (
         {"a": _cells(), "t": _LEVEL, "d": _WAIT, "w": _HALF, "b": _cells()},
         [("input", "a"), ("a", "t"), ("t", "d"), ("d", "w"), ("w", "b"), ("b", "output")],
@@ -249,8 +257,8 @@ def test_the_connections_compute_what_the_graph_computes(name: str) -> None:
 
 def _two_inputs() -> tuple[Any, dict[str, np.ndarray[Any, Any]]]:
     """Return a graph whose populations read an input of their own each, with values for both."""
-    nodes = {"a": _cells(), "w": _DOUBLE, "b": _cells()}
-    edges = [("input", "a"), ("other", "w"), ("w", "b"), ("b", "output")]
+    nodes = {"a": _cells(), "d": _WAIT, "w": _DOUBLE, "b": _cells()}
+    edges = [("input", "a"), ("other", "d"), ("d", "w"), ("w", "b"), ("b", "output")]
     graph = _graph(nodes, edges, other=nir.Input(np.array([2])))
     return graph, {"input": _drive(), "other": _drive()[::-1]}
 
@@ -266,13 +274,16 @@ def test_two_inputs_of_a_graph_keep_their_own_connections() -> None:
 
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog/vvp not installed")
-def test_two_inputs_of_a_graph_keep_their_own_lanes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("interconnect", ["direct", "folded"])
+def test_two_inputs_of_a_graph_keep_their_own_lanes(tmp_path: Path, interconnect: Any) -> None:
     """The circuit reads the inputs side by side in the order of the connections."""
     graph, drive = _two_inputs()
     names = [connection.src for connection in from_scnetwork(from_nir(graph)).connections]
     lanes = np.hstack([drive[name] for name in names])
 
-    assert circuit_spikes(graph, lanes, tmp_path / "circuit") == _simulated(graph, drive)
+    spikes = circuit_spikes(graph, lanes, tmp_path / "circuit", interconnect)
+
+    assert spikes == _simulated(graph, drive)
 
 
 def test_connections_around_a_loop_follow_those_that_lead_forward() -> None:
@@ -438,6 +449,8 @@ def test_a_nested_graph_behind_other_nodes_reads_what_they_send() -> None:
         ("a scale in front of a threshold", {"a": 0}),
         ("a scale behind a threshold", {"a": 0}),
         ("one value for all neurons", {"a": 0}),
+        ("a delay of the input", {"a": 0, "b": 0}),
+        ("a delay and a threshold of the input", {"a": 0}),
         ("a population that reads nothing in front of one that reads", {"free": 0, "a": 0}),
         ("one weight behind two populations", {"a": 0, "b": 0, "c": 1}),
         ("delays on both sides of the weights", {"a": 0, "b": 1}),

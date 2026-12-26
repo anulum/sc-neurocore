@@ -18,11 +18,10 @@ from sc_neurocore.nir_bridge.fpga_direct_interconnect import (
 from sc_neurocore.nir_bridge.fpga_folded_interconnect import (
     build_folded_interconnect as _build_top_folded,
 )
-from sc_neurocore.nir_bridge.fpga_neuron_rtl import build_neuron_module as _build_neuron_module
+from sc_neurocore.nir_bridge.fpga_neuron_rtl import build_neuron_module
 from sc_neurocore.nir_bridge.neuron_graph import ConnectionSpec
 from sc_neurocore.nir_bridge.neuron_graph import NeuronGraph
 from sc_neurocore.nir_bridge.neuron_graph import NeuronSpec
-import pytest
 from tests.folded_interconnect_support import (
     _DW,
     _FR,
@@ -52,7 +51,7 @@ def test_folded_two_population_feedforward_matches_direct() -> None:
     flat = f"{len(currents) * _DW}'h{packed:x}"
 
     direct_top = _build_top_direct("sc_fold_test", qgraph, data_width=_DW, fraction=_FR)
-    lif_module = _build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
+    lif_module = build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
     pe_modules, folded_top = _build_top_folded(
         "sc_fold_test_folded", qgraph, data_width=_DW, fraction=_FR
     )
@@ -89,7 +88,7 @@ def test_folded_two_population_recurrent_matches_direct() -> None:
     flat = f"{len(currents) * _DW}'h{packed:x}"
 
     direct_top = _build_top_direct("sc_fold_test", qgraph, data_width=_DW, fraction=_FR)
-    lif_module = _build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
+    lif_module = build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
     pe_modules, folded_top = _build_top_folded(
         "sc_fold_test_folded", qgraph, data_width=_DW, fraction=_FR
     )
@@ -176,34 +175,6 @@ def test_compile_network_folded_analogue_source() -> None:
     assert result.folded_metrics.shared_multipliers == 3  # the analogue source's 3 columns
 
 
-def test_compile_network_folded_rejects_unsupported_graph() -> None:
-    """A graph that cannot fold is rejected."""
-    from sc_neurocore.nir_bridge.fpga_compiler import compile_network_to_fpga
-
-    # A *delayed external* source connection is outside the folded subset: a synaptic
-    # delay has registered semantics only from a neuron population (spike_bus_hist or
-    # v_bus_hist), so a delayed non-population input falls back to direct. Delayed
-    # spiking and delayed analogue population sources both fold.
-    import numpy as np
-
-    pop = NeuronSpec(name="b", neuron_type="lif", n_neurons=4, params={}, dt=1.0)
-    delayed_external = ConnectionSpec(
-        src="stim",
-        dst="b",
-        weights=np.ones((4, 3), np.float32) * 0.4,
-        delay_steps=2,
-    )
-    ng = NeuronGraph(
-        populations=[pop],
-        connections=[delayed_external],
-        input_pop="stim",
-        output_pop="b",
-        dt=1.0,
-    )
-    with pytest.raises(ValueError, match="folded"):
-        compile_network_to_fpga(ng, interconnect="folded")
-
-
 def test_folded_two_population_delayed_feedforward_matches_direct() -> None:
     """Two delayed feedforward populations give matching rasters."""
     ng, currents, n_total = _two_pop_delayed_ff_graph()
@@ -217,7 +188,7 @@ def test_folded_two_population_delayed_feedforward_matches_direct() -> None:
     flat = f"{len(currents) * _DW}'h{packed:x}"
 
     direct_top = _build_top_direct("sc_fold_test", qgraph, data_width=_DW, fraction=_FR)
-    lif_module = _build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
+    lif_module = build_neuron_module("lif", qgraph.populations[0], data_width=_DW, fraction=_FR)
     pe_modules, folded_top = _build_top_folded(
         "sc_fold_test_folded", qgraph, data_width=_DW, fraction=_FR
     )

@@ -330,12 +330,9 @@ def compile_network_to_fpga(
                     "be folded — use interconnect='direct' or None for per-population RTL modules"
                 )
             raise NirRefusal(
-                "interconnect='folded' supports populations of supported neuron types with "
-                "external-weighted, recurrent, inter-population, delayed, NIR-thresholded, "
-                "biased spiking, or analogue source connections (the folded subset), and only "
-                "when every population's per-neuron parameters are uniform (the shared PE has no "
-                "per-neuron parameter RAM); a delayed external (non-population) source connection "
-                "or a heterogeneous population is not folded — use 'direct' or auto otherwise"
+                "interconnect='folded' shares one PE between neurons, which keeps neither a "
+                "random threshold nor a former value for each of them; a population whose "
+                "template fires at random or on a rising edge needs interconnect='direct' or None"
             )
         selected_interconnect = "folded"
         pe_modules, top_module = _build_top_folded(

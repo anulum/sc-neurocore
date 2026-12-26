@@ -180,10 +180,11 @@ per-destination-neuron **connection biases** (a constant added to the connection
 inside any destination threshold), and **analogue source populations** (`li`/`cuba_li`/
 `integrator`, whose membrane voltage is committed to a global voltage bus once per tick and
 multiplied, or threshold-gated, by the weight; a delayed analogue source reads a depth-`d`
-voltage-bus history register). The folded subset now covers every direct fan-in shape except
-a delayed *external* (non-population) source connection — a synaptic delay has registered
-semantics only from a neuron population — which is not folded; such graphs raise and should
-use `direct`/auto.
+voltage-bus history register). A delayed *external* source reads a history of the input bus.
+The folded subset therefore covers every fan-in shape of the direct interconnect. A
+population whose template fires at random or on a rising edge is not folded, because the
+sequencer keeps neither a random threshold nor a former value for each neuron; use
+`direct`/auto for it.
 
 **Heterogeneous per-neuron parameters** fold too: a population whose neurons carry different
 parameters (a real NIR network almost always does) cannot bake one shared value into the

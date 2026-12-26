@@ -256,17 +256,6 @@ def test_folded_interconnect_refuses_distinct_timesteps_within_one_type() -> Non
     with pytest.raises(ValueError, match="outside the folded interconnect"):
         build_folded_interconnect("folded_dt_mismatch", qgraph, data_width=16, fraction=8)
 
-    delayed_ext_graph = NeuronGraph(
-        populations=[NeuronSpec("target", "lif", 1, dt=1.0)],
-        connections=[
-            ConnectionSpec("stim", "target", np.ones((1, 1), dtype=np.float64), delay_steps=1)
-        ],
-        input_pop="stim",
-        output_pop="target",
-    )
-    with pytest.raises(ValueError, match="delayed external"):
-        compile_network_to_fpga(delayed_ext_graph, interconnect="folded")
-
 
 def test_shared_scalar_parameter_emits_one_module_without_override() -> None:
     """Emit a single un-suffixed module when only one parameter signature exists."""

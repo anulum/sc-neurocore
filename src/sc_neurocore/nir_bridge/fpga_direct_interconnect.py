@@ -20,6 +20,8 @@ from .fpga_connection_routing import (
     _external_input_layout,
     _normalise_connection_delay_steps,
     _signed_hex,
+    delayed_input_lines,
+    external_lane,
 )
 from .fpga_neuron_rtl import (
     _neuron_param_override,
@@ -133,6 +135,8 @@ def build_direct_interconnect(
       contribute ``(spike_value_out * weight) >>> fraction``, the value their
       module emits on a spike and zero otherwise, so a value of 1.0 is the
       binary case; a source threshold compares that value;
+    * a connection with a delay reads its source from a register chain, an
+      external input as well as a population;
     * all fan-in terms and biases accumulate in a widened signed accumulator
       before saturation back to the neuron input Q-format.
 
@@ -226,11 +230,6 @@ def build_direct_interconnect(
             f"Connection {conn.src}->{conn.dst}",
         )
         delay_vectors[id(conn)] = delay_vector
-        if any(delay_vector) and src_pop is None:
-            raise NirRefusal(
-                f"Connection {conn.src}->{conn.dst} is delayed but does not originate from "
-                "a neuron population"
-            )
         if any(delay_vector) and src_pop is not None:
             for src_idx in range(src_pop.n_neurons):
                 delay_steps = delay_vector[src_idx]
@@ -297,6 +296,7 @@ def build_direct_interconnect(
             f"I_ext_flat[{base} +: DATA_WIDTH];"
         )
     lines.append("")
+    lines.extend(delayed_input_lines(conns, external_offsets, external_width, data_width, "en"))
 
     first_neuron = 0
     for pop_idx, pop in enumerate(pops):
@@ -438,12 +438,13 @@ def build_direct_interconnect(
                         weight_index=(neuron_idx * weights.shape[1]) + src_idx,
                     )
 
+                    delay_steps = delay_vectors[id(conn)][src_idx]
                     if src_pop is None:
-                        external_idx = external_offsets[conn.src] + src_idx
+                        ext_input = external_lane(external_offsets[conn.src] + src_idx, delay_steps)
                         if source_thresholds is not None:
                             threshold = int(source_thresholds[src_idx])
                             conn_terms.append(
-                                f"(ext_input_{external_idx} > {_signed_hex(threshold, data_width)} "
+                                f"({ext_input} > {_signed_hex(threshold, data_width)} "
                                 f"? {_signed_hex(weight, acc_width)} : {acc_width}'sd0)"
                             )
                         else:
@@ -452,7 +453,7 @@ def build_direct_interconnect(
                             term_defs.extend(
                                 [
                                     f"    wire signed [{product_width - 1}:0] {mul} = "
-                                    f"ext_input_{external_idx} * {weight_expr};",
+                                    f"{ext_input} * {weight_expr};",
                                     f"    wire signed [ACC_WIDTH - 1:0] {term} = {mul} >>> {fraction};",
                                 ]
                             )
@@ -460,7 +461,6 @@ def build_direct_interconnect(
                         continue
 
                     src_prefix = neuron_prefix(src_pop, src_idx)
-                    delay_steps = delay_vectors[id(conn)][src_idx]
                     graded_src = src_pop.name in graded_pops
                     if _connection_sources_are_analogue(src_pop) or graded_src:
                         # A voltage (analogue source) or the graded spike's value: both

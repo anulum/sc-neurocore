@@ -199,8 +199,8 @@ Threshold vectors must be scalar or exact-width, and multiple thresholds on one
 side of a connection fail closed until pre-lowered. Homogeneous
 source-side `Delay` nodes feeding `Affine` or `Linear`
 population connections are preserved as scalar or exact source-width
-`delay_steps` on the downstream weight stream and emitted as direct interconnect
-register chains for both spike and analogue-state sources. Heterogeneous
+`delay_steps` on the downstream weight stream and emitted as
+register chains for spike, analogue-state and external input sources. Heterogeneous
 per-channel delay vectors select the corresponding delayed source tap per
 weight-matrix column. Shape-known `Conv1d`
 nodes are lowered to an exact dense Toeplitz-style weight matrix when numeric

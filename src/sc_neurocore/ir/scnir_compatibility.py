@@ -248,7 +248,7 @@ _MATRIX: tuple[SCNIRCompatibilityRow, ...] = (
         neuron_graph_lowering="scalar or per-source source-side delay on weighted population connections",
         scnir_stream_metadata=("signal_kind=weight", "delay_steps>=0 or vector[int>=0]"),
         source_metadata=("seed", "bitstream_length", "precision"),
-        hdl_support="direct-interconnect source register chains with per-source delay taps",
+        hdl_support="population and external input register chains with per-source delay taps",
         audit_evidence=(
             "tests/test_nir_bridge/test_fpga_scnir_base.py",
             "tests/test_nir_fpga_pipeline_e2_e_round_trip.py",

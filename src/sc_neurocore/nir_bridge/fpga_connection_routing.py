@@ -156,6 +156,90 @@ def _external_input_manifest(graph: QuantisedGraph) -> tuple[SCNIRExternalInputM
     )
 
 
+def external_lane(lane: int, delay: int) -> str:
+    """Return the Verilog name of an input lane as it was some steps ago.
+
+    Parameters
+    ----------
+    lane : int
+        Lane of the input bus.
+    delay : int
+        Steps between the input and its use.
+
+    Returns
+    -------
+    str
+        ``ext_input_{lane}``, with ``_d{delay}`` behind it for an earlier step.
+    """
+    return f"ext_input_{lane}_d{delay}" if delay else f"ext_input_{lane}"
+
+
+def delayed_input_lines(
+    conns: list[ConnectionSpec],
+    offsets: dict[str, int],
+    lanes: int,
+    data_width: int,
+    when: str,
+) -> list[str]:
+    """Return the registers that keep the external inputs for the connections with a delay.
+
+    :func:`external_lane` names the wires. Before the first step every lane counts as zero.
+
+    Parameters
+    ----------
+    conns : list[ConnectionSpec]
+        Connections of the network.
+    offsets : dict[str, int]
+        First lane of every external input. The other sources are populations.
+    lanes : int
+        Lanes of the input bus.
+    data_width : int
+        Bits of one lane.
+    when : str
+        Verilog condition of the clock that ends a step.
+
+    Returns
+    -------
+    list[str]
+        Verilog lines, none if no external input is delayed.
+    """
+    taps = {
+        (delay, offsets[conn.src] + column)
+        for conn in conns
+        if conn.src in offsets
+        for column, delay in enumerate(
+            _normalise_connection_delay_steps(
+                conn.delay_steps,
+                int(np.asarray(conn.weights).shape[1]),
+                f"Connection {conn.src}->{conn.dst}",
+            )
+        )
+        if delay
+    }
+    lines: list[str] = []
+    if taps:
+        bus = lanes * data_width
+        depth = max(delay for delay, _ in taps)
+        kept = (
+            f"{{I_ext_hist[{(depth - 1) * bus - 1}:0], I_ext_flat}}" if depth > 1 else "I_ext_flat"
+        )
+        lines += [
+            "    // External inputs of the steps before, the last step lowest",
+            f"    reg [{depth * bus - 1}:0] I_ext_hist;",
+            "    always @(posedge clk or negedge rst_n) begin",
+            "        if (!rst_n) I_ext_hist <= 0;",
+            f"        else if ({when}) I_ext_hist <= {kept};",
+            "    end",
+            *(
+                f"    wire signed [DATA_WIDTH - 1:0] {external_lane(lane, delay)} = "
+                f"I_ext_hist[{(delay - 1) * bus + lane * data_width} +: DATA_WIDTH];"
+                for delay, lane in sorted(taps)
+            ),
+            "",
+        ]
+    return lines
+
+
 def _connection_has_thresholds(conn: Any) -> bool:
     """Whether a connection carries explicit NIR Threshold metadata."""
     return (

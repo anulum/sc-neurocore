@@ -21,6 +21,8 @@ from .fpga_connection_routing import (
     _external_input_layout,
     _normalise_connection_delay_steps,
     _signed_hex,
+    delayed_input_lines,
+    external_lane,
 )
 from .fpga_neuron_rtl import (
     _NEURON_TEMPLATES,
@@ -248,7 +250,7 @@ def _folded_population_input(
                 else:
                     conn_terms.append(f"({spike_bit} ? {rw_sext} : {acc_width}'sd0)")
             else:
-                ext_in = f"ext_input_{ext_off + src}"
+                ext_in = external_lane(ext_off + src, delay_vector[src])
                 if source_thresholds is not None:
                     thr = _signed_hex(int(source_thresholds[src]), data_width)
                     conn_terms.append(f"({ext_in} > {thr} ? {rw_sext} : {acc_width}'sd0)")
@@ -298,6 +300,24 @@ def _folded_population_input(
     return decls, f"sat_acc(fold_i_acc{suffix})"
 
 
+def _deepest_delay(conns: Sequence[ConnectionSpec], sources: set[str]) -> int:
+    """Return the longest delay of the connections that leave the given populations."""
+    return max(
+        (
+            max(
+                _normalise_connection_delay_steps(
+                    conn.delay_steps,
+                    int(np.asarray(conn.weights).shape[1]),
+                    f"Connection {conn.src}->{conn.dst}",
+                )
+            )
+            for conn in conns
+            if conn.src in sources
+        ),
+        default=0,
+    )
+
+
 def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
     """Return True if the graph is in the folded interconnect's supported subset.
 
@@ -310,7 +330,8 @@ def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
     connection is one of:
 
     * **connection-less** — neurons driven only by their own external ``I_ext`` lane;
-    * **external-weighted** — fed by external (non-population) source columns;
+    * **external-weighted** — fed by external (non-population) source columns, optionally
+      delayed through a history of the input bus;
     * **spiking fan-in** — recurrent (self) or inter-population spikes from another
       population, read from the prior-tick global spike bus, optionally delayed or
       gated by a source/destination NIR ``Threshold`` transform;
@@ -319,10 +340,9 @@ def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
       global voltage bus (optionally delayed via a voltage-bus history register) and
       multiplied (or threshold-gated) by the weight.
 
-    Connections may also carry a per-destination-neuron bias constant. Only a *delayed
-    external* (non-population) source connection is not folded — a synaptic delay has
-    registered semantics only from a neuron population — and falls back to the direct
-    interconnect.
+    Connections may also carry a per-destination-neuron bias constant. A template that
+    fires at random or on a rising edge is not folded: the sequencer keeps neither a
+    random threshold nor a former value for each neuron.
 
     Parameters
     ----------
@@ -339,8 +359,7 @@ def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
     pops = qgraph.populations
     if not pops:
         return False
-    pop_by_name = {p.name: p for p in pops}
-    pop_names = set(pop_by_name)
+    pop_names = {p.name for p in pops}
     if any(p.neuron_type not in _NEURON_TEMPLATES and p.template is None for p in pops):
         return False
     if not same_type_timesteps_match(pops, data_width=data_width, fraction=qgraph.q.fraction):
@@ -360,21 +379,7 @@ def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
             # Population construction validates that every varying key belongs to the
             # canonical template. All accepted template parameters are datapath inputs.
             _population_neuron(pop.neuron_type, pop)
-    for conn in qgraph.connections:
-        if conn.dst not in pop_names:
-            return False
-        src_pop = pop_by_name.get(conn.src)
-        delay_vector = _normalise_connection_delay_steps(
-            getattr(conn, "delay_steps", 0),
-            int(np.asarray(conn.weights).shape[1]),
-            f"Connection {conn.src}->{conn.dst}",
-        )
-        if any(delay_vector) and src_pop is None:
-            # A synaptic delay has registered semantics only from a neuron population
-            # source (spiking via spike_bus_hist or analogue via v_bus_hist); a delayed
-            # external input is left to the direct path.
-            return False
-    return True
+    return all(conn.dst in pop_names for conn in qgraph.connections)
 
 
 def folded_resource_metrics(qgraph: QuantisedGraph, *, data_width: int) -> FoldedResourceMetrics:
@@ -581,21 +586,10 @@ def build_folded_interconnect(
     # bus holds only the history depth it needs. A delay of d ticks reads the snapshot
     # from d ticks ago, so a depth-D shift-register of committed buses is held; D == 0
     # means no delayed connection of that kind and no history register is emitted.
-    max_delay = 0  # spiking-source history depth (spike_bus_hist)
-    max_analogue_delay = 0  # analogue-source history depth (v_bus_hist)
-    max_graded_delay = 0  # graded-source history depth (val_bus_hist)
-    for conn in conns:
-        delay_vector = _normalise_connection_delay_steps(
-            getattr(conn, "delay_steps", 0),
-            int(np.asarray(conn.weights).shape[1]),
-            f"Connection {conn.src}->{conn.dst}",
-        )
-        if conn.src in analogue_offsets:
-            max_analogue_delay = max(max_analogue_delay, max(delay_vector))
-        elif conn.src in graded_offsets:
-            max_graded_delay = max(max_graded_delay, max(delay_vector))
-        else:
-            max_delay = max(max_delay, max(delay_vector))
+    analogue_or_graded = set(analogue_offsets) | set(graded_offsets)
+    max_delay = _deepest_delay(conns, pop_names - analogue_or_graded)
+    max_analogue_delay = _deepest_delay(conns, set(analogue_offsets))
+    max_graded_delay = _deepest_delay(conns, set(graded_offsets))
 
     idx_w = max(1, (max(p.n_neurons for p in pops) - 1).bit_length())
     pidx_w = max(1, (len(pops) - 1).bit_length())
@@ -840,6 +834,9 @@ def build_folded_interconnect(
                 f"I_ext_flat[{k * data_width} +: {data_width}];"
             )
         lines.append("")
+        lines.extend(
+            delayed_input_lines(conns, ext_offsets, ext_width, data_width, "en && phase == 1'b1")
+        )
 
     # Per-population input current, addressed by the shared sequencer index nidx.
     for pi, pop in enumerate(pops):

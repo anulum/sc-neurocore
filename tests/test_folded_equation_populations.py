@@ -25,8 +25,16 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sc_neurocore.compiler.equation_compiler import Q88
+from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
+from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.nir_bridge import compile_network_to_fpga, quantise_graph
 from sc_neurocore.nir_bridge.fpga_folded_interconnect import can_fold
-from sc_neurocore.nir_bridge.fpga_neuron_rtl import _population_neuron, population_stream
+from sc_neurocore.nir_bridge.fpga_neuron_rtl import (
+    build_neuron_module,
+    population_draws,
+    population_stream,
+)
 from tests.folded_interconnect_support import (
     _HAVE_IVERILOG,
     ConnectionSpec,
@@ -71,11 +79,23 @@ def _graph(template: Mapping[str, Any], *, recurrent: bool) -> tuple[NeuronGraph
 
 
 def test_a_template_population_folds_and_builds_its_neuron() -> None:
-    """can_fold accepts it; the neuron carries the template's seed, base stream and draws."""
+    """It draws; its module is that of a neuron with the template's seed and base stream."""
     graph, _currents, _n = _graph(_NOISY, recurrent=False)
     pop = graph.populations[0]
-    neuron = _population_neuron(pop.neuron_type, pop)
-    assert neuron.uses_random_draws and neuron.random_seed == 2026
+    neuron = from_equations(
+        "dv/dt = -v / tau + I + sigma * randn()",
+        threshold="v > 1.0",
+        reset="v = 0.0",
+        params={"tau": 4.0, "sigma": 1.5},
+        init={"v": 0.0},
+        dt=0.25,
+        rng_seed=2026,
+        random_stream=100,
+    )
+    assert population_draws(pop)
+    assert build_neuron_module(
+        pop.neuron_type, pop, data_width=16, fraction=8
+    ) == compile_to_verilog(neuron, "sc_nir_noisy_lif", 16, 8, clock_enable=True)
     assert [population_stream(pop, i) for i in (0, 4)] == [100, 104]
 
 
@@ -83,21 +103,21 @@ def test_a_template_may_not_shadow_a_canonical_type_or_lack_v() -> None:
     """The type name of a template must be its own, and the state v must exist."""
     pop = NeuronSpec(name="p", neuron_type="lif", n_neurons=1, template=_QUIET)
     with pytest.raises(ValueError, match="canonical"):
-        _population_neuron("lif", pop)
+        build_neuron_module("lif", pop, data_width=16, fraction=8)
     no_v = dict(_QUIET, equations=["du/dt = -u + I"], threshold="u > 1.0", reset="u = 0.0")
     pop = NeuronSpec(name="p", neuron_type="custom", n_neurons=1, template=no_v)
     with pytest.raises(ValueError, match="state 'v'"):
-        _population_neuron("custom", pop)
+        build_neuron_module("custom", pop, data_width=16, fraction=8)
 
 
 def test_stochastic_detection_and_rising_edge_templates_do_not_fold() -> None:
     """The sequencer keeps no per-neuron LFSR or threshold history; such graphs stay direct."""
     crossing = dict(_QUIET, reset=None, detection="crossing")
     graph, _c, _n = _graph(crossing, recurrent=False)
-    from sc_neurocore.compiler.equation_compiler import Q88
-    from sc_neurocore.nir_bridge import quantise_graph
-
     assert not can_fold(quantise_graph(graph, Q88(data_width=16, fraction=8)), data_width=16)
+    with pytest.raises(ValueError, match="fires at random or on a rising edge needs"):
+        compile_network_to_fpga(graph, interconnect="folded")
+    assert compile_network_to_fpga(graph).interconnect == "direct"
 
 
 @pytest.mark.skipif(not _HAVE_IVERILOG, reason="iverilog/vvp not installed")

@@ -17,7 +17,6 @@ import pytest
 
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.nir_bridge import compile_network_to_fpga
-from sc_neurocore.nir_bridge import fpga_compiler
 from sc_neurocore.nir_bridge.fpga_direct_interconnect import build_direct_interconnect
 from sc_neurocore.nir_bridge.neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
 from sc_neurocore.nir_bridge.quantise_params import QuantisedGraph
@@ -73,6 +72,7 @@ def test_rejects_inconsistent_direct_connection_contracts(
     connection_factory: Callable[[], ConnectionSpec],
     message: str,
 ) -> None:
+    """Weights, biases and thresholds must fit the two populations they join."""
     with pytest.raises(ValueError, match=message):
         compile_network_to_fpga(
             _two_population_graph(connection_factory()),
@@ -80,24 +80,8 @@ def test_rejects_inconsistent_direct_connection_contracts(
         )
 
 
-def test_rejects_delay_on_external_source() -> None:
-    target = NeuronSpec("target", "lif", 2)
-    connection = ConnectionSpec(
-        "stim",
-        "target",
-        np.ones((2, 2), dtype=np.float32),
-        delay_steps=1,
-    )
-    graph = NeuronGraph([target], [connection], "stim", "target")
-
-    with pytest.raises(ValueError, match="does not originate from a neuron population"):
-        compile_network_to_fpga(graph, interconnect="direct")
-
-
-def test_direct_interconnect_emits_delay_threshold_and_bias_semantics(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(fpga_compiler, "_AER_THRESHOLD", 0)
+def test_direct_interconnect_emits_delay_threshold_and_bias_semantics() -> None:
+    """A large network with a delay and thresholds leaves the event bus and says why."""
     connection = ConnectionSpec(
         "source",
         "target",
@@ -108,10 +92,11 @@ def test_direct_interconnect_emits_delay_threshold_and_bias_semantics(
         destination_threshold=np.array([0.25, 0.5], dtype=np.float32),
     )
 
-    result = compile_network_to_fpga(
-        _two_population_graph(connection),
-    )
+    graph = _two_population_graph(connection)
+    graph.populations.append(NeuronSpec("others", "lif", 61))
+    result = compile_network_to_fpga(graph)
 
+    assert graph.total_neurons == 65
     assert result.interconnect == "direct"
     assert result.top_module.count("_threshold_out") == 4
     assert "p1_n0_c0_raw =" in result.top_module
@@ -122,6 +107,7 @@ def test_direct_interconnect_emits_delay_threshold_and_bias_semantics(
 
 
 def test_unknown_interconnect_name_is_rejected() -> None:
+    """The refusal quotes the name that no circuit has."""
     graph = NeuronGraph([NeuronSpec("layer", "lif", 1)], [], "layer", "layer")
 
     with pytest.raises(ValueError, match="unknown interconnect"):
@@ -129,6 +115,7 @@ def test_unknown_interconnect_name_is_rejected() -> None:
 
 
 def test_direct_builder_rejects_empty_graph_and_zero_width_literal() -> None:
+    """The builder itself refuses a graph without neurons and words without bits."""
     empty = QuantisedGraph([], [], Q88(), "", "", 1.0)
     with pytest.raises(ValueError, match="at least one neuron population"):
         build_direct_interconnect("empty", empty)
