@@ -10,28 +10,30 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
-from sc_neurocore.network.mpi_runner import HAS_MPI, _require_mpi
 from sc_neurocore.network import Network
+from tests.mpi_ranks import RUN_ON_MPI
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 
-def test_import_without_mpi() -> None:
-    """MPIRunner module loads even when mpi4py is absent; HAS_MPI reflects availability."""
-    assert isinstance(HAS_MPI, bool)
-
-
-def test_require_mpi_raises_without_mpi() -> None:
-    """_require_mpi raises RuntimeError when HAS_MPI is False."""
-    with (
-        patch("sc_neurocore.network.mpi_runner.HAS_MPI", False),
-        pytest.raises(RuntimeError, match="mpi4py is required"),
-    ):
-        _require_mpi()
+def test_without_mpi4py_the_package_loads_and_the_backend_says_what_is_missing(
+    tmp_path: Path,
+) -> None:
+    """The refusal names the package to install, and the driver stays on one rank."""
+    python = reduced_interpreter(tmp_path / "environment", withheld=["mpi4py"])
+    assert run_in_reduced_interpreter(python, RUN_ON_MPI) == {
+        "has_mpi": False,
+        "driver_ranks": 1,
+        "driver_warning": ["mpi4py not found. Distributed computing disabled. Install 'mpi4py'."],
+        "error": "mpi4py is required for MPI backend: pip install mpi4py",
+        "cause": "ModuleNotFoundError",
+    }
 
 
 def _make_network() -> Network:

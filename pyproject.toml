@@ -744,7 +744,6 @@ omit = [
     # test_topology_generators, test_cortical_column_dynamics,
     # test_fim_symmetry_dynamics, test_identity_lazarus.
     # Remaining omits: mpi_runner.py (requires mpi4py)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/network/mpi_runner.py",
     # --- Hardware/IP packaging tooling ---
     # ip_xact.py is now covered (tests/test_ip_xact.py, 100%); no longer omitted.
     # --- Research and extended source modules ---

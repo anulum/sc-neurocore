@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6034
+    "test_files": 6035
   },
   "documentation": {
     "public_pages": [
@@ -3669,6 +3669,7 @@
       "tests/model_yamada_support.py",
       "tests/model_zoo_support.py",
       "tests/module_reload.py",
+      "tests/mpi_ranks.py",
       "tests/native/test_learning_bridge_validation_bool_vectors.py",
       "tests/native/test_learning_bridge_validation_float.py",
       "tests/native/test_learning_bridge_validation_integral.py",

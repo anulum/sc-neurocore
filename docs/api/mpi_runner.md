@@ -59,7 +59,8 @@ mpirun -n 2 python script.py
 
 When `mpi4py` is absent, `Network.run(backend="mpi")` raises
 `RuntimeError("mpi4py is required for MPI backend: pip install mpi4py")`
-without attempting any partitioning.
+without attempting any partitioning. Where `mpi4py` is installed but the host
+has no MPI library for it, the error says that instead.
 
 ---
 
@@ -327,17 +328,21 @@ The module performs the `mpi4py` import at top-level inside a `try`:
 try:
     from mpi4py import MPI
     HAS_MPI = True
-except ImportError:
+except Exception:
     MPI = None
     HAS_MPI = False
 ```
+
+Not only `ImportError` is caught: a wheel of `mpi4py` loads the MPI library of
+the host and raises `RuntimeError` where there is none.
 
 This means:
 
 - `from sc_neurocore.network.mpi_runner import MPIRunner` always
   succeeds, regardless of `mpi4py` availability.
 - `_require_mpi()` (called from `MPIRunner.__init__`) raises
-  `RuntimeError` with the install hint if `HAS_MPI is False`.
+  `RuntimeError` if `HAS_MPI is False`. The message says whether `mpi4py` or
+  the MPI library is missing, and `__cause__` holds the error of the import.
 - The downstream `Network.run(backend="mpi")` path therefore fails fast
   at runner construction, not lazily during the first collective call.
 

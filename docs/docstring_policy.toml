@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6371
+expected_file_count = 6373
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25255,6 +25255,14 @@ rationale = "One error for a computed state that left its range."
 [[file]]
 path = "tests/test_rate_model_state_refusals.py"
 rationale = "Refusals of three rate models on every backend."
+
+[[file]]
+path = "tests/mpi_ranks.py"
+rationale = "Programs of the MPI tests: what the ranks run and what a process says without MPI."
+
+[[file]]
+path = "tests/test_mpi_runner_real.py"
+rationale = "Runs the MPI backend on real ranks and compares it with the Python backend."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

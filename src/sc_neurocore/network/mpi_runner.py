@@ -9,8 +9,9 @@
 """MPI-distributed network simulation.
 
 Each MPI rank owns a subset of populations. Spikes are exchanged
-via ``MPI_Allgatherv`` per timestep. Falls back gracefully when
-``mpi4py`` is not installed.
+via ``MPI_Allgatherv`` per timestep. The module loads without ``mpi4py``
+and without an MPI library; only constructing an :class:`MPIRunner`
+needs them.
 """
 
 from __future__ import annotations
@@ -20,15 +21,20 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 MPI: Any
+_WHY_NO_MPI: Exception | None
 
 try:
     from mpi4py import MPI as _MPI
 
     MPI = _MPI
     HAS_MPI = True
-except ImportError:
+    _WHY_NO_MPI = None
+except Exception as error:
+    # Not only ImportError: a wheel of mpi4py loads the MPI library of the host
+    # and raises RuntimeError where there is none.
     MPI = None
     HAS_MPI = False
+    _WHY_NO_MPI = error
 
 from .rust_dispatch import network_divergences
 from .population import Population
@@ -39,8 +45,15 @@ if TYPE_CHECKING:
 
 
 def _require_mpi() -> None:
-    if not HAS_MPI:
-        raise RuntimeError("mpi4py is required for MPI backend: pip install mpi4py")
+    if _WHY_NO_MPI is None:
+        return
+    if isinstance(_WHY_NO_MPI, ImportError):
+        raise RuntimeError(
+            "mpi4py is required for MPI backend: pip install mpi4py"
+        ) from _WHY_NO_MPI
+    raise RuntimeError(
+        "mpi4py is installed but finds no MPI library: install Open MPI, MPICH or another MPI"
+    ) from _WHY_NO_MPI
 
 
 def _get_rust_engine() -> Any:

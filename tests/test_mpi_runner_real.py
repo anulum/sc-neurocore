@@ -35,6 +35,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.mpi_ranks import RUN_ON_MPI
+from tools.host_limits import time_limit
+
 mpi4py = pytest.importorskip("mpi4py")
 
 # Worker script that each MPI rank executes. Path is resolved relative
@@ -168,3 +171,29 @@ def test_mpirun_one_rank_partition_collapses(tmp_path: Path) -> None:
     # Both projections become local (no cross-rank traffic when n=1).
     assert rank0["n_local_projs"] == 1
     assert rank0["n_cross_rank_projs"] == 0
+
+
+def test_without_an_mpi_library_the_package_loads_and_the_backend_says_so(tmp_path: Path) -> None:
+    """``mpi4py`` is a wheel that loads the library of the host, and here there is none."""
+    pytest.importorskip("mpi4py")
+    finished = subprocess.run(
+        [sys.executable, "-c", RUN_ON_MPI],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "MPI4PY_LIBMPI": str(tmp_path / "absent.so")},
+        timeout=time_limit(60),
+        check=False,
+    )
+    assert finished.returncode == 0, finished.stderr
+    assert json.loads(finished.stdout) == {
+        "has_mpi": False,
+        "driver_ranks": 1,
+        "driver_warning": [
+            "mpi4py finds no MPI library. Distributed computing disabled. "
+            "Install Open MPI, MPICH or another MPI."
+        ],
+        "error": (
+            "mpi4py is installed but finds no MPI library: install Open MPI, MPICH or another MPI"
+        ),
+        "cause": "RuntimeError",
+    }

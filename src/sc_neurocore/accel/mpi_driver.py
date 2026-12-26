@@ -8,8 +8,8 @@
 
 """MPI scatter/gather driver for distributed stochastic-computing workloads.
 
-The driver keeps single-process execution deterministic when ``mpi4py`` is not
-available, while exposing the same workload partitioning, result collection, and
+The driver keeps single-process execution deterministic when ``mpi4py`` or the
+MPI library of the host is not available, while exposing the same workload partitioning, result collection, and
 barrier interface used by multi-node stochastic-computing deployments.
 """
 
@@ -22,10 +22,17 @@ import numpy as np
 try:
     MPI: Any = importlib.import_module("mpi4py.MPI")  # pragma: no cover
     HAS_MPI = True  # pragma: no cover
-except ImportError:
+except Exception as error:
+    # Not only ImportError: a wheel of mpi4py loads the MPI library of the host
+    # and raises RuntimeError where there is none.
     MPI = None
     HAS_MPI = False
-    warnings.warn("mpi4py not found. Distributed computing disabled. Install 'mpi4py'.")
+    warnings.warn(
+        "mpi4py not found. Distributed computing disabled. Install 'mpi4py'."
+        if isinstance(error, ImportError)
+        else "mpi4py finds no MPI library. Distributed computing disabled. "
+        "Install Open MPI, MPICH or another MPI."
+    )
 
 
 class MPIDriver:
