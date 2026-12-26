@@ -164,7 +164,6 @@
 "src/sc_neurocore/accel/mojo/runner.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3 }
 "src/sc_neurocore/accel/mojo/sc_chaotic_map/__init__.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/accel/mojo/sc_stochastic_rate_adaptation/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/accel/mpi_driver.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/poisson.py" = { DOC203 = 4 }
 "src/sc_neurocore/accel/resonate_and_fire.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/rust/__init__.py" = { D104 = 1 }

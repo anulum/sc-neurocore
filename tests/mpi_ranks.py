@@ -25,6 +25,8 @@ from tools.host_limits import time_limit
 
 #: The program every rank runs: ``network_ranks.py CASE FOLDER``.
 NETWORK_RANKS = Path(__file__).parent / "_mpi_helpers" / "network_ranks.py"
+#: The same for the arrays of the driver.
+DRIVER_RANKS = NETWORK_RANKS.with_name("driver_ranks.py")
 
 #: Asks for the MPI backend and the driver in one process and prints what they say.
 RUN_ON_MPI = """
@@ -66,8 +68,8 @@ class RankRun:
     ranks: list[Any]
 
 
-def run_ranks(ranks: int, case: str, folder: Path) -> RankRun:
-    """Run one case of the network program on *ranks* MPI ranks.
+def run_ranks(ranks: int, case: str, folder: Path, program: Path = NETWORK_RANKS) -> RankRun:
+    """Run one case of a program on *ranks* MPI ranks.
 
     The test is skipped where the launcher or ``mpi4py`` is missing. The launcher
     ends all ranks when the time limit is over, so a run that hangs is an error.
@@ -80,6 +82,8 @@ def run_ranks(ranks: int, case: str, folder: Path) -> RankRun:
         Name of the case in the program.
     folder : Path
         Empty folder for what the ranks write.
+    program : Path, default=NETWORK_RANKS
+        The program that every rank runs.
 
     Returns
     -------
@@ -99,7 +103,7 @@ def run_ranks(ranks: int, case: str, folder: Path) -> RankRun:
         "OMPI_MCA_hwloc_base_binding_policy": "none",
         "OMPI_MCA_mpi_yield_when_idle": "1",
     }
-    command = [launcher, "-n", str(ranks), sys.executable, str(NETWORK_RANKS), case, str(folder)]
+    command = [launcher, "-n", str(ranks), sys.executable, str(program), case, str(folder)]
     finished = subprocess.run(
         command,
         capture_output=True,

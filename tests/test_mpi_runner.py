@@ -13,6 +13,7 @@ The runs on real ranks are in ``tests/test_mpi_runner_real.py``.
 
 from __future__ import annotations
 
+from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,28 @@ def test_without_mpi4py_the_package_loads_and_the_backend_says_what_is_missing(
         "driver_warning": ["mpi4py not found. Distributed computing disabled. Install 'mpi4py'."],
         "error": "mpi4py is required for MPI backend: pip install mpi4py",
         "cause": "ModuleNotFoundError",
+    }
+
+
+def test_an_mpi4py_that_does_not_load_is_not_called_missing(tmp_path: Path) -> None:
+    """Its native module is damaged here, as after an update of the MPI library it was built for."""
+    environment = tmp_path / "environment"
+    python = reduced_interpreter(environment, withheld=["mpi4py"])
+    (site_packages,) = environment.glob("lib/python*/site-packages")
+    (site_packages / "mpi4py").mkdir()
+    (site_packages / "mpi4py" / "__init__.py").touch()
+    (site_packages / "mpi4py" / f"MPI{EXTENSION_SUFFIXES[0]}").touch()
+    assert run_in_reduced_interpreter(python, RUN_ON_MPI) == {
+        "has_mpi": False,
+        "driver_ranks": 1,
+        "driver_warning": [
+            "mpi4py finds no MPI library. Distributed computing disabled. "
+            "Install Open MPI, MPICH or another MPI."
+        ],
+        "error": (
+            "mpi4py is installed but finds no MPI library: install Open MPI, MPICH or another MPI"
+        ),
+        "cause": "ImportError",
     }
 
 

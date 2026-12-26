@@ -46,7 +46,7 @@ OPTIONAL_CI_LANES = (
         install_extra=".[dev,mpi]",
         requirements="requirements/ci-mpi.txt",
         apt_packages="libopenmpi-dev openmpi-bin",
-        test_selector="tests/test_mpi_runner_real.py",
+        test_selector="tests/test_mpi_runner_real.py tests/test_mpi_driver_real.py",
     ),
     OptionalCiLane(
         name="quantum-cognition",

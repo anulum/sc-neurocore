@@ -2515,7 +2515,9 @@ _pixi_bin:
 Distributed sc-neurocore driver built on MPI.
 
 Handles partitioning and synchronisation of bitstreams across cluster
-nodes.
+nodes. ``comm`` is the communicator of all ranks, or None in a process
+without MPI. All ranks call a method together. An array that one of them
+cannot send is an error on every rank, so none waits for it.
 
 - **__init__**()
 - **scatter_workload**(global_inputs)

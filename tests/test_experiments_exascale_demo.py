@@ -30,7 +30,7 @@ def test_the_demonstration_returns_what_it_prints(capsys: pytest.CaptureFixture[
     result = run_exascale_demo()
 
     ranks = MPIDriver().size
-    assert result.chunk.tolist() == list(range(10 // ranks))
+    assert result.chunk.tolist() == list(range(-(-10 // ranks)))
     assert result.evolved == pytest.approx(1.0, abs=0.05)
     assert 0.0 < abs(result.twin_voltage - 0.5) < 0.05
     assert result.explanation == "The agent is active on: Apple, Cherry"

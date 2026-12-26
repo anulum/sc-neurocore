@@ -5826,7 +5826,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/mpi_runner.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "32/88",
+          "verbatim_line_share": "9/88",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5835,7 +5835,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/network/mpi_runner.jl",
           "rule": "header",
-          "verbatim_line_share": "27/108",
+          "verbatim_line_share": "11/108",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -5861,7 +5861,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/network/network.jl",
           "rule": "header",
-          "verbatim_line_share": "61/190",
+          "verbatim_line_share": "59/190",
           "loaders": [],
           "named_by": [],
           "declared": null

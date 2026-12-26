@@ -9,4 +9,5 @@ SC-NeuroCore — changelog fragment
 -->
 `import sc_neurocore.network` failed with `RuntimeError: cannot load MPI library` where `mpi4py` is installed and
 the host has no MPI library for it, and so did `sc_neurocore.accel.mpi_driver`. Both load now. The MPI backend says
-which of the two is missing, and `MPIDriver` works on one rank as it does without `mpi4py`.
+which of the two is missing, and `MPIDriver` works on one rank as it does without `mpi4py`. An `mpi4py` that is
+installed and does not load is no longer reported as missing either.

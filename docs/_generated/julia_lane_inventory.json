@@ -3407,7 +3407,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/network/mpi_runner.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "27/108",
+      "verbatim_line_share": "11/108",
       "transcription_candidates": []
     },
     {
@@ -3421,7 +3421,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/network/network.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "61/190",
+      "verbatim_line_share": "59/190",
       "transcription_candidates": []
     },
     {

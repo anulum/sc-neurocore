@@ -108,9 +108,17 @@ load, and isolation disclosure.
 `sc_neurocore.accel.mpi_driver.MPIDriver` is an optional `mpi4py` integration
 for distributing stochastic-computing arrays across MPI ranks. When `mpi4py` is
 unavailable, or when the communicator is absent, the driver stays in
-single-rank mode (`rank == 0`, `size == 1`) and returns the caller's local
-arrays unchanged. In multi-rank gathers, only root receives the concatenated
+single-rank mode (`rank == 0`, `size == 1`) and returns the caller's array with
+the same values; what several ranks could not send is refused there as well. In
+multi-rank gathers, only root receives the concatenated
 buffer; non-root ranks return an empty array that preserves the local result
 dtype.
+
+An array is split along its first axis and may have further ones. Where the rows
+cannot be shared out evenly, the first ranks get one more: ten rows on four ranks
+become 3, 3, 2 and 2. Only rank 0 needs the array to scatter; the others pass
+`None`. All ranks call a method together, and an array that cannot be sent (one of
+Python objects, or without an axis) is an error on every rank.
+`tests/test_mpi_driver_real.py` runs these cases under `mpirun`.
 
 ::: sc_neurocore.accel.mpi_driver

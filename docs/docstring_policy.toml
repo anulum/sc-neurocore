@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6376
+expected_file_count = 6379
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25275,6 +25275,18 @@ rationale = "Carries the state of a population between the ranks of an MPI run."
 [[file]]
 path = "tests/test_population_transfer.py"
 rationale = "Moves populations of every catalogue model from one copy to another."
+
+[[file]]
+path = "tests/test_mpi_driver_real.py"
+rationale = "Shares out and collects arrays with the MPI driver on real ranks."
+
+[[file]]
+path = "tests/_mpi_helpers/driver_ranks.py"
+rationale = "Program that each rank of the MPI driver tests runs."
+
+[[file]]
+path = "tests/test_accel_mpi_driver_contracts.py"
+rationale = "Checks the MPI driver in one process, where nothing has to travel."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

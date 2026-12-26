@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6036
+    "test_files": 6038
   },
   "documentation": {
     "public_pages": [
@@ -3394,6 +3394,7 @@
     ],
     "test_files": [
       "tests/__init__.py",
+      "tests/_mpi_helpers/driver_ranks.py",
       "tests/_mpi_helpers/network_ranks.py",
       "tests/accel/test_vector_ops_logic.py",
       "tests/accel/test_vector_ops_packing.py",
@@ -6909,6 +6910,7 @@
       "tests/test_mojo_native_library_isa_guard.py",
       "tests/test_mojo_rk4_neuron_parity.py",
       "tests/test_morris_lecar_integrator_paths.py",
+      "tests/test_mpi_driver_real.py",
       "tests/test_mpi_runner.py",
       "tests/test_mpi_runner_real.py",
       "tests/test_multi_target.py",
