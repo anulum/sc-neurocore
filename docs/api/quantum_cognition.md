@@ -245,8 +245,11 @@ Dense exact evolution is limited to small nuclear baths and raises for unsupport
 FisherPosnerQuantumBridge(
     n_qubits: int,
     backend: str = "auto",
+    seed: int | None = None,
 )
 ```
+
+`seed` fixes the random phases from which an optimisation starts.  A name that is not in the table is refused.
 
 Backend selection:
 
@@ -256,7 +259,9 @@ Backend selection:
 | `"pennylane"` | Requires PennyLane; raises `ImportError` if absent |
 | `"ibm_aer"` | Explicit local Aer simulator path |
 | `"ibm_qiskit"` | Requires `SC_NEUROCORE_IBM_TOKEN`, `QISKIT_IBM_TOKEN`, or `IBM_QUANTUM_TOKEN`; never falls back to a simulator |
-| `"emulated"` | Pure NumPy; no external dependencies |
+| `"emulated"` | Exact computation with NumPy; no external dependencies and no phase optimisation |
+
+The environment gives the settings of `"ibm_qiskit"`: beside the token the channel (`SC_NEUROCORE_IBM_CHANNEL`, `ibm_cloud` when unset) and the instance (`SC_NEUROCORE_IBM_CRN` or `SC_NEUROCORE_IBM_INSTANCE`).  With the channel `local` the client simulates a model of a real device with its noise and needs no account and no token.  The metadata then say `"hardware": False`.
 
 ### 6.2 `execute_non_local_sync`
 
@@ -268,6 +273,8 @@ def execute_non_local_sync(
 
 Creates Bell pairs (H + CNOT) for specified qubit pairs and returns PauliZ expectations.  Entangled qubits yield `⟨Z⟩ = 0`.
 
+The gates act one pair after the other, so pairs may share qubits; undoing an entanglement brings `⟨Z⟩` back to 1 or -1.  PennyLane and the emulation give the same exact values, Aer and IBM Quantum the means of 4096 shots.  A pair must name two different qubits of the bridge.
+
 ### 6.3 `optimize_phases`
 
 ```python
@@ -276,10 +283,11 @@ def optimize_phases(
     target_coherence: float,
     learning_rate: float = 0.05,
     n_steps: int = 1,
+    initial_phases: np.ndarray | None = None,
 ) -> np.ndarray | None:
 ```
 
-Gradient-based optimisation of qubit phases via PennyLane autograd.  Returns `None` in emulated mode.
+Gradient-based optimisation of the phases of all qubits via PennyLane autograd.  The coherence of a qubit is its PauliX expectation, so the target lies from -1 to 1.  The steps start from `initial_phases`, or from random phases when none are given.  Returns `None` on every backend but PennyLane.
 
 **Fixed regression:** The prototype used `float()` around the cost function, which broke PennyLane's `ArrayBox` autograd tracing.  The current implementation removes the cast, allowing gradients to flow correctly through `qml.RZ` rotations.
 
@@ -296,7 +304,15 @@ def apply_orchestrator_bias(
 
 Accepts phase vectors from `scpn_phase_orchestrator.adapters.quantum_control_bridge.QuantumControlBridge.export_artifact()` and uses them as initial conditions for local gradient descent.
 
-### 6.5 Cross-Repo Integration Points
+### 6.5 `execute_posner_circuit`
+
+```python
+def execute_posner_circuit(self, shots: int = 4096, **posner_kwargs) -> dict[str, int]:
+```
+
+Runs the 8-qubit radical-pair circuit of `tools/verify_ibm_heron.py` on `"ibm_aer"` or `"ibm_qiskit"` and returns the counts of its bitstrings.  The source checkout holds the tool, the wheel does not: elsewhere the caller makes a module of that name importable.  The import path stays as it is.  The keywords go to `build_posner_circuit()`, among them the hyperfine tensors `hf1` and `hf2`, which have no default.
+
+### 6.6 Cross-Repo Integration Points
 
 | SC-NEUROCORE method | External consumer |
 |---------------------|-------------------|
@@ -429,9 +445,9 @@ end
 |---------|---------------|----------|
 | `from sc_neurocore.quantum_cognition import *` | `__init__.py` re-exports 4 classes | `tests/test_quantum_cognition_package_import.py::TestPackageImport` |
 | `pip install sc-neurocore[quantum-cognition]` | Pulls `[quantum]` (Qiskit + PennyLane) and `watchdog` | `pyproject.toml`, `[project.optional-dependencies]` |
-| `FisherPosnerQuantumBridge(backend="auto")` | Falls back to emulated without PennyLane | `test_init_emulated` |
+| `FisherPosnerQuantumBridge(backend="auto")` | Falls back to emulated without PennyLane | `test_an_installation_without_the_packages` |
 | `HybridFisherPosnerLIF.step()` → `spin_pool.apply_measurement()` | Bidirectional quantum-classical feedback | `test_spike_feedback_to_spin_pool` |
-| `FisherPosnerQuantumBridge.to_qpu_artifact_metadata()` | Dict compatible with QPUBridgeArtifact | `test_qpu_artifact_metadata` |
+| `FisherPosnerQuantumBridge.to_qpu_artifact_metadata()` | Dict compatible with QPUBridgeArtifact | `test_the_metadata_names_the_backend_that_ran` |
 | Non-locality: spike at A → efficiency change at B | Exponential decay kernel | `TestNonLocality` (2 tests) |
 
 ### 8.1 Cross-Repo Integration Map
@@ -612,7 +628,7 @@ steps = brain.learn_from_repo("/path/to/repo", max_chunks=50, shuffle=True)
 The loop:
 
 1. `get_llm_guidance(chunk.summary)` → FOCUS / EXPLORE / STABILIZE; without an explicit local LLM endpoint it deterministically returns STABILIZE
-2. `process_content(vector, directive)` → spike indices
+2. `process_content(vector, directive)` → spike indices; on PennyLane also one step of the bridge phases towards the target coherence of the directive, from where the step before ended
 3. Spikes feed back into SpinPoolMPS via `apply_measurement()`
 
 ### 8B.3 Directive Mapping
@@ -627,11 +643,11 @@ The loop:
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `get_learning_state()` | dict | Full state: n_neurons, total_spikes, ATP, entanglement, pool_state |
+| `get_learning_state()` | dict | Full state: n_neurons, total_spikes, ATP, entanglement, pool_state, and `bridge_coherence`, the mean coherence of the bridge phases (`None` without PennyLane) |
 | `get_history()` | list[dict] | All `LearningStep` records as JSON dicts |
 | `save_state(path)` | None | Write the whole state as JSON; the file before stays until the new one is complete |
-| `load_state(path)` | None | Restore neurons, spin pool and history; a state with another number of neurons is refused |
-| `reset()` | None | Clear neurons, pool, and history |
+| `load_state(path)` | None | Restore neurons, spin pool, bridge phases and history; a state with another number of neurons is refused |
+| `reset()` | None | Clear neurons, pool, bridge phases, and history |
 
 ---
 

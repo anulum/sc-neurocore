@@ -12,15 +12,6 @@ The shipped set is read from the package discovery rules in ``pyproject.toml``;
 excluded packages are not shipped and are not checked. A module changes the
 import path when it calls a mutating method of ``sys.path``, assigns to it or
 to one of its items, under any alias of ``sys``.
-
-One shipped module still changes it and is listed: when no import of the Posner
-circuit builder succeeds, the quantum cognition bridge puts the repository's
-``tools`` folder first on the path. The file is omitted from coverage, so the
-coverage exclusion ratchet refuses any line added to it, and the documentation
-policy that a change would enrol it in asks for a docstring that would be such a
-line. It stays listed until a unit brings the file under measurement; the list
-only shrinks, and the test fails when the listed module stops changing the path
-so that the entry is removed with the fix.
 """
 
 from __future__ import annotations
@@ -35,7 +26,6 @@ from tests.shipped_modules_support import shipped_module_paths
 
 _ROOT = Path(__file__).resolve().parents[1]
 _MUTATORS = frozenset({"insert", "append", "extend", "remove", "pop", "clear", "__setitem__"})
-_LISTED_LEGACY_CHANGES = frozenset({"sc_neurocore.quantum_cognition.bridge_adapter"})
 
 
 def _shipped_modules() -> Iterator[tuple[str, Path]]:
@@ -95,8 +85,8 @@ def test_the_scanner_finds_each_kind_of_import_path_change() -> None:
     assert _import_path_changes(source) == [2, 3, 4, 5]
 
 
-def test_only_the_listed_legacy_module_changes_the_import_path() -> None:
-    """Every shipped module but the listed one leaves ``sys.path`` as its importer set it."""
+def test_no_shipped_module_changes_the_import_path() -> None:
+    """Every shipped module leaves ``sys.path`` as its importer set it."""
     modules = list(_shipped_modules())
     assert any(name == "sc_neurocore.quantum_cognition.gotm_brain" for name, _ in modules)
     assert not any(name.startswith("sc_neurocore.experiments") for name, _ in modules)
@@ -105,4 +95,4 @@ def test_only_the_listed_legacy_module_changes_the_import_path() -> None:
         for name, path in modules
         if (lines := _import_path_changes(path.read_text(encoding="utf-8")))
     }
-    assert set(changes) == _LISTED_LEGACY_CHANGES
+    assert changes == {}

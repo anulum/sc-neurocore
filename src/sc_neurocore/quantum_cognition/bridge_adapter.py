@@ -15,22 +15,32 @@ orchestrator infrastructure.
 This module composes with existing infrastructure rather than
 duplicating it:
 
-- Uses ``sc_neurocore.quantum.hardware_bridge.QuantumHardwareLayer``
-  for actual QPU dispatch when available.
+- Dispatches circuits to IBM Quantum through ``qiskit-ibm-runtime`` and to
+  the local Aer simulator through ``qiskit-aer``.
 - Produces/consumes payloads compatible with
   ``scpn_neurocore.bridge.QPUBridgeArtifact`` schema v1.
 - Accepts orchestrator state dicts matching the format from
   ``scpn_phase_orchestrator.adapters.quantum_control_bridge``.
 
 The bridge supports graceful degradation: without PennyLane installed,
-it falls back to the pure-Python MPS emulator for phase optimisation.
+``backend="auto"`` computes the synchronisation circuits by itself and
+offers no phase optimisation.
 """
 
 from __future__ import annotations
 
+import contextlib
+import importlib
 import logging
 import math
-from collections.abc import Callable
+import operator
+import os
+import re
+import sys
+from collections.abc import Callable, Iterable
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from types import ModuleType
 from typing import Any, cast
 
 import numpy as np
@@ -51,6 +61,11 @@ _QUBIT_FLOOR = 4
 _QUBIT_CEILING = 30  # 2^30 × 16 bytes = 16 GB state vector
 _RAM_SAFETY_FACTOR = 0.5  # never consume more than 50% of free RAM
 
+_BACKENDS = ("auto", "emulated", "pennylane", "ibm_aer", "ibm_qiskit")
+_INSTALL = "Install with: pip install sc-neurocore[quantum-cognition]"
+_IBM_TOKENS = ("SC_NEUROCORE_IBM_TOKEN", "QISKIT_IBM_TOKEN", "IBM_QUANTUM_TOKEN")
+_SHOTS = 4096
+
 
 def compute_max_qubits(safety_factor: float = _RAM_SAFETY_FACTOR) -> int:
     """Compute maximum PennyLane qubits that fit in available RAM.
@@ -65,14 +80,21 @@ def compute_max_qubits(safety_factor: float = _RAM_SAFETY_FACTOR) -> int:
 
     Parameters
     ----------
-    safety_factor : float
-        Fraction of available RAM to allow (0, 1].  Default 0.5.
+    safety_factor : float, default=_RAM_SAFETY_FACTOR
+        Fraction of available RAM to allow, above 0 and at most 1. The default is a half.
 
     Returns
     -------
     int
         Maximum qubit count, clamped to [``_QUBIT_FLOOR``, ``_QUBIT_CEILING``].
+
+    Raises
+    ------
+    ValueError
+        ``safety_factor`` is no fraction above 0.
     """
+    if not 0 < safety_factor <= 1:
+        raise ValueError(f"safety_factor must be above 0 and at most 1, got {safety_factor}")
     avail_bytes = _get_available_ram()
     if avail_bytes <= 0:
         logger.warning("Cannot determine available RAM, using default %d qubits", _QUBIT_FLOOR)
@@ -94,7 +116,7 @@ def compute_max_qubits(safety_factor: float = _RAM_SAFETY_FACTOR) -> int:
 
 
 def _get_available_ram() -> int:
-    """Return available RAM in bytes.  psutil → /proc/meminfo fallback."""
+    """Return available RAM in bytes, 0 when neither psutil nor ``/proc/meminfo`` tells it."""
     try:
         import psutil
 
@@ -102,107 +124,151 @@ def _get_available_ram() -> int:
     except (ImportError, AttributeError):
         pass
     try:
-        with open("/proc/meminfo") as f:
-            for line in f:
-                if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) * 1024  # kB → bytes
+        text = Path("/proc/meminfo").read_text(encoding="ascii")
     except OSError:
-        pass
-    return 0
+        return 0
+    found = re.search(r"^MemAvailable:\s+(\d+) kB$", text, re.MULTILINE)
+    return int(found[1]) * 1024 if found else 0
+
+
+def _load_tool(path: Path) -> ModuleType:
+    """Load a module of the checkout's ``tools`` folder once and leave ``sys.path`` as it was."""
+    loaded = sys.modules.get(path.stem)
+    if loaded is not None and loaded.__file__ == str(path):
+        return loaded
+    module = ModuleType(path.stem)
+    module.__file__ = str(path)
+    import_path = list(sys.path)
+    try:
+        SourceFileLoader(path.stem, str(path)).exec_module(module)
+    finally:
+        sys.path[:] = import_path  # a tool may add the sources of the checkout for its own runs
+    sys.modules[path.stem] = module
+    return module
+
+
+def _posner_circuit_builder() -> Callable[..., Any]:
+    """Return ``build_posner_circuit`` of ``tools/verify_ibm_heron.py``.
+
+    The tool belongs to the source checkout and not to the wheel. Elsewhere a
+    module of that name counts that the caller made importable.
+    """
+    tools = Path(__file__).resolve().parents[3] / "tools"
+    if (tools / "verify_ibm_heron.py").is_file():
+        # The tool imports its neighbour by name, and puts the folder on the path if it cannot
+        _load_tool(tools / "orca_posner_hf.py")
+        tool = _load_tool(tools / "verify_ibm_heron.py")
+        return cast("Callable[..., Any]", tool.build_posner_circuit)
+    for name in ("tools.verify_ibm_heron", "verify_ibm_heron"):
+        with contextlib.suppress(ImportError):
+            tool = importlib.import_module(name)
+            return cast("Callable[..., Any]", tool.build_posner_circuit)
+    raise ImportError(
+        "Cannot import build_posner_circuit. It belongs to tools/verify_ibm_heron.py of the "
+        "source checkout; run from a checkout or put its tools/ on the import path."
+    )
 
 
 class FisherPosnerQuantumBridge:
     """Bridge between SpinPoolMPS and quantum hardware / orchestrator.
 
-    Supports three operational modes:
+    Backends:
 
-    1. **Emulated** (default): Pure NumPy phase optimisation via the
-       MPS emulator.  No external dependencies required.
-    2. **PennyLane**: Gradient-based phase optimisation using PennyLane
-       autograd on simulated qubits.
-    3. **Orchestrator**: Accepts global phase vectors from the
-       scpn-phase-orchestrator and combines them with local
-       optimisation.
+    - ``"emulated"``: the synchronisation circuits are computed exactly with
+      NumPy; there is no phase optimisation.
+    - ``"pennylane"``: PennyLane simulates the circuits and gives the gradients
+      of the phase optimisation, which can start from the phases of the
+      scpn-phase-orchestrator.
+    - ``"ibm_aer"``: shots of the local Aer simulator.
+    - ``"ibm_qiskit"``: shots of a device of IBM Quantum. The environment names
+      the token (``SC_NEUROCORE_IBM_TOKEN``, ``QISKIT_IBM_TOKEN`` or
+      ``IBM_QUANTUM_TOKEN``), the channel (``SC_NEUROCORE_IBM_CHANNEL``,
+      ``ibm_cloud`` when unset) and the instance (``SC_NEUROCORE_IBM_CRN`` or
+      ``SC_NEUROCORE_IBM_INSTANCE``). The channel ``local`` is the client's own
+      testing mode: it simulates a device model without an account. Without a
+      token, or when the connection is refused, a ``RuntimeError`` says so.
+    - ``"auto"``: PennyLane where it is installed, else the emulation.
 
     Parameters
     ----------
     n_qubits : int
         Number of qubits / spin sites.
-    backend : str
-        Backend selection: ``"auto"``, ``"pennylane"``, ``"ibm_qiskit"``,
-        or ``"emulated"``.
+    backend : str, default="auto"
+        One of the backends above.
+    seed : int | None, default=None
+        Seed of the random phases from which an optimisation starts.
+
+    Raises
+    ------
+    ImportError
+        The package of the backend is not installed.
+    ValueError
+        ``n_qubits`` is below 1 or the backend is unknown.
     """
 
-    def __init__(self, n_qubits: int, backend: str = "auto") -> None:
-        if n_qubits < 1:
+    def __init__(self, n_qubits: int, backend: str = "auto", seed: int | None = None) -> None:
+        self.n_qubits = operator.index(n_qubits)
+        if self.n_qubits < 1:
             raise ValueError(f"n_qubits must be >= 1, got {n_qubits}")
-        self.n_qubits = n_qubits
-
-        # Resolve backend
+        if backend not in _BACKENDS:
+            raise ValueError(f"backend must be one of {', '.join(_BACKENDS)}, got {backend!r}")
         if backend == "auto":
-            if HAS_PENNYLANE:
-                backend = "pennylane"
-            else:
-                backend = "emulated"
-        self._backend = backend
+            backend = "pennylane" if HAS_PENNYLANE else "emulated"
 
-        self.dev: Any = None
+        self._backend = backend
+        self._rng = np.random.default_rng(seed)
         self._ibm_service: Any = None
+        self._hardware = False
+        self.dev: Any = None
 
         if backend == "pennylane":
             if not HAS_PENNYLANE:
-                raise ImportError(
-                    "PennyLane is required for the 'pennylane' backend. "
-                    "Install with: pip install sc-neurocore[quantum-cognition]"
-                )
-            self.dev = qml.device("default.qubit", wires=n_qubits)
-            logger.info("FisherPosnerQuantumBridge: PennyLane backend (%d qubits)", n_qubits)
+                raise ImportError(f"PennyLane is required for the 'pennylane' backend. {_INSTALL}")
+            # Exact means draw nothing; the default would take a number from NumPy's shared generator
+            self.dev = qml.device("default.qubit", wires=self.n_qubits, seed=None)
         elif backend == "ibm_qiskit":
             self._init_ibm_backend()
         elif backend == "ibm_aer":
-            logger.info(
-                "FisherPosnerQuantumBridge: explicit Aer simulator backend (%d qubits)",
-                n_qubits,
-            )
-        else:
-            logger.info(
-                "FisherPosnerQuantumBridge: emulated backend (%d qubits)",
-                n_qubits,
-            )
+            try:
+                importlib.import_module("qiskit_aer")
+            except ModuleNotFoundError as e:
+                raise ImportError(
+                    f"qiskit-aer is required for the 'ibm_aer' backend. {_INSTALL}"
+                ) from e
+        logger.info("FisherPosnerQuantumBridge: %s backend (%d qubits)", backend, self.n_qubits)
 
     def _init_ibm_backend(self) -> None:
-        """Initialise IBM Quantum backend via qiskit-ibm-runtime."""
-        import os
-
-        token = (
-            os.environ.get("SC_NEUROCORE_IBM_TOKEN", "")
-            or os.environ.get("QISKIT_IBM_TOKEN", "")
-            or os.environ.get("IBM_QUANTUM_TOKEN", "")
-        )
-        if not token:
-            raise RuntimeError(
-                "backend='ibm_qiskit' requires SC_NEUROCORE_IBM_TOKEN, "
-                "QISKIT_IBM_TOKEN, or IBM_QUANTUM_TOKEN. "
-                "Use backend='ibm_aer' explicitly for simulator runs."
+        """Connect to IBM Quantum with the settings of the environment."""
+        channel = os.environ.get("SC_NEUROCORE_IBM_CHANNEL") or "ibm_cloud"
+        settings = {"channel": channel}
+        if channel != "local":
+            token = next((os.environ[name] for name in _IBM_TOKENS if os.environ.get(name)), "")
+            if not token:
+                raise RuntimeError(
+                    f"backend='ibm_qiskit' requires {_IBM_TOKENS[0]}, {_IBM_TOKENS[1]}, "
+                    f"or {_IBM_TOKENS[2]}. "
+                    "Use backend='ibm_aer' explicitly for simulator runs."
+                )
+            settings["token"] = token
+            instance = os.environ.get("SC_NEUROCORE_IBM_CRN") or os.environ.get(
+                "SC_NEUROCORE_IBM_INSTANCE"
             )
-        channel = os.environ.get("SC_NEUROCORE_IBM_CHANNEL", "ibm_cloud")
-        instance = os.environ.get("SC_NEUROCORE_IBM_CRN") or os.environ.get(
-            "SC_NEUROCORE_IBM_INSTANCE"
-        )
+            if instance:
+                settings["instance"] = instance
 
         try:
-            from qiskit_ibm_runtime import QiskitRuntimeService
-
-            kwargs = {"channel": channel, "token": token}
-            if instance:
-                kwargs["instance"] = instance
-            self._ibm_service = QiskitRuntimeService(**kwargs)
-            logger.info(
-                "FisherPosnerQuantumBridge: IBM Quantum backend (%d qubits)",
-                self.n_qubits,
-            )
+            runtime = importlib.import_module("qiskit_ibm_runtime")
+        except ModuleNotFoundError as e:
+            raise ImportError(
+                f"qiskit-ibm-runtime is required for the 'ibm_qiskit' backend. {_INSTALL}"
+            ) from e
+        try:
+            self._ibm_service = runtime.QiskitRuntimeService(**settings)
         except Exception as e:
-            raise RuntimeError(f"Failed to connect to IBM Quantum: {e}") from e
+            raise RuntimeError(
+                "Failed to connect to IBM Quantum. Check the token, the channel and the instance."
+            ) from e
+        self._hardware = channel != "local"
 
     @property
     def backend(self) -> str:
@@ -212,8 +278,12 @@ class FisherPosnerQuantumBridge:
     def execute_non_local_sync(self, entangle_pairs: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
         """Execute non-local synchronisation via entanglement.
 
-        Creates Bell pairs for the specified site pairs and measures
-        expectation values of PauliZ on all qubits.
+        Creates Bell pairs for the specified site pairs, one after the other from
+        the state of zeros, and measures expectation values of PauliZ on all
+        qubits. Pairs may share sites. The simulators give exact values, Aer and
+        IBM Quantum the means of 4096 shots. A pair that does not name two
+        different qubits is refused with a ``ValueError``, a run that fails on IBM
+        Quantum ends with a ``RuntimeError``.
 
         Parameters
         ----------
@@ -225,275 +295,213 @@ class FisherPosnerQuantumBridge:
         np.ndarray[Any, Any]
             PauliZ expectation values for all qubits, shape (n_qubits,).
         """
-        if self._backend == "pennylane" and self.dev is not None:
-            return self._sync_pennylane(entangle_pairs)
+        pairs = self._checked_pairs(entangle_pairs)
+        if self._backend == "pennylane":
+            return self._sync_pennylane(pairs)
+        if self._backend == "emulated":
+            return self._sync_emulated(pairs)
 
-        if self._backend in ("ibm_qiskit", "ibm_aer"):
-            return self._sync_ibm_qiskit(entangle_pairs)
-
-        # Emulated fallback
-        return self._sync_emulated(entangle_pairs)
-
-    def _sync_ibm_qiskit(
-        self, entangle_pairs: list[tuple[int, int]], shots: int = 4096
-    ) -> np.ndarray[Any, Any]:
-        """Build and execute Bell pair circuit on IBM backend or AerSimulator.
-
-        NOTE: This method dispatches COGNITIVE-LAYER entanglement (Bell
-        pairs for non-local synchronization), NOT physics-level Posner
-        Hamiltonian circuits. For Posner physics dispatch, use
-        ``execute_posner_circuit()``.
-        """
         from qiskit import QuantumCircuit
 
-        qc = QuantumCircuit(self.n_qubits, self.n_qubits)
-        for p1, p2 in entangle_pairs:
-            qc.h(p1)
-            qc.cx(p1, p2)
-        qc.measure(range(self.n_qubits), range(self.n_qubits))
+        circuit = QuantumCircuit(self.n_qubits, self.n_qubits)
+        for control, target in pairs:
+            circuit.h(control)
+            circuit.cx(control, target)
+        circuit.measure(range(self.n_qubits), range(self.n_qubits))
+        return self._counts_to_expvals(self._run_qiskit(circuit, _SHOTS))
 
-        return self._dispatch_qiskit_circuit(qc, shots)
+    def _checked_pairs(self, pairs: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+        """Return the pairs as integers, each of two different qubits of the bridge."""
+        checked = []
+        for pair in pairs:
+            control, target = (operator.index(site) for site in pair)
+            if control == target or not all(
+                0 <= site < self.n_qubits for site in (control, target)
+            ):
+                raise ValueError(
+                    f"a pair must name two different qubits from 0 to {self.n_qubits - 1}, "
+                    f"got {(control, target)}"
+                )
+            checked.append((control, target))
+        return checked
 
     def execute_posner_circuit(self, shots: int = 4096, **posner_kwargs: Any) -> dict[str, int]:
-        """Dispatch an actual 8q Posner Hamiltonian circuit to IBM QPU.
+        """Run the 8-qubit Posner Hamiltonian circuit on Aer or IBM Quantum.
 
-        Builds the full radical-pair Trotter circuit from
-        ``verify_ibm_heron.build_posner_circuit()`` and dispatches it
-        to the configured IBM backend. Returns raw bitstring counts.
+        Builds the full radical-pair Trotter circuit with
+        ``build_posner_circuit()`` of ``tools/verify_ibm_heron.py``, which the
+        source checkout holds, and returns raw bitstring counts. This is the
+        physical model; :meth:`execute_non_local_sync` dispatches the Bell pairs
+        of the cognitive layer.
 
         Parameters
         ----------
-        shots : int
+        shots : int, default=4096
             Number of measurement shots.
-        **posner_kwargs
+        **posner_kwargs : Any
             Forwarded to ``build_posner_circuit()`` (J, hf1, hf2, etc.).
 
         Returns
         -------
-        dict
-            Bitstring counts from QPU execution.
+        dict[str, int]
+            Bitstring counts of the run.
+
+        Raises
+        ------
+        RuntimeError
+            The backend runs no Qiskit circuits.
+        ValueError
+            ``shots`` is below 1.
         """
-        build_posner_circuit: Callable[..., Any] | None = None
-        # Try multiple import paths for robustness
-        for module_path in [
-            "tools.verify_ibm_heron",
-            "verify_ibm_heron",
-            "sc_neurocore.tools.verify_ibm_heron",
-        ]:
-            try:
-                import importlib
-
-                mod = importlib.import_module(module_path)
-                build_posner_circuit = mod.build_posner_circuit
-                break
-            except (ImportError, AttributeError):
-                continue
-
-        if build_posner_circuit is None:
-            # Last resort: try adding tools/ to sys.path
-            import sys
-            from pathlib import Path
-
-            tools_dir = Path(__file__).resolve().parents[3] / "tools"
-            if tools_dir.is_dir() and str(tools_dir) not in sys.path:
-                sys.path.insert(0, str(tools_dir))
-                try:
-                    mod = importlib.import_module("verify_ibm_heron")
-                    build_posner_circuit = mod.build_posner_circuit
-                except ImportError:
-                    logger.error(
-                        "Cannot import build_posner_circuit. "
-                        "Ensure tools/ is in sys.path or install as package."
-                    )
-                    raise ImportError(
-                        "Cannot import build_posner_circuit. Ensure tools/ is "
-                        "in sys.path or install SC-NeuroCore with tool entry points."
-                    )
-            if build_posner_circuit is None:
-                raise ImportError(
-                    "Cannot import build_posner_circuit. Ensure tools/ is in "
-                    "sys.path or install SC-NeuroCore with tool entry points."
-                )
-
-        qc = build_posner_circuit(**posner_kwargs)
-        return self._dispatch_qiskit_circuit_raw(qc, shots)
-
-    @staticmethod
-    def _extract_qiskit_counts(pub_result: Any) -> dict[str, int]:
-        """Extract counts from a SamplerV2 result regardless of register name."""
-        data = pub_result.data
-        for reg_name in ("meas", "c", "cr", "c0", "c1"):
-            register = getattr(data, reg_name, None)
-            if register is not None and hasattr(register, "get_counts"):
-                return cast("dict[str, int]", register.get_counts())
-        for attr in dir(data):
-            if attr.startswith("_"):
-                continue
-            register = getattr(data, attr, None)
-            if register is not None and hasattr(register, "get_counts"):
-                return cast("dict[str, int]", register.get_counts())
-        raise RuntimeError("SamplerV2 result does not expose a counts register")
-
-    def _dispatch_qiskit_circuit(self, qc: Any, shots: int) -> np.ndarray[Any, Any]:
-        """Dispatch a circuit and return ⟨Z⟩ expectation values."""
-        if self._backend == "ibm_qiskit" and self._ibm_service is not None:
-            try:
-                from qiskit import transpile
-                from qiskit_ibm_runtime import SamplerV2
-
-                # Use qc.num_qubits (circuit size), NOT self.n_qubits
-                # (cognitive layer), because Posner circuits can be
-                # 8q/16q/35q while cognitive layer may be 4-16q.
-                backend = self._ibm_service.least_busy(
-                    min_num_qubits=qc.num_qubits, operational=True
-                )
-                tqc = transpile(qc, backend, optimization_level=3)
-                sampler = SamplerV2(mode=backend)
-                job = sampler.run([tqc], shots=shots)
-                result = job.result()
-                counts = self._extract_qiskit_counts(result[0])
-                logger.info("IBM QPU job %s completed (%d shots)", job.job_id(), shots)
-            except Exception as e:
-                raise RuntimeError(f"IBM QPU dispatch failed: {e}") from e
-        elif self._backend == "ibm_aer":
-            return self._sync_ibm_aer(qc, shots)
-        else:
+        if self._backend not in ("ibm_aer", "ibm_qiskit"):
             raise RuntimeError(
-                f"Qiskit dispatch requires backend='ibm_qiskit' or 'ibm_aer', got {self._backend!r}"
+                "The Posner circuit requires backend='ibm_qiskit' or 'ibm_aer', "
+                f"got {self._backend!r}"
             )
+        if shots < 1:
+            raise ValueError(f"shots must be >= 1, got {shots}")
+        return self._run_qiskit(_posner_circuit_builder()(**posner_kwargs), shots)
 
-        return self._counts_to_expvals(counts, shots)
-
-    def _dispatch_qiskit_circuit_raw(self, qc: Any, shots: int) -> dict[str, int]:
-        """Dispatch a circuit and return raw bitstring counts."""
+    def _run_qiskit(self, circuit: Any, shots: int) -> dict[str, int]:
+        """Run a measured circuit on Aer or IBM Quantum and return its bitstring counts."""
         from qiskit import transpile
 
-        if self._backend == "ibm_qiskit" and self._ibm_service is not None:
-            try:
-                from qiskit_ibm_runtime import SamplerV2
-
-                backend = self._ibm_service.least_busy(
-                    min_num_qubits=qc.num_qubits, operational=True
-                )
-                tqc = transpile(qc, backend, optimization_level=3)
-                sampler = SamplerV2(mode=backend)
-                job = sampler.run([tqc], shots=shots)
-                result = job.result()
-                counts = self._extract_qiskit_counts(result[0])
-                logger.info("IBM QPU Posner job %s completed (%d shots)", job.job_id(), shots)
-                return counts
-            except Exception as e:
-                raise RuntimeError(f"IBM QPU Posner dispatch failed: {e}") from e
         if self._backend == "ibm_aer":
-            try:
-                from qiskit_aer import AerSimulator
-
-                sim = AerSimulator()
-                tqc = transpile(qc, sim)
-                return cast("dict[str, int]", sim.run(tqc, shots=shots).result().get_counts())
-            except ImportError as e:
-                raise RuntimeError("qiskit-aer is required for backend='ibm_aer'") from e
-        raise RuntimeError(
-            f"Raw Qiskit dispatch requires backend='ibm_qiskit' or 'ibm_aer', got {self._backend!r}"
-        )
-
-    def _sync_ibm_aer(self, qc: Any, shots: int = 4096) -> np.ndarray[Any, Any]:
-        """Execute circuit on explicit local AerSimulator backend."""
-        try:
-            from qiskit import transpile
             from qiskit_aer import AerSimulator
 
-            sim = AerSimulator()
-            tqc = transpile(qc, sim)
-            counts = sim.run(tqc, shots=shots).result().get_counts()
-            return self._counts_to_expvals(counts, shots)
-        except ImportError as e:
-            raise RuntimeError("qiskit-aer is required for backend='ibm_aer'") from e
+            simulator = AerSimulator()
+            result = simulator.run(transpile(circuit, simulator), shots=shots).result()
+            return cast("dict[str, int]", result.get_counts())
+        try:
+            from qiskit_ibm_runtime import SamplerV2
 
-    def _counts_to_expvals(self, counts: dict[str, int], shots: int) -> np.ndarray[Any, Any]:
-        """Convert bitstring counts to ⟨Z⟩ expectation values."""
+            # The size of the circuit counts, not that of the bridge: a Posner
+            # circuit has 8 qubits or more
+            device = self._ibm_service.least_busy(min_num_qubits=circuit.num_qubits)
+            compiled = transpile(circuit, device, optimization_level=3)
+            job = SamplerV2(mode=device).run([compiled], shots=shots)
+            counts = job.result()[0].join_data().get_counts()
+        except Exception as e:
+            raise RuntimeError("The run on IBM Quantum failed.") from e
+        logger.info("IBM Quantum job %s completed (%d shots)", job.job_id(), shots)
+        return cast("dict[str, int]", counts)
+
+    def _counts_to_expvals(self, counts: dict[str, int]) -> np.ndarray[Any, Any]:
+        """Convert the counts of ``n_qubits`` classical bits to ⟨Z⟩ expectation values."""
         expvals = np.zeros(self.n_qubits, dtype=np.float64)
         for bitstring, count in counts.items():
-            bits = bitstring.replace(" ", "")
-            for q in range(min(self.n_qubits, len(bits))):
-                bit = int(bits[-(q + 1)])
-                expvals[q] += (1 - 2 * bit) * count  # |0⟩→+1, |1⟩→-1
-        expvals /= shots
-        return expvals
+            # Qiskit writes qubit 0 last; |0⟩→+1, |1⟩→-1
+            bits = np.array([int(bit) for bit in reversed(bitstring)])
+            expvals += (1 - 2 * bits) * count
+        return expvals / sum(counts.values())
 
-    def _sync_pennylane(self, entangle_pairs: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
+    def _sync_pennylane(self, pairs: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
         """PennyLane Bell pair circuit → PauliZ expectations."""
-        dev = self.dev
 
-        @qml.qnode(dev)  # type: ignore[untyped-decorator]
         def circuit() -> list[Any]:
-            for p1, p2 in entangle_pairs:
-                qml.Hadamard(wires=p1)
-                qml.CNOT(wires=[p1, p2])
+            for control, target in pairs:
+                qml.Hadamard(wires=control)
+                qml.CNOT(wires=[control, target])
             return [qml.expval(qml.PauliZ(i)) for i in range(self.n_qubits)]
 
-        result = np.asarray(circuit(), dtype=np.float64)
-        return result
+        return np.asarray(qml.QNode(circuit, self.dev)(), dtype=np.float64)
 
-    def _sync_emulated(self, entangle_pairs: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
-        """Pure-numpy emulation of Bell pair correlations."""
-        expectations = np.ones(self.n_qubits, dtype=np.float64)
-        for p1, p2 in entangle_pairs:
-            # After Hadamard + CNOT: <Z> = 0 for entangled qubits
-            expectations[p1] = 0.0
-            expectations[p2] = 0.0
-        return expectations
+    def _sync_emulated(self, pairs: list[tuple[int, int]]) -> np.ndarray[Any, Any]:
+        """Compute the PauliZ expectations of the Bell pair circuit exactly.
+
+        Hadamard and CNOT turn a product of Pauli operators into another one, so
+        each measured Z is taken back through the circuit to the state of zeros.
+        There a product with an X or a Y has the mean 0, one of Z alone its sign.
+        """
+        n = self.n_qubits
+        x, z = np.zeros((n, n), dtype=bool), np.eye(n, dtype=bool)
+        negative = np.zeros(n, dtype=bool)
+        for control, target in reversed(pairs):
+            # CNOT: X of the control spreads to the target, Z of the target to the control
+            negative ^= x[:, control] & z[:, target] & ~(x[:, target] ^ z[:, control])
+            x[:, target] ^= x[:, control]
+            z[:, control] ^= z[:, target]
+            # Hadamard: X and Z change places, Y changes its sign
+            negative ^= x[:, control] & z[:, control]
+            x[:, control], z[:, control] = z[:, control].copy(), x[:, control].copy()
+        return np.where(x.any(axis=1), 0.0, np.where(negative, -1.0, 1.0))
 
     def optimize_phases(
         self,
         target_coherence: float,
         learning_rate: float = 0.05,
         n_steps: int = 1,
+        initial_phases: np.ndarray[Any, Any] | None = None,
     ) -> np.ndarray[Any, Any] | None:
         """Optimise qubit phases towards target coherence.
 
-        Uses PennyLane autograd gradient descent when available,
-        otherwise returns None (emulated mode does not support
-        gradient-based optimisation).
+        Each qubit is put into superposition and turned by its phase; its
+        coherence is the X-basis expectation value. PennyLane gives the gradient
+        of the squared distances of all qubits from the target. The other
+        backends do not support gradient-based optimisation.
 
         Parameters
         ----------
         target_coherence : float
-            Target X-basis expectation value.
-        learning_rate : float
+            Target X-basis expectation value, from -1 to 1.
+        learning_rate : float, default=0.05
             Gradient descent step size.
-        n_steps : int
+        n_steps : int, default=1
             Number of gradient descent steps.
+        initial_phases : np.ndarray[Any, Any] | None, default=None
+            Phases to start from, shape (n_qubits,). ``None`` starts from random
+            phases between 0 and pi.
 
         Returns
         -------
-        np.ndarray[Any, Any] or None
-            Optimised phase parameters, or None if running emulated.
+        np.ndarray[Any, Any] | None
+            Optimised phase parameters, or None on a backend other than PennyLane.
+
+        Raises
+        ------
+        ValueError
+            The target lies outside -1 to 1, the step size is not finite, the
+            number of steps is negative, or the phases do not fit the qubits.
         """
-        if self._backend != "pennylane" or not HAS_PENNYLANE or self.dev is None:
-            logger.debug("optimize_phases: skipped (emulated backend)")
+        if not -1 <= target_coherence <= 1:
+            raise ValueError(f"target_coherence must lie from -1 to 1, got {target_coherence}")
+        if not math.isfinite(learning_rate):
+            raise ValueError(f"learning_rate must be finite, got {learning_rate}")
+        if n_steps < 0:
+            raise ValueError(f"n_steps must be >= 0, got {n_steps}")
+        start = None if initial_phases is None else self._checked_phases(initial_phases)
+        if self._backend != "pennylane":
+            logger.debug("optimize_phases: skipped (%s backend)", self._backend)
             return None
+        if start is None:
+            start = self._rng.uniform(0, np.pi, self.n_qubits)
 
-        params = qml.numpy.array(np.random.uniform(0, np.pi, self.n_qubits), requires_grad=True)
-
-        @qml.qnode(self.dev)  # type: ignore[untyped-decorator]
-        def cost_circuit(phi: np.ndarray[Any, Any]) -> Any:
-            for i in range(self.n_qubits):
-                qml.Hadamard(wires=i)
-                qml.RZ(phi[i], wires=i)
+        def circuit(phi: Any) -> Any:
+            qml.Hadamard(wires=0)
+            qml.RZ(phi, wires=0)
             return qml.expval(qml.PauliX(0))
 
-        def cost(phi: np.ndarray[Any, Any]) -> Any:
-            return (cost_circuit(phi) - target_coherence) ** 2
+        # No gate joins two qubits here, so one wire holds them all, one after the other
+        coherence = qml.QNode(circuit, qml.device("default.qubit", wires=1, seed=None))
 
-        grad_fn = qml.grad(cost)
-        for step in range(n_steps):
-            grad_val = grad_fn(params)
-            params = params - learning_rate * grad_val
-            if step % max(1, n_steps // 5) == 0:
-                logger.debug("optimize_phases step %d: cost=%.6f", step, cost(params))
+        def cost(phi: Any) -> Any:
+            return qml.numpy.sum((coherence(phi) - target_coherence) ** 2)
 
-        return np.asarray(params, dtype=np.float64)
+        gradient = qml.grad(cost)
+        phases = qml.numpy.array(start, requires_grad=True)
+        for _ in range(n_steps):
+            phases = phases - learning_rate * gradient(phases)
+        return np.asarray(phases, dtype=np.float64)
+
+    def _checked_phases(self, phases: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Return the phases as floats, one finite number for each qubit."""
+        checked = np.asarray(phases, dtype=np.float64)
+        if checked.shape != (self.n_qubits,) or not np.isfinite(checked).all():
+            raise ValueError(
+                f"phases must be {self.n_qubits} finite numbers, got an array of shape "
+                f"{checked.shape}"
+            )
+        return checked
 
     def apply_orchestrator_bias(
         self,
@@ -505,7 +513,7 @@ class FisherPosnerQuantumBridge:
 
         Accepts a phase vector from the scpn-phase-orchestrator
         (matching the ``QuantumControlBridge.export_artifact()`` format)
-        and uses it as the initial point for local gradient descent.
+        and takes one step of :meth:`optimize_phases` from it.
 
         Parameters
         ----------
@@ -513,38 +521,39 @@ class FisherPosnerQuantumBridge:
             Phase vector from the orchestrator, shape (n_qubits,).
         target_coherence : float
             Target coherence level.
-        learning_rate : float
+        learning_rate : float, default=0.2
             Step size for local optimisation.
 
         Returns
         -------
-        np.ndarray[Any, Any] or None
-            Locally refined phase parameters.
+        np.ndarray[Any, Any] | None
+            Locally refined phase parameters, or None on a backend other than PennyLane.
         """
-        if len(global_phases) != self.n_qubits:
-            raise ValueError(
-                f"global_phases length {len(global_phases)} != n_qubits {self.n_qubits}"
-            )
-
-        logger.info(
-            "Applying orchestrator bias from %d phases, target_coherence=%.3f",
-            len(global_phases),
-            target_coherence,
+        logger.info("Applying orchestrator bias, target_coherence=%.3f", target_coherence)
+        return self.optimize_phases(
+            target_coherence, learning_rate=learning_rate, initial_phases=global_phases
         )
 
-        return self.optimize_phases(target_coherence, learning_rate=learning_rate)
-
     def to_qpu_artifact_metadata(self) -> dict[str, Any]:
-        """Produce metadata for QPUBridgeArtifact integration."""
+        """Produce metadata for QPUBridgeArtifact integration.
+
+        Returns
+        -------
+        dict[str, Any]
+            The bridge, its size, backend and tier. ``hardware`` is true only
+            where the circuits run on a device of IBM Quantum.
+        """
         return {
             "bridge_type": "FisherPosnerQuantumBridge",
             "n_qubits": self.n_qubits,
             "backend": self._backend,
+            "hardware": self._hardware,
             "has_pennylane": HAS_PENNYLANE,
             "tier": "experimental",
         }
 
     def __repr__(self) -> str:
+        """Return the number of qubits and the backend."""
         return f"FisherPosnerQuantumBridge(n_qubits={self.n_qubits}, backend={self._backend!r})"
 
 

@@ -176,7 +176,10 @@ class GOTMBrain:
         self.bridge = FisherPosnerQuantumBridge(
             n_qubits=n_qubits,
             backend=bridge_backend,
+            seed=seed,
         )
+        #: Phases of the bridge, one per qubit; ``None`` on a backend without optimisation
+        self.bridge_phases: np.ndarray[Any, Any] | None = None
         self.neurons = [HybridFisherPosnerLIF(i, self.pool) for i in range(n_neurons)]
         self._rng = np.random.default_rng(seed)
         self._history: list[LearningStep] = []
@@ -250,8 +253,13 @@ class GOTMBrain:
         target = _DIRECTIVE_COHERENCE.get(directive, 0.6)
         lr = _DIRECTIVE_LR.get(directive, 0.1)
 
-        # Optimise quantum bridge phases (if PennyLane available)
-        self.bridge.optimize_phases(target_coherence=target, learning_rate=lr, n_steps=1)
+        # One step of the bridge phases towards the target, from where the last one ended
+        self.bridge_phases = self.bridge.optimize_phases(
+            target_coherence=target,
+            learning_rate=lr,
+            n_steps=1,
+            initial_phases=self.bridge_phases,
+        )
 
         # Prepare input currents
         if len(input_vector) < self.n_neurons:
@@ -368,6 +376,7 @@ class GOTMBrain:
 
     def get_learning_state(self) -> dict[str, Any]:
         """Return full learning state for inspection and persistence."""
+        phases = self.bridge_phases
         return {
             "n_neurons": self.n_neurons,
             "total_steps": self._total_steps,
@@ -377,6 +386,7 @@ class GOTMBrain:
             "avg_entanglement": float(np.mean(self.pool.entanglement_map)),
             "pool_state": self.pool.get_state(),
             "bridge_backend": self.bridge.backend,
+            "bridge_coherence": None if phases is None else float(np.mean(np.cos(phases))),
             "has_llm": bool(HAS_LLM and self._llm_endpoint is not None),
             "history_length": len(self._history),
         }
@@ -401,12 +411,14 @@ class GOTMBrain:
         """
         import json
 
+        phases = self.bridge_phases
         state = {
             "n_neurons": self.n_neurons,
             "total_steps": self._total_steps,
             "pool_state": self.pool.get_state(),
             "neuron_states": [n.get_state() for n in self.neurons],
             "bridge_backend": self.bridge.backend,
+            "bridge_phases": None if phases is None else phases.tolist(),
             "generator_state": self._rng.bit_generator.state,
             "history": self.get_history(),
         }
@@ -469,6 +481,15 @@ class GOTMBrain:
             )
             for nstate in state["neuron_states"]
         ]
+        # The memory of the host sets the number of qubits, so the phases may not fit; a backend
+        # without optimisation has none
+        phases = state.get("bridge_phases")
+        fits = (
+            phases is not None
+            and self.bridge.backend == "pennylane"
+            and len(phases) == self.bridge.n_qubits
+        )
+        bridge_phases = np.asarray(phases, dtype=np.float64) if fits else None
         total_steps = int(state["total_steps"])
         history = [
             LearningStep(
@@ -487,6 +508,7 @@ class GOTMBrain:
 
         self.pool.set_state(state["pool_state"])
         self._rng = generator
+        self.bridge_phases = bridge_phases
         for neuron, values in zip(self.neurons, neurons, strict=True):
             (
                 neuron.Vm,
@@ -502,7 +524,8 @@ class GOTMBrain:
         logger.info("Brain state loaded from %s (%d steps)", path, self._total_steps)
 
     def reset(self) -> None:
-        """Reset all neurons, spin pool, and history."""
+        """Reset all neurons, spin pool, bridge phases, and history."""
+        self.bridge_phases = None
         self.pool.reset()
         for neuron in self.neurons:
             neuron.reset_state()

@@ -86,3 +86,4 @@ is computed a second time over the whole code word, and that figure decides.
 `_fast_sigmoid_proxy` in `accel/jax_backend.py` and `_sexp` and `_scosh` in `neurons/models/butera_respiratory.py` are
 private and unused. `BindOp`, `execute_posner_circuit`, `get_chunks`, `jit_vec_mac`, `sc_inclusive_compatibility` and
 `sc_symmetric_compatibility` are public, and no test calls them. They need a test or a deprecation.
+Since 2026-12-26 tests run `execute_posner_circuit` on the Aer simulator.

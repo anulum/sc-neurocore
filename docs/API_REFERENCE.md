@@ -48087,38 +48087,54 @@ int
 ### Class `FisherPosnerQuantumBridge`
 Bridge between SpinPoolMPS and quantum hardware / orchestrator.
 
-Supports three operational modes:
+Backends:
 
-1. **Emulated** (default): Pure NumPy phase optimisation via the
-   MPS emulator.  No external dependencies required.
-2. **PennyLane**: Gradient-based phase optimisation using PennyLane
-   autograd on simulated qubits.
-3. **Orchestrator**: Accepts global phase vectors from the
-   scpn-phase-orchestrator and combines them with local
-   optimisation.
+- ``"emulated"``: the synchronisation circuits are computed exactly with
+  NumPy; there is no phase optimisation.
+- ``"pennylane"``: PennyLane simulates the circuits and gives the gradients
+  of the phase optimisation, which can start from the phases of the
+  scpn-phase-orchestrator.
+- ``"ibm_aer"``: shots of the local Aer simulator.
+- ``"ibm_qiskit"``: shots of a device of IBM Quantum. The environment names
+  the token (``SC_NEUROCORE_IBM_TOKEN``, ``QISKIT_IBM_TOKEN`` or
+  ``IBM_QUANTUM_TOKEN``), the channel (``SC_NEUROCORE_IBM_CHANNEL``,
+  ``ibm_cloud`` when unset) and the instance (``SC_NEUROCORE_IBM_CRN`` or
+  ``SC_NEUROCORE_IBM_INSTANCE``). The channel ``local`` is the client's own
+  testing mode: it simulates a device model without an account. Without a
+  token, or when the connection is refused, a ``RuntimeError`` says so.
+- ``"auto"``: PennyLane where it is installed, else the emulation.
 
 Parameters
 ----------
 n_qubits : int
     Number of qubits / spin sites.
-backend : str
-    Backend selection: ``"auto"``, ``"pennylane"``, ``"ibm_qiskit"``,
-    or ``"emulated"``.
+backend : str, default="auto"
+    One of the backends above.
+seed : int | None, default=None
+    Seed of the random phases from which an optimisation starts.
 
-- **__init__**(n_qubits, backend)
+Raises
+------
+ImportError
+    The package of the backend is not installed.
+ValueError
+    ``n_qubits`` is below 1 or the backend is unknown.
+
+- **__init__**(n_qubits, backend, seed)
 - **backend**()
   - Active backend name.
 - **execute_non_local_sync**(entangle_pairs)
   - Execute non-local synchronisation via entanglement.
 - **execute_posner_circuit**(shots, \*\*posner_kwargs)
-  - Dispatch an actual 8q Posner Hamiltonian circuit to IBM QPU.
-- **optimize_phases**(target_coherence, learning_rate, n_steps)
+  - Run the 8-qubit Posner Hamiltonian circuit on Aer or IBM Quantum.
+- **optimize_phases**(target_coherence, learning_rate, n_steps, initial_phases)
   - Optimise qubit phases towards target coherence.
 - **apply_orchestrator_bias**(global_phases, target_coherence, learning_rate)
   - Combine global orchestrator phases with local optimisation.
 - **to_qpu_artifact_metadata**()
   - Produce metadata for QPUBridgeArtifact integration.
 - **__repr__**()
+  - Return the number of qubits and the backend.
 
 ### Function `compute_max_qubits(safety_factor)`
 Compute maximum PennyLane qubits that fit in available RAM.
@@ -48133,13 +48149,18 @@ Falls back to ``/proc/meminfo`` if ``psutil`` is unavailable
 
 Parameters
 ----------
-safety_factor : float
-    Fraction of available RAM to allow (0, 1&#93;.  Default 0.5.
+safety_factor : float, default=_RAM_SAFETY_FACTOR
+    Fraction of available RAM to allow, above 0 and at most 1. The default is a half.
 
 Returns
 -------
 int
     Maximum qubit count, clamped to &#91;``_QUBIT_FLOOR``, ``_QUBIT_CEILING``&#93;.
+
+Raises
+------
+ValueError
+    ``safety_factor`` is no fraction above 0.
 
 ---
 
@@ -48451,7 +48472,7 @@ ValueError
 - **load_state**(path)
   - Restore brain state (v_deep) from a previously saved JSON file.
 - **reset**()
-  - Reset all neurons, spin pool, and history.
+  - Reset all neurons, spin pool, bridge phases, and history.
 - **__repr__**()
   - Return a concise representation of the brain learning state.
 

@@ -900,7 +900,6 @@
   "raise ValueError\\(f\"Unknown"
  ],
  "omit": [
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/bridge_adapter.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_cli.py",

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6306
+expected_file_count = 6307
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24995,6 +24995,10 @@ rationale = "Every change of a watched folder is indexed, with native events and
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/fs_watcher.py"
 rationale = "Which changes of a folder are indexed, when, and what a refused event service leads to."
+
+[[file]]
+path = "src/sc_neurocore/quantum_cognition/bridge_adapter.py"
+rationale = "Run the circuits of the cognitive layer on simulators or IBM Quantum with stated settings."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
