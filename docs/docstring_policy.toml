@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6264
+expected_file_count = 6265
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24827,6 +24827,10 @@ rationale = "Results are compared with their definitions."
 [[file]]
 path = "src/sc_neurocore/drivers/verify_hardware_link.py"
 rationale = "Public diagnostic of the hardware link."
+
+[[file]]
+path = "tests/test_layers/test_vectorized_layer_packing_blocks.py"
+rationale = "Packed streams equal one large draw, and the peak of memory is measured."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

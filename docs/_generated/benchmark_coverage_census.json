@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 150,
+    "current": 25,
+    "outdated": 151,
     "reviewed": 0,
     "unbound": 175
   },
@@ -4411,7 +4411,10 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/layers/vectorized_layer.py"
+      ],
+      "currency": "outdated",
       "name": "sc_mnist_exported_weights.json"
     },
     {

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6001
+    "test_files": 6002
   },
   "documentation": {
     "public_pages": [
@@ -5970,6 +5970,7 @@
       "tests/test_layers/test_vectorized_layer_exported_weights.py",
       "tests/test_layers/test_vectorized_layer_mac_outputs.py",
       "tests/test_layers/test_vectorized_layer_packed_forward.py",
+      "tests/test_layers/test_vectorized_layer_packing_blocks.py",
       "tests/test_layers/test_vectorized_layer_validation.py",
       "tests/test_layers/vectorized_layer_support.py",
       "tests/test_lds_decorrelation_generate_decorrelated_bitstreams.py",

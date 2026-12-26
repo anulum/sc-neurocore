@@ -26,6 +26,9 @@ from ..constants import LAYER_DEFAULT_LENGTH
 
 _scipy_sparse = None
 
+# Random numbers that packing holds at a time: 8 MiB, or one stream where a stream is longer.
+_PACKING_BLOCK = 1 << 20
+
 
 def _get_scipy_sparse() -> Any:
     global _scipy_sparse
@@ -234,13 +237,18 @@ class VectorizedSCLayer:
 
     def _refresh_packed_weights(self) -> None:
         w_probs = _bipolar_prob(self.weights) if self.sc_mode == "bipolar" else self.weights
-        bits = (
-            self._random((self.n_neurons, self.n_inputs, self.length)) < w_probs[:, :, None]
-        ).astype(np.uint8)
-
-        flat = bits.reshape(-1, self.length)
-        packed_flat = pack_bitstream(flat)
-        pw = packed_flat.reshape(self.n_neurons, self.n_inputs, -1)
+        if np.ndim(w_probs) != 2:
+            raise ValueError(f"weights must be a matrix, got shape {np.shape(w_probs)}")
+        probs = np.broadcast_to(w_probs, (self.n_neurons, self.n_inputs)).reshape(-1)
+        streams = np.empty((probs.size, (self.length + 63) // 64), dtype=np.uint64)
+        # Drawing a block of streams at a time gives the same numbers as one large draw.
+        block = max(1, _PACKING_BLOCK // self.length)
+        for start in range(0, probs.size, block):
+            part = probs[start : start + block, None]
+            streams[start : start + block] = pack_bitstream(
+                self._random((part.size, self.length)) < part
+            )
+        pw = streams.reshape(self.n_neurons, self.n_inputs, -1)
 
         if self._on_gpu:  # pragma: no cover
             self.packed_weights = to_device(pw)
