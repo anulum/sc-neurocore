@@ -234,7 +234,7 @@
 - [Core Modules](https://anulum.github.io/sc-neurocore/api/core/): Central infrastructure: model definition language parser, simulation orchestrator, and tensor streaming for spike data.
 - [Dashboard](https://anulum.github.io/sc-neurocore/api/dashboard/): Text-based dashboard for monitoring spiking network simulations in the terminal.
 - [Generative](https://anulum.github.io/sc-neurocore/api/generative/): Spike-driven generative models: audio synthesis from neural activity, text generation via spiking language models, and 3D mesh generation.
-- [Graphs](https://anulum.github.io/sc-neurocore/api/graphs/): Event-based graph neural network layer for spike-graph message passing.
+- [Graphs](https://anulum.github.io/sc-neurocore/api/graphs/): Graph neural network layer for features on the nodes of a graph.
 - [HDC](https://anulum.github.io/sc-neurocore/api/hdc/): High-dimensional binary vector algebra for symbolic reasoning in spiking networks.
 - [HDC Semantic Contract](https://anulum.github.io/sc-neurocore/api/hdc_contract/): Reference-locked semantics for the sc_neurocore.hdc package.
 - [Interfaces](https://anulum.github.io/sc-neurocore/api/interfaces/): External I/O bridges: brain-computer interface protocols, CCW audio bridge, dynamic vision sensor input, and real-world actuator output.

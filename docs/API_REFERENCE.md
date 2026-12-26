@@ -28912,12 +28912,23 @@ Implements Marching Cubes algorithm for isosurface extraction.
 ## Module `graphs.gnn`
 
 ### Class `StochasticGraphLayer`
-Event-Based Graph Convolution Layer.
-Message Passing happens via Bitstreams.
+Average the features of the neighbours, weight them and apply ``tanh``.
+
+The layer computes ``tanh(D^-1 A X W)`` with floating-point numbers. The class of the
+same name in ``sc_neurocore_engine`` gives the same values from its ``forward`` and
+passes the messages as bitstreams in its ``forward_sc``.
+
+Parameters
+----------
+adj_matrix : np.ndarray&#91;Any, Any&#93;
+    Edge weights of shape ``(nodes, nodes)``. Row ``i`` holds the edges into node ``i``.
+n_features : int
+    Features of each node. The square weight matrix is drawn from the global
+    generator of NumPy, uniform in &#91;0, 1).
 
 - **__init__**(adj_matrix, n_features)
 - **forward**(node_features)
-  - node_features: (N, Features)
+  - Compute the new features of every node.
 
 ---
 

@@ -1,8 +1,15 @@
 # Graphs
 
-Event-based graph neural network layer for spike-graph message passing.
+Graph neural network layer for features on the nodes of a graph.
 
-- `StochasticGraphLayer` — GNN convolution where message passing happens via bitstreams. Takes adjacency matrix + per-node feature vectors, propagates through graph structure with SC arithmetic. Supports variable-topology graphs.
+- `StochasticGraphLayer` — GNN convolution. Takes an adjacency matrix and per-node
+  feature vectors, averages the features of the neighbours, weights them and applies
+  `tanh`. Any adjacency matrix will do.
+
+*Correction, 26 December 2026.* This class computes with floating-point numbers. The
+page said before that its messages pass as bitstreams. That is what `forward_sc` of
+`sc_neurocore_engine.graphs.StochasticGraphLayer` does; the `forward` methods of both
+classes give the same values.
 
 ```python
 import numpy as np
