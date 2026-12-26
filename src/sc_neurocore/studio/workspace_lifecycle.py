@@ -26,13 +26,14 @@ the destination.
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
+from sc_neurocore.studio.workspace_lock import LOCK_DIR, MAX_FILE_NAME_BYTES, lock_path
 from sc_neurocore.studio.workspace_records import (
     project_identity,
     recorded_time,
@@ -343,7 +344,10 @@ def delete_workspace(
         store.require_project(name, project_id)
         trash = store.root / TRASH_DIR
         trash.mkdir(parents=True, exist_ok=True)
-        destination = trash / f"{name}.{int(store.now() * 1000)}-{uuid4().hex}"
+        stamp = f"{name}.{int(store.now() * 1000)}-"
+        # A long name leaves room for fewer digits; the time and the lock tell deletions apart.
+        room = MAX_FILE_NAME_BYTES - len(os.fsencode(stamp))
+        destination = trash / f"{stamp}{uuid4().hex[:room]}"
         if legacy_file.is_file():
             write_atomic(store.root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}", "retired\n")
         source.rename(destination)

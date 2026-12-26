@@ -180,7 +180,8 @@ def write_atomic(path: Path, payload: str) -> None:
         succeeded the new file may already be visible even if syncing fails.
     """
     directory = path.parent
-    descriptor, name = tempfile.mkstemp(dir=directory, prefix=f".{path.name}.", suffix=".tmp")
+    # A part of the name, because the longest one that a file may have leaves no room for more.
+    descriptor, name = tempfile.mkstemp(dir=directory, prefix=f".{path.name[:32]}.", suffix=".tmp")
     temporary = Path(name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:

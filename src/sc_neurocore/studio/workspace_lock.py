@@ -43,6 +43,7 @@ share are outside what it can promise, exactly as for the job ledger.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
 import time
@@ -119,8 +120,32 @@ class WorkspaceLockUnavailable(OSError):
 #: Answers of SQLite that say that somebody else holds the lock.
 _HELD = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
-#: Maximum UTF-8 character length accepted for a single workspace name.
+#: Maximum number of characters accepted for a single workspace name.
 MAX_WORKSPACE_NAME_LENGTH = 128
+#: Longest name that the usual file systems give one file or folder, in bytes.
+MAX_FILE_NAME_BYTES = 255
+#: Maximum number of bytes: SQLite keeps a journal beside the lock, whose name has to fit too.
+MAX_WORKSPACE_NAME_BYTES = MAX_FILE_NAME_BYTES - len(f"{LOCK_SUFFIX}-journal")
+
+
+def name_fits(name: str) -> bool:
+    """Tell whether every file that the store names after a workspace can have its name.
+
+    Parameters
+    ----------
+    name : str
+        Workspace name.
+
+    Returns
+    -------
+    bool
+        Whether the name keeps to :data:`MAX_WORKSPACE_NAME_LENGTH` characters and
+        :data:`MAX_WORKSPACE_NAME_BYTES` bytes. A letter outside ASCII takes two to four bytes.
+    """
+    return (
+        len(name) <= MAX_WORKSPACE_NAME_LENGTH
+        and len(os.fsencode(name)) <= MAX_WORKSPACE_NAME_BYTES
+    )
 
 
 def lock_path(root: Path, name: str) -> Path:
@@ -137,13 +162,13 @@ def lock_path(root: Path, name: str) -> Path:
     ------
     ValueError
         The name is empty, starts with a dot (including ``.locks`` and
-        ``.trash``), contains separators or control characters, or exceeds
-        ``MAX_WORKSPACE_NAME_LENGTH``.
+        ``.trash``), contains separators or control characters, or is longer
+        than :func:`name_fits` allows.
     """
     if (
         not isinstance(name, str)
         or not name.strip()
-        or len(name) > MAX_WORKSPACE_NAME_LENGTH
+        or not name_fits(name)
         or name.startswith(".")
         or name.strip().startswith(".")
         or "/" in name

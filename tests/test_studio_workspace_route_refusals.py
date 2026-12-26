@@ -50,6 +50,46 @@ def test_refused_name_creates_no_workspace(client: TestClient, name: str, detail
     assert client.get("/api/project/load/existing").json()["state"] == STATE
 
 
+LONGEST = ["n" * 128, "ž" * 117, "名" * 78, "😀" * 58 + "nn"]
+
+
+@pytest.mark.parametrize("name", LONGEST)
+@pytest.mark.parametrize("old", [False, True])
+def test_the_longest_name_works_in_every_operation(
+    client: TestClient, tmp_path: Path, name: str, old: bool
+) -> None:
+    """Save, delete, restore and fork a project whose files take the longest names there are."""
+    if old:
+        document = {"name": name, "saved_at": 1.0, "version": "0.3.0", "state": STATE}
+        (tmp_path / "projects").mkdir()
+        (tmp_path / "projects" / f"{name}.json").write_text(json.dumps(document), encoding="utf-8")
+    else:
+        assert _save(client, name, STATE, None)["revision"] == 1
+    deleted = client.delete(f"/api/project/{name}")
+    assert deleted.status_code == 200, deleted.text
+    restored = client.post("/api/project/restore", json={"token": deleted.json()["token"]})
+    assert restored.status_code == 200, restored.text
+    assert client.get(f"/api/project/load/{name}").json()["state"] == STATE
+    assert client.post(f"/api/project/{name}/fork", json={"new_name": "copy"}).status_code == 200
+
+
+@pytest.mark.parametrize("name", ["n" * 129, "ž" * 117 + "n", "名" * 78 + "n", "😀" * 59])
+def test_a_longer_name_is_refused_with_its_limits(
+    client: TestClient, tmp_path: Path, name: str
+) -> None:
+    """Say how long a name may be before any file of the project is made."""
+    response = client.post("/api/project/save", json={"name": name, "state": STATE})
+    assert (response.status_code, response.json()) == (
+        422,
+        {
+            "detail": "The project name is too long: at most 128 characters and 234 bytes. "
+            "A letter outside ASCII takes two to four bytes."
+        },
+    )
+    projects = tmp_path / "projects"
+    assert not projects.exists() or list(projects.iterdir()) == []
+
+
 @pytest.mark.parametrize(
     ("request_body", "status", "detail"),
     [

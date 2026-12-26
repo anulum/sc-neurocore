@@ -33,7 +33,12 @@ from sc_neurocore.studio.project_pipeline import (
     run_pipeline as run_pipeline,
 )
 from sc_neurocore.studio.workspace_lifecycle import validate_trash_token
-from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT, MAX_WORKSPACE_NAME_LENGTH
+from sc_neurocore.studio.workspace_lock import (
+    DEFAULT_LOCK_TIMEOUT,
+    MAX_WORKSPACE_NAME_BYTES,
+    MAX_WORKSPACE_NAME_LENGTH,
+    name_fits,
+)
 from sc_neurocore.studio.workspace_portability import (
     WorkspaceValueNotPortable,
     require_portable,
@@ -127,7 +132,6 @@ def _safe_name(name: str) -> str:
     raw = name.strip()
     if (
         not raw
-        or len(raw) > MAX_WORKSPACE_NAME_LENGTH
         or raw.startswith(".")
         or "/" in raw
         or "\\" in raw
@@ -137,6 +141,11 @@ def _safe_name(name: str) -> str:
         or ".." in Path(raw).parts
     ):
         raise ProjectNameRefused("Invalid project name")
+    if not name_fits(raw):
+        raise ProjectNameRefused(
+            f"The project name is too long: at most {MAX_WORKSPACE_NAME_LENGTH} characters and "
+            f"{MAX_WORKSPACE_NAME_BYTES} bytes. A letter outside ASCII takes two to four bytes."
+        )
     return raw
 
 
