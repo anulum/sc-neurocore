@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6131
+expected_file_count = 6133
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24375,6 +24375,14 @@ rationale = "Reasons of refused hardware names, the bound of the quoted text, an
 [[file]]
 path = "tests/test_tools/test_asic_flow_record.py"
 rationale = "Tests of the recorded runs of the ASIC flow, which need none of its tools."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/file_indexes.py"
+rationale = "Follow the indexes of an HDF5 file to their end before HDF5 does."
+
+[[file]]
+path = "tests/test_nir_bridge/test_file_indexes.py"
+rationale = "Real files in every layout of HDF5 are read, and an index without an end is refused."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

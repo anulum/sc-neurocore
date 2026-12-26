@@ -159,6 +159,12 @@ ROM may hold.
         - read_nir_graph
         - admit_nir_file
 
+::: sc_neurocore.nir_bridge.file_indexes
+    options:
+      show_root_heading: true
+      members:
+        - FileIndexes
+
 ::: sc_neurocore.nir_bridge.refusals
     options:
       show_root_heading: true
@@ -177,6 +183,8 @@ itself. A file is read if
 - every member of the graph is stored in the file itself, under one name:
   external and soft links, external storage, virtual datasets, second names of a
   member and names that are paths are refused;
+- the trees by which the oldest layout of HDF5 finds names and stored blocks go
+  down by one level with every step, and no name is reached in two ways;
 - the path of every member, which holds the names of all graphs around it, has at
   most 4,096 bytes;
 - every value is stored: HDF5 reads zeros where a file only states a value.
@@ -190,10 +198,11 @@ itself. A file is read if
 Any other file is refused with `NirRefusal`, a `ValueError` whose text names the
 member and the reason.
 
-HDF5 itself finds the members and the blocks of a file, before this check and
-during `nir.read()`. A file whose indexes are damaged can therefore still end the
-process that opens it, and the check cannot prevent that. Open a file that you do
-not trust in a process of its own, as the Studio does for every upload.
+HDF5 itself opens the file and finds its members and blocks. Damage in any other
+part of the structure, such as the heaps and the indexes of the newer layouts, can
+therefore still end the process that opens the file, and the check cannot prevent
+that. Open a file that you do not trust in a process of its own, as the Studio
+does for every upload.
 
 ### Recurrent Edge Handling
 

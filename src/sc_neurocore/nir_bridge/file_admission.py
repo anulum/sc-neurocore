@@ -37,6 +37,7 @@ import h5py.h5o
 import numpy as np
 
 from sc_neurocore._host_memory import host_memory_share
+from sc_neurocore.nir_bridge.file_indexes import FileIndexes
 from sc_neurocore.nir_bridge.refusals import NirRefusal
 
 NIR_FILE_MEMBERS = ("node", "version")
@@ -54,6 +55,7 @@ _LONGEST_PATH_BYTES = 4096
 #: HDF5 stores a text as its length, the address of a heap and a place in that heap.
 _TEXT_LENGTH_AND_PLACE_BYTES = 8
 _CHECKSUM_BYTES = 4
+_DAMAGED = "has a damaged index"
 
 #: Filters whose result is measured here before HDF5 undoes them.
 _NUMBER_FILTERS = frozenset(
@@ -111,17 +113,20 @@ def admit_nir_file(
     ------
     NirRefusal
         If a member is a link, lies in another file, is reached twice, has a path for a
-        name or a path of more than 4,096 bytes, is not stored in full or in a form that
-        cannot be checked, or if the values are larger than the limit.
+        name or a path of more than 4,096 bytes, has an index without an end, is not stored
+        in full or in a form that cannot be checked, or if the values are larger than the limit.
 
     Notes
     -----
-    HDF5 itself finds the members and the chunks. A file whose indexes are damaged can end
-    the process inside HDF5; read a file from a stranger in a process of its own.
+    HDF5 itself finds the members and the chunks. The trees by which its oldest layout does so
+    are followed to their end first, see :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in
+    any other part of the structure can still end the process inside HDF5; read a file from a
+    stranger in a process of its own.
     """
     limit = min(host_memory_share(), sys.maxsize if max_bytes is None else max_bytes)
     with h5py.File(str(path), "r") as handle, Path(path).open("rb") as raw:
-        datasets = list(_datasets(handle, members))
+        indexes = FileIndexes(raw, handle.userblock_size)
+        datasets = list(_datasets(handle, members, indexes))
         needed = sum(_stated_bytes(dataset, shape) for dataset, shape in datasets)
         if needed > limit:
             raise NirRefusal(_too_large(needed, limit))
@@ -152,7 +157,7 @@ def _about(member: Any, reason: str) -> str:
 
 
 def _datasets(
-    handle: h5py.File, members: Sequence[str]
+    handle: h5py.File, members: Sequence[str], indexes: FileIndexes
 ) -> Iterator[tuple[h5py.Dataset, tuple[int, ...]]]:
     """Yield the datasets below the members with their shapes, each an own part of this file.
 
@@ -160,8 +165,11 @@ def _datasets(
 
     The link of a member tells its place in the file. HDF5 would also tell it about the
     member itself, but then measures the indexes of the member, and does not return from
-    an index that names itself.
+    an index that names itself. The indexes of a member are followed here before HDF5 uses
+    them.
     """
+    if not indexes.have_an_end(indexes.root):
+        raise NirRefusal(_about(handle, _DAMAGED))
     reached: set[int] = set()
     names = [name.encode() for name in members]
     pending: list[tuple[h5py.Group, bytes]] = [
@@ -178,13 +186,14 @@ def _datasets(
                     "a graph has to hold its own values",
                 )
             )
-        identifier = h5py.h5o.open(parent.id, name)
+        full_name = h5py.h5i.get_name(parent.id).rstrip(b"/") + b"/" + name
+        member = f"{full_name.decode(errors='backslashreplace')!r} in this NIR file"
         if link.u in reached:
-            raise NirRefusal(
-                f"{h5py.h5i.get_name(identifier).decode(errors='backslashreplace')!r} in this "
-                "NIR file is a second name of another member; store it as a copy"
-            )
+            raise NirRefusal(f"{member} is a second name of another member; store it as a copy")
         reached.add(link.u)
+        if not indexes.have_an_end(link.u):
+            raise NirRefusal(f"{member} {_DAMAGED}")
+        identifier = h5py.h5o.open(parent.id, name)
         if isinstance(identifier, h5py.h5g.GroupID):
             group = h5py.Group(identifier)
             pending.extend((group, child) for child in _member_names(group))

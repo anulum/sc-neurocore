@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import base64
+import os
+import signal
 import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -46,6 +48,7 @@ from sc_neurocore.studio.platform.storage_named_tasks import resolve_named_studi
 from tests import nir_file_support as files
 from tests import nir_index_support as indexes
 from tests.studio_seccomp_support import run_child
+from tools.host_limits import time_limit
 
 
 @contextmanager
@@ -98,34 +101,29 @@ def _long_names(path: Path) -> Path:
 
 
 @pytest.mark.parametrize(
-    ("damaged", "status", "reason"),
+    ("damaged", "reason"),
     [
         (
             indexes.endless_name_index,
-            "failed",
-            "the process that read this NIR file ended without a graph",
+            "'/node/nodes/w/more' in this NIR file has a damaged index",
         ),
         (
             indexes.endless_chunk_index,
-            "completed",
-            "'/node/nodes/w/weight' in this NIR file is not stored in full: "
-            "a chunk of it cannot be read",
+            "'/node/nodes/w/weight' in this NIR file has a damaged index",
         ),
         (
             indexes.one_chunk_named_four_times,
-            "completed",
             "'/node/nodes/w/weight' in this NIR file is not stored in full: "
             "a chunk of it cannot be read",
         ),
         (
             _long_names,
-            "completed",
             "this NIR file holds a member whose path is longer than 4096 bytes",
         ),
     ],
 )
 def test_the_service_outlives_a_damaged_file(
-    tmp_path: Path, damaged: Callable[[Path], Path], status: str, reason: str
+    tmp_path: Path, damaged: Callable[[Path], Path], reason: str
 ) -> None:
     """The file is refused, no process is left, and the next file is imported."""
     before = _children()
@@ -136,7 +134,7 @@ def test_the_service_outlives_a_damaged_file(
         assert (job["kind"], job["owner"], job["status"]) == (
             "analysis",
             "studio-nir-import",
-            status,
+            "completed",
         )
         assert _children() <= before
         imported = _import(client, files.write_graph(tmp_path / "graph.nir"))
@@ -229,6 +227,31 @@ def test_an_import_that_has_not_ended_is_no_fault_of_the_file(
         manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
         assert manager.wait(job["job_id"], timeout_seconds=60.0).status in TERMINAL_STATUSES
         assert _children() <= before
+
+
+def test_the_service_outlives_a_worker_that_is_killed(tmp_path: Path) -> None:
+    """A file that ends its process gives an answer, and the next file is imported."""
+    before = _children()
+    path = files.write_graph(tmp_path / "graph.nir")
+    with _studio(tmp_path) as client:
+        with (
+            ThreadPoolExecutor(1) as caller,
+            _supervisor_held_in(start_worker_registration.__code__) as held,
+        ):
+            answer = caller.submit(_import, client, path)
+            assert held.wait(time_limit(60.0))
+            workers = _children() - before
+            assert workers
+            for worker in workers:
+                os.kill(int(worker), signal.SIGKILL)
+        response = answer.result(time_limit(60.0))
+        assert (response.status_code, response.json()) == (
+            422,
+            {"detail": {"reason": "the process that read this NIR file ended without a graph"}},
+        )
+        assert [job["status"] for job in _jobs(client)] == ["failed"]
+        assert _children() <= before
+        assert _import(client, path).status_code == 200
 
 
 def test_a_file_above_the_limit_of_a_job_starts_no_job(tmp_path: Path) -> None:

@@ -207,7 +207,7 @@ def endless_chunk_index(path: Path) -> Path:
 def endless_name_index(path: Path) -> Path:
     """Let the index of the names in a group name itself as the level below.
 
-    HDF5 follows such an index until the process ends; read the file in one of its own.
+    HDF5 follows such an index until the process ends.
 
     Parameters
     ----------

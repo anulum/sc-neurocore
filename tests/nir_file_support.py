@@ -222,13 +222,13 @@ def missing_chunk(handle: h5py.File, _path: Path) -> None:
 def wrapping_shape(handle: h5py.File, _path: Path) -> None:
     """State so many values that their number is 0 in 64 bits."""
     del handle[WEIGHT]
-    handle.create_dataset(WEIGHT, shape=(2**32, 2**32), dtype="f4", chunks=(2**15, 2**15))
+    handle.create_dataset(WEIGHT, shape=(2**32, 2**32), dtype="f4", chunks=(2**14, 2**14))
 
 
 def beyond_the_host(handle: h5py.File, _path: Path) -> None:
     """State 2**50 numbers, more than any host holds and fewer than 64 bits can count."""
     del handle[WEIGHT]
-    handle.create_dataset(WEIGHT, shape=(2**25, 2**25), dtype="f4", chunks=(2**15, 2**15))
+    handle.create_dataset(WEIGHT, shape=(2**25, 2**25), dtype="f4", chunks=(2**14, 2**14))
 
 
 def tiny_chunks(handle: h5py.File, _path: Path) -> None:

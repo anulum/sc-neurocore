@@ -296,10 +296,9 @@ def test_chunks_outside_the_shape_are_not_read(tmp_path: Path) -> None:
     np.testing.assert_array_equal(nir.read(path).metadata["many"], np.arange(12_345.0))
 
 
-@pytest.mark.parametrize("damage", ["one_chunk_named_four_times", "endless_chunk_index"])
-def test_a_chunk_that_its_index_does_not_lead_to_is_refused(tmp_path: Path, damage: str) -> None:
+def test_a_chunk_that_its_index_does_not_lead_to_is_refused(tmp_path: Path) -> None:
     """The number of the entries of an index does not tell that every chunk is there."""
-    path = getattr(indexes, damage)(tmp_path / "graph.nir")
+    path = indexes.one_chunk_named_four_times(tmp_path / "graph.nir")
     with pytest.raises(NirRefusal, match="/w/weight' in this NIR file is not stored in full"):
         from_nir(path)
 

@@ -43036,13 +43036,40 @@ Raises
 ------
 NirRefusal
     If a member is a link, lies in another file, is reached twice, has a path for a
-    name or a path of more than 4,096 bytes, is not stored in full or in a form that
-    cannot be checked, or if the values are larger than the limit.
+    name or a path of more than 4,096 bytes, has an index without an end, is not stored
+    in full or in a form that cannot be checked, or if the values are larger than the limit.
 
 Notes
 -----
-HDF5 itself finds the members and the chunks. A file whose indexes are damaged can end
-the process inside HDF5; read a file from a stranger in a process of its own.
+HDF5 itself finds the members and the chunks. The trees by which its oldest layout does so
+are followed to their end first, see :mod:`sc_neurocore.nir_bridge.file_indexes`. Damage in
+any other part of the structure can still end the process inside HDF5; read a file from a
+stranger in a process of its own.
+
+---
+
+## Module `nir_bridge.file_indexes`
+
+### Class `FileIndexes`
+The trees by which HDF5 finds the names and the chunks in one file.
+
+Places are counted as in the file, from its superblock.
+
+Parameters
+----------
+raw : BinaryIO
+    The file, which HDF5 was able to open.
+start : int
+    Place of the superblock, which is the length of the user block.
+
+Attributes
+----------
+root : int
+    Place of the root group.
+
+- **__init__**(raw, start)
+- **have_an_end**(place)
+  - Return whether HDF5 comes to an end in every tree of an object.
 
 ---
 
