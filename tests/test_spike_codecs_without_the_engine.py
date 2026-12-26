@@ -16,6 +16,7 @@ held to the same bytes.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import numpy as np
 import pytest
@@ -47,7 +48,7 @@ for name in ("AERSpikeCodec", "DeltaSpikeCodec", "SpikeCodec", "StreamingSpikeCo
         getattr(spike_codec, name)(backend="rust")
     except ValueError as error:
         refusals[name] = str(error)
-for predictor in ("ema", "lfsr", "context"):
+for predictor in ("ema", "lfsr", "context", "world_model"):
     codec = spike_codec.PredictiveSpikeCodec(predictor=predictor)
     packets[predictor] = codec.compress(raster)[0].hex()
     same[predictor] = bool(
@@ -90,7 +91,7 @@ def answer(raster: np.ndarray, tmp_path_factory: pytest.TempPathFactory) -> dict
 
 
 def test_every_codec_reads_its_own_packets_back(answer: dict[str, object]) -> None:
-    """The seven encodings are lossless in Python alone.
+    """The eight encodings are lossless in Python alone.
 
     Parameters
     ----------
@@ -99,7 +100,7 @@ def test_every_codec_reads_its_own_packets_back(answer: dict[str, object]) -> No
     """
     assert answer["engine"] is False
     names = ["AERSpikeCodec", "DeltaSpikeCodec", "SpikeCodec", "StreamingSpikeCodec"]
-    assert answer["same"] == dict.fromkeys([*names, "ema", "lfsr", "context"], True)
+    assert answer["same"] == dict.fromkeys([*names, "ema", "lfsr", "context", "world_model"], True)
 
 
 def test_the_engine_is_refused_by_name(answer: dict[str, object]) -> None:
@@ -127,7 +128,7 @@ def test_the_packets_are_those_of_the_engine(answer: dict[str, object], raster: 
         The spikes.
     """
     require_engine()
-    here = {
+    here: dict[str, Any] = {
         "AERSpikeCodec": AERSpikeCodec(backend="rust"),
         "DeltaSpikeCodec": DeltaSpikeCodec(backend="rust"),
         "SpikeCodec": SpikeCodec(backend="rust"),
@@ -135,6 +136,7 @@ def test_the_packets_are_those_of_the_engine(answer: dict[str, object], raster: 
         "ema": PredictiveSpikeCodec(predictor="ema"),
         "lfsr": PredictiveSpikeCodec(predictor="lfsr"),
         "context": PredictiveSpikeCodec(predictor="context"),
+        "world_model": PredictiveSpikeCodec(predictor="world_model"),
     }
     assert {name: codec.compress(raster)[0].hex() for name, codec in here.items()} == answer[
         "packets"

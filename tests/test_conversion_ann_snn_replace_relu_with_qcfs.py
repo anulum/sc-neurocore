@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import pytest
 from tests.conversion_ann_snn_support import (
     QCFSActivation,
     nn,
@@ -72,11 +71,3 @@ class TestReplaceReluWithQcfs:
         model = nn.Sequential(nn.Linear(4, 3))
         replace_relu_with_qcfs(model)
         assert not any(isinstance(m, QCFSActivation) for m in model.modules())
-
-    def test_requires_torch_when_backend_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Without the torch backend the call asks for PyTorch."""
-        from sc_neurocore.conversion import ann_to_snn
-
-        monkeypatch.setattr(ann_to_snn, "HAS_TORCH", False)
-        with pytest.raises(ImportError, match="PyTorch required"):
-            ann_to_snn.replace_relu_with_qcfs(nn.Sequential(nn.ReLU()))

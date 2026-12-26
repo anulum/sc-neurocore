@@ -10,12 +10,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
+
 from tests.conversion_ann_snn_support import (
     nn,
     torch,
 )
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 
 class TestConvert:
@@ -47,15 +51,34 @@ class TestConvert:
         with pytest.raises(ValueError, match="No Linear"):
             convert(model)
 
-    def test_convert_requires_torch_when_backend_missing(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Without the torch backend the call asks for PyTorch."""
-        from sc_neurocore.conversion import ann_to_snn
+    def test_without_pytorch_each_entry_asks_for_it(self, tmp_path: Path) -> None:
+        """The package loads, a network runs, and the three entries that need PyTorch refuse.
 
-        monkeypatch.setattr(ann_to_snn, "HAS_TORCH", False)
-        with pytest.raises(ImportError, match="PyTorch required"):
-            ann_to_snn.convert(object())
+        Parameters
+        ----------
+        tmp_path : Path
+            Folder of the test, for an interpreter in which PyTorch is not installed.
+        """
+        python = reduced_interpreter(tmp_path / "plain", withheld=["torch"])
+        answer = run_in_reduced_interpreter(
+            python,
+            "import json\n"
+            "from sc_neurocore import conversion\n"
+            "refusals = []\n"
+            "for name in ('convert', 'replace_relu_with_qcfs', 'QCFSActivation'):\n"
+            "    try:\n"
+            "        getattr(conversion, name)(object())\n"
+            "    except ImportError as error:\n"
+            "        refusals.append(str(error))\n"
+            "network = conversion.ConvertedSNN([[[1.0]]], [None], [1.0], T=2)\n"
+            "print(json.dumps({'refusals': refusals, 'counts': network.run([1.0]).tolist()}))",
+        )
+        assert answer["refusals"] == [
+            "PyTorch required for ANN-to-SNN conversion",
+            "PyTorch required for ANN-to-SNN conversion",
+            "QCFSActivation requires PyTorch: pip install sc-neurocore[torch]",
+        ]
+        assert answer["counts"] == [2.0]
 
     def test_round_trip_accuracy(self) -> None:
         """The converted network classifies every sample."""
