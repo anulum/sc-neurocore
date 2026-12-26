@@ -587,6 +587,8 @@ The loop:
 |--------|---------|-------------|
 | `get_learning_state()` | dict | Full state: n_neurons, total_spikes, ATP, entanglement, pool_state |
 | `get_history()` | list[dict] | All `LearningStep` records as JSON dicts |
+| `save_state(path)` | None | Write the whole state as JSON; the file before stays until the new one is complete |
+| `load_state(path)` | None | Restore neurons, spin pool and history; a state with another number of neurons is refused |
 | `reset()` | None | Clear neurons, pool, and history |
 
 ---

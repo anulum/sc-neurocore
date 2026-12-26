@@ -48403,15 +48403,23 @@ neural system that learns from GOTM content.
 
 Parameters
 ----------
-n_neurons : int
+n_neurons : int, default=32
     Number of neurons (also determines spin pool sites and qubit count).
-bridge_backend : str
+bridge_backend : str, default="emulated"
     Quantum bridge backend (``"emulated"``, ``"pennylane"``,
     ``"ibm_aer"``, ``"ibm_qiskit"``, or ``"auto"``). The default is
     explicit emulation so repository learning never silently switches to
     an expensive simulator because an optional package is installed.
-seed : int or None
+seed : int | None, default=42
     Random seed for reproducibility.
+llm_endpoint : Any, default=None
+    Endpoint of the local language model that chooses the directives. Without
+    one every step is ``STABILIZE``.
+
+Raises
+------
+ValueError
+    ``n_neurons`` is below 1.
 
 - **__init__**(n_neurons, bridge_backend, seed, llm_endpoint)
 - **get_llm_guidance**(context_summary)

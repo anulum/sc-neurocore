@@ -38,7 +38,12 @@ Example
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import logging
+import os
+import secrets
+import stat
 from dataclasses import dataclass
 from typing import Any
 
@@ -63,6 +68,18 @@ except (ImportError, ModuleNotFoundError):
     _llm_chat = None
     _LLMEndpoint = None
     HAS_LLM = False
+
+
+def _take_over_access(before: str, new: str) -> None:
+    """Give a new file the owner and the permissions of the one it replaces, if there is one."""
+    try:
+        old = os.stat(before)
+    except FileNotFoundError:
+        return
+    # Windows has no such call, and elsewhere only an administrator may give a file away
+    with contextlib.suppress(AttributeError, PermissionError):
+        os.chown(new, old.st_uid, old.st_gid)
+    os.chmod(new, stat.S_IMODE(old.st_mode))
 
 
 # Directive → target coherence mapping
@@ -115,15 +132,23 @@ class GOTMBrain:
 
     Parameters
     ----------
-    n_neurons : int
+    n_neurons : int, default=32
         Number of neurons (also determines spin pool sites and qubit count).
-    bridge_backend : str
+    bridge_backend : str, default="emulated"
         Quantum bridge backend (``"emulated"``, ``"pennylane"``,
         ``"ibm_aer"``, ``"ibm_qiskit"``, or ``"auto"``). The default is
         explicit emulation so repository learning never silently switches to
         an expensive simulator because an optional package is installed.
-    seed : int or None
+    seed : int | None, default=42
         Random seed for reproducibility.
+    llm_endpoint : Any, default=None
+        Endpoint of the local language model that chooses the directives. Without
+        one every step is ``STABILIZE``.
+
+    Raises
+    ------
+    ValueError
+        ``n_neurons`` is below 1.
     """
 
     def __init__(
@@ -305,9 +330,9 @@ class GOTMBrain:
         ----------
         repo_path : str
             Path to the repository root.
-        repo_name : str, optional
+        repo_name : str | None, default=None
             Override repository name.
-        max_chunks : int, optional
+        max_chunks : int | None, default=None
             Limit the number of chunks to process.
 
         Returns
@@ -358,7 +383,9 @@ class GOTMBrain:
 
         Serialises neuron states, spin pool entanglement map, learning
         history, and step counter so that a learning session can be
-        resumed later.
+        resumed later. The file is replaced as a whole: a write that ends early
+        leaves the state that was there before. The new file has the permissions of the
+        old one, and its owner where the system allows that.
 
         Parameters
         ----------
@@ -375,48 +402,65 @@ class GOTMBrain:
             "bridge_backend": self.bridge.backend,
             "history": self.get_history(),
         }
-        with open(path, "w") as f:
-            # Convert numpy types for JSON compatibility
-            json.dump(
-                state,
-                f,
-                indent=2,
-                default=lambda o: float(o) if hasattr(o, "__float__") else str(o),
-            )
+        target = os.path.realpath(path)
+        partial = f"{target}.{os.getpid()}.{secrets.token_hex(4)}.part"
+        try:
+            with open(partial, "x", encoding="utf-8") as f:
+                # Convert numpy types for JSON compatibility
+                json.dump(
+                    state,
+                    f,
+                    indent=2,
+                    default=lambda o: float(o) if hasattr(o, "__float__") else str(o),
+                )
+                f.flush()
+                os.fsync(f.fileno())
+            _take_over_access(target, partial)
+            os.replace(partial, target)
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(partial)
         logger.info("Brain state saved to %s (%d steps)", path, self._total_steps)
 
     def load_state(self, path: str) -> None:
         """Restore brain state (v_deep) from a previously saved JSON file.
 
+        A file that is refused leaves the brain as it was.
+
         Parameters
         ----------
         path : str
             Input file path (JSON, from ``save_state``).
+
+        Raises
+        ------
+        ValueError
+            The state is one of a brain with another number of neurons.
         """
         import json
 
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             state = json.load(f)
 
         # Validate compatibility
-        if state["n_neurons"] != self.n_neurons:
-            raise ValueError(f"State has {state['n_neurons']} neurons, brain has {self.n_neurons}")
+        for count in (state["n_neurons"], len(state["neuron_states"])):
+            if count != self.n_neurons:
+                raise ValueError(f"State has {count} neurons, brain has {self.n_neurons}")
 
-        # Restore pool
-        pool_state = state["pool_state"]
-        self.pool.entanglement_map = np.array(pool_state["entanglement_map"])
-        self.pool._measurement_count = pool_state.get("measurement_count", 0)
-
-        # Restore neurons
-        for neuron, nstate in zip(self.neurons, state["neuron_states"]):
-            neuron.Vm = nstate.get("Vm", -70.0)
-            neuron.atp_level = nstate.get("atp_level", 1.0)
-            neuron._total_spikes = nstate.get("total_spikes", 0)
-            neuron._metabolic_failures = nstate.get("metabolic_failures", 0)
-
-        # Restore history
-        self._total_steps = state["total_steps"]
-        self._history = [
+        # Read every part, the pool into a copy, before the first one is taken over
+        neurons = [
+            (
+                float(nstate.get("Vm", -70.0)),
+                float(nstate.get("atp_level", 1.0)),
+                bool(nstate.get("is_spiking", False)),
+                int(nstate.get("total_steps", 0)),
+                int(nstate.get("total_spikes", 0)),
+                int(nstate.get("metabolic_failures", 0)),
+            )
+            for nstate in state["neuron_states"]
+        ]
+        total_steps = int(state["total_steps"])
+        history = [
             LearningStep(
                 step_index=h["step"],
                 directive=h["directive"],
@@ -429,6 +473,20 @@ class GOTMBrain:
             )
             for h in state.get("history", [])
         ]
+        copy.deepcopy(self.pool).set_state(state["pool_state"])
+
+        self.pool.set_state(state["pool_state"])
+        for neuron, values in zip(self.neurons, neurons, strict=True):
+            (
+                neuron.Vm,
+                neuron.atp_level,
+                neuron.is_spiking,
+                neuron._total_steps,
+                neuron._total_spikes,
+                neuron._metabolic_failures,
+            ) = values
+        self._total_steps = total_steps
+        self._history = history
 
         logger.info("Brain state loaded from %s (%d steps)", path, self._total_steps)
 

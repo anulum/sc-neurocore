@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6022
+    "test_files": 6023
   },
   "documentation": {
     "public_pages": [
@@ -7491,6 +7491,7 @@
       "tests/test_quantum_cognition_non_locality.py",
       "tests/test_quantum_cognition_package_import.py",
       "tests/test_quantum_cognition_quantum_studio_hook.py",
+      "tests/test_quantum_cognition_saved_state.py",
       "tests/test_quantum_cognition_spin_pool_exact_mps.py",
       "tests/test_quantum_cognition_spin_pool_mps.py",
       "tests/test_quantum_hardware_sampling.py",
