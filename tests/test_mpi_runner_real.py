@@ -47,6 +47,25 @@ def test_the_currents_are_added_in_the_order_of_the_network(tmp_path: Path) -> N
     assert target["received"] == "0.6000000000000001"
 
 
+@pytest.mark.parametrize(
+    ("case", "failing", "error"),
+    [
+        ("failing-neuron", 1, ["ArithmeticError", "this neuron takes two steps only"]),
+        ("failing-monitor", 0, ["OSError", "this monitor is full"]),
+        ("failing-last-monitor", 0, ["OSError", "this monitor is full"]),
+    ],
+)
+def test_an_error_on_one_rank_ends_the_run_on_all(
+    tmp_path: Path, case: str, failing: int, error: list[str]
+) -> None:
+    """The rank raises its error and the others say which rank it was; none waits for ever."""
+    run = run_ranks(3, case, tmp_path)
+    assert run.returncode == 0, run.output
+    told = f"rank {failing} stopped this run; the error is reported there"
+    for rank, record in enumerate(run.ranks):
+        assert record["error"] == (error if rank == failing else ["RuntimeError", told])
+
+
 def drawn_by_its_owner(run: RankRun) -> list[list[list[float]]]:
     """Return what each population drew in each run, as the rank that steps it holds it."""
     return [

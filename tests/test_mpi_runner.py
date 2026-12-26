@@ -133,7 +133,7 @@ def test_exchange_spikes_mock() -> None:
 
         runner = MPIRunner(net)
         spikes = {0: np.array([1, 0, 1, 0], dtype=np.int8), 1: np.array([0, 1, 0], dtype=np.int8)}
-        result = runner._exchange_spikes(spikes)
+        result = runner._exchange_spikes(spikes, None)
 
     assert 0 in result
     assert 1 in result

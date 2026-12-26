@@ -199,7 +199,7 @@ byte order.
 ```text
 send_count = int32(send_buf.size)
 recv_counts = empty(size, dtype=int32)
-comm.Allgather(send_count, recv_counts)        # who is sending how much
+comm.Allgather(send_count, recv_counts)        # who is sending how much; -1: this rank failed
 
 total = recv_counts.sum()
 recv_buf = empty(total, dtype=int8)
@@ -210,6 +210,11 @@ comm.Allgatherv(send_buf, [recv_buf, recv_counts, displacements, MPI.BYTE])
 `Allgather` distributes the sizes; `Allgatherv` distributes the variable-
 length payloads. After the second collective, every rank has every other
 rank's full packed blob.
+
+A rank whose step or monitor raised an error does not leave the run on its own,
+because the others would wait for it in the next exchange for ever. It sends the
+size -1 there. Then every rank leaves: the failing one raises its error, the
+others a `RuntimeError` that names it (§12.5).
 
 ### 6.3 Unpacking
 
@@ -396,6 +401,14 @@ See §4. Affects performance, not correctness.
 A model that draws from the process-wide NumPy generator gets other numbers on
 another number of ranks, and others than under the Python backend. A model with a
 `seed` parameter has a generator per neuron and gives the same run everywhere.
+
+### 12.5 After an error the ranks are at different steps
+
+An error in a step or in a monitor ends the run on all ranks: `rank 1 stopped this
+run; the error is reported there`. The populations of each rank stay where they
+were, which can be one step apart. Build the network anew before the next run. A
+rank that is killed from outside is no such error; what then happens is decided by
+the MPI launcher, which usually ends the whole job.
 
 ---
 

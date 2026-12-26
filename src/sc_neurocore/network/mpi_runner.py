@@ -148,46 +148,82 @@ class MPIRunner:
             if owner == self.rank:
                 self._local_indices.append(i)
 
-    def _exchange_spikes(
-        self, local_spikes: dict[int, np.ndarray[Any, Any]]
-    ) -> dict[int, np.ndarray[Any, Any]]:
-        """Allgatherv spike vectors so every rank knows who spiked.
+    def _agree(self, count: int, failure: Exception | None) -> np.ndarray[Any, Any]:
+        """Tell all ranks how many bytes this one sends, or that it has failed.
 
-        Each rank sends spike vectors for its local populations packed
-        as (pop_index, n_neurons, spike_data...). Returns a dict of
-        pop_index -> spike array for all populations.
+        A rank that left the run on its own would leave the others waiting for
+        it for ever. So it takes part in the next exchange, reports itself there,
+        and all ranks leave together.
+
+        Parameters
+        ----------
+        count : int
+            How many bytes this rank is about to send.
+        failure : Exception | None
+            What stopped this rank, or None.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The byte counts of all ranks.
+
+        Raises
+        ------
+        failure
+            What stopped this rank, if anything did.
+        RuntimeError
+            If another rank has failed.
         """
-        assert MPI is not None
-        chunks: list[np.ndarray[Any, Any]] = []
-        for idx in self._local_indices:
-            spikes = local_spikes.get(idx, np.zeros(self._populations[idx].n, dtype=np.int8))
-            header = np.array([idx, spikes.shape[0]], dtype=np.int32)
-            chunks.append(header.view(np.int8))
-            chunks.append(spikes)
+        counts = np.empty(self.size, dtype=np.int32)
+        self.comm.Allgather(np.array(count if failure is None else -1, dtype=np.int32), counts)
+        if failure is not None:
+            raise failure
+        failed = np.flatnonzero(counts < 0)
+        if failed.size:
+            raise RuntimeError(
+                f"rank {int(failed[0])} stopped this run; the error is reported there"
+            )
+        return counts
 
-        send_buf = np.concatenate(chunks) if chunks else np.array([], dtype=np.int8)
-        send_count = np.array(send_buf.shape[0], dtype=np.int32)
-        recv_counts = np.empty(self.size, dtype=np.int32)
-        self.comm.Allgather(send_count, recv_counts)
+    def _exchange_spikes(
+        self, local_spikes: dict[int, np.ndarray[Any, Any]], failure: Exception | None
+    ) -> dict[int, np.ndarray[Any, Any]]:
+        """Bring the spikes of every population to every rank.
+
+        Each rank sends the spike vectors of its populations packed as
+        (pop_index, n_neurons, spike_data...).
+
+        Parameters
+        ----------
+        local_spikes : dict[int, np.ndarray[Any, Any]]
+            The spikes of this rank's populations by population index.
+        failure : Exception | None
+            What stopped this rank in this step, or None.
+
+        Returns
+        -------
+        dict[int, np.ndarray[Any, Any]]
+            The spikes of all populations by population index.
+        """
+        chunks = [np.empty(0, dtype=np.int8)]
+        for idx, spikes in local_spikes.items():
+            chunks.append(np.array([idx, spikes.shape[0]], dtype=np.int32).view(np.int8))
+            chunks.append(spikes)
+        send_buf = np.concatenate(chunks)
+        recv_counts = self._agree(send_buf.shape[0], failure)
 
         total = int(recv_counts.sum())
         recv_buf = np.empty(total, dtype=np.int8)
-        displacements = np.zeros(self.size, dtype=np.int32)
-        for i in range(1, self.size):
-            displacements[i] = displacements[i - 1] + recv_counts[i - 1]
-
+        displacements = np.cumsum(recv_counts, dtype=np.int32) - recv_counts
         self.comm.Allgatherv(send_buf, [recv_buf, recv_counts, displacements, MPI.BYTE])
 
         all_spikes: dict[int, np.ndarray[Any, Any]] = {}
         pos = 0
         while pos < total:
-            header = recv_buf[pos : pos + 8].view(np.int32)
-            pop_idx = int(header[0])
-            n = int(header[1])
+            pop_idx, n = recv_buf[pos : pos + 8].view(np.int32).tolist()
             pos += 8
             all_spikes[pop_idx] = recv_buf[pos : pos + n].copy()
             pos += n
-
         return all_spikes
 
     def _currents(
@@ -258,6 +294,19 @@ class MPIRunner:
             local_spikes[idx] = spikes
         return local_spikes
 
+    def _record(self, spikes: dict[int, np.ndarray[Any, Any]], step: int, dt: float) -> None:
+        """Give the spikes of a step to the monitors, which are filled on rank 0 only."""
+        if self.rank != 0:
+            return
+        for monitor in self.network.spike_monitors:
+            index = self._index_of.get(id(monitor.population))
+            if index is not None:
+                monitor.record(spikes[index], step)
+        for rate_monitor in self.network.rate_monitors:
+            index = self._index_of.get(id(rate_monitor.population))
+            if index is not None:
+                rate_monitor.record(spikes[index], step, dt)
+
     def _own_draws(self) -> dict[str, Any] | tuple[Any, ...]:
         """Return the generator state this rank starts with: its own stream of the seed."""
         sequence = np.random.SeedSequence(self.network.seed, spawn_key=(self.rank,))
@@ -278,6 +327,9 @@ class MPIRunner:
         index) are the spikes of the step before, which the first step's
         projections deliver. Returns the last step's spikes, keyed the same way.
 
+        An error on one rank ends the run on all of them at the next exchange:
+        that rank raises its error, the others a ``RuntimeError`` naming the rank.
+
         A model that draws from the process-wide NumPy generator gets a stream of
         the network's seed for each rank. A later run of the same network goes on
         with it, and the caller's own generator state is put back afterwards.
@@ -290,22 +342,21 @@ class MPIRunner:
 
         callers_draws = np.random.get_state()
         np.random.set_state(self.network.rank_draws or self._own_draws())
+        failure: Exception | None = None
         try:
-            for t in range(n_steps):
-                pop_to_currents = self._currents(all_spikes)
-                local_spikes = self._step_local(pop_to_currents, all_spikes)
-                all_spikes = self._exchange_spikes(local_spikes)
-
-                if self.rank == 0:
-                    net = self.network
-                    for mon in net.spike_monitors:
-                        idx = self._index_of.get(id(mon.population))
-                        if idx is not None and idx in all_spikes:
-                            mon.record(all_spikes[idx], start_step + t)
-                    for rate_mon in net.rate_monitors:
-                        idx = self._index_of.get(id(rate_mon.population))
-                        if idx is not None and idx in all_spikes:
-                            rate_mon.record(all_spikes[idx], start_step + t, dt)
+            for step in range(start_step, start_step + n_steps):
+                local_spikes: dict[int, np.ndarray[Any, Any]] = {}
+                if failure is None:
+                    try:
+                        local_spikes = self._step_local(self._currents(all_spikes), all_spikes)
+                    except Exception as error:
+                        failure = error
+                all_spikes = self._exchange_spikes(local_spikes, failure)
+                try:
+                    self._record(all_spikes, step, dt)
+                except Exception as error:
+                    failure = error
+            self._agree(0, failure)
         finally:
             self.network.rank_draws = np.random.get_state()
             np.random.set_state(callers_draws)
