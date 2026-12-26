@@ -47,6 +47,10 @@ BANDS: dict[str, tuple[float, float]] = {
 }
 
 
+ROUNDING_SHARE = 1e-24
+"""Share of the whole power up to which a band holds nothing but rounding."""
+
+
 def _hz_to_band(hz: float) -> str:
     """Map a frequency in Hz to its canonical EEG band name."""
     for name, (lo, hi) in BANDS.items():
@@ -108,7 +112,7 @@ class EVSSnapshot:
     peak_hz:
         Dominant measured frequency in hertz.
     band_powers:
-        Per-band FFT power estimates.
+        Mean square of the signal in each band, in squared signal units.
     timestamp:
         Snapshot creation time from ``time.time()``.
     """
@@ -208,8 +212,8 @@ class EVSEngine:
         """Compute baseline band powers from collected samples."""
         arr = np.array(self._baseline_samples[-self.cfg.fft_window :])
         if len(arr) < 32:
-            # Not enough samples; use flat baseline
-            self._baseline_powers = {name: 1.0 for name in BANDS}
+            # Too few samples for any band: there is nothing to compare with
+            self._baseline_powers = {name: 0.0 for name in BANDS}
         else:
             self._baseline_powers = self._band_powers(arr)
         self._baseline_active = False
@@ -260,32 +264,44 @@ class EVSEngine:
             return self._buf[: self._buf_idx].copy()
         return np.concatenate([self._buf[self._buf_idx :], self._buf[: self._buf_idx]])
 
-    def _band_powers(self, signal: np.ndarray[Any, Any]) -> dict[str, float]:
-        """Compute power in each canonical EEG band via FFT."""
-        n = len(signal)
-        if n < 4:
-            return {name: 0.0 for name in BANDS}
+    def _spectrum(
+        self, signal: np.ndarray[Any, Any]
+    ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+        """Return the frequencies and the mean square of the signal at each.
 
-        # Hanning window
-        windowed = signal * np.hanning(n)
-        spectrum = np.abs(np.fft.rfft(windowed)) ** 2
-        freqs = np.fft.rfftfreq(n, d=1.0 / self.cfg.sample_rate)
+        A constant offset is taken away first. The window would spread it to the lowest
+        frequencies, which belong to the delta band.
+        """
+        n = len(signal)
+        window = np.hanning(n)
+        transform = np.fft.rfft((signal - np.mean(signal)) * window)
+        spectrum = np.abs(transform) ** 2 * 2.0 / (n * np.sum(window**2))
+        return np.fft.rfftfreq(n, d=1.0 / self.cfg.sample_rate), spectrum
+
+    def _band_powers(self, signal: np.ndarray[Any, Any]) -> dict[str, float]:
+        """Return the mean square of the signal in each canonical EEG band.
+
+        The powers add up to the total, and those of signals of another length are
+        comparable. The window spreads a tone over two steps of frequency to each side, one
+        step being the inverse of the length in seconds; a tone nearer to the edge of its
+        band is shared with the next band.
+        """
+        if len(signal) < 4:
+            return {name: 0.0 for name in BANDS}
+        freqs, spectrum = self._spectrum(signal)
 
         powers: dict[str, float] = {}
         for name, (lo, hi) in BANDS.items():
             mask = (freqs >= lo) & (freqs < hi)
-            powers[name] = float(np.mean(spectrum[mask])) if mask.any() else 0.0
+            powers[name] = float(np.sum(spectrum[mask]))
 
         return powers
 
     def _peak_frequency(self, signal: np.ndarray[Any, Any]) -> float:
         """Dominant frequency in the signal."""
-        n = len(signal)
-        if n < 4:
+        if len(signal) < 4:
             return 0.0
-        windowed = signal * np.hanning(n)
-        spectrum = np.abs(np.fft.rfft(windowed))
-        freqs = np.fft.rfftfreq(n, d=1.0 / self.cfg.sample_rate)
+        freqs, spectrum = self._spectrum(signal)
         # Ignore DC
         spectrum[0] = 0.0
         idx = int(np.argmax(spectrum))
@@ -313,13 +329,13 @@ class EVSEngine:
 
         target_band = _hz_to_band(self._target_hz)
         target_power = current_powers.get(target_band, 0.0)
-        baseline_power = self._baseline_powers.get(target_band, 1.0)
+        baseline_power = self._baseline_powers.get(target_band, 0.0)
         total_power = sum(current_powers.values()) or 1.0
 
         # -- Component scores (each 0-1) --
 
         # 1. Relative increase (40%)
-        if baseline_power > 1e-12:
+        if baseline_power > ROUNDING_SHARE * sum(self._baseline_powers.values()):
             ri = (target_power - baseline_power) / baseline_power
         else:
             ri = 0.0

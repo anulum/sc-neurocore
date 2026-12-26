@@ -5549,7 +5549,7 @@ target_hz:
 peak_hz:
     Dominant measured frequency in hertz.
 band_powers:
-    Per-band FFT power estimates.
+    Mean square of the signal in each band, in squared signal units.
 timestamp:
     Snapshot creation time from ``time.time()``.
 

@@ -50,6 +50,12 @@ finite target validation, tiny-window fail-closed FFT behaviour, zero-baseline
 relative-increase handling, score-history copying, snapshot serialisation, and
 reset semantics.
 
+*Correction, 26 December 2026.* In releases up to 4.3.0 the power of a band was the mean
+over its frequencies. The band dominance was therefore no share of the total power, and
+a baseline shorter than the window of the engine always counted as a full increase. The
+powers are mean squares of the signal now, so scores and stored baseline powers of an
+earlier release are not comparable with new ones.
+
 ::: sc_neurocore.audio.evs_engine
 
 ## SSGF Engine
