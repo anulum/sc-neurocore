@@ -124,8 +124,9 @@ when its values would take more than half of the memory of the host
 
 Graphs with cycles (feedback/recurrent connections) are automatically
 handled. Back edges are detected by DFS and replaced with unit-delay
-nodes that buffer the previous timestep's output. On export, the
-original recurrent edges are reconstructed.
+nodes that buffer the previous timestep's output. The first step reads
+what silent neurons send around the loop, so a recurrent bias acts from
+the start. On export, the original recurrent edges are reconstructed.
 
 ```python
 # Example: LIF with recurrent feedback

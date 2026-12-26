@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6202
+expected_file_count = 6203
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24867,3 +24867,7 @@ rationale = "SC-NIR validation whose refusals name the stream, the field and the
 [[file]]
 path = "tests/test_studio_nir_refusals.py"
 rationale = "Reasons of refused NIR uploads through the real compile route"
+
+[[file]]
+path = "tests/test_nir_bridge/test_loop_start.py"
+rationale = "Compare the first steps of recurrent networks with their equations."

@@ -208,13 +208,17 @@ does for every upload.
 ### Recurrent Edge Handling
 
 Graphs with cycles (feedback connections) are automatically handled by
-inserting unit-delay nodes on back edges. The delay node buffers the
-previous timestep's value, breaking algebraic loops while preserving
-temporal dynamics. See `_UnitDelayNode`. The added node takes a name that the
-graph does not use, and `to_nir()` writes the edges of the source again, so no
-name of your own nodes is reserved. A graph may be of any length. Complete
-`nodes` and `edges` before the first use of a network: its order is found once,
-and a later change has no place in it.
+inserting unit-delay nodes on back edges. The delay node buffers the previous
+timestep's value, breaking algebraic loops while preserving temporal dynamics.
+See `_UnitDelayNode`. Before the first step every neuron is silent and every
+voltage stands at its start value, so the delay node begins with what its
+source gives then: the bias of a recurrent `Affine` counts from the first step,
+in whatever order the file lists the nodes and also when a part of the loop is
+a nested graph. A loop without a neuron starts from zero. The added node takes
+a name that the graph does not use, and `to_nir()` writes the edges of the
+source again, so no name of your own nodes is reserved. A graph may be of any
+length. Complete `nodes` and `edges` before the first use of a network: its order
+is found once, and a later change has no place in it.
 
 ### Running a Network
 

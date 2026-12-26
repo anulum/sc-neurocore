@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
+from functools import reduce
 from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
@@ -28,7 +29,14 @@ from .file_admission import read_nir_graph
 from .interchange_notes import InterchangeNote, import_notes, read_nir_file_version
 from .execution_metadata import read_execution_settings
 from .graph_identity import graph_order
-from .node_map import map_node
+from .node_map import (
+    STATELESS_NODES,
+    SCCubaLINode,
+    SCDelayNode,
+    SCIntegratorNode,
+    SCLINode,
+    map_node,
+)
 from .refusals import NirRefusal
 
 # A lock of each network would keep it from being copied or pickled.
@@ -51,6 +59,11 @@ class _UnitDelayNode:
             x = np.atleast_1d(np.asarray(x, dtype=np.float64))
             self._buffer = np.zeros_like(x)
         return self._buffer.copy()
+
+    @property
+    def holds_value(self) -> bool:
+        """Whether a value of an earlier step, or the resting value, is stored."""
+        return self._buffer is not None
 
     def update_buffer(self, value: np.ndarray[Any, Any]) -> None:
         self._buffer = np.atleast_1d(np.asarray(value, dtype=np.float64)).copy()
@@ -334,6 +347,63 @@ class SCNetwork:
                     self._topo_order = self._topological_sort()
         return self._topo_order
 
+    def _fill_unit_delays(self) -> None:
+        """Give every loop the value that its source has before the first step.
+
+        All neurons are silent then, and the voltages stand at their start values.
+        A weight with a bias is not silent then: its bias counts from the first step,
+        whichever edge of the loop the walk happened to cut. A loop without a neuron has
+        no such value and starts from zero.
+        """
+        if all(self.nodes[name].holds_value for name in self._recurrent_map):
+            return
+        resting = self._resting_values(
+            {name: _silence(self.nodes[name]) for name in self.input_nodes}
+        )
+        for name, source in self._recurrent_map.items():
+            if source in resting:
+                self.nodes[name].update_buffer(resting[source])
+
+    def _resting_values(
+        self, inputs: dict[str, np.ndarray[Any, Any]]
+    ) -> dict[str, np.ndarray[Any, Any]]:
+        """Return what the nodes give before the first step, as far as ``inputs`` tell it."""
+        resting: dict[str, np.ndarray[Any, Any]] = {}
+        waiting = self.topo_order
+        while True:
+            for name in waiting:
+                value = (
+                    inputs.get(name) if name in self.input_nodes else self._at_rest(name, resting)
+                )
+                if value is not None:
+                    definition = self.nir_node_definitions.get(name)
+                    resting[name] = _in_declared_shape(definition, value)
+            left = [name for name in waiting if name not in resting]
+            if len(left) == len(waiting) or not left:
+                return resting
+            waiting = left
+
+    def _at_rest(
+        self, name: str, resting: dict[str, np.ndarray[Any, Any]]
+    ) -> np.ndarray[Any, Any] | None:
+        """Return what a node gives before the first step, or None until its sources are known."""
+        node = self.nodes[name]
+        if name in self._recurrent_map:
+            return resting.get(self._recurrent_map[name])
+        sources = [src for src, dst in self.edges if dst == name]
+        known = bool(sources) and all(source in resting for source in sources)
+        arriving = reduce(np.add, [resting[source] for source in sources]) if known else None
+        if isinstance(node, (SCSubgraphNode, SCMultiPortSubgraphNode)):
+            inner = node.network
+            given = {} if arriving is None else {inner.input_nodes[0]: arriving}
+            return inner._resting_values(given).get(inner.output_nodes[0])
+        if isinstance(node, SCDelayNode) and not np.all(node.delay_steps):
+            waits = node.delay_steps > 0
+            return None if arriving is None else np.where(waits, 0.0, arriving.reshape(-1))
+        if not isinstance(node, STATELESS_NODES):
+            return _silence(node)
+        return None if arriving is None else node.forward(_fitted(node, arriving))
+
     def step(self, inputs: dict[str, np.ndarray[Any, Any]]) -> dict[str, np.ndarray[Any, Any]]:
         """Execute one timestep through the graph.
 
@@ -356,12 +426,14 @@ class SCNetwork:
         if unknown:
             raise NirRefusal(f"the network has the inputs {self.input_nodes}, not {unknown}")
         values: dict[str, np.ndarray[Any, Any]] = {}
+        order = self.topo_order
+        self._fill_unit_delays()
 
-        for name in self.topo_order:
+        for name in order:
             node = self.nodes[name]
 
             if name in self.input_nodes:
-                x = inputs.get(name, np.array([0.0]))
+                x = inputs[name] if name in inputs else _silence(node)
                 values[name] = node.forward(x)
             elif isinstance(node, _UnitDelayNode):
                 # Delay nodes are sources — forward() returns buffered value
@@ -428,6 +500,28 @@ class SCNetwork:
         lines.append(f"  inputs: {self.input_nodes}")
         lines.append(f"  outputs: {self.output_nodes}")
         return "\n".join(lines)
+
+
+def _silence(node: Any) -> np.ndarray[Any, Any]:
+    """Return what an input, a population or a delay gives before the first step.
+
+    Spikes, inputs and delays give zeros, as wide as the node tells. A population
+    without a threshold gives its voltage.
+    """
+    if isinstance(node, (SCLINode, SCCubaLINode, SCIntegratorNode)):
+        return np.array(node.v, dtype=np.float64)
+    if isinstance(node, SCDelayNode):
+        return np.zeros(len(node.delay_steps))
+    shape = tuple(int(size) for size in getattr(node, "shape", ()) or ())
+    return np.zeros(shape or int(getattr(node, "n_neurons", 1)))
+
+
+def _fitted(node: Any, value: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Repeat the value of a population whose width NIR leaves open for every weight column."""
+    weight = np.asarray(getattr(node, "weight", np.zeros(0)))
+    if weight.ndim == 2 and value.size == 1:
+        return np.full(weight.shape[-1], value.reshape(-1)[0])
+    return value
 
 
 def _in_declared_shape(definition: Any, value: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:

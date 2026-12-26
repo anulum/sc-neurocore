@@ -995,6 +995,20 @@ class SCConv2dNode:
         return out.squeeze()
 
 
+#: Nodes whose output depends on nothing but their present input.
+STATELESS_NODES = (
+    SCOutputNode,
+    SCAffineNode,
+    SCLinearNode,
+    SCScaleNode,
+    SCThresholdNode,
+    SCFlattenNode,
+    SCSumPool2dNode,
+    SCAvgPool2dNode,
+    SCConv1dNode,
+    SCConv2dNode,
+)
+
 # NIR type → factory function
 NODE_MAP: dict[type, Any] = {
     nir.Input: lambda name, node, **kw: SCInputNode(
