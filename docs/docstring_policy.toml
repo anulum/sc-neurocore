@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6640
+expected_file_count = 6642
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26267,6 +26267,14 @@ rationale = "Public demonstration of a neuron driven by a bitstream."
 [[file]]
 path = "tests/test_experiments_bitstream_drive_contract.py"
 rationale = "Spike times from the membrane equation for three kinds of streams."
+
+[[file]]
+path = "src/sc_neurocore/experiments/demonstration_convergence.py"
+rationale = "Public demonstration of layer models, repetition code and circuit lowering."
+
+[[file]]
+path = "tests/test_experiments_convergence_bundle_contract.py"
+rationale = "Known first steps, the residual error of the code and both ways to lower the circuit."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

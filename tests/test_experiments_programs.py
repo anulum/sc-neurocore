@@ -21,6 +21,7 @@ from tools.host_limits import time_limit
 
 
 OPTIONS = {
+    "demonstration_convergence": ["--output", "results"],
     "demo_pattern_pca": ["--output", "figure.png"],
     "learning_demo": ["--output", "figure.png"],
     "system_level_demo": ["--output", "results"],
@@ -47,6 +48,7 @@ OPTIONS = {
         ("demo_swarm_control", "12 vectors of 608 weights", "In the same arenas: "),
         ("demo_sleep_optimization", "  Time  Simulated  Detected", "Quality score "),
         ("bitstream_drive", "Input scalar x_input = 0.06", "Total spikes: "),
+        ("demonstration_convergence", "[1] Layers: l1_coherence 0.9001, ", "[3] Shift register: "),
         ("demo_tcbo_consciousness", "Gate open above p_h1 = 0.72", "  p_h1 0.2"),
         ("demo_adaptive_audio", "Target of the profile: 10.0 Hz", "New target of the profile: "),
         ("deep_research_demo", "[1] Transformer block: ", "[6] Graph layer, "),

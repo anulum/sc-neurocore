@@ -31,6 +31,8 @@ on:
       - "tests/test_mlir_circt_roundtrip.py"
       - "tests/test_mlir_emitter.py"
       - "tests/test_compiler_pipeline_contracts.py"
+      - "src/sc_neurocore/experiments/demonstration_convergence.py"
+      - "tests/test_experiments_convergence_bundle_contract.py"
       - "tests/test_wide_function_units.py"
       - "engine/src/ir/**"
       - "engine/tests/ir_compound_contracts.rs"
@@ -70,6 +72,8 @@ on:
       - "tests/test_mlir_circt_roundtrip.py"
       - "tests/test_mlir_emitter.py"
       - "tests/test_compiler_pipeline_contracts.py"
+      - "src/sc_neurocore/experiments/demonstration_convergence.py"
+      - "tests/test_experiments_convergence_bundle_contract.py"
       - "tests/test_wide_function_units.py"
       - "engine/src/ir/**"
       - "engine/tests/ir_compound_contracts.rs"
@@ -153,7 +157,8 @@ jobs:
         run: |
           pytest tests/test_mlir_circt_roundtrip.py \
                  tests/test_mlir_emitter.py \
-                 tests/test_compiler_pipeline_contracts.py -q
+                 tests/test_compiler_pipeline_contracts.py \
+                 tests/test_experiments_convergence_bundle_contract.py -q
 
       - name: Verify wide shifts in optimized Verilator
         env:

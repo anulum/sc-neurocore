@@ -31572,7 +31572,98 @@ dict&#91;ScenarioName, ScenarioOutcome&#93;
 
 ## Module `experiments.demonstration_convergence`
 
-### Function `run_demonstration(*, hardware_mode, work_dir, bundle_dir)`
+### Function `advance_layers(dt)`
+Advance every layer once with the bits of the layer below it.
+
+Five layers differ: 9 reads layer 5, 10 and 14 read layer 8, 15 reads layer 12, and 13
+has no input, like 1.
+
+Parameters
+----------
+dt : float, default=0.1
+    Time step of the layers.
+
+Returns
+-------
+tuple&#91;dict&#91;str, float&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    The values of :data:`METRICS` and the bits of the first layer.
+
+### Function `protected_share(bits, flip_probability, seed)`
+Send bits through a threefold repetition code whose copies are flipped at random.
+
+Parameters
+----------
+bits : np.ndarray&#91;Any, Any&#93;
+    Bits, one row per stream.
+flip_probability : float, default=0.1
+    Probability with which each copy is flipped.
+seed : int, default=0
+    Seed of the flips.
+
+Returns
+-------
+tuple&#91;tuple&#91;int, ...&#93;, float&#93;
+    Shape of the copies and the share of bits that are wrong after the majority vote.
+    With a probability p this is 3 p**2 - 2 p**3 on average.
+
+### Function `lower_shift_register(hardware_mode, work_dir, bundle_dir, tool_search_path)`
+Describe a 16-bit shift register in MLIR and lower it to Verilog.
+
+Parameters
+----------
+hardware_mode : HardwareMode
+    ``bundle`` writes only the MLIR text with a manifest, ``require_verilog`` runs
+    ``circt-opt``, and ``auto`` writes the bundle if that fails.
+work_dir : str
+    Folder for the Verilog file.
+bundle_dir : str
+    Folder for the bundle.
+tool_search_path : str | None, default=None
+    Folders to search for ``circt-opt`` in place of ``PATH``.
+
+Returns
+-------
+tuple&#91;int, dict&#91;str, object&#93;&#93;
+    Number of MLIR nodes; ``mode``, ``verilog_path`` and ``bundle``.
+
+Raises
+------
+SCCompilerError
+    If Verilog is required and ``circt-opt`` is missing or fails.
+
+### Function `run_demonstration(*, hardware_mode, work_dir, bundle_dir, tool_search_path)`
+Run the three parts and print their results.
+
+Parameters
+----------
+hardware_mode : HardwareMode, default='auto'
+    How the circuit is lowered, see :func:`lower_shift_register`.
+work_dir : str, default='.tmp/compiler'
+    Folder for the Verilog file.
+bundle_dir : str, default='.tmp/compiler/mlir_bundle'
+    Folder for the bundle.
+tool_search_path : str | None, default=None
+    Folders to search for ``circt-opt`` in place of ``PATH``.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The values of :data:`METRICS`, the shape of the copies, the share of wrong bits
+    after the code, the number of MLIR nodes and what became of the circuit.
+
+Raises
+------
+ValueError
+    If the mode is unknown.
+
+### Function `main(argv)`
+Run the demonstration in a folder of the reader's choice.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Command-line arguments without the program name. By default those of the process.
+
 ---
 
 ## Module `experiments.exascale_demo`

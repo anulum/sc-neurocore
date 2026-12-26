@@ -897,7 +897,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/wilson_hr.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/wong_wang.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/yamada.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py"
  ]
 }
