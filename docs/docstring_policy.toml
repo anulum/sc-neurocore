@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6263
+expected_file_count = 6264
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24823,6 +24823,10 @@ rationale = "The search reaches targets that luck does not."
 [[file]]
 path = "tests/test_experiments_mega_advancements_demo.py"
 rationale = "Results are compared with their definitions."
+
+[[file]]
+path = "src/sc_neurocore/drivers/verify_hardware_link.py"
+rationale = "Public diagnostic of the hardware link."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

@@ -207,4 +207,5 @@ def connect(mode: str = "HARDWARE") -> SC_NeuroCore_Driver | None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     driver = connect()

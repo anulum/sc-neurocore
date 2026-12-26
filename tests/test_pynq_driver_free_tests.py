@@ -11,16 +11,19 @@
 from __future__ import annotations
 
 import os
-import numpy as np
-import pytest
 import subprocess
 import sys
 import types
+
+import numpy as np
+import pytest
+
 from sc_neurocore.drivers.sc_neurocore_driver import (
     RealityHardwareError,
     SC_NeuroCore_Driver,
     connect,
 )
+from tools.host_limits import time_limit
 
 
 def test_driver_emulation_mode() -> None:
@@ -107,13 +110,14 @@ def test_module_entry_point_runs_the_strict_reality_check() -> None:
         [sys.executable, "-m", "sc_neurocore.drivers.sc_neurocore_driver"],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
         check=False,
     )
     assert run.returncode == 0, run.stderr
     first, reason = run.stdout.splitlines()
     assert first == "No connection to the hardware."
     assert reason.startswith("Error: CRITICAL: PYNQ library missing. ")
+    assert "ERROR:__main__:PYNQ library not found.\n" in run.stderr
 
 
 def test_a_ready_driver_is_returned_and_announced(capsys: pytest.CaptureFixture[str]) -> None:

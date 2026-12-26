@@ -34,8 +34,6 @@ from sc_neurocore.drivers.sc_neurocore_driver import (
     SC_NeuroCore_Driver,
 )
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("SCPN_Diagnostic")
 
 
@@ -111,4 +109,5 @@ def verify_link(extras: bool = True) -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     verify_link()
