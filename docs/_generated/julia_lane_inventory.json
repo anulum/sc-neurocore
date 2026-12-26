@@ -4675,7 +4675,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl",
-      "sha256": "978cbc62c0a340088b00867f346e65c6b657d1072325dd7ff9eadbdbeefbd146",
+      "sha256": "7d68fe06100ab004c7774685d6fbcb24c6b7696963e87cad352804ebfbe2e2e3",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -6082,7 +6082,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl",
-      "sha256": "4e56646e2df541b9fd8eb7695714afed13d62415735e6fce4d7d2c4e013cf8ce",
+      "sha256": "d3e36f93191085e1f0d4e1d3c67039b34d0c7c3cc5d78566d914bbe4a56e2189",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -6114,7 +6114,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/wong_wang.jl",
-      "sha256": "cb70bd024f16d6b6f805e178c4acf346b7e6f2ba4aa7018ad0e734fd61fe497d",
+      "sha256": "079e188f43aa3949919bde215d6d0bd87a4db992baedf72396e211dd5844c5d8",
       "parses": true,
       "authoritative": false,
       "loaded": true,

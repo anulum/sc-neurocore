@@ -10,11 +10,28 @@
 module JansenRitAccel
 
 export simulate_jansen_rit!, sigmoid_jansen_rit, validate_jansen_rit
+export JansenRitCandidateError, JansenRitConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, input or buffer."""
+struct JansenRitConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct JansenRitCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::JansenRitConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::JansenRitCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa JansenRitConfigurationError
+is_candidate_error(error)::Bool = error isa JansenRitCandidateError
 
 @inline function sigmoid_jansen_rit(voltage::Real, e0::Real, v0::Real, slope::Real)::Float64
     value = Float64(voltage)
     all(isfinite, (value, e0, v0, slope)) ||
-        throw(ArgumentError("Jansen–Rit sigmoid values must be finite"))
+        throw(JansenRitCandidateError("Jansen–Rit sigmoid values must be finite"))
     exponent = Float64(slope) * (Float64(v0) - value)
     if exponent >= 0.0
         exp_neg = exp(-exponent)
@@ -66,7 +83,7 @@ function simulate_jansen_rit!(
         ("y0", y0_out), ("y3", y3_out), ("y1", y1_out),
         ("y4", y4_out), ("y2", y2_out), ("y5", y5_out), ("eeg", eeg_out),
     )
-        length(output) == steps || throw(ArgumentError("$(name)_out length mismatch"))
+        length(output) == steps || throw(JansenRitConfigurationError("$(name)_out length mismatch"))
     end
     values = Float64.((
         y0_init, y3_init, y1_init, y4_init, y2_init, y5_init,
@@ -74,8 +91,8 @@ function simulate_jansen_rit!(
     ))
     configuration = Tuple(values)
     validate_jansen_rit(configuration) ||
-        throw(ArgumentError("invalid Jansen–Rit numerical configuration"))
-    all(isfinite, p_ext) || throw(ArgumentError("p_ext must contain only finite values"))
+        throw(JansenRitConfigurationError("invalid Jansen–Rit numerical configuration"))
+    all(isfinite, p_ext) || throw(JansenRitConfigurationError("p_ext must contain only finite values"))
 
     y0, y3, y1, y4, y2, y5 = values[1:6]
     gain_a, gain_b = values[7], values[8]
@@ -94,7 +111,7 @@ function simulate_jansen_rit!(
             y2 + step_size * y5,
             y5 + step_size * (gain_b * rate_b * c4 * s_inhibitory - 2.0 * rate_b * y5 - rate_b^2 * y2),
         )
-        all(isfinite, candidate) || throw(ArgumentError("invalid Jansen–Rit candidate state"))
+        all(isfinite, candidate) || throw(JansenRitCandidateError("invalid Jansen–Rit candidate state"))
         y0, y3, y1, y4, y2, y5 = candidate
         y0_out[step], y3_out[step] = y0, y3
         y1_out[step], y4_out[step] = y1, y4

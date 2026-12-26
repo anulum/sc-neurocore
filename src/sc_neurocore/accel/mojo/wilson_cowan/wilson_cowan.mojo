@@ -20,6 +20,9 @@ def logistic(z: Float64) -> Float64:
 
 @always_inline
 def sigmoid(a: Float64, theta: Float64, x: Float64) -> Float64:
+    # An input beyond the numbers is returned as it is; the caller refuses the derivative.
+    if not isfinite(x):
+        return x
     return logistic(a * (x - theta)) - logistic(-a * theta)
 
 

@@ -106,7 +106,6 @@
 "src/sc_neurocore/accel/go/services/verify_hardware_link/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/waveform_codec/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/go/services/web_viz/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/go/wong_wang/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/gpu_backend.py" = { DOC001 = 2 }
 "src/sc_neurocore/accel/host_isa.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
 "src/sc_neurocore/accel/jax_backend.py" = { D200 = 5, D202 = 2 }
@@ -166,7 +165,6 @@
 "src/sc_neurocore/accel/mojo/runner.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3 }
 "src/sc_neurocore/accel/mojo/sc_chaotic_map/__init__.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/accel/mojo/sc_stochastic_rate_adaptation/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/accel/mojo/wong_wang/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mpi_driver.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/poisson.py" = { DOC203 = 4 }
 "src/sc_neurocore/accel/resonate_and_fire.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
@@ -179,7 +177,6 @@
 "src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py" = { D103 = 3 }
 "src/sc_neurocore/accel/sigma_delta.py" = { D103 = 2 }
 "src/sc_neurocore/accel/vector_ops.py" = { DOC105 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/accel/wong_wang.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3 }
 "src/sc_neurocore/adapters/base.py" = { D200 = 1, D401 = 1 }
 "src/sc_neurocore/adapters/holonomic/__init__.py" = { D401 = 1 }
 "src/sc_neurocore/adapters/holonomic/_jax_compat.py" = { D401 = 1 }

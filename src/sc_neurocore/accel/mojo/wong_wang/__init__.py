@@ -84,32 +84,55 @@ def simulate_wong_wang(
 ) -> WongWangMapping:
     """Run the Mojo implementation of the published Euler/OU recurrence.
 
+    A :class:`ValueError` says that an input trace has the wrong shape or length or
+    holds a value that is not finite.
+
     Parameters
     ----------
-    s1_init, s2_init : float
-        Initial NMDA gating fractions.
-    noise1_init, noise2_init : float
-        Initial AMPA Ornstein-Uhlenbeck current states.
-    tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt : float
-        Published reduced-model parameters.
-    stim1, stim2 : ArrayLike
-        Per-step external currents.
-    xi : ArrayLike
-        Interleaved standard-normal samples of length ``2 * n_steps``.
+    s1_init : float
+        Initial NMDA gating fraction of the first population.
+    s2_init : float
+        Initial NMDA gating fraction of the second population.
+    noise1_init : float
+        Initial Ornstein-Uhlenbeck current of the first population.
+    noise2_init : float
+        Initial Ornstein-Uhlenbeck current of the second population.
+    tau_s : float
+        Time constant of the NMDA gates in seconds.
+    tau_ampa : float
+        Time constant of the AMPA noise currents in seconds.
+    gamma : float
+        Kinetic factor of the gate activation.
+    j_n : float
+        Coupling of a population to itself in nA.
+    j_cross : float
+        Coupling between the two populations in nA.
+    i_0 : float
+        Common background current in nA.
+    sigma : float
+        Amplitude of the noise currents in nA.
+    dt : float
+        Time step in seconds.
+    stim1 : npt.ArrayLike
+        External current of the first population, one value per step.
+    stim2 : npt.ArrayLike
+        External current of the second population, one value per step.
+    xi : npt.ArrayLike
+        Standard-normal samples, two per step, interleaved.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
-        Six post-update traces and four final dynamic states.
+    WongWangMapping
+        Six traces after the update and the four final dynamic states.
 
     Raises
     ------
     ImportError
-        If the Mojo shared library has not been built.
-    ValueError
-        If an input stream violates the public shape or finite-value contract.
+        If the Mojo library has not been built.
+    FloatingPointError
+        If a computed current or state leaves its range.
     RuntimeError
-        If the native kernel rejects a scalar or candidate state.
+        If the kernel rejects a parameter.
     """
     stim1_values, stim2_values, xi_values = _inputs(stim1, stim2, xi)
     if _lib is None:
@@ -145,6 +168,8 @@ def simulate_wong_wang(
         *(trace.ctypes.data for trace in traces),
         *(final.ctypes.data for final in finals),
     )
+    if rc in (4, 5):
+        raise FloatingPointError("Mojo wong_wang_simulate_c reached a state out of its range")
     if rc != 0:
         raise RuntimeError(f"Mojo wong_wang_simulate_c rejected the contract with code {rc}")
     return {

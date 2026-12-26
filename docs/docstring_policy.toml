@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6363
+expected_file_count = 6371
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25223,6 +25223,38 @@ rationale = "Benchmark whose record binds the files that hold the code."
 [[file]]
 path = "src/sc_neurocore/accel/julia/neurons/_runtime.py"
 rationale = "Shared start of Julia for the neuron kernels."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/jansen_rit/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/wilson_cowan/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/wong_wang/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/jansen_rit.py"
+rationale = "Dispatcher of one rate model: backends, checks and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/wilson_cowan.py"
+rationale = "Dispatcher of one rate model: backends, checks and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/wong_wang.py"
+rationale = "Dispatcher of one rate model: backends, checks and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/state_refusals.py"
+rationale = "One error for a computed state that left its range."
+
+[[file]]
+path = "tests/test_rate_model_state_refusals.py"
+rationale = "Refusals of three rate models on every backend."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

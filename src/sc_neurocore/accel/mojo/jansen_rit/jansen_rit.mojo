@@ -12,6 +12,9 @@ from std.memory import UnsafePointer
 
 @always_inline
 def sigmoid(voltage: Float64, e0: Float64, v0: Float64, slope: Float64) -> Float64:
+    # A voltage beyond the numbers is returned as it is; the caller refuses the state.
+    if not isfinite(voltage):
+        return voltage
     var exponent = slope * (v0 - voltage)
     if exponent >= 0.0:
         var exp_neg = exp(-exponent)

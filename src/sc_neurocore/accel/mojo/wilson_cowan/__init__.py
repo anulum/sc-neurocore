@@ -176,6 +176,8 @@ def simulate_wilson_cowan(
         e_final.ctypes.data,
         i_final.ctypes.data,
     )
+    if rc == -1:  # every argument passed the same checks above
+        raise FloatingPointError("Mojo wilson_cowan_simulate_c reached a state out of its range")
     if rc != 0:
         raise RuntimeError(f"Mojo wilson_cowan_simulate_c returned non-zero: {rc}")
     return {

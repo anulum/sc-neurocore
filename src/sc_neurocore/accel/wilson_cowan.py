@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import importlib
 import math
 from typing import Any, Protocol, SupportsFloat, cast
@@ -19,6 +20,8 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
+from sc_neurocore.neurons.models.wilson_cowan import WilsonCowanUnit
 
 WilsonCowanResult = tuple[
     npt.NDArray[np.float64],
@@ -241,23 +244,11 @@ def _simulate(
     current: float,
 ) -> WilsonCowanResult:
     """Run and normalise one mapping-returning native implementation."""
-    result = runner(
-        *_arguments(
-            e,
-            i,
-            w_ee,
-            w_ei,
-            w_ie,
-            w_ii,
-            tau_e,
-            tau_i,
-            a,
-            theta,
-            dt,
-            n_steps,
-            current,
-        )
+    arguments = _arguments(
+        e, i, w_ee, w_ei, w_ie, w_ii, tau_e, tau_i, a, theta, dt, n_steps, current
     )
+    with state_refusals() if runner is _engine_simulate else nullcontext():
+        result = runner(*arguments)
     return _normalise_mapping(
         result,
         n_steps=n_steps,
@@ -286,6 +277,9 @@ def simulate_rust(
     """Run the complete contract through the production Rust engine."""
     if _engine_simulate is None:
         raise RuntimeError("Rust WilsonCowan backend is unavailable.")
+    WilsonCowanUnit(e, i, w_ee, w_ei, w_ie, w_ii, tau_e, tau_i, a, theta, dt)
+    if not np.isfinite(current):
+        raise ValueError("current must be finite")
     return _simulate(
         _engine_simulate,
         e,

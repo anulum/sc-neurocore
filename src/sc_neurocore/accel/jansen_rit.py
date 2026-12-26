@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import importlib
 from typing import Any, Protocol, cast
 
@@ -18,6 +19,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 from sc_neurocore.neurons.models.jansen_rit import JansenRitResult, JansenRitUnit
 
 KERNEL = "jansen_rit_euler_batch"
@@ -278,15 +280,16 @@ def simulate_python(
     )
     drive = _input(p_ext)
     traces = {key: np.empty(drive.size, dtype=np.float64) for key in _TRACE_KEYS}
-    for index, value in enumerate(drive):
-        eeg = unit.step(float(value))
-        for key, state in zip(
-            _STATE_KEYS,
-            (unit.y0, unit.y3, unit.y1, unit.y4, unit.y2, unit.y5),
-            strict=True,
-        ):
-            traces[key][index] = state
-        traces["eeg"][index] = eeg
+    with state_refusals():
+        for index, value in enumerate(drive):
+            eeg = unit.step(float(value))
+            for key, state in zip(
+                _STATE_KEYS,
+                (unit.y0, unit.y3, unit.y1, unit.y4, unit.y2, unit.y5),
+                strict=True,
+            ):
+                traces[key][index] = state
+            traces["eeg"][index] = eeg
     result: dict[str, object] = {
         **traces,
         **{f"{key}_final": getattr(unit, key) for key in _STATE_KEYS},
@@ -356,7 +359,8 @@ def simulate_jansen_rit(
         return simulate_python(*_arguments(unit, drive))
     if not backend_available(selected):
         raise RuntimeError(f"{selected.title()} Jansen–Rit backend is unavailable")
-    result = _native_runner(selected)(*_arguments(unit, drive))
+    with state_refusals() if selected == "rust" else nullcontext():
+        result = _native_runner(selected)(*_arguments(unit, drive))
     return normalise_result(
         result,
         n_steps=drive.size,

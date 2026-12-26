@@ -34,7 +34,12 @@ func validConfiguration(values [15]float64) bool {
 		values[11] > 0.0 && values[13] > 0.0 && values[14] > 0.0
 }
 
+// sigmoid is the firing rate of a population. A voltage beyond the numbers is
+// returned as it is, and the caller refuses the state that follows from it.
 func sigmoid(voltage, e0, v0, slope float64) float64 {
+	if !finite(voltage) {
+		return voltage
+	}
 	exponent := slope * (v0 - voltage)
 	if exponent >= 0.0 {
 		expNeg := math.Exp(-exponent)

@@ -41,8 +41,10 @@ def simulate_wilson_cowan(
     validates that shape before Julia dispatch so the kernel never receives an
     implicitly flattened matrix. Returned values match
     ``sc_neurocore_engine.py_wilson_cowan_simulate``: per-step ``e`` and ``i``
-    arrays plus final scalar rates. An :class:`ImportError` says that the host
-    has no working Julia, a :class:`FileNotFoundError` that the source of the
+    arrays plus final scalar rates. A :class:`ValueError` says that the
+    configuration was refused, a :class:`FloatingPointError` that a rate or a
+    derivative left its range. An :class:`ImportError` says that the host has
+    no working Julia, a :class:`FileNotFoundError` that the source of the
     kernel is missing.
 
     Parameters
@@ -78,11 +80,11 @@ def simulate_wilson_cowan(
         Both rate traces after the update and the two final rates.
     """
     ext_input_arr = finite_vector(ext_input, "ext_input")
-    mod = _KERNEL.require()
     n = ext_input_arr.size
     e_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     i_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-    e_final, i_final = mod.simulate_wilson_cowan_b(
+    e_final, i_final = _KERNEL.run(
+        "simulate_wilson_cowan_b",
         e_init,
         i_init,
         w_ee,

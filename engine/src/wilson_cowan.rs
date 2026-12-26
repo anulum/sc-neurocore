@@ -36,6 +36,10 @@ fn sigmoid(a: f64, theta: f64, x: f64) -> f64 {
     // Published Wilson-Cowan 1972 two-term form:
     //   S(x) = 1/(1+exp(-a(x-θ))) − 1/(1+exp(aθ))
     // Range is [-β, 1-β] where β = 1/(1+exp(aθ)).
+    // An input beyond the numbers is returned as it is, and the caller refuses the derivative.
+    if !x.is_finite() {
+        return x;
+    }
     logistic(a * (x - theta)) - logistic(-a * theta)
 }
 
@@ -173,6 +177,27 @@ mod tests {
         let mid = sigmoid(a, theta, 4.0);
         let hi = sigmoid(a, theta, 10.0);
         assert!(lo < mid && mid < hi);
+    }
+
+    #[test]
+    fn an_input_of_the_sigmoid_beyond_the_numbers_is_refused() {
+        let result = simulate(
+            1.0,
+            -0.008,
+            1.79e308,
+            1.79e308,
+            10.0,
+            1.0,
+            1.0,
+            2.0,
+            1.2,
+            4.0,
+            0.1,
+            &[1.5],
+            &mut [0.0],
+            &mut [0.0],
+        );
+        assert_eq!(result, Err("invalid Wilson-Cowan derivative"));
     }
 
     #[test]

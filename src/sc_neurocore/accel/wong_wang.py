@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import importlib
 from typing import Any, Protocol, cast
 
@@ -18,6 +19,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 from sc_neurocore.neurons.models.wong_wang import WongWangUnit
 
 WongWangResult = dict[str, npt.NDArray[np.float64] | float]
@@ -208,7 +210,7 @@ def normalise_result(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
+    WongWangResult
         Contiguous, finite traces and mutually consistent final states.
 
     Raises
@@ -295,47 +297,65 @@ def simulate_python(
 ) -> WongWangResult:
     """Run the deterministic-sample batch through the Python golden model.
 
+    A :class:`ValueError` says that a state, a parameter or an input violates the
+    numerical contract, a :class:`FloatingPointError` that a computed state left its
+    range.
+
     Parameters
     ----------
-    s1, s2 : float
-        Initial NMDA gating fractions.
-    noise1, noise2 : float
-        Initial Ornstein-Uhlenbeck input-current states.
-    tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt : float
-        Published reduced-model parameters.
-    stim1, stim2 : ArrayLike
-        Per-step external currents.
-    xi : ArrayLike
-        Interleaved standard-normal samples of length ``2 * n_steps``.
+    s1 : float
+        Initial NMDA gating fraction of the first population.
+    s2 : float
+        Initial NMDA gating fraction of the second population.
+    noise1 : float
+        Initial Ornstein-Uhlenbeck current of the first population.
+    noise2 : float
+        Initial Ornstein-Uhlenbeck current of the second population.
+    tau_s : float
+        Time constant of the NMDA gates in seconds.
+    tau_ampa : float
+        Time constant of the AMPA noise currents in seconds.
+    gamma : float
+        Kinetic factor of the gate activation.
+    j_n : float
+        Coupling of a population to itself in nA.
+    j_cross : float
+        Coupling between the two populations in nA.
+    i_0 : float
+        Common background current in nA.
+    sigma : float
+        Amplitude of the noise currents in nA.
+    dt : float
+        Time step in seconds.
+    stim1 : npt.ArrayLike
+        External current of the first population, one value per step.
+    stim2 : npt.ArrayLike
+        External current of the second population, one value per step.
+    xi : npt.ArrayLike
+        Standard-normal samples, two per step, interleaved.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
-        Validated state/rate traces and final dynamic states.
-
-    Raises
-    ------
-    ValueError
-        If a state, parameter, or input violates the numerical contract.
-    FloatingPointError
-        If a complete candidate result violates a state invariant.
+    WongWangResult
+        Validated state and rate traces and the final dynamic states.
     """
     unit = _unit(s1, s2, noise1, noise2, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt)
     stim1_values, stim2_values, xi_values = _inputs(stim1, stim2, xi)
     traces = {key: np.empty(stim1_values.size, dtype=np.float64) for key in _TRACE_KEYS}
-    for step in range(stim1_values.size):
-        rate1, rate2 = unit.step_with_gaussian_samples(
-            stim1_values[step], stim2_values[step], xi_values[2 * step], xi_values[2 * step + 1]
-        )
-        for key, value in (
-            ("s1", unit.s1),
-            ("s2", unit.s2),
-            ("noise1", unit.noise1),
-            ("noise2", unit.noise2),
-            ("r1", rate1),
-            ("r2", rate2),
-        ):
-            traces[key][step] = value
+    with state_refusals():
+        for step in range(stim1_values.size):
+            rate1, rate2 = unit.step_with_gaussian_samples(
+                stim1_values[step], stim2_values[step], xi_values[2 * step], xi_values[2 * step + 1]
+            )
+            for key, value in (
+                ("s1", unit.s1),
+                ("s2", unit.s2),
+                ("noise1", unit.noise1),
+                ("noise2", unit.noise2),
+                ("r1", rate1),
+                ("r2", rate2),
+            ):
+                traces[key][step] = value
     result: dict[str, object] = {
         **traces,
         "s1_final": unit.s1,
@@ -383,32 +403,56 @@ def simulate_wong_wang(
 ) -> WongWangResult:
     """Run one complete Wong-Wang batch on a selected execution lane.
 
+    The arguments are checked before a backend runs. A :class:`FloatingPointError`
+    says that a computed state left its range or that a backend returned a malformed
+    result.
+
     Parameters
     ----------
-    s1, s2, noise1, noise2 : float
-        Initial dynamic states.
-    tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt : float
-        Published reduced-model parameters.
-    stim1, stim2 : ArrayLike
-        Per-step external currents.
-    xi : ArrayLike
-        Interleaved standard-normal samples.
+    s1 : float, default=0.1
+        Initial NMDA gating fraction of the first population.
+    s2 : float, default=0.1
+        Initial NMDA gating fraction of the second population.
+    noise1 : float, default=0.0
+        Initial Ornstein-Uhlenbeck current of the first population.
+    noise2 : float, default=0.0
+        Initial Ornstein-Uhlenbeck current of the second population.
+    tau_s : float, default=0.1
+        Time constant of the NMDA gates in seconds.
+    tau_ampa : float, default=0.002
+        Time constant of the AMPA noise currents in seconds.
+    gamma : float, default=0.641
+        Kinetic factor of the gate activation.
+    j_n : float, default=0.2609
+        Coupling of a population to itself in nA.
+    j_cross : float, default=0.0497
+        Coupling between the two populations in nA.
+    i_0 : float, default=0.3255
+        Common background current in nA.
+    sigma : float, default=0.02
+        Amplitude of the noise currents in nA.
+    dt : float, default=0.0001
+        Time step in seconds.
+    stim1 : npt.ArrayLike, default=()
+        External current of the first population, one value per step.
+    stim2 : npt.ArrayLike, default=()
+        External current of the second population, one value per step.
+    xi : npt.ArrayLike, default=()
+        Standard-normal samples, two per step, interleaved.
     backend : str, default="auto"
-        Explicit runtime name or ascending measured-latency selection.
+        ``python``, ``rust``, ``julia``, ``go``, ``mojo`` or the fastest available one.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
-        Validated state/rate traces and final dynamic states.
+    WongWangResult
+        Validated state and rate traces and the final dynamic states.
 
     Raises
     ------
     ValueError
-        If inputs or the backend name violate the public contract.
+        If the backend is unknown, or a state, a parameter or an input violates the numerical contract.
     RuntimeError
-        If an explicitly selected runtime is unavailable.
-    FloatingPointError
-        If a runtime returns malformed or physically invalid output.
+        If the named backend is unavailable.
     """
     unit = _unit(s1, s2, noise1, noise2, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt)
     inputs = _inputs(stim1, stim2, xi)
@@ -419,7 +463,8 @@ def simulate_wong_wang(
         return simulate_python(*_arguments(unit, inputs))
     if not backend_available(selected):
         raise RuntimeError(f"{selected} Wong-Wang backend is unavailable")
-    result = _native_runner(selected)(*_arguments(unit, inputs))
+    with state_refusals() if selected == "rust" else nullcontext():
+        result = _native_runner(selected)(*_arguments(unit, inputs))
     return normalise_result(
         result,
         n_steps=inputs[0].size,

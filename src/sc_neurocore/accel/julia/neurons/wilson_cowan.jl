@@ -25,6 +25,23 @@ the RK4 arithmetic order aligned while allowing small libm differences.
 module WilsonCowanAccel
 
 export simulate_wilson_cowan!, sigmoid_wc, validate_wc
+export WilsonCowanCandidateError, WilsonCowanConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, input or buffer."""
+struct WilsonCowanConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct WilsonCowanCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::WilsonCowanConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::WilsonCowanCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa WilsonCowanConfigurationError
+is_candidate_error(error)::Bool = error isa WilsonCowanCandidateError
 
 @inline function logistic_wc(z::Real)::Float64
     zf = Float64(z)
@@ -47,9 +64,9 @@ end
     af = Float64(a)
     θ = Float64(theta)
     xf = Float64(x)
-    isfinite(af) || throw(ArgumentError("a must be finite"))
-    isfinite(θ) || throw(ArgumentError("theta must be finite"))
-    isfinite(xf) || throw(ArgumentError("sigmoid input must be finite"))
+    isfinite(af) || throw(WilsonCowanConfigurationError("a must be finite"))
+    isfinite(θ) || throw(WilsonCowanConfigurationError("theta must be finite"))
+    isfinite(xf) || throw(WilsonCowanCandidateError("sigmoid input must be finite"))
     baseline = logistic_wc(-af * θ)
     return logistic_wc(af * (xf - θ)) - baseline
 end
@@ -120,8 +137,8 @@ function simulate_wilson_cowan!(
     i_out::AbstractVector{<:Real},
 )
     n = length(ext_input)
-    length(e_out) == n || throw(ArgumentError("e_out length mismatch"))
-    length(i_out) == n || throw(ArgumentError("i_out length mismatch"))
+    length(e_out) == n || throw(WilsonCowanConfigurationError("e_out length mismatch"))
+    length(i_out) == n || throw(WilsonCowanConfigurationError("i_out length mismatch"))
 
     e = Float64(e_init)
     i = Float64(i_init)
@@ -135,13 +152,13 @@ function simulate_wilson_cowan!(
     θ = Float64(theta)
     δt = Float64(dt)
     validate_wc(e, i, wee, wei, wie, wii, τe, τi, af, θ, δt) ||
-        throw(ArgumentError("invalid Wilson-Cowan numerical configuration"))
+        throw(WilsonCowanConfigurationError("invalid Wilson-Cowan numerical configuration"))
     next_e_out = Vector{Float64}(undef, n)
     next_i_out = Vector{Float64}(undef, n)
 
     @inbounds for t in 1:n
         ext = Float64(ext_input[t])
-        isfinite(ext) || throw(ArgumentError("external input must be finite"))
+        isfinite(ext) || throw(WilsonCowanConfigurationError("external input must be finite"))
         k1_e, k1_i = wilson_cowan_derivatives(e, i, ext, wee, wei, wie, wii, τe, τi, af, θ)
         k2_e, k2_i = wilson_cowan_derivatives(
             e + 0.5 * δt * k1_e,
@@ -185,7 +202,7 @@ function simulate_wilson_cowan!(
         next_e = e + δt * (k1_e + 2.0 * k2_e + 2.0 * k3_e + k4_e) / 6.0
         next_i = i + δt * (k1_i + 2.0 * k2_i + 2.0 * k3_i + k4_i) / 6.0
         finite_rate_wc(next_e, af, θ) && finite_rate_wc(next_i, af, θ) ||
-            throw(ArgumentError("invalid Wilson-Cowan candidate state"))
+            throw(WilsonCowanCandidateError("invalid Wilson-Cowan candidate state"))
         e = next_e
         i = next_i
         next_e_out[t] = e

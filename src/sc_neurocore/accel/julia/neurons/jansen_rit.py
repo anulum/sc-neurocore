@@ -41,7 +41,8 @@ def simulate_jansen_rit(
 ) -> dict[str, npt.NDArray[np.float64] | float]:
     """Run the Julia equation-(6) recurrence and return complete traces.
 
-    An :class:`ImportError` says that the host has no working Julia, a
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` also that the configuration was refused. An :class:`ImportError` says that the host has no working Julia, a
     :class:`FileNotFoundError` that the source of the kernel is missing.
 
     Parameters
@@ -85,11 +86,11 @@ def simulate_jansen_rit(
         Six state traces and the ``eeg`` trace after the update, and the six final states.
     """
     drive = finite_vector(p_ext, "p_ext")
-    module = _KERNEL.require()
     traces: list[npt.NDArray[np.float64]] = [
         np.empty(drive.size, dtype=np.float64) for _ in range(7)
     ]
-    finals = module.simulate_jansen_rit_b(
+    finals = _KERNEL.run(
+        "simulate_jansen_rit_b",
         y0_init,
         y3_init,
         y1_init,

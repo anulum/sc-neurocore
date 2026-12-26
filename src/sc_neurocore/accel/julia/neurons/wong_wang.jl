@@ -10,6 +10,23 @@
 module WongWangAccel
 
 export simulate_wong_wang!, phi_wong_wang, validate_wong_wang
+export WongWangCandidateError, WongWangConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, input or buffer."""
+struct WongWangConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct WongWangCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::WongWangConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::WongWangCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa WongWangConfigurationError
+is_candidate_error(error)::Bool = error isa WongWangCandidateError
 
 const A = 270.0
 const B = 108.0
@@ -17,7 +34,7 @@ const D = 0.154
 
 @inline function phi_wong_wang(i_syn::Real)::Float64
     current = Float64(i_syn)
-    isfinite(current) || throw(ArgumentError("synaptic current must be finite"))
+    isfinite(current) || throw(WongWangCandidateError("synaptic current must be finite"))
     x = A * current - B
     scaled = -D * x
     response = if scaled > 700.0
@@ -27,7 +44,7 @@ const D = 0.154
     else
         x / -expm1(scaled)
     end
-    isfinite(response) || throw(ArgumentError("invalid Wong-Wang transfer response"))
+    isfinite(response) || throw(WongWangCandidateError("invalid Wong-Wang transfer response"))
     return max(0.0, response)
 end
 
@@ -82,8 +99,8 @@ function simulate_wong_wang!(
     r2_out::AbstractVector{<:Real},
 )
     steps = length(stim1)
-    length(stim2) == steps || throw(ArgumentError("stim1 and stim2 length mismatch"))
-    length(xi) == 2 * steps || throw(ArgumentError("xi length must be 2 * n_steps"))
+    length(stim2) == steps || throw(WongWangConfigurationError("stim1 and stim2 length mismatch"))
+    length(xi) == 2 * steps || throw(WongWangConfigurationError("xi length must be 2 * n_steps"))
     for (name, output) in (
         ("s1", s1_out),
         ("s2", s2_out),
@@ -92,7 +109,7 @@ function simulate_wong_wang!(
         ("r1", r1_out),
         ("r2", r2_out),
     )
-        length(output) == steps || throw(ArgumentError("$(name)_out length mismatch"))
+        length(output) == steps || throw(WongWangConfigurationError("$(name)_out length mismatch"))
     end
 
     s1 = Float64(s1_init)
@@ -109,7 +126,7 @@ function simulate_wong_wang!(
     step_size = Float64(dt)
     validate_wong_wang(
         s1, s2, noise1, noise2, tau, tau_noise, gm, jn, jx, background, noise_sigma, step_size
-    ) || throw(ArgumentError("invalid Wong-Wang numerical configuration"))
+    ) || throw(WongWangConfigurationError("invalid Wong-Wang numerical configuration"))
     noise_scale = sqrt(step_size / tau_noise) * noise_sigma
     noise_decay = step_size / tau_noise
 
@@ -119,7 +136,7 @@ function simulate_wong_wang!(
         xi1 = Float64(xi[2 * step - 1])
         xi2 = Float64(xi[2 * step])
         all(isfinite, (drive1, drive2, xi1, xi2)) ||
-            throw(ArgumentError("stimuli and Gaussian samples must be finite"))
+            throw(WongWangConfigurationError("stimuli and Gaussian samples must be finite"))
         rate1 = phi_wong_wang(jn * s1 - jx * s2 + background + drive1 + noise1)
         rate2 = phi_wong_wang(jn * s2 - jx * s1 + background + drive2 + noise2)
         next_s1 = s1 + step_size * (-s1 / tau + (1.0 - s1) * gm * rate1)
@@ -128,7 +145,7 @@ function simulate_wong_wang!(
         next_noise2 = noise2 - noise_decay * noise2 + noise_scale * xi2
         finite_gate(next_s1) && finite_gate(next_s2) &&
             isfinite(next_noise1) && isfinite(next_noise2) ||
-            throw(ArgumentError("invalid Wong-Wang candidate state"))
+            throw(WongWangCandidateError("invalid Wong-Wang candidate state"))
         s1, s2 = next_s1, next_s2
         noise1, noise2 = next_noise1, next_noise2
         s1_out[step] = s1

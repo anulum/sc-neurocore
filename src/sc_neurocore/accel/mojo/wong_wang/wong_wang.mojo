@@ -16,6 +16,9 @@ comptime D = 0.154
 
 @always_inline
 def phi(i_syn: Float64) -> Float64:
+    # A current beyond the numbers is returned as it is; the caller refuses the rate.
+    if not isfinite(i_syn):
+        return i_syn
     var x = A * i_syn - B
     var scaled = -D * x
     if scaled > 700.0:

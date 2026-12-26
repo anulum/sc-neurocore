@@ -40,7 +40,8 @@ def simulate_wong_wang(
 ) -> dict[str, npt.NDArray[np.float64] | float]:
     """Run the Julia implementation of the published Euler/OU recurrence.
 
-    An :class:`ImportError` says that the host has no working Julia, a
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` also that the configuration was refused. An :class:`ImportError` says that the host has no working Julia, a
     :class:`FileNotFoundError` that the source of the kernel is missing.
 
     Parameters
@@ -94,14 +95,14 @@ def simulate_wong_wang(
         raise ValueError(f"stim1 and stim2 length mismatch: {n} vs {stim2_arr.size}")
     if xi_arr.size != 2 * n:
         raise ValueError(f"xi length must be 2 * n_steps ({2 * n}): got {xi_arr.size}")
-    mod = _KERNEL.require()
     s1_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     s2_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     noise1_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     noise2_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     r1_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
     r2_out: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-    s1_final, s2_final, noise1_final, noise2_final = mod.simulate_wong_wang_b(
+    s1_final, s2_final, noise1_final, noise2_final = _KERNEL.run(
+        "simulate_wong_wang_b",
         s1_init,
         s2_init,
         noise1_init,

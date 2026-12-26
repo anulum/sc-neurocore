@@ -170,6 +170,8 @@ def simulate_wilson_cowan(
         ctypes.byref(e_final),
         ctypes.byref(i_final),
     )
+    if rc == -1:  # every argument passed the same checks above
+        raise FloatingPointError("wilson_cowan_simulate_c reached a state out of its range")
     if rc != 0:
         raise RuntimeError(f"wilson_cowan_simulate_c returned non-zero: {rc}")
     return {

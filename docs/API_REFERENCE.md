@@ -1969,7 +1969,8 @@ dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
 ### Function `simulate_jansen_rit(y0_init, y3_init, y1_init, y4_init, y2_init, y5_init, a_exc, b_exc, a_rate, b_rate, c, e0, v0, r, dt, p_ext)`
 Run the Julia equation-(6) recurrence and return complete traces.
 
-An :class:`ImportError` says that the host has no working Julia, a
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` also that the configuration was refused. An :class:`ImportError` says that the host has no working Julia, a
 :class:`FileNotFoundError` that the source of the kernel is missing.
 
 Parameters
@@ -2144,8 +2145,10 @@ The external drive must be a one-dimensional time series. The wrapper
 validates that shape before Julia dispatch so the kernel never receives an
 implicitly flattened matrix. Returned values match
 ``sc_neurocore_engine.py_wilson_cowan_simulate``: per-step ``e`` and ``i``
-arrays plus final scalar rates. An :class:`ImportError` says that the host
-has no working Julia, a :class:`FileNotFoundError` that the source of the
+arrays plus final scalar rates. A :class:`ValueError` says that the
+configuration was refused, a :class:`FloatingPointError` that a rate or a
+derivative left its range. An :class:`ImportError` says that the host has
+no working Julia, a :class:`FileNotFoundError` that the source of the
 kernel is missing.
 
 Parameters
@@ -2187,7 +2190,8 @@ dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
 ### Function `simulate_wong_wang(s1_init, s2_init, noise1_init, noise2_init, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt, stim1, stim2, xi)`
 Run the Julia implementation of the published Euler/OU recurrence.
 
-An :class:`ImportError` says that the host has no working Julia, a
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` also that the configuration was refused. An :class:`ImportError` says that the host has no working Julia, a
 :class:`FileNotFoundError` that the source of the kernel is missing.
 
 Parameters
@@ -3239,6 +3243,27 @@ Run the Mojo recurrence through its exported C ABI.
 
 ---
 
+## Module `accel.state_refusals`
+
+### Function `state_refusals()`
+Raise a refusal of the enclosed recurrence as a :class:`FloatingPointError`.
+
+Enclose only a call whose arguments were all checked before. The compiled engine and some of the Python models
+refuse a computed value with a :class:`ValueError`, and Python reports a power beyond the range of the numbers
+with an :class:`OverflowError`. After the check of the arguments neither can speak of an argument.
+
+Yields
+------
+None
+    Nothing; the caller runs the recurrence.
+
+Raises
+------
+FloatingPointError
+    If the recurrence refuses a value that it computed.
+
+---
+
 ## Module `accel.theta`
 
 ### Function `ensure_julia_loaded()`
@@ -3431,7 +3456,7 @@ initial : tuple&#91;float, float, float, float&#93;
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
+WongWangResult
     Contiguous, finite traces and mutually consistent final states.
 
 Raises
@@ -3442,60 +3467,101 @@ FloatingPointError
 ### Function `simulate_python(s1, s2, noise1, noise2, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt, stim1, stim2, xi)`
 Run the deterministic-sample batch through the Python golden model.
 
+A :class:`ValueError` says that a state, a parameter or an input violates the
+numerical contract, a :class:`FloatingPointError` that a computed state left its
+range.
+
 Parameters
 ----------
-s1, s2 : float
-    Initial NMDA gating fractions.
-noise1, noise2 : float
-    Initial Ornstein-Uhlenbeck input-current states.
-tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt : float
-    Published reduced-model parameters.
-stim1, stim2 : ArrayLike
-    Per-step external currents.
-xi : ArrayLike
-    Interleaved standard-normal samples of length ``2 * n_steps``.
+s1 : float
+    Initial NMDA gating fraction of the first population.
+s2 : float
+    Initial NMDA gating fraction of the second population.
+noise1 : float
+    Initial Ornstein-Uhlenbeck current of the first population.
+noise2 : float
+    Initial Ornstein-Uhlenbeck current of the second population.
+tau_s : float
+    Time constant of the NMDA gates in seconds.
+tau_ampa : float
+    Time constant of the AMPA noise currents in seconds.
+gamma : float
+    Kinetic factor of the gate activation.
+j_n : float
+    Coupling of a population to itself in nA.
+j_cross : float
+    Coupling between the two populations in nA.
+i_0 : float
+    Common background current in nA.
+sigma : float
+    Amplitude of the noise currents in nA.
+dt : float
+    Time step in seconds.
+stim1 : npt.ArrayLike
+    External current of the first population, one value per step.
+stim2 : npt.ArrayLike
+    External current of the second population, one value per step.
+xi : npt.ArrayLike
+    Standard-normal samples, two per step, interleaved.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
-    Validated state/rate traces and final dynamic states.
-
-Raises
-------
-ValueError
-    If a state, parameter, or input violates the numerical contract.
-FloatingPointError
-    If a complete candidate result violates a state invariant.
+WongWangResult
+    Validated state and rate traces and the final dynamic states.
 
 ### Function `simulate_wong_wang(s1, s2, noise1, noise2, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt, stim1, stim2, xi, *, backend)`
 Run one complete Wong-Wang batch on a selected execution lane.
 
+The arguments are checked before a backend runs. A :class:`FloatingPointError`
+says that a computed state left its range or that a backend returned a malformed
+result.
+
 Parameters
 ----------
-s1, s2, noise1, noise2 : float
-    Initial dynamic states.
-tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt : float
-    Published reduced-model parameters.
-stim1, stim2 : ArrayLike
-    Per-step external currents.
-xi : ArrayLike
-    Interleaved standard-normal samples.
+s1 : float, default=0.1
+    Initial NMDA gating fraction of the first population.
+s2 : float, default=0.1
+    Initial NMDA gating fraction of the second population.
+noise1 : float, default=0.0
+    Initial Ornstein-Uhlenbeck current of the first population.
+noise2 : float, default=0.0
+    Initial Ornstein-Uhlenbeck current of the second population.
+tau_s : float, default=0.1
+    Time constant of the NMDA gates in seconds.
+tau_ampa : float, default=0.002
+    Time constant of the AMPA noise currents in seconds.
+gamma : float, default=0.641
+    Kinetic factor of the gate activation.
+j_n : float, default=0.2609
+    Coupling of a population to itself in nA.
+j_cross : float, default=0.0497
+    Coupling between the two populations in nA.
+i_0 : float, default=0.3255
+    Common background current in nA.
+sigma : float, default=0.02
+    Amplitude of the noise currents in nA.
+dt : float, default=0.0001
+    Time step in seconds.
+stim1 : npt.ArrayLike, default=()
+    External current of the first population, one value per step.
+stim2 : npt.ArrayLike, default=()
+    External current of the second population, one value per step.
+xi : npt.ArrayLike, default=()
+    Standard-normal samples, two per step, interleaved.
 backend : str, default="auto"
-    Explicit runtime name or ascending measured-latency selection.
+    ``python``, ``rust``, ``julia``, ``go``, ``mojo`` or the fastest available one.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
-    Validated state/rate traces and final dynamic states.
+WongWangResult
+    Validated state and rate traces and the final dynamic states.
 
 Raises
 ------
 ValueError
-    If inputs or the backend name violate the public contract.
+    If the backend is unknown, or a state, a parameter or an input violates the numerical contract.
 RuntimeError
-    If an explicitly selected runtime is unavailable.
-FloatingPointError
-    If a runtime returns malformed or physically invalid output.
+    If the named backend is unavailable.
 
 ---
 

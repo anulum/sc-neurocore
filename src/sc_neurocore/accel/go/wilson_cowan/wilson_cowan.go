@@ -27,8 +27,12 @@ import (
 //
 //	S(x) = 1/(1+exp(-a(x-θ))) − 1/(1+exp(aθ))
 //
-// The subtracted baseline makes S(0) = 0 exactly.
+// The subtracted baseline makes S(0) = 0 exactly. An input beyond the numbers is
+// returned as it is, and the caller refuses the derivative.
 func sigmoid(a, theta, x float64) float64 {
+	if !isFinite(x) {
+		return x
+	}
 	return logistic(a*(x-theta)) - logistic(-a*theta)
 }
 

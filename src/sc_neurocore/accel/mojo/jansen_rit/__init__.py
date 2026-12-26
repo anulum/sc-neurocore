@@ -100,6 +100,8 @@ def simulate_jansen_rit(
         *(trace.ctypes.data for trace in traces),
         *(final.ctypes.data for final in finals),
     )
+    if status == 4:
+        raise FloatingPointError("jansen_rit_simulate_c reached a state out of its range")
     if status != 0:
         raise RuntimeError(f"jansen_rit_simulate_c rejected the contract with code {status}")
     keys = ("y0", "y3", "y1", "y4", "y2", "y5", "eeg")
