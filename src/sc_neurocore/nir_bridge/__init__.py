@@ -71,7 +71,9 @@ from .quantise_params import (
     quantise_graph,
 )
 from .fpga_compiler import (
+    CircuitTiming,
     FoldedResourceMetrics,
+    LateConnection,
     NetworkCompilationResult,
     compile_network_to_fpga,
 )
@@ -209,6 +211,8 @@ __all__ = [
     "NeuronGraph",
     "NeuronSpec",
     "FoldedResourceMetrics",
+    "CircuitTiming",
+    "LateConnection",
     "NetworkCompilationResult",
     "QuantisedGraph",
     "compile_network_to_fpga",

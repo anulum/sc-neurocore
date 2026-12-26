@@ -36,6 +36,14 @@ from .fpga_scnir_hierarchy import (
     _hierarchy_weight_expr,
     _scnir_connection_stream_id,
 )
+from .fpga_step_timing import (
+    connections_in_circuit,
+    plan_circuit_timing,
+    spike_bus_lines,
+    start_lines,
+    step_enable,
+    timing_comments,
+)
 from .neuron_graph import ConnectionSpec, NeuronSpec
 from .quantise_params import QuantisedGraph
 from .stdp import QuantisedSTDP
@@ -177,7 +185,8 @@ def build_direct_interconnect(
         interconnect contract.
     """
     pops = qgraph.populations
-    conns = qgraph.connections
+    timing = plan_circuit_timing(qgraph)
+    conns = connections_in_circuit(qgraph, timing)
     safe_module = sanitize_ident(module_name, context="module name")
     pop_by_name = {pop.name: pop for pop in pops}
     pop_index = {pop.name: idx for idx, pop in enumerate(pops)}
@@ -255,6 +264,7 @@ def build_direct_interconnect(
         "// SC-NeuroCore NIR → FPGA compiler",
         f"// Interconnect: exact direct wiring ({qgraph.total_neurons} neurons)",
         f"// Populations: {len(pops)}, Connections: {len(conns)}",
+        *timing_comments(timing),
         "`timescale 1ns / 1ps",
         "",
         f"module {safe_module} (",
@@ -297,6 +307,7 @@ def build_direct_interconnect(
         )
     lines.append("")
     lines.extend(delayed_input_lines(conns, external_offsets, external_width, data_width, "en"))
+    lines.extend(start_lines(timing))
 
     first_neuron = 0
     for pop_idx, pop in enumerate(pops):
@@ -328,7 +339,7 @@ def build_direct_interconnect(
                     f"    {mod}{override} {prefix}_inst (",
                     "        .clk(clk),",
                     "        .rst_n(rst_n),",
-                    "        .en(en),",
+                    f"        .en({step_enable(timing, pop.name)}),",
                     f"        .I_t({prefix}_I),",
                     f"        .spike_out({prefix}_spike),",
                     *([f"        .spike_value_out({prefix}_val),"] if graded else []),
@@ -542,11 +553,7 @@ def build_direct_interconnect(
             lines.append(f"    assign {prefix}_I = sat_acc({prefix}_I_acc);")
 
     lines.append("")
-    for pop in pops:
-        for neuron_idx in range(pop.n_neurons):
-            prefix = neuron_prefix(pop, neuron_idx)
-            bus_idx = pop_offsets[pop.name] + neuron_idx
-            lines.append(f"    assign spike_bus[{bus_idx}] = {prefix}_spike;")
+    lines.extend(spike_bus_lines(pops, timing, lambda pop, k: f"{neuron_prefix(pop, k)}_spike"))
 
     lines.extend(["", "endmodule", ""])
     return "\n".join(lines)

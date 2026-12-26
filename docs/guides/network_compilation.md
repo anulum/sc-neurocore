@@ -181,6 +181,9 @@ inside any destination threshold), and **analogue source populations** (`li`/`cu
 `integrator`, whose membrane voltage is committed to a global voltage bus once per tick and
 multiplied, or threshold-gated, by the weight; a delayed analogue source reads a depth-`d`
 voltage-bus history register). A delayed *external* source reads a history of the input bus.
+The populations take turns within a tick, so in a network converted from NIR each one reads
+what those in front of it send in the same tick, and `spike_bus` shows the step of the input
+that was held during the tick.
 The folded subset therefore covers every fan-in shape of the direct interconnect. A
 population whose template fires at random or on a rising edge is not folded, because the
 sequencer keeps neither a random threshold nor a former value for each neuron; use

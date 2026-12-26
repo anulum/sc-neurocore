@@ -240,6 +240,7 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
         interconnect=interconnect,
     )
     print(f"  Interconnect: {result.interconnect}")
+    print(f"  Timing: {result.timing}")
     print(f"  Neuron modules: {len(result.neuron_modules)}")
     print(f"  SC-NIR source modules: {len(result.scnir_source_modules)}")
     folded_area = None
@@ -331,6 +332,10 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
         )
         f.write("\n")
 
+    with open(os.path.join(out_dir, "circuit_timing.json"), "w", encoding="utf-8") as f:
+        json.dump(result.timing.as_dict(), f, indent=2, sort_keys=True)
+        f.write("\n")
+
     if result.folded_metrics is not None:
         folded_path = os.path.join(out_dir, "folded_metrics.json")
         folded_payload: dict[str, Any] = dict(result.folded_metrics.as_dict())
@@ -357,6 +362,7 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
         print(f"  {module_name}.v — SC-NIR hierarchy boundary module")
     print("  scnir_document.json — validated SC-NIR document")
     print("  scnir_source_manifest.json — SC-NIR source manifest")
+    print("  circuit_timing.json — steps between an input and its spikes")
     if getattr(args, "audit_handoff", False):
         print("  scnir_handoff_audit.json — SC-NIR HDL handoff audit")
 

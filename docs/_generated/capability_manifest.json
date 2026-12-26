@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5981
+    "test_files": 5982
   },
   "documentation": {
     "public_pages": [
@@ -7068,6 +7068,7 @@
       "tests/test_nir_bridge/test_circuit_connections.py",
       "tests/test_nir_bridge/test_circuit_enable.py",
       "tests/test_nir_bridge/test_circuit_node_names.py",
+      "tests/test_nir_bridge/test_circuit_timing.py",
       "tests/test_nir_bridge/test_execution.py",
       "tests/test_nir_bridge/test_execution_metadata.py",
       "tests/test_nir_bridge/test_export.py",

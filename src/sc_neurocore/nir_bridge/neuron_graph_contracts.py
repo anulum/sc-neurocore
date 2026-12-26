@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -19,6 +19,7 @@ from .delay_steps import whole_delay_steps
 from .stdp import STDPRule
 
 DelaySteps = int | tuple[int, ...]
+GraphTiming = Literal["registered", "simulated"]
 
 
 @dataclass
@@ -138,6 +139,12 @@ class NeuronGraph:
         Global simulation timestep.
     hierarchy : tuple[HierarchyInstanceSpec, ...]
         Nested instances flattened for hardware lowering.
+    timing : {"registered", "simulated"}
+        What a connection between two populations without a delay means. ``"registered"``:
+        its target reads what the source sent in the step before, and ``delay_steps`` come
+        on top. ``"simulated"``: its target reads what the source sends in the same step, as
+        in :class:`~sc_neurocore.nir_bridge.parser.SCNetwork`, and ``delay_steps`` are all
+        the steps it takes.
     """
 
     populations: list[NeuronSpec]
@@ -146,6 +153,7 @@ class NeuronGraph:
     output_pop: str
     dt: float = 1.0
     hierarchy: tuple[HierarchyInstanceSpec, ...] = ()
+    timing: GraphTiming = "registered"
 
     @property
     def total_neurons(self) -> int:

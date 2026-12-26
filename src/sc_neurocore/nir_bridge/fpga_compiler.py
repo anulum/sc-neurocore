@@ -35,15 +35,19 @@ Usage
 import logging
 from typing import Any, Literal, Mapping
 
-import numpy as np
 
 from ..compiler.equation_compiler import Q88
 from ..compiler.verilog_compiler_config import RANDOM_PRECISIONS
 from ..ir.scnir_convert import SCNIRConversionConfig, build_scnir_from_neuron_graph
 from ..ir.scnir_hdl import build_scnir_source_bundle
-from .fpga_aer_interconnect import build_aer_interconnect as _build_top_aer
+from .fpga_aer_interconnect import (
+    build_aer_interconnect as _build_top_aer,
+    event_bus_obstacles,
+)
 from .fpga_compilation_result import (
+    CircuitTiming as CircuitTiming,
     FoldedResourceMetrics as FoldedResourceMetrics,
+    LateConnection as LateConnection,
     NetworkCompilationResult as NetworkCompilationResult,
     SCNIRExternalInputManifestEntry as SCNIRExternalInputManifestEntry,
 )
@@ -96,6 +100,7 @@ from .fpga_scnir_hierarchy import (
     build_scnir_hierarchy_modules as _build_scnir_hierarchy_modules,
     resolve_hierarchy_weight_literals as _hierarchy_weight_literals,
 )
+from .fpga_step_timing import connections_in_circuit, plan_circuit_timing
 from .fpga_weight_rom import build_weight_rom as _build_weight_rom
 
 # NeuronSpec is re-exported on fpga_compiler for downstream callers.
@@ -297,22 +302,15 @@ def compile_network_to_fpga(
     # wiring.  Larger networks use weighted address-event fan-out while
     # preserving dense affine accumulation semantics.
     total_neurons = graph.total_neurons
-    has_delayed_connections = any(
-        any(
-            _normalise_connection_delay_steps(
-                getattr(conn, "delay_steps", 0),
-                int(np.asarray(conn.weights).shape[1]),
-                f"Connection {conn.src}->{conn.dst}",
-            )
+    timing = plan_circuit_timing(qgraph, sequential=interconnect == "folded")
+    warnings.extend(timing.departures)
+    if timing.late_connections:
+        warnings.append(
+            "interconnect='folded' keeps every loop in step: its populations take turns within "
+            "a step"
         )
-        for conn in qgraph.connections
-    )
-    has_threshold_connections = any(_connection_has_thresholds(conn) for conn in qgraph.connections)
-    # The AER fan-out carries addresses, not values: a graded spike's value would be lost.
-    graded_sources = {pop.name for pop in qgraph.populations if population_graded(pop)}
-    has_graded_sources = any(conn.src in graded_sources for conn in qgraph.connections)
-    # Nor does it implement plasticity: an STDP connection stays on the direct path.
-    has_plastic_connections = any(conn.plasticity is not None for conn in qgraph.connections)
+    obstacles = event_bus_obstacles(qgraph, connections_in_circuit(qgraph, timing))
+    event_bus_due = interconnect is None and total_neurons > _AER_THRESHOLD
     folded_metrics: FoldedResourceMetrics | None = None
 
     if interconnect == "folded":
@@ -350,14 +348,7 @@ def compile_network_to_fpga(
         raise NirRefusal(
             f"unknown interconnect {interconnect!r}; choose 'folded', 'direct', or None (auto)"
         )
-    elif (
-        interconnect is None
-        and total_neurons > _AER_THRESHOLD
-        and not has_delayed_connections
-        and not has_threshold_connections
-        and not has_graded_sources
-        and not has_plastic_connections
-    ):
+    elif event_bus_due and not obstacles:
         selected_interconnect = "aer"
         top_module = _build_top_aer(
             module_name,
@@ -374,26 +365,8 @@ def compile_network_to_fpga(
         )
     else:
         selected_interconnect = "direct"
-        if interconnect is None and total_neurons > _AER_THRESHOLD and has_delayed_connections:
-            warnings.append(
-                "Using direct interconnect because delayed recurrent connections require "
-                "registered one-step source semantics"
-            )
-        if interconnect is None and total_neurons > _AER_THRESHOLD and has_plastic_connections:
-            warnings.append(
-                "Using direct interconnect because STDP connections need per-synapse "
-                "weight state the address-event fan-out does not keep"
-            )
-        if interconnect is None and total_neurons > _AER_THRESHOLD and has_graded_sources:
-            warnings.append(
-                "Using direct interconnect because graded spikes carry values the address-event "
-                "fan-out does not"
-            )
-        if interconnect is None and total_neurons > _AER_THRESHOLD and has_threshold_connections:
-            warnings.append(
-                "Using direct interconnect because NIR Threshold transforms require exact "
-                "fixed-point comparator semantics"
-            )
+        if event_bus_due:
+            warnings.extend(f"Using direct interconnect because {clause}" for clause in obstacles)
         top_module = _build_top_direct(
             module_name,
             qgraph,
@@ -429,6 +402,7 @@ def compile_network_to_fpga(
         ),
         folded_metrics=folded_metrics,
         warnings=warnings,
+        timing=timing,
     )
 
     logger.info(

@@ -49,7 +49,7 @@ from typing import Any
 import numpy as np
 
 from ..compiler.equation_compiler import Q88
-from .neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
+from .neuron_graph import ConnectionSpec, GraphTiming, NeuronGraph, NeuronSpec
 from .node_parameters import require_real_numbers
 from .refusals import NirRefusal
 
@@ -85,6 +85,8 @@ class QuantisedGraph:
         Total neuron count.
     total_synapses : int
         Total synapse count.
+    timing : GraphTiming, default="registered"
+        Meaning of a connection without a delay, as in :class:`NeuronGraph`.
     """
 
     populations: list[NeuronSpec]
@@ -96,6 +98,7 @@ class QuantisedGraph:
     warnings: list[str] = field(default_factory=list)
     total_neurons: int = 0
     total_synapses: int = 0
+    timing: GraphTiming = "registered"
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -323,6 +326,7 @@ def quantise_graph(graph: NeuronGraph, q: Q88) -> QuantisedGraph:
         warnings=warnings,
         total_neurons=graph.total_neurons,
         total_synapses=graph.total_synapses,
+        timing=graph.timing,
     )
 
     logger.info(

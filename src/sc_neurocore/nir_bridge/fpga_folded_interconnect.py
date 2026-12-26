@@ -19,8 +19,8 @@ from .fpga_connection_routing import (
     _ceil_log2_at_least_one,
     _connection_sources_are_analogue,
     _external_input_layout,
-    _normalise_connection_delay_steps,
     _signed_hex,
+    connection_delays,
     delayed_input_lines,
     external_lane,
 )
@@ -42,6 +42,7 @@ from .fpga_direct_interconnect import (
     stdp_trace_lines,
     stdp_weight_lines,
 )
+from .fpga_step_timing import plan_circuit_timing, timing_comments
 from .neuron_graph import ConnectionSpec, NeuronSpec
 from .stdp import QuantisedSTDP
 from .quantise_params import QuantisedGraph
@@ -62,6 +63,18 @@ def _cond_mux(terms: Sequence[tuple[str, str]], default: str) -> str:
     return expr
 
 
+def _bus_of_step(bus: str, delay: int, *, same_tick: bool) -> str:
+    """Return the register with what the populations sent some steps before.
+
+    With ``same_tick`` a delay of zero means this tick: the populations in front have
+    already written the accumulator. Otherwise it means the last committed tick.
+    """
+    ticks = delay - same_tick
+    if ticks < 0:
+        return f"{bus}_acc"
+    return f"{bus}_bus_hist_{ticks}" if ticks else f"{bus}_bus"
+
+
 def _folded_population_input(
     pop: NeuronSpec,
     feeding: list[ConnectionSpec],
@@ -79,6 +92,7 @@ def _folded_population_input(
     idx_signal: str,
     idx_w: int,
     suffix: str,
+    same_tick: bool = False,
 ) -> tuple[list[str], str]:
     """Build one folded population's per-neuron input-current datapath.
 
@@ -120,6 +134,10 @@ def _folded_population_input(
     fixed spike-magnitude term when ``raw`` exceeds the per-neuron threshold (selected
     from the same ``case`` ROM over ``idx_signal``).
 
+    With ``same_tick`` every fan-in from a population reads one tick less far back: a
+    delay of zero reads the accumulator that the populations in front have filled in the
+    running tick, and a delay of one reads the committed bus.
+
     A connection **bias** adds a per-destination-neuron constant (held in the same
     per-neuron ``case`` ROM, ACC_WIDTH) to that connection's term list before its
     weighted fan-in, so a destination threshold wraps the bias along with the weights.
@@ -151,11 +169,7 @@ def _folded_population_input(
         ext_off = ext_offsets.get(conn.src, 0)
         spike_base = spike_offsets.get(conn.src, 0)
         analogue_base = analogue_offsets.get(conn.src, 0)
-        delay_vector = _normalise_connection_delay_steps(
-            getattr(conn, "delay_steps", 0),
-            int(weights.shape[1]),
-            f"Connection {conn.src}->{conn.dst}",
-        )
+        delay_vector = connection_delays(conn)
         source_thresholds = (
             None
             if conn.source_threshold is None
@@ -194,8 +208,7 @@ def _folded_population_input(
             if src_is_graded:
                 # Graded spiking source: the prior-tick value word from val_bus (zero
                 # without a spike), weighted like a voltage, exactly as the direct path.
-                delay = delay_vector[src]
-                val_signal = "val_bus" if delay == 0 else f"val_bus_hist_{delay}"
+                val_signal = _bus_of_step("val", delay_vector[src], same_tick=same_tick)
                 # A part-select is unsigned in Verilog: $signed keeps a negative value
                 # negative in the product and the threshold comparison.
                 val_word = (
@@ -222,8 +235,7 @@ def _folded_population_input(
                 # ago). It multiplies the weight (shifted) or, under a source threshold,
                 # gates the sign-extended weight on the voltage — exactly like the direct
                 # path's registered v_out (or its v_d{d} delay-chain) term.
-                delay = delay_vector[src]
-                v_signal = "v_bus" if delay == 0 else f"v_bus_hist_{delay}"
+                v_signal = _bus_of_step("v", delay_vector[src], same_tick=same_tick)
                 v_word = f"$signed({v_signal}[{(analogue_base + src) * data_width} +: DATA_WIDTH])"
                 if source_thresholds is not None:
                     thr = _signed_hex(int(source_thresholds[src]), data_width)
@@ -240,8 +252,7 @@ def _folded_population_input(
                     conn_terms.append(term)
             elif src_is_pop:
                 # A delay of d ticks reads the d-tick-old snapshot spike_bus_hist_d.
-                delay = delay_vector[src]
-                spike_signal = "spike_bus" if delay == 0 else f"spike_bus_hist_{delay}"
+                spike_signal = _bus_of_step("spike", delay_vector[src], same_tick=same_tick)
                 spike_bit = f"{spike_signal}[{spike_base + src}]"
                 if source_thresholds is not None:
                     thr = _signed_hex(int(source_thresholds[src]), data_width)
@@ -302,20 +313,7 @@ def _folded_population_input(
 
 def _deepest_delay(conns: Sequence[ConnectionSpec], sources: set[str]) -> int:
     """Return the longest delay of the connections that leave the given populations."""
-    return max(
-        (
-            max(
-                _normalise_connection_delay_steps(
-                    conn.delay_steps,
-                    int(np.asarray(conn.weights).shape[1]),
-                    f"Connection {conn.src}->{conn.dst}",
-                )
-            )
-            for conn in conns
-            if conn.src in sources
-        ),
-        default=0,
-    )
+    return max((max(connection_delays(conn)) for conn in conns if conn.src in sources), default=0)
 
 
 def can_fold(qgraph: QuantisedGraph, *, data_width: int) -> bool:
@@ -472,6 +470,10 @@ def build_folded_interconnect(
     (one ``DATA_WIDTH`` word per analogue source neuron), so analogue fan-in reads the
     prior-tick voltage exactly like the direct path's registered ``v_out``.
 
+    That holds for a graph with ``timing="registered"``. With ``timing="simulated"`` the
+    populations read what those in front of them wrote into the accumulators in the
+    running tick, so the circuit computes the steps of the simulation without a latency.
+
     Restricted to the :func:`can_fold` subset. Returns
     ``({neuron_module_key: pe_source}, top_module_source)`` with one PE source per
     distinct neuron type, keyed ``"{neuron_type}_pe"`` for the compilation artefacts.
@@ -520,6 +522,7 @@ def build_folded_interconnect(
         check_shared_templates(pops)  # one PE per type runs one definition
         pop_mod_keys = list(population_module_keys)
         resolved_defaults = {key: dict(vals) for key, vals in module_defaults.items()}
+    timing = plan_circuit_timing(qgraph, sequential=True)
     conns = list(qgraph.connections)
     pop_by_name = {p.name: p for p in pops}
     pop_names = set(pop_by_name)
@@ -587,9 +590,10 @@ def build_folded_interconnect(
     # from d ticks ago, so a depth-D shift-register of committed buses is held; D == 0
     # means no delayed connection of that kind and no history register is emitted.
     analogue_or_graded = set(analogue_offsets) | set(graded_offsets)
-    max_delay = _deepest_delay(conns, pop_names - analogue_or_graded)
-    max_analogue_delay = _deepest_delay(conns, set(analogue_offsets))
-    max_graded_delay = _deepest_delay(conns, set(graded_offsets))
+    max_delay, max_analogue_delay, max_graded_delay = (
+        max(0, _deepest_delay(conns, sources) - timing.aligned)
+        for sources in (pop_names - analogue_or_graded, set(analogue_offsets), set(graded_offsets))
+    )
 
     idx_w = max(1, (max(p.n_neurons for p in pops) - 1).bit_length())
     pidx_w = max(1, (len(pops) - 1).bit_length())
@@ -655,6 +659,7 @@ def build_folded_interconnect(
         f"// Auto-generated folded (time-multiplexed) top-level network: {safe_module}",
         "// SC-NeuroCore NIR → FPGA compiler — per-type shared datapath PE pool + BRAM state.",
         f"// Populations: {len(pops)} ({n_total} neurons); one neuron per cycle, shared spike bus.",
+        *timing_comments(timing),
         "`timescale 1ns / 1ps",
         "",
         f"module {safe_module} (",
@@ -857,6 +862,7 @@ def build_folded_interconnect(
             idx_signal="nidx",
             idx_w=idx_w,
             suffix=f"_{pi}",
+            same_tick=timing.aligned,
         )
         lines.append(f"    // --- population {pi} ({comment_text(pop.name)}) input current ---")
         lines.extend(decls)

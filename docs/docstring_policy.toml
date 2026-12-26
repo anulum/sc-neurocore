@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6216
+expected_file_count = 6221
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -514,7 +514,7 @@ rationale = "The mapping command on real NIR files, usable and broken."
 
 [[file]]
 path = "tests/test_cli_nir.py"
-rationale = "Exercise cli nir behaviour through the public CLI."
+rationale = "Command tests compile real NIR graphs and run the written files."
 
 [[file]]
 path = "tests/test_cli_serve.py"
@@ -24923,3 +24923,23 @@ rationale = "Real Icarus runs show that a compiled network keeps its state on a 
 [[file]]
 path = "tests/test_fpga_direct_interconnect.py"
 rationale = "The direct circuit refuses unfit connections and states its delays, thresholds and biases."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/fpga_compilation_result.py"
+rationale = "Public results of a network compilation with the timing of the circuit."
+
+[[file]]
+path = "tests/test_fpga_compiler_architecture.py"
+rationale = "The parts of the network compiler, their entry points and their imports."
+
+[[file]]
+path = "tests/test_nir_bridge/test_circuit_timing.py"
+rationale = "Steps of compiled networks are compared with the simulation and the report."
+
+[[file]]
+path = "tests/test_nir_bridge/test_fpga_scnir_base.py"
+rationale = "Streams and delay registers of compiled networks are checked by name."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/fpga_step_timing.py"
+rationale = "Public functions plan the steps of a network circuit."

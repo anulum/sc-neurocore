@@ -98,6 +98,99 @@ class FoldedResourceMetrics:
         }
 
 
+@dataclass(frozen=True)
+class LateConnection:
+    """A connection of a loop that brings its values later than in the graph.
+
+    Attributes
+    ----------
+    src : str
+        Population that sends the values.
+    dst : str
+        Population that reads them.
+    extra_steps : int
+        Steps by which they are late. A column with a longer delay is less late.
+    loop : tuple[str, ...]
+        Populations of one loop through the connection, from ``dst`` to ``src``.
+    """
+
+    src: str
+    dst: str
+    extra_steps: int
+    loop: tuple[str, ...]
+
+    def __str__(self) -> str:
+        """Return a sentence with the connection, its loop and the steps."""
+        return (
+            f"{self.src} -> {self.dst} is {self.extra_steps} step(s) late, and so is every loop "
+            f"through it, as {' -> '.join((*self.loop, self.dst))}"
+        )
+
+    def as_dict(self) -> dict[str, object]:
+        """Return the connection as JSON values."""
+        return {
+            "src": self.src,
+            "dst": self.dst,
+            "extra_steps": self.extra_steps,
+            "loop": list(self.loop),
+        }
+
+
+@dataclass(frozen=True)
+class CircuitTiming:
+    """Steps by which a circuit is behind its input.
+
+    Attributes
+    ----------
+    aligned : bool, default=False
+        Whether the circuit computes the steps of the graph, apart from ``latency_steps``
+        and ``late_connections``. Without it every connection between two populations
+        takes a step, and its delay comes on top.
+    first_steps : dict[str, int], default=field(default_factory=dict)
+        Steps of the circuit that pass before each population computes its first one.
+    late_connections : tuple[LateConnection, ...], default=()
+        Connections that no waiting brings into step, because they close a loop with
+        fewer steps of delay than connections.
+    reason : str, default=""
+        Why a graph with the timing of the simulation was not aligned.
+    """
+
+    aligned: bool = False
+    first_steps: dict[str, int] = field(default_factory=dict)
+    late_connections: tuple[LateConnection, ...] = ()
+    reason: str = ""
+
+    @property
+    def latency_steps(self) -> int:
+        """Steps between an input and the spikes of the same step on ``spike_bus``."""
+        return max(self.first_steps.values(), default=0)
+
+    @property
+    def departures(self) -> tuple[str, ...]:
+        """Sentences on everything but the latency that the graph does not have."""
+        if self.aligned:
+            return tuple(map(str, self.late_connections))
+        return (f"{self}, because {self.reason}",) if self.reason else ()
+
+    def __str__(self) -> str:
+        """Return the meaning of the output in one sentence."""
+        if self.aligned:
+            return (
+                f"spike_bus shows a step of the graph {self.latency_steps} step(s) after its input"
+            )
+        return "every connection between two populations takes a step beside its delay"
+
+    def as_dict(self) -> dict[str, object]:
+        """Return the timing as JSON values."""
+        return {
+            "aligned": self.aligned,
+            "latency_steps": self.latency_steps,
+            "first_steps": dict(self.first_steps),
+            "late_connections": [connection.as_dict() for connection in self.late_connections],
+            "reason": self.reason,
+        }
+
+
 @dataclass
 class NetworkCompilationResult:
     """All artefacts from a network-level FPGA compilation.
@@ -135,6 +228,8 @@ class NetworkCompilationResult:
         Deterministic flattened input-bus layout for external source names.
     scnir_hierarchy_modules : dict[str, str]
         Standalone SC-NIR hierarchy boundary modules keyed by module name.
+    timing : CircuitTiming
+        Steps between an input and its spikes, and the connections that are late.
     """
 
     neuron_modules: dict[str, str]
@@ -152,10 +247,13 @@ class NetworkCompilationResult:
     scnir_hierarchy_modules: dict[str, str]
     folded_metrics: FoldedResourceMetrics | None = None
     warnings: list[str] = field(default_factory=list)
+    timing: CircuitTiming = field(default_factory=CircuitTiming)
 
 
 # Preserve the historical public import and pickle path after extracting these
 # contracts from ``fpga_compiler``.
 SCNIRExternalInputManifestEntry.__module__ = "sc_neurocore.nir_bridge.fpga_compiler"
+LateConnection.__module__ = "sc_neurocore.nir_bridge.fpga_compiler"
+CircuitTiming.__module__ = "sc_neurocore.nir_bridge.fpga_compiler"
 FoldedResourceMetrics.__module__ = "sc_neurocore.nir_bridge.fpga_compiler"
 NetworkCompilationResult.__module__ = "sc_neurocore.nir_bridge.fpga_compiler"

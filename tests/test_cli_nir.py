@@ -173,6 +173,7 @@ class TestCompileNirCommand:
         assert rc == 0
         out = capsys.readouterr().out
         assert "Interconnect: folded" in out
+        assert "Timing: spike_bus shows a step of the graph 0 step(s) after its input" in out
         assert "Folded datapath: 1 population(s), 1 PE" in out
         assert "collapses 2 direct neuron instances" in out
         # The folded resource counts are mapped onto a pre-synthesis area estimate.
@@ -569,7 +570,7 @@ class TestCompileNirCommand:
     def test_compile_nir_recurrent_network_matches_fixed_point_reference(
         self, tmp_path: Path
     ) -> None:
-        """A spike returns to the network by its recurrent weights as the recurrence says."""
+        """A neuron reads in each step the spike that it sent in the step before."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "recurrent_equivalence_fixture.nir"
         nir.write(str(model_path), _recurrent_lif_nir_graph())
@@ -606,7 +607,7 @@ class TestCompileNirCommand:
         assert _parse_recurrent_equivalence_stdout(stdout) == _recurrent_fixed_point_reference(8)
 
     def test_compile_nir_aer_network_matches_fixed_point_reference(self, tmp_path: Path) -> None:
-        """Two layers on the event bus follow the fixed-point recurrence in every step."""
+        """The second layer runs a step behind the first, and the bus shows both in step."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "aer_equivalence_fixture.nir"
         nir.write(str(model_path), _aer_lif_nir_graph())
@@ -632,6 +633,9 @@ class TestCompileNirCommand:
         manifest = json.loads((out_dir / "scnir_source_manifest.json").read_text(encoding="utf-8"))
         assert manifest["interconnect"] == "aer"
         assert manifest["total_neurons"] == 67
+        timing = json.loads((out_dir / "circuit_timing.json").read_text(encoding="utf-8"))
+        assert timing["latency_steps"] == 1
+        assert sorted(timing["first_steps"].values()) == [0, 1]
         stdout = _simulate_network_with_testbench(
             out_dir,
             module_name=module_name,

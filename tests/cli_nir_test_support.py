@@ -623,8 +623,8 @@ module tb;
         for (cycle = 0; cycle < 8; cycle = cycle + 1) begin
             i0_pre = uut.p0_n0_I;
             i1_pre = uut.p0_n1_I;
-            d0_pre = uut.p0_n0_spike_d1;
-            d1_pre = uut.p0_n1_spike_d1;
+            d0_pre = uut.p0_n0_spike;
+            d1_pre = uut.p0_n1_spike;
             #1 clk = 1'b1;
             #1 $display(
                 "cycle %0d i0_pre %0d d0_pre %0d v0 %0d s0 %0d d0_post %0d i0_post %0d i1_pre %0d d1_pre %0d v1 %0d s1 %0d d1_post %0d i1_post %0d",
@@ -633,13 +633,13 @@ module tb;
                 d0_pre,
                 uut.p0_n0_v,
                 spike_bus[0],
-                uut.p0_n0_spike_d1,
+                uut.p0_n0_spike,
                 uut.p0_n0_I,
                 i1_pre,
                 d1_pre,
                 uut.p0_n1_v,
                 spike_bus[1],
-                uut.p0_n1_spike_d1,
+                uut.p0_n1_spike,
                 uut.p0_n1_I
             );
             #1 clk = 1'b0;
@@ -857,7 +857,6 @@ def _recurrent_fixed_point_reference(
 ) -> list[tuple[int, int, int, int, int, int, int, int, int, int, int, int, int]]:
     ext_current = 0x2000
     voltages = [0, 0]
-    spike_outputs = [0, 0]
     delayed_spikes = [0, 0]
     rows: list[tuple[int, int, int, int, int, int, int, int, int, int, int, int, int]] = []
 
@@ -874,7 +873,7 @@ def _recurrent_fixed_point_reference(
             observed.append((observed_voltage, spike, next_voltage))
             next_voltages.append(next_voltage)
 
-        delayed_post = spike_outputs.copy()
+        delayed_post = [spike for _, spike, _ in observed]
         current_post = [
             ext_current + (0x0020 if delayed_post[0] else 0),
             ext_current + (-0x0040 if delayed_post[1] else 0),
@@ -897,7 +896,6 @@ def _recurrent_fixed_point_reference(
             )
         )
         voltages = next_voltages
-        spike_outputs = [observed[0][1], observed[1][1]]
         delayed_spikes = delayed_post
 
     return rows
@@ -951,28 +949,27 @@ def _aer_fixed_point_reference(
     hidden_voltage = 0
     output_voltage = 0
     hidden_spike = 0
+    hidden_shown = 0  # spike_bus shows the first layer when the second has read it
     hidden_current = 4 * ((0x2000 * 0x0020) >> 8)
     rows: list[tuple[int, int, int, int, int, int, int, int, int, int]] = []
 
     for cycle in range(cycles):
-        hidden_pre = 65 if hidden_spike else 0
-        output_current_pre = -0x0010 * hidden_pre
+        output_current_pre = -0x0010 * 65 * hidden_spike
         observed_hidden, next_hidden_spike, next_hidden_voltage = _lif_q88_step(
             hidden_voltage, hidden_current
         )
         observed_output, next_output_spike, next_output_voltage = _lif_q88_step(
             output_voltage, output_current_pre
         )
-        hidden_post = 65 if next_hidden_spike else 0
-        output_current_post = -0x0010 * hidden_post
+        output_current_post = -0x0010 * 65 * next_hidden_spike
         rows.append(
             (
                 cycle,
-                hidden_pre,
-                hidden_post,
+                65 * hidden_shown,
+                65 * hidden_spike,
                 hidden_current,
                 observed_hidden,
-                next_hidden_spike,
+                hidden_spike,
                 output_current_pre,
                 output_current_post,
                 observed_output,
@@ -980,6 +977,7 @@ def _aer_fixed_point_reference(
             )
         )
         hidden_voltage = next_hidden_voltage
+        hidden_shown = hidden_spike
         hidden_spike = next_hidden_spike
         output_voltage = next_output_voltage
 

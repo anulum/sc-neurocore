@@ -156,6 +156,26 @@ def _external_input_manifest(graph: QuantisedGraph) -> tuple[SCNIRExternalInputM
     )
 
 
+def connection_delays(conn: ConnectionSpec) -> DelayVector:
+    """Return the delay of every source column of a connection.
+
+    Parameters
+    ----------
+    conn : ConnectionSpec
+        Connection with one delay for all columns or with one for each.
+
+    Returns
+    -------
+    DelayVector
+        Whole steps, one entry for each column of the weights.
+    """
+    return _normalise_connection_delay_steps(
+        conn.delay_steps,
+        int(np.asarray(conn.weights).shape[1]),
+        f"Connection {conn.src}->{conn.dst}",
+    )
+
+
 def external_lane(lane: int, delay: int) -> str:
     """Return the Verilog name of an input lane as it was some steps ago.
 
@@ -207,13 +227,7 @@ def delayed_input_lines(
         (delay, offsets[conn.src] + column)
         for conn in conns
         if conn.src in offsets
-        for column, delay in enumerate(
-            _normalise_connection_delay_steps(
-                conn.delay_steps,
-                int(np.asarray(conn.weights).shape[1]),
-                f"Connection {conn.src}->{conn.dst}",
-            )
-        )
+        for column, delay in enumerate(connection_delays(conn))
         if delay
     }
     lines: list[str] = []

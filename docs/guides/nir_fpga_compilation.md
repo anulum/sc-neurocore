@@ -391,10 +391,46 @@ them and names the node:
 - Widths that do not match from one node to the next, a node without an input, and a node
   type that the converter does not know.
 
-Each connection between two populations takes one clock of the circuit, a feedback
-connection one more. A population behind another one therefore spikes one step later than
-in `SCNetwork.step()`, and what a population sends around a loop returns one step later
-for every connection of the loop.
+The circuit computes the steps of `SCNetwork.step()`. A population keeps its spikes in a
+register, so one behind another starts a step later, and the values on shorter paths wait
+for those on the longest. All populations show the same step on `spike_bus`, and
+`result.timing.latency_steps` says how many steps it comes behind its input. Hold the last
+input, or give zeros, for that many steps to read the end of a run.
+
+A loop can keep up only if its delays, with the step of the way back, are as many as its
+connections. Otherwise it returns later than in the graph, and
+`result.timing.late_connections` names the connection, a loop through it and the steps, as
+do the header of the circuit and `result.warnings`:
+
+```python
+import nir
+import numpy as np
+from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
+
+one = np.ones(2)
+nodes = {name: nir.LIF(tau=20 * one, r=one, v_leak=0 * one, v_threshold=one) for name in "ab"}
+nodes["input"] = nir.Input(np.array([2]))
+nodes["output"] = nir.Output(np.array([2]))
+edges = [("input", "a"), ("a", "b"), ("b", "a"), ("b", "output")]
+graph = from_scnetwork(from_nir(nir.NIRGraph(nodes=nodes, edges=edges)))
+
+direct = compile_network_to_fpga(graph, interconnect="direct")
+print(direct.timing.latency_steps, *direct.timing.late_connections)
+# 1 b -> a is 1 step(s) late, and so is every loop through it, as a -> b -> a
+
+folded = compile_network_to_fpga(graph, interconnect="folded")
+print(folded.timing.latency_steps, folded.timing.late_connections)
+# 0 ()
+```
+
+With `interconnect="folded"` the populations take turns within a step. The circuit then
+has no latency, and every loop stays in step.
+
+A `NeuronGraph` that you build yourself keeps `timing="registered"`: every connection
+between two populations takes a step, and `delay_steps` come on top. Set
+`timing="simulated"` for the meaning above. A network that learns with STDP, or whose
+values would wait more than 1024 steps, is not aligned either; `result.timing.reason` and
+a warning say so.
 
 ### 4.4 Quantisation Features
 
@@ -825,10 +861,10 @@ integer reference.
 
 The direct interconnect grows with the number of neurons and synapses.  Larger
 networks use weighted event fan-out for spike-producing source populations
-while preserving fixed-point affine accumulation at each destination. Graphs
-with delayed recurrent connections use direct interconnect so the generated RTL
-can register one-step source values exactly instead of collapsing feedback into
-same-cycle combinational fan-in. Record
+while preserving fixed-point affine accumulation at each destination. A graph
+in which a population reads the spikes of an earlier step, because of a delay or
+beside a longer path, uses the direct interconnect, since the event bus keeps no
+spikes. Record
 compile-time measurements from the target host before using this table in a
 report:
 

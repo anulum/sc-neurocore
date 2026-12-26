@@ -125,6 +125,7 @@ def from_scnetwork(
         output_pop=output_pop,
         dt=global_dt,
         hierarchy=hierarchy,
+        timing="simulated",
     )
     logger.info(
         "Built NeuronGraph: %d populations, %d connections, %d neurons, %d synapses",

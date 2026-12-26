@@ -438,37 +438,20 @@ def test_a_nested_graph_behind_other_nodes_reads_what_they_send() -> None:
     ]
 
 
+#: Two connections between the same nodes, which an SC-NIR document does not hold.
+_TWICE = {"two thresholds of one source", "a threshold behind weights beside other weights"}
+
+
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog/vvp not installed")
 @pytest.mark.parametrize("interconnect", ["direct", "folded"])
-@pytest.mark.parametrize(
-    ("name", "layers"),
-    [
-        ("two weights into one population", {"a": 0}),
-        ("a weight beside a direct edge", {"a": 0}),
-        ("two weights in a row", {"a": 0}),
-        ("a scale in front of a threshold", {"a": 0}),
-        ("a scale behind a threshold", {"a": 0}),
-        ("one value for all neurons", {"a": 0}),
-        ("a delay of the input", {"a": 0, "b": 0}),
-        ("a delay and a threshold of the input", {"a": 0}),
-        ("a population that reads nothing in front of one that reads", {"free": 0, "a": 0}),
-        ("one weight behind two populations", {"a": 0, "b": 0, "c": 1}),
-        ("delays on both sides of the weights", {"a": 0, "b": 1}),
-    ],
-)
-def test_the_circuit_spikes_like_the_graph(
-    name: str, layers: dict[str, int], interconnect: Any, tmp_path: Path
-) -> None:
-    """Both circuits spike like the graph, one step later for every layer in front."""
+@pytest.mark.parametrize("name", sorted(GRAPHS.keys() - _TWICE))
+def test_the_circuit_spikes_like_the_graph(name: str, interconnect: Any, tmp_path: Path) -> None:
+    """In every step of the graph both circuits give out the spikes of the simulation."""
     graph = _graph(*GRAPHS[name])
-    simulated = _simulated(graph, {"input": _drive()})
 
     spikes = circuit_spikes(graph, _drive(), tmp_path / "circuit", interconnect)
 
-    assert spikes.keys() == simulated.keys()
-    for population, layer in layers.items():
-        silent = [[0, 0]] * layer
-        assert spikes[population] == [*silent, *simulated[population]][:_STEPS]
+    assert spikes == _simulated(graph, {"input": _drive()})
 
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog/vvp not installed")
@@ -492,9 +475,7 @@ def test_a_network_on_the_event_bus_keeps_every_edge(tmp_path: Path) -> None:
 
     spikes = circuit_spikes(graph, drive, tmp_path / "circuit")
 
-    simulated = _simulated(graph, {"input": drive})
-    assert spikes["a"] == simulated["a"]
-    assert spikes["b"] == [[0] * width, *simulated["b"]][:_STEPS]
+    assert spikes == _simulated(graph, {"input": drive})
     assert 0 < np.sum(spikes["b"]) < width * _STEPS
 
 

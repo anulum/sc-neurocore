@@ -21,6 +21,7 @@ _RESPONSIBILITY_ENTRYPOINTS = {
     "fpga_folded_interconnect.py": "build_folded_interconnect",
     "fpga_neuron_rtl.py": "build_neuron_module",
     "fpga_scnir_hierarchy.py": "build_scnir_hierarchy_modules",
+    "fpga_step_timing.py": "plan_circuit_timing",
     "fpga_weight_rom.py": "build_weight_rom",
 }
 
@@ -31,6 +32,7 @@ def _tree(filename: str) -> ast.Module:
 
 
 def test_facade_owns_only_resource_policy_and_pipeline_composition() -> None:
+    """The entry module defines the resource check and the entry point, nothing else."""
     tree = _tree("fpga_compiler.py")
     definitions = {
         node.name
@@ -42,6 +44,7 @@ def test_facade_owns_only_resource_policy_and_pipeline_composition() -> None:
 
 
 def test_responsibility_modules_are_acyclic_and_expose_their_entrypoint() -> None:
+    """Every part defines its entry point and none of them imports the entry module."""
     for filename, entrypoint in _RESPONSIBILITY_ENTRYPOINTS.items():
         tree = _tree(filename)
         definitions = {

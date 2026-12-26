@@ -43310,6 +43310,21 @@ root : int
 
 ## Module `nir_bridge.fpga_aer_interconnect`
 
+### Function `event_bus_obstacles(qgraph, conns)`
+Return what the address-event fan-out cannot carry of a network.
+
+Parameters
+----------
+qgraph : QuantisedGraph
+    Quantised graph.
+conns : Sequence&#91;ConnectionSpec&#93;
+    Its connections with the steps that their values wait in the circuit.
+
+Returns
+-------
+tuple&#91;str, ...&#93;
+    A clause for every obstacle, none if the fan-out serves the network.
+
 ### Function `build_aer_interconnect(module_name, qgraph, *, data_width, fraction, bitstream_length, scnir_stream_count, scnir_source_module_count, scnir_hierarchy, scnir_semantic_hierarchy_stream_ids, population_module_keys, module_defaults)`
 Generate weighted event-bus top-level interconnect.
 
@@ -43355,7 +43370,7 @@ Raises
 ------
 NirRefusal
     If hierarchy metadata cannot be represented by the address-event
-    interconnect contract.
+    interconnect contract, or :func:`event_bus_obstacles` names an obstacle.
 
 ---
 
@@ -43411,6 +43426,51 @@ param_rom_bits : int
 - **as_dict**()
   - Return a deterministic plain-``int`` mapping for manifests/JSON.
 
+### Class `LateConnection`
+A connection of a loop that brings its values later than in the graph.
+
+Attributes
+----------
+src : str
+    Population that sends the values.
+dst : str
+    Population that reads them.
+extra_steps : int
+    Steps by which they are late. A column with a longer delay is less late.
+loop : tuple&#91;str, ...&#93;
+    Populations of one loop through the connection, from ``dst`` to ``src``.
+
+- **__str__**()
+  - Return a sentence with the connection, its loop and the steps.
+- **as_dict**()
+  - Return the connection as JSON values.
+
+### Class `CircuitTiming`
+Steps by which a circuit is behind its input.
+
+Attributes
+----------
+aligned : bool, default=False
+    Whether the circuit computes the steps of the graph, apart from ``latency_steps``
+    and ``late_connections``. Without it every connection between two populations
+    takes a step, and its delay comes on top.
+first_steps : dict&#91;str, int&#93;, default=field(default_factory=dict)
+    Steps of the circuit that pass before each population computes its first one.
+late_connections : tuple&#91;LateConnection, ...&#93;, default=()
+    Connections that no waiting brings into step, because they close a loop with
+    fewer steps of delay than connections.
+reason : str, default=""
+    Why a graph with the timing of the simulation was not aligned.
+
+- **latency_steps**()
+  - Steps between an input and the spikes of the same step on ``spike_bus``.
+- **departures**()
+  - Sentences on everything but the latency that the graph does not have.
+- **__str__**()
+  - Return the meaning of the output in one sentence.
+- **as_dict**()
+  - Return the timing as JSON values.
+
 ### Class `NetworkCompilationResult`
 All artefacts from a network-level FPGA compilation.
 
@@ -43447,6 +43507,8 @@ scnir_external_inputs : tuple&#91;SCNIRExternalInputManifestEntry, ...&#93;
     Deterministic flattened input-bus layout for external source names.
 scnir_hierarchy_modules : dict&#91;str, str&#93;
     Standalone SC-NIR hierarchy boundary modules keyed by module name.
+timing : CircuitTiming
+    Steps between an input and its spikes, and the connections that are late.
 
 
 ---
@@ -43529,6 +43591,19 @@ Raises
 NirRefusal
     If a connection matrix, endpoint width, bias, threshold, or delay is
     inconsistent with its source and destination populations.
+
+### Function `connection_delays(conn)`
+Return the delay of every source column of a connection.
+
+Parameters
+----------
+conn : ConnectionSpec
+    Connection with one delay for all columns or with one for each.
+
+Returns
+-------
+DelayVector
+    Whole steps, one entry for each column of the weights.
 
 ### Function `external_lane(lane, delay)`
 Return the Verilog name of an input lane as it was some steps ago.
@@ -43725,6 +43800,10 @@ double-buffer the direct interconnect's registered spikes provide. An analogue
 source population's membrane voltage is committed the same way to a global ``v_bus``
 (one ``DATA_WIDTH`` word per analogue source neuron), so analogue fan-in reads the
 prior-tick voltage exactly like the direct path's registered ``v_out``.
+
+That holds for a graph with ``timing="registered"``. With ``timing="simulated"`` the
+populations read what those in front of them wrote into the accumulators in the
+running tick, so the circuit computes the steps of the simulation without a latency.
 
 Restricted to the :func:`can_fold` subset. Returns
 ``({neuron_module_key: pe_source}, top_module_source)`` with one PE source per
@@ -43961,6 +44040,109 @@ Raises
 ------
 ValueError
     If a hierarchy port has a non-positive width.
+
+---
+
+## Module `nir_bridge.fpga_step_timing`
+
+### Function `plan_circuit_timing(graph, *, sequential)`
+Choose the first step of every population, as early as the paths allow.
+
+Parameters
+----------
+graph : QuantisedGraph
+    Network of the circuit. A weight of zero joins nothing.
+sequential : bool, default=False
+    Whether the circuit computes the populations one after another within a step, so
+    that a population reads what those before it send in the same step.
+
+Returns
+-------
+CircuitTiming
+    The first steps. A loop with fewer steps of delay than connections cannot keep up
+    with the graph; its connection with the longest delay is late. A graph whose
+    connections learn, or whose paths would wait longer than a circuit keeps values, is
+    not aligned.
+
+Raises
+------
+NirRefusal
+    A population would read itself within the step, or, in a sequential circuit, a
+    population that stands behind it.
+
+### Function `connections_in_circuit(graph, timing)`
+Return the connections with the steps that their values spend in registers.
+
+Parameters
+----------
+graph : QuantisedGraph
+    Network of the circuit.
+timing : CircuitTiming
+    Its first steps.
+
+Returns
+-------
+list&#91;ConnectionSpec&#93;
+    The connections of the graph. In an aligned circuit ``delay_steps`` counts the
+    registers behind the output of the source, or behind the input of the circuit.
+
+### Function `timing_comments(timing)`
+Return what the header of a circuit says about its steps.
+
+Parameters
+----------
+timing : CircuitTiming
+    Timing of the circuit.
+
+Returns
+-------
+list&#91;str&#93;
+    Verilog comments: the meaning of the output, then every departure from the graph.
+
+### Function `start_lines(timing)`
+Return the register that lets the later populations start.
+
+Parameters
+----------
+timing : CircuitTiming
+    First steps of the populations.
+
+Returns
+-------
+list&#91;str&#93;
+    Verilog lines, none if all populations start at once.
+
+### Function `step_enable(timing, population)`
+Return the Verilog condition of a clock on which a population computes a step.
+
+Parameters
+----------
+timing : CircuitTiming
+    First steps of the populations.
+population : str
+    Name of the population.
+
+Returns
+-------
+str
+    ``en``, for a later population together with its bit of ``started``.
+
+### Function `spike_bus_lines(populations, timing, spike)`
+Return the drivers of the output bus, on which all populations show the same step.
+
+Parameters
+----------
+populations : Sequence&#91;NeuronSpec&#93;
+    Populations in the order of the bus.
+timing : CircuitTiming
+    Their first steps.
+spike : Callable&#91;&#91;NeuronSpec, int&#93;, str&#93;
+    Name of the spike of one neuron.
+
+Returns
+-------
+list&#91;str&#93;
+    Verilog lines.
 
 ---
 
@@ -44346,6 +44528,12 @@ dt : float
     Global simulation timestep.
 hierarchy : tuple&#91;HierarchyInstanceSpec, ...&#93;
     Nested instances flattened for hardware lowering.
+timing : {"registered", "simulated"}
+    What a connection between two populations without a delay means. ``"registered"``:
+    its target reads what the source sent in the step before, and ``delay_steps`` come
+    on top. ``"simulated"``: its target reads what the source sends in the same step, as
+    in :class:`~sc_neurocore.nir_bridge.parser.SCNetwork`, and ``delay_steps`` are all
+    the steps it takes.
 
 - **total_neurons**()
   - Return the neuron count across all populations.
@@ -44814,6 +45002,8 @@ total_neurons : int
     Total neuron count.
 total_synapses : int
     Total synapse count.
+timing : GraphTiming, default="registered"
+    Meaning of a connection without a delay, as in :class:`NeuronGraph`.
 
 
 ### Function `quantise_graph(graph, q)`
@@ -60298,7 +60488,8 @@ ValueError
 Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
 The result carries ``interchange_notes``: what importing the graph assumed
-(the timestep, the reset rule, recurrent delays) or approximated.
+(the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says
+how many steps the spikes come behind their input, and which loops are late.
 
 ### Function `compile_nir_file_bytes(data, **options)`
 Compile a standard ``.nir`` (HDF5) document supplied as raw bytes.

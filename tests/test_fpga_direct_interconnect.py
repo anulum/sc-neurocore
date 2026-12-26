@@ -102,7 +102,7 @@ def test_direct_interconnect_emits_delay_threshold_and_bias_semantics() -> None:
     assert "p1_n0_c0_raw =" in result.top_module
     assert "p0_n1_spike_d2" in result.top_module
     assert "34'sh000000020 +" in result.top_module
-    assert any("delayed recurrent connections" in warning for warning in result.warnings)
+    assert any("spikes of earlier steps" in warning for warning in result.warnings)
     assert any("NIR Threshold transforms" in warning for warning in result.warnings)
 
 

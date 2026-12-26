@@ -22,6 +22,7 @@ from sc_neurocore.nir_bridge.neuron_graph_builder import (
 from sc_neurocore.nir_bridge.neuron_graph_contracts import (
     ConnectionSpec as ConnectionSpec,
     DelaySteps as DelaySteps,
+    GraphTiming as GraphTiming,
     HierarchyInstanceSpec as HierarchyInstanceSpec,
     NeuronGraph as NeuronGraph,
     NeuronSpec as NeuronSpec,

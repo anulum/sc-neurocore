@@ -185,8 +185,9 @@ sc-neurocore compile-nir model.nir \
 `compile-nir` accepts `.nir` files; it does not read ONNX models. It rejects `data-width <= 1`, negative
 fractions, and `fraction >= data-width` before loading the graph. Generated
 bundles include the top module, neuron modules, weight ROM, stochastic source
-modules, hierarchy boundary modules when present, `scnir_document.json`, and
-`scnir_source_manifest.json`. Folded builds additionally write
+modules, hierarchy boundary modules when present, `scnir_document.json`,
+`scnir_source_manifest.json`, and `circuit_timing.json`, which says how many steps the
+spikes come behind their input and which loops are late. Folded builds additionally write
 `folded_metrics.json`.
 
 Compile an IR graph and record what each operation is guaranteed by:

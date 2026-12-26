@@ -40,6 +40,9 @@ def circuit_spikes(
 ) -> dict[str, list[list[int]]]:
     """Return the spikes of every population in every step of the compiled graph.
 
+    The circuit runs on without an input for the steps that its timing says it is behind,
+    and the output before the first step has to be silent.
+
     Parameters
     ----------
     graph : nir.NIRGraph
@@ -68,6 +71,8 @@ def circuit_spikes(
         fraction=_FRACTION,
     )
     folded = interconnect == "folded"
+    late = result.timing.latency_steps
+    drive = np.concatenate([drive, np.zeros((late, drive.shape[1]))])
     feed = "\n".join(f"        drive[{step}] = {_words(row)};" for step, row in enumerate(drive))
     bench = f"""`timescale 1ns / 1ps
 module bench;
@@ -108,6 +113,8 @@ endmodule
         ["vvp", "-n", "bench.vvp"], cwd=folder, check=True, capture_output=True, text=True
     )
     rows = [[int(bit) for bit in reversed(line)] for line in ran.stdout.split()]
+    assert len(rows) == len(drive) and not np.any(rows[:late])
+    rows = rows[late:]
     spikes: dict[str, list[list[int]]] = {}
     start = 0
     for population in lowered.populations:

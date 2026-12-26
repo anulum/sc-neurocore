@@ -15,14 +15,19 @@ from ..hdl_gen._ident import comment_text, sanitize_ident
 from ..ir.scnir_schema import SCNIRHierarchyInstance
 from .fpga_connection_routing import (
     _ceil_log2_at_least_one,
+    _connection_has_thresholds,
     _connection_sources_are_analogue,
     _external_input_layout,
     _signed_hex,
+    connection_delays,
+    delayed_input_lines,
+    external_lane,
 )
 from .fpga_neuron_rtl import (
     _neuron_param_override,
     plan_population_modules,
     population_draws,
+    population_graded,
     population_stream,
 )
 from .fpga_scnir_hierarchy import (
@@ -31,9 +36,51 @@ from .fpga_scnir_hierarchy import (
     _hierarchy_weight_expr,
     _scnir_connection_stream_id,
 )
-from .neuron_graph import NeuronSpec
+from .fpga_step_timing import (
+    connections_in_circuit,
+    plan_circuit_timing,
+    spike_bus_lines,
+    start_lines,
+    step_enable,
+    timing_comments,
+)
+from .neuron_graph import ConnectionSpec, NeuronSpec
 from .quantise_params import QuantisedGraph
 from .refusals import NirRefusal
+
+
+def event_bus_obstacles(qgraph: QuantisedGraph, conns: Sequence[ConnectionSpec]) -> tuple[str, ...]:
+    """Return what the address-event fan-out cannot carry of a network.
+
+    Parameters
+    ----------
+    qgraph : QuantisedGraph
+        Quantised graph.
+    conns : Sequence[ConnectionSpec]
+        Its connections with the steps that their values wait in the circuit.
+
+    Returns
+    -------
+    tuple[str, ...]
+        A clause for every obstacle, none if the fan-out serves the network.
+    """
+    pops = {pop.name for pop in qgraph.populations}
+    graded = {pop.name for pop in qgraph.populations if population_graded(pop)}
+    found = {
+        "connections with a delay, and those beside a longer path, need registers for the "
+        "spikes of earlier steps": any(
+            conn.src in pops and any(connection_delays(conn)) for conn in conns
+        ),
+        "STDP connections need per-synapse weight state the address-event fan-out does not "
+        "keep": any(conn.plasticity is not None for conn in conns),
+        "graded spikes carry values the address-event fan-out does not": any(
+            conn.src in graded for conn in conns
+        ),
+        "NIR Threshold transforms require exact fixed-point comparator semantics": any(
+            _connection_has_thresholds(conn) for conn in conns
+        ),
+    }
+    return tuple(clause for clause, met in found.items() if met)
 
 
 def build_aer_interconnect(
@@ -94,10 +141,15 @@ def build_aer_interconnect(
     ------
     NirRefusal
         If hierarchy metadata cannot be represented by the address-event
-        interconnect contract.
+        interconnect contract, or :func:`event_bus_obstacles` names an obstacle.
     """
     pops = qgraph.populations
-    conns = qgraph.connections
+    timing = plan_circuit_timing(qgraph)
+    conns = connections_in_circuit(qgraph, timing)
+    obstacles = event_bus_obstacles(qgraph, conns)
+    if obstacles:
+        raise NirRefusal(f"The address-event fan-out cannot carry this network: {obstacles[0]}")
+    delays = {id(conn): connection_delays(conn) for conn in conns}
     safe_module = sanitize_ident(module_name, context="module name")
     pop_by_name = {pop.name: pop for pop in pops}
     pop_index = {pop.name: idx for idx, pop in enumerate(pops)}
@@ -161,6 +213,7 @@ def build_aer_interconnect(
         "// SC-NeuroCore NIR → FPGA compiler",
         f"// Interconnect: weighted event routing ({qgraph.total_neurons} neurons)",
         f"// Populations: {len(pops)}, Connections: {len(conns)}",
+        *timing_comments(timing),
         "`timescale 1ns / 1ps",
         "",
         f"module {safe_module} (",
@@ -204,6 +257,8 @@ def build_aer_interconnect(
             f"I_ext_flat[{base} +: DATA_WIDTH];"
         )
     lines.append("")
+    lines.extend(delayed_input_lines(conns, external_offsets, external_width, data_width, "en"))
+    lines.extend(start_lines(timing))
 
     for pop_idx, pop in enumerate(pops):
         mod_key = pop_mod_keys[pop_idx]
@@ -232,7 +287,7 @@ def build_aer_interconnect(
                     f"    {mod}{override} {prefix}_inst (",
                     "        .clk(clk),",
                     "        .rst_n(rst_n),",
-                    "        .en(en),",
+                    f"        .en({step_enable(timing, pop.name)}),",
                     f"        .I_t({prefix}_I),",
                     f"        .spike_out({prefix}_spike),",
                     f"        .v_out({prefix}_v)",
@@ -297,13 +352,15 @@ def build_aer_interconnect(
                     )
 
                     if src_pop is None:
-                        external_idx = external_offsets[conn.src] + src_idx
+                        ext_input = external_lane(
+                            external_offsets[conn.src] + src_idx, delays[id(conn)][src_idx]
+                        )
                         mul = f"{term_base}_mul"
                         term = f"{term_base}_term"
                         term_defs.extend(
                             [
                                 f"    wire signed [{product_width - 1}:0] {mul} = "
-                                f"ext_input_{external_idx} * {weight_expr};",
+                                f"{ext_input} * {weight_expr};",
                                 f"    wire signed [ACC_WIDTH - 1:0] {term} = {mul} >>> {fraction};",
                             ]
                         )
@@ -354,11 +411,7 @@ def build_aer_interconnect(
             lines.append(f"    assign {prefix}_I = sat_acc({prefix}_I_acc_next);")
 
     lines.append("")
-    for pop in pops:
-        for neuron_idx in range(pop.n_neurons):
-            prefix = neuron_prefix(pop, neuron_idx)
-            bus_idx = pop_offsets[pop.name] + neuron_idx
-            lines.append(f"    assign spike_bus[{bus_idx}] = {prefix}_spike;")
+    lines.extend(spike_bus_lines(pops, timing, lambda pop, k: f"{neuron_prefix(pop, k)}_spike"))
 
     lines.extend(["", "endmodule", ""])
     return "\n".join(lines)

@@ -102,7 +102,8 @@ def compile_nir_graph(
     """Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
     The result carries ``interchange_notes``: what importing the graph assumed
-    (the timestep, the reset rule, recurrent delays) or approximated.
+    (the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says
+    how many steps the spikes come behind their input, and which loops are late.
     """
     if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.fullmatch(module_name):
         raise ValueError("Invalid module_name: expected a Verilog identifier up to 128 chars.")
@@ -127,6 +128,7 @@ def compile_nir_graph(
         "neuron_modules": dict(result.neuron_modules),
         "weight_rom": result.weight_rom,
         "source_modules": dict(result.scnir_source_modules),
+        "timing": result.timing.as_dict(),
         "warnings": list(result.warnings),
         "interchange_notes": [note.to_dict() for note in network.interchange_notes],
     }
