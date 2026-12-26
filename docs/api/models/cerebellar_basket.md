@@ -1,6 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of CerebellarBasketNeuron -->
+
 # CerebellarBasketNeuron
 
 **Module:** `engine/src/neurons/interneurons/cerebellar_basket_neuron.rs`
+**Python:** `sc_neurocore.neurons.models.cerebellar_basket_neuron`
 **Reference:** Midtgaard, J. Physiol. 457, 1992 / Hausser & Clark, Neuron 19(3), 1997 / Wang & Buzsaki, J. Neurosci. 16(20), 1996
 **Family:** Hodgkin-Huxley variant, perisomatic-targeting cerebellar interneuron
 **State variables:** `v` (membrane potential), `h` (Na+ inactivation), `n` (K+ activation), `a` (A-type K+ activation), `b` (A-type K+ inactivation), `ca` (intracellular Ca2+ concentration)
@@ -147,4 +156,4 @@ The cerebellar basket model is the only interneuron with explicit intracellular 
 2. **Ca2+ entry threshold at -20 mV.** The simplified voltage-gated Ca2+ entry activates only during APs (threshold crossing coincides with v_threshold=-20). Subthreshold activity does not accumulate Ca2+.
 3. **Ca2+ decay (tau=80 ms) sets AHP duration.** The 80 ms clearance constant means AHP influence persists for ~200-300 ms after a burst, consistent with Midtgaard 1992 recordings.
 4. **A-type K+ modulates first spike.** At g_a=3.0 (weaker than VIP's 8.0), the A-current provides modest first-spike delay without dominating the firing pattern.
-5. **NaN-safe after reset.** NaN input corrupts state, but reset() restores finite values. Ca2+ is clamped to non-negative.
+5. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state. Ca2+ is clamped to non-negative.

@@ -147,5 +147,5 @@ status = "implemented"
 [reproducibility]
 
 [documentation]
-slug = "models/pv_fast_spiking_neuron"
+slug = "models/pv_fast_spiking"
 notes = ""

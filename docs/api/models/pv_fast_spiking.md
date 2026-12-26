@@ -1,6 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of PVFastSpikingNeuron -->
+
 # PVFastSpikingNeuron
 
 **Module:** `engine/src/neurons/interneurons/pv_fast_spiking.rs`
+**Python:** `sc_neurocore.neurons.models.pv_fast_spiking_neuron`
 **Reference:** Wang & Buzsaki, J. Neurosci. 16(20), 1996 + Kv3.1 extension
 **Family:** Hodgkin-Huxley variant, fast-spiking GABAergic interneuron
 **State variables:** `v` (membrane potential), `h` (Na+ inactivation), `n` (K+ activation), `p` (Kv3.1 activation)
@@ -122,4 +131,4 @@ The higher per-step cost vs simpler models (e.g. Lapicque at 2.1 ns) is due to 5
 1. **WB gating essential for repetitive firing.** The original Golomb model (sigmoid activation + constant tau) enters depolarisation block after 1-2 spikes. Alpha/beta gating with phi=5 produces sustained high-frequency firing.
 2. **Kv3.1 narrows APs.** Adding g_kv3=5.0 reduces spike width without affecting firing rate at moderate current.
 3. **Firing threshold ~2.0 uA/cm^2.** Below this: no spikes. Above: sustained firing at increasing rate.
-4. **NaN-safe after reset.** NaN input corrupts state, but reset() restores finite values.
+4. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state.

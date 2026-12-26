@@ -157,5 +157,5 @@ status = "implemented"
 [reproducibility]
 
 [documentation]
-slug = "models/cerebellar_basket_neuron"
+slug = "models/cerebellar_basket"
 notes = ""

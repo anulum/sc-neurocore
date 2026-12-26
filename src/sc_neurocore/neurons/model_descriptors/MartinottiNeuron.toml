@@ -162,5 +162,5 @@ status = "implemented"
 [reproducibility]
 
 [documentation]
-slug = "models/martinotti_neuron"
+slug = "models/martinotti"
 notes = ""

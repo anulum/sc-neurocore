@@ -1,6 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of ChandelierNeuron -->
+
 # ChandelierNeuron
 
 **Module:** `engine/src/neurons/interneurons/chandelier_neuron.rs`
+**Python:** `sc_neurocore.neurons.models.chandelier_neuron`
 **Reference:** Woodruff et al., Front. Neural Circuits 5:6, 2011 / Wang & Buzsaki, J. Neurosci. 16(20), 1996
 **Family:** Hodgkin-Huxley variant, axo-axonic fast-spiking GABAergic interneuron
 **State variables:** `v` (membrane potential), `h` (Na+ inactivation), `n` (K+ activation), `d` (Kv1 D-type activation), `p` (Kv3.1 activation)
@@ -141,4 +150,4 @@ The Chandelier model extends PV+ by adding Kv1 for first-spike delay whilst reta
 1. **Kv1 creates measurable first-spike delay.** With g_kv1=3.0 and tau_d=150 ms, the D-type current opposes initial depolarisation. At moderate input, first-spike latency is 20-50 ms longer than PV+ under identical stimulation.
 2. **Kv1 does not affect sustained firing rate.** Once d reaches steady state, the Kv1 current contributes a constant hyperpolarising drive that slightly raises rheobase but does not alter ISI regularity.
 3. **Kv3.1 at g=4.0 (vs 5.0 in PV+).** Slightly weaker Kv3.1 produces marginally wider APs than PV+, consistent with Woodruff et al. 2011 recordings showing chandelier APs are narrower than regular-spiking but wider than standard PV+ basket cells.
-4. **NaN-safe after reset.** NaN input corrupts state, but reset() restores finite values.
+4. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state.

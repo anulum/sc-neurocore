@@ -154,5 +154,5 @@ status = "implemented"
 [reproducibility]
 
 [documentation]
-slug = "models/chandelier_neuron"
+slug = "models/chandelier"
 notes = ""

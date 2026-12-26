@@ -1,6 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of SSTNeuron -->
+
 # SSTNeuron
 
 **Module:** `engine/src/neurons/interneurons/sst_neuron.rs`
+**Python:** `sc_neurocore.neurons.models.sst_neuron`
 **Reference:** Pospischil et al., Biol. Cybern. 99(4-5), 2008 (LTS parameterisation)
 **Family:** Hodgkin-Huxley variant, low-threshold spiking GABAergic interneuron
 **State variables:** `v` (membrane potential), `m` (Na+ activation), `h` (Na+ inactivation), `n` (K+ activation), `p` (M-current activation), `s` (T-type Ca2+ inactivation), `r` (h-current activation)
@@ -36,7 +45,7 @@ $$I_K = g_K n^4 (V - E_K)$$
 
 ### Na+ gating (Pospischil alpha/beta, $V_T = -56.2$ mV)
 
-$$\alpha_m = \frac{-0.32 (V - V_T - 13)}{e^{-(V - V_T - 13)/4} - 1}, \quad \beta_m = \frac{0.28 (V - V_T - 17)}{e^{(V - V_T - 17)/5} - 1}$$
+$$\alpha_m = \frac{-0.32 (V - V_T - 13)}{e^{-(V - V_T - 13)/4} - 1}, \quad \beta_m = \frac{0.28 (V - V_T - 40)}{e^{(V - V_T - 40)/5} - 1}$$
 
 $$\alpha_h = 0.128 \, e^{-(V - V_T - 17)/18}, \quad \beta_h = \frac{4}{1 + e^{-(V - V_T - 40)/5}}$$
 
@@ -135,13 +144,13 @@ The lower cost relative to PV+ (4.35 ms) comes from 4 sub-steps vs 50. Each sub-
 | Sub-steps | 4 | 4 | 50 | 4 |
 | Per 1k steps | 586 us | 505 us | 4.35 ms | ~500 us |
 
-SST and Martinotti share the same gating scheme (Pospischil Na+/K+) and both include M-current + T-type Ca2+. The SST model adds Ih (sag current) and uses weaker M-current (g_m=0.12 vs 0.25), producing less adaptation but enabling voltage sag and rebound behaviour absent in the Martinotti model.
+SST and Martinotti share the same gating scheme (Pospischil Na+/K+) and both include M-current + T-type Ca2+. The SST model adds Ih (sag current) and uses weaker M-current (g_m=0.12 vs 0.25), producing less adaptation but showing a voltage sag that the Martinotti model does not have.
 
 ---
 
 ## Findings
 
-1. **Ih enables sag and rebound.** The h-current (g_h=0.02) produces measurable voltage sag during hyperpolarisation. Combined with T-type Ca2+, this supports post-inhibitory rebound spiking.
+1. **Ih produces sag.** The h-current (g_h=0.02) produces voltage sag during hyperpolarisation: at a constant current of -1 the potential falls to -82 mV and returns to -78 mV within two seconds.
 2. **M-current drives adaptation.** At g_m=0.12, the slow K+ current produces clear spike-frequency adaptation across the firing range without silencing the cell at moderate input.
-3. **T-type window current is minimal.** With g_t=0.01, the T-type Ca2+ contributes primarily to rebound bursts; steady-state window current near rest is negligible and does not destabilise the resting potential.
-4. **NaN-safe after reset.** NaN input corrupts state, but reset() restores finite values.
+3. **T-type window current is minimal.** With g_t=0.01, the T-type Ca2+ does not destabilise the resting potential. It is also too weak for a rebound spike: none follows 300 ms at a current of -0.5 to -3. With `g_t=0.1` one spike follows 300 ms at -1.
+4. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state.

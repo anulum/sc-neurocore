@@ -1,7 +1,16 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Reference page of MartinottiNeuron -->
+
 # MartinottiNeuron
 
 **Module:** `engine/src/neurons/interneurons/martinotti_neuron.rs`
-**Reference:** Silberberg & Markram, J. Physiol. 580(1), 2007 / Toledo-Rodriguez et al., Cereb. Cortex 15(7), 2005
+**Python:** `sc_neurocore.neurons.models.martinotti_neuron`
+**Reference:** Silberberg & Markram, Neuron 53(5), 735–746, 2007 / Toledo-Rodriguez et al., Cereb. Cortex 15(7), 2005
 **Family:** Hodgkin-Huxley variant, adapting GABAergic interneuron
 **State variables:** `v` (membrane potential), `m` (Na+ activation), `h` (Na+ inactivation), `n` (K+ activation), `p` (M-current activation), `s` (T-type Ca2+ inactivation)
 
@@ -36,7 +45,7 @@ $$I_K = g_K \, n^4 \, (V - E_K)$$
 
 ### Na+ gating (Pospischil alpha/beta, $V_T = -56.2$ mV)
 
-$$\alpha_m = \frac{-0.32 (V - V_T - 13)}{e^{-(V - V_T - 13)/4} - 1}, \quad \beta_m = \frac{0.28 (V - V_T - 17)}{e^{(V - V_T - 17)/5} - 1}$$
+$$\alpha_m = \frac{-0.32 (V - V_T - 13)}{e^{-(V - V_T - 13)/4} - 1}, \quad \beta_m = \frac{0.28 (V - V_T - 40)}{e^{(V - V_T - 40)/5} - 1}$$
 
 $$\alpha_h = 0.128 \, e^{-(V - V_T - 17)/18}, \quad \beta_h = \frac{4}{1 + e^{-(V - V_T - 40)/5}}$$
 
@@ -134,8 +143,8 @@ The Martinotti model is a stripped-down SST variant: same Na+/K+ gating and T-ty
 
 ## Findings
 
-1. **Very strong adaptation from g_m=0.25.** At more than twice the SST value, the M-current produces rapid firing-rate decay. Sustained input that drives SST at 40 Hz steady state will drive Martinotti to ~15-20 Hz after adaptation.
-2. **No Ih means no sag.** Unlike SST, Martinotti lacks voltage sag during hyperpolarisation. Rebound spiking depends solely on T-type Ca2+ de-inactivation, making it weaker and more threshold-sensitive than SST rebound.
+1. **Very strong adaptation from g_m=0.25.** At more than twice the SST value, the M-current produces rapid firing-rate decay. At a constant current of 3 the rate falls from 75 Hz (first interval) to 14 Hz (after one second); SST falls from 91 Hz to 34 Hz.
+2. **No Ih means no sag.** Unlike SST, Martinotti lacks voltage sag during hyperpolarisation. Rebound spiking depends solely on T-type Ca2+ de-inactivation, and with the default `g_t` it causes no spike: none follows 300 ms at a current of -0.5 to -3.
 3. **Lower capacitance (0.8) compensates for lower g_na.** With g_na=40 (vs SST's 50) but C_m=0.8 (vs 1.0), the effective dV/dt during AP upstroke is comparable. The reduced capacitance also lowers rheobase.
-4. **T-type Ca2+ identical to SST.** Same gating parameters (V_half=-57, k=6.2) and conductance (g_t=0.01). Rebound is possible but weaker without Ih to prime the T-current via hyperpolarisation-induced de-inactivation.
-5. **NaN-safe after reset.** NaN input corrupts state, but reset() restores finite values.
+4. **T-type Ca2+ identical to SST.** Same gating parameters (V_half=-57, k=6.2) and conductance (g_t=0.01). With `g_t=0.1` one rebound spike follows 300 ms at a current of -1.
+5. **NaN-safe after reset.** In the engine model a NaN input corrupts the state, and reset() restores finite values. The Python class refuses such an input and keeps its state.
