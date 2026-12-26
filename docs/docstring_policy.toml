@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6245
+expected_file_count = 6246
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24751,6 +24751,10 @@ rationale = "Quick demonstrations run from the command line."
 [[file]]
 path = "tests/test_solvers/test_ising.py"
 rationale = "Results are compared with all configurations and the Boltzmann distribution."
+
+[[file]]
+path = "tests/test_transformers/test_block.py"
+rationale = "Outputs are compared with exact products of the weights."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

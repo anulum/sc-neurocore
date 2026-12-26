@@ -34,8 +34,22 @@ class _AttentionHead(Protocol):
 class StochasticTransformerBlock:
     """Spiking transformer block (S-Former).
 
-    Structure: input -> multi-head attention -> add & norm -> feed forward
-    -> add & norm -> output.
+    Structure: input -> multi-head attention -> scaled addition -> feed forward
+    -> scaled addition -> output.
+
+    Every addition is the scaled one of stochastic computing: a multiplexer gives the
+    mean of its inputs, not their sum. For an input in [0, 1] all values therefore stay
+    in [0, 1], and blocks can follow each other. There is no layer normalisation with a
+    mean and a variance.
+
+    Attributes
+    ----------
+    d_model : int
+        Channels of a token.
+    n_heads : int
+        Attention heads, each with ``d_model / n_heads`` neighbouring channels.
+    length : int, default=1024
+        Bits per stream of the feed-forward layers.
     """
 
     d_model: int
@@ -69,7 +83,24 @@ class StochasticTransformerBlock:
         )
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Run the block on input of shape (d_model,) or (seq_len, d_model)."""
+        """Run the block on one token or on a sequence of tokens.
+
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            Values of shape ``(d_model,)`` or ``(tokens, d_model)``. The sum of input and
+            attention is limited to [0, 1].
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Values in [0, 1] with the shape of the input.
+
+        Raises
+        ------
+        ValueError
+            If the input has another shape or a value that is not finite.
+        """
         x = np.asarray(x, dtype=np.float64)
         if x.ndim not in (1, 2):
             raise ValueError("x must be a one- or two-dimensional array")
@@ -88,11 +119,12 @@ class StochasticTransformerBlock:
 
         res1 = np.clip(0.5 * x + 0.5 * attn_out, 0.0, 1.0)
 
-        # Position-wise FFN: apply same weights to each token
+        # The same weights serve every token. A layer returns the sum over its inputs;
+        # limiting that sum to 1 would saturate every hidden channel, so it is divided.
         def _ffn(token: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-            vals = token.tolist() if hasattr(token, "tolist") else token
-            h = np.clip(self.ffn_1.forward(vals), 0.0, 1.0)
-            return self.ffn_2.forward(h.tolist() if hasattr(h, "tolist") else h)
+            hidden = self.ffn_1.forward(token.tolist()) / self.ffn_1.n_inputs
+            mean: np.ndarray[Any, Any] = self.ffn_2.forward(hidden.tolist()) / self.ffn_2.n_inputs
+            return mean
 
         if res1.ndim > 1:
             ff_out = np.zeros_like(res1)

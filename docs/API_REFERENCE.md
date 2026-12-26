@@ -75727,13 +75727,27 @@ tuple&#91;SNNCheckpoint, list&#91;float&#93;&#93;:
 ### Class `StochasticTransformerBlock`
 Spiking transformer block (S-Former).
 
-Structure: input -> multi-head attention -> add & norm -> feed forward
--> add & norm -> output.
+Structure: input -> multi-head attention -> scaled addition -> feed forward
+-> scaled addition -> output.
+
+Every addition is the scaled one of stochastic computing: a multiplexer gives the
+mean of its inputs, not their sum. For an input in &#91;0, 1&#93; all values therefore stay
+in &#91;0, 1&#93;, and blocks can follow each other. There is no layer normalisation with a
+mean and a variance.
+
+Attributes
+----------
+d_model : int
+    Channels of a token.
+n_heads : int
+    Attention heads, each with ``d_model / n_heads`` neighbouring channels.
+length : int, default=1024
+    Bits per stream of the feed-forward layers.
 
 - **__post_init__**()
   - Validate the block dimensions and build the attention heads and FFN.
 - **forward**(x)
-  - Run the block on input of shape (d_model,) or (seq_len, d_model).
+  - Run the block on one token or on a sequence of tokens.
 
 ---
 
