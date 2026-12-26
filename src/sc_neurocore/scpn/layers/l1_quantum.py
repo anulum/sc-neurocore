@@ -17,6 +17,8 @@ from typing import Any, Optional
 
 import numpy as np
 
+from sc_neurocore.exceptions import SCDependencyError
+
 try:
     from sc_neurocore.quantum.hybrid import QuantumStochasticLayer
     from sc_neurocore.quantum.hardware_bridge import QuantumHardwareLayer
@@ -30,7 +32,27 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class L1_StochasticParameters:
-    """Parameters for the Stochastic L1 Layer."""
+    """Parameters for the Stochastic L1 Layer.
+
+    Attributes
+    ----------
+    n_qubits : int, default=1000
+        Number of simulated microtubules or dipoles.
+    bitstream_length : int, default=1024
+        Bits of each stream.
+    F_non_Markov : float, default=1e4
+        Protection factor, greater than 1; its logarithm slows the decay down.
+    temperature : float, default=310.0
+        Temperature in kelvin. It is checked and has no effect on the step.
+    coupling_strength : float, default=0.1
+        Share of the external field in the coherence, from 0 to 1.
+    decoherence_rate : float, default=0.05
+        Decay of the coherence for a second, before the protection.
+    backend : str, default="simulated"
+        ``"simulated"`` or the name of a backend for the hardware core.
+    rng_seed : Optional[int], default=None
+        Seed of the streams; None takes a new one from the system.
+    """
 
     n_qubits: int = 1000  # Number of simulated microtubules/dipoles
     bitstream_length: int = 1024
@@ -50,14 +72,28 @@ class L1_StochasticParameters:
 
 
 class L1_QuantumLayer:
-    """
-    Stochastic implementation of the Quantum Cellular Field.
+    """Quantum Cellular Field as bitstreams.
+
+    Parameters
+    ----------
+    params : Optional[L1_StochasticParameters], default=None
+        Parameters of the layer; None takes the defaults.
+
+    Raises
+    ------
+    SCDependencyError
+        If ``sc_neurocore.quantum`` is not installed.
     """
 
     def __init__(self, params: Optional[L1_StochasticParameters] = None) -> None:
         self.params = params or L1_StochasticParameters()
         self._validate_params(self.params)
         self._rng = np.random.default_rng(self.params.rng_seed)
+
+        if not _HAS_QUANTUM:
+            raise SCDependencyError(
+                "The first SCPN layer needs the package sc_neurocore.quantum, which is not installed."
+            )
 
         # The Core Engine
         if self.params.backend == "simulated":
@@ -84,15 +120,19 @@ class L1_QuantumLayer:
     def step(
         self, dt: float, external_field: Optional[np.ndarray[Any, Any]] = None
     ) -> np.ndarray[Any, Any]:
-        """
-        Advance the layer by one time step.
+        """Advance the layer by one time step.
 
-        Args:
-            dt: Time step in seconds.
-            external_field: Optional coupling input from other layers (normalized 0-1).
+        Parameters
+        ----------
+        dt : float
+            Time step in seconds.
+        external_field : Optional[np.ndarray[Any, Any]], default=None
+            Coupling input from other layers, one value from 0 to 1 for each qubit.
 
-        Returns:
-            output_bitstreams: The stochastic state of the field.
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The stochastic state of the field, one stream for each qubit.
         """
         self._validate_step_inputs(dt, external_field, self.params.n_qubits)
         # 1. Apply Decoherence (Classical Decay)
@@ -134,7 +174,13 @@ class L1_QuantumLayer:
         return res
 
     def get_global_metric(self) -> float:
-        """Return the global coherence metric (Phi-like)."""
+        """Return the global coherence metric (Phi-like).
+
+        Returns
+        -------
+        float
+            Mean coherence of the qubits.
+        """
         return float(np.mean(self.coherence_probs))
 
     @staticmethod

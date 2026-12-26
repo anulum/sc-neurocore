@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6288
+expected_file_count = 6290
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24923,6 +24923,14 @@ rationale = "The packed kernels give the bits and the counts that are worked out
 [[file]]
 path = "tests/test_spike_codecs_without_the_engine.py"
 rationale = "Without the engine the codecs write the same packets and read them back."
+
+[[file]]
+path = "src/sc_neurocore/scpn/layers/l1_quantum.py"
+rationale = "The first SCPN layer: a quantum field as bitstreams."
+
+[[file]]
+path = "tests/test_scpn_l1_quantum_contracts.py"
+rationale = "Contracts of the first SCPN layer: its seed, its field, its core and its refusals."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

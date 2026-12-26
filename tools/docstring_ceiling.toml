@@ -836,7 +836,6 @@
 "src/sc_neurocore/scpn/layers/l12_quantum_info.py" = { D101 = 1, D102 = 2, D400 = 1 }
 "src/sc_neurocore/scpn/layers/l15_meta.py" = { D101 = 1, D102 = 2, D400 = 1 }
 "src/sc_neurocore/scpn/layers/l16_director.py" = { D101 = 1, D102 = 2, D400 = 1 }
-"src/sc_neurocore/scpn/layers/l1_quantum.py" = { D200 = 1, D406 = 1, D407 = 1 }
 "src/sc_neurocore/scpn/layers/l2_neurochemical.py" = { D100 = 1, D406 = 1, D407 = 1 }
 "src/sc_neurocore/scpn/layers/l3_genomic.py" = { D100 = 1, D406 = 1, D407 = 1 }
 "src/sc_neurocore/scpn/layers/l4_cellular.py" = { D100 = 1, D406 = 1, D407 = 1 }

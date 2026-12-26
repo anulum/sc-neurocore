@@ -51087,9 +51087,38 @@ Cybernetic closure with PI control and Lyapunov monitoring.
 ### Class `L1_StochasticParameters`
 Parameters for the Stochastic L1 Layer.
 
+Attributes
+----------
+n_qubits : int, default=1000
+    Number of simulated microtubules or dipoles.
+bitstream_length : int, default=1024
+    Bits of each stream.
+F_non_Markov : float, default=1e4
+    Protection factor, greater than 1; its logarithm slows the decay down.
+temperature : float, default=310.0
+    Temperature in kelvin. It is checked and has no effect on the step.
+coupling_strength : float, default=0.1
+    Share of the external field in the coherence, from 0 to 1.
+decoherence_rate : float, default=0.05
+    Decay of the coherence for a second, before the protection.
+backend : str, default="simulated"
+    ``"simulated"`` or the name of a backend for the hardware core.
+rng_seed : Optional&#91;int&#93;, default=None
+    Seed of the streams; None takes a new one from the system.
+
 
 ### Class `L1_QuantumLayer`
-Stochastic implementation of the Quantum Cellular Field.
+Quantum Cellular Field as bitstreams.
+
+Parameters
+----------
+params : Optional&#91;L1_StochasticParameters&#93;, default=None
+    Parameters of the layer; None takes the defaults.
+
+Raises
+------
+SCDependencyError
+    If ``sc_neurocore.quantum`` is not installed.
 
 - **__init__**(params)
 - **step**(dt, external_field)
