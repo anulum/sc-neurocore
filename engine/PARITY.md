@@ -70,7 +70,7 @@ constant and no `dt`, noise or refractory period; the Python model steps the sto
 | Dense layer | `SCDenseLayer` | `layer.rs::DenseLayer` | Done |
 | Vectorised layer | `VectorizedSCLayer` | `layer.rs` (packed) | Done |
 | Conv2D layer | `SCConv2DLayer` | `conv.rs::Conv2DLayer` | Done |
-| Recurrent layer | `SCRecurrentLayer` | `recurrent.rs::RecurrentLayer` | Done |
+| Recurrent layer | `SCRecurrentLayer` | `recurrent.rs::RecurrentLayer` | Partial: the Rust layer has no spectral radius and no feedback gain |
 | Learning layer | `SCLearningLayer` | `fusion.rs::LearningLayer` | Done |
 | Fusion layer | `SCFusionLayer` | `fusion.rs::FusionLayer` | Done |
 | Attention | `StochasticAttention` | `attention.rs` | Done |

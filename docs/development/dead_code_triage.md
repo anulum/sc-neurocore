@@ -58,7 +58,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `compiler/intelligence/ucie_partitioning.py` | `advise_ucie_partition(connectivity, ucie_lane_gbps)` | Open |
 | `hypervisor/hypervisor.py`, `hypervisor/tenant.py` | `admission_check(existing_tenants)`, `HypervisorConfig.migration_cooldown_ns` | Open |
 | `debug/analyzer.py` | `causal_chain` lists every earlier spike, because the trace holds no connectivity | Open |
-| `layers/recurrent.py` | `SCRecurrentLayer` builds state and input encoders and computes with floating-point rates | Open |
+| `layers/recurrent.py` | `SCRecurrentLayer(spectral_radius, feedback_strength)` had no effect on the weights | Repaired |
+| `layers/recurrent.py` | `SCRecurrentLayer` builds state and input encoders and computes with floating-point rates, so `length` has no effect | Open |
 | `neurons/models/brunel_wang.py` | `tau_nmda_rise`, `tau_nmda_decay` | Open |
 | `neurons/models/direction_selective_rgc.py` | `direction_pref` | Open |
 | `quantum/noise_models.py` | `HeronR2NoiseParams.t2_us`, `gate_time_1q_ns`, `gate_time_2q_ns` | Open |

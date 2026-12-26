@@ -480,7 +480,6 @@
 "src/sc_neurocore/layers/hardware_aware.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/layers/memristive.py" = { D100 = 1, D105 = 1, D200 = 1 }
 "src/sc_neurocore/layers/predictive_coding.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/layers/recurrent.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/layers/sc_conv_layer.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/layers/sc_dense_layer.py" = { DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/layers/vectorized_layer.py" = { DOC601 = 1, DOC603 = 1 }

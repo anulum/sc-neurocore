@@ -582,6 +582,8 @@ V15 (JAX) was not installed for the record. It computed with a leak of 1 ms per 
 
 V2, V13, V16 and V17 are missing here because they are no translations of the network: V13 connects 50 neurons all
 to all without inhibition, the others give probabilities and no spikes. The record has their values.
+The value of V16 in it, 0.9997, comes from a recurrent layer that ignored its spectral radius and its feedback gain,
+so its state stood at the upper limit. Both take effect now, and V16 has not been measured again.
 
 The times compare V1, V18, V19, V20 and Brian2 with each other, which none of the corrections touches. A second
 record, `snn_translator.json` of 8 March 2026, holds V1 to V4 and a rate of 1057.9 Hz for Brian2. Neither record says

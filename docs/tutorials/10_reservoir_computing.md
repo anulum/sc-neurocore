@@ -2,8 +2,8 @@
 
 # Reservoir Computing with SC Recurrent Layers
 
-Build an Echo State Network (ESN) using stochastic computing recurrent
-layers. The reservoir transforms temporal input into a high-dimensional
+Build an Echo State Network (ESN) from a recurrent layer with fixed
+weights. The reservoir transforms temporal input into a high-dimensional
 spike-rate space; a simple linear readout learns the task.
 
 **Prerequisites**: `pip install sc-neurocore scikit-learn matplotlib`
@@ -16,9 +16,13 @@ this: the recurrent layer (reservoir) is **fixed** (random weights),
 only the readout is trained. This is biologically plausible and maps
 naturally to hardware.
 
-SC reservoirs have an additional advantage: the stochastic bitstream
-provides built-in noise that prevents the reservoir from collapsing
-to fixed-point attractors, improving computational capacity.
+*Correction, 26 December 2026.* `SCRecurrentLayer` computes with
+floating-point rates. It draws no bitstreams, so it adds no noise, and
+`length` does not change its state. This page said the opposite before. In
+releases up to 4.3.0 the layer also ignored `spectral_radius` and
+`feedback_strength`: every neuron of this example stood at the upper limit,
+and the prediction of section 5 was no better than the mean of the series
+(NMSE 1.00).
 
 ## 2. Build the reservoir
 
@@ -31,21 +35,25 @@ N_RES = 200          # reservoir neurons
 N_IN = 3             # input channels
 L = 256              # bitstream length
 SPECTRAL_RADIUS = 0.9
+GAIN = 0.5           # feedback_strength
 
 reservoir = SCRecurrentLayer(
     n_inputs=N_IN,
     n_neurons=N_RES,
     length=L,
     spectral_radius=SPECTRAL_RADIUS,
+    feedback_strength=GAIN,
+    seed=1,
 )
 
 print(f"Reservoir: {N_IN} → {N_RES} neurons, L={L}")
 print(f"Spectral radius: {SPECTRAL_RADIUS}")
 ```
 
-The spectral radius controls the reservoir's memory: values close to
-1.0 give longer memory but risk instability. SC noise acts as implicit
-regularisation, so you can push closer to 1.0 than with float ESNs.
+The product of gain and spectral radius controls the reservoir's memory:
+the closer it is to 1, the longer the state remembers. All weights are
+positive and the state is limited to [0, 1], so a product near 1 also
+pushes neurons to the upper limit, where they carry no information.
 
 ## 3. Generate a Mackey-Glass time series
 
@@ -121,7 +129,7 @@ print(f"Train NMSE: {train_nmse:.4f}")
 print(f"Test  NMSE: {test_nmse:.4f}")
 ```
 
-Expected: NMSE < 0.05 for 1-step ahead prediction with N=200, L=256.
+Expected: NMSE of about 0.001 for 1-step ahead prediction with N=200.
 
 ## 6. Plot predictions
 
@@ -146,14 +154,14 @@ plt.savefig("reservoir_prediction.png", dpi=150)
 
 ## 7. Reservoir hyperparameter sweep
 
-The key hyperparameters for an SC reservoir:
+The two parameters that set the memory of the reservoir:
 
 ```python
 results = []
 for sr in [0.5, 0.7, 0.9, 0.95, 0.99]:
-    for length in [64, 128, 256]:
-        res = SCRecurrentLayer(n_inputs=N_IN, n_neurons=N_RES,
-                               length=length, spectral_radius=sr)
+    for gain in [0.25, 0.5, 1.0]:
+        res = SCRecurrentLayer(n_inputs=N_IN, n_neurons=N_RES, seed=1,
+                               spectral_radius=sr, feedback_strength=gain)
         s = np.zeros((len(mg), N_RES))
         for t in range(len(mg)):
             x = np.clip(embed_input(mg, t, DELAYS), 0.01, 0.99)
@@ -166,13 +174,16 @@ for sr in [0.5, 0.7, 0.9, 0.95, 0.99]:
 
         rd = Ridge(alpha=1e-4).fit(Xtr, ytr)
         nmse = np.mean((rd.predict(Xte) - yte) ** 2) / np.var(yte)
-        results.append((sr, length, nmse))
-        print(f"SR={sr:.2f}  L={length:4d}  NMSE={nmse:.4f}")
+        full = np.mean(s[WASHOUT:] >= 1.0)
+        results.append((sr, gain, nmse))
+        print(f"SR={sr:.2f}  gain={gain:.2f}  NMSE={nmse:.4f}  at the limit: {full:.0%}")
 ```
 
 ## 8. Memory capacity measurement
 
-Quantify how many past time steps the reservoir can recall:
+Quantify how many past time steps the reservoir can recall. The definition
+asks for an input without any pattern of its own; the Mackey-Glass series
+would let the readout guess the past from the present:
 
 ```python
 def memory_capacity(states_matrix, input_series, max_delay=50):
@@ -180,17 +191,18 @@ def memory_capacity(states_matrix, input_series, max_delay=50):
     mc = 0.0
     n = len(states_matrix)
     for d in range(1, max_delay + 1):
-        X = states_matrix[:n - d]
-        y = input_series[d:n]
+        X = states_matrix[d:]
+        y = input_series[:n - d]
         rd = Ridge(alpha=1e-4).fit(X, y)
         r2 = rd.score(X, y)
         mc += max(0, r2)
     return mc
 
-mc = memory_capacity(
-    states[WASHOUT:WASHOUT + TRAIN_LEN],
-    mg[WASHOUT:WASHOUT + TRAIN_LEN],
-)
+noise = np.random.default_rng(1).random(WASHOUT + TRAIN_LEN)
+memory = SCRecurrentLayer(n_inputs=1, n_neurons=N_RES, seed=1,
+                          spectral_radius=SPECTRAL_RADIUS, feedback_strength=GAIN)
+recalled = np.array([memory.step(np.array([value])) for value in noise])
+mc = memory_capacity(recalled[WASHOUT:], noise[WASHOUT:])
 print(f"Memory capacity: {mc:.1f} (theoretical max: {N_RES})")
 ```
 
@@ -211,11 +223,10 @@ from sc_neurocore import StochasticSTDPSynapse
 
 ## What you learned
 
-- SC reservoirs combine fixed recurrent weights with a trained linear readout
-- Stochastic bitstream noise acts as implicit regularisation
-- Spectral radius controls memory length; SC tolerates values closer to 1.0
+- Reservoirs combine fixed recurrent weights with a trained linear readout
+- Gain times spectral radius controls memory length; near 1 the state saturates
 - Delay embedding enriches the input signal
-- NMSE < 0.05 on Mackey-Glass with 200 neurons, L=256
+- NMSE of about 0.001 on Mackey-Glass with 200 neurons
 - Memory capacity quantifies the reservoir's temporal information storage
 - STDP can adapt reservoir topology online
 

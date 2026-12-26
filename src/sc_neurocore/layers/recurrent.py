@@ -30,24 +30,27 @@ from ..utils.bitstreams import BitstreamEncoder
 class SCRecurrentLayer:
     """Stochastic-computing recurrent reservoir layer (echo state network).
 
-    Spectral radius scaling follows Jaeger, GMD Report 148, 2001.
+    A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates; it draws no
+    bitstreams, so ``length`` has no effect on the state. The recurrent weights are scaled
+    to ``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
+    product of 1 the state forgets its start.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
         Number of input channels (at least 1).
     n_neurons : int
         Number of reservoir neurons (at least 1).
     feedback_strength : float, default=RESERVOIR_FEEDBACK_STRENGTH
-        Finite recurrent feedback gain.
+        Finite gain of the recurrent weights.
     input_strength : float, default=RESERVOIR_INPUT_STRENGTH
         Finite input drive gain.
     spectral_radius : float, default=RESERVOIR_SPECTRAL_RADIUS
-        Finite reservoir spectral radius target.
+        Spectral radius of the recurrent weights before the gain, finite and not negative.
     length : int, default=LAYER_DEFAULT_LENGTH
-        Positive stochastic bitstream length.
-    seed : int, optional
-        Optional PRNG seed.
+        Positive bitstream length of the encoders.
+    seed : Optional[int], default=None
+        Seed of the weights.
     """
 
     n_inputs: int
@@ -71,10 +74,15 @@ class SCRecurrentLayer:
         ):
             if isinstance(val, bool) or not math.isfinite(float(val)):
                 raise ValueError(f"{name} must be finite, got {val!r}.")
+        if self.spectral_radius < 0.0:
+            raise ValueError(f"spectral_radius must not be negative, got {self.spectral_radius!r}.")
 
         rng = np.random.RandomState(self.seed)
         self.W_in = rng.uniform(0, 1, (self.n_neurons, self.n_inputs)) * self.input_strength
-        self.W_rec = rng.uniform(0, 0.2, (self.n_neurons, self.n_neurons))
+        # Positive weights have a positive spectral radius, so the division is safe.
+        self.W_rec = rng.uniform(np.finfo(np.float64).tiny, 0.2, (self.n_neurons, self.n_neurons))
+        radius = float(np.abs(np.linalg.eigvals(self.W_rec)).max())
+        self.W_rec *= self.feedback_strength * self.spectral_radius / radius
 
         self.neurons = [
             StochasticLIFNeuron(seed=self.seed + i if self.seed else None)
@@ -95,12 +103,12 @@ class SCRecurrentLayer:
 
         Parameters
         ----------
-        input_vector : numpy.ndarray
+        input_vector : np.ndarray[Any, Any]
             Finite 1-D input array of shape ``(n_inputs,)``.
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             Updated reservoir state vector of shape ``(n_neurons,)`` in ``[0, 1]``.
 
         Raises

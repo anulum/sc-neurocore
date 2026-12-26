@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6636
+expected_file_count = 6637
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26251,6 +26251,10 @@ rationale = "One network runs from its file at one timestep in Studio, the bridg
 [[file]]
 path = "tests/test_studio_nir_lost_inputs.py"
 rationale = "Imports of networks in which a node has more than one source are read whole or refused."
+
+[[file]]
+path = "tests/test_layers/test_recurrent.py"
+rationale = "Radius, step and memory are checked by independent computations."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

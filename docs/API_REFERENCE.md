@@ -37029,24 +37029,27 @@ dt : float, default=1.0
 ### Class `SCRecurrentLayer`
 Stochastic-computing recurrent reservoir layer (echo state network).
 
-Spectral radius scaling follows Jaeger, GMD Report 148, 2001.
+A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates; it draws no
+bitstreams, so ``length`` has no effect on the state. The recurrent weights are scaled
+to ``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
+product of 1 the state forgets its start.
 
-Parameters
+Attributes
 ----------
 n_inputs : int
     Number of input channels (at least 1).
 n_neurons : int
     Number of reservoir neurons (at least 1).
 feedback_strength : float, default=RESERVOIR_FEEDBACK_STRENGTH
-    Finite recurrent feedback gain.
+    Finite gain of the recurrent weights.
 input_strength : float, default=RESERVOIR_INPUT_STRENGTH
     Finite input drive gain.
 spectral_radius : float, default=RESERVOIR_SPECTRAL_RADIUS
-    Finite reservoir spectral radius target.
+    Spectral radius of the recurrent weights before the gain, finite and not negative.
 length : int, default=LAYER_DEFAULT_LENGTH
-    Positive stochastic bitstream length.
-seed : int, optional
-    Optional PRNG seed.
+    Positive bitstream length of the encoders.
+seed : Optional&#91;int&#93;, default=None
+    Seed of the weights.
 
 - **__post_init__**()
   - Validate configuration parameters and initialise reservoir weights and encoders.
