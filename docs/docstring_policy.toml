@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6347
+expected_file_count = 6348
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25159,6 +25159,10 @@ rationale = "The native QCFS kernels are compared with the reference."
 [[file]]
 path = "tests/test_conversion_random_custody.py"
 rationale = "Conversion leaves the random state of its caller untouched."
+
+[[file]]
+path = "tests/test_conversion_if_benchmark_installation.py"
+rationale = "The comparison command runs from an installed package with its own scripts."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

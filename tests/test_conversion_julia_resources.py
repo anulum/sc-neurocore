@@ -93,6 +93,7 @@ def test_actual_julia_allocation_failure_preserves_inputs_and_recovers(tmp_path:
         PYTHONPATH=str(root / "src"),
         PYTHON_JULIACALL_EXE=str(executables[-1]),
         PYTHON_JULIACALL_PROJECT=str(project),
+        PYTHON_JULIACALL_INIT="yes",
         PYTHON_JULIACALL_THREADS="1",
         PYTHON_JULIACALL_HANDLE_SIGNALS="yes",
         PYTHON_JULIACALL_STARTUP_FILE="no",

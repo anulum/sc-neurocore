@@ -133,6 +133,7 @@ def qcfs_environment(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]
         SC_NEUROCORE_QCFS_JULIA_ENABLED="1",
         PYTHON_JULIACALL_EXE=str(executables[-1]),
         PYTHON_JULIACALL_PROJECT=str(project),
+        PYTHON_JULIACALL_INIT="yes",
         PYTHON_JULIACALL_THREADS="1",
         PYTHON_JULIACALL_HANDLE_SIGNALS="yes",
         JULIA_CONDAPKG_BACKEND="Null",
@@ -161,7 +162,6 @@ def run_probe(
     settings: dict[str, str],
     label: str,
     *arguments: str,
-    source: Path = ROOT / "src/sc_neurocore/conversion",
 ) -> str:
     """Run one probe in a fresh process, optionally measured, and return its stdout.
 
@@ -176,8 +176,6 @@ def run_probe(
         Coverage data suffix.
     *arguments : str
         Further probe arguments.
-    source : Path, default=ROOT / "src/sc_neurocore/conversion"
-        Conversion package directory the probe imports and measures.
 
     Returns
     -------
@@ -191,7 +189,7 @@ def run_probe(
             "-c",
             program,
             f"{parent_data}-qcfs-{label}" if parent_data else "",
-            str(source),
+            str(ROOT / "src/sc_neurocore/conversion"),
             *arguments,
         ],
         cwd=ROOT,

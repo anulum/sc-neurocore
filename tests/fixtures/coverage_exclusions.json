@@ -902,12 +902,6 @@
  "omit": [
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_cli.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_identity.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_order.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/if_benchmark_record.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_dispatch.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/conversion/qcfs_native.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",

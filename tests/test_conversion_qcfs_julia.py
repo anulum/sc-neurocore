@@ -10,7 +10,7 @@
 
 from pathlib import Path
 
-from tests.package_copy import copy_package
+from tests.studio_linked_installation import linked_installation
 from tests.test_conversion_qcfs_native import qcfs_environment, run_probe
 from tests.test_conversion_qcfs_native import _MEASURE as MEASURE
 
@@ -101,17 +101,17 @@ def test_julia_module_from_another_abi_is_refused(
 ) -> None:
     """A package whose Julia QCFS source reports ABI two is refused before any call.
 
-    The copy is a real version-skewed package: its Julia source says ABI two
-    while its Python admits one.
+    The installation is a real version-skewed package: its Julia source says ABI
+    two while its Python, the repository's own files, admits one.
     """
-    skewed = tmp_path / "abi-mismatch"
-    copy_package(skewed / "sc_neurocore")
-    module = skewed / "sc_neurocore/accel/julia/conversion/qcfs.jl"
+    source = "accel/julia/conversion/qcfs.jl"
+    skewed = linked_installation(tmp_path / "abi-mismatch", real_files=[source])
+    module = skewed / "sc_neurocore" / source
     text = module.read_text()
     assert text.count("sc_qcfs_abi_version()::UInt32 = 1") == 1
     module.write_text(
         text.replace("sc_qcfs_abi_version()::UInt32 = 1", "sc_qcfs_abi_version()::UInt32 = 2")
     )
     settings = dict(qcfs_environment, PYTHONPATH=str(skewed))
-    output = run_probe(_SKEWED, settings, "julia-abi", source=skewed / "sc_neurocore/conversion")
+    output = run_probe(_SKEWED, settings, "julia-abi")
     assert "skewed Julia QCFS module refused" in output

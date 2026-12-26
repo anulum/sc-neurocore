@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6033
+    "test_files": 6034
   },
   "documentation": {
     "public_pages": [
@@ -4668,6 +4668,7 @@
       "tests/test_conversion_extract_layers.py",
       "tests/test_conversion_foreign_native_abi.py",
       "tests/test_conversion_go_native.py",
+      "tests/test_conversion_if_benchmark_installation.py",
       "tests/test_conversion_if_distribution.py",
       "tests/test_conversion_if_parameters.py",
       "tests/test_conversion_if_replay.py",

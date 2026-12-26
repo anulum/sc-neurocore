@@ -96,6 +96,7 @@ def test_stored_public_julia_callbacks_refuse_after_actual_shutdown(
         PYTHONPATH=str(root / "src"),
         PYTHON_JULIACALL_EXE=str(binaries[-1]),
         PYTHON_JULIACALL_PROJECT=str(project),
+        PYTHON_JULIACALL_INIT="yes",
         PYTHON_JULIACALL_THREADS="1",
         PYTHON_JULIACALL_HANDLE_SIGNALS="yes",
         PYTHON_JULIACALL_STARTUP_FILE="no",
