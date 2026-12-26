@@ -96,10 +96,9 @@ func averageWindow(total int64, decimation int, qMin, qMax int64) int64 {
 //
 //export adc_to_spike_windows_c
 func adc_to_spike_windows_c(
-	nWindows, adcWidth, qInt, qFrac, decimation, signedInput C.int,
-	thresholdQ C.longlong,
+	nWindows, adcWidth, qInt, qFrac, decimation, signedInput, thresholdQ C.int64_t,
 	samplesPtr, windowValuesPtr, spikeCountsPtr, polaritiesPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	nw := int(nWindows)
 	aw := int(adcWidth)
 	qi := int(qInt)

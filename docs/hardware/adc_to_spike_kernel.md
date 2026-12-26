@@ -31,11 +31,25 @@ polarity = window < 0
 
 Quantisation uses an arithmetic right shift for the round-down (floor for
 negatives) and a sign-aware half-offset; the window average rounds half
-away-from-zero then truncates toward zero, matching `int(adjusted / decimation)`
-in the golden model. The whole path is exact integer arithmetic, so the Python
+away-from-zero then truncates toward zero, as the RTL and the golden model do. The
+whole path is exact integer arithmetic, so the Python
 floor and the Rust, Julia, Go and Mojo backends agree bit-for-bit; the parity
 tolerance is exactly zero. A dedicated test also pins the Python floor against the
 cycle-stepped golden reference's own `quantise_adc`/`_average_window`.
+
+Every backend and the Python floor refuse with a `ValueError` what they could not
+compute alike:
+
+| Parameter | Range |
+| --- | --- |
+| `adc_width` | 2 to 62 bits |
+| `q_int`, `q_frac` | at least 1 and at least 0, together at most 32 bits |
+| `decimation` | at least 1, and at most the number of samples |
+| `threshold_q` | at least 1; at least 2 with 32-bit codes |
+| samples | whole numbers that fit a signed 64-bit integer |
+
+An offset-binary sample beyond its converter saturates; a two's-complement sample
+is read from its lowest `adc_width` bits.
 
 ## Kernel sources
 
@@ -45,7 +59,11 @@ cycle-stepped golden reference's own `quantise_adc`/`_average_window`.
 | Rust | `engine/src/adc_to_spike.rs` + `py_adc_to_spike_windows` | `maturin develop --release` |
 | Julia | `src/sc_neurocore/accel/julia/adc_to_spike/adc_to_spike.jl` | `juliacall` (lazy include) |
 | Go | `src/sc_neurocore/accel/go/adc_to_spike/adc_to_spike.go` | `go build -buildmode=c-shared` |
-| Mojo | `src/sc_neurocore/accel/mojo/adc_to_spike/adc_to_spike.mojo` | `mojo build --emit shared-lib` |
+| Mojo | `src/sc_neurocore/accel/mojo/adc_to_spike/adc_to_spike.mojo` | `mojo build --emit shared-lib --target-cpu x86-64-v3` |
+
+The Go and the Mojo library are built in the folder of their source and are not part of
+the package. A backend asked for by name whose library is missing raises an `ImportError`
+that states the complete command.
 
 `adc_to_spike_windows(samples, config, backend="auto")` dispatches fastest-first
 or takes an explicit `backend=` name; `available_backends()` reports which
@@ -82,6 +100,7 @@ production speedup claim. The zero parity delta is independent of host load.
 | --- | --- |
 | `tests/test_adc_to_spike_kernel*.py` | Quantisation across the three width regimes, saturation, sign-aware averaging, validation, dispatch and fallback |
 | `tests/test_adc_to_spike_kernel_parity.py` | Bit-exact parity of every built backend against the Python floor, and of the Python floor against the cycle-stepped golden reference, across five fixed-point configs |
+| `tests/test_adc_to_spike_backend_contract.py` | The same results at the limits of the contract and the same refusals beyond them, for every backend |
 | `engine/src/adc_to_spike.rs` (`#[cfg(test)]`) | Rust quantise/average/rate-code and config/stream validation |
 
 `src/sc_neurocore/sensors/adc_to_spike_kernel.py` is also included in the scoped

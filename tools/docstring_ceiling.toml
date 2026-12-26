@@ -26,7 +26,6 @@
 "src/sc_neurocore/accel/ermentrout_kopell_pop.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/event_recordings.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/go/adaptive_threshold_if/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/accel/go/adc_to_spike/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/go/dcls_tent/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/go/mixed_dense/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
@@ -114,7 +113,6 @@
 "src/sc_neurocore/accel/host_isa.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
 "src/sc_neurocore/accel/jax_backend.py" = { D200 = 5, D202 = 2 }
 "src/sc_neurocore/accel/jit_kernels.py" = { DOC105 = 2 }
-"src/sc_neurocore/accel/julia/adc_to_spike/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/julia/analysis/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/autofit/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/bio/__init__.py" = { D104 = 1 }
@@ -165,7 +163,6 @@
 "src/sc_neurocore/accel/julia/transfer/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/lapicque.py" = { DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/__init__.py" = { DOC301 = 1 }
-"src/sc_neurocore/accel/mojo/adc_to_spike/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/benda_herz/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/contrastive_ssl/__init__.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/dcls_tent/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
@@ -844,7 +841,6 @@
 "src/sc_neurocore/security/thermal_sc_encoding.py" = { D202 = 2 }
 "src/sc_neurocore/security/watermark.py" = { D100 = 1, D200 = 1, D205 = 2, D401 = 2 }
 "src/sc_neurocore/security/zkp.py" = { DOC105 = 2 }
-"src/sc_neurocore/sensors/adc_to_spike_kernel.py" = { DOC105 = 2, DOC203 = 1, DOC605 = 2 }
 "src/sc_neurocore/sensors/dvs.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/serve/server.py" = { DOC105 = 2, DOC203 = 2, DOC301 = 1 }
 "src/sc_neurocore/sleep/circadian_optimizer.py" = { D100 = 1, DOC102 = 1, DOC103 = 1 }

@@ -87,7 +87,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
-extern int adc_to_spike_windows_c(int nWindows, int adcWidth, int qInt, int qFrac, int decimation, int signedInput, long long int thresholdQ, void* samplesPtr, void* windowValuesPtr, void* spikeCountsPtr, void* polaritiesPtr);
+extern int64_t adc_to_spike_windows_c(int64_t nWindows, int64_t adcWidth, int64_t qInt, int64_t qFrac, int64_t decimation, int64_t signedInput, int64_t thresholdQ, void* samplesPtr, void* windowValuesPtr, void* spikeCountsPtr, void* polaritiesPtr);
 
 #ifdef __cplusplus
 }

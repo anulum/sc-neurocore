@@ -39,6 +39,7 @@ import pytest
 from tests.julia_requirement import (
     JULIA_BRIDGE_MODULE,
     require_julia,
+    require_julia_package,
 )
 from tools.ci_workflow_inventory import ci_workflow_envs
 
@@ -115,6 +116,43 @@ def test_require_julia_hard_fails_when_ci_requires_the_bridge(
     monkeypatch.setenv("SC_NEUROCORE_REQUIRE_JULIA", "1")
     with pytest.raises(ModuleNotFoundError):
         require_julia("fake_julia_bridge_that_does_not_exist")
+
+
+def test_the_package_gate_imports_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """An installed package passes the gate although its import would fail.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Puts the folder of the package on the import path.
+    tmp_path : Path
+        Folder that holds the package.
+    """
+    package = tmp_path / "julia_bridge_that_must_not_be_imported"
+    package.mkdir()
+    (package / "__init__.py").write_text('raise ImportError("imported")\n', encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    require_julia_package("julia_bridge_that_must_not_be_imported")
+    assert "julia_bridge_that_must_not_be_imported" not in sys.modules
+
+
+def test_the_package_gate_skips_an_absent_package_only_outside_ci(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run that requires Julia fails on the absent package, any other run skips.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Sets and clears the request for Julia.
+    """
+    absent = "fake_julia_bridge_that_does_not_exist"
+    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_JULIA", raising=False)
+    with pytest.raises(pytest.skip.Exception, match="is not installed"):
+        require_julia_package(absent)
+    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_JULIA", "1")
+    with pytest.raises(RuntimeError, match="SC_NEUROCORE_REQUIRE_JULIA=1 requires it"):
+        require_julia_package(absent)
 
 
 def test_hosted_ci_exports_the_julia_requirement_at_workflow_level() -> None:

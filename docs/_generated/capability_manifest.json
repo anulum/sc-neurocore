@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6025
+    "test_files": 6029
   },
   "documentation": {
     "public_pages": [
@@ -3845,6 +3845,7 @@
       "tests/test_accel_go_shd.py",
       "tests/test_accel_go_shd_abi.py",
       "tests/test_accel_gpu_backend_contracts.py",
+      "tests/test_accel_integer_codes.py",
       "tests/test_accel_jit_kernel_contracts.py",
       "tests/test_accel_julia_dvs.py",
       "tests/test_accel_julia_dvs_backends.py",
@@ -3855,6 +3856,7 @@
       "tests/test_accel_julia_event_recordings.py",
       "tests/test_accel_julia_if_abi.py",
       "tests/test_accel_julia_if_replay.py",
+      "tests/test_accel_julia_kernel.py",
       "tests/test_accel_julia_shd.py",
       "tests/test_accel_julia_shd_lifecycle.py",
       "tests/test_accel_model_coverage_closure.py",
@@ -3870,6 +3872,7 @@
       "tests/test_accel_mojo_shd.py",
       "tests/test_accel_mojo_shd_lifecycle.py",
       "tests/test_accel_mpi_driver_contracts.py",
+      "tests/test_accel_native_kernel.py",
       "tests/test_accel_native_wrapper_refusals.py",
       "tests/test_accel_rust_dvs.py",
       "tests/test_accel_rust_dvs_backends.py",
@@ -3925,6 +3928,7 @@
       "tests/test_adaptive_threshold_if_parity.py",
       "tests/test_adaptive_threshold_if_result_validation.py",
       "tests/test_adaptive_threshold_if_rust_parity.py",
+      "tests/test_adc_to_spike_backend_contract.py",
       "tests/test_adc_to_spike_engine_binding.py",
       "tests/test_adc_to_spike_kernel_config.py",
       "tests/test_adc_to_spike_kernel_dispatch.py",

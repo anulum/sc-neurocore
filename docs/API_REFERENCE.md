@@ -527,6 +527,109 @@ FloatingPointError
 
 ---
 
+## Module `accel.adc_window_contract`
+
+### Function `check_adc_window_contract(adc_width, q_int, q_frac, decimation, threshold_q)`
+Refuse parameters for which the backends would not return the same arrays.
+
+A parameter that is no integer, such as 16.0, is a :class:`TypeError`.
+
+Parameters
+----------
+adc_width : int
+    Raw ADC sample width in bits.
+q_int : int
+    Q-format integer bits.
+q_frac : int
+    Q-format fractional bits.
+decimation : int
+    Number of ADC samples averaged into one spike window.
+threshold_q : int
+    Q-format magnitude that emits one spike.
+
+Raises
+------
+ValueError
+    If a parameter is out of its range.
+
+### Function `adc_window_arguments(adc_width, q_int, q_frac, decimation, signed_input, threshold_q)`
+Check the parameters and return them in the order in which every kernel takes them.
+
+Parameters
+----------
+adc_width : int
+    Raw ADC sample width in bits.
+q_int : int
+    Q-format integer bits.
+q_frac : int
+    Q-format fractional bits.
+decimation : int
+    Number of ADC samples averaged into one spike window.
+signed_input : int
+    ``0`` for offset-binary samples, anything else for two's complement.
+threshold_q : int
+    Q-format magnitude that emits one spike.
+
+Returns
+-------
+tuple&#91;int, int, int, int, int, int&#93;
+    The parameters as plain integers. A threshold that no code of the format reaches is returned as the smallest
+    such threshold: it gives the same spike counts and fits 64 bits.
+
+### Function `adc_window_samples(samples, adc_width, signed_input)`
+Return the samples as 64-bit integers that every backend quantises alike.
+
+An offset-binary sample beyond its converter saturates. It is moved to the first value that does so before a
+kernel centres it, because centring a value near the 64-bit limits would wrap.
+
+Parameters
+----------
+samples : npt.ArrayLike
+    Raw ADC samples.
+adc_width : int
+    Raw ADC sample width in bits.
+signed_input : int
+    ``0`` for offset-binary samples, anything else for two's complement.
+
+Returns
+-------
+npt.NDArray&#91;np.int64&#93;
+    The samples in one row, ``int64``.
+
+### Function `encode_adc_windows(kernel, samples, adc_width, q_int, q_frac, decimation, signed_input, threshold_q)`
+Encode ADC samples into spike windows through a compiled kernel.
+
+Parameters
+----------
+kernel : Callable&#91;..., int&#93;
+    ``adc_to_spike_windows_c`` of the Go or the Mojo library.
+samples : npt.ArrayLike
+    Raw ADC samples.
+adc_width : int
+    Raw ADC sample width in bits.
+q_int : int
+    Q-format integer bits.
+q_frac : int
+    Q-format fractional bits.
+decimation : int
+    Number of ADC samples averaged into one spike window.
+signed_input : int
+    ``1`` for two's-complement samples, ``0`` for offset binary.
+threshold_q : int
+    Q-format magnitude that emits one spike.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;Any&#93;&#93;
+    ``window_values_q``, ``spike_counts`` and ``polarities``, one entry per completed window.
+
+Raises
+------
+ValueError
+    If fewer than ``decimation`` samples are given.
+
+---
+
 ## Module `accel.aihara_map`
 
 ### Function `backend_available(backend)`
@@ -1341,6 +1444,32 @@ ValueError
 
 ---
 
+## Module `accel.integer_codes`
+
+### Function `integer_codes(values, dtype, name)`
+Return ``values`` as a flat contiguous array of ``dtype`` holding the same numbers.
+
+Parameters
+----------
+values : npt.ArrayLike
+    Whole numbers of any type and shape; a single number is a row of one.
+dtype : type&#91;IntegerCode&#93;
+    Signed NumPy integer type the kernel reads.
+name : str
+    What the numbers are, for the refusal.
+
+Returns
+-------
+npt.NDArray&#91;IntegerCode&#93;
+    The numbers in row-major order; ``values`` itself when it already has that form.
+
+Raises
+------
+ValueError
+    If a number is not whole or does not fit ``dtype``.
+
+---
+
 ## Module `accel.iqif`
 
 ### Function `ensure_julia_loaded()`
@@ -1534,6 +1663,24 @@ Raises
 ------
 RuntimeError
     The explicit opt-in, runtime configuration or native call is refused.
+
+---
+
+## Module `accel.julia.kernel`
+
+### Class `JuliaKernel`
+One Julia module that is included into ``Main`` on its first use.
+
+Parameters
+----------
+source : Path
+    The ``.jl`` file that defines the module.
+module : str
+    Name of the module.
+
+- **__init__**(source, module)
+- **require**()
+  - Return the Julia module.
 
 ---
 
@@ -1949,6 +2096,48 @@ Run a complete batch through the Python golden model.
 
 ### Function `simulate_nagumo_sato_map(y, k, alpha, bias, current, *, backend)`
 Run one complete source-faithful batch on a selected lane.
+
+---
+
+## Module `accel.native_kernel`
+
+### Class `NativeKernel`
+One function of a compiled library, or the reason why it cannot be called.
+
+Attributes
+----------
+function : Callable&#91;..., int&#93; | None
+    The exported function with its C signature attached; ``None`` when the lane is unavailable.
+absence : str, default=""
+    Why the lane is unavailable and how to build the library; empty when it is available.
+cause : Exception | None, default=None
+    The error of the loader, when there was one.
+
+- **available**()
+  - Whether the function can be called.
+- **require**()
+  - Return the function.
+
+### Function `open_native_kernel(library, symbol, argtypes, *, build, load)`
+Open ``symbol`` of ``library`` with the given C signature.
+
+Parameters
+----------
+library : Path
+    The library file beside the wrapper that calls it.
+symbol : str
+    Name of the exported function.
+argtypes : Sequence&#91;Any&#93;
+    C types of its arguments; the function returns a 64-bit status.
+build : str
+    Command that builds the library, run in its folder.
+load : Callable&#91;&#91;str&#93;, ctypes.CDLL&#93;, default=ctypes.CDLL
+    What loads the file.
+
+Returns
+-------
+NativeKernel
+    The function, or the reason why this host does not have it.
 
 ---
 
@@ -51592,20 +51781,24 @@ Fixed-point and decimation contract for the ADC-to-spike encoder.
 
 Attributes
 ----------
-adc_width : int
-    Raw ADC sample width in bits (must exceed one).
-q_int : int
+adc_width : int, default=16
+    Raw ADC sample width in bits (2 to 62).
+q_int : int, default=8
     Q-format integer bits (must be positive).
-q_frac : int
-    Q-format fractional bits (must be non-negative).
-decimation : int
+q_frac : int, default=8
+    Q-format fractional bits (must be non-negative); a code has at most
+    32 bits, ``q_int + q_frac <= 32``.
+decimation : int, default=8
     Number of ADC samples averaged into one spike window (must be positive).
-signed_input : bool
+signed_input : bool, default=True
     ``True`` if the ADC delivers two's-complement samples, ``False`` for
     offset-binary samples centred at mid-scale.
-threshold_q : int
-    Q-format magnitude that emits one spike (must be positive).
+threshold_q : int, default=256
+    Q-format magnitude that emits one spike (must be positive, and at
+    least 2 with 32-bit codes).
 
+- **__post_init__**()
+  - Take NumPy integers as their values: a shift of a narrow one overflows.
 - **q_total**()
   - Total Q-format bit width.
 - **q_min**()
@@ -51613,7 +51806,7 @@ threshold_q : int
 - **q_max**()
   - Most positive representable Q-format code.
 - **validate**()
-  - Raise :class:`ValueError` if any field is out of contract.
+  - Raise :class:`ValueError` if a field is out of the contract of every backend.
 
 ### Class `ADCSpikeWindowResult`
 Per-window outputs of the ADC-to-spike encoder.
@@ -51622,12 +51815,12 @@ Each array is indexed by completed decimation window.
 
 Attributes
 ----------
-window_values_q : numpy.ndarray
+window_values_q : npt.NDArray&#91;np.int32&#93;
     Sign-aware averaged Q-format window codes, ``int32``.
-spike_counts : numpy.ndarray
+spike_counts : npt.NDArray&#91;np.int32&#93;
     Deterministic per-window spike counts (``|window| // threshold``),
     ``int32``.
-polarities : numpy.ndarray
+polarities : npt.NDArray&#91;np.bool_&#93;
     ``True`` where the window code is negative, ``bool_``.
 
 
@@ -51654,9 +51847,9 @@ Pure-Python ADC-to-spike window encoder — the bit-true floor reference.
 
 Parameters
 ----------
-samples : array_like
+samples : npt.ArrayLike
     Raw ADC samples; the first ``n_windows * decimation`` are consumed.
-config : ADCSpikeWindowConfig, optional
+config : ADCSpikeWindowConfig | None, default=None
     Fixed-point/decimation contract (defaults to Q8.8, decimation 8).
 
 Returns
@@ -51667,14 +51860,15 @@ ADCSpikeWindowResult
 Raises
 ------
 ValueError
-    If the config is invalid or fewer than ``decimation`` samples are given.
+    If the config is invalid, a sample is not a whole 64-bit number or fewer
+    than ``decimation`` samples are given.
 
 ### Function `available_backends()`
 Probe which acceleration backends can run the ADC-to-spike kernel.
 
 Returns
 -------
-dict
+dict&#91;str, bool&#93;
     Mapping of backend name to availability, in fastest-first order. The
     ``python`` floor is always ``True``.
 
@@ -51683,11 +51877,11 @@ Encode ADC samples into spike windows through the fastest available backend.
 
 Parameters
 ----------
-samples : array_like
+samples : npt.ArrayLike
     Raw ADC samples.
-config : ADCSpikeWindowConfig, optional
+config : ADCSpikeWindowConfig | None, default=None
     Fixed-point/decimation contract.
-backend : str, optional
+backend : str, default="auto"
     ``"auto"`` (default) selects the fastest available backend in
     :data:`FASTEST_FIRST_BACKENDS` order; a specific name forces that backend.
 
@@ -51699,9 +51893,8 @@ ADCSpikeWindowResult
 Raises
 ------
 ValueError
-    If ``backend`` is not a known name.
-ImportError
-    If an explicitly requested accelerator backend is unavailable.
+    If ``backend`` is not a known name; an explicitly requested backend
+    that is unavailable raises :class:`ImportError`.
 
 ---
 

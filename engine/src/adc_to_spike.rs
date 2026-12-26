@@ -10,6 +10,12 @@
 use std::error::Error;
 use std::fmt;
 
+/// Widest converter whose centred samples and rounding offsets fit an `i64`.
+const MAX_ADC_WIDTH: u32 = 62;
+
+/// Width of the integer that holds a window code or a spike count.
+const RESULT_BITS: u32 = 32;
+
 /// Per-window outputs of the ADC-to-spike encoder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdcSpikeWindowResult {
@@ -34,9 +40,16 @@ pub enum AdcSpikeError {
 impl fmt::Display for AdcSpikeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidAdcWidth(width) if *width > MAX_ADC_WIDTH => {
+                write!(f, "adc_width must be at most {MAX_ADC_WIDTH}, got {width}")
+            }
             Self::InvalidAdcWidth(width) => {
                 write!(f, "adc_width must be greater than one, got {width}")
             }
+            Self::InvalidQFormat { q_int, q_frac } if *q_int > 0 => write!(
+                f,
+                "Q-format codes are {RESULT_BITS}-bit, got q_int={q_int}, q_frac={q_frac}"
+            ),
             Self::InvalidQFormat { q_int, q_frac } => write!(
                 f,
                 "Q-format needs positive integer bits and non-negative fraction bits, got q_int={q_int}, q_frac={q_frac}"
@@ -44,6 +57,10 @@ impl fmt::Display for AdcSpikeError {
             Self::InvalidDecimation(decimation) => {
                 write!(f, "decimation must be positive, got {decimation}")
             }
+            Self::InvalidThreshold(threshold) if *threshold > 0 => write!(
+                f,
+                "threshold_q must be at least 2 with {RESULT_BITS}-bit codes"
+            ),
             Self::InvalidThreshold(threshold) => {
                 write!(f, "threshold_q must be positive, got {threshold}")
             }
@@ -68,6 +85,9 @@ fn q_bounds(q_int: u32, q_frac: u32) -> (i64, i64) {
 }
 
 /// Centre and quantise one raw ADC sample to a Q-format code.
+///
+/// An offset-binary sample beyond its converter is moved to the first value that saturates before it is
+/// centred, because centring a value near the limits of an `i64` would wrap.
 fn quantise_adc(sample: i64, adc_width: u32, q_int: u32, q_frac: u32, signed_input: bool) -> i64 {
     let q_total = q_int + q_frac;
     let (q_min, q_max) = q_bounds(q_int, q_frac);
@@ -81,7 +101,7 @@ fn quantise_adc(sample: i64, adc_width: u32, q_int: u32, q_frac: u32, signed_inp
             masked
         }
     } else {
-        sample - (1_i64 << (adc_width - 1))
+        sample.clamp(0, 1_i64 << adc_width) - (1_i64 << (adc_width - 1))
     };
 
     let rounded = if q_total > adc_width {
@@ -128,16 +148,19 @@ pub fn adc_to_spike_windows(
     signed_input: bool,
     threshold_q: i64,
 ) -> Result<AdcSpikeWindowResult, AdcSpikeError> {
-    if adc_width <= 1 {
+    if adc_width <= 1 || adc_width > MAX_ADC_WIDTH {
         return Err(AdcSpikeError::InvalidAdcWidth(adc_width));
     }
-    if q_int == 0 {
+    if q_int == 0 || q_int.saturating_add(q_frac) > RESULT_BITS {
         return Err(AdcSpikeError::InvalidQFormat { q_int, q_frac });
     }
     if decimation == 0 {
         return Err(AdcSpikeError::InvalidDecimation(decimation));
     }
     if threshold_q <= 0 {
+        return Err(AdcSpikeError::InvalidThreshold(threshold_q));
+    }
+    if q_int + q_frac == RESULT_BITS && threshold_q == 1 {
         return Err(AdcSpikeError::InvalidThreshold(threshold_q));
     }
     let decim = decimation as usize;
@@ -206,6 +229,61 @@ mod tests {
         assert_eq!(result.window_values_q[0], -32768);
         assert_eq!(result.spike_counts[0], 128);
         assert!(result.polarities[0]);
+    }
+
+    #[test]
+    fn offset_binary_samples_beyond_the_converter_saturate() {
+        for (adc_width, q_int, q_frac) in [(16, 8, 8), (12, 8, 8), (20, 8, 8), (62, 16, 16)] {
+            let (q_min, q_max) = q_bounds(q_int, q_frac);
+            for sample in [i64::MIN, -1, 0] {
+                assert_eq!(quantise_adc(sample, adc_width, q_int, q_frac, false), q_min);
+            }
+            for sample in [1_i64 << adc_width, i64::MAX] {
+                assert_eq!(quantise_adc(sample, adc_width, q_int, q_frac, false), q_max);
+            }
+        }
+    }
+
+    #[test]
+    fn the_widest_converter_and_format_are_exact() {
+        let lowest = 1_i64 << 61;
+        let result = adc_to_spike_windows(&[lowest, lowest - 1], 62, 16, 16, 1, true, 2).unwrap();
+        assert_eq!(result.window_values_q, [i32::MIN, i32::MAX]);
+        assert_eq!(result.spike_counts, [1 << 30, (1 << 30) - 1]);
+        assert_eq!(result.polarities, [true, false]);
+    }
+
+    #[test]
+    fn rejects_formats_that_do_not_fit_the_results() {
+        for (adc_width, q_int, q_frac, threshold_q, message) in [
+            (63, 8, 8, 256, "adc_width must be at most 62, got 63"),
+            (
+                16,
+                24,
+                16,
+                256,
+                "Q-format codes are 32-bit, got q_int=24, q_frac=16",
+            ),
+            (
+                16,
+                1,
+                u32::MAX,
+                256,
+                "Q-format codes are 32-bit, got q_int=1, q_frac=4294967295",
+            ),
+            (
+                16,
+                16,
+                16,
+                1,
+                "threshold_q must be at least 2 with 32-bit codes",
+            ),
+        ] {
+            let error =
+                adc_to_spike_windows(&[0; 8], adc_width, q_int, q_frac, 8, true, threshold_q)
+                    .unwrap_err();
+            assert_eq!(error.to_string(), message);
+        }
     }
 
     #[test]

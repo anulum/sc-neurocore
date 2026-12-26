@@ -197,8 +197,8 @@ class ADCToSpikeReference:
 
     def _average_window(self, total_q: int) -> int:
         half = self.config.decimation // 2
-        adjusted = total_q + half if total_q >= 0 else total_q - half
-        averaged = int(adjusted / self.config.decimation)
+        magnitude = (abs(total_q) + half) // self.config.decimation
+        averaged = magnitude if total_q >= 0 else -magnitude
         return max(self.config.q_min, min(self.config.q_max, averaged))
 
     def step(self, sample: int | None, *, adc_valid: bool, aer_ready: bool) -> ADCSpikeStep:

@@ -10,6 +10,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import numpy as np
+import pytest
+
 from sc_neurocore.sensors.adc_to_spike_kernel import (
     ADCSpikeWindowConfig,
     quantise_adc,
@@ -51,3 +56,16 @@ class TestQuantiseAdc:
         # Large positive sample round-down still exceeds Q4.4 max -> clamp to q_max.
         assert quantise_adc((1 << 15) - 1, cfg) == cfg.q_max
         assert quantise_adc(1 << 15, cfg) == cfg.q_min
+
+    @pytest.mark.parametrize("signed", [True, False], ids=["two's complement", "offset binary"])
+    @pytest.mark.parametrize("kind", [np.int8, np.int16, np.int32, np.uint8, np.uint16])
+    def test_narrow_numpy_integers_count_by_their_value(self, kind: Any, signed: bool) -> None:
+        """A field read from an array and a sample of the converter's own type do not overflow."""
+        plain = ADCSpikeWindowConfig(signed_input=signed)
+        narrow = ADCSpikeWindowConfig(kind(16), kind(8), kind(8), kind(8), signed, kind(100))
+        assert (narrow.q_min, narrow.q_max) == (plain.q_min, plain.q_max)
+        for sample in (0, 100, 32767, 40000, 65535):
+            expected = quantise_adc(sample, plain)
+            assert quantise_adc(sample, narrow) == expected
+            of_the_converter: Any = np.uint16(sample)
+            assert quantise_adc(of_the_converter, narrow) == expected

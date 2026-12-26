@@ -22,7 +22,7 @@ from std.memory import UnsafePointer
 
 
 @always_inline
-fn quantise_adc(
+def quantise_adc(
     sample: Int64,
     adc_width: Int64,
     q_int: Int64,
@@ -65,7 +65,7 @@ fn quantise_adc(
 
 
 @always_inline
-fn average_window(total: Int64, decimation: Int64, q_min: Int64, q_max: Int64) -> Int64:
+def average_window(total: Int64, decimation: Int64, q_min: Int64, q_max: Int64) -> Int64:
     var half = decimation // 2  # decimation > 0, floor == truncation
     var adjusted = total + half if total >= 0 else total - half
     # Truncate toward zero (Mojo // is floor; use the magnitude form).
@@ -80,7 +80,7 @@ fn average_window(total: Int64, decimation: Int64, q_min: Int64, q_max: Int64) -
 
 
 @export
-fn adc_to_spike_windows_c(
+def adc_to_spike_windows_c(
     n_windows: Int,
     adc_width: Int,
     q_int: Int,

@@ -25,12 +25,18 @@ tolerance is exactly zero.
 
 from __future__ import annotations
 
+import operator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.adc_window_contract import (
+    adc_window_arguments,
+    adc_window_samples,
+    check_adc_window_contract,
+)
 from sc_neurocore.accel.backend_order import FASTEST_FIRST_BACKENDS
 from sc_neurocore.accel.backend_selection import select_backend_order
 
@@ -44,19 +50,21 @@ class ADCSpikeWindowConfig:
 
     Attributes
     ----------
-    adc_width : int
-        Raw ADC sample width in bits (must exceed one).
-    q_int : int
+    adc_width : int, default=16
+        Raw ADC sample width in bits (2 to 62).
+    q_int : int, default=8
         Q-format integer bits (must be positive).
-    q_frac : int
-        Q-format fractional bits (must be non-negative).
-    decimation : int
+    q_frac : int, default=8
+        Q-format fractional bits (must be non-negative); a code has at most
+        32 bits, ``q_int + q_frac <= 32``.
+    decimation : int, default=8
         Number of ADC samples averaged into one spike window (must be positive).
-    signed_input : bool
+    signed_input : bool, default=True
         ``True`` if the ADC delivers two's-complement samples, ``False`` for
         offset-binary samples centred at mid-scale.
-    threshold_q : int
-        Q-format magnitude that emits one spike (must be positive).
+    threshold_q : int, default=256
+        Q-format magnitude that emits one spike (must be positive, and at
+        least 2 with 32-bit codes).
     """
 
     adc_width: int = 16
@@ -65,6 +73,12 @@ class ADCSpikeWindowConfig:
     decimation: int = 8
     signed_input: bool = True
     threshold_q: int = 256
+
+    def __post_init__(self) -> None:
+        """Take NumPy integers as their values: a shift of a narrow one overflows."""
+        for name, value in vars(self).items():
+            if isinstance(value, np.integer):
+                object.__setattr__(self, name, int(value))
 
     @property
     def q_total(self) -> int:
@@ -82,21 +96,10 @@ class ADCSpikeWindowConfig:
         return (1 << (self.q_total - 1)) - 1
 
     def validate(self) -> None:
-        """Raise :class:`ValueError` if any field is out of contract.
-
-        Raises
-        ------
-        ValueError
-            If the ADC width, Q-format, decimation or threshold are invalid.
-        """
-        if self.adc_width <= 1:
-            raise ValueError("adc_width must be greater than one")
-        if self.q_int <= 0 or self.q_frac < 0:
-            raise ValueError("Q-format needs positive integer bits and non-negative fraction bits")
-        if self.decimation <= 0:
-            raise ValueError("decimation must be positive")
-        if self.threshold_q <= 0:
-            raise ValueError("threshold_q must be positive")
+        """Raise :class:`ValueError` if a field is out of the contract of every backend."""
+        check_adc_window_contract(
+            self.adc_width, self.q_int, self.q_frac, self.decimation, self.threshold_q
+        )
 
 
 @dataclass(frozen=True)
@@ -107,12 +110,12 @@ class ADCSpikeWindowResult:
 
     Attributes
     ----------
-    window_values_q : numpy.ndarray
+    window_values_q : npt.NDArray[np.int32]
         Sign-aware averaged Q-format window codes, ``int32``.
-    spike_counts : numpy.ndarray
+    spike_counts : npt.NDArray[np.int32]
         Deterministic per-window spike counts (``|window| // threshold``),
         ``int32``.
-    polarities : numpy.ndarray
+    polarities : npt.NDArray[np.bool_]
         ``True`` where the window code is negative, ``bool_``.
     """
 
@@ -139,6 +142,7 @@ def quantise_adc(sample: int, config: ADCSpikeWindowConfig) -> int:
     int
         Saturated Q-format code.
     """
+    sample = operator.index(sample)
     adc_width = config.adc_width
     q_total = config.q_total
     if config.signed_input:
@@ -163,8 +167,8 @@ def quantise_adc(sample: int, config: ADCSpikeWindowConfig) -> int:
 def _average_window(total_q: int, config: ADCSpikeWindowConfig) -> int:
     """Sign-aware round-then-truncate window average, mirroring the golden model."""
     half = config.decimation // 2
-    adjusted = total_q + half if total_q >= 0 else total_q - half
-    averaged = int(adjusted / config.decimation)
+    magnitude = (abs(total_q) + half) // config.decimation
+    averaged = magnitude if total_q >= 0 else -magnitude
     return max(config.q_min, min(config.q_max, averaged))
 
 
@@ -176,9 +180,9 @@ def adc_to_spike_windows_q(
 
     Parameters
     ----------
-    samples : array_like
+    samples : npt.ArrayLike
         Raw ADC samples; the first ``n_windows * decimation`` are consumed.
-    config : ADCSpikeWindowConfig, optional
+    config : ADCSpikeWindowConfig | None, default=None
         Fixed-point/decimation contract (defaults to Q8.8, decimation 8).
 
     Returns
@@ -189,11 +193,16 @@ def adc_to_spike_windows_q(
     Raises
     ------
     ValueError
-        If the config is invalid or fewer than ``decimation`` samples are given.
+        If the config is invalid, a sample is not a whole 64-bit number or fewer
+        than ``decimation`` samples are given.
     """
-    cfg = config if config is not None else ADCSpikeWindowConfig()
-    cfg.validate()
-    sample_arr = np.ascontiguousarray(samples, dtype=np.int64).reshape(-1)
+    adc_width, q_int, q_frac, decimation, signed_input, threshold_q = _config_tuple(
+        config if config is not None else ADCSpikeWindowConfig()
+    )
+    cfg = ADCSpikeWindowConfig(
+        adc_width, q_int, q_frac, decimation, bool(signed_input), threshold_q
+    )
+    sample_arr = adc_window_samples(samples, cfg.adc_width, cfg.signed_input)
     n_windows = int(sample_arr.size) // cfg.decimation
     if n_windows == 0:
         raise ValueError(
@@ -221,13 +230,13 @@ def adc_to_spike_windows_q(
 
 
 def _config_tuple(config: ADCSpikeWindowConfig) -> tuple[int, int, int, int, int, int]:
-    """Flatten the config into the positional tuple the FFI backends consume."""
-    return (
+    """Check the config and flatten it into the positional tuple the FFI backends consume."""
+    return adc_window_arguments(
         config.adc_width,
         config.q_int,
         config.q_frac,
         config.decimation,
-        1 if config.signed_input else 0,
+        config.signed_input,
         config.threshold_q,
     )
 
@@ -248,10 +257,12 @@ def _backend_python(samples: npt.ArrayLike, config: ADCSpikeWindowConfig) -> ADC
 def _backend_rust(samples: npt.ArrayLike, config: ADCSpikeWindowConfig) -> ADCSpikeWindowResult:
     from sc_neurocore_engine import py_adc_to_spike_windows
 
-    payload = py_adc_to_spike_windows(
-        np.ascontiguousarray(samples, dtype=np.int64).reshape(-1), *_config_tuple(config)
-    )
-    return _result_from_mapping(payload)
+    arguments = _config_tuple(config)
+    codes = adc_window_samples(samples, config.adc_width, config.signed_input)
+    # The engine counts the samples of a window in 32 bits and has another error for a longer one.
+    if codes.size < arguments[3]:
+        raise ValueError(f"need at least decimation={arguments[3]} samples, got {codes.size}")
+    return _result_from_mapping(py_adc_to_spike_windows(codes, *arguments))
 
 
 def _backend_julia(samples: npt.ArrayLike, config: ADCSpikeWindowConfig) -> ADCSpikeWindowResult:
@@ -288,7 +299,7 @@ def available_backends() -> dict[str, bool]:
 
     Returns
     -------
-    dict
+    dict[str, bool]
         Mapping of backend name to availability, in fastest-first order. The
         ``python`` floor is always ``True``.
     """
@@ -302,7 +313,7 @@ def available_backends() -> dict[str, bool]:
         try:
             _BACKEND_DISPATCH[name](probe_samples, probe_config)
             status[name] = True
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+        except (ImportError, OSError, RuntimeError):
             status[name] = False
     return status
 
@@ -317,11 +328,11 @@ def adc_to_spike_windows(
 
     Parameters
     ----------
-    samples : array_like
+    samples : npt.ArrayLike
         Raw ADC samples.
-    config : ADCSpikeWindowConfig, optional
+    config : ADCSpikeWindowConfig | None, default=None
         Fixed-point/decimation contract.
-    backend : str, optional
+    backend : str, default="auto"
         ``"auto"`` (default) selects the fastest available backend in
         :data:`FASTEST_FIRST_BACKENDS` order; a specific name forces that backend.
 
@@ -333,9 +344,8 @@ def adc_to_spike_windows(
     Raises
     ------
     ValueError
-        If ``backend`` is not a known name.
-    ImportError
-        If an explicitly requested accelerator backend is unavailable.
+        If ``backend`` is not a known name; an explicitly requested backend
+        that is unavailable raises :class:`ImportError`.
     """
     cfg = config if config is not None else ADCSpikeWindowConfig()
     if backend != "auto":
@@ -344,12 +354,11 @@ def adc_to_spike_windows(
                 f"unknown backend {backend!r}; choose from {('auto', *FASTEST_FIRST_BACKENDS)}"
             )
         return _BACKEND_DISPATCH[backend](samples, cfg)
-    for name in select_backend_order("adc_to_spike_windows_q"):
-        if name == "python":
-            break
+    *accelerators, _floor = select_backend_order("adc_to_spike_windows_q")
+    for name in accelerators:
         try:
             return _BACKEND_DISPATCH[name](samples, cfg)
-        except (ImportError, OSError, RuntimeError, FileNotFoundError):
+        except (ImportError, OSError, RuntimeError):
             continue
     return _backend_python(samples, cfg)
 

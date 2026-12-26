@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6308
+expected_file_count = 6318
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25003,6 +25003,46 @@ rationale = "Run the circuits of the cognitive layer on simulators or IBM Quantu
 [[file]]
 path = "tests/test_quantum_cognition_ibm_client.py"
 rationale = "Circuits pass through the IBM client in its local testing mode."
+
+[[file]]
+path = "src/sc_neurocore/accel/adc_window_contract.py"
+rationale = "Every backend of the ADC-to-spike encoder accepts the same input."
+
+[[file]]
+path = "src/sc_neurocore/accel/integer_codes.py"
+rationale = "A number that an integer type cannot hold is refused."
+
+[[file]]
+path = "src/sc_neurocore/accel/native_kernel.py"
+rationale = "A missing kernel library says how it is built."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/kernel.py"
+rationale = "A host without a working Julia has no Julia backend."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/adc_to_spike/__init__.py"
+rationale = "The Go backend encodes ADC samples into spike windows."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/adc_to_spike/__init__.py"
+rationale = "The Julia backend encodes ADC samples into spike windows."
+
+[[file]]
+path = "tests/test_adc_to_spike_backend_contract.py"
+rationale = "The backends are compared at the limits of their contract."
+
+[[file]]
+path = "tests/test_accel_native_kernel.py"
+rationale = "Missing, damaged and foreign kernel libraries are opened."
+
+[[file]]
+path = "tests/test_accel_integer_codes.py"
+rationale = "Numbers of many types are converted to integer codes."
+
+[[file]]
+path = "tests/test_accel_julia_kernel.py"
+rationale = "Hosts without a working Julia are asked for the Julia backend."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

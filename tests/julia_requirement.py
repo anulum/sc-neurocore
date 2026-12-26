@@ -24,6 +24,10 @@ Tests that run Julia sources as a subprocess call
 :func:`require_julia_executable` instead, which applies the same rule to
 the ``julia`` command on ``PATH``.
 
+Tests that start the bridge in a process of their own, with settings under
+which Julia must not start, call :func:`require_julia_package`: they need the
+installed package and no Julia in this process.
+
 The root ``conftest.py`` imports the bridge before any test. Outside a
 run that requires Julia, :func:`disable_unrequested_julia_resolution`
 first leaves it uninitialised when its Julia project would otherwise be
@@ -133,6 +137,33 @@ def require_julia(module: str = JULIA_BRIDGE_MODULE) -> ModuleType:
             allow_module_level=True,
         )
     return bridge
+
+
+def require_julia_package(module: str = JULIA_BRIDGE_MODULE) -> None:
+    """Skip only when the package of the Julia bridge is not installed.
+
+    The package is looked up and not imported, so no Julia starts here. A test
+    needs this gate when a process of its own meets the bridge without a
+    working Julia.
+
+    Parameters
+    ----------
+    module : str, optional
+        Name of the package; ``"juliacall"`` by default.
+
+    Raises
+    ------
+    RuntimeError
+        If the package is absent and ``SC_NEUROCORE_REQUIRE_JULIA=1`` is set.
+    """
+    if importlib.util.find_spec(module) is not None:
+        return
+    if os.environ.get("SC_NEUROCORE_REQUIRE_JULIA") == "1":
+        raise RuntimeError(
+            f"Julia bridge package {module!r} is not installed, and SC_NEUROCORE_REQUIRE_JULIA=1 "
+            "requires it"
+        )
+    pytest.skip(f"Julia bridge package {module!r} is not installed", allow_module_level=True)
 
 
 def require_julia_executable(name: str = JULIA_EXECUTABLE) -> str:

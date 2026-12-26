@@ -9144,7 +9144,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/adc_to_spike/__init__.py",
-      "line": 42,
+      "line": 26,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/adc_to_spike/adc_to_spike.jl"
     },
