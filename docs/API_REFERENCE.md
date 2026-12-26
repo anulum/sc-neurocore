@@ -62519,6 +62519,8 @@ Execution context passed to one local Studio job task.
   - Append one size-bounded JSON event to a confined live log.
 - **publish_existing_artifact**(relative_path)
   - Validate and declare an existing confined artifact in the manifest.
+- **scratch_directory**()
+  - Return the private folder for files that are not finished yet.
 - **recording_output_path**(relative_path)
   - Return a confined output path for an authority-selected recording name.
 - **publish_recording_output**(relative_path, \*, max_bytes)
@@ -63591,6 +63593,50 @@ of the trusted parent, not an interface for untrusted network assertions.
 Require the exact parent grant before :data:`REGISTRATION_GRANT_SECONDS` elapse.
 
 EOF, a malformed token or trailing bytes refuse at once; silence refuses at the deadline.
+
+---
+
+## Module `studio.platform.jobs_worker_scratch`
+
+### Function `worker_temporary_directory(work_dir)`
+Name the folder that the tools of one job use for temporary files.
+
+Parameters
+----------
+work_dir : Path
+    Directory of the job, named after its generated identifier, which nobody
+    can guess before admission.
+
+Returns
+-------
+Path
+    Folder below the temporary directory of this process, or below ``work_dir``
+    where the system has none that can be written. It is not created.
+
+### Function `clear_worker_scratch(work_dir)`
+Remove both working folders of a job whose worker is proved gone.
+
+A folder that cannot be removed is logged and left. While the job has a
+record, every reconciliation tries again. The outcome of the job never
+changes.
+
+Parameters
+----------
+work_dir : Path
+    Directory of the job, named after its identifier.
+
+### Function `clear_abandoned_scratch(ledger, root)`
+Remove the working folders of finished jobs whose supervisor did not.
+
+Call it after reconciliation has settled the jobs and their reservations.
+A job that still holds a reservation may have a live worker and is left.
+
+Parameters
+----------
+ledger : StudioJobLedger
+    Ledger of the job root.
+root : Path
+    Directory that holds the job directories.
 
 ---
 

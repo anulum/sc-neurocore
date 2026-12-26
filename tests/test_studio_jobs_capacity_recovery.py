@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import socket
 import threading
@@ -26,6 +27,7 @@ from sc_neurocore.studio.platform.jobs_process_state import group_survivors
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_hold_reason
+from sc_neurocore.studio.platform.jobs_worker_scratch import worker_temporary_directory
 from tests.studio_jobs_support import job_interpreter
 from tests.studio_seccomp_support import run_child
 from tests.studio_job_process_support import supervised_worker
@@ -122,6 +124,11 @@ def _check_orphan(manager: StudioJobManager, ledger: StudioJobLedger, metadata: 
     assert manager.process_reservation_hold(job_id) == (None if metadata == "valid" else expected)
     assert manager.status().admission["running"] == (0 if metadata == "valid" else 1)
     assert manager.list_records() == before
+    # A job whose worker cannot be judged keeps its working files as well.
+    temporary = worker_temporary_directory(manager.root / job_id)
+    assert temporary.is_dir() is (metadata != "valid")
+    if metadata != "valid":
+        shutil.rmtree(temporary)
     if metadata == "valid":
         job_id = before[0].job_id
         assert manager.purge_terminal_record(job_id) == before[0]

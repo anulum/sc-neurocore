@@ -451,6 +451,25 @@ If a group survives even SIGKILL, the job's error says so and names how many
 processes may still be running. That is a fact an operator can act on; silence
 would not be.
 
+A stopped worker cannot tidy up after itself, so the supervisor removes its two
+working folders once the group is gone and before the job is reported as
+finished:
+
+- `.studio_scratch` in the job directory, where recordings are written until
+  they are complete;
+- `sc-neurocore-studio-<job id>` in the system's temporary directory, which the
+  worker and the tools it runs use as `TMPDIR`. Where the system has no temporary
+  directory that can be written, it is `.studio_temporary` in the job directory.
+
+Artifacts, seeds and the job's own records stay. A group that survives keeps
+its folders. If the supervisor died too, the next start of Studio removes them
+as soon as the ledger proves that no process of the job is left. A folder that
+cannot be removed is named in the log and tried again at that time and when the
+job is purged; it does not change the outcome of the job. This holds for the
+embedded service. The isolated profile keeps the spool of a finished job,
+unfinished files included. A service that starts with another `TMPDIR` than the
+one before it does not find the temporary folders below the old one.
+
 Normal worker exit also checks and stops remaining members of its group before
 recording completion. If cleanup fails, the outcome is `failed` and capacity
 stays occupied, even if the direct worker produced a successful result. This

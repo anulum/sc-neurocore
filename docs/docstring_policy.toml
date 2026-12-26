@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6222
+expected_file_count = 6224
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24659,6 +24659,14 @@ rationale = "Real files in every layout of HDF5 are read, and an index without a
 [[file]]
 path = "tests/test_scnir_convert_edges.py"
 rationale = "Refusals and names of the conversion of a hardware graph to SC-NIR"
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_worker_scratch.py"
+rationale = "Clears the working folders of a stopped worker and names them for its supervisor."
+
+[[file]]
+path = "tests/test_studio_jobs_worker_scratch.py"
+rationale = "Real workers end in every way a job can end and leave no unfinished file."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

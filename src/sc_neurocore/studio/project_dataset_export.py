@@ -93,7 +93,7 @@ def run_dataset_export(
     try:
         context.check_cancelled()
         destination = context.recording_output_path(DATASET_EXPORT_ARTIFACT)
-        with TemporaryDirectory(prefix="dataset-export-", dir=destination.parent) as name:
+        with TemporaryDirectory(prefix="dataset-export-", dir=context.scratch_directory()) as name:
             work = Path(name)
             archive = work / DATASET_EXPORT_ARTIFACT
             result = _export(context, task, work, archive)

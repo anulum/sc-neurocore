@@ -22,6 +22,7 @@ from sc_neurocore.studio.platform.jobs_models import (
     STUDIO_CONTROL_COMMAND_MAX_BYTES,
     STUDIO_CONTROL_DIR,
     STUDIO_CONTROL_SEED_DIR,
+    STUDIO_SCRATCH_DIR,
     STUDIO_SEED_INPUT_DIR,
     JsonValue,
     StudioJobArtifact,
@@ -124,6 +125,23 @@ class StudioJobContext:
         ]
         self._artifacts.append(artifact)
         return artifact
+
+    def scratch_directory(self) -> Path:
+        """Return the private folder for files that are not finished yet.
+
+        It shares the file system of the artefacts, so a finished file moves
+        into place in one step. The supervisor removes the folder when the
+        worker has stopped, however it stopped. A job that runs in a thread of
+        the service has no such supervisor and removes its files itself.
+
+        Returns
+        -------
+        Path
+            Existing folder below the job directory.
+        """
+        folder = self._work_dir / STUDIO_SCRATCH_DIR
+        folder.mkdir(mode=0o700, exist_ok=True)
+        return folder
 
     def recording_output_path(self, relative_path: str) -> Path:
         """Return a confined output path for an authority-selected recording name."""

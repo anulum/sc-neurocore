@@ -49,6 +49,7 @@ from sc_neurocore.studio.platform.recording_artifact import (
 )
 from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES
 from sc_neurocore.studio.platform.jobs_paths import _resolve_confined_child
+from sc_neurocore.studio.platform.jobs_worker_scratch import clear_abandoned_scratch
 
 
 class StudioJobCustody:
@@ -114,12 +115,15 @@ class StudioJobCustody:
 
         Live foreign purge intents and this supervisor's prepared operations remain
         untouched. Cleanup failures propagate; ``status().pending_purge_count``
-        reports retained intents. The return value describes job reconciliation,
-        not purge completion, and no job is re-executed.
+        reports retained intents. Working files that a dead supervisor left are
+        removed once the ledger proves that nothing of their job still runs. The
+        return value describes job reconciliation, not purge completion, and no
+        job is re-executed.
         """
         recover_purges(self)
         self._reconciliation = self._ledger.reconcile()
         self._admission.reconcile()
+        clear_abandoned_scratch(self._ledger, self._root)
         return self._reconciliation
 
     @property

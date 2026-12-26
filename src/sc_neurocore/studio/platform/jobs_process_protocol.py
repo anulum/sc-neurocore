@@ -51,6 +51,10 @@ from sc_neurocore.studio.platform.jobs_reaper import (
     reap_process_group,
 )
 from sc_neurocore.studio.platform.jobs_worker_registration import start_worker_registration
+from sc_neurocore.studio.platform.jobs_worker_scratch import (
+    clear_worker_scratch,
+    worker_temporary_directory,
+)
 
 
 def _process_worker_environment() -> dict[str, str]:
@@ -116,6 +120,39 @@ def _unreaped_error(report: ReapReport) -> str:
     )
 
 
+def _stop_worker(
+    manager: _StudioJobManagerState,
+    job_id: str,
+    process: subprocess.Popen[bytes],
+    work_dir: Path,
+) -> ReapReport:
+    """Stop a worker's whole group, then clear its folders or keep custody of it.
+
+    Parameters
+    ----------
+    manager : _StudioJobManagerState
+        Manager that supervises the job.
+    job_id : str
+        Job whose worker is stopped.
+    process : subprocess.Popen[bytes]
+        The worker, which leads its own process group.
+    work_dir : Path
+        Directory of the job.
+
+    Returns
+    -------
+    ReapReport
+        What stopping the group achieved. A group that survives keeps its
+        reservation and its working folders.
+    """
+    report = reap_process_group(process, owned_group_id=process.pid)
+    if report.reaped:
+        clear_worker_scratch(work_dir)
+    else:
+        manager._note_unreaped_worker(job_id)
+    return report
+
+
 def _run_process_supervised(
     manager: _StudioJobManagerState,
     job_id: str,
@@ -150,10 +187,12 @@ def _run_process_supervised(
     # Its own session, so stopping the job stops everything the worker
     # started rather than only the process the supervisor can see.
     process: subprocess.Popen[bytes] | None = None
+    temporary = worker_temporary_directory(work_dir)
     try:
+        temporary.mkdir(mode=0o700)
         process = subprocess.Popen(  # nosec B603
             command,
-            env=_process_worker_environment(),
+            env={**_process_worker_environment(), "TMPDIR": str(temporary)},
             start_new_session=True,
             stdin=subprocess.PIPE,
         )
@@ -163,10 +202,11 @@ def _run_process_supervised(
         manager._activity.track(registration)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         cleanup = ""
-        if process is not None:
-            report = reap_process_group(process, owned_group_id=process.pid)
+        if process is None:
+            clear_worker_scratch(work_dir)
+        else:
+            report = _stop_worker(manager, job_id, process, work_dir)
             if not report.reaped:
-                manager._note_unreaped_worker(job_id)
                 cleanup = f" {_unreaped_error(report)}"
         try:
             manager._update(
@@ -188,9 +228,7 @@ def _run_process_supervised(
         try:
             observed = manager._ledger.record(job_id)
         except (sqlite3.Error, KeyError, StudioJobLedgerCorrupt) as exc:
-            report = reap_process_group(process, owned_group_id=process.pid)
-            if not report.reaped:
-                manager._note_unreaped_worker(job_id)
+            report = _stop_worker(manager, job_id, process, work_dir)
             try:
                 manager._update(
                     job_id,
@@ -212,9 +250,7 @@ def _run_process_supervised(
         if observed.status == "cancelling":
             cancel_event.set()
         if cancel_event.is_set():
-            report = reap_process_group(process, owned_group_id=process.pid)
-            if not report.reaped:
-                manager._note_unreaped_worker(job_id)
+            report = _stop_worker(manager, job_id, process, work_dir)
             manager._update(
                 job_id,
                 status="cancelled",
@@ -225,9 +261,7 @@ def _run_process_supervised(
             done_event.set()
             return
         if time.monotonic() >= deadline:
-            report = reap_process_group(process, owned_group_id=process.pid)
-            if not report.reaped:
-                manager._note_unreaped_worker(job_id)
+            report = _stop_worker(manager, job_id, process, work_dir)
             manager._update(
                 job_id,
                 status="timed_out",
@@ -244,9 +278,8 @@ def _run_process_supervised(
         time.sleep(0.01)
     # The worker led a new session. Its descendants retain this group even
     # after poll() collects the direct child and getpgid(pid) stops working.
-    report = reap_process_group(process, owned_group_id=process.pid)
+    report = _stop_worker(manager, job_id, process, work_dir)
     if not report.reaped:
-        manager._note_unreaped_worker(job_id)
         try:
             manager._update(
                 job_id,

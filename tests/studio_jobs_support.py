@@ -29,6 +29,7 @@ JOBS_IMPLEMENTATION_MODULES = (
     f"{JOBS_PACKAGE}.jobs_process_state",
     f"{JOBS_PACKAGE}.jobs_purge_paths",
     f"{JOBS_PACKAGE}.jobs_worker_guard",
+    f"{JOBS_PACKAGE}.jobs_worker_scratch",
     f"{JOBS_PACKAGE}.jobs_purge_recovery",
     f"{JOBS_PACKAGE}.jobs_purge",
     f"{JOBS_PACKAGE}.jobs_worker_recovery",
@@ -86,6 +87,11 @@ JOBS_OWNED_DEFINITIONS: dict[str, tuple[str, ...]] = {
         "arm_worker_guard",
         "_stop_group",
         "main",
+    ),
+    f"{JOBS_PACKAGE}.jobs_worker_scratch": (
+        "worker_temporary_directory",
+        "clear_worker_scratch",
+        "clear_abandoned_scratch",
     ),
     f"{JOBS_PACKAGE}.jobs_purge_recovery": (
         "PurgeCustody",
@@ -224,6 +230,7 @@ JOBS_OWNED_DEFINITIONS: dict[str, tuple[str, ...]] = {
         "_json_payload",
         "_terminate_process",
         "_unreaped_error",
+        "_stop_worker",
         "_run_process_supervised",
     ),
     f"{JOBS_PACKAGE}.jobs_reaper": (

@@ -53,6 +53,7 @@ from sc_neurocore.studio.recording_request import (
     RecordingTask,
 )
 from tests.test_studio_graph_jobs import graph, terminal_record
+from tools.host_limits import time_limit
 
 _UPLOADS = "/api/recordings/uploads"
 _JOBS = "/api/recordings/jobs"
@@ -710,8 +711,10 @@ def test_recording_replays_the_same_admitted_operation(client: TestClient) -> No
     assert repeat.json()["job_id"] == first.json()["job_id"]
 
 
-def test_recording_cancel_reaps_active_worker_and_withholds_artifact(client: TestClient) -> None:
-    """Require an authenticated cancellation through the real process supervisor."""
+def test_recording_cancel_reaps_active_worker_and_withholds_artifact(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Stop a real encoder while it writes and leave neither a download nor its scratch."""
     buffer = io.BytesIO()
     raster = np.random.default_rng(724).integers(0, 2, size=(20_000, 128), dtype=np.int8)
     np.save(buffer, raster)
@@ -731,10 +734,12 @@ def test_recording_cancel_reaps_active_worker_and_withholds_artifact(client: Tes
     assert result.status_code == 202, result.text
     job = result.json()
     url = f"{_JOBS}/{job['job_id']}"
-    stop = time.monotonic() + 20
-    while job["status"] == "pending" and time.monotonic() < stop:
-        time.sleep(0.03)
-        job = client.get(url).json()
+    folder = tmp_path / "jobs" / job["job_id"]
+    stop = time.monotonic() + time_limit(20.0)
+    while not list(folder.glob(".studio_scratch/.sc-neurocore-codec-*/output")):
+        assert time.monotonic() < stop
+        time.sleep(0.001)
+    job = client.get(url).json()
     assert job["status"] == "running", job
     assert client.post(url + "/cancel", headers={"x-studio-principal": "bob"}).status_code == 404
     cancelled = client.post(url + "/cancel")
@@ -746,6 +751,11 @@ def test_recording_cancel_reaps_active_worker_and_withholds_artifact(client: Tes
     assert job["status"] == "cancelled", job
     assert job["artifacts"] == []
     assert client.get(url + "/artifact").status_code == 409
+    assert not (folder / ".studio_scratch").exists()
+    assert sorted(path.name for path in folder.iterdir()) == [
+        ".studio_process_payload.json",
+        ".studio_seed",
+    ]
 
 
 def _export_task(max_bytes: int) -> DatasetExportTask:

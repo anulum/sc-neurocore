@@ -164,7 +164,9 @@ def run_event_recording(
             )
             return result
         destination = context.recording_output_path(artifact_name)
-        with TemporaryDirectory(prefix="event-import-", dir=destination.parent) as directory:
+        with TemporaryDirectory(
+            prefix="event-import-", dir=context.scratch_directory()
+        ) as directory:
             work = Path(directory)
             authority = authority_from_environment(os.environ)
             with stage_spike_log_evidence(

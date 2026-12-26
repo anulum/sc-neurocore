@@ -183,41 +183,41 @@ def _run(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, 
         result.update(run_event_recording(context, source, request, kind, max_bytes))
         return result
     if request.source.kind == "slog":
-        scratch = context.recording_output_path("spike-log-spool").parent
         result.update(
             source_kind="slog",
-            spike_log=inspect_spike_log(source, scratch=scratch, declaration=request.source),
+            spike_log=inspect_spike_log(
+                source, scratch=context.scratch_directory(), declaration=request.source
+            ),
         )
         context.check_cancelled()
         return result
     if request.action == "inspect":
         result.update(_profile(source, request, max_bytes))
         return result
-    output_name: str | None = None
+    staged: Path | None = None
     if request.action == "encode":
         options = request.options()
         with open_recording_source(source, options) as samples:
             _check_decoded_budget(recording_header(source, samples, options), max_bytes)
-        output_name = RECORDING_CODEC_ARTIFACT
-        encoded_path = context.recording_output_path(output_name)
+        staged = context.scratch_directory() / RECORDING_CODEC_ARTIFACT
         started = time.perf_counter()
         encoded = encode_recording(
             source,
-            encoded_path,
+            staged,
             options,
             backend=request.backend,
             progress=lambda _rows, _total: context.check_cancelled(),
             max_output_bytes=max_bytes,
         )
         result.update(encode_backend=encoded.backend, encode_seconds=time.perf_counter() - started)
-        source = encoded_path
+        source = staged
     export = None
     if request.action == "export":
-        output_name = RECORDING_EXPORT_ARTIFACT
-        export = context.recording_output_path(output_name)
+        export = staged = context.scratch_directory() / RECORDING_EXPORT_ARTIFACT
     result.update(_verify(context, source, request, max_bytes, export))
     context.check_cancelled()
-    if output_name is not None:
-        artifact = context.publish_recording_output(output_name, max_bytes=max_bytes)
+    if staged is not None:
+        staged.replace(context.recording_output_path(staged.name))
+        artifact = context.publish_recording_output(staged.name, max_bytes=max_bytes)
         result.update(artifact_bytes=artifact.size_bytes, artifact_sha256=artifact.sha256)
     return result

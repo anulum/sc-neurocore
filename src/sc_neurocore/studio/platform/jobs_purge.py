@@ -20,6 +20,7 @@ from sc_neurocore.studio.platform.jobs_models import (
 )
 from sc_neurocore.studio.platform.jobs_purge_recovery import PurgeCustody, _matches, recover_purges
 from sc_neurocore.studio.platform.jobs_refusals import job_refusal
+from sc_neurocore.studio.platform.jobs_worker_scratch import clear_worker_scratch
 
 
 def _forget_purged_job(manager: PurgeCustody, job_id: str) -> None:
@@ -67,6 +68,8 @@ def purge_terminal_job(manager: PurgeCustody, job_id: str) -> StudioJobRecord:
                 ),
             )
             prepared = True
+        # Without a reservation no process of the job is left to use them.
+        clear_worker_scratch(work_dir)
         with manager._ledger.transaction() as connection:
             require_purgeable(connection, job_id, purge_supervisor=manager._ledger.supervisor)
             if staged.exists() or staged.is_symlink():
