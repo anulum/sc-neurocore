@@ -470,10 +470,21 @@ python -m sc_neurocore.quantum_cognition learn /path/to/repo --snn-dir ./snn_sti
 There is no built-in default root. Set `SC_NEUROCORE_GOTM_ROOT` to your
 collection, or pass the path to `learn` directly; without either the command
 refuses rather than reading whatever tree it happens to be in. The stimulus
-directory and the agentic-shared directory are derived from that root:
+directory is derived from that root; without a root and without `--snn-dir` no
+stimulus is written:
 
 - `$SC_NEUROCORE_GOTM_ROOT`
 - `$SC_NEUROCORE_GOTM_ROOT/04_ARCANE_SAPIENCE/snn_stimuli`
+
+`learn` takes the chunks of the highest weight first. `daemon` draws the chunks of
+each cycle in a random order that follows from `--seed`, so that its cycles reach
+the whole collection. Both go on from the state file when there is one.
+
+| Status | Meaning |
+|--------|---------|
+| 0 | The command did its work; for `daemon`, after SIGINT or SIGTERM and with the last state saved. |
+| 1 | The state could not be written, or `status` found no readable state. |
+| 2 | An argument is out of range, there is no collection, or the state file belongs to another brain. |
 
 Every emitted `qc_*.json` stimulus uses the fleet memory-write schema:
 
@@ -565,6 +576,9 @@ step = brain.learn_step(chunk, vector) -> LearningStep
 
 # Full repository
 steps = brain.learn_from_repo("/path/to/repo", max_chunks=50) -> list[LearningStep]
+
+# Other chunks at each call, in an order that follows from the seed
+steps = brain.learn_from_repo("/path/to/repo", max_chunks=50, shuffle=True)
 ```
 
 The loop:

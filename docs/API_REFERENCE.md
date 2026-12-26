@@ -48024,7 +48024,7 @@ Run one bounded learning pass over a repository.
 
 Parameters
 ----------
-args
+args : argparse.Namespace
     Parsed ``learn`` sub-command arguments, including the repository path,
     state-file path, model override, and SNN stimulus directory.
 
@@ -48032,14 +48032,15 @@ Returns
 -------
 int
     Process-style exit code, ``0`` after the learning pass and state write
-    complete.
+    complete, ``1`` when the state cannot be written, ``2`` when there is no
+    repository or the state file does not fit.
 
 ### Function `cmd_daemon(args)`
 Run the continuous repository-learning daemon.
 
 Parameters
 ----------
-args
+args : argparse.Namespace
     Parsed ``daemon`` sub-command arguments, including cycle size, sleep
     interval, state-file path, optional dashboard flag, and stimulus directory.
 
@@ -48047,28 +48048,29 @@ Returns
 -------
 int
     Process-style exit code, ``0`` after graceful shutdown and final state
-    persistence.
+    persistence, ``1`` when that state cannot be written or the repository
+    vanished, ``2`` when there is no repository or the state file does not fit.
 
 ### Function `cmd_status(args)`
 Print a saved learning-state summary.
 
 Parameters
 ----------
-args
+args : argparse.Namespace
     Parsed ``status`` sub-command arguments containing the state-file path.
 
 Returns
 -------
 int
     ``0`` when a readable state file is summarised, ``1`` when the file is
-    absent, empty, or unreadable.
+    absent, empty, unreadable, or holds something else.
 
 ### Function `main(argv)`
 Dispatch the quantum-cognition CLI.
 
 Parameters
 ----------
-argv
+argv : list&#91;str&#93; | None, default=None
     Optional argument vector. ``None`` uses ``sys.argv`` through
     :mod:`argparse`.
 
@@ -48428,7 +48430,7 @@ ValueError
   - Process a content vector through the neural network.
 - **learn_step**(chunk, vector)
   - Execute a single learning step on one content chunk.
-- **learn_from_repo**(repo_path, repo_name, max_chunks)
+- **learn_from_repo**(repo_path, repo_name, max_chunks, shuffle)
   - Index and learn from an entire GOTM repository.
 - **get_learning_state**()
   - Return full learning state for inspection and persistence.

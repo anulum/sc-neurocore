@@ -323,6 +323,7 @@ class GOTMBrain:
         repo_path: str,
         repo_name: str | None = None,
         max_chunks: int | None = None,
+        shuffle: bool = False,
     ) -> list[LearningStep]:
         """Index and learn from an entire GOTM repository.
 
@@ -334,6 +335,10 @@ class GOTMBrain:
             Override repository name.
         max_chunks : int | None, default=None
             Limit the number of chunks to process.
+        shuffle : bool, default=False
+            Take the chunks in a random order that follows from the seed, so that
+            repeated calls with a limit reach the whole repository. Otherwise
+            the chunks of the highest weight come first, the same ones each time.
 
         Returns
         -------
@@ -341,6 +346,8 @@ class GOTMBrain:
             Records of all learning steps.
         """
         chunks = index_gotm_repo(repo_path, repo_name)
+        if shuffle:
+            chunks = [chunks[i] for i in self._rng.permutation(len(chunks))]
         if max_chunks is not None:
             chunks = chunks[:max_chunks]
 
@@ -400,6 +407,7 @@ class GOTMBrain:
             "pool_state": self.pool.get_state(),
             "neuron_states": [n.get_state() for n in self.neurons],
             "bridge_backend": self.bridge.backend,
+            "generator_state": self._rng.bit_generator.state,
             "history": self.get_history(),
         }
         target = os.path.realpath(path)
@@ -448,6 +456,8 @@ class GOTMBrain:
                 raise ValueError(f"State has {count} neurons, brain has {self.n_neurons}")
 
         # Read every part, the pool into a copy, before the first one is taken over
+        generator = np.random.default_rng()
+        generator.bit_generator.state = state.get("generator_state", self._rng.bit_generator.state)
         neurons = [
             (
                 float(nstate.get("Vm", -70.0)),
@@ -476,6 +486,7 @@ class GOTMBrain:
         copy.deepcopy(self.pool).set_state(state["pool_state"])
 
         self.pool.set_state(state["pool_state"])
+        self._rng = generator
         for neuron, values in zip(self.neurons, neurons, strict=True):
             (
                 neuron.Vm,

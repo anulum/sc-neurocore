@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6023
+    "test_files": 6024
   },
   "documentation": {
     "public_pages": [
@@ -7483,6 +7483,7 @@
       "tests/test_quantum_cognition/test_radical_pair_radical_pair_params.py",
       "tests/test_quantum_cognition/test_spin_pool.py",
       "tests/test_quantum_cognition_cli_memory_discipline.py",
+      "tests/test_quantum_cognition_command_line.py",
       "tests/test_quantum_cognition_docs.py",
       "tests/test_quantum_cognition_fisher_posner_quantum_bridge.py",
       "tests/test_quantum_cognition_hybrid_fisher_posner_lif.py",
