@@ -35,6 +35,24 @@ def _get_ax(ax: Any) -> Any:
     return ax
 
 
+def _positive(name: str, value: float) -> None:
+    """Refuse a width in timesteps that is not above zero."""
+    if not value > 0:
+        raise ValueError(f"{name} must be above zero, got {value!r}")
+
+
+def _column(state_monitor: Any, neuron_id: int) -> int:
+    """Return the column of a neuron in the traces, which hold the recorded neurons only."""
+    recorded = state_monitor.record
+    if recorded is None:
+        recorded = range(state_monitor.population.n)
+    if neuron_id not in recorded:
+        raise ValueError(
+            f"neuron {neuron_id} is not among the {len(recorded)} recorded neurons of this monitor"
+        )
+    return int(recorded.index(neuron_id))
+
+
 def raster_plot(
     spike_monitor: Any,
     ax: Any = None,
@@ -54,18 +72,23 @@ def raster_plot(
 
 
 def voltage_trace(state_monitor: Any, neuron_ids: Any = None, ax: Any = None) -> Any:
-    """Membrane voltage traces from a StateMonitor."""
+    """Membrane voltage traces from a StateMonitor.
+
+    ``neuron_ids`` are neurons of the population, all recorded ones by default.
+    """
     _require_mpl()
     ax = _get_ax(ax)
     traces = state_monitor.traces
     v = traces.get("v", np.empty((0, 0)))
     if v.size == 0:
+        ax.set_title("Voltage Traces (no data)")
         return ax
     t = state_monitor.t
     if neuron_ids is None:
-        neuron_ids = range(v.shape[1])
-    for nid in neuron_ids:
-        ax.plot(t, v[:, nid], label=f"N{nid}")
+        neuron_ids = range(v.shape[1]) if state_monitor.record is None else state_monitor.record
+    columns = {nid: _column(state_monitor, nid) for nid in neuron_ids}
+    for nid, column in columns.items():
+        ax.plot(t, v[:, column], label=f"N{nid}")
     ax.set_xlabel("Timestep")
     ax.set_ylabel("Membrane voltage")
     ax.set_title("Voltage Traces")
@@ -74,15 +97,15 @@ def voltage_trace(state_monitor: Any, neuron_ids: Any = None, ax: Any = None) ->
 
 
 def firing_rate_plot(spike_monitor: Any, bin_ms: int = 10, ax: Any = None) -> Any:
-    """Draw how many spikes the population fires in each bin."""
+    """Draw the population firing rate as spikes per bin of ``bin_ms`` timesteps."""
     _require_mpl()
+    _positive("bin_ms", bin_ms)
     ax = _get_ax(ax)
     times, _ = spike_monitor.raster_data()
     if times.size == 0:
         ax.set_title("Firing Rate (no spikes)")
         return ax
-    t_max = int(times.max()) + 1
-    bins = np.arange(0, t_max + bin_ms, bin_ms)
+    bins = np.arange(0, spike_monitor.observed_steps + bin_ms, bin_ms)
     ax.hist(times, bins=bins, color="steelblue", edgecolor="none")
     ax.set_xlabel("Timestep")
     ax.set_ylabel("Spike count")
@@ -96,7 +119,7 @@ def isi_histogram(spike_monitor: Any, neuron_id: int, bins: int = 50, ax: Any = 
     ax = _get_ax(ax)
     intervals = spike_monitor.isi(neuron_id)
     if intervals.size == 0:
-        ax.set_title(f"ISI N{neuron_id} (no spikes)")
+        ax.set_title(f"ISI N{neuron_id} (fewer than two spikes)")
         return ax
     ax.hist(intervals, bins=bins, color="coral", edgecolor="none")
     ax.set_xlabel("ISI (timesteps)")
@@ -120,20 +143,20 @@ def cross_correlogram(
 
 
 def population_activity(spike_monitor: Any, bin_ms: int = 5, ax: Any = None) -> Any:
-    """Heatmap of binned spike counts per neuron."""
+    """Heatmap of spike counts per neuron in bins of ``bin_ms`` timesteps.
+
+    The last bin holds the steps that are left and may be shorter.
+    """
     _require_mpl()
+    _positive("bin_ms", bin_ms)
     ax = _get_ax(ax)
     times, ids = spike_monitor.raster_data()
     if times.size == 0:
         ax.set_title("Population Activity (no spikes)")
         return ax
-    n_neurons = spike_monitor.population.n
-    t_max = int(times.max()) + 1
-    n_bins = max(1, t_max // bin_ms)
-    mat = np.zeros((n_neurons, n_bins), dtype=np.float64)
-    for t, nid in zip(times, ids):
-        b = min(int(t) // bin_ms, n_bins - 1)
-        mat[nid, b] += 1
+    n_bins = -(-spike_monitor.observed_steps // bin_ms)
+    mat = np.zeros((spike_monitor.population.n, n_bins), dtype=np.float64)
+    np.add.at(mat, (ids, times // bin_ms), 1)
     ax.imshow(mat, aspect="auto", origin="lower", interpolation="nearest")
     ax.set_xlabel(f"Time bin ({bin_ms} steps)")
     ax.set_ylabel("Neuron ID")
@@ -148,7 +171,7 @@ def phase_portrait(
     neuron_id: int = 0,
     ax: Any = None,
 ) -> Any:
-    """2-D phase-plane trajectory for a single neuron."""
+    """2-D phase-plane trajectory for a single neuron of the population."""
     _require_mpl()
     ax = _get_ax(ax)
     traces = state_monitor.traces
@@ -157,7 +180,8 @@ def phase_portrait(
     if x.size == 0 or y.size == 0:
         ax.set_title("Phase Portrait (no data)")
         return ax
-    ax.plot(x[:, neuron_id], y[:, neuron_id], linewidth=0.8)
+    column = _column(state_monitor, neuron_id)
+    ax.plot(x[:, column], y[:, column], linewidth=0.8)
     ax.set_xlabel(var_x)
     ax.set_ylabel(var_y)
     ax.set_title(f"Phase Portrait — Neuron {neuron_id}")
@@ -165,15 +189,17 @@ def phase_portrait(
 
 
 def weight_matrix(projection: Any, ax: Any = None, cmap: str = "RdBu_r") -> Any:
-    """Draw the weights of a projection as a map of source and target neurons."""
+    """Draw the connectivity weights of a Projection as a heatmap.
+
+    Several synapses between two neurons are added, as the projection adds their currents.
+    """
     _require_mpl()
     ax = _get_ax(ax)
     n_src = projection.source.n
     n_tgt = projection.target.n
     dense = np.zeros((n_src, n_tgt), dtype=np.float64)
-    for i in range(n_src):
-        for k in range(projection.indptr[i], projection.indptr[i + 1]):
-            dense[i, projection.indices[k]] = projection.data[k]
+    sources = np.repeat(np.arange(n_src), np.diff(projection.indptr))
+    np.add.at(dense, (sources, projection.indices), projection.data)
     im = ax.imshow(dense, aspect="auto", cmap=cmap, interpolation="nearest")
     ax.figure.colorbar(im, ax=ax, fraction=0.046)
     ax.set_xlabel("Target neuron")
@@ -183,7 +209,10 @@ def weight_matrix(projection: Any, ax: Any = None, cmap: str = "RdBu_r") -> Any:
 
 
 def network_graph(network: Any, ax: Any = None) -> Any:
-    """Node/edge diagram of populations and projections."""
+    """Node/edge diagram of populations and projections.
+
+    A projection of a population onto itself is a loop above its node.
+    """
     _require_mpl()
     ax = _get_ax(ax)
     pops = network.populations
@@ -200,13 +229,23 @@ def network_graph(network: Any, ax: Any = None) -> Any:
     for proj in network.projections:
         si = pop_index.get(id(proj.source))
         ti = pop_index.get(id(proj.target))
-        if si is not None and ti is not None:
+        if si is not None and si == ti:
+            # An arrow whose ends lie outside the axes is left out, and arrows set no limits.
+            ax.update_datalim([(xs[si] - 0.2, ys[si] - 0.1), (xs[si] + 0.2, ys[si] + 0.2)])
+            ax.annotate(
+                "",
+                xy=(xs[ti] + 0.08, ys[ti]),
+                xytext=(xs[si] - 0.08, ys[si]),
+                arrowprops=dict(arrowstyle="->", color="gray", connectionstyle="arc3,rad=-1.5"),
+            )
+        elif si is not None and ti is not None:
             ax.annotate(
                 "",
                 xy=(xs[ti], ys[ti]),
                 xytext=(xs[si], ys[si]),
                 arrowprops=dict(arrowstyle="->", color="gray"),
             )
+    ax.autoscale_view()
     ax.set_aspect("equal")
     ax.set_title("Network Graph")
     ax.axis("off")
@@ -214,7 +253,7 @@ def network_graph(network: Any, ax: Any = None) -> Any:
 
 
 def psd_plot(spike_monitor: Any, neuron_id: int, ax: Any = None) -> Any:
-    """Power spectral density of a single neuron's spike train."""
+    """Power spectral density of a single neuron's spike train over all observed steps."""
     _require_mpl()
     ax = _get_ax(ax)
     trains = spike_monitor.spike_trains
@@ -222,10 +261,10 @@ def psd_plot(spike_monitor: Any, neuron_id: int, ax: Any = None) -> Any:
     if ts.size < 2:
         ax.set_title(f"PSD N{neuron_id} (too few spikes)")
         return ax
-    t_max = int(ts.max()) + 1
-    binary = np.zeros(t_max, dtype=np.float64)
+    steps = spike_monitor.observed_steps
+    binary = np.zeros(steps, dtype=np.float64)
     binary[ts] = 1.0
-    freqs = np.fft.rfftfreq(t_max)
+    freqs = np.fft.rfftfreq(steps)
     power = np.abs(np.fft.rfft(binary - binary.mean())) ** 2
     ax.semilogy(freqs[1:], power[1:], linewidth=0.7)
     ax.set_xlabel("Frequency (cycles/step)")
@@ -237,24 +276,29 @@ def psd_plot(spike_monitor: Any, neuron_id: int, ax: Any = None) -> Any:
 def instantaneous_rate_plot(
     spike_monitor: Any, neuron_id: int, sigma_ms: int = 20, ax: Any = None
 ) -> Any:
-    """Gaussian-kernel-smoothed instantaneous firing rate."""
+    """Gaussian-kernel-smoothed instantaneous firing rate over all observed steps.
+
+    ``sigma_ms`` is the width of the kernel in timesteps. Nothing is known before the first and
+    after the last step, so the rate falls towards both ends.
+    """
     _require_mpl()
+    _positive("sigma_ms", sigma_ms)
     ax = _get_ax(ax)
     trains = spike_monitor.spike_trains
     ts = trains.get(neuron_id, np.array([], dtype=np.int64))
     if ts.size == 0:
         ax.set_title(f"Rate N{neuron_id} (no spikes)")
         return ax
-    t_max = int(ts.max()) + 1
-    binary = np.zeros(t_max, dtype=np.float64)
+    steps = spike_monitor.observed_steps
+    binary = np.zeros(steps, dtype=np.float64)
     binary[ts] = 1.0
     kernel_width = int(4 * sigma_ms)
     kernel_x = np.arange(-kernel_width, kernel_width + 1, dtype=np.float64)
     kernel = np.exp(-0.5 * (kernel_x / sigma_ms) ** 2)
     kernel /= kernel.sum()
-    # From the kernel's centre on, one value for each step: "same" would give more for a short run.
-    rate = np.convolve(binary, kernel)[kernel_width : kernel_width + t_max]
-    ax.plot(np.arange(t_max), rate, linewidth=0.8)
+    # "same" would have the length of the kernel where the recording is the shorter one.
+    rate = np.convolve(binary, kernel, mode="full")[kernel_width : kernel_width + steps]
+    ax.plot(np.arange(steps), rate, linewidth=0.8)
     ax.set_xlabel("Timestep")
     ax.set_ylabel("Rate (spikes/step)")
     ax.set_title(f"Instantaneous Rate — Neuron {neuron_id}")
@@ -269,21 +313,28 @@ def spike_train_comparison(
     Parameters
     ----------
     trains : list[np.ndarray[Any, Any]]
-        One array for each train, with the numbers of the steps in which it spikes.
+        Each element is a 1-D array of spike timesteps.
     labels : list[str] | None, default=None
-        One label for each train; without them the trains are numbered.
+        One label for each train.
     ax : Any, default=None
-        Axes to draw in; without them a new figure is made.
+        The axes to draw on; new ones by default.
 
     Returns
     -------
     Any
-        The axes with the drawing.
+        The axes with the plot.
+
+    Raises
+    ------
+    ValueError
+        If the number of labels is not the number of trains.
     """
     _require_mpl()
+    if labels is not None and len(labels) != len(trains):
+        raise ValueError(f"{len(trains)} trains need as many labels, got {len(labels)}")
     ax = _get_ax(ax)
     for idx, tr in enumerate(trains):
-        lbl = labels[idx] if labels else f"Train {idx}"
+        lbl = labels[idx] if labels is not None else f"Train {idx}"
         y_vals = np.full_like(tr, idx, dtype=np.float64)
         ax.scatter(tr, y_vals, s=2, label=lbl, linewidths=0)
     ax.set_xlabel("Timestep")

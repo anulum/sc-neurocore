@@ -84019,8 +84019,10 @@ Spike raster from a SpikeMonitor.
 ### Function `voltage_trace(state_monitor, neuron_ids, ax)`
 Membrane voltage traces from a StateMonitor.
 
+``neuron_ids`` are neurons of the population, all recorded ones by default.
+
 ### Function `firing_rate_plot(spike_monitor, bin_ms, ax)`
-Draw how many spikes the population fires in each bin.
+Draw the population firing rate as spikes per bin of ``bin_ms`` timesteps.
 
 ### Function `isi_histogram(spike_monitor, neuron_id, bins, ax)`
 Inter-spike interval distribution for a single neuron.
@@ -84029,22 +84031,31 @@ Inter-spike interval distribution for a single neuron.
 Spike cross-correlation between neurons *i* and *j*.
 
 ### Function `population_activity(spike_monitor, bin_ms, ax)`
-Heatmap of binned spike counts per neuron.
+Heatmap of spike counts per neuron in bins of ``bin_ms`` timesteps.
+
+The last bin holds the steps that are left and may be shorter.
 
 ### Function `phase_portrait(state_monitor, var_x, var_y, neuron_id, ax)`
-2-D phase-plane trajectory for a single neuron.
+2-D phase-plane trajectory for a single neuron of the population.
 
 ### Function `weight_matrix(projection, ax, cmap)`
-Draw the weights of a projection as a map of source and target neurons.
+Draw the connectivity weights of a Projection as a heatmap.
+
+Several synapses between two neurons are added, as the projection adds their currents.
 
 ### Function `network_graph(network, ax)`
 Node/edge diagram of populations and projections.
 
+A projection of a population onto itself is a loop above its node.
+
 ### Function `psd_plot(spike_monitor, neuron_id, ax)`
-Power spectral density of a single neuron's spike train.
+Power spectral density of a single neuron's spike train over all observed steps.
 
 ### Function `instantaneous_rate_plot(spike_monitor, neuron_id, sigma_ms, ax)`
-Gaussian-kernel-smoothed instantaneous firing rate.
+Gaussian-kernel-smoothed instantaneous firing rate over all observed steps.
+
+``sigma_ms`` is the width of the kernel in timesteps. Nothing is known before the first and
+after the last step, so the rate falls towards both ends.
 
 ### Function `spike_train_comparison(trains, labels, ax)`
 Overlay multiple spike trains as event plots.
@@ -84052,16 +84063,21 @@ Overlay multiple spike trains as event plots.
 Parameters
 ----------
 trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
-    One array for each train, with the numbers of the steps in which it spikes.
+    Each element is a 1-D array of spike timesteps.
 labels : list&#91;str&#93; | None, default=None
-    One label for each train; without them the trains are numbered.
+    One label for each train.
 ax : Any, default=None
-    Axes to draw in; without them a new figure is made.
+    The axes to draw on; new ones by default.
 
 Returns
 -------
 Any
-    The axes with the drawing.
+    The axes with the plot.
+
+Raises
+------
+ValueError
+    If the number of labels is not the number of trains.
 
 ---
 

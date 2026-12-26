@@ -753,7 +753,6 @@ omit = [
     # (test_adaptive_audio.py, test_audio_evs_contracts.py, ...); no longer omitted.
     # sleep/report_generator.py + sleep/sleep_optimizer.py are now covered
     # (tests/test_sleep_optimizer.py, 100%); no longer omitted.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
 ]
 
 [tool.coverage.report]
