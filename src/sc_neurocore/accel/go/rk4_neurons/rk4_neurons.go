@@ -8,6 +8,10 @@
 
 // Package main exposes C-ABI RK4 simulators for the priority neuron
 // integrator paths.
+//
+// Each simulator writes one state per sample and returns the number of spikes.
+// It stops at the first sample k whose integrated state is not finite or leaves
+// the physical bounds of its model, and then returns -k - 1.
 package main
 
 /*
@@ -22,6 +26,15 @@ import (
 
 const izhSpikeThreshold = 30.0
 
+func isFinite(x float64) bool {
+	return math.Abs(x) <= math.MaxFloat64
+}
+
+// refusal is the result of a simulator that stopped at sample idx.
+func refusal(idx int) C.int64_t {
+	return C.int64_t(-idx - 1)
+}
+
 func izhRHS(v, u, current float64) (float64, float64) {
 	dv := 0.04*v*v + 5.0*v + 140.0 - u + current
 	du := 0.02 * (0.2*v - u)
@@ -30,13 +43,13 @@ func izhRHS(v, u, current float64) (float64, float64) {
 
 //export simulate_izhikevich_rk4_c
 func simulate_izhikevich_rk4_c(
-	n C.int,
+	n C.int64_t,
 	dt C.double,
 	currentPtr unsafe.Pointer,
 	vOutPtr unsafe.Pointer,
 	uOutPtr unsafe.Pointer,
 	spikesOutPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	N := int(n)
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
@@ -58,6 +71,9 @@ func simulate_izhikevich_rk4_c(
 		v += (dtf / 6.0) * (k1v + 2.0*k2v + 2.0*k3v + k4v)
 		u += (dtf / 6.0) * (k1u + 2.0*k2u + 2.0*k3u + k4u)
 
+		if !isFinite(v) || !isFinite(u) {
+			return refusal(idx)
+		}
 		if v >= izhSpikeThreshold {
 			v = -65.0
 			u += 8.0
@@ -68,7 +84,7 @@ func simulate_izhikevich_rk4_c(
 		vOut[idx] = C.double(v)
 		uOut[idx] = C.double(u)
 	}
-	return C.int(nSpikes)
+	return C.int64_t(nSpikes)
 }
 
 func clampExpArg(x float64) float64 {
@@ -91,13 +107,13 @@ func adexRHS(v, w, current float64) (float64, float64) {
 
 //export simulate_adex_rk4_c
 func simulate_adex_rk4_c(
-	n C.int,
+	n C.int64_t,
 	dt C.double,
 	currentPtr unsafe.Pointer,
 	vOutPtr unsafe.Pointer,
 	wOutPtr unsafe.Pointer,
 	spikesOutPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	N := int(n)
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
@@ -119,6 +135,9 @@ func simulate_adex_rk4_c(
 		v += (dtf / 6.0) * (k1v + 2.0*k2v + 2.0*k3v + k4v)
 		w += (dtf / 6.0) * (k1w + 2.0*k2w + 2.0*k3w + k4w)
 
+		if !isFinite(v) || !isFinite(w) {
+			return refusal(idx)
+		}
 		if v >= -50.0 {
 			v = -68.0
 			w += 7.0
@@ -129,7 +148,7 @@ func simulate_adex_rk4_c(
 		vOut[idx] = C.double(v)
 		wOut[idx] = C.double(w)
 	}
-	return C.int(nSpikes)
+	return C.int64_t(nSpikes)
 }
 
 func alphaM(v float64) float64 {
@@ -179,6 +198,19 @@ func hhRHS(state [4]float64, current float64) [4]float64 {
 	return [4]float64{dv, dm, dh, dn}
 }
 
+// hhInBounds holds the physical bounds of the reference; NaN lies in none.
+func hhInBounds(state [4]float64) bool {
+	if !(state[0] >= -250.0 && state[0] <= 250.0) {
+		return false
+	}
+	for _, gate := range state[1:] {
+		if !(gate >= -0.05 && gate <= 1.05) {
+			return false
+		}
+	}
+	return true
+}
+
 func addScaled(state [4]float64, deriv [4]float64, scale float64) [4]float64 {
 	return [4]float64{
 		state[0] + scale*deriv[0],
@@ -190,7 +222,7 @@ func addScaled(state [4]float64, deriv [4]float64, scale float64) [4]float64 {
 
 //export simulate_hodgkin_huxley_rk4_c
 func simulate_hodgkin_huxley_rk4_c(
-	n C.int,
+	n C.int64_t,
 	dt C.double,
 	currentPtr unsafe.Pointer,
 	vOutPtr unsafe.Pointer,
@@ -198,7 +230,7 @@ func simulate_hodgkin_huxley_rk4_c(
 	hOutPtr unsafe.Pointer,
 	nOutPtr unsafe.Pointer,
 	spikesOutPtr unsafe.Pointer,
-) C.int {
+) C.int64_t {
 	N := int(n)
 	currents := unsafe.Slice((*C.double)(currentPtr), N)
 	vOut := unsafe.Slice((*C.double)(vOutPtr), N)
@@ -208,7 +240,8 @@ func simulate_hodgkin_huxley_rk4_c(
 	spikesOut := unsafe.Slice((*C.uint64_t)(spikesOutPtr), N)
 
 	dtf := float64(dt)
-	substeps := int(math.Round(1.0 / dtf))
+	// A half goes to the even count, as in the Python reference.
+	substeps := int(math.RoundToEven(1.0 / dtf))
 	state := [4]float64{-65.0, 0.05, 0.6, 0.32}
 	nSpikes := 0
 
@@ -225,6 +258,9 @@ func simulate_hodgkin_huxley_rk4_c(
 			}
 		}
 
+		if !hhInBounds(state) {
+			return refusal(idx)
+		}
 		if state[0] >= 0.0 && vPrev < 0.0 {
 			spikesOut[nSpikes] = C.uint64_t(idx)
 			nSpikes++
@@ -235,7 +271,7 @@ func simulate_hodgkin_huxley_rk4_c(
 		hOut[idx] = C.double(state[2])
 		nOut[idx] = C.double(state[3])
 	}
-	return C.int(nSpikes)
+	return C.int64_t(nSpikes)
 }
 
 func main() {}

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6328
+expected_file_count = 6331
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25083,6 +25083,18 @@ rationale = "The Julia backend contracts spikes through learnable delay tents."
 [[file]]
 path = "tests/test_dcls_tent_backend_contract.py"
 rationale = "The tent backends are compared at the limits of their contract."
+
+[[file]]
+path = "src/sc_neurocore/accel/rk4_neurons_contract.py"
+rationale = "What every compiled backend of the RK4 neuron simulators accepts and refuses."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/rk4_neurons/__init__.py"
+rationale = "Python entry point for the Go-compiled RK4 neuron simulators."
+
+[[file]]
+path = "tests/test_rk4_neurons_backend_contract.py"
+rationale = "Contract tests of the compiled RK4 neuron backends against the Python neurons."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

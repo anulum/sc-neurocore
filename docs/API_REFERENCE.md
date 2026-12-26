@@ -2632,6 +2632,77 @@ FloatingPointError
 
 ---
 
+## Module `accel.rk4_neurons_contract`
+
+### Class `Rk4Model`
+One neuron model of the RK4 libraries.
+
+Attributes
+----------
+label : str
+    Name of the model in messages.
+symbol : str
+    Exported function of the libraries.
+default_dt : float
+    Step in milliseconds when the caller gives none.
+states : tuple&#91;str, ...&#93;
+    State variables, in the order of the output arrays of the function.
+aliases : frozenset&#91;str&#93;
+    Accepted names, reduced to lower-case letters and digits.
+sub_stepped : bool, default=False
+    Whether one sample covers one millisecond in ``round(1 / dt)`` steps instead of one step of ``dt``.
+
+- **argtypes**()
+  - C signature: samples, ``dt``, the currents, one array for each state and the spike indices.
+
+### Function `rk4_model(model_name)`
+Find a model by its name.
+
+Parameters
+----------
+model_name : str
+    Name of the model or of its Python class; case and punctuation do not matter.
+
+Returns
+-------
+Rk4Model
+    The model.
+
+Raises
+------
+ValueError
+    If the libraries have no such model.
+
+### Function `simulate_rk4_trace(kernel, model, current_trace, dt)`
+Integrate one neuron over a current trace with a compiled kernel.
+
+A :class:`ValueError` says when the trace or the step is out of the contract.
+
+Parameters
+----------
+kernel : Callable&#91;..., int&#93;
+    Function ``model.symbol`` of a library. It returns the number of spikes or, when it stops at sample ``k``,
+    ``-k - 1``.
+model : Rk4Model
+    The model of the kernel.
+current_trace : npt.ArrayLike
+    One finite input current for each sample.
+dt : float | None
+    Step in milliseconds; ``None`` takes the default of the model.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    One array for each state after each sample, ``spikes`` with the zero-based indices of the samples that fired,
+    and ``n_steps``.
+
+Raises
+------
+FloatingPointError
+    If the state stops being finite or leaves its physical bounds.
+
+---
+
 ## Module `accel.sc_adaptive_threshold_map`
 
 ### Function `backend_available(backend)`

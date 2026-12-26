@@ -912,8 +912,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/rk4_neurons/__init__.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_if.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adaptive_threshold_moe.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/adex.py",

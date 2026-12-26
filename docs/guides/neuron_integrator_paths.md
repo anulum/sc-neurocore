@@ -93,7 +93,7 @@ Build the local shared object before using it:
 
 ```bash
 cd src/sc_neurocore/accel/mojo/rk4_neurons
-~/.pixi/bin/mojo build --emit shared-lib -o librk4_neurons.so rk4_neurons.mojo
+mojo build --emit shared-lib --target-cpu x86-64-v3 -o librk4_neurons.so rk4_neurons.mojo
 ```
 
 Mojo recurrence kernels run as compiled shared-library code but still preserve
@@ -130,6 +130,12 @@ integration:
 
 - `dt` must be a positive finite scalar
 - `current_trace` must be a non-empty one-dimensional finite `float64` trace
+- one Hodgkin-Huxley sample covers one millisecond in `round(1 / dt)` sub-steps, a
+  half rounded to the even count, so a `dt` of 2 ms or more leaves the state as it is
+- the Go and Mojo entry points raise a `FloatingPointError` with the number of the
+  sample at which the state stops being finite or, for Hodgkin-Huxley, leaves the
+  bounds of the Python model (potentials within ±250 mV, gates from -0.05 to 1.05);
+  the Rust and Julia entry points return such states as they are
 - Python `SCIzhikevichNeuron.step(...)` rejects non-finite `input_current`
 - Python `SCIzhikevichNeuron` rejects non-finite `a`, `b`, `c`, `d`, invalid
   `dt`, and invalid `noise_std`

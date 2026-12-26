@@ -10,7 +10,7 @@
 # neuron paths. NumPy buffers enter as raw Int addresses because Mojo
 # 0.26 shared-library exports reject parametric pointer signatures.
 
-from std.math import exp
+from std.math import exp, isfinite
 from std.memory import UnsafePointer
 
 
@@ -63,6 +63,8 @@ def simulate_izhikevich_rk4_c(
         v += (dt / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
         u += (dt / 6.0) * (k1u + 2.0 * k2u + 2.0 * k3u + k4u)
 
+        if not (isfinite(v) and isfinite(u)):
+            return -idx - 1
         if v >= 30.0:
             v = -65.0
             u += 8.0
@@ -134,6 +136,8 @@ def simulate_adex_rk4_c(
         v += (dt / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
         w += (dt / 6.0) * (k1w + 2.0 * k2w + 2.0 * k3w + k4w)
 
+        if not (isfinite(v) and isfinite(w)):
+            return -idx - 1
         if v >= -50.0:
             v = -68.0
             w += 7.0
@@ -204,6 +208,16 @@ def _hh_rhs_n(v: Float64, ng: Float64) -> Float64:
     return _alpha_n(v) * (1.0 - ng) - _beta_n(v) * ng
 
 
+def _hh_in_bounds(v: Float64, m: Float64, h: Float64, ng: Float64) -> Bool:
+    """Return whether the state lies in the physical bounds of the reference; NaN lies in none."""
+    return (
+        v >= -250.0 and v <= 250.0
+        and m >= -0.05 and m <= 1.05
+        and h >= -0.05 and h <= 1.05
+        and ng >= -0.05 and ng <= 1.05
+    )
+
+
 @export
 def simulate_hodgkin_huxley_rk4_c(
     n: Int,
@@ -234,7 +248,8 @@ def simulate_hodgkin_huxley_rk4_c(
         unsafe_from_address=spikes_out_addr
     )
 
-    var substeps = Int(1.0 / dt + 0.5)
+    # A half goes to the even count, as in the Python reference.
+    var substeps = Int(round(1.0 / dt))
     var v = -65.0
     var m = 0.05
     var h = 0.6
@@ -281,6 +296,8 @@ def simulate_hodgkin_huxley_rk4_c(
             h += (dt / 6.0) * (k1h + 2.0 * k2h + 2.0 * k3h + k4h)
             ng += (dt / 6.0) * (k1n + 2.0 * k2n + 2.0 * k3n + k4n)
 
+        if not _hh_in_bounds(v, m, h, ng):
+            return -idx - 1
         if v >= 0.0 and v_prev < 0.0:
             spikes_out[n_spikes] = UInt64(idx)
             n_spikes += 1

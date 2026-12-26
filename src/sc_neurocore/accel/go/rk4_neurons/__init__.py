@@ -6,94 +6,37 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Go-backed RK4 neuron integrators (ctypes dispatch)
 
-"""Python entry point for the Go-compiled RK4 neuron simulators.
+r"""Python entry point for the Go-compiled RK4 neuron simulators.
 
-Build:
+Build::
 
     cd src/sc_neurocore/accel/go/rk4_neurons
     go build -buildmode=c-shared -o librk4_neurons.so rk4_neurons.go
 
 The shared object is platform-specific and gitignored; the Go source is
-tracked. The returned schema mirrors the Rust and Julia RK4 dispatchers.
+tracked. The returned schema mirrors the other RK4 backends.
 """
 
 from __future__ import annotations
 
-import ctypes
-import math
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import numpy.typing as npt
 
-_LIB_PATH = Path(__file__).resolve().parent / "librk4_neurons.so"
-_lib: ctypes.CDLL | None
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.rk4_neurons_contract import RK4_MODELS, rk4_model, simulate_rk4_trace
 
-try:
-    _lib = ctypes.CDLL(str(_LIB_PATH))
-    _lib.simulate_izhikevich_rk4_c.argtypes = [
-        ctypes.c_int,
-        ctypes.c_double,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    ]
-    _lib.simulate_izhikevich_rk4_c.restype = ctypes.c_int
-    _lib.simulate_adex_rk4_c.argtypes = [
-        ctypes.c_int,
-        ctypes.c_double,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    ]
-    _lib.simulate_adex_rk4_c.restype = ctypes.c_int
-    _lib.simulate_hodgkin_huxley_rk4_c.argtypes = [
-        ctypes.c_int,
-        ctypes.c_double,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    ]
-    _lib.simulate_hodgkin_huxley_rk4_c.restype = ctypes.c_int
-    _HAS_GO_RK4_NEURONS = True
-except OSError:
-    _lib = None
-    _HAS_GO_RK4_NEURONS = False
-
-
-def _normalise_model_name(model_name: str) -> str:
-    return "".join(ch.lower() for ch in model_name if ch.isalnum())
-
-
-def _current_trace(current_trace: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    currents = np.ascontiguousarray(current_trace, dtype=np.float64)
-    if currents.ndim != 1:
-        raise ValueError(f"current_trace must be 1-D, got {currents.ndim}-D")
-    if currents.size == 0:
-        raise ValueError("current_trace must be non-empty")
-    if not np.isfinite(currents).all():
-        raise ValueError("current_trace must contain only finite values")
-    return currents
-
-
-def _dt_or_default(dt: float | None, default: float) -> float:
-    value = default if dt is None else dt
-    if not isinstance(value, int | float) or not math.isfinite(float(value)) or float(value) <= 0.0:
-        raise ValueError("dt must be a positive finite scalar")
-    return float(value)
-
-
-def _missing_library_error() -> ImportError:
-    return ImportError(
-        f"librk4_neurons.so not built. Run: cd {_LIB_PATH.parent} && "
-        f"go build -buildmode=c-shared -o {_LIB_PATH.name} rk4_neurons.go"
+_KERNELS = {
+    model.symbol: open_native_kernel(
+        Path(__file__).resolve().parent / "librk4_neurons.so",
+        model.symbol,
+        model.argtypes,
+        build="go build -buildmode=c-shared -o librk4_neurons.so rk4_neurons.go",
     )
+    for model in RK4_MODELS
+}
+_HAS_GO_RK4_NEURONS = all(kernel.available for kernel in _KERNELS.values())
 
 
 def simulate_rk4_neuron(
@@ -101,63 +44,30 @@ def simulate_rk4_neuron(
     current_trace: npt.ArrayLike,
     dt: float | None = None,
 ) -> dict[str, Any]:
-    """Go-backed RK4 batch simulator for priority neuron models."""
-    if _lib is None:
-        raise _missing_library_error()
+    """Integrate one neuron over a current trace with the Go kernel.
 
-    currents = _current_trace(current_trace)
-    n = currents.size
-    spikes: npt.NDArray[np.uint64] = np.empty(n, dtype=np.uint64)
-    model = _normalise_model_name(model_name)
+    An :class:`ImportError` says when the library is not there, a :class:`ValueError` when the model, the trace or the
+    step is out of the contract of :mod:`sc_neurocore.accel.rk4_neurons_contract`, and a :class:`FloatingPointError`
+    when the state stops being finite or leaves its physical bounds.
 
-    if model in {"izhikevich", "scizhikevichneuron", "izhikevichneuron"}:
-        izh_v: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        u: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        n_spikes = _lib.simulate_izhikevich_rk4_c(
-            ctypes.c_int(n),
-            ctypes.c_double(_dt_or_default(dt, 1.0)),
-            currents.ctypes.data,
-            izh_v.ctypes.data,
-            u.ctypes.data,
-            spikes.ctypes.data,
-        )
-        return {"v": izh_v, "u": u, "spikes": spikes[:n_spikes].copy(), "n_steps": n}
+    Parameters
+    ----------
+    model_name : str
+        ``"izhikevich"``, ``"hodgkin_huxley"``, ``"adex"`` or the name of the Python class.
+    current_trace : npt.ArrayLike
+        One finite input current for each sample.
+    dt : float | None, default=None
+        Step in milliseconds; ``None`` takes 1.0, 0.01 or 0.1 in the order of the models above. One sample of
+        Hodgkin-Huxley covers one millisecond in ``round(1 / dt)`` steps.
 
-    if model in {"hodgkinhuxley", "hodgkinhuxleyneuron"}:
-        hh_v: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        m: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        h: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        gate_n: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        n_spikes = _lib.simulate_hodgkin_huxley_rk4_c(
-            ctypes.c_int(n),
-            ctypes.c_double(_dt_or_default(dt, 0.01)),
-            currents.ctypes.data,
-            hh_v.ctypes.data,
-            m.ctypes.data,
-            h.ctypes.data,
-            gate_n.ctypes.data,
-            spikes.ctypes.data,
-        )
-        return {
-            "v": hh_v,
-            "m": m,
-            "h": h,
-            "n": gate_n,
-            "spikes": spikes[:n_spikes].copy(),
-            "n_steps": n,
-        }
+    Returns
+    -------
+    dict[str, Any]
+        One array for each state after each sample, ``spikes`` with the zero-based indices of the samples that fired,
+        and ``n_steps``.
+    """
+    model = rk4_model(model_name)
+    return simulate_rk4_trace(_KERNELS[model.symbol].require(), model, current_trace, dt)
 
-    if model in {"adex", "adexneuron"}:
-        adex_v: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        w: npt.NDArray[np.float64] = np.empty(n, dtype=np.float64)
-        n_spikes = _lib.simulate_adex_rk4_c(
-            ctypes.c_int(n),
-            ctypes.c_double(_dt_or_default(dt, 0.1)),
-            currents.ctypes.data,
-            adex_v.ctypes.data,
-            w.ctypes.data,
-            spikes.ctypes.data,
-        )
-        return {"v": adex_v, "w": w, "spikes": spikes[:n_spikes].copy(), "n_steps": n}
 
-    raise ValueError(f"unsupported RK4 neuron model {model_name!r}")
+__all__ = ["simulate_rk4_neuron"]
