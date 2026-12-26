@@ -20,7 +20,7 @@ from typing import Any
 import nir
 import numpy as np
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from sc_neurocore.nir_bridge import SCNetwork, from_nir, from_scnetwork, neuron_graph_dense
@@ -173,13 +173,17 @@ def _outputs(axis: Axis) -> int:
 
 def _both_ways(node: Any, source: tuple[int, ...], outputs: int) -> tuple[Any, Any]:
     """Return what the dense matrix and the simulation make of one input."""
-    connection = from_scnetwork(_network(node, source, outputs)).connections[0]
+    connections = from_scnetwork(_network(node, source, outputs)).connections
     # Whole numbers keep every sum exact in both.
     values = np.random.default_rng(3).integers(-9, 10, size=source).astype(float)
-    dense = connection.weights.astype(float) @ values.ravel()
-    if connection.bias is not None:
-        dense = dense + connection.bias
-    return dense, np.ravel(node.forward(values))
+    simulated = np.ravel(node.forward(values))
+    if not connections:
+        # The circuits feed the only input directly to its reader when the matrix is the identity.
+        return values.ravel(), simulated
+    dense = connections[0].weights.astype(float) @ values.ravel()
+    if connections[0].bias is not None:
+        dense = dense + connections[0].bias
+    return dense, simulated
 
 
 @settings(deadline=None)
@@ -224,6 +228,7 @@ def test_a_plane_becomes_the_matrix_of_its_simulation(
     x=_axes(dilated=False),
     channels=st.integers(1, 3),
 )
+@example(kind=SCSumPool2dNode, y=(2, 1, 1, 0, 1), x=(3, 1, 1, 0, 1), channels=1)
 def test_a_pooling_becomes_the_matrix_of_its_simulation(
     kind: type[SCSumPool2dNode] | type[SCAvgPool2dNode], y: Axis, x: Axis, channels: int
 ) -> None:

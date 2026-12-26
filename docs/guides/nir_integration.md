@@ -438,8 +438,9 @@ result = compile_network_to_fpga(neuron_graph, module_name="my_snn")
 # result.weight_rom      → combined weight ROM Verilog
 ```
 
-`max_synapses` refuses a network whose convolutions and poolings, or whose
-connections, need more weights than one weight ROM holds, before they are made.
+`max_synapses` refuses a network whose convolutions and poolings, whose connections
+or the nodes between them need more weights than one weight ROM holds, before they
+are made.
 
 Or via CLI:
 

@@ -185,7 +185,7 @@ def test_conv2d_padding_and_missing_bias_lower_exactly() -> None:
 def test_conv2d_without_declared_output_shape_uses_computed_shape() -> None:
     """Lower a valid Conv2d node when NIR omits optional output metadata."""
     node = _conv2d(output_shape=None)
-    graph = from_scnetwork(_weight_network(node))
+    graph = from_scnetwork(_weight_network(node, input_width=9))
     assert graph.connections[0].weights.shape == (4, 9)
 
 

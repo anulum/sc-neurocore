@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6203
+expected_file_count = 6214
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -2694,7 +2694,7 @@ rationale = "Public SCNetwork-to-NeuronGraph conversion boundary used by NIR and
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/neuron_graph_connections.py"
-rationale = "Connection traversal and exact pass-through metadata folding for hardware graph lowering."
+rationale = "Walk over a flattened graph and lowering of its signals to circuit connections."
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/neuron_graph_contracts.py"
@@ -24871,3 +24871,47 @@ rationale = "Reasons of refused NIR uploads through the real compile route"
 [[file]]
 path = "tests/test_nir_bridge/test_loop_start.py"
 rationale = "Compare the first steps of recurrent networks with their equations."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/neuron_graph_signals.py"
+rationale = "Algebra of the signals between two populations of a hardware graph."
+
+[[file]]
+path = "tests/nir_circuit_runs.py"
+rationale = "Runs of compiled networks in Icarus Verilog for circuit comparisons."
+
+[[file]]
+path = "tests/test_nir_bridge/test_circuit_connections.py"
+rationale = "Circuit connections compared with the simulated graph, with refusals and real circuits."
+
+[[file]]
+path = "tests/test_nir_bridge/fpga_hierarchy_graphs.py"
+rationale = "Nested NIR graphs for the hierarchy tests of the circuit compiler."
+
+[[file]]
+path = "tests/test_nir_bridge/scnir_hierarchy_graphs.py"
+rationale = "Nested NIR graphs for the hierarchy tests of the SC-NIR document."
+
+[[file]]
+path = "tests/test_nir_bridge/test_fpga_scnir_hierarchy.py"
+rationale = "Nested graphs in the compiled circuit and its boundary modules."
+
+[[file]]
+path = "tests/test_nir_bridge/test_neuron_graph_connection_validation.py"
+rationale = "Widths and boundaries of the paths between populations."
+
+[[file]]
+path = "tests/test_nir_bridge/test_neuron_graph_dense_validation.py"
+rationale = "Dense lowering of convolutions and pools with its refusals."
+
+[[file]]
+path = "tests/test_nir_bridge/test_neuron_graph_hierarchy.py"
+rationale = "Nested graphs in the hardware graph and the SC-NIR document."
+
+[[file]]
+path = "tests/test_nir_bridge/test_neuron_graph_metadata.py"
+rationale = "Scales, flattens and thresholds around the weights of a connection."
+
+[[file]]
+path = "tests/test_nir_bridge/test_neuron_graph_metadata_validation.py"
+rationale = "Refused and composed delays, scales, thresholds and flattens."

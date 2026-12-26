@@ -36,6 +36,7 @@ from tests.test_nir_bridge.scnir_metadata_graphs import (
 
 
 def test_neuron_graph_folds_source_side_scale_into_downstream_weights() -> None:
+    """A scale in front of the weights multiplies their columns."""
     network = from_nir(_build_source_scale_li_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -47,6 +48,7 @@ def test_neuron_graph_folds_source_side_scale_into_downstream_weights() -> None:
 
 
 def test_neuron_graph_folds_post_weight_scale_into_rows_and_bias() -> None:
+    """A scale behind the weights multiplies their rows and the bias."""
     network = from_nir(_build_post_weight_scale_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -60,24 +62,27 @@ def test_neuron_graph_folds_post_weight_scale_into_rows_and_bias() -> None:
 
 
 def test_neuron_graph_rejects_incompatible_source_side_scale_length() -> None:
+    """A scale that does not fit its source is refused by its name."""
     graph = _build_source_scale_li_lif_graph()
     graph.nodes["scale"] = nir.Scale(scale=np.array([1.0, 2.0, 3.0], dtype=np.float32))
     network = from_nir(graph, dt=1.0)
 
-    with pytest.raises(ValueError, match="source-side Scale"):
+    with pytest.raises(ValueError, match="Scale node 'scale' scale length 3 does not match"):
         from_scnetwork(network, dt=1.0)
 
 
 def test_neuron_graph_rejects_incompatible_post_weight_scale_length() -> None:
+    """A scale that does not fit the weights in front of it is refused by its name."""
     graph = _build_post_weight_scale_lif_graph()
     graph.nodes["scale"] = nir.Scale(scale=np.array([1.0, 2.0, 3.0], dtype=np.float32))
     network = from_nir(graph, dt=1.0)
 
-    with pytest.raises(ValueError, match="post-weight Scale"):
+    with pytest.raises(ValueError, match="Scale node 'scale' scale length 3 does not match"):
         from_scnetwork(network, dt=1.0)
 
 
 def test_neuron_graph_preserves_source_side_flatten_into_weight_width() -> None:
+    """A flatten in front of the weights leaves them as they are."""
     network = from_nir(_build_flattened_input_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -93,13 +98,18 @@ def test_neuron_graph_preserves_source_side_flatten_into_weight_width() -> None:
 
 
 def test_neuron_graph_rejects_flatten_width_mismatched_to_weight_columns() -> None:
+    """Weights that take another width than the flatten in front of them are refused."""
     network = from_nir(_build_incompatible_flattened_input_lif_graph(), dt=1.0)
 
-    with pytest.raises(ValueError, match="Flatten.*weight input width"):
+    with pytest.raises(
+        ValueError,
+        match="weight node 'aff' needs a signal of width 3 and gets width 4 from 'input'",
+    ):
         from_scnetwork(network, dt=1.0)
 
 
 def test_neuron_graph_preserves_post_weight_flatten_into_destination_width() -> None:
+    """A flatten behind the weights leaves weights and bias as they are."""
     network = from_nir(_build_post_weight_flatten_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -113,13 +123,17 @@ def test_neuron_graph_preserves_post_weight_flatten_into_destination_width() -> 
 
 
 def test_neuron_graph_rejects_flatten_width_mismatched_to_destination_neurons() -> None:
+    """A population that takes another width than the flatten in front is refused."""
     network = from_nir(_build_incompatible_post_weight_flatten_lif_graph(), dt=1.0)
 
-    with pytest.raises(ValueError, match="Flatten.*destination"):
+    with pytest.raises(
+        ValueError, match="population 'lif' needs a signal of width 3 and gets width 4 from 'input'"
+    ):
         from_scnetwork(network, dt=1.0)
 
 
 def test_neuron_graph_preserves_source_side_threshold_metadata() -> None:
+    """A threshold on a population compares the source, also in the SC-NIR document."""
     network = from_nir(_build_source_threshold_li_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -151,6 +165,7 @@ def test_neuron_graph_preserves_source_side_threshold_metadata() -> None:
 
 
 def test_neuron_graph_preserves_post_weight_threshold_metadata() -> None:
+    """A threshold behind the weights compares their sum, also in the SC-NIR document."""
     network = from_nir(_build_post_weight_threshold_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -178,18 +193,24 @@ def test_neuron_graph_preserves_post_weight_threshold_metadata() -> None:
 
 
 def test_neuron_graph_rejects_incompatible_source_threshold_length() -> None:
+    """A threshold that does not fit its source is refused by its name."""
     graph = _build_source_threshold_li_lif_graph()
     graph.nodes["threshold"] = nir.Threshold(threshold=np.array([0.25, 0.5, 0.75]))
     network = from_nir(graph, dt=1.0)
 
-    with pytest.raises(ValueError, match="source-side Threshold"):
+    with pytest.raises(
+        ValueError, match="Threshold node 'threshold' threshold length 3 does not match"
+    ):
         from_scnetwork(network, dt=1.0)
 
 
 def test_neuron_graph_rejects_incompatible_post_weight_threshold_length() -> None:
+    """A threshold that does not fit the weights in front of it is refused by its name."""
     graph = _build_post_weight_threshold_lif_graph()
     graph.nodes["threshold"] = nir.Threshold(threshold=np.array([0.1, 0.2, 0.3]))
     network = from_nir(graph, dt=1.0)
 
-    with pytest.raises(ValueError, match="post-weight Threshold"):
+    with pytest.raises(
+        ValueError, match="Threshold node 'threshold' threshold length 3 does not match"
+    ):
         from_scnetwork(network, dt=1.0)

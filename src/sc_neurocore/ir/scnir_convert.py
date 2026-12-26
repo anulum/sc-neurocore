@@ -355,7 +355,7 @@ def _claim_stream_id(owners: dict[str, str], stream_id: str, owner: str) -> None
     if owners.get(stream_id) == owner:
         raise SCNIRValidationError(
             f"{owner} occurs twice; an SC-NIR document holds one stream of weights between two "
-            "nodes, so add the weights up first"
+            "nodes, so give both the same delay and threshold and add their weights up"
         )
     if stream_id in owners:
         raise SCNIRValidationError(

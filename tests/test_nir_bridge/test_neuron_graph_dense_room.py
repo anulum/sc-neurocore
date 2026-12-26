@@ -6,13 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — the size of a lowered operator is checked first
 
-"""Lower convolutions and poolings that are small in their file and large as a matrix."""
+"""Lower graphs that are small in their file and large as matrices."""
 
 from __future__ import annotations
 
 import itertools
+import re
 import tracemalloc
 from pathlib import Path
+from typing import Any
 
 import nir
 import numpy as np
@@ -23,24 +25,35 @@ from sc_neurocore.cli import main
 from sc_neurocore.nir_bridge import SCNetwork, from_nir, from_scnetwork
 from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
 from sc_neurocore.nir_bridge.neuron_graph_dense import DenseRoom
-from sc_neurocore.nir_bridge.node_map import SCConv1dNode, SCInputNode, SCLIFNode, SCOutputNode
+from sc_neurocore.nir_bridge.node_map import (
+    SCConv1dNode,
+    SCDelayNode,
+    SCInputNode,
+    SCLIFNode,
+    SCLinearNode,
+    SCOutputNode,
+    SCScaleNode,
+    SCThresholdNode,
+)
 from sc_neurocore.nir_bridge.refusals import NirRefusal
 from tests.nir_file_support import wide_graph
 
 
+def _convolution(length: int) -> nir.Conv1d:
+    """Return a convolution over three neighbours, which makes the row shorter by two."""
+    return nir.Conv1d(
+        input_shape=length,
+        weight=np.ones((1, 1, 3)),
+        stride=1,
+        padding=0,
+        dilation=1,
+        groups=1,
+        bias=np.zeros(1),
+    )
+
+
 def _two_convolutions() -> nir.NIRGraph:
     """Return a chain of two convolutions of 8 by 10 and 6 by 8 weights and a plain weight."""
-
-    def convolution(length: int) -> nir.Conv1d:
-        return nir.Conv1d(
-            input_shape=length,
-            weight=np.ones((1, 1, 3)),
-            stride=1,
-            padding=0,
-            dilation=1,
-            groups=1,
-            bias=np.zeros(1),
-        )
 
     def population(shape: tuple[int, ...]) -> nir.LIF:
         ones, zeros = np.ones(shape), np.zeros(shape)
@@ -49,9 +62,9 @@ def _two_convolutions() -> nir.NIRGraph:
     return nir.NIRGraph(
         nodes={
             "input": nir.Input(input_type={"input": np.array([1, 10])}),
-            "first": convolution(10),
+            "first": _convolution(10),
             "a": population((1, 8)),
-            "second": convolution(8),
+            "second": _convolution(8),
             "b": population((1, 6)),
             "flat": nir.Flatten(input_type={"input": np.array([1, 6])}, start_dim=0, end_dim=-1),
             "plain": nir.Linear(weight=np.ones((50, 6))),
@@ -237,3 +250,276 @@ def test_the_edges_of_a_nested_graph_share_the_names_of_its_nodes() -> None:
         f"{long}__{name}" for name in names
     ]
     assert peak < 5_000_000
+
+
+def _between(width: int, neurons: int, nodes: dict[str, Any], edges: list[tuple[str, str]]) -> Any:
+    """Return an input, the given nodes and a population ``p`` with an output."""
+    return nir.NIRGraph(
+        nodes={
+            "input": nir.Input(input_type={"input": np.array([width])}),
+            **nodes,
+            "p": nir.IF(r=np.ones(neurons), v_threshold=np.ones(neurons)),
+            "output": nir.Output(output_type={"output": np.array([neurons])}),
+        },
+        edges=[*edges, ("p", "output")],
+    )
+
+
+def _row(*names: str) -> list[tuple[str, str]]:
+    """Return the edges of a chain."""
+    return list(itertools.pairwise(names))
+
+
+def _flat(width: int) -> nir.Flatten:
+    """Return a flatten that changes nothing."""
+    return nir.Flatten(input_type={"input": np.array([width])}, start_dim=0, end_dim=-1)
+
+
+#: A graph, the least limit that admits it, a lower limit and what is refused then.
+BETWEEN = {
+    "the product of two weights": (
+        _between(
+            300,
+            200,
+            {"one": nir.Linear(np.ones((1, 300))), "all": nir.Linear(np.ones((200, 1)))},
+            _row("input", "one", "all", "p"),
+        ),
+        60_000,
+        59_999,
+        "node 'all' becomes 200 x 300 weights, and this network may hold 59999 more",
+    ),
+    "a convolution and a weight": (
+        _between(
+            10,
+            30,
+            {
+                "input": nir.Input(input_type={"input": np.array([1, 10])}),
+                "c": _convolution(10),
+                "flat": nir.Flatten(
+                    input_type={"input": np.array([1, 8])}, start_dim=0, end_dim=-1
+                ),
+                "w": nir.Linear(np.ones((30, 8))),
+            },
+            _row("input", "c", "flat", "w", "p"),
+        ),
+        300,
+        299,
+        "node 'w' becomes 30 x 10 weights, and this network may hold 299 more",
+    ),
+    "two scales behind a weight": (
+        _between(
+            20,
+            30,
+            {
+                "w": nir.Linear(np.ones((30, 20))),
+                "s": nir.Scale(np.full(30, 2.0)),
+                "t": nir.Scale(np.full(30, 3.0)),
+            },
+            _row("input", "w", "s", "t", "p"),
+        ),
+        2 * (30 + 600),
+        2 * (30 + 600) - 1,
+        "node 't' becomes 30 x 20 weights, and this network may hold 599 more",
+    ),
+    "two ways from one weight": (
+        _between(
+            20,
+            30,
+            {
+                "w": nir.Linear(np.ones((30, 20))),
+                "left": _flat(30),
+                "right": _flat(30),
+                "sum": _flat(30),
+            },
+            [*_row("input", "w", "left", "sum", "p"), *_row("w", "right", "sum")],
+        ),
+        600,
+        599,
+        "node 'sum' becomes 30 x 20 weights, and this network may hold 599 more",
+    ),
+    "a weight beside a scale": (
+        _between(
+            30,
+            30,
+            {
+                "s": nir.Scale(np.full(30, 2.0)),
+                "w": nir.Linear(np.ones((30, 30))),
+                "sum": _flat(30),
+            },
+            [*_row("input", "s", "sum", "p"), *_row("input", "w", "sum")],
+        ),
+        930,
+        929,
+        "node 'sum' becomes 30 x 30 weights, and this network may hold 899 more",
+    ),
+    "two biases": (
+        _between(
+            1,
+            30,
+            {
+                "a": nir.IF(r=np.ones(1), v_threshold=np.ones(1)),
+                "v": nir.Affine(np.ones((30, 1)), np.ones(30)),
+                "w": nir.Affine(np.ones((30, 1)), np.ones(30)),
+                "sum": _flat(30),
+            },
+            [*_row("input", "a", "v", "sum", "p"), *_row("input", "w", "sum")],
+        ),
+        61,
+        29,
+        "node 'sum' becomes 30 weights, and this network may hold 29 more",
+    ),
+    "two scales and a weight": (
+        _between(
+            40,
+            1,
+            {
+                "s": nir.Scale(np.full(40, 2.0)),
+                "t": nir.Scale(np.full(40, 3.0)),
+                "w": nir.Linear(np.ones((1, 40))),
+            },
+            _row("input", "s", "t", "w", "p"),
+        ),
+        160,
+        159,
+        "node 'w' becomes 1 x 40 weights, and this network may hold 39 more",
+    ),
+    "delays": (
+        _between(
+            40,
+            1,
+            {
+                "d": nir.Delay(np.arange(40.0)),
+                "e": nir.Delay(np.arange(40.0)),
+                "w": nir.Linear(np.ones((1, 40))),
+            },
+            _row("input", "d", "e", "w", "p"),
+        ),
+        80,
+        79,
+        "node 'e' becomes 40 weights, and this network may hold 39 more",
+    ),
+    "a threshold on each side of a weight": (
+        _between(
+            40,
+            1,
+            {
+                "t": nir.Threshold(np.ones(40)),
+                "w": nir.Linear(np.ones((1, 40))),
+                "u": nir.Threshold(np.ones(1)),
+            },
+            _row("input", "t", "w", "u", "p"),
+        ),
+        41,
+        40,
+        "node 'u' becomes 1 weights, and this network may hold 0 more",
+    ),
+    "an edge between two populations": (
+        _between(
+            1,
+            30,
+            {
+                "w": nir.Linear(np.ones((30, 1))),
+                "a": nir.IF(r=np.ones(30), v_threshold=np.ones(30)),
+            },
+            _row("input", "w", "a", "p"),
+        ),
+        930,
+        929,
+        "connection 'a'->'p' becomes 30 x 30 weights, and this network may hold 899 more",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", BETWEEN)
+def test_what_the_nodes_between_two_populations_make_is_counted(name: str) -> None:
+    """The least limit admits the graph, and a lower one names the node that is above it."""
+    graph, admitted, refused, reason = BETWEEN[name]
+    network = from_nir(graph)
+    assert from_scnetwork(network, max_synapses=admitted).total_neurons
+    with pytest.raises(NirRefusal, match=f"^{re.escape(reason)}$"):
+        from_scnetwork(network, max_synapses=refused)
+
+
+def test_a_product_is_refused_before_it_is_made() -> None:
+    """Two vectors in the file would become a matrix of 10**10 weights."""
+    size = 100_000
+    network = from_nir(
+        _between(
+            size,
+            size,
+            {"one": nir.Linear(np.ones((1, size))), "all": nir.Linear(np.ones((size, 1)))},
+            _row("input", "one", "all", "p"),
+        )
+    )
+    tracemalloc.start()
+    try:
+        with pytest.raises(NirRefusal, match="^node 'all' becomes 100000 x 100000 weights"):
+            network.to_hardware()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 100 * size
+
+
+def test_a_wide_population_behind_one_input_takes_the_memory_of_its_weights() -> None:
+    """The comparison with the identity does not need a square matrix of the neurons."""
+    size = 20_000
+    network = from_nir(
+        _between(1, size, {"w": nir.Linear(np.ones((size, 1)))}, _row("input", "w", "p"))
+    )
+    tracemalloc.start()
+    try:
+        graph = from_scnetwork(network)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert [connection.weights.shape for connection in graph.connections] == [(size, 1)]
+    assert peak < 200 * size
+
+
+@pytest.mark.parametrize(
+    ("node", "reason"),
+    [
+        (SCDelayNode("node", np.array([3])), "^population 'lif' needs a signal of width 1 and"),
+        (SCScaleNode("node", np.array([2.0])), "^node 'node' becomes 1000000000000 weights"),
+        (SCThresholdNode("node", np.array([0.5])), "^node 'node' becomes 1000000000000 weights"),
+    ],
+    ids=["delay", "scale", "threshold"],
+)
+def test_the_stated_width_of_an_input_takes_no_memory(node: Any, reason: str) -> None:
+    """An input states its width without a value for each of its lanes."""
+    one, zero = np.ones(1), np.zeros(1)
+    network = SCNetwork(
+        nodes={
+            "input": SCInputNode("input", (10**12,)),
+            "node": node,
+            "lif": SCLIFNode("lif", 1, one, one, zero, one, zero),
+            "output": SCOutputNode("output", (1,)),
+        },
+        edges=[("input", "node"), ("node", "lif"), ("lif", "output")],
+        input_nodes=["input"],
+        output_nodes=["output"],
+    )
+    with pytest.raises(NirRefusal, match=reason):
+        from_scnetwork(network)
+
+
+def test_a_first_population_without_an_input_gets_counted_weights() -> None:
+    """The circuit gives it a connection that brings nothing from every external lane."""
+    one, zero = np.ones(1), np.zeros(1)
+    network = SCNetwork(
+        nodes={
+            "alone": SCLIFNode("alone", 30, one, one, zero, one, zero),
+            "input": SCInputNode("input", (20,)),
+            "w": SCLinearNode("w", np.ones((1, 20))),
+            "lif": SCLIFNode("lif", 1, one, one, zero, one, zero),
+            "output": SCOutputNode("output", (1,)),
+        },
+        edges=[("input", "w"), ("w", "lif"), ("lif", "output")],
+        input_nodes=["input"],
+        output_nodes=["output"],
+    )
+    graph = from_scnetwork(network, max_synapses=620)
+    assert [connection.weights.shape for connection in graph.connections] == [(30, 20), (1, 20)]
+    with pytest.raises(NirRefusal, match="^connection 'input'->'alone' becomes 30 x 20 weights"):
+        from_scnetwork(network, max_synapses=619)

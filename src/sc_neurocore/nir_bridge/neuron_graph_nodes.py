@@ -32,16 +32,6 @@ _SC_WEIGHT_NODES: set[str] = {
     "SCAvgPool2dNode",
 }
 
-_SC_PASSTHROUGH_NODES: set[str] = {
-    "SCInputNode",
-    "SCOutputNode",
-    "SCScaleNode",
-    "SCFlattenNode",
-    "SCThresholdNode",
-    "SCDelayNode",
-    "_UnitDelayNode",
-}
-
 _DELAY_NODE_NAME = "SCDelayNode"
 _SCALE_NODE_NAME = "SCScaleNode"
 _FLATTEN_NODE_NAME = "SCFlattenNode"

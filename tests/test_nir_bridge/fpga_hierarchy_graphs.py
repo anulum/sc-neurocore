@@ -19,6 +19,7 @@ nir = pytest.importorskip("nir")
 
 
 def _single_port_nested_graph() -> Any:
+    """Return a network whose weights lie in a nested graph with one input and output."""
     inner = nir.NIRGraph(
         nodes={
             "input": nir.Input(input_type={"input": np.array([2])}),
@@ -47,17 +48,16 @@ def _single_port_nested_graph() -> Any:
 
 
 def _multiport_nested_graph() -> Any:
+    """Return a network whose nested graph has one weight for each of its two inputs."""
     inner = nir.NIRGraph(
         nodes={
             "a": nir.Input(input_type={"input": np.array([1])}),
             "b": nir.Input(input_type={"input": np.array([1])}),
-            "aff": nir.Affine(
-                weight=np.array([[0.5, -0.25]], dtype=np.float32),
-                bias=np.zeros(1, dtype=np.float32),
-            ),
+            "aff_a": nir.Linear(weight=np.array([[0.5]], dtype=np.float32)),
+            "aff_b": nir.Linear(weight=np.array([[-0.25]], dtype=np.float32)),
             "output": nir.Output(output_type={"output": np.array([1])}),
         },
-        edges=[("a", "aff"), ("b", "aff"), ("aff", "output")],
+        edges=[("a", "aff_a"), ("b", "aff_b"), ("aff_a", "output"), ("aff_b", "output")],
         type_check=False,
     )
     return nir.NIRGraph(
@@ -84,6 +84,7 @@ def _multiport_nested_graph() -> Any:
 
 
 def _multiport_multioutput_nested_graph() -> Any:
+    """Return a nested graph with two inputs that feeds two populations."""
     inner = nir.NIRGraph(
         nodes={
             "a": nir.Input(input_type={"input": np.array([1])}),

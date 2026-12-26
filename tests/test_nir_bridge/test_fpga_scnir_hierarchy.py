@@ -25,6 +25,7 @@ from tests.test_nir_bridge.fpga_hierarchy_graphs import (
 
 
 def test_fpga_compile_inlines_single_port_nested_graph_weight_terms() -> None:
+    """The circuit multiplies the input with the weights of the nested graph."""
     network = from_nir(_single_port_nested_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -62,6 +63,7 @@ def test_fpga_compile_inlines_single_port_nested_graph_weight_terms() -> None:
 
 
 def test_fpga_compile_reports_inlined_single_port_hierarchy_metadata() -> None:
+    """The SC-NIR document names the nested instance and its weight port."""
     network = from_nir(_single_port_nested_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -91,6 +93,7 @@ def test_fpga_compile_reports_inlined_single_port_hierarchy_metadata() -> None:
 
 
 def test_fpga_compile_inlines_exact_multiport_nested_graph_weight_terms() -> None:
+    """Each input of the nested graph reaches the population through its own weight."""
     network = from_nir(_multiport_nested_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -112,23 +115,27 @@ def test_fpga_compile_inlines_exact_multiport_nested_graph_weight_terms() -> Non
                     "direction": "output",
                     "stream_id": "conn.subgraph__a_to_lif.weight",
                     "signal_kind": "weight",
-                    "bit_width": 32,
-                }
+                    "bit_width": 16,
+                },
+                {
+                    "port_name": "weight_1",
+                    "direction": "output",
+                    "stream_id": "conn.subgraph__b_to_lif.weight",
+                    "signal_kind": "weight",
+                    "bit_width": 16,
+                },
             ],
         }
     ]
-    assert "output wire signed [31:0] weight_0" in result.scnir_hierarchy_modules["scnir_subgraph"]
-    assert (
-        "assign weight_0[0 +: 16] = 16'sh0080;" in result.scnir_hierarchy_modules["scnir_subgraph"]
-    )
-    assert (
-        "assign weight_0[16 +: 16] = 16'shffc0;" in result.scnir_hierarchy_modules["scnir_subgraph"]
-    )
-    assert "ext_input_0 * scnir_subgraph__weight_0[0 +: DATA_WIDTH]" in result.top_module
-    assert "ext_input_1 * scnir_subgraph__weight_0[16 +: DATA_WIDTH]" in result.top_module
+    module = result.scnir_hierarchy_modules["scnir_subgraph"]
+    assert "assign weight_0 = 16'sh0080;" in module
+    assert "assign weight_1 = 16'shffc0;" in module
+    assert "ext_input_0 * scnir_subgraph__weight_0;" in result.top_module
+    assert "ext_input_1 * scnir_subgraph__weight_1;" in result.top_module
 
 
 def test_fpga_compile_inlines_exact_multiport_multioutput_nested_graph() -> None:
+    """Each output of the nested graph feeds its own population."""
     network = from_nir(_multiport_multioutput_nested_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -163,6 +170,7 @@ def test_fpga_compile_inlines_exact_multiport_multioutput_nested_graph() -> None
 
 
 def test_fpga_compile_emits_standalone_hierarchy_boundary_module() -> None:
+    """The nested instance becomes a module that holds the weights of both links."""
     network = from_nir(_multiport_multioutput_nested_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 

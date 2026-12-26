@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Weighted connection resolution contracts
 
-"""Exercise ambiguous connection paths through public neuron-graph conversion."""
+"""Exercise widths and boundaries of connection paths through public conversion."""
 
 from __future__ import annotations
 
@@ -15,15 +15,19 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from sc_neurocore.nir_bridge import from_scnetwork
+from sc_neurocore.nir_bridge import compile_network_to_fpga, from_scnetwork
+from sc_neurocore.nir_bridge.neuron_graph import NeuronGraph
 from sc_neurocore.nir_bridge.node_map import (
     SCAffineNode,
+    SCDelayNode,
     SCFlattenNode,
     SCInputNode,
     SCLIFNode,
     SCScaleNode,
+    SCThresholdNode,
 )
 from sc_neurocore.nir_bridge.parser import SCNetwork
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 
 
 def _lif(name: str, width: int) -> SCLIFNode:
@@ -44,126 +48,135 @@ def _affine(rows: int, columns: int) -> SCAffineNode:
     return SCAffineNode("affine", np.ones((rows, columns)), np.zeros(rows))
 
 
-def test_source_width_must_match_upstream_flatten_input() -> None:
-    """Reject a source population narrower than declared flatten metadata."""
-    nodes = {
-        "input": SCInputNode("input", (2,)),
-        "flatten": SCFlattenNode("flatten", 0, -1, (3,), (3,)),
-        "affine": _affine(2, 3),
-        "lif": _lif("lif", 2),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("input", "flatten"), ("flatten", "affine"), ("affine", "lif")],
-    )
-    with pytest.raises(ValueError, match="source 'input' width 2"):
-        from_scnetwork(network)
+def _convert(path: list[Any], *more: tuple[str, str], extra: tuple[Any, ...] = ()) -> NeuronGraph:
+    """Convert nodes that follow each other, with more nodes and edges beside them."""
+    edges = [(left.name, right.name) for left, right in zip(path, path[1:])]
+    nodes = {node.name: node for node in [*path, *extra]}
+    return from_scnetwork(SCNetwork(nodes=nodes, edges=[*edges, *more]))
+
+
+def _flatten(name: str, width: int) -> SCFlattenNode:
+    """Build a flatten node that declares one width on both sides."""
+    return SCFlattenNode(name, 0, -1, (width,), (width,))
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        (
+            [_flatten("flatten", 3), _affine(2, 3), _lif("lif", 2)],
+            "Flatten node 'flatten' needs a signal of width 3 and gets width 2 from 'input'",
+        ),
+        (
+            [_flatten("first", 2), _flatten("second", 3), _affine(2, 3), _lif("lif", 2)],
+            "Flatten node 'second' needs a signal of width 3 and gets width 2 from 'input'",
+        ),
+        (
+            [_affine(2, 3), _lif("lif", 2)],
+            "weight node 'affine' needs a signal of width 3 and gets width 2 from 'input'",
+        ),
+        (
+            [_affine(2, 2), _flatten("first", 2), _flatten("second", 3), _lif("lif", 3)],
+            "Flatten node 'second' needs a signal of width 3 and gets width 2 from 'input'",
+        ),
+        (
+            [_affine(3, 2), _lif("lif", 2)],
+            "population 'lif' needs a signal of width 2 and gets width 3 from 'input'",
+        ),
+        (
+            [_lif("lif", 1)],
+            "population 'lif' needs a signal of width 1 and gets width 2 from 'input'",
+        ),
+    ],
+)
+def test_widths_must_agree_from_node_to_node(path: list[Any], reason: str) -> None:
+    """Refuse the first node of a path that takes another number of values."""
+    with pytest.raises(NirRefusal) as refused:
+        _convert([SCInputNode("input", (2,)), *path])
+    assert str(refused.value) == reason
+
+
+def _input_without_shape() -> SCInputNode:
+    """Build an input boundary whose optional logical shape is absent."""
+    input_node = SCInputNode("input", (2,))
+    cast(Any, input_node).shape = None
+    return input_node
 
 
 def test_source_with_unknown_shape_remains_resolvable() -> None:
     """Retain an input boundary whose optional logical shape is absent."""
-    input_node = SCInputNode("input", (2,))
-    cast(Any, input_node).shape = None
-    nodes = {"input": input_node, "affine": _affine(2, 2), "lif": _lif("lif", 2)}
-    graph = from_scnetwork(SCNetwork(nodes=nodes, edges=[("input", "affine"), ("affine", "lif")]))
+    graph = _convert([_input_without_shape(), _affine(2, 2), _lif("lif", 2)])
     assert graph.connections[0].src == "input"
 
 
-def test_source_flatten_chain_must_have_consistent_intermediate_width() -> None:
-    """Reject adjacent source flattens with incompatible boundary widths."""
-    nodes = {
-        "input": SCInputNode("input", (2,)),
-        "first": SCFlattenNode("first", 0, -1, (2,), (2,)),
-        "second": SCFlattenNode("second", 0, -1, (3,), (3,)),
-        "affine": _affine(2, 3),
-        "lif": _lif("lif", 2),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[
-            ("input", "first"),
-            ("first", "second"),
-            ("second", "affine"),
-            ("affine", "lif"),
-        ],
+@pytest.mark.parametrize(
+    ("node", "weights", "delay_steps", "source_threshold"),
+    [
+        (SCScaleNode("node", np.array([2.0, 3.0])), [[2.0, 0.0], [0.0, 3.0]], 0, None),
+        (SCThresholdNode("node", np.array([2.0, 3.0])), [[1.0, 0.0], [0.0, 1.0]], 0, [2.0, 3.0]),
+        (SCDelayNode("node", np.array([2, 3])), [[1.0, 0.0], [0.0, 1.0]], (2, 3), None),
+        (SCScaleNode("node", np.array([2.0])), [[2.0, 0.0], [0.0, 2.0]], 0, None),
+        (SCThresholdNode("node", np.array([2.0])), [[1.0, 0.0], [0.0, 1.0]], 0, [2.0, 2.0]),
+        (SCDelayNode("node", np.array([2])), [[1.0, 0.0], [0.0, 1.0]], 2, None),
+    ],
+)
+def test_a_vector_tells_the_width_of_a_source_without_a_shape(
+    node: Any,
+    weights: list[list[float]],
+    delay_steps: int | tuple[int, ...],
+    source_threshold: list[float] | None,
+) -> None:
+    """Take the width from the node behind such a source, or from the population."""
+    graph = _convert([_input_without_shape(), node, _lif("lif", 2)])
+
+    connection = graph.connections[0]
+    threshold = connection.source_threshold
+    assert connection.weights.tolist() == weights
+    assert connection.delay_steps == delay_steps
+    assert (None if threshold is None else threshold.tolist()) == source_threshold
+
+
+def test_two_widths_of_a_source_without_a_shape_are_refused() -> None:
+    """Keep the weights of both widths apart, so that the compiler names the contradiction."""
+    graph = _convert(
+        [_input_without_shape(), _affine(3, 2), _lif("lif", 3)],
+        ("input", "lif"),
     )
-    with pytest.raises(ValueError, match="Flatten output width 2.*downstream source width 3"):
-        from_scnetwork(network)
+    assert [connection.weights.shape for connection in graph.connections] == [(3, 2), (3, 3)]
+    reason = "External source 'input' is used with inconsistent widths 2 and 3"
+    with pytest.raises(NirRefusal, match=reason):
+        compile_network_to_fpga(graph)
 
 
-def test_source_pass_through_fan_in_is_rejected() -> None:
-    """Reject a scale node that merges two sources without an explicit operator."""
-    nodes = {
-        "left": SCInputNode("left", (2,)),
-        "right": SCInputNode("right", (2,)),
-        "scale": SCScaleNode("scale", np.ones(2)),
-        "affine": _affine(2, 2),
-        "lif": _lif("lif", 2),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[
-            ("left", "scale"),
-            ("right", "scale"),
-            ("scale", "affine"),
-            ("affine", "lif"),
-        ],
+def test_scale_with_two_sources_scales_their_sum() -> None:
+    """Give each of two sources its own connection with the weights of the path."""
+    scale = SCScaleNode("scale", np.array([2.0, 3.0]))
+    graph = _convert(
+        [SCInputNode("left", (2,)), scale, _affine(2, 2), _lif("lif", 2)],
+        ("right", "scale"),
+        extra=(SCInputNode("right", (2,)),),
     )
-    with pytest.raises(ValueError, match="has 2 upstream sources"):
-        from_scnetwork(network)
+    weights = {connection.src: connection.weights.tolist() for connection in graph.connections}
+    assert weights == {"left": [[2.0, 3.0]] * 2, "right": [[2.0, 3.0]] * 2}
 
 
-def test_destination_input_or_terminal_output_is_not_a_population() -> None:
-    """Ignore weight paths ending at graph boundaries instead of inventing a neuron."""
-    for boundary in (SCInputNode("boundary", (2,)),):
-        nodes = {"affine": _affine(2, 2), "boundary": boundary, "lif": _lif("lif", 1)}
-        graph = from_scnetwork(
-            SCNetwork(nodes=nodes, edges=[("affine", "boundary")], input_nodes=["boundary"])
-        )
-        assert graph.connections == []
-
-
-def test_destination_flatten_chain_must_have_consistent_intermediate_width() -> None:
-    """Reject adjacent destination flattens with incompatible boundary widths."""
-    nodes = {
-        "affine": _affine(2, 2),
-        "first": SCFlattenNode("first", 0, -1, (2,), (2,)),
-        "second": SCFlattenNode("second", 0, -1, (3,), (3,)),
-        "lif": _lif("lif", 3),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("affine", "first"), ("first", "second"), ("second", "lif")],
+def test_scale_with_two_readers_feeds_both_populations() -> None:
+    """Give each reader of a path its own copy of the weights."""
+    scale = SCScaleNode("scale", np.array([2.0, 3.0]))
+    graph = _convert(
+        [SCInputNode("input", (2,)), _affine(2, 2), scale, _lif("left", 2)],
+        ("scale", "right"),
+        extra=(_lif("right", 2),),
     )
-    with pytest.raises(ValueError, match="Flatten input width 3.*upstream destination width 2"):
-        from_scnetwork(network)
-
-
-def test_destination_pass_through_fan_out_is_rejected() -> None:
-    """Reject a scale node feeding two populations without explicit duplication."""
-    nodes = {
-        "affine": _affine(2, 2),
-        "scale": SCScaleNode("scale", np.ones(2)),
-        "left": _lif("left", 2),
-        "right": _lif("right", 2),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("affine", "scale"), ("scale", "left"), ("scale", "right")],
-    )
-    with pytest.raises(ValueError, match="has 2 downstream targets"):
-        from_scnetwork(network)
+    weights = {connection.dst: connection.weights.tolist() for connection in graph.connections}
+    assert weights == {"left": [[2.0, 2.0], [3.0, 3.0]], "right": [[2.0, 2.0], [3.0, 3.0]]}
 
 
 def test_destination_scale_preserves_absent_affine_bias() -> None:
     """Scale weight rows while retaining a genuinely absent optional bias."""
     affine = _affine(2, 2)
     cast(Any, affine).bias = None
-    nodes = {
-        "affine": affine,
-        "scale": SCScaleNode("scale", np.array([2.0, 3.0])),
-        "lif": _lif("lif", 2),
-    }
-    graph = from_scnetwork(SCNetwork(nodes=nodes, edges=[("affine", "scale"), ("scale", "lif")]))
+    scale = SCScaleNode("scale", np.array([2.0, 3.0]))
+    graph = _convert([SCInputNode("input", (2,)), affine, scale, _lif("lif", 2)])
     assert graph.connections[0].bias is None
     np.testing.assert_array_equal(graph.connections[0].weights, [[2.0, 2.0], [3.0, 3.0]])

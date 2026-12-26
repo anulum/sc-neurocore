@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import numpy as np
@@ -21,13 +20,12 @@ from sc_neurocore.nir_bridge.node_map import (
     SCAffineNode,
     SCCubaLIFNode,
     SCCubaLINode,
-    SCFlattenNode,
     SCIFNode,
     SCInputNode,
     SCLIFNode,
-    SCOutputNode,
 )
 from sc_neurocore.nir_bridge.parser import SCNetwork, _UnitDelayNode
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 
 
 def _lif(name: str = "lif", width: int = 2) -> SCLIFNode:
@@ -127,80 +125,50 @@ def test_unconnected_neuron_populations_keep_type_specific_parameters(
     assert set(population.params) == parameter_keys
 
 
-def test_weight_without_neuron_destination_is_ignored_with_unsupported_warning(
-    caplog: pytest.LogCaptureFixture,
+class _ForeignNode:
+    """Stand for a node type that a caller added to the parsed network."""
+
+
+@pytest.mark.parametrize(
+    ("nodes", "edges", "reason"),
+    [
+        (
+            {"input": SCInputNode("input", (2,)), "foreign": _ForeignNode(), "lif": _lif()},
+            [("input", "foreign"), ("foreign", "lif")],
+            "node 'foreign' of the type _ForeignNode has no counterpart in a circuit",
+        ),
+        (
+            {"affine": _affine(), "lif": _lif()},
+            [("affine", "lif")],
+            "node 'affine' has no input, so a circuit cannot compute it",
+        ),
+    ],
+)
+def test_nodes_that_a_circuit_cannot_compute_are_named(
+    nodes: dict[str, Any], edges: list[tuple[str, str]], reason: str
 ) -> None:
-    """Ignore a terminal affine node and report an unsupported parsed node."""
-
-    class UnknownParsedNode:
-        pass
-
-    nodes = {
-        "input": SCInputNode("input", (2,)),
-        "affine": _affine(),
-        "output": SCOutputNode("output", (2,)),
-        "lif": _lif(),
-        "unknown": UnknownParsedNode(),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("input", "affine"), ("affine", "output")],
-        input_nodes=["input"],
-        output_nodes=["output"],
-    )
-    with caplog.at_level(logging.WARNING, logger="sc_neurocore.nir_bridge.neuron_graph"):
-        graph = from_scnetwork(network)
-
-    assert graph.connections == []
-    assert "Skipping unsupported node type UnknownParsedNode" in caplog.text
+    """Refuse a node instead of leaving it out or feeding it from an invented input."""
+    with pytest.raises(NirRefusal) as refused:
+        from_scnetwork(SCNetwork(nodes=nodes, edges=edges))
+    assert str(refused.value) == reason
 
 
-def test_unsupported_weight_predecessor_uses_exact_predecessor_name() -> None:
-    """Retain a named external source when it is not a recognised population."""
-
-    class ExternalSource:
-        pass
-
-    nodes = {"external": ExternalSource(), "affine": _affine(), "lif": _lif()}
-    graph = from_scnetwork(
-        SCNetwork(nodes=nodes, edges=[("external", "affine"), ("affine", "lif")])
-    )
-    assert graph.connections[0].src == "external"
-
-
-def test_weight_without_predecessor_uses_default_input_name() -> None:
-    """Use the documented synthetic input name for an unconnected affine node."""
-    graph = from_scnetwork(
-        SCNetwork(nodes={"affine": _affine(), "lif": _lif()}, edges=[("affine", "lif")])
-    )
-    assert graph.connections[0].src == "input"
-
-
-def test_post_weight_flatten_must_match_weight_rows() -> None:
-    """Reject a shape-preserving flatten wider than the affine output."""
-    nodes = {
-        "input": SCInputNode("input", (2,)),
-        "affine": _affine(rows=2),
-        "flatten": SCFlattenNode("flatten", 0, -1, (3,), (3,)),
-        "lif": _lif(width=3),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("input", "affine"), ("affine", "flatten"), ("flatten", "lif")],
-    )
-    with pytest.raises(ValueError, match="Flatten input width 3.*weight output width 2"):
-        from_scnetwork(network)
-
-
-def test_recurrent_metadata_without_weight_source_is_ignored() -> None:
-    """Ignore a stale recurrent-map entry that names no weight node."""
-    lif = _lif()
-    network = SCNetwork(nodes={"lif": lif}, _recurrent_map={"delay": "missing"})
+def test_recurrent_metadata_without_an_edge_is_ignored() -> None:
+    """Ignore a stale recurrent-map entry that names no node of the network."""
+    network = SCNetwork(nodes={"lif": _lif()}, _recurrent_map={"delay": "missing"})
     assert from_scnetwork(network).connections == []
 
 
-def test_recurrent_weight_without_neuron_predecessor_is_ignored() -> None:
-    """Ignore recurrent metadata whose weight source has no neuron origin."""
+def test_a_network_without_boundaries_starts_and_ends_at_its_populations() -> None:
+    """Take the first and the last population for boundaries that the network does not name."""
+    nodes = {"first": _lif("first"), "last": _lif("last")}
+    graph = from_scnetwork(SCNetwork(nodes=nodes, edges=[("first", "last")]))
+    assert (graph.input_pop, graph.output_pop) == ("first", "last")
+    assert [(c.src, c.dst) for c in graph.connections] == [("first", "last")]
+
+
+def test_an_edge_that_closes_a_loop_takes_one_step() -> None:
+    """Give the connection behind such an edge the step that the network waits."""
     nodes = {
         "input": SCInputNode("input", (2,)),
         "affine": _affine(),
@@ -212,20 +180,5 @@ def test_recurrent_weight_without_neuron_predecessor_is_ignored() -> None:
         edges=[("input", "affine"), ("delay", "lif")],
         _recurrent_map={"delay": "affine"},
     )
-    assert from_scnetwork(network).connections == []
-
-
-def test_recurrent_weight_without_neuron_destination_is_ignored() -> None:
-    """Ignore recurrent metadata whose delay reaches no neuron destination."""
-    nodes = {
-        "lif": _lif(),
-        "affine": _affine(),
-        "delay": _UnitDelayNode("delay"),
-        "output": SCOutputNode("output", (2,)),
-    }
-    network = SCNetwork(
-        nodes=nodes,
-        edges=[("lif", "affine"), ("delay", "output")],
-        _recurrent_map={"delay": "affine"},
-    )
-    assert from_scnetwork(network).connections == []
+    connections = from_scnetwork(network).connections
+    assert [(c.src, c.dst, c.delay_steps) for c in connections] == [("input", "lif", 1)]

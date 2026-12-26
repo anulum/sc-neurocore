@@ -236,7 +236,9 @@ def _graph_of(names: list[str], edges: list[tuple[str, str]]) -> Any:
     nodes = {
         name: nir.Linear(np.eye(2)) if name.startswith("w") else nir.LIF(**neurons)
         for name in names
+        if not name.startswith("d")
     }
+    nodes.update({name: nir.Delay(2 * ones) for name in names if name.startswith("d")})
     ends = {"input": nir.Input(np.array([2])), "output": nir.Output(np.array([2]))}
     return nir.NIRGraph(nodes={**ends, **nodes}, edges=edges, type_check=False)
 
@@ -258,9 +260,9 @@ def _graph_of(names: list[str], edges: list[tuple[str, str]]) -> Any:
         ),
         (
             ["w0", "a"],
-            [("a", "w1"), ("w1", "a"), ("a", "w2"), ("w2", "a")],
+            [("a", "w1"), ("w1", "a"), ("a", "d1"), ("d1", "w2"), ("w2", "a")],
             "connection 'a' -> 'a' occurs twice; an SC-NIR document holds one stream of weights "
-            "between two nodes, so add the weights up first",
+            "between two nodes, so give both the same delay and threshold and add their weights up",
         ),
     ],
 )

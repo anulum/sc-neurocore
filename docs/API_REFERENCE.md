@@ -44127,10 +44127,11 @@ dt : float or None, optional
     its imported timestep and the first population supplies the graph
     timestep.
 max_synapses : int or None, optional
-    Most weights that the convolutions and poolings may become together, and most
-    that the connections may hold together. When omitted, the memory of the host is
-    the limit. Pass ``fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`` for a network that
-    is going to be compiled.
+    Most weights that the convolutions and poolings may become together, most that
+    the nodes behind them may compute together, and most that the connections may
+    hold together. When omitted, the memory of the host is the limit. Pass
+    ``fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`` for a network that is going to be
+    compiled.
 
 Returns
 -------
@@ -44144,6 +44145,60 @@ NirRefusal
     If nested graph boundaries are ambiguous, pass-through metadata cannot
     be represented exactly, no neuron population remains after lowering, or
     the graph or its connections need more weights than the limit.
+
+---
+
+## Module `nir_bridge.neuron_graph_connections`
+
+### Class `SignalWalk`
+Follow the signals through the nodes of a flattened graph.
+
+Attributes
+----------
+nodes : dict&#91;str, Any&#93;
+    Parsed nodes by their name in the flattened graph.
+edges : list&#91;tuple&#91;str, str&#93;&#93;
+    Edges of the graph without those that close a loop.
+topo_order : list&#91;str&#93;
+    Names of the nodes, each behind those that it reads.
+recurrent_map : dict&#91;str, str&#93;
+    Source of the loop edge for the delay node that stands for it.
+room : DenseRoom
+    Limit of the weights, for the matrices of the nodes, for what the signals make of
+    them and for the connections.
+
+- **sources_of**(name)
+  - Return the nodes that a node reads, in the order of the edges.
+- **is_population**(name)
+  - Whether a node becomes a neuron population of the circuit.
+- **signals**()
+  - Return what every node sends, computed behind the nodes that it reads.
+
+### Function `lower_connections(walk, populations, outputs)`
+Return the connections of a circuit that computes the same as the graph.
+
+Parameters
+----------
+walk : SignalWalk
+    Flattened graph.
+populations : list&#91;NeuronSpec&#93;
+    Populations of the circuit in their order.
+outputs : set&#91;str&#93;
+    Names of the graph's own outputs.
+
+Returns
+-------
+list&#91;ConnectionSpec&#93;
+    Connections in the order of the populations, those that only the edge of a loop
+    makes last.
+    The first population needs none when it reads the only input as it is: the
+    circuits feed it directly then.
+
+Raises
+------
+NirRefusal
+    The graph computes something that no circuit of populations and weighted
+    connections does, or needs more weights than the limit; the text names the node.
 
 ---
 
@@ -44271,6 +44326,86 @@ limit : int | None
   - Count a matrix, or refuse one that the network has no room for.
 - **zeros**(node_name, outputs, inputs)
   - Return an empty matrix for a node, or refuse it as :meth:`take` does.
+
+---
+
+## Module `nir_bridge.neuron_graph_signals`
+
+### Class `SignalTerm`
+Describe what one source adds to a signal.
+
+Attributes
+----------
+source : str
+    Population or graph input that the values come from.
+gain : Array | None, default=None
+    ``None`` for the values themselves, a vector for one factor per value, a matrix
+    for weights with one row per value of the signal.
+delay_steps : DelaySteps, default=0
+    Steps by which the source is delayed, for all of its values or for each.
+threshold : Array | None, default=None
+    With a threshold the source counts as one above it and as zero otherwise.
+
+- **is_plain**()
+  - Whether the term is the unchanged and undelayed source.
+- **is_matrix**()
+  - Whether weights mix the values of the source.
+- **columns**(width)
+  - Return how many values the source sends when the signal holds ``width`` values.
+
+### Class `Signal`
+Describe the values that a node of the graph sends in every step.
+
+Attributes
+----------
+terms : tuple&#91;SignalTerm, ...&#93;
+    Weighted sources that are added up.
+width : int | None
+    Number of values, or ``None`` when the graph does not tell it.
+bias : Array | None, default=None
+    Constant that is added to the sum.
+gate : Array | None, default=None
+    With a gate the signal is one where the sum exceeds it and zero elsewhere.
+
+- **is_plain**()
+  - Whether the signal is an unchanged source, or the sum of several.
+
+### Function `source_signal(name, width)`
+Return the signal of a population or a graph input.
+
+### Function `require_width(signal, width, reader)`
+Return the signal with a known width, refused when it has another one.
+
+### Function `added(signals, node_name, room)`
+Return the sum that a node with several incoming edges reads.
+
+### Function `threshold_key(threshold)`
+Return a key that is the same for equal thresholds; zero has only one sign in it.
+
+Parameters
+----------
+threshold : Array | None
+    One threshold per value, or None where nothing is compared.
+
+Returns
+-------
+bytes | None
+    The bytes of the values in double precision, or None without a threshold.
+
+### Function `weighted(signal, weights, bias, node_name, room)`
+Return the signal behind a weight matrix with an optional bias.
+
+### Function `scaled(signal, scale, node_name, room)`
+Return the signal behind one factor per value.
+
+### Function `compared(signal, threshold, node_name, room)`
+Return the signal behind a comparison with one threshold per value.
+
+### Function `delayed(signal, steps, node_name, room)`
+Return the signal behind a delay that holds zeros before the first step.
+
+### Function `looped(signal, node_name, room)`
+Return the signal of the edge that closes a loop and arrives one step later.
 
 ---
 

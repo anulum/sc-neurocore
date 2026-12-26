@@ -114,21 +114,29 @@ it, and so is an array of complex numbers or texts. A finite value outside the Q
 lowering. The historical module remains a compatibility facade: graph records
 and the converter retain their established qualified names and pickle paths,
 while focused modules own contracts, node classification, nested hierarchy,
-dense operators, connection traversal, metadata, and conversion orchestration.
+dense operators, the signals between populations, connection traversal, metadata,
+and conversion orchestration.
 
-The lowering path preserves source and destination scales, scalar or
-per-channel delays, thresholds, flatten widths, nested-instance provenance,
-and recurrent delayed edges. Ambiguous pass-through fan-in/fan-out, malformed
-flatten dimensions, non-finite dense parameters, unsupported nested boundaries,
-and hierarchy cycles fail before an incomplete hardware graph can be emitted.
+Every node between two populations is computed into the connections of the circuit:
+weights in a row are multiplied, edges into one node are added up, and scales, delays,
+thresholds and biases on the way are kept, with nested instances and feedback edges
+included. A connection that a graph makes over two paths with the same delay and
+threshold becomes one, also when one of them closes a loop, which delays it by one step.
+A graph that no circuit of populations and weighted connections computes raises
+`NirRefusal` with the name of the node: the
+[FPGA guide](../guides/nir_fpga_compilation.md#43-nodes-between-populations) lists the
+cases. Malformed flatten dimensions, non-finite dense parameters, unsupported nested
+boundaries and hierarchy cycles are refused as well.
 The resulting `NeuronGraph` is consumed directly by
 `compile_network_to_fpga()` and SC-NIR conversion.
 
 Convolutions and poolings become dense matrices of outputs times inputs, and
 every population that reads a weight node gets a connection with weights of its
-own. Both are added up and compared with a limit before a matrix is made, and a
-network above it is refused with `NirRefusal`. Without `max_synapses` the limit
-is half of the memory of the host for both together. `SCNetwork.to_hardware()`,
+own. The nodes in between make matrices and vectors as well: two weights in a row
+become their product, and every scale, threshold and delay has one value for each
+value that passes. Each of the three kinds is added up and compared with a limit
+before it is made, and a network above it is refused with `NirRefusal`. Without
+`max_synapses` the limit is half of the memory of the host for all of them together. `SCNetwork.to_hardware()`,
 `sc-neurocore compile-nir` and the Studio pass
 `fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`, the 1,048,576 weights that one weight
 ROM may hold.

@@ -82,7 +82,7 @@ def test_benchmark_command_binds_parser_and_factory_sources(tmp_path: Path) -> N
             report["source_hashes"][relative]
             == hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
         )
-    assert report["source_file_count"] == len(report["source_hashes"]) == 14
+    assert report["source_file_count"] == len(report["source_hashes"]) == 15
 
 
 def test_a_changed_output_is_recorded_only_when_it_is_stated(tmp_path: Path) -> None:

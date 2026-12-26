@@ -100,28 +100,8 @@ def _threshold_vector(node: Any, node_name: str) -> np.ndarray[Any, Any]:
     return threshold
 
 
-def _compose_scale(
-    left: np.ndarray[Any, Any] | None,
-    right: np.ndarray[Any, Any],
-) -> np.ndarray[Any, Any]:
-    """Compose adjacent scale vectors under NumPy broadcasting rules."""
-    if left is None:
-        return right
-    try:
-        product: np.ndarray[Any, Any] = np.multiply(left, right, dtype=np.float32)
-        return product
-    except ValueError as exc:
-        raise NirRefusal("Adjacent Scale nodes have incompatible shapes for FPGA lowering") from exc
-
-
-def _broadcast_scale(
-    scale: np.ndarray[Any, Any] | None,
-    size: int,
-    label: str,
-) -> np.ndarray[Any, Any] | None:
+def _broadcast_scale(scale: np.ndarray[Any, Any], size: int, label: str) -> np.ndarray[Any, Any]:
     """Broadcast a scalar or exact-width scale vector."""
-    if scale is None:
-        return None
     if scale.size == 1:
         return np.full(size, float(scale[0]), dtype=np.float32)
     if scale.size == size:
@@ -130,13 +110,9 @@ def _broadcast_scale(
 
 
 def _broadcast_threshold(
-    threshold: np.ndarray[Any, Any] | None,
-    size: int,
-    label: str,
-) -> np.ndarray[Any, Any] | None:
+    threshold: np.ndarray[Any, Any], size: int, label: str
+) -> np.ndarray[Any, Any]:
     """Broadcast a scalar or exact-width threshold vector."""
-    if threshold is None:
-        return None
     if threshold.size == 1:
         return np.full(size, float(threshold[0]), dtype=np.float32)
     if threshold.size == size:

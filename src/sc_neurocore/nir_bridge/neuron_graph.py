@@ -19,11 +19,6 @@ from sc_neurocore.nir_bridge.neuron_graph_builder import (
     from_scnetwork as from_scnetwork,
     logger as logger,
 )
-from sc_neurocore.nir_bridge.neuron_graph_connections import (
-    _fold_connection_scales as _fold_connection_scales,
-    _resolve_weight_destination as _resolve_weight_destination,
-    _resolve_weight_source as _resolve_weight_source,
-)
 from sc_neurocore.nir_bridge.neuron_graph_contracts import (
     ConnectionSpec as ConnectionSpec,
     DelaySteps as DelaySteps,
@@ -46,7 +41,6 @@ from sc_neurocore.nir_bridge.neuron_graph_metadata import (
     _broadcast_scale as _broadcast_scale,
     _broadcast_threshold as _broadcast_threshold,
     _compose_delay_steps as _compose_delay_steps,
-    _compose_scale as _compose_scale,
     _delay_steps as _delay_steps,
     _delay_steps_array as _delay_steps_array,
     _fit_delay_steps_to_width as _fit_delay_steps_to_width,
@@ -61,7 +55,6 @@ from sc_neurocore.nir_bridge.neuron_graph_nodes import (
     _MULTIPORT_SUBGRAPH_NODE as _MULTIPORT_SUBGRAPH_NODE,
     _SCALE_NODE_NAME as _SCALE_NODE_NAME,
     _SC_NODE_TO_TYPE as _SC_NODE_TO_TYPE,
-    _SC_PASSTHROUGH_NODES as _SC_PASSTHROUGH_NODES,
     _SC_WEIGHT_NODES as _SC_WEIGHT_NODES,
     _SINGLE_PORT_SUBGRAPH_NODE as _SINGLE_PORT_SUBGRAPH_NODE,
     _THRESHOLD_NODE_NAME as _THRESHOLD_NODE_NAME,

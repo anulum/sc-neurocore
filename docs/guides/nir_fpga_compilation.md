@@ -352,31 +352,49 @@ any partial HDL artefact is emitted.
 | `nir.Affine`  | Weight matrix + bias → ConnectionSpec |
 | `nir.Linear`  | Weight matrix (no bias) → ConnectionSpec |
 
-### 4.3 Pass-Through Nodes
+### 4.3 Nodes Between Populations
 
-Input and Output nodes are graph boundaries. Adjacent Scale nodes are folded
-into connection weights and bias terms when they sit immediately before or
-after Affine/Linear. Source-side Delay nodes are preserved as scalar or
-source-width vector connection `delay_steps`, always whole numbers of steps: a
-delay that `dt` does not divide is rounded and noted by the importer, and a
-fraction written into a `ConnectionSpec` is refused. Shape-known Flatten nodes are structural pass-through
-nodes for this pipeline when their flattened element count exactly matches the
-adjacent weight input/output width and the destination population width.
-Adjacent Threshold nodes are explicit comparators: source-side thresholds gate
-source values before weight contribution, and post-weight thresholds compare
-the connection accumulator before forwarding a unit current. Non-adjacent or
-ambiguous Threshold placement still requires explicit pre-lowering.
-Shape-known Conv1d nodes are weight-carrying nodes in this pipeline: their
-kernel, stride, dilation, padding, groups, and bias are lowered to the same
-dense fixed-point MAC path as Affine/Linear after any explicit Flatten needed
-to connect the tensor output to a vector neuron population.
-Shape-known Conv2d nodes follow the same contract over flattened CHW tensors:
-the 4-D kernel, stride, dilation, padding, groups, and per-output-channel bias
-are expanded into a dense matrix whose rows enumerate output channels and
-spatial positions.
-Shape-known SumPool2d and AvgPool2d nodes are also weight-carrying in this
-pipeline: each pooling window becomes a sparse dense-matrix row, with AvgPool2d
-using `1 / (kernel_height * kernel_width)` coefficients.
+A circuit consists of neuron populations and weighted connections. Everything else in a
+NIR graph is computed into these connections when the graph is converted, so that every
+population receives the same values as in the simulated graph:
+
+| In the graph | In the circuit |
+|---|---|
+| Several edges into one node | Their sum, as NIR defines it |
+| Weights behind weights | One weight matrix, with the bias carried through the second one |
+| An edge without weights | A connection with the identity as its weights |
+| `Scale` | Factors on the columns or rows of the weights, and on the bias |
+| `Delay` in front of the weights | `delay_steps` of the connection, for all sources or for each |
+| `Threshold` on a population or an input | `source_threshold`: the source counts as one above it |
+| `Threshold` behind weights | `destination_threshold` over the sum of that connection |
+| `Flatten` | Nothing, when its element count matches on both sides |
+
+`Conv1d`, `Conv2d`, `SumPool2d` and `AvgPool2d` carry weights: kernel, stride, dilation,
+padding, groups and bias are expanded into a dense matrix over the flattened tensors,
+whose rows enumerate output channels and positions. An average pool uses
+`1 / (kernel_height * kernel_width)` as its weights. A delay is a whole number of steps:
+one that `dt` does not divide is rounded and noted by the importer, and a fraction written
+into a `ConnectionSpec` is refused.
+
+Some graphs compute what no such circuit does. `from_scnetwork()` raises `NirRefusal` for
+them and names the node:
+
+- A node other than a population in front of an output. A circuit gives out what its
+  populations send.
+- A loop that passes no population. Only a population keeps values from step to step.
+- A `Threshold` over the sum of several sources, or behind a scale that is not greater
+  than zero.
+- Weights, a scale, a delay or another `Threshold` behind a `Threshold` that is itself
+  behind weights, and its result added to other values in front of a population's weights.
+- A delay behind weights when it differs between the neurons, or when a bias or a threshold
+  below zero in front of it would have to wait too.
+- Widths that do not match from one node to the next, a node without an input, and a node
+  type that the converter does not know.
+
+Each connection between two populations takes one clock of the circuit, a feedback
+connection one more. A population behind another one therefore spikes one step later than
+in `SCNetwork.step()`, and what a population sends around a loop returns one step later
+for every connection of the loop.
 
 ### 4.4 Quantisation Features
 

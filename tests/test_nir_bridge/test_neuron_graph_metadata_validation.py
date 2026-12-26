@@ -111,7 +111,7 @@ def test_adjacent_delay_vectors_compose_through_public_conversion(
 
 
 def test_adjacent_delay_vectors_reject_incompatible_lengths() -> None:
-    """Reject delay vectors that cannot broadcast to one connection width."""
+    """Reject delay vectors that cannot broadcast to one connection width or to each other."""
     network = _metadata_network(
         source_path=[
             SCDelayNode("left", np.array([1, 2], dtype=np.int64)),
@@ -120,7 +120,12 @@ def test_adjacent_delay_vectors_reject_incompatible_lengths() -> None:
         input_shape=(3,),
         weights=np.ones((2, 3), dtype=np.float32),
     )
-    with pytest.raises(ValueError, match="Incompatible delay vector lengths"):
+    reason = "Delay node 'left' delay_steps length 2 does not match source width 3"
+    with pytest.raises(ValueError, match=reason):
+        from_scnetwork(network)
+
+    network.nodes["input"].shape = (2,)
+    with pytest.raises(ValueError, match="Incompatible delay vector lengths 2 and 3"):
         from_scnetwork(network)
 
 
@@ -156,7 +161,7 @@ def test_adjacent_scales_broadcast_or_reject_through_public_conversion() -> None
             SCScaleNode("right", np.array([1.0, 2.0, 3.0], dtype=np.float32)),
         ]
     )
-    with pytest.raises(ValueError, match="incompatible shapes"):
+    with pytest.raises(ValueError, match="Scale node 'right' scale length 3 does not match"):
         from_scnetwork(invalid)
 
 
@@ -183,18 +188,19 @@ def test_threshold_metadata_rejects_invalid_public_networks(
         from_scnetwork(_metadata_network(source_path=[SCThresholdNode("threshold", threshold)]))
 
 
-@pytest.mark.parametrize("position", ["source", "destination"])
-def test_multiple_thresholds_on_one_connection_are_rejected(position: str) -> None:
+@pytest.mark.parametrize(
+    ("position", "reader"),
+    [("source_path", "weight node 'affine'"), ("destination_path", "Threshold node 'second'")],
+)
+def test_multiple_thresholds_on_one_connection_are_rejected(position: str, reader: str) -> None:
     """Reject ambiguous repeated threshold operations on either connection side."""
-    thresholds = [
+    thresholds: list[Any] = [
         SCThresholdNode("first", np.array([0.1], dtype=np.float32)),
         SCThresholdNode("second", np.array([0.2], dtype=np.float32)),
     ]
-    with pytest.raises(ValueError, match="Multiple .* Threshold nodes"):
-        if position == "source":
-            from_scnetwork(_metadata_network(source_path=thresholds))
-        else:
-            from_scnetwork(_metadata_network(destination_path=thresholds))
+    reason = f"{reader} reads the result of a Threshold that a circuit can only send"
+    with pytest.raises(ValueError, match=reason):
+        from_scnetwork(_metadata_network(**dict[str, Any]({position: thresholds})))
 
 
 def test_scalar_thresholds_broadcast_to_connection_width() -> None:

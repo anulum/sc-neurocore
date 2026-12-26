@@ -32,6 +32,7 @@ from tests.test_nir_bridge.scnir_hierarchy_graphs import (
 
 
 def test_neuron_graph_inlines_single_port_nested_nir_graph_for_hardware_lowering() -> None:
+    """The weights of a nested graph lie on the connection to the population."""
     network = from_nir(_build_nested_subgraph_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -44,6 +45,7 @@ def test_neuron_graph_inlines_single_port_nested_nir_graph_for_hardware_lowering
 
 
 def test_scnir_export_records_inlined_single_port_hierarchy_metadata() -> None:
+    """The SC-NIR document keeps the nested instance with its weight port."""
     network = from_nir(_build_nested_subgraph_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -77,15 +79,13 @@ def test_scnir_export_records_inlined_single_port_hierarchy_metadata() -> None:
 
 
 def test_neuron_graph_inlines_exact_multiport_nested_nir_graph_for_hardware_lowering() -> None:
+    """Both inputs of a nested graph become connections with their own weights."""
     network = from_nir(_build_exact_multiport_nested_subgraph_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
     assert [pop.name for pop in neuron_graph.populations] == ["lif"]
-    assert len(neuron_graph.connections) == 1
-    nested_connection = neuron_graph.connections[0]
-    assert nested_connection.src == "subgraph__a"
-    assert nested_connection.dst == "lif"
-    np.testing.assert_allclose(nested_connection.weights, [[1.0, -1.0]])
+    weights = {(c.src, c.dst): c.weights.tolist() for c in neuron_graph.connections}
+    assert weights == {("subgraph__a", "lif"): [[1.0]], ("subgraph__b", "lif"): [[-1.0]]}
 
     payload = scnir_to_dict(
         build_scnir_from_neuron_graph(
@@ -104,14 +104,22 @@ def test_neuron_graph_inlines_exact_multiport_nested_nir_graph_for_hardware_lowe
                     "direction": "output",
                     "stream_id": "conn.subgraph__a_to_lif.weight",
                     "signal_kind": "weight",
-                    "bit_width": 32,
-                }
+                    "bit_width": 16,
+                },
+                {
+                    "port_name": "weight_1",
+                    "direction": "output",
+                    "stream_id": "conn.subgraph__b_to_lif.weight",
+                    "signal_kind": "weight",
+                    "bit_width": 16,
+                },
             ],
         }
     ]
 
 
 def test_neuron_graph_inlines_exact_multiport_multioutput_nested_graph() -> None:
+    """Both links through a nested graph keep their source and destination."""
     network = from_nir(_build_exact_multiport_multioutput_nested_subgraph_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -156,6 +164,7 @@ def test_neuron_graph_inlines_exact_multiport_multioutput_nested_graph() -> None
 
 
 def test_neuron_graph_rejects_unmapped_multiport_nested_nir_graph_hardware_lowering() -> None:
+    """A nested graph with an input that nothing feeds is refused."""
     network = from_nir(_build_multiport_nested_subgraph_graph(), dt=1.0)
 
     with pytest.raises(ValueError, match="Multi-port nested NIRGraph.*boundary mapping"):
