@@ -53,7 +53,6 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `tonic` | `sensors/dvs.py` | inside a function, under a guard | The optional event-camera dataset loader. |
 | `torchvision` | `src/sc_neurocore/studio/_training_datasets.py` | inside a function, under a guard | The MNIST source; its absence is refused by name. |
 | `wandb` | `learning/callbacks.py` | inside a function, under a guard | The optional experiment-logger callback. |
-| `watchdog` | `quantum_cognition/fs_watcher.py` | under a guard | Falls back to polling. |
 
 ## Declared distributions the package does not import (DEP002)
 

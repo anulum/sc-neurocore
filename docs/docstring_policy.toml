@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6305
+expected_file_count = 6307
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24991,6 +24991,14 @@ rationale = "Hold a saved brain to being whole and a restored one to being the s
 [[file]]
 path = "tests/test_quantum_cognition_command_line.py"
 rationale = "Hold the command line of the learning brain to its page, its statuses and its refusals."
+
+[[file]]
+path = "tests/test_quantum_cognition_file_watcher.py"
+rationale = "Every change of a watched folder is indexed, with native events and with polling."
+
+[[file]]
+path = "src/sc_neurocore/quantum_cognition/fs_watcher.py"
+rationale = "Which changes of a folder are indexed, when, and what a refused event service leads to."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

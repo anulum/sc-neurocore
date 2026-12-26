@@ -126,6 +126,15 @@ EXPECTED_ROWS = (
             ".github/workflows/ci.yml",
         ),
     ),
+    DependencyRow(
+        import_name="watchdog",
+        distribution="watchdog>=7.1.1,<8",
+        declared_extra="quantum-cognition",
+        test_paths=(
+            "tests/test_quantum_cognition_file_watcher.py",
+            "requirements/ci-quantum.txt",
+        ),
+    ),
 )
 
 

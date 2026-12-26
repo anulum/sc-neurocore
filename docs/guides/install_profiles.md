@@ -642,6 +642,7 @@ The release workflow runs that check on a native ARM64 runner.
 | `pip install "sc-neurocore[jax]"` | Research-grade JAX experiments; requires local accelerator/runtime compatibility | `jax`, `jaxlib` |
 | `pip install "sc-neurocore[annealing]"` | D-Wave `neal` parity checks for the quantum-annealing bridge | `dwave-neal`, `dimod` |
 | `pip install "sc-neurocore[quantum]"` | Research-grade quantum-circuit experiments; Qiskit/PennyLane are optional and never installed by default | `qiskit`, `pennylane`, `qiskit-aer` |
+| `pip install "sc-neurocore[quantum-cognition]"` | Fisher-Posner experiments and the content watcher | everything of `quantum`, `watchdog` |
 | `pip install "sc-neurocore[studio]"` | Web studio / local design UI | `fastapi`, `uvicorn`, `httpx`, `httpx2`; `nir` for the canvas's NIR export and import; `pint` and `sympy` for candidate-model units and equation diffs |
 | `pip install "sc-neurocore[bioware]"` | Biological closed-loop and spike-sorting prototypes | `scikit-learn` |
 | `pip install "sc-neurocore[docs]"` | Building this documentation locally | `mkdocs`, `mkdocs-material`, `mkdocstrings` |

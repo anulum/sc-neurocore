@@ -80,13 +80,14 @@ The module re-exports the quantum cognition public surface from `sc_neurocore.qu
 | `QuantumCognitionLayerMetadata` | `studio_hook.py` | Frozen dataclass for layer metadata |
 | `ContentChunk` | `content_indexer.py` | Indexed text chunk with provenance metadata |
 | `GOTMBrain` | `gotm_brain.py` | Self-learning brain composing quantum cognition + LLM |
+| `GOTMWatcher` | `fs_watcher.py` | Indexes new and changed files of a folder as they appear |
 | `HAS_PENNYLANE` | `bridge_adapter.py` | `bool` — was PennyLane importable? |
 
 Install: `pip install sc-neurocore[quantum-cognition]`
 
 This extra is research-grade and opt-in. It inherits the `[quantum]`
-dependency set, including Qiskit and PennyLane, and is not part of the default
-wheel install. Use the emulated backend for deterministic local development;
+dependency set, including Qiskit and PennyLane, adds `watchdog` for the native
+file events of `GOTMWatcher`, and is not part of the default wheel install. Use the emulated backend for deterministic local development;
 use PennyLane, Aer, or IBM Quantum backends only when the experiment explicitly
 requires those optional runtimes and records the corresponding provenance.
 
@@ -427,7 +428,7 @@ end
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
 | `from sc_neurocore.quantum_cognition import *` | `__init__.py` re-exports 4 classes | `tests/test_quantum_cognition_package_import.py::TestPackageImport` |
-| `pip install sc-neurocore[quantum-cognition]` | Pulls `[quantum]` (Qiskit + PennyLane) | `pyproject.toml` line 94 |
+| `pip install sc-neurocore[quantum-cognition]` | Pulls `[quantum]` (Qiskit + PennyLane) and `watchdog` | `pyproject.toml`, `[project.optional-dependencies]` |
 | `FisherPosnerQuantumBridge(backend="auto")` | Falls back to emulated without PennyLane | `test_init_emulated` |
 | `HybridFisherPosnerLIF.step()` → `spin_pool.apply_measurement()` | Bidirectional quantum-classical feedback | `test_spike_feedback_to_spin_pool` |
 | `FisherPosnerQuantumBridge.to_qpu_artifact_metadata()` | Dict compatible with QPUBridgeArtifact | `test_qpu_artifact_metadata` |
@@ -551,6 +552,33 @@ Deterministic, offline embedding — no neural model required.  Feature dimensio
 | 30–31 | Hash-derived features | SHA-256 deterministic |
 
 Adapts gracefully when `n_dims < 32` — only populates available dimensions.
+
+### 8A.4 `GOTMWatcher`
+
+```python
+watcher = GOTMWatcher("pages", debounce_s=5.0, poll_interval_s=10.0)
+watcher.start()
+...
+chunks = watcher.get_chunks()  # list[ContentChunk], empty when nothing changed
+watcher.stop()
+```
+
+A background thread indexes every new, changed or renamed file of a folder that
+`index_gotm_repo` would read, and keeps the chunks until `get_chunks` takes them.
+
+- **Backends.** With `watchdog` installed the watcher receives native file
+  events. Without it, or where the system refuses them, for example because the
+  limit of watches is reached, it logs a warning and walks the folder every
+  `poll_interval_s` seconds. `use_polling=True` asks for the walk, for network
+  and foreign file systems that send no events.
+- **`debounce_s`.** Two readings of one file lie at least this far apart. A
+  change in between is indexed when the time is over, so the last version always
+  arrives. The first reading of a file does not wait.
+- **A slow reader.** The queue holds 1,000 chunks. When it is full the watcher
+  waits; after `stop` and `start` it indexes the file it was at once more, so
+  some of its chunks can arrive twice.
+- **What is reported.** Only changes after `start`. Read the files that lay
+  there before with `index_gotm_repo`.
 
 ---
 

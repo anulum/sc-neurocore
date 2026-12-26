@@ -11,5 +11,7 @@
 qiskit==2.6.3
 qiskit-aer==0.18.4
 pennylane==0.45.1
+# Native file events of the content watcher in sc_neurocore.quantum_cognition.
+watchdog==7.1.1
 # Keep NetworkX aligned with requirements/ci-torch-cpu.txt.
 networkx==3.7

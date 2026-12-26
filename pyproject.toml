@@ -160,7 +160,10 @@ jax = ["jax", "jaxlib"]
 julia = ["juliacall>=0.9"]
 annealing = ["dwave-neal", "dimod"]
 quantum = ["qiskit", "pennylane", "qiskit-aer", "qiskit-ibm-runtime"]
-quantum-cognition = ["sc-neurocore[quantum]"] # Fisher-Posner experimental layer
+quantum-cognition = [
+    "sc-neurocore[quantum]",
+    "watchdog>=7.1.1,<8",
+] # Fisher-Posner experimental layer; watchdog: native file events for the content watcher, which polls without it
 nir = [
     "nir>=1.0,<1.0.9",
     "h5py>=3.9,<4",
@@ -365,7 +368,6 @@ DEP001 = [
     "tonic",
     "torchvision",
     "wandb",
-    "watchdog",
 ]
 DEP002 = [
     "ase",
@@ -775,7 +777,6 @@ omit = [
     # drivers/*.py are pure-Python PYNQ/twin drivers, now covered
     # (tests/test_pynq_driver.py, test_physical_twin_*.py, test_verify_hardware_link.py, 100%);
     # no longer omitted.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py", # filesystem daemon, integration-tested outside unit CI
     # audio/adaptive_engine.py + audio/evs_engine.py are now covered
     # (test_adaptive_audio.py, test_audio_evs_contracts.py, ...); no longer omitted.
     # sleep/report_generator.py + sleep/sleep_optimizer.py are now covered

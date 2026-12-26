@@ -48364,17 +48364,26 @@ Watch the GOTM collection for new/modified files.
 
 Parameters
 ----------
-watch_path : str or Path
+watch_path : str | Path
     Root directory to monitor.
-repo_name : str
+repo_name : str, default="GOTM"
     Repository name for content chunks.
-debounce_s : float
-    Minimum seconds between re-processing the same file.
-poll_interval_s : float
+debounce_s : float, default=5.0
+    Minimum seconds between re-processing the same file. A change within
+    that time is indexed when it is over.
+poll_interval_s : float, default=10.0
     Polling interval when using the fallback backend.
-use_polling : bool or None
+use_polling : bool | None, default=None
     Force polling mode.  ``None`` = auto-detect (use watchdog if
     available, poll otherwise).
+
+Raises
+------
+FileNotFoundError
+    ``watch_path`` is no directory.
+ValueError
+    ``debounce_s`` is negative, ``poll_interval_s`` is not above zero, or one
+    of them is not finite.
 
 - **__init__**(watch_path, repo_name, debounce_s, poll_interval_s, use_polling)
 - **start**()
@@ -48386,6 +48395,7 @@ use_polling : bool or None
 - **is_running**()
   - Whether the watcher thread is active.
 - **__repr__**()
+  - Return the watched path, the backend and whether the watcher runs.
 
 ---
 
