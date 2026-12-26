@@ -38,6 +38,8 @@ from sc_neurocore.studio.api.schemas import (
     SimulateRequest,
 )
 from sc_neurocore.studio.experiment_spec import (
+    MODEL_REQUEST_FIELDS,
+    ODE_REQUEST_FIELDS,
     ExperimentRejected,
     ExperimentSpec,
     first_step_arguments,
@@ -340,17 +342,25 @@ def _run_arguments(spec: ExperimentSpec, first_step: bool) -> dict[str, Any]:
     return first_step_arguments(spec) if first_step else spec.run_kwargs
 
 
+def _resolve_run(
+    request: Mapping[str, Any], model_name: str | None, *, max_steps: int
+) -> ExperimentSpec:
+    """Resolve the run that an analysis describes beside the fields of its sweep."""
+    fields = MODEL_REQUEST_FIELDS if model_name else ODE_REQUEST_FIELDS
+    run = {name: request[name] for name in fields if name in request}
+    if model_name:
+        return resolve_model_experiment({**run, "name": model_name}, max_steps=max_steps)
+    return resolve_ode_experiment(run, max_steps=max_steps)
+
+
 def _measure_fi_curve(
     request: FICurveRequest, config: dict[str, Any], *, max_steps: int, first_step: bool = False
 ) -> dict[str, Any]:
     """Run every current of the curve from one resolved trial."""
     start = {**config, "current": request.i_min}
-    if request.model_name:
-        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
-        simulate_point = partial(simulate_model, **_run_arguments(spec, first_step))
-    else:
-        spec = resolve_ode_experiment(start, max_steps=max_steps)
-        simulate_point = partial(simulate, **_run_arguments(spec, first_step))
+    spec = _resolve_run(start, request.model_name, max_steps=max_steps)
+    run = simulate_model if spec.source == "model" else simulate
+    simulate_point = partial(run, **_run_arguments(spec, first_step))
     result = fi_curve_sweep(simulate_point, request.i_min, request.i_max, request.i_steps)
     result["randomness"] = spec.to_public_dict()["randomness"]
     return result
@@ -380,11 +390,7 @@ def _measure_sensitivity(
     request: SensitivityRequest, config: dict[str, Any], *, max_steps: int, first_step: bool = False
 ) -> dict[str, Any]:
     """Run the base configuration and both perturbations of every parameter."""
-    spec = (
-        resolve_model_experiment({**config, "name": request.model_name}, max_steps=max_steps)
-        if request.model_name
-        else resolve_ode_experiment(config, max_steps=max_steps)
-    )
+    spec = _resolve_run(config, request.model_name, max_steps=max_steps)
     arguments = _run_arguments(spec, first_step)
 
     def simulate_point(*, params: dict[str, float | int]) -> dict[str, Any]:
@@ -430,12 +436,9 @@ def _measure_frequency_response(
 ) -> dict[str, Any]:
     """Run every frequency of the sweep from one resolved trial and clock."""
     start = {**config, "current": request.bias}
-    if request.model_name:
-        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
-        simulate_point = partial(simulate_model, **_run_arguments(spec, first_step))
-    else:
-        spec = resolve_ode_experiment(start, max_steps=max_steps)
-        simulate_point = partial(simulate, **_run_arguments(spec, first_step))
+    spec = _resolve_run(start, request.model_name, max_steps=max_steps)
+    run = simulate_model if spec.source == "model" else simulate
+    simulate_point = partial(run, **_run_arguments(spec, first_step))
     result = frequency_response(
         simulate_point,
         {},
@@ -513,13 +516,10 @@ def _run_parameter_sweep(
     def simulate_point(**point: Any) -> dict[str, Any]:
         nonlocal arguments, first_dt, randomness
         if arguments is None:
-            if model_name:
-                spec = resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
-            else:
-                spec = resolve_ode_experiment(
-                    {**point, "dt": resolve_request_timestep(point.get("dt"))},
-                    max_steps=max_steps,
-                )
+            start = dict(point)
+            if not model_name:
+                start["dt"] = resolve_request_timestep(point.get("dt"))
+            spec = _resolve_run(start, model_name, max_steps=max_steps)
             arguments, first_dt = _run_arguments(spec, first_step), spec.dt
             if not seed_axis:
                 randomness = spec.to_public_dict()["randomness"]
@@ -530,7 +530,7 @@ def _run_parameter_sweep(
             run = simulate_model(**{**arguments, "param_overrides": params})
             if run["effective_inputs"]["step_ms"] < first_dt:
                 # A shorter swept time step needs more steps than the first point did.
-                resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
+                _resolve_run(point, model_name, max_steps=max_steps)
             return run
         return simulate(**{**arguments, "params": params})
 

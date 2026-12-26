@@ -65477,8 +65477,7 @@ Resolve a catalogue-model request into its effective experiment.
 Parameters
 ----------
 request : mapping
-    Validated request fields: ``name``, ``params``, ``dt``, ``duration``,
-    ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
+    The fields of :data:`MODEL_REQUEST_FIELDS`; only ``name`` is required.
 max_steps : int
     Positive integer step limit for this caller. A larger run is rejected
     with ``execution_mode = job_required`` when a job can answer the request.
@@ -65493,9 +65492,10 @@ Raises
 ModelInputError
     From the run contract (unknown model, parameter, unsupported step).
 ExperimentRejected
-    Seed on a deterministic model, seed given twice, no complete step or
-    an oversized run. Also raised when the selected model's descriptor
-    cannot be parsed or read for the experiment's provenance.
+    A field that no model run uses, a seed on a deterministic model, a seed
+    given twice, no complete step or an oversized run. Also raised when the
+    selected model's descriptor cannot be parsed or read for the
+    experiment's provenance.
 
 ### Function `validate_analysis_trial(request, *, axis_seed)`
 Check the sweep's trial and timing without sampling its varying parameters.
@@ -65539,7 +65539,7 @@ specification, cache identity and simulation observation layout.
 Parameters
 ----------
 request : mapping
-    Studio experiment inputs.
+    The fields of :data:`ODE_REQUEST_FIELDS`; only ``equations`` is required.
 max_steps : int
     Positive integer limit on the number of complete time steps.
 legacy_clock : bool
@@ -65551,8 +65551,9 @@ has_job : bool, default=True
 Raises
 ------
 ExperimentRejected
-    Unparsable equation, two names that an equation reads as one, seed on
-    noise-free equations, no complete step or an oversized run.
+    A field that no equation run uses, an unparsable equation, two names that an
+    equation reads as one, a seed on noise-free equations, no complete step or an
+    oversized run.
 
 ### Function `resolve_experiment(request, *, max_steps, legacy_clock, has_job)`
 Resolve a model or equation request into its effective experiment.
@@ -65560,7 +65561,8 @@ Resolve a model or equation request into its effective experiment.
 Parameters
 ----------
 request : mapping
-    Studio experiment inputs.
+    The fields of :data:`ODE_REQUEST_FIELDS` when it has ``equations``, else those of
+    :data:`MODEL_REQUEST_FIELDS`.
 max_steps : int
     Positive integer limit on the number of complete time steps.
 legacy_clock : bool
@@ -65573,6 +65575,14 @@ Returns
 -------
 ExperimentSpec
     Validated numerical settings and execution inputs.
+
+Raises
+------
+ExperimentRejected
+    The request has a field that its run would not use, or cannot become one
+    effective experiment.
+ModelInputError
+    The run contract refuses the model, a parameter or the time step.
 
 ### Function `first_step_arguments(spec)`
 Return the arguments of a run that computes only the first step of an experiment.

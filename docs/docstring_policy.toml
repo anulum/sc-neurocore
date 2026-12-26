@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6622
+expected_file_count = 6623
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1135,6 +1135,10 @@ rationale = "The state-machine and thread tests of the browser sessions are full
 [[file]]
 path = "tests/test_studio_examples_show_what_they_say.py"
 rationale = "Every curated example runs through the service, and its text describes the result."
+
+[[file]]
+path = "tests/test_studio_experiment_request_fields.py"
+rationale = "Holds the Python experiment helpers to the fields that a run uses."
 
 [[file]]
 path = "tests/test_studio_held_call_signals.py"

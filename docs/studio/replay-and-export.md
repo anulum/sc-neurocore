@@ -115,6 +115,12 @@ Editing a value in `REQUEST` is allowed and is the point of having it there;
 the digest check then tells you that you are no longer running the exported
 experiment.
 
+`resolve_experiment` and `build_replay_pack` refuse a field that the run would
+not use, as the service does, and name it. A misspelt name or an option such as
+`"method": "rk4"` therefore ends the script before anything is computed. The
+accepted names are `MODEL_REQUEST_FIELDS` and `ODE_REQUEST_FIELDS` of
+`sc_neurocore.studio.experiment_spec`.
+
 ## The replay pack
 
 `POST /api/export/replay-pack`, or the **Replay pack** button, seals a

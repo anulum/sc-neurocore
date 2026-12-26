@@ -86,6 +86,32 @@ SIMULATION_JOB_ROUTE = "POST /api/analysis/jobs"
 DEFAULT_NOISE_SEED = 0
 FRESH_SEED_BITS = 16
 
+MODEL_REQUEST_FIELDS = (
+    "name",
+    "params",
+    "dt",
+    "duration",
+    "current",
+    "protocol",
+    "frequency_hz",
+    "seed",
+    "trial",
+)
+ODE_REQUEST_FIELDS = (
+    "equations",
+    "threshold",
+    "reset",
+    "params",
+    "init",
+    "dt",
+    "duration",
+    "current",
+    "protocol",
+    "frequency_hz",
+    "seed",
+    "trial",
+)
+
 Source = Literal["model", "ode"]
 Trial = Literal["replay", "fresh"]
 RandomnessKind = Literal[
@@ -249,6 +275,19 @@ def _finish(
         dt=dt,
         duration_ms=duration_ms,
     )
+
+
+def _require_known_fields(request: Mapping[str, Any], fields: tuple[str, ...]) -> None:
+    """Refuse a field that no run reads, because its value would have no effect."""
+    unknown = sorted(name for name in request if name not in fields)
+    if unknown:
+        raise ExperimentRejected(
+            field=unknown[0],
+            reason=(
+                f"an experiment of this kind does not use {', '.join(unknown)}; "
+                f"its fields are {', '.join(fields)}"
+            ),
+        )
 
 
 def _experiment_limit(value: object) -> int:
@@ -450,6 +489,7 @@ def _model_execution(
     request: Mapping[str, Any], max_steps: int, *, legacy_clock: bool = False, has_job: bool = True
 ) -> tuple[ModelRunInputs, dict[str, Any], dict[str, Any], int]:
     """Resolve constructor inputs and the randomness shared by model runs and analysis."""
+    _require_known_fields(request, MODEL_REQUEST_FIELDS)
     name = request["name"]
     params = request.get("params")
     inputs = resolve_model_run_inputs(name, params, request.get("dt"))
@@ -527,8 +567,7 @@ def resolve_model_experiment(
     Parameters
     ----------
     request : mapping
-        Validated request fields: ``name``, ``params``, ``dt``, ``duration``,
-        ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
+        The fields of :data:`MODEL_REQUEST_FIELDS`; only ``name`` is required.
     max_steps : int
         Positive integer step limit for this caller. A larger run is rejected
         with ``execution_mode = job_required`` when a job can answer the request.
@@ -543,9 +582,10 @@ def resolve_model_experiment(
     ModelInputError
         From the run contract (unknown model, parameter, unsupported step).
     ExperimentRejected
-        Seed on a deterministic model, seed given twice, no complete step or
-        an oversized run. Also raised when the selected model's descriptor
-        cannot be parsed or read for the experiment's provenance.
+        A field that no model run uses, a seed on a deterministic model, a seed
+        given twice, no complete step or an oversized run. Also raised when the
+        selected model's descriptor cannot be parsed or read for the
+        experiment's provenance.
     """
     max_steps = _experiment_limit(max_steps)
     inputs, randomness, run_kwargs, n_steps = _model_execution(
@@ -768,7 +808,7 @@ def resolve_ode_experiment(
     Parameters
     ----------
     request : mapping
-        Studio experiment inputs.
+        The fields of :data:`ODE_REQUEST_FIELDS`; only ``equations`` is required.
     max_steps : int
         Positive integer limit on the number of complete time steps.
     legacy_clock : bool
@@ -780,10 +820,12 @@ def resolve_ode_experiment(
     Raises
     ------
     ExperimentRejected
-        Unparsable equation, two names that an equation reads as one, seed on
-        noise-free equations, no complete step or an oversized run.
+        A field that no equation run uses, an unparsable equation, two names that an
+        equation reads as one, a seed on noise-free equations, no complete step or an
+        oversized run.
     """
     max_steps = _experiment_limit(max_steps)
+    _require_known_fields(request, ODE_REQUEST_FIELDS)
     equations = list(request.get("equations") or [])
     threshold = request.get("threshold") or None
     reset = request.get("reset") or None
@@ -918,7 +960,8 @@ def resolve_experiment(
     Parameters
     ----------
     request : mapping
-        Studio experiment inputs.
+        The fields of :data:`ODE_REQUEST_FIELDS` when it has ``equations``, else those of
+        :data:`MODEL_REQUEST_FIELDS`.
     max_steps : int
         Positive integer limit on the number of complete time steps.
     legacy_clock : bool
@@ -931,6 +974,14 @@ def resolve_experiment(
     -------
     ExperimentSpec
         Validated numerical settings and execution inputs.
+
+    Raises
+    ------
+    ExperimentRejected
+        The request has a field that its run would not use, or cannot become one
+        effective experiment.
+    ModelInputError
+        The run contract refuses the model, a parameter or the time step.
     """
     if "equations" in request:
         return resolve_ode_experiment(
@@ -1017,6 +1068,8 @@ __all__ = [
     "DEFAULT_NOISE_SEED",
     "EXPERIMENT_SCHEMA_VERSION",
     "JOB_MAX_STEPS",
+    "MODEL_REQUEST_FIELDS",
+    "ODE_REQUEST_FIELDS",
     "SIMULATION_JOB_ROUTE",
     "ExperimentRejected",
     "ExperimentSpec",

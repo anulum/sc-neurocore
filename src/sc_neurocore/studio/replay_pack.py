@@ -61,6 +61,8 @@ from sc_neurocore._version import VERSION
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.evidence_seal import whole_double
 from sc_neurocore.studio.experiment_spec import (
+    MODEL_REQUEST_FIELDS,
+    ODE_REQUEST_FIELDS,
     ExperimentRejected,
     ExperimentSpec,
     resolve_experiment,
@@ -95,34 +97,6 @@ IDENTITY_BLOCKS = (
     "protocol",
     "randomness",
     "backend",
-)
-
-#: Request fields a pack may carry. Anything else is refused rather than
-#: silently dropped on the way out or on the way back in.
-MODEL_REQUEST_FIELDS = (
-    "name",
-    "params",
-    "dt",
-    "duration",
-    "current",
-    "protocol",
-    "frequency_hz",
-    "seed",
-    "trial",
-)
-ODE_REQUEST_FIELDS = (
-    "equations",
-    "threshold",
-    "reset",
-    "params",
-    "init",
-    "dt",
-    "duration",
-    "current",
-    "protocol",
-    "frequency_hz",
-    "seed",
-    "trial",
 )
 
 #: Name of a revised model descriptor among the differences of a replay.
