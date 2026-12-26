@@ -821,7 +821,6 @@ include = ["src/sc_neurocore/*"]
 # environment entry, and Windows limits such an entry to 32,767 characters.
 exclude_lines = [
     "pragma: no cover",
-    "raise ValueError\\(f\"Unsupported",
     "if HAS_MPI",
     "if HAS_CUPY",
     "if HAS_JAX",
@@ -832,7 +831,6 @@ exclude_lines = [
     "import jax",
     "HAS_JAX = True",
     "raise ValueError\\(f\"Unknown",
-    "return \\[\\]$",
 ]
 
 [tool.ruff]

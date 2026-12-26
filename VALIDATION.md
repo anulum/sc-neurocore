@@ -287,8 +287,8 @@ the percentage. An omitted file may still have tests; the gate does not measure 
 
 - Excluded lines: `pragma: no cover`, `if TYPE_CHECKING`, bodies that are only `...`,
   conditional imports (`except ImportError`, `HAS_MPI`, `HAS_CUPY`, `HAS_JAX`, `HAS_LAVA`),
-  `return []`, and the refusals of unknown and unsupported values. The programs behind
-  `if __name__ == "__main__"` are measured: the tests start them.
+  and the refusals of unknown values. The programs behind `if __name__ == "__main__"` are
+  measured: the tests start them.
 
 ## Installed codec catalogue
 

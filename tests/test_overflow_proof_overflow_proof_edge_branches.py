@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.compiler.overflow_proof import (
     prove_fixed_point_envelope,
     prove_no_overflow,
@@ -26,17 +28,28 @@ class TestOverflowProofEdgeBranches:
 
     def test_unbound_variable_raises_keyerror(self) -> None:
         """A variable without bounds raises KeyError."""
-        import pytest
-
         with pytest.raises(KeyError, match="No bounds for variable 'y'"):
             prove_no_overflow("y", {"x": (1.0, 2.0)})
 
     def test_non_numeric_constant_is_rejected(self) -> None:
         """A non-numeric constant is rejected."""
-        import pytest
-
         with pytest.raises(ValueError, match="Unsupported constant"):
             prove_no_overflow("'abc'", {})
+
+    @pytest.mark.parametrize(
+        ("expression", "reason"),
+        [
+            ("x ** 2", "Unsupported op: Pow"),
+            ("not x", "Unsupported unary: Not"),
+            ("abs(x)", "Unsupported node: Call"),
+        ],
+    )
+    def test_arithmetic_without_an_interval_rule_is_refused(
+        self, expression: str, reason: str
+    ) -> None:
+        """An operation that the proof does not know ends it by name."""
+        with pytest.raises(ValueError, match=f"^{reason}$"):
+            prove_no_overflow(expression, {"x": (1.0, 2.0)})
 
     def test_numeric_constant_is_a_point_interval(self) -> None:
         """A numeric constant is a point interval."""
@@ -53,8 +66,6 @@ class TestOverflowProofEdgeBranches:
 
     def test_envelope_rejects_negative_fractional_bits(self) -> None:
         """Negative fractional bits are rejected."""
-        import pytest
-
         with pytest.raises(ValueError, match="fractional_bits must be non-negative"):
             prove_fixed_point_envelope([100], fractional_bits=-1)
 

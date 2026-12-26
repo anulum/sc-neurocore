@@ -16,6 +16,10 @@ previously unexercised; these tests pin their generated-artefact contracts.
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
+
 import sc_neurocore.compiler.intelligence.core as intelligence_core
 from sc_neurocore.compiler.intelligence import (
     Morphology,
@@ -59,6 +63,13 @@ def test_tcl_project_quartus_differs_from_vivado() -> None:
     assert "sc_lif.v" in quartus
     assert "sc_lif.sdc" in quartus
     assert quartus != vivado
+
+
+def test_tcl_project_for_another_tool_is_refused() -> None:
+    """The refusal names the tool that has no script."""
+    unknown: Any = "diamond"
+    with pytest.raises(ValueError, match="^Unsupported tool: 'diamond'$"):
+        generate_tcl_project("sc_lif", tool=unknown)
 
 
 def test_vhdl_wrapper_signed_and_unsigned_entities() -> None:

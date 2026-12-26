@@ -137,6 +137,11 @@ def test_operators_neither_lowering_supports_are_refused() -> None:
     """Shift operators are refused by both lowerings."""
     with pytest.raises(ValueError, match="Unsupported binary op: LShift"):
         emit_c_fixed_expr("x << 1", {"x": "s->x"}, {}, Q88(data_width=16, fraction=8))
+    # The model checks its equations when it is made; this one was changed afterwards.
+    model = _map("x / 2")
+    model.equations["x"] = "x << 1"
+    with pytest.raises(ValueError, match="Unsupported binary op: LShift"):
+        compile_to_verilog(model)
 
 
 @pytest.mark.parametrize("mode", ("lut-v1", "v2"))

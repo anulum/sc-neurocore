@@ -933,7 +933,6 @@
  ],
  "exclude_lines": [
   "pragma: no cover",
-  "raise ValueError\\(f\"Unsupported",
   "if HAS_MPI",
   "if HAS_CUPY",
   "if HAS_JAX",
@@ -943,8 +942,7 @@
   "^\\s*\\.\\.\\.\\s*$",
   "import jax",
   "HAS_JAX = True",
-  "raise ValueError\\(f\"Unknown",
-  "return \\[\\]$"
+  "raise ValueError\\(f\"Unknown"
  ],
  "omit": [
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum/hardware_bridge.py",
