@@ -9,12 +9,17 @@
 """The JAX backend, the dense layer and the holonomic adapters without JAX.
 
 An interpreter that sees every installed package but JAX runs the questions, so the
-answers are the ones of a plain installation, also where JAX is installed.
+answers are the ones of a plain installation, also where JAX is installed. A second
+one has JAX, but JAX refuses to load.
 """
 
 from __future__ import annotations
 
+import sys
+from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -31,7 +36,7 @@ def told(call):
     try:
         call()
     except Exception as error:
-        return [type(error).__name__, str(error)]
+        return [type(error).__name__, str(error), type(error.__cause__).__name__]
 values = np.arange(3)
 print(json.dumps({
     "has_jax": jax_backend.HAS_JAX,
@@ -65,11 +70,65 @@ print(json.dumps({
 """
 
 
+#: Imports JAX alone and prints what that raises.
+IMPORT_JAX = """
+import json
+try:
+    import jax.numpy
+except Exception as error:
+    print(json.dumps({"raised": type(error).__name__}))
+"""
+
+#: The functions that take arrays of JAX and are replaced where there is no JAX.
+FUNCTIONS = (
+    "jax_vec_and",
+    "jax_popcount",
+    "jax_vec_mac",
+    "jax_lif_step",
+    "jax_forward_pass",
+    "jax_surrogate_loss",
+    "jax_surrogate_gradient_step",
+)
+
+
 @pytest.fixture(scope="module")
 def without_jax(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return an interpreter with the installed packages except JAX."""
     root = tmp_path_factory.mktemp("without-jax") / "environment"
     return reduced_interpreter(root, withheld=["jax", "jaxlib"])
+
+
+@dataclass(frozen=True)
+class BrokenJax:
+    """An installed JAX that does not load.
+
+    Attributes
+    ----------
+    environment : dict[str, str]
+        Setting with which its import fails.
+    raised : str
+        Class of the error that the import raises.
+    """
+
+    environment: dict[str, str]
+    raised: str
+
+    def run(self, script: str) -> dict[str, Any]:
+        """Run *script* with this interpreter and return what it printed."""
+        return run_in_reduced_interpreter(
+            Path(sys.executable), script, environment=self.environment
+        )
+
+
+@pytest.fixture(scope="module")
+def broken_jax() -> BrokenJax:
+    """Return the installed JAX with a setting that it does not accept."""
+    if find_spec("jax") is None:
+        pytest.skip("JAX is not installed")
+    environment = {"JAX_ENABLE_X64": "neither"}
+    raised = BrokenJax(environment, "").run(IMPORT_JAX)["raised"]
+    assert raised not in ("ImportError", "ModuleNotFoundError")
+    return BrokenJax(environment, raised)
 
 
 def test_the_backend_loads_and_every_function_names_what_is_missing(without_jax: Path) -> None:
@@ -79,26 +138,39 @@ def test_the_backend_loads_and_every_function_names_what_is_missing(without_jax:
     assert said["kept"] is True
     assert said["host"] == [1, 2]
     assert said["paths"] == ["custom_vjp", "legacy_stop_gradient"]
-    missing = ["ImportError", "JAX is not installed. Install with: pip install sc-neurocore[jax]"]
-    assert said["functions"] == dict.fromkeys(
-        (
-            "jax_vec_and",
-            "jax_popcount",
-            "jax_vec_mac",
-            "jax_lif_step",
-            "jax_forward_pass",
-            "jax_surrogate_loss",
-            "jax_surrogate_gradient_step",
-        ),
-        missing,
-    )
-    assert said["pack"] == ["SCDependencyError", "JAX is not available."]
-    assert said["layer"] == ["SCDependencyError", "JAX is required for JaxSCDenseLayer."]
+    missing = "JAX is not installed. Install with: pip install sc-neurocore[jax]"
+    cause = "ModuleNotFoundError"
+    assert said["functions"] == dict.fromkeys(FUNCTIONS, ["ImportError", missing, cause])
+    assert said["pack"] == ["SCDependencyError", f"jax_pack_bitstream needs JAX. {missing}", cause]
+    assert said["layer"] == ["SCDependencyError", f"JaxSCDenseLayer needs JAX. {missing}", cause]
+
+
+def test_a_jax_that_does_not_load_is_not_called_missing(broken_jax: BrokenJax) -> None:
+    """The advice to install it would not help; the cause is the error of JAX."""
+    said = broken_jax.run(USE_THE_BACKEND)
+    raised = broken_jax.raised
+    assert said["has_jax"] is False
+    assert said["kept"] is True
+    broken = "JAX is installed but cannot be loaded on this host; the cause of this error says why"
+    assert said["functions"] == dict.fromkeys(FUNCTIONS, ["ImportError", broken, raised])
+    assert said["pack"] == ["SCDependencyError", f"jax_pack_bitstream needs JAX. {broken}", raised]
+    assert said["layer"] == ["SCDependencyError", f"JaxSCDenseLayer needs JAX. {broken}", raised]
 
 
 def test_the_holonomic_adapters_step_with_numpy(without_jax: Path) -> None:
     """The keys follow from the seed, so two adapters give the same steps."""
-    said = run_in_reduced_interpreter(without_jax, STEP_THE_ADAPTERS)
+    check_the_steps_with_numpy(run_in_reduced_interpreter(without_jax, STEP_THE_ADAPTERS))
+
+
+def test_the_holonomic_adapters_step_with_numpy_where_jax_does_not_load(
+    broken_jax: BrokenJax,
+) -> None:
+    """A JAX that does not load is the same to them as none."""
+    check_the_steps_with_numpy(broken_jax.run(STEP_THE_ADAPTERS))
+
+
+def check_the_steps_with_numpy(said: dict[str, Any]) -> None:
+    """Compare the answers of ``STEP_THE_ADAPTERS`` with the ones of NumPy."""
     assert said["has_jax"] is False
     assert said["keys"] == [[0, 42], [0, 43], [0, 44]]
     assert len(set(said["uniform"])) == 4

@@ -10,23 +10,23 @@
 JAX JIT training demo — surrogate-gradient SNN on synthetic data.
 
 Demonstrates jax_forward_pass() and jax_surrogate_gradient_step()
-from the JAX backend. Requires JAX: pip install jax jaxlib
+from the JAX backend. Requires JAX: pip install sc-neurocore[jax]
 """
 
 from sc_neurocore.accel.jax_backend import (
-    HAS_JAX,
     jax_forward_pass,
     jax_surrogate_gradient_step,
+    require_jax,
 )
 
-if not HAS_JAX:
-    raise SystemExit("JAX not installed. Run: pip install jax jaxlib")
+require_jax("This demonstration")
 
 import jax
 import jax.numpy as jnp
 
 
-def main():
+def main() -> None:
+    """Run a forward pass and train the two layers for 20 steps on random labels."""
     key = jax.random.PRNGKey(42)
     n_classes = 10
     n_inputs = 64

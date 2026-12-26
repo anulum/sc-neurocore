@@ -97,6 +97,12 @@ load, and isolation disclosure.
 
 ## JAX Backend
 
+The module can be imported without JAX. `HAS_JAX` is then `False`, `jnp` is
+NumPy, and every function that needs JAX refuses. The refusal says whether JAX is
+not installed or is installed but cannot be loaded on the host, and the error of
+the import is its cause. The published wheels of `jaxlib`, for example, need a
+processor with AVX2 and raise a `RuntimeError` on others.
+
 ::: sc_neurocore.accel.jax_backend
 
 ## JIT Kernels

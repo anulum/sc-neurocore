@@ -1661,6 +1661,19 @@ Run one complete Jansen–Rit batch on a selected execution lane.
 
 ## Module `accel.jax_backend`
 
+### Function `require_jax(what)`
+Refuse to go on where JAX is missing or cannot be loaded.
+
+Parameters
+----------
+what : str
+    What needs JAX; the refusal begins with it.
+
+Raises
+------
+SCDependencyError
+    If JAX is not installed or its import failed. The cause is what the import raised.
+
 ### Function `to_jax(arr)`
 Move a NumPy array to the JAX device.
 
@@ -1669,6 +1682,8 @@ Bring a JAX array back to host RAM as a NumPy array.
 
 ### Function `jax_pack_bitstream(bits)`
 Pack a uint8 array of zeros and ones into uint64 words, the first bit lowest.
+
+:func:`require_jax` refuses the call where there is no JAX.
 
 Parameters
 ----------
@@ -1682,8 +1697,6 @@ Any
 
 Raises
 ------
-SCDependencyError
-    If JAX is missing.
 SCEncodingError
     If the array is empty, has another type or another number of dimensions, or
     holds something else than zeros and ones.
@@ -3620,10 +3633,10 @@ Create a PRNG key (JAX) or seed array (NumPy fallback).
 Split a PRNG key into two children.
 
 ### Function `uniform(key, shape, minval, maxval)`
-Uniform samples in &#91;minval, maxval).
+Draw uniform samples in &#91;minval, maxval).
 
 ### Function `normal(key, shape)`
-Standard normal samples.
+Draw standard normal samples.
 
 ### Function `maybe_jit(fn)`
 JIT-compile if JAX available, otherwise identity.
@@ -32876,8 +32889,29 @@ seed : int
 ### Class `JaxSCDenseLayer`
 JAX-accelerated stochastic dense layer of LIF neurons.
 
-Example
--------
+Without JAX, or with a JAX that cannot be loaded, the construction is refused with a
+:class:`~sc_neurocore.exceptions.SCDependencyError`.
+
+Attributes
+----------
+n_neurons : int
+    Number of neurons.
+n_inputs : int
+    Number of inputs of each neuron.
+bitstream_length : int, default=LAYER_DEFAULT_LENGTH
+    Length of a stream of the layer that this one stands for; the steps do not use it.
+dt_ms : float, default=LIF_DT
+    Time of a step in milliseconds.
+neuron_params : Optional&#91;dict&#91;str, Any&#93;&#93;, default=None
+    ``v_rest``, ``v_reset``, ``v_threshold``, ``tau_mem``, ``resistance`` and
+    ``noise_std``; the ones left out have the values of the package.
+seed : Optional&#91;int&#93;, default=None
+    Seed of the weights and of the noise.
+weights : Any, default=None
+    Matrix of shape (neurons, inputs); small random weights without it.
+
+Examples
+--------
 >>> layer = JaxSCDenseLayer(n_neurons=10, n_inputs=5, seed=0)  # doctest: +SKIP
 >>> import jax.numpy as jnp  # doctest: +SKIP
 >>> spikes = layer.step(jnp.ones(10) * 0.5)  # doctest: +SKIP
@@ -32885,11 +32919,13 @@ Example
 (10,)
 
 - **__post_init__**()
+  - Check the arguments and give the neurons, the weights and the noise their start.
 - **step**(I_t)
   - Advance the entire layer by one time step.
 - **run**(currents)
   - Run for multiple steps.
 - **reset**()
+  - Return every neuron to rest; the weights and the noise go on.
 
 ---
 

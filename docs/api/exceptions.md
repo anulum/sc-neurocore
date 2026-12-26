@@ -92,7 +92,7 @@ All thirteen are importable from `sc_neurocore.exceptions`:
 
 | Module | Missing package |
 |--------|-----------------|
-| `accel/jax_backend.py`, `layers/jax_dense_layer.py` | JAX |
+| `accel/jax_backend.py`, `layers/jax_dense_layer.py` | JAX, or an installed JAX that cannot be loaded |
 | `quantum/hardware_bridge.py` | Qiskit or PennyLane |
 | `learning/callbacks.py` | PyTorch for TensorBoard, `wandb` for W&B |
 | `core/mdl_parser.py` | PyYAML |

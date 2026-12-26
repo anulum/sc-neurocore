@@ -8,8 +8,8 @@
 
 """JAX compatibility helpers for holonomic adapters.
 
-Thin wrappers around JAX RNG and JIT that fall back to NumPy when JAX
-is unavailable, so adapter code can stay backend-agnostic.
+Thin wrappers around JAX RNG and JIT that fall back to NumPy where JAX is
+missing or cannot be loaded, so adapter code can stay backend-agnostic.
 """
 
 from __future__ import annotations
@@ -25,7 +25,9 @@ try:
     import jax.numpy as jnp
 
     HAS_JAX = True
-except ImportError:
+except Exception:
+    # Not only ImportError: jaxlib raises RuntimeError on a processor that lacks the
+    # instructions it was built for.
     jnp: types.ModuleType = np  # type: ignore[no-redef]
     HAS_JAX = False
 
@@ -48,7 +50,7 @@ def split_rng(key: Any) -> tuple[Any, Any]:
 
 
 def uniform(key: Any, shape: tuple[int, ...], minval: float = 0.0, maxval: float = 1.0) -> Any:
-    """Uniform samples in [minval, maxval)."""
+    """Draw uniform samples in [minval, maxval)."""
     if HAS_JAX:
         return jax.random.uniform(key, shape, minval=minval, maxval=maxval)
     rng = np.random.default_rng(int(key[-1]))
@@ -56,7 +58,7 @@ def uniform(key: Any, shape: tuple[int, ...], minval: float = 0.0, maxval: float
 
 
 def normal(key: Any, shape: tuple[int, ...]) -> Any:
-    """Standard normal samples."""
+    """Draw standard normal samples."""
     if HAS_JAX:
         return jax.random.normal(key, shape)
     rng = np.random.default_rng(int(key[-1]))

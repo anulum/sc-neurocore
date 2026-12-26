@@ -104,7 +104,9 @@ keys, and JAX PRNG seed range before backend execution.
 The class is exported through the lazy package facades as
 `sc_neurocore.JaxSCDenseLayer` and `sc_neurocore.layers.JaxSCDenseLayer`.
 Importing the symbol does not construct backend state; constructing the class
-still requires the `jax` optional dependency group.
+still requires the `jax` optional dependency group. Where JAX is missing, or is
+installed but cannot be loaded, the constructor raises `SCDependencyError`, and
+the text says which of the two it is.
 
 ::: sc_neurocore.layers.jax_dense_layer.JaxSCDenseLayer
 

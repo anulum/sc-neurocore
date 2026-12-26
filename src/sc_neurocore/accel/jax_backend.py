@@ -29,6 +29,10 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.exceptions import SCDependencyError, SCEncodingError
+
+_WHY_NO_JAX: Exception | None
+
 try:
     import jax as _jax
     import jax.numpy as jnp
@@ -36,16 +40,27 @@ try:
     jax: Any = _jax
     jax.config.update("jax_enable_x64", True)
     HAS_JAX = True
-except ImportError:
+    _WHY_NO_JAX = None
+except Exception as error:
+    # Not only ImportError: jaxlib raises RuntimeError on a processor that lacks the
+    # instructions it was built for.
     HAS_JAX = False
     jnp: types.ModuleType = np  # type: ignore[no-redef]
     jax = None
+    _WHY_NO_JAX = error
+
+_NO_JAX = (
+    "JAX is not installed. Install with: pip install sc-neurocore[jax]"
+    if isinstance(_WHY_NO_JAX, ModuleNotFoundError)
+    else "JAX is installed but cannot be loaded on this host; the cause of this error says why"
+)
 
 __all__ = [
     "jax",
     "jnp",
     "HAS_JAX",
     "JAX_SURROGATE_PATHS",
+    "require_jax",
     "to_jax",
     "to_host",
     "jax_pack_bitstream",
@@ -59,6 +74,23 @@ __all__ = [
 ]
 
 JAX_SURROGATE_PATHS = ("custom_vjp", "legacy_stop_gradient")
+
+
+def require_jax(what: str) -> None:
+    """Refuse to go on where JAX is missing or cannot be loaded.
+
+    Parameters
+    ----------
+    what : str
+        What needs JAX; the refusal begins with it.
+
+    Raises
+    ------
+    SCDependencyError
+        If JAX is not installed or its import failed. The cause is what the import raised.
+    """
+    if not HAS_JAX:
+        raise SCDependencyError(f"{what} needs JAX. {_NO_JAX}") from _WHY_NO_JAX
 
 
 def to_jax(arr: Any) -> Any:
@@ -346,6 +378,8 @@ if HAS_JAX:
 def jax_pack_bitstream(bits: Any) -> Any:
     """Pack a uint8 array of zeros and ones into uint64 words, the first bit lowest.
 
+    :func:`require_jax` refuses the call where there is no JAX.
+
     Parameters
     ----------
     bits : Any
@@ -358,19 +392,11 @@ def jax_pack_bitstream(bits: Any) -> Any:
 
     Raises
     ------
-    SCDependencyError
-        If JAX is missing.
     SCEncodingError
         If the array is empty, has another type or another number of dimensions, or
         holds something else than zeros and ones.
     """
-    if not HAS_JAX:
-        from sc_neurocore.exceptions import SCDependencyError
-
-        raise SCDependencyError("JAX is not available.")
-
-    from sc_neurocore.exceptions import SCEncodingError
-
+    require_jax("jax_pack_bitstream")
     host_bits = np.asarray(bits)
     if host_bits.dtype != np.uint8:
         raise SCEncodingError("Expected a uint8 binary bitstream containing only 0 and 1")
@@ -746,10 +772,10 @@ if HAS_JAX:
 
 
 else:
-    # Fallbacks when JAX is not installed — raise clear error on use.
+    # Without JAX each function says on use what is missing.
 
     def _jax_not_installed(*_args: Any, **_kwargs: Any) -> Any:
-        raise ImportError("JAX is not installed. Install with: pip install sc-neurocore[jax]")
+        raise ImportError(_NO_JAX) from _WHY_NO_JAX
 
     jax_vec_and = _jax_not_installed
     jax_popcount = _jax_not_installed

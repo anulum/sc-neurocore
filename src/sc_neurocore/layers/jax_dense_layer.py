@@ -6,8 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — JAX-accelerated Stochastic Dense Layer
 
-"""
-JAX-accelerated Stochastic Dense Layer.
+"""JAX-accelerated Stochastic Dense Layer.
 
 This module implements a dense layer of LIF neurons using JAX for
 vectorized, JIT-compiled execution. It provides a massive performance
@@ -21,7 +20,7 @@ from typing import Any, Optional
 
 import numpy as np
 
-from sc_neurocore.accel.jax_backend import jnp, jax, HAS_JAX, jax_lif_step
+from sc_neurocore.accel.jax_backend import jnp, jax, jax_lif_step, require_jax
 from sc_neurocore.constants import (
     LAYER_DEFAULT_LENGTH,
     LIF_DT,
@@ -48,11 +47,31 @@ _MAX_JAX_SEED = 2**32 - 1
 
 @dataclass
 class JaxSCDenseLayer:
-    """
-    JAX-accelerated stochastic dense layer of LIF neurons.
+    """JAX-accelerated stochastic dense layer of LIF neurons.
 
-    Example
-    -------
+    Without JAX, or with a JAX that cannot be loaded, the construction is refused with a
+    :class:`~sc_neurocore.exceptions.SCDependencyError`.
+
+    Attributes
+    ----------
+    n_neurons : int
+        Number of neurons.
+    n_inputs : int
+        Number of inputs of each neuron.
+    bitstream_length : int, default=LAYER_DEFAULT_LENGTH
+        Length of a stream of the layer that this one stands for; the steps do not use it.
+    dt_ms : float, default=LIF_DT
+        Time of a step in milliseconds.
+    neuron_params : Optional[dict[str, Any]], default=None
+        ``v_rest``, ``v_reset``, ``v_threshold``, ``tau_mem``, ``resistance`` and
+        ``noise_std``; the ones left out have the values of the package.
+    seed : Optional[int], default=None
+        Seed of the weights and of the noise.
+    weights : Any, default=None
+        Matrix of shape (neurons, inputs); small random weights without it.
+
+    Examples
+    --------
     >>> layer = JaxSCDenseLayer(n_neurons=10, n_inputs=5, seed=0)  # doctest: +SKIP
     >>> import jax.numpy as jnp  # doctest: +SKIP
     >>> spikes = layer.step(jnp.ones(10) * 0.5)  # doctest: +SKIP
@@ -69,10 +88,8 @@ class JaxSCDenseLayer:
     weights: Any = None
 
     def __post_init__(self) -> None:
-        if not HAS_JAX:
-            from sc_neurocore.exceptions import SCDependencyError
-
-            raise SCDependencyError("JAX is required for JaxSCDenseLayer.")
+        """Check the arguments and give the neurons, the weights and the noise their start."""
+        require_jax("JaxSCDenseLayer")
 
         if self.neuron_params is None:
             self.neuron_params = {}
@@ -192,12 +209,19 @@ class JaxSCDenseLayer:
         return arr
 
     def step(self, I_t: jax.Array) -> jax.Array:
-        """
-        Advance the entire layer by one time step.
+        """Advance the entire layer by one time step.
 
-        I_t: (n_neurons,) input current for each neuron.
-        Returns:
-        spikes: (n_neurons,) uint8 array.
+        Parameters
+        ----------
+        I_t : jax.Array
+            One value for each input, which goes through the weights, or one current for
+            each neuron.
+
+        Returns
+        -------
+        jax.Array
+            The spike of each neuron as uint8. A :class:`ValueError` says what is wrong
+            with the values.
         """
         current = self._current_from_step_input(I_t)
         self.rng_key, subkey = jax.random.split(self.rng_key)
@@ -217,12 +241,18 @@ class JaxSCDenseLayer:
         return res
 
     def run(self, currents: jax.Array) -> jax.Array:
-        """
-        Run for multiple steps.
+        """Run for multiple steps.
 
-        currents: (T, n_neurons)
-        Returns:
-        spikes: (T, n_neurons)
+        Parameters
+        ----------
+        currents : jax.Array
+            One row for each step, as :meth:`step` takes it.
+
+        Returns
+        -------
+        jax.Array
+            One row of spikes for each step. A :class:`ValueError` says what is wrong
+            with the values.
         """
         # Note: In a production JAX implementation, we would use jax.lax.scan
         # for maximum performance.
@@ -237,4 +267,5 @@ class JaxSCDenseLayer:
         return jnp.stack(all_spikes)
 
     def reset(self) -> None:
+        """Return every neuron to rest; the weights and the noise go on."""
         self.v = jnp.full((self.n_neurons,), self.v_rest)
