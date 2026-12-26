@@ -89,7 +89,7 @@ repos:
         entry: taplo fmt --check
         language: system
         types: [toml]
-      # vale 3.33.1, the release the pre-commit workflow installs after checking its published
+      # vale 3.33.2, the release the pre-commit workflow installs after checking its published
       # SHA-256; the rules are the house style in .vale/styles/House.
       - id: vale
         name: documentation prose (vale)

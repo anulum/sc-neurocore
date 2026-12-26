@@ -79,8 +79,8 @@ jobs:
       # The official release archive, checked against its published SHA-256.
       - name: Install the pinned vale binary
         env:
-          VALE_VERSION: "3.33.1"
-          VALE_SHA256: "72ea3b5b3fd73a06c036e30327feba0d0f90b76bb0921164be389f3feeea6bf1"
+          VALE_VERSION: "3.33.2"
+          VALE_SHA256: "ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706"
         run: |
           mkdir -p "$RUNNER_TEMP/vale"
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/vale/vale.tar.gz" \
