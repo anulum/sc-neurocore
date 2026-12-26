@@ -107,9 +107,32 @@ again since.
 - End-to-end SC training (Fix 4) is the path to 80%+
 - Literature SC accuracy on MNIST with careful design: 85-95%
 
+Added on 2026-12-26: two later runs of 2026-03-28 are missing above. With four
+changes to calibration and inference the bipolar network reached 50.0 % with
+1,024 bits and 47.7 % with 2,048 (`sc_all_fixes_results.json`, 300 images), the
+best recorded result of that month. With spiking neurons between the layers it
+reached 24.7 % at most (`sc_spike_threshold_results.json`).
+
+The calibration was not the main cause of the gap. The five Kaggle scripts with
+bipolar streams move the image from [0, 1] to [-1, 1] before inference, while the
+network was trained on [0, 1]. Repeated on 2026-12-25 with the functions of
+`sc_all_fixes_kaggle.py` and exact products in place of bitstreams, a network with
+96.6 % fell to 66.3 % through that shift alone and kept 96.1 % when the image was
+only divided by its largest value. The first run, with unipolar streams, lost the
+signs of the weights as well.
+
+With the input as trained and the scale, the offset and the bias of the export
+applied, exported weights reach 96.1 % with 256 unipolar bits and 96.8 % with
+1,024 bipolar bits, where the networks have 97.2 % without bitstreams. The table is
+in [Training Benchmarks](../benchmarks/training.md#sc-weight-export-fidelity).
+Training through the bitstreams is not needed for more than 80 %.
+
 ## Files
 
 - `benchmarks/results/sc_mnist_results.json` -- unipolar
 - `benchmarks/results/sc_mnist_bipolar_results.json` -- bipolar
 - `benchmarks/results/sc_aware_results.json` -- SC-aware training
+- `benchmarks/results/sc_all_fixes_results.json` -- bipolar with four changes
+- `benchmarks/results/sc_spike_threshold_results.json` -- spiking neurons between layers
+- `benchmarks/results/sc_mnist_exported_weights.json` -- exported weights, 2026-12-25
 - `notebooks/sc_aware_standalone_kaggle.py` -- standalone Kaggle script

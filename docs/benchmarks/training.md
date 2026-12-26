@@ -150,46 +150,47 @@ provides this pipeline.
 
 ## SC Weight Export Fidelity
 
-After training, `to_sc_weights()` normalises weights to [0, 1] for
-bitstream deployment. The SC inference accuracy depends on bitstream
-length:
+`to_sc_weights()` normalises the trained weights of a layer for bitstream
+deployment: to [0, 1] for AND gates (`encoding="unipolar"`, the default) or to
+[-1, 1] for XNOR gates (`encoding="bipolar"`). The accuracy of SC inference
+depends on the encoding and on the number of bits per value.
 
-| Bitstream Length | Effective Precision | SC Inference Accuracy (MNIST) |
-|:---------------:|:------------------:|:----------------------------:|
-| 256 bits | ~8 bit | ~90% |
-| 1024 bits | ~10 bit | ~93% |
-| 2048 bits | ~11 bit | ~94% |
-| 4096 bits | ~12 bit | ~95% |
+Measured on 2026-12-25 on all 10,000 MNIST test images with three networks
+`SpikingNet` 784→128→10 (25 time steps, 10 epochs, pixels in [0, 1]). Without
+bitstreams they reach 96.67 %, 97.59 % and 97.20 %, 97.2 % on average. Mean of
+the three networks, with the lowest and the highest in brackets:
 
-Longer bitstreams converge toward the float accuracy:
+| Bits per value and step | Unipolar (AND) | Bipolar (XNOR) |
+|:-----------------------:|:--------------:|:--------------:|
+| 64 | 88.96 % (86.68–92.06) | 75.08 % (71.80–80.05) |
+| 128 | 94.41 % (93.86–95.04) | 89.28 % (88.32–90.90) |
+| 256 | 96.08 % (95.52–96.45) | 93.55 % (92.49–95.28) |
+| 512 | 96.68 % (96.24–97.14) | 95.54 % (94.20–96.50) |
+| 1,024 | 96.85 % (96.21–97.52) | 96.75 % (96.33–97.09) |
+| 2,048 | 96.70 % (96.22–97.54) | 96.70 % (96.33–97.32) |
+| 4,096 (one network) | 96.70 % | 96.43 % |
 
-```text
-    SC Inference Accuracy vs Bitstream Length
-    ┌──────────────────────────────────────────────────┐
- 95%│                                    ●─────────────│ float target
-    │                              ●                   │
- 93%│                        ●                         │
-    │                                                  │
- 91%│                                                  │
-    │                  ●                               │
- 90%│            ●                                     │
-    │      ●                                           │
- 88%│●                                                 │
-    └──┬────┬────┬────┬────┬────┬────┬────┬────┬──────┘
-      64  128  256  512  1K   2K   4K   8K   16K
-                   Bitstream length (bits)
-```
+A network trained with bitstream noise (`SCAwareLIFNet`, 97.33 % without
+bitstreams) reached 96.21 % with 256 bipolar bits and 96.90 % with 1,024.
 
-Added on 2026-12-22: the table and the plot above have no recorded run in this
-repository, and the recorded runs of a spiking network reached far less. On
-2026-03-28 a network with 96.2 % in floating point gave 10.6 % with 1,024
-unipolar bits and 35.6 % with 1,024 bipolar bits; 40.5 % was the best result
-after training with bitstream noise. The
-[SC Bitstream MNIST Pipeline](../tutorials/sc_training_pipeline.md) lists them,
-with the files `sc_mnist_results.json`, `sc_mnist_bipolar_results.json` and
-`sc_aware_results.json` in `benchmarks/results`. A classifier of one layer on 16
-principal components gave 94.0 % on 100 samples with 1,024 bits
-(`mnist_fpga_demo.json`).
+This is a first measurement, and optimisation and further measurements are to
+follow. Its limits:
+
+- Every product in both layers is one AND or XNOR of two bitstreams. The sums,
+  the bias and the neurons are digital.
+- The bits were drawn once per network and length, so the spread between draws is
+  not known. The rows for 4,096 bits and for the noise-trained network rest on
+  one network each.
+- The counting program is not part of this repository. With the same bits it gives
+  exactly the results of `VectorizedSCLayer`. All figures are in
+  `benchmarks/results/sc_mnist_exported_weights.json`.
+
+The table replaces an earlier one, from about 90 % with 256 bits to about 95 %
+with 4,096, which had no recorded run. The
+[SC Bitstream MNIST Pipeline](../tutorials/sc_training_pipeline.md) lists the
+recorded runs of March 2026, with 50.0 % at best, and says why they stayed so far
+below. A classifier of one layer on 16 principal components gave 94.0 % on 100
+samples with 1,024 bits (`mnist_fpga_demo.json`).
 
 The Q8.8 fixed-point Verilog RTL (16-bit) provides exact integer arithmetic
 matching the Python simulation bit-for-bit (verified by SymbiYosys formal
@@ -204,7 +205,7 @@ flowchart TB
     end
     subgraph Export["2. Export"]
         E1["to_sc_weights()"]
-        E2["weights in 0,1"]
+        E2["weights in 0,1<br/>or -1,1"]
         E1 --> E2
     end
     subgraph Verify["3. Verify"]

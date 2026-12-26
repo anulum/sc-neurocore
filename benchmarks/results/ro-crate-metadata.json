@@ -1033,6 +1033,9 @@
           "@id": "sc_mnist_bipolar_results.json"
         },
         {
+          "@id": "sc_mnist_exported_weights.json"
+        },
+        {
           "@id": "sc_mnist_results.json"
         },
         {
@@ -5040,6 +5043,14 @@
       "encodingFormat": "application/json",
       "sha256": "cc6f31818cc1063353bddc44f789f13901fa39102758a4cdb3031d51d93ea135",
       "dateCreated": "2026-03-28T07:38:54+0000"
+    },
+    {
+      "@id": "sc_mnist_exported_weights.json",
+      "@type": "File",
+      "name": "sc_mnist_exported_weights.json",
+      "contentSize": "9919",
+      "encodingFormat": "application/json",
+      "sha256": "ff9165189c8bd821e4e14a589a6f66cf86f2f5363e2f4e8146e61d31009c1c24"
     },
     {
       "@id": "sc_mnist_results.json",

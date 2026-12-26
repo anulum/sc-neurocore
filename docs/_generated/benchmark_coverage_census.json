@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 25,
+    "current": 26,
     "outdated": 150,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 350,
+  "all_records": 351,
   "attribution_totals": {
     "bound_script": 63,
     "class_name": 26
@@ -4409,6 +4409,10 @@
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "sc_mnist_exported_weights.json"
     },
     {
       "changed": [

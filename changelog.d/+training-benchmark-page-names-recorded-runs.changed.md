@@ -8,6 +8,8 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The training benchmark page says that its table of SC inference accuracy on MNIST has no recorded run, and gives the
-recorded results of 2026-03-28 beside it: 10.6 % with unipolar bits, 35.6 % with bipolar bits and 40.5 % after training
-with bitstream noise, each with 1,024 bits.
+The training benchmark page gives measured figures for the accuracy of exported weights on MNIST in place of a table
+that had no recorded run: 96.1 % with 256 unipolar bits and 96.8 % with 1,024 bipolar bits, where the networks reach
+97.2 % without bitstreams. It is a first measurement and names its limits. The tutorial on the SC bitstream pipeline now
+lists all recorded runs of 2026-03-28, 50.0 % at best, and says why they stayed so far below: the scripts shifted the
+input to a range the network was not trained on.

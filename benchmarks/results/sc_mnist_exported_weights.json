@@ -1,0 +1,365 @@
+{
+  "schema_version": "sc-neurocore.mnist-exported-weights.v1",
+  "claim_boundary": "First measurement of one small network. One draw of the bits per network and length, so the spread between draws is not known. The 4,096-bit rows and the noise-trained rows rest on one network each. Accuracy only: the times are not a performance claim.",
+  "measuring_program": "Not part of this repository. A counter in C formed every product as one AND (unipolar) or XNOR (bipolar) of two streams from a xoshiro256++ generator, with probabilities rounded to 16 bits. With the same bits its results equal VectorizedSCLayer exactly in both encodings.",
+  "network": {
+    "shape": [
+      784,
+      128,
+      10
+    ],
+    "time_steps": 25,
+    "decay": 0.9,
+    "threshold": 1.0,
+    "epochs": 10,
+    "training_images": 60000,
+    "input": "pixel / 255, the same at every step"
+  },
+  "stochastic_part": "The products of both layers. Sums, bias and neurons are digital.",
+  "test_images": 10000,
+  "networks": {
+    "plain-0": {
+      "trained_as": "SpikingNet, seed 0",
+      "accuracy_without_streams": 0.9667
+    },
+    "plain-1": {
+      "trained_as": "SpikingNet, seed 1",
+      "accuracy_without_streams": 0.9759
+    },
+    "plain-2": {
+      "trained_as": "SpikingNet, seed 2",
+      "accuracy_without_streams": 0.972
+    },
+    "aware-0": {
+      "trained_as": "SCAwareLIFNet, trained with bitstream noise, seed 0",
+      "accuracy_without_streams": 0.9733
+    }
+  },
+  "source_sha256": {
+    "src/sc_neurocore/layers/vectorized_layer.py": "30f66be12061904bb9244b80a619134f7f11e2e803d759cd0c7c1ebee1d04d39",
+    "src/sc_neurocore/training/sc_weight_export.py": "b4f8773feb37fe4abe3670169bb3909977bb1f4f99710054e89e395950b19e8b",
+    "src/sc_neurocore/training/snn_modules.py": "2344f599a0c17126a746f282fb133c76cb82abf96fcc86af5d2685f6a8a32f8c"
+  },
+  "rows": [
+    {
+      "network": "aware-0",
+      "encoding": "bipolar",
+      "bits": 256,
+      "accuracy": 0.9621,
+      "same_decision_as_trained": 0.9736,
+      "finished_at": "2026-12-25T12:15:36Z"
+    },
+    {
+      "network": "aware-0",
+      "encoding": "bipolar",
+      "bits": 1024,
+      "accuracy": 0.969,
+      "same_decision_as_trained": 0.9845,
+      "finished_at": "2026-12-25T12:20:10Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 64,
+      "accuracy": 0.8005,
+      "same_decision_as_trained": 0.8095,
+      "finished_at": "2026-12-25T11:57:04Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 128,
+      "accuracy": 0.8862,
+      "same_decision_as_trained": 0.9006,
+      "finished_at": "2026-12-25T11:58:21Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 256,
+      "accuracy": 0.9249,
+      "same_decision_as_trained": 0.9416,
+      "finished_at": "2026-12-25T12:00:45Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 512,
+      "accuracy": 0.942,
+      "same_decision_as_trained": 0.9631,
+      "finished_at": "2026-12-25T12:02:40Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 1024,
+      "accuracy": 0.9633,
+      "same_decision_as_trained": 0.985,
+      "finished_at": "2026-12-25T12:05:44Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 2048,
+      "accuracy": 0.9633,
+      "same_decision_as_trained": 0.9889,
+      "finished_at": "2026-12-25T12:12:08Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "bipolar",
+      "bits": 4096,
+      "accuracy": 0.9643,
+      "same_decision_as_trained": 0.9909,
+      "finished_at": "2026-12-25T12:25:03Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 64,
+      "accuracy": 0.8813,
+      "same_decision_as_trained": 0.8931,
+      "finished_at": "2026-12-25T11:56:48Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 128,
+      "accuracy": 0.9432,
+      "same_decision_as_trained": 0.9587,
+      "finished_at": "2026-12-25T11:57:41Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 256,
+      "accuracy": 0.9552,
+      "same_decision_as_trained": 0.9739,
+      "finished_at": "2026-12-25T11:59:06Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 512,
+      "accuracy": 0.9624,
+      "same_decision_as_trained": 0.9846,
+      "finished_at": "2026-12-25T12:01:05Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 1024,
+      "accuracy": 0.9621,
+      "same_decision_as_trained": 0.9876,
+      "finished_at": "2026-12-25T12:04:00Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 2048,
+      "accuracy": 0.9622,
+      "same_decision_as_trained": 0.9892,
+      "finished_at": "2026-12-25T12:09:30Z"
+    },
+    {
+      "network": "plain-0",
+      "encoding": "unipolar",
+      "bits": 4096,
+      "accuracy": 0.967,
+      "same_decision_as_trained": 0.9936,
+      "finished_at": "2026-12-25T12:20:29Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 64,
+      "accuracy": 0.718,
+      "same_decision_as_trained": 0.7228,
+      "finished_at": "2026-12-25T12:32:09Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 128,
+      "accuracy": 0.909,
+      "same_decision_as_trained": 0.9161,
+      "finished_at": "2026-12-25T12:32:48Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 256,
+      "accuracy": 0.9528,
+      "same_decision_as_trained": 0.9601,
+      "finished_at": "2026-12-25T12:33:22Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 512,
+      "accuracy": 0.965,
+      "same_decision_as_trained": 0.9775,
+      "finished_at": "2026-12-25T12:34:08Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 1024,
+      "accuracy": 0.9709,
+      "same_decision_as_trained": 0.985,
+      "finished_at": "2026-12-25T12:35:36Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "bipolar",
+      "bits": 2048,
+      "accuracy": 0.9732,
+      "same_decision_as_trained": 0.9892,
+      "finished_at": "2026-12-25T12:38:27Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 64,
+      "accuracy": 0.8668,
+      "same_decision_as_trained": 0.8731,
+      "finished_at": "2026-12-25T12:21:32Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 128,
+      "accuracy": 0.9386,
+      "same_decision_as_trained": 0.9461,
+      "finished_at": "2026-12-25T12:22:15Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 256,
+      "accuracy": 0.9645,
+      "same_decision_as_trained": 0.9771,
+      "finished_at": "2026-12-25T12:23:05Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 512,
+      "accuracy": 0.9714,
+      "same_decision_as_trained": 0.9845,
+      "finished_at": "2026-12-25T12:24:28Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 1024,
+      "accuracy": 0.9752,
+      "same_decision_as_trained": 0.99,
+      "finished_at": "2026-12-25T12:26:54Z"
+    },
+    {
+      "network": "plain-1",
+      "encoding": "unipolar",
+      "bits": 2048,
+      "accuracy": 0.9754,
+      "same_decision_as_trained": 0.9944,
+      "finished_at": "2026-12-25T12:31:26Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 64,
+      "accuracy": 0.7339,
+      "same_decision_as_trained": 0.7394,
+      "finished_at": "2026-12-25T12:32:11Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 128,
+      "accuracy": 0.8832,
+      "same_decision_as_trained": 0.8909,
+      "finished_at": "2026-12-25T12:32:49Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 256,
+      "accuracy": 0.9287,
+      "same_decision_as_trained": 0.9389,
+      "finished_at": "2026-12-25T12:33:22Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 512,
+      "accuracy": 0.9593,
+      "same_decision_as_trained": 0.9721,
+      "finished_at": "2026-12-25T12:34:08Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 1024,
+      "accuracy": 0.9684,
+      "same_decision_as_trained": 0.983,
+      "finished_at": "2026-12-25T12:35:36Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "bipolar",
+      "bits": 2048,
+      "accuracy": 0.9646,
+      "same_decision_as_trained": 0.9841,
+      "finished_at": "2026-12-25T12:38:28Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 64,
+      "accuracy": 0.9206,
+      "same_decision_as_trained": 0.9292,
+      "finished_at": "2026-12-25T12:21:32Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 128,
+      "accuracy": 0.9504,
+      "same_decision_as_trained": 0.961,
+      "finished_at": "2026-12-25T12:22:15Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 256,
+      "accuracy": 0.9628,
+      "same_decision_as_trained": 0.9751,
+      "finished_at": "2026-12-25T12:23:05Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 512,
+      "accuracy": 0.9667,
+      "same_decision_as_trained": 0.9808,
+      "finished_at": "2026-12-25T12:24:29Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 1024,
+      "accuracy": 0.9683,
+      "same_decision_as_trained": 0.9878,
+      "finished_at": "2026-12-25T12:26:55Z"
+    },
+    {
+      "network": "plain-2",
+      "encoding": "unipolar",
+      "bits": 2048,
+      "accuracy": 0.9634,
+      "same_decision_as_trained": 0.9853,
+      "finished_at": "2026-12-25T12:31:31Z"
+    }
+  ]
+}
