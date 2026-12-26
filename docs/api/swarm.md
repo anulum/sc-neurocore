@@ -385,6 +385,11 @@ A textbook genetic algorithm over flat weight vectors:
 `get_best_weights()` returns the highest-fitness vector after the last
 evaluation.
 
+*Correction, 26 December 2026.* In releases up to 4.3.0 `get_best_weights()` looked up
+the place of the best individual in the generation that followed it. It nearly always
+returned an offspring that nobody had evaluated. Weights that were saved with such a
+release are not those of the reported fitness.
+
 `EvolverConfig` rejects invalid population, selection, mutation,
 evaluation-step, and seed domains at construction. The default
 `n_elite=4` is capped to `pop_size` for small populations so the

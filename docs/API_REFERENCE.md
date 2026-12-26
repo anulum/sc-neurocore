@@ -73356,7 +73356,7 @@ cfg : EvolverConfig
 - **evolve_generation**()
   - Evaluate population, select, reproduce.  Return best fitness.
 - **get_best_weights**()
-  - Return the weight vector with the highest fitness.
+  - Return the vector with the highest fitness of the last evaluated generation.
 - **run**(n_generations)
   - Run *n_generations* of evolution.  Return list of best fitnesses.
 

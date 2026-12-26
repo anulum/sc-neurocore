@@ -95,6 +95,7 @@ class SwarmEvolver:
         # Initialise population with small random weights
         self.population = [self.rng.normal(0, 0.5, self.n_weights) for _ in range(cfg.pop_size)]
         self.fitnesses = np.zeros(cfg.pop_size)
+        self._best_weights = self.population[0]
         self.generation = 0
         self.best_fitness_history: list[float] = []
 
@@ -196,6 +197,7 @@ class SwarmEvolver:
 
         # Select elite
         elite = self._select_elite()
+        self._best_weights = elite[0]
 
         # Build next generation
         new_pop: list[np.ndarray[Any, Any]] = list(elite)  # elite survive unchanged
@@ -215,9 +217,15 @@ class SwarmEvolver:
     # ------------------------------------------------------------------
 
     def get_best_weights(self) -> np.ndarray[Any, Any]:
-        """Return the weight vector with the highest fitness."""
-        idx = int(np.argmax(self.fitnesses))
-        return self.population[idx].copy()
+        """Return the vector with the highest fitness of the last evaluated generation.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            A copy of shape ``(n_weights,)``. Before the first generation it is the first
+            individual, which nobody has evaluated.
+        """
+        return self._best_weights.copy()
 
     def run(self, n_generations: int) -> list[float]:
         """Run *n_generations* of evolution.  Return list of best fitnesses."""

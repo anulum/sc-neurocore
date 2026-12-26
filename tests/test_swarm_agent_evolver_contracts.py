@@ -218,6 +218,28 @@ def test_evolver_runs_with_fields_and_returns_best_weight_copy() -> None:
     assert not np.array_equal(best, evolver.get_best_weights())
 
 
+def test_the_best_weights_belong_to_the_best_fitness() -> None:
+    """In every generation the vector is the one that reached the reported fitness."""
+    evolver = SwarmEvolver(
+        EvolverConfig(
+            pop_size=8,
+            n_elite=2,
+            n_eval_steps=5,
+            agent_config=AgentConfig(n_hidden=4, seed=1),
+            env_config=EnvConfig(n_agents=3),
+            seed=0,
+        )
+    )
+    np.testing.assert_array_equal(evolver.get_best_weights(), evolver.population[0])
+    places = []
+    for _ in range(4):
+        evaluated = [weights.copy() for weights in evolver.population]
+        best_fitness = evolver.evolve_generation()
+        places.append(evolver.fitnesses.tolist().index(best_fitness))
+        np.testing.assert_array_equal(evolver.get_best_weights(), evaluated[places[-1]])
+    assert any(places), "the best individual never stood behind the first place"
+
+
 def test_evolver_run_rejects_negative_generation_count() -> None:
     cfg = EvolverConfig(
         pop_size=4,
