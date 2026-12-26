@@ -13,20 +13,46 @@ from __future__ import annotations
 from typing import Any
 import numpy as np
 
+from sc_neurocore.utils.steps import steps_within
+
 from .basic import isi
 
 
 def conditional_intensity(
     binary_train: np.ndarray[Any, Any], dt: float = 0.001, window_ms: float = 50.0
 ) -> np.ndarray[Any, Any]:
-    """Conditional intensity function estimate (Hz). Brown et al. 2004.
+    """Estimate the conditional intensity in a moving window. Brown et al. 2004.
 
-    Moving-window MLE of the Poisson rate at each time step.
+    The value at a step is the maximum-likelihood rate of a Poisson process: the spikes
+    in the window around the step over the time that the window covers. At the ends only
+    the part of the window that lies in the train counts.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train. It can be shorter than the window.
+    dt : float, default=0.001
+        Length of one step in seconds.
+    window_ms : float, default=50.0
+        Width of the window in milliseconds. The whole steps in it count, at least one.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Intensity in Hz, one value for each step of the train.
+
+    Raises
+    ------
+    ValueError
+        ``window_ms`` or ``dt`` is no usable length of time.
     """
-    w = max(1, int(window_ms / (dt * 1000)))
-    x = binary_train.astype(np.float64)
-    kernel = np.ones(w) / (w * dt)
-    return np.convolve(x, kernel, mode="same")
+    w = max(1, steps_within(window_ms, dt * 1000))
+    total = np.concatenate([[0.0], np.cumsum(binary_train, dtype=np.float64)])
+    steps = np.arange(binary_train.size)
+    first = np.maximum(steps - w // 2, 0)
+    end = np.minimum(steps - w // 2 + w, binary_train.size)
+    intensity: np.ndarray[Any, Any] = (total[end] - total[first]) / ((end - first) * dt)
+    return intensity
 
 
 def isi_hazard_function(
