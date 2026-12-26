@@ -777,11 +777,7 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_swarm_control.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/learning_demo.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/spatial_generative_demo.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/system_level_demo.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/whitepaper_benchmark.py",
     # drivers/*.py are pure-Python PYNQ/twin drivers, now covered
     # (tests/test_pynq_driver.py, test_physical_twin_*.py, test_verify_hardware_link.py, 100%);
     # no longer omitted.

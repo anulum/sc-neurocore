@@ -6,91 +6,115 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Whitepaper Benchmark
 
-"""Measure stochastic layer timing and estimate energy from operation counts."""
+"""Time one stochastic layer and estimate its energy from operation counts.
+
+The times belong to the host and its load at that moment. They are context for a change
+on the same machine and no performance claim.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+from dataclasses import dataclass
+import time
 
 import numpy as np
-import time
-import sys
-import os
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
-
-from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
-from sc_neurocore.profiling.energy import track_energy, profiler
 from sc_neurocore.accel.jit_kernels import HAS_NUMBA
+from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
+from sc_neurocore.profiling.energy import profiler, track_energy
 
 
-def run_whitepaper_benchmark() -> None:
-    """Print layer throughput, latency and operation-based energy estimates."""
-    print("--- SC-NEUROCORE FOUNDATIONAL BENCHMARK ---")
+@dataclass(frozen=True)
+class LayerBenchmark:
+    """Times and estimates of one layer.
 
-    # Configuration
-    N_INPUTS = 1000
-    N_NEURONS = 1000
-    LENGTH = 1024  # Bitstream length
-    TRIALS = 10
+    Attributes
+    ----------
+    bit_operations : int
+        AND operations of one forward pass.
+    latency : float
+        Mean time of a forward pass in seconds.
+    energy : float
+        Estimated energy of a forward pass in joules, from the counts.
+    co2 : float
+        Grams of CO2 that this energy implies at 475 g/kWh.
+    """
 
-    print(
-        f"Configuration: Inputs={N_INPUTS}, Neurons={N_NEURONS}, Length={LENGTH}, JIT={HAS_NUMBA}"
+    bit_operations: int
+    latency: float
+    energy: float
+    co2: float
+
+
+def run_whitepaper_benchmark(
+    n_inputs: int = 1000, n_neurons: int = 1000, length: int = 1024, trials: int = 10
+) -> LayerBenchmark:
+    """Time a layer, count its operations and print both.
+
+    Parameters
+    ----------
+    n_inputs : int, default=1000
+        Inputs of the layer.
+    n_neurons : int, default=1000
+        Neurons of the layer.
+    length : int, default=1024
+        Bits per stream.
+    trials : int, default=10
+        Forward passes that are timed, after one that is not.
+
+    Returns
+    -------
+    LayerBenchmark
+        The values that the lines show.
+    """
+    print(f"Layer: {n_inputs} inputs, {n_neurons} neurons, {length} bits, JIT {HAS_NUMBA}")
+    layer = VectorizedSCLayer(n_inputs=n_inputs, n_neurons=n_neurons, length=length)
+    inputs = np.random.random((trials + 1, n_inputs))
+    layer.forward(inputs[0])
+    start = time.perf_counter()
+    for values in inputs[1:]:
+        layer.forward(values)
+    latency = (time.perf_counter() - start) / trials
+
+    profiler.reset()
+    track_energy(layer.forward)(inputs[0])
+    result = LayerBenchmark(
+        bit_operations=profiler.total_ops_and,
+        latency=latency,
+        energy=profiler.estimate_energy(),
+        co2=profiler.co2_emission_g(),
     )
 
-    # 1. Throughput & Latency (TPS)
-    # We treat one forward pass of (1000x1000) as a "Block of Transactions"
-    # Or 1 neuron update = 1 Op.
-    # Total Ops = N_INPUTS * N_NEURONS * LENGTH
-
-    layer = VectorizedSCLayer(n_inputs=N_INPUTS, n_neurons=N_NEURONS, length=LENGTH)
-
-    # Warmup
-    _ = layer.forward(np.random.random(N_INPUTS))
-
-    start_time = time.time()
-    for _ in range(TRIALS):
-        _ = layer.forward(np.random.random(N_INPUTS))
-    end_time = time.time()
-
-    total_time = end_time - start_time
-    avg_latency = total_time / TRIALS
-    total_ops = N_INPUTS * N_NEURONS * LENGTH * TRIALS
-    ops_per_sec = total_ops / total_time
-
-    print("\n[Performance Results]")
-    print(f"Average Latency (Forward Pass): {avg_latency * 1000:.2f} ms")
-    print(f"Throughput (Bit-Ops/sec): {ops_per_sec:.2e}")
-    # Equivalent "TPS" if 1 Tx = 256 ops?
-    # Let's say 1 Tx = processing 1 input vector against the network state
-    tps = (TRIALS) / total_time * N_INPUTS  # Inputs processed per second
-    # No, TPS usually means "Ledger updates".
-    # Let's define TPS as number of vector updates per second
-    tps = 1.0 / avg_latency
-    print(f"Layer Updates/Sec (Hz): {tps:.2f}")
-
-    # 2. Energy Efficiency
-    profiler.reset()
-    # We decorate the method manually for the instance to capture this specific run
-    # Note: 'track_energy' in our impl sums theoretical ops based on dimensions
-    # It doesn't measure wall power (which is impossible in pure software)
-    # But it gives us the 45nm equivalent.
-
-    layer.forward = track_energy(layer.forward)  # type: ignore[method-assign]
-    _ = layer.forward(np.random.random(N_INPUTS))
-
-    joules = profiler.estimate_energy()
-    co2 = profiler.co2_emission_g()
-
-    # Ops in one pass
-    ops_one_pass = N_INPUTS * N_NEURONS * LENGTH
-    j_per_op = joules / ops_one_pass
+    print("\n[Times on this host at its present load]")
+    print(f"Mean latency of a forward pass: {result.latency * 1000:.2f} ms")
+    print(f"Bit operations per second: {result.bit_operations / result.latency:.2e}")
 
     # Every line below is arithmetic over counted operations and fixed 45 nm
     # constants. None of it observed power, so none of it is a measurement, and
     # the labels say so rather than leaving a reader to infer it from a header.
     print("\n[Efficiency Estimates — operation counts at a 45 nm CMOS equivalent]")
-    print(f"Estimated energy per inference: {joules * 1e6:.2f} uJ")
-    print(f"Estimated energy per bit-op: {j_per_op * 1e15:.2f} fJ")
-    print(f"Implied CO2 per inference at 475 g/kWh: {co2:.2e} g")
+    print(f"Estimated energy per inference: {result.energy * 1e6:.2f} uJ")
+    print(f"Estimated energy per bit-op: {result.energy / result.bit_operations * 1e15:.2f} fJ")
+    print(f"Implied CO2 per inference at 475 g/kWh: {result.co2:.2e} g")
     print("Not measured: no instrument observed power for any figure above.")
+    return result
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the benchmark for a square layer.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Command-line arguments without the program name. By default those of the process.
+    """
+    parser = argparse.ArgumentParser(description="Time one stochastic layer.")
+    parser.add_argument("--size", type=int, default=1000, help="number of inputs and of neurons")
+    size = parser.parse_args(argv).size
+    run_whitepaper_benchmark(n_inputs=size, n_neurons=size)
 
 
 if __name__ == "__main__":
-    run_whitepaper_benchmark()
+    main()

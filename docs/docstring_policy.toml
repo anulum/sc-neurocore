@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6265
+expected_file_count = 6272
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24831,6 +24831,34 @@ rationale = "Public diagnostic of the hardware link."
 [[file]]
 path = "tests/test_layers/test_vectorized_layer_packing_blocks.py"
 rationale = "Packed streams equal one large draw, and the peak of memory is measured."
+
+[[file]]
+path = "src/sc_neurocore/experiments/learning_demo.py"
+rationale = "Public demonstration of the learning layer."
+
+[[file]]
+path = "src/sc_neurocore/experiments/spatial_generative_demo.py"
+rationale = "Public demonstration of planning, attention and generators."
+
+[[file]]
+path = "src/sc_neurocore/experiments/system_level_demo.py"
+rationale = "Public demonstration of the tools around a layer."
+
+[[file]]
+path = "tests/test_experiments_learning_demo.py"
+rationale = "Only the weights of active inputs change."
+
+[[file]]
+path = "tests/test_experiments_whitepaper_benchmark.py"
+rationale = "Estimates are computed from the counts once more."
+
+[[file]]
+path = "tests/test_experiments_system_level_demo.py"
+rationale = "Bits, energy and written files are checked against their definitions."
+
+[[file]]
+path = "tests/test_experiments_spatial_generative_demo.py"
+rationale = "Plan, attention, sound and points are computed once more."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

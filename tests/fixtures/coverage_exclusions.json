@@ -1094,11 +1094,7 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_swarm_control.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/learning_demo.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/spatial_generative_demo.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/system_level_demo.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/whitepaper_benchmark.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py"
  ]

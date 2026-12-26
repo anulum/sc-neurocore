@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6002
+    "test_files": 6006
   },
   "documentation": {
     "public_pages": [
@@ -5252,10 +5252,14 @@
       "tests/test_experiments_exascale_demo.py",
       "tests/test_experiments_horizons_demo.py",
       "tests/test_experiments_l7_symbolic_coupling.py",
+      "tests/test_experiments_learning_demo.py",
       "tests/test_experiments_mega_advancements_demo.py",
       "tests/test_experiments_pattern_trials.py",
       "tests/test_experiments_programs.py",
       "tests/test_experiments_quantum_neuromorphic_demo.py",
+      "tests/test_experiments_spatial_generative_demo.py",
+      "tests/test_experiments_system_level_demo.py",
+      "tests/test_experiments_whitepaper_benchmark.py",
       "tests/test_expif_backends_auto_dispatch.py",
       "tests/test_expif_backends_backend_parity.py",
       "tests/test_expif_backends_batch_atomicity.py",

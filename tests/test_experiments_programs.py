@@ -20,6 +20,15 @@ import pytest
 from tools.host_limits import time_limit
 
 
+OPTIONS = {
+    "demo_pattern_pca": ["--output", "figure.png"],
+    "learning_demo": ["--output", "figure.png"],
+    "system_level_demo": ["--output", "results"],
+    "spatial_generative_demo": ["--output", "results"],
+    "whitepaper_benchmark": ["--size", "50"],
+}
+
+
 @pytest.mark.parametrize(
     ("module", "first", "last"),
     [
@@ -31,6 +40,10 @@ from tools.host_limits import time_limit
         ("agent_synergy_demo", "Step 0: linear ", "Step 4: linear "),
         ("exascale_demo", "[1] Rank 0 of ", "[4] The agent is active on: "),
         ("mega_advancements_demo", "[1] Reservoir state: ", "[6] Memory: "),
+        ("learning_demo", "Pattern A: mean weights ", "Figure written to "),
+        ("system_level_demo", "[1] Packed 1024 bits ", "[5] Drawn in "),
+        ("spatial_generative_demo", "[1] Distance to the goal: ", "[4] Goals of the agents: "),
+        ("whitepaper_benchmark", "Layer: 50 inputs, 50 neurons, ", "Not measured: "),
         ("deep_research_demo", "[1] Transformer block: ", "[6] Graph layer, "),
         ("quantum_neuromorphic_demo", "[1] Ising chain: ", "[6] Digit classifier: "),
         ("l7_symbolic_coupling", "Indices of the symbolic layer:", "Firing rate (Hz): "),
@@ -38,7 +51,7 @@ from tools.host_limits import time_limit
 )
 def test_the_program_prints_its_results(module: str, first: str, last: str, tmp_path: Path) -> None:
     """Start the module the way its reader does, in a folder of its own."""
-    options = ["--output", "figure.png"] if module == "demo_pattern_pca" else []
+    options = OPTIONS.get(module, [])
     done = subprocess.run(
         [sys.executable, "-m", f"sc_neurocore.experiments.{module}", *options],
         cwd=tmp_path,
@@ -51,4 +64,5 @@ def test_the_program_prints_its_results(module: str, first: str, last: str, tmp_
     lines = done.stdout.splitlines()
     assert lines[0].startswith(first)
     assert lines[-1].startswith(last)
-    assert [path.name for path in tmp_path.iterdir()] == options[1:]
+    written = options[1:] if options[:1] == ["--output"] else []
+    assert [path.name for path in tmp_path.iterdir()] == written

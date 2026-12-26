@@ -26854,7 +26854,43 @@ BitstreamSpikeRecorder
 
 ## Module `experiments.learning_demo`
 
-### Function `run_learning_experiment()`
+### Function `run_learning_experiment(epochs, length)`
+Show pattern A, then pattern B, and record the weights.
+
+Parameters
+----------
+epochs : int, default=5
+    Epochs for each pattern.
+length : int, default=256
+    Steps of an epoch.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    Weights at the start and after every epoch, of shape
+    ``(2 * epochs + 1, 2 neurons, 10 inputs)``.
+
+### Function `learning_figure(history)`
+Draw every weight over the epochs, one plot per neuron.
+
+Parameters
+----------
+history : NDArray&#91;np.float64&#93;
+    Result of :func:`run_learning_experiment`.
+
+Returns
+-------
+Figure
+    The figure, which can be saved to a file.
+
+### Function `main(argv)`
+Run the experiment and save its figure.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Command-line arguments without the program name. By default those of the process.
+
 ---
 
 ## Module `experiments.mega_advancements_demo`
@@ -27072,12 +27108,115 @@ NeuromorphicDemoResult
 
 ## Module `experiments.spatial_generative_demo`
 
-### Function `run_spatial_gen_demo()`
+### Class `SpatialDemoResult`
+Results of the four parts.
+
+Attributes
+----------
+distances : Array
+    Distance to the goal at the start and after each planned action.
+voxels : Array
+    Voxel grid after the attention.
+text : str
+    Four random words of the vocabulary.
+waveform : Array
+    A tenth of a second of a tone at 440 Hz.
+points : Path
+    File with ten random points.
+goals : dict&#91;str, list&#91;str&#93;&#93;
+    Goals of each agent.
+
+
+### Function `plan_distances(horizon)`
+Plan towards a goal and follow the plan in the model.
+
+Parameters
+----------
+horizon : int, default=3
+    Actions to plan.
+
+Returns
+-------
+Array
+    Distance to the goal before the first and after each action.
+
+### Function `attended_voxels()`
+Put two voxels into an empty grid and apply the attention.
+
+Returns
+-------
+Array
+    Grid of 8 x 8 x 8 values. Each occupied voxel holds the mean of both, weighted by
+    their size; the empty ones stay empty.
+
+### Function `run_spatial_gen_demo(folder)`
+Run the four parts and print their results.
+
+Parameters
+----------
+folder : Path, default=Path()
+    Existing folder for the file with the points, by default the current one.
+
+Returns
+-------
+SpatialDemoResult
+    What the lines show.
+
+### Function `main(argv)`
+Run the demonstration in a folder of the reader's choice.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Command-line arguments without the program name. By default those of the process.
+
 ---
 
 ## Module `experiments.system_level_demo`
 
-### Function `run_system_demo()`
+### Class `SystemDemoResult`
+Results of the five tools.
+
+Attributes
+----------
+bits : NDArray&#91;np.uint8&#93;
+    Stream of 1,024 random bits.
+packed : NDArray&#91;np.uint64&#93;
+    The same bits in 16 words, the first bit lowest.
+energy : float
+    Estimated energy of one forward pass in joules, from operation counts.
+activation : float
+    Mean product of trigger and weights of the marked neuron, 1 at most.
+response : float
+    Output of the marked neuron for the trigger, 10 at most.
+schema : Path
+    Exported description of the layer.
+page : Path
+    Page with the drawing.
+
+
+### Function `run_system_demo(folder)`
+Run the five tools and print their results.
+
+Parameters
+----------
+folder : Path, default=Path()
+    Existing folder for the exported description, its arrays and the page, by default the current
+    one.
+
+Returns
+-------
+SystemDemoResult
+    What the lines show.
+
+### Function `main(argv)`
+Run the demonstration in a folder of the reader's choice.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Command-line arguments without the program name. By default those of the process.
+
 ---
 
 ## Module `experiments.tcbo_demo_engine`
@@ -27155,8 +27294,47 @@ Drop the shared engine; the next call makes a new one.
 
 ## Module `experiments.whitepaper_benchmark`
 
-### Function `run_whitepaper_benchmark()`
-Print layer throughput, latency and operation-based energy estimates.
+### Class `LayerBenchmark`
+Times and estimates of one layer.
+
+Attributes
+----------
+bit_operations : int
+    AND operations of one forward pass.
+latency : float
+    Mean time of a forward pass in seconds.
+energy : float
+    Estimated energy of a forward pass in joules, from the counts.
+co2 : float
+    Grams of CO2 that this energy implies at 475 g/kWh.
+
+
+### Function `run_whitepaper_benchmark(n_inputs, n_neurons, length, trials)`
+Time a layer, count its operations and print both.
+
+Parameters
+----------
+n_inputs : int, default=1000
+    Inputs of the layer.
+n_neurons : int, default=1000
+    Neurons of the layer.
+length : int, default=1024
+    Bits per stream.
+trials : int, default=10
+    Forward passes that are timed, after one that is not.
+
+Returns
+-------
+LayerBenchmark
+    The values that the lines show.
+
+### Function `main(argv)`
+Run the benchmark for a square layer.
+
+Parameters
+----------
+argv : Sequence&#91;str&#93; | None, default=None
+    Command-line arguments without the program name. By default those of the process.
 
 ---
 
