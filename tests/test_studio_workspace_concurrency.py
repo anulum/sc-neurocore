@@ -46,6 +46,7 @@ from sc_neurocore.studio.workspace_lock import (
     DEFAULT_LOCK_TIMEOUT,
     LOCK_DIR,
     WorkspaceLockTimeout,
+    WorkspaceLockUnavailable,
     lock_path,
     workspace_lock,
 )
@@ -358,6 +359,20 @@ class TestTheLockItself:
 
         assert refused.value.name == "demo"
         assert refused.value.to_public_detail()["timeout_seconds"] == 0.3
+
+    def test_a_file_in_place_of_the_folder_is_no_other_writer(self, tmp_path: Path) -> None:
+        """Say that the lock cannot be written, and take it once the folder can be made."""
+        folder = tmp_path / LOCK_DIR
+        folder.write_bytes(b"")
+        with (
+            pytest.raises(WorkspaceLockUnavailable, match="lock of workspace 'demo' cannot be"),
+            workspace_lock(tmp_path, "demo"),
+        ):
+            pass
+        folder.unlink()
+        with workspace_lock(tmp_path, "demo", timeout=1.0):
+            taken = True
+        assert taken
 
     def test_a_lock_file_that_is_not_a_database_refuses_the_write(self, tmp_path: Path) -> None:
         """Refuse an invalid lock database and recover after its replacement."""
@@ -721,3 +736,23 @@ class TestOverHttp:
         assert detail["error"] == "workspace_busy"
         assert str(root) not in response.text
         assert not (root / "busy").exists()
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no limit of a file's size")
+    def test_a_disk_without_room_for_the_lock_is_not_called_busy(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        """The answer says what to check and names no path, and the same save works afterwards."""
+        from tests.resource_limits_support import file_size_limit
+
+        root = (tmp_path / "projects").resolve()
+        document = {"name": "full", "state": dict(STATE)}
+        with file_size_limit(100):
+            response = client.post("/api/project/save", json=document)
+
+        assert response.status_code == 503
+        detail = response.json()["detail"]
+        assert (detail["error"], detail["name"]) == ("workspace_lock_unavailable", "full")
+        assert "has room" in detail["reason"]
+        assert str(root) not in response.text
+        assert not (root / "full").exists()
+        assert client.post("/api/project/save", json=document).status_code == 200

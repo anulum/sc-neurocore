@@ -79,6 +79,7 @@ while resolving a build mismatch so the same profile can reopen its sessions.
 | Session storage warning | Browser persistence failed | Save a server project/export while the page retains the edit |
 | Save conflict / HTTP 409 | Another revision became current | [Keep the refused edit](../workspaces.md#keeping-the-edit-that-was-refused) and enter an unused branch name if prompted |
 | `workspace_busy` / HTTP 503 | Another writer holds the workspace | Retry after it finishes; do not delete lock files |
+| `workspace_lock_unavailable` / HTTP 503 | The disk is full, or Studio's account may not write in the project folder | Make room or repair the access, then save again |
 | Restore refused | The original name is already in use | Preserve both live and trashed workspaces and resolve the name deliberately |
 | Download says success but no file found | Browser save destination, permission or cancellation | Check Downloads and retry; the UI cannot certify disk persistence |
 | Artifact hash/size mismatch | Missing, changed or truncated bytes | Retain the error and retry; do not bypass integrity checks |

@@ -48,7 +48,7 @@ from sc_neurocore.studio.platform.identity_refusals import (
     StudioIdentityConflict,
     StudioIdentityRefused,
 )
-from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
+from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout, WorkspaceLockUnavailable
 
 IDENTITY_REQUEST_INVALID = "Studio identity request could not be validated."
 
@@ -325,7 +325,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=IDENTITY_REQUEST_INVALID) from exc
-        except WorkspaceLockTimeout as exc:
+        except (WorkspaceLockTimeout, WorkspaceLockUnavailable) as exc:
             raise HTTPException(status_code=503, detail="identity_store_busy") from exc
         except AuditSinkError as exc:
             raise HTTPException(status_code=503, detail="audit_append_failed") from exc
@@ -410,7 +410,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=IDENTITY_REQUEST_INVALID) from exc
-        except WorkspaceLockTimeout as exc:
+        except (WorkspaceLockTimeout, WorkspaceLockUnavailable) as exc:
             raise HTTPException(status_code=503, detail="identity_store_busy") from exc
         except AuditSinkError as exc:
             raise HTTPException(status_code=503, detail="audit_append_failed") from exc
@@ -464,7 +464,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=IDENTITY_REQUEST_INVALID) from exc
-        except WorkspaceLockTimeout as exc:
+        except (WorkspaceLockTimeout, WorkspaceLockUnavailable) as exc:
             raise HTTPException(status_code=503, detail="identity_store_busy") from exc
         except AuditSinkError as exc:
             raise HTTPException(status_code=503, detail="audit_append_failed") from exc
@@ -517,7 +517,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=IDENTITY_REQUEST_INVALID) from exc
-        except WorkspaceLockTimeout as exc:
+        except (WorkspaceLockTimeout, WorkspaceLockUnavailable) as exc:
             raise HTTPException(status_code=503, detail="identity_store_busy") from exc
         except AuditSinkError as exc:
             raise HTTPException(status_code=503, detail="audit_append_failed") from exc

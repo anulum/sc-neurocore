@@ -88,6 +88,37 @@ class WorkspaceLockTimeout(TimeoutError):
         }
 
 
+class WorkspaceLockUnavailable(OSError):
+    """Raised when the lock of a workspace cannot be taken, although nobody holds it.
+
+    The disk may be full, or the lock file or its folder may belong to another account.
+    Waiting and trying again does not help before that is repaired.
+
+    Parameters
+    ----------
+    name : str
+        The workspace whose lock cannot be written.
+    """
+
+    def __init__(self, name: str) -> None:
+        super().__init__(
+            f"the lock of workspace {name!r} cannot be written. Nothing was changed. Check that "
+            "the disk of the project folder has room and that Studio's account may write there."
+        )
+        self.name = name
+
+    def to_public_detail(self) -> dict[str, object]:
+        """Return the path-free public error detail."""
+        return {
+            "error": "workspace_lock_unavailable",
+            "name": self.name,
+            "reason": str(self),
+        }
+
+
+#: Answers of SQLite that say that somebody else holds the lock.
+_HELD = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
 #: Maximum UTF-8 character length accepted for a single workspace name.
 MAX_WORKSPACE_NAME_LENGTH = 128
 
@@ -164,15 +195,21 @@ def _release_holding(key: str, holding: _Holding) -> None:
 
 
 def _connect(path: Path, name: str, *, timeout: float, started: float) -> sqlite3.Connection:
-    """Give SQLite the remaining wait and report the configured timeout on refusal."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Give SQLite the remaining wait and tell a lock that is held from one that cannot be made."""
     remaining = timeout - (time.monotonic() - started)
-    connection = sqlite3.connect(path, timeout=max(remaining, 0.0), isolation_level=None)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(path, timeout=max(remaining, 0.0), isolation_level=None)
+    except (OSError, sqlite3.OperationalError) as exc:
+        raise WorkspaceLockUnavailable(name) from exc
     try:
         connection.execute("BEGIN IMMEDIATE")
     except sqlite3.OperationalError as exc:
         connection.close()
-        raise WorkspaceLockTimeout(name=name, timeout=timeout) from exc
+        # The low byte is the primary code; the rest of the number tells the variant.
+        if exc.sqlite_errorcode & 0xFF in _HELD:
+            raise WorkspaceLockTimeout(name=name, timeout=timeout) from exc
+        raise WorkspaceLockUnavailable(name) from exc
     except BaseException:
         connection.close()
         raise
@@ -204,6 +241,8 @@ def workspace_lock(
     WorkspaceLockTimeout
         Another thread or process held the workspace for the whole wait.
         Nothing was written.
+    WorkspaceLockUnavailable
+        The lock cannot be written, on a full disk for example. Nothing was written.
     ValueError
         The name is not a single path segment.
     """
@@ -240,6 +279,7 @@ __all__ = [
     "LOCK_DIR",
     "LOCK_SUFFIX",
     "WorkspaceLockTimeout",
+    "WorkspaceLockUnavailable",
     "lock_path",
     "workspace_lock",
 ]

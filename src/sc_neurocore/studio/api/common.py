@@ -32,7 +32,7 @@ from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
-from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
+from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout, WorkspaceLockUnavailable
 from sc_neurocore.studio.workspace_portability import WorkspaceValueNotPortable
 from sc_neurocore.studio.workspace_review import (
     WorkspaceReviewStateChanged,
@@ -81,6 +81,8 @@ def _safe(fn: Callable[..., Any]) -> Any:
     request can be retried. It is translated here rather than left to the
     generic handler because it is an :class:`OSError`, which would otherwise
     be reported as an internal error the caller could do nothing about.
+    A :class:`WorkspaceLockUnavailable`, on a full disk for example, becomes HTTP
+    503 as well and says what to check.
 
     A :class:`TrainingConfigError` becomes HTTP 422 with the field it refused
     and the supported values, for the same reason: a generic "invalid input"
@@ -109,7 +111,7 @@ def _safe(fn: Callable[..., Any]) -> Any:
         WorkspaceReviewStateChanged,
     ) as exc:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
-    except WorkspaceLockTimeout as exc:
+    except (WorkspaceLockTimeout, WorkspaceLockUnavailable) as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
     except (WorkspaceReviewStorageError, BenchmarkDatabankDamaged) as exc:
         logger.error("Stored data is damaged: %s", exc)

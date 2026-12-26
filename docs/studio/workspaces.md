@@ -158,7 +158,10 @@ single-host serialisation:
 - the wait is **bounded**. A writer that cannot take the workspace within the
   wait is answered `503` with `error: workspace_busy` and writes nothing, so
   the same request can simply be retried; a request thread is never blocked
-  indefinitely by another writer.
+  indefinitely by another writer. A lock that cannot be written, on a full disk
+  or in a folder of another account, is answered `503` with
+  `error: workspace_lock_unavailable` at once; a retry helps only after that is
+  repaired.
 
 The lock databases live in `.locks/` beside the workspaces rather than inside
 one, because deleting a workspace moves its directory into the trash: a lock
