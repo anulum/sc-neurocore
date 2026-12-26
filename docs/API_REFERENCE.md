@@ -51806,9 +51806,9 @@ Usage::
 - **add_samples**(samples)
   - Append an array of EEG voltage samples.
 - **detect**()
-  - Return the smoothed sleep-stage classification, or ``None`` if
+  - Return the smoothed sleep-stage classification, or ``None`` while there is too little data.
 - **get_band_powers**()
-  - Return the most recently computed band-power dict, or ``None``.
+  - Return the band powers of the last detection.
 - **reset**()
   - Clear all internal state.
 

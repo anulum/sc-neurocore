@@ -6,9 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — EEG band-power based sleep stage classifier
 
-from __future__ import annotations
-from typing import Any, Optional
-
 """EEG band-power based sleep stage classifier.
 
 Uses cosine similarity between observed band-power vectors and canonical
@@ -17,11 +14,12 @@ Temporal smoothing via a sliding majority-vote window reduces transient
 misclassifications.
 """
 
+from __future__ import annotations
 
 from collections import Counter, deque
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
@@ -117,8 +115,7 @@ class SleepStageDetector:
             self._buffer.append(float(s))
 
     def detect(self) -> Optional[SleepStage]:
-        """Return the smoothed sleep-stage classification, or ``None`` if
-        insufficient data has been collected."""
+        """Return the smoothed sleep-stage classification, or ``None`` while there is too little data."""
         if len(self._buffer) < self.config.min_samples:
             return None
 
@@ -133,7 +130,14 @@ class SleepStageDetector:
         return self._smooth()
 
     def get_band_powers(self) -> Optional[Dict[str, float]]:
-        """Return the most recently computed band-power dict, or ``None``."""
+        """Return the band powers of the last detection.
+
+        Returns
+        -------
+        Optional[Dict[str, float]]
+            Power summed over each band, in arbitrary units, or None before the first
+            detection. Their shares are comparable with :data:`STAGE_SIGNATURES`.
+        """
         return self._band_powers
 
     def reset(self) -> None:
@@ -145,11 +149,10 @@ class SleepStageDetector:
     # -- internals ----------------------------------------------------------
 
     def _compute_band_powers(self) -> Dict[str, float]:
-        """Compute absolute band powers from the current buffer via FFT."""
+        """Sum the power of the buffer over the frequencies of each band."""
         data = np.array(self._buffer, dtype=np.float64)
-        # Apply Hann window
-        window = np.hanning(len(data))
-        data = data * window
+        # The Hann window would spread a constant offset into the delta band
+        data = (data - data.mean()) * np.hanning(len(data))
 
         fft_vals = np.fft.rfft(data)
         psd = np.abs(fft_vals) ** 2
@@ -158,7 +161,7 @@ class SleepStageDetector:
         powers: Dict[str, float] = {}
         for band_name, (lo, hi) in EEG_BANDS.items():
             mask = (freqs >= lo) & (freqs < hi)
-            powers[band_name] = float(psd[mask].mean()) if mask.any() else 0.0
+            powers[band_name] = float(psd[mask].sum())
 
         return powers
 

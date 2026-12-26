@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6275
+expected_file_count = 6277
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24871,6 +24871,14 @@ rationale = "Public demonstration of the swarm evolution."
 [[file]]
 path = "tests/test_experiments_demo_swarm_control.py"
 rationale = "Scores of fixed arenas are computed once more."
+
+[[file]]
+path = "src/sc_neurocore/sleep/sleep_stage_detector.py"
+rationale = "Public sleep-stage detector; its band powers are comparable with the signatures."
+
+[[file]]
+path = "tests/test_sleep_stage_detector_band_shares.py"
+rationale = "Signals with the exact band shares of a stage are detected as this stage."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
