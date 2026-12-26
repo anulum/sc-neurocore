@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -144,6 +145,78 @@ def test_a_project_that_cannot_be_listed_keeps_its_name(client: TestClient, tmp_
     revisions.unlink()
     kept.rename(revisions)
     assert client.get("/api/project/load/reviewed").json()["state"] == LIVE
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no limit of a file's size")
+def test_a_first_save_that_the_disk_refused_does_not_hold_the_name(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """A new project under the name of a deleted one could not be written; the old one returns."""
+    from tests.resource_limits_support import LOCK_JOURNAL_BYTES, file_size_limit
+
+    revisions = tmp_path / "projects" / "reviewed" / "revisions"
+    _save(client, "reviewed", STATE, None)
+    token = client.delete("/api/project/reviewed").json()["token"]
+    large = {**LIVE, "note": "n" * 2 * LOCK_JOURNAL_BYTES}
+    with file_size_limit(LOCK_JOURNAL_BYTES):
+        failed = client.post("/api/project/save", json={"name": "reviewed", "state": large})
+    assert (failed.status_code, failed.json()) == (500, {"detail": "Internal error"})
+    assert list(revisions.iterdir()) == []
+
+    restored = client.post("/api/project/restore", json={"token": token})
+
+    assert restored.status_code == 200, restored.text
+    assert client.get("/api/project/load/reviewed").json()["state"] == STATE
+
+
+@pytest.mark.parametrize("left", ["reviewed", "reviewed/revisions"])
+def test_an_empty_directory_does_not_hold_the_name(
+    client: TestClient, tmp_path: Path, left: str
+) -> None:
+    """A save that was killed before it wrote a file, in this or an older release, left one."""
+    _save(client, "reviewed", STATE, None)
+    token = client.delete("/api/project/reviewed").json()["token"]
+    (tmp_path / "projects" / left).mkdir(parents=True)
+    assert client.post("/api/project/restore", json={"token": token}).status_code == 200
+    assert client.get("/api/project/load/reviewed").json()["state"] == STATE
+
+
+def _leave_a_note(workspace: Path) -> None:
+    """Put a file of the user beside the empty revisions."""
+    (workspace / "note.txt").write_text("mine", encoding="utf-8")
+
+
+def _leave_a_part_of_a_revision(workspace: Path) -> None:
+    """Leave the temporary file of a save that was killed while it wrote."""
+    (workspace / "revisions" / ".1.json.ab12.tmp").write_text("{", encoding="utf-8")
+
+
+def _link_the_revisions(workspace: Path) -> None:
+    """Let the revisions lie in another, empty folder."""
+    (workspace / "revisions").rmdir()
+    elsewhere = workspace.parent.parent / "elsewhere"
+    elsewhere.mkdir()
+    (workspace / "revisions").symlink_to(elsewhere, target_is_directory=True)
+
+
+@pytest.mark.parametrize("leave", [_leave_a_note, _leave_a_part_of_a_revision, _link_the_revisions])
+def test_a_directory_that_holds_anything_keeps_the_name(
+    client: TestClient, tmp_path: Path, leave: Callable[[Path], None]
+) -> None:
+    """Restoring removes nothing but empty directories."""
+    workspace = tmp_path / "projects" / "reviewed"
+    _save(client, "reviewed", STATE, None)
+    token = client.delete("/api/project/reviewed").json()["token"]
+    (workspace / "revisions").mkdir(parents=True)
+    leave(workspace)
+    before = sorted(workspace.rglob("*"))
+
+    refusal = client.post("/api/project/restore", json={"token": token})
+
+    assert (refusal.status_code, refusal.json()["detail"]["error"]) == (409, "workspace_name_taken")
+    assert sorted(workspace.rglob("*")) == before
+    waiting = client.get("/api/project/deleted").json()["deleted"]
+    assert [entry["token"] for entry in waiting] == [token]
 
 
 def _stored(root: Path) -> dict[str, bytes]:

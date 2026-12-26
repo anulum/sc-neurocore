@@ -405,6 +405,25 @@ def deleted_workspaces(
     return tuple(entry for *_, entry in sorted(entries, key=lambda row: row[:2], reverse=True))
 
 
+def _remove_unused_directory(workspace: Path) -> None:
+    """Free a name whose first save died after it made the directories and before any file.
+
+    Nothing but an empty directory is removed: one that holds a file, a link or anything else
+    keeps the name. The caller holds the workspace.
+    """
+    if workspace.is_symlink() or not workspace.is_dir():
+        return
+    revisions = workspace / "revisions"
+    try:
+        held = set(workspace.iterdir())
+        if held == {revisions}:
+            revisions.rmdir()
+        if held <= {revisions}:
+            workspace.rmdir()
+    except OSError:
+        return
+
+
 def restore_workspace(
     store: WorkspaceStore,
     token: str,
@@ -413,6 +432,22 @@ def restore_workspace(
     is_admin: bool = True,
 ) -> str:
     """Bring one deleted workspace back under its original name.
+
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store whose trash holds the workspace.
+    token : str
+        Recovery token that the listing of the trash gives.
+    actor : str | None, default=None
+        Authenticated actor checked against the owner of the deleted workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+
+    Returns
+    -------
+    str
+        The name under which the workspace is live again.
 
     Raises
     ------
@@ -423,7 +458,8 @@ def restore_workspace(
     WorkspaceNameTaken
         A live workspace already holds the name, also one that was saved before
         revisions existed and was not opened since. Restoring would overwrite or
-        hide it, which is the loss this store exists to prevent.
+        hide it, which is the loss this store exists to prevent. The empty directory
+        of a save that died before it wrote a file does not hold the name.
     """
     clean_token = validate_trash_token(token)
     trash_root = (store.root / TRASH_DIR).resolve()
@@ -440,6 +476,7 @@ def restore_workspace(
         if source.is_symlink() or not source.is_dir():
             raise KeyError(clean_token)
         destination = store.workspace_dir(name)
+        _remove_unused_directory(destination)
         if (
             destination.exists()
             or destination.is_symlink()

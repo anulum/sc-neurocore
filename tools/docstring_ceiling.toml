@@ -1132,7 +1132,7 @@
 "src/sc_neurocore/studio/training_preregistration.py" = { DOC203 = 2, DOC503 = 1 }
 "src/sc_neurocore/studio/training_refusals.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/training_resume.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC602 = 1, DOC603 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/workspace_lifecycle.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 2, DOC503 = 1 }
+"src/sc_neurocore/studio/workspace_lifecycle.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/workspace_lock.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/workspace_review.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/workspace_schema.py" = { DOC105 = 2, DOC203 = 1, DOC503 = 1 }
