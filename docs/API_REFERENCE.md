@@ -51488,20 +51488,38 @@ Stateful, failure-atomic executor for :class:`ExactCurrentLIFProfile`.
 ## Module `solvers.ising`
 
 ### Class `StochasticIsingGraph`
-Quantum-Inspired Ising Machine Solver.
+Search a low-energy spin configuration by simulated annealing.
 
-Spins S_i in {-1, 1} (mapped to 0, 1 for SC).
-Energy E = -Sum(J_ij * S_i * S_j) - Sum(h_i * S_i).
-Goal: Find configuration that minimizes E.
+The energy of the spins S_i in {-1, 1} is
+``E = -sum_(i<j) J_ij S_i S_j - sum_i h_i S_i``.
+
+Attributes
+----------
+num_spins : int
+    Number of spins.
+J : np.ndarray&#91;Any, Any&#93;
+    Symmetric coupling matrix with a zero diagonal. A positive entry favours equal
+    spins.
+h : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Bias of every spin, zero if left out.
+temperature : float, default=1.0
+    Temperature of the next step, in the unit of the energy.
+anneal_rate : float, default=0.99
+    Factor applied to the temperature after every step, above 0 and at most 1.
+seed : int | None, default=None
+    Seed of the start and of every step. Without it the seed is drawn from the
+    global generator of NumPy, so ``np.random.seed`` still fixes a run.
 
 - **__post_init__**()
-  - Initialise random spins and their bipolar ``{-1, 1}`` representation.
+  - Check the problem and draw the spins of the start.
 - **step**()
-  - Perform one parallel Metropolis-Hastings update and return the energy.
+  - Draw every spin anew from its distribution, given the others, and cool down.
+- **solve**(n_steps)
+  - Run the annealing and keep the best configuration of the start and of every step.
 - **get_energy**()
-  - Calculate global energy.
+  - Return the energy of the present configuration.
 - **get_config**()
-  - Return the current spin configuration as a ``0/1`` int8 array.
+  - Return the present configuration.
 
 ---
 

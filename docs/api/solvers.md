@@ -6,15 +6,29 @@ Combinatorial optimisation via SC-native Ising machines.
 
 Maps to SC hardware: spin products = AND gates, energy accumulation = popcount.
 
+*Correction, 26 December 2026.* `StochasticIsingGraph` computes with floating-point
+numbers and has no hardware form: it uses no bitstreams, no AND gates and no popcount.
+For spins of -1 and +1 a stream product would take an XNOR gate, not an AND gate. In
+releases up to 4.3.0 it flipped all spins of a step at once and could stay at the
+highest energy for ever: a chain of three equal couplings ended there in 200 of 200
+runs. The spins take their turn now.
+
+Each step draws every spin anew, in a random order and given the others, and then lowers
+the temperature. `solve` runs a number of steps and returns the best configuration of the
+start and of every step, as zeros and ones. Simulated annealing gives no proof that this
+is the lowest energy.
+
 ```python
 import numpy as np
 from sc_neurocore.solvers import StochasticIsingGraph
 
-J = np.random.randn(10, 10)
+rng = np.random.default_rng(1)
+J = rng.normal(size=(10, 10))
 J = (J + J.T) / 2
 np.fill_diagonal(J, 0)
-solver = StochasticIsingGraph(num_spins=10, J=J)
+solver = StochasticIsingGraph(num_spins=10, J=J, temperature=5.0, seed=1)
 solution = solver.solve(n_steps=1000)
+energy = solver.get_energy()
 ```
 
 ::: sc_neurocore.solvers.ising
