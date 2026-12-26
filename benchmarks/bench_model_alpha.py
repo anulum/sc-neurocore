@@ -70,7 +70,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/accel/go/alpha/alpha.go",
     "src/sc_neurocore/accel/go/services/alpha.go",
     "src/sc_neurocore/accel/go/services/alpha_test.go",
-    "src/sc_neurocore/accel/julia/neurons/__init__.py",
+    "src/sc_neurocore/accel/julia/neurons/alpha.py",
     "src/sc_neurocore/accel/julia/neurons/alpha.jl",
     "src/sc_neurocore/accel/mojo/kernels/alpha.mojo",
     "src/sc_neurocore/accel/mojo/pixi.lock",

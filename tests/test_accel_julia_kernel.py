@@ -6,16 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — tests of the start of an optional Julia kernel
 
-"""A host without a working Julia has no Julia lane, and importing a wrapper starts nothing."""
+"""A host without a working Julia has no Julia lane, and importing a wrapper starts nothing.
+
+The refusals that a module of Julia marks as its own arrive as errors of Python, and no others.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from sc_neurocore.accel.julia.kernel import JuliaKernel
-from tests.julia_requirement import require_julia_package
+from tests.julia_requirement import require_julia, require_julia_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter
 
@@ -31,6 +35,41 @@ try:
 except ImportError as refusal:
     print(json.dumps({"started": started, "refusal": str(refusal)}))
 """
+
+
+_MODULE = """
+module CountdownAccel
+
+struct RefusedArgument <: Exception
+    message::String
+end
+struct LeftRange <: Exception
+    message::String
+end
+Base.showerror(io::IO, error::Union{RefusedArgument,LeftRange}) = print(io, error.message)
+is_configuration_error(error)::Bool = error isa RefusedArgument
+is_candidate_error(error)::Bool = error isa LeftRange
+
+function count_down!(trace::AbstractVector, start::Real)
+    start >= 0 || throw(RefusedArgument("start must not be negative"))
+    start >= length(trace) - 1 || throw(LeftRange("the count left its range"))
+    for step in eachindex(trace)
+        trace[step] = start - (step - 1)
+    end
+    return trace[end]
+end
+
+end
+"""
+
+
+@pytest.fixture(scope="module")
+def countdown(tmp_path_factory: pytest.TempPathFactory) -> JuliaKernel:
+    """Return the kernel of a module that marks two of its refusals."""
+    require_julia()
+    source = tmp_path_factory.mktemp("julia") / "countdown.jl"
+    source.write_text(_MODULE, encoding="utf-8")
+    return JuliaKernel(source, "CountdownAccel")
 
 
 def test_a_missing_source_is_named(tmp_path: Path) -> None:
@@ -69,3 +108,36 @@ def test_a_julia_that_does_not_start_leaves_the_lane_unavailable(tmp_path: Path)
         "started": False,
         "refusal": "Julia did not start. Check the PYTHON_JULIACALL settings",
     }
+
+
+def test_the_answer_of_the_function_is_returned(countdown: JuliaKernel) -> None:
+    """The function writes the array of the caller and its value comes back."""
+    trace = np.zeros(4)
+    assert countdown.run("count_down_b", trace, 5) == 2.0
+    assert trace.tolist() == [5.0, 4.0, 3.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    ("start", "expected", "reason"),
+    [
+        (-1, ValueError, "start must not be negative"),
+        (2, FloatingPointError, "the count left its range"),
+    ],
+    ids=["a refused argument", "a state out of its range"],
+)
+def test_a_marked_refusal_becomes_an_error_of_python(
+    countdown: JuliaKernel, start: int, expected: type[Exception], reason: str
+) -> None:
+    """The module says which of the two it was, and its reason is kept."""
+    with pytest.raises(expected, match=reason):
+        countdown.run("count_down_b", np.zeros(4), start)
+
+
+def test_an_error_that_the_module_does_not_mark_stays_an_error_of_julia(
+    countdown: JuliaKernel,
+) -> None:
+    """Half a step does not fit into whole numbers; that is no refusal of the module."""
+    from juliacall import JuliaError
+
+    with pytest.raises(JuliaError, match="InexactError"):
+        countdown.run("count_down_b", np.zeros(4, dtype=np.int64), 4.5)

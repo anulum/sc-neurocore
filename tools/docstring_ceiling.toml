@@ -132,7 +132,6 @@
 "src/sc_neurocore/accel/julia/model_zoo/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/nas/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/network/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/julia/neurons/__init__.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2, DOC503 = 1 }
 "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/julia/neurons/amari_field.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/benda_herz.py" = { D100 = 1 }

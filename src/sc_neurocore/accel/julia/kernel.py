@@ -64,5 +64,45 @@ class JuliaKernel:
             self._module = getattr(Main, self.name)
         return self._module
 
+    def run(self, function: str, *arguments: Any) -> Any:
+        """Call a function of a module that marks its refusals, and raise them as errors of Python.
+
+        Such a module defines ``is_configuration_error`` and ``is_candidate_error``. The first marks a refused
+        argument, the second a state that the recurrence must not reach. An :class:`ImportError` or a
+        :class:`FileNotFoundError` comes from :meth:`require`.
+
+        Parameters
+        ----------
+        function : str
+            Name of the function as ``juliacall`` spells it, with ``_b`` for ``!``.
+        *arguments : Any
+            Its arguments.
+
+        Returns
+        -------
+        Any
+            What the function returns.
+
+        Raises
+        ------
+        ValueError
+            If the module refuses an argument.
+        FloatingPointError
+            If the recurrence reaches a state out of its range.
+        JuliaError
+            If the function fails in a way that the module does not mark.
+        """
+        module = self.require()
+        from juliacall import JuliaError
+
+        try:
+            return getattr(module, function)(*arguments)
+        except JuliaError as error:
+            if module.is_configuration_error(error.exception):
+                raise ValueError(str(error)) from error
+            if module.is_candidate_error(error.exception):
+                raise FloatingPointError(str(error)) from error
+            raise
+
 
 __all__ = ["JuliaKernel"]

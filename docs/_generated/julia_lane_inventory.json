@@ -4218,7 +4218,7 @@
       "mirror": false,
       "class": "loaded_by_python",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -4682,7 +4682,7 @@
       "mirror": false,
       "class": "loaded_by_python",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/jansen_rit.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -5312,7 +5312,7 @@
       "mirror": false,
       "class": "loaded_by_python",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -5328,7 +5328,7 @@
       "mirror": false,
       "class": "authoritative_entrypoint",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/rk4_neurons.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -6089,7 +6089,7 @@
       "mirror": false,
       "class": "loaded_by_python",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/wilson_cowan.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -6121,7 +6121,7 @@
       "mirror": false,
       "class": "loaded_by_python",
       "loaders": [
-        "src/sc_neurocore/accel/julia/neurons/__init__.py"
+        "src/sc_neurocore/accel/julia/neurons/wong_wang.py"
       ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
@@ -8364,7 +8364,7 @@
     },
     {
       "python": "benchmarks/bench_ermentrout_kopell_pop.py",
-      "line": 74,
+      "line": 75,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.jl"
     },
@@ -8436,7 +8436,7 @@
     },
     {
       "python": "benchmarks/bench_jansen_rit.py",
-      "line": 74,
+      "line": 75,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl"
     },
@@ -8796,7 +8796,7 @@
     },
     {
       "python": "benchmarks/bench_model_resonate_and_fire.py",
-      "line": 69,
+      "line": 70,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.jl"
     },
@@ -9096,7 +9096,7 @@
     },
     {
       "python": "benchmarks/bench_wilson_cowan.py",
-      "line": 66,
+      "line": 67,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl"
     },
@@ -9108,7 +9108,7 @@
     },
     {
       "python": "benchmarks/bench_wong_wang.py",
-      "line": 70,
+      "line": 71,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/wong_wang.jl"
     },
@@ -9165,42 +9165,6 @@
       "line": 27,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/mixed_dense/mixed_dense.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 91,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/wong_wang.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 105,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 119,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 133,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 147,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl"
-    },
-    {
-      "python": "src/sc_neurocore/accel/julia/neurons/__init__.py",
-      "line": 227,
-      "status": "resolved",
-      "target": "src/sc_neurocore/accel/julia/neurons/rk4_neurons.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py",
@@ -9263,6 +9227,18 @@
       "target": "src/sc_neurocore/accel/julia/neurons/sc_normalized_energy_lif.jl"
     },
     {
+      "python": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.py",
+      "line": 20,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.jl"
+    },
+    {
+      "python": "src/sc_neurocore/accel/julia/neurons/jansen_rit.py",
+      "line": 20,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl"
+    },
+    {
       "python": "src/sc_neurocore/accel/julia/neurons/mat.py",
       "line": 29,
       "status": "resolved",
@@ -9305,6 +9281,18 @@
       "target": "src/sc_neurocore/accel/julia/neurons/sc_non_resetting_adaptive_lif.jl"
     },
     {
+      "python": "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.py",
+      "line": 20,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.jl"
+    },
+    {
+      "python": "src/sc_neurocore/accel/julia/neurons/rk4_neurons.py",
+      "line": 22,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/rk4_neurons.jl"
+    },
+    {
       "python": "src/sc_neurocore/accel/julia/neurons/sc_adaptive_threshold_map.py",
       "line": 31,
       "status": "resolved",
@@ -9327,6 +9315,18 @@
       "line": 68,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_sigma_delta_accumulator.jl"
+    },
+    {
+      "python": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.py",
+      "line": 20,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/wilson_cowan.jl"
+    },
+    {
+      "python": "src/sc_neurocore/accel/julia/neurons/wong_wang.py",
+      "line": 20,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/neurons/wong_wang.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/scpn/__init__.py",

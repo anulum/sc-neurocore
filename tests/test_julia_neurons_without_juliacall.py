@@ -6,13 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia neurons in an installation without JuliaCall
 
-"""Ask for a Julia simulation where JuliaCall is not installed."""
+"""Ask for a Julia simulation where JuliaCall or the source of the kernel is missing."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+from tests.studio_linked_installation import linked_installation, run_in_installation
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+
+_PACKAGE = "accel/julia/neurons"
 
 
 def test_the_simulation_names_the_missing_extra(tmp_path: Path) -> None:
@@ -41,3 +45,64 @@ def test_the_simulation_names_the_missing_extra(tmp_path: Path) -> None:
     )
     assert answer["julia"] is answer["own"] is False
     assert answer["refusals"] == ["juliacall not available; install the `julia` extra"] * 2
+
+
+_PARAMETERS = {
+    "wong_wang": [0.1, 0.1, 0.0, 0.0, 0.1, 0.002, 0.641, 0.2609, 0.0497, 0.3255, 0.02, 1e-4],
+    "jansen_rit": [0.0] * 6 + [3.25, 22.0, 100.0, 50.0, 135.0, 2.5, 6.0, 0.56, 1e-4],
+    "wilson_cowan": [0.1, 0.05, 10.0, 6.0, 10.0, 1.0, 1.0, 2.0, 1.2, 2.8, 0.1],
+    "ermentrout_kopell_pop": [0.1, -2.0, 1.0, 1.0, -5.0, 15.0, 0.01],
+    "resonate_and_fire": [0.0, 0.0, -1.0, 10.0, 1.0, 0.01],
+}
+_REFUSALS = """
+import importlib, json, sys
+from sc_neurocore.accel.julia import neurons
+parameters = json.loads(sys.argv[1])
+refusals = {}
+for name, values in parameters.items():
+    traces = [[], [], []] if name == "wong_wang" else [[]]
+    try:
+        getattr(neurons, "simulate_" + name)(*values, *traces)
+    except (ImportError, FileNotFoundError) as error:
+        refusals[name] = f"{type(error).__name__}: {error}"
+try:
+    neurons.simulate_rk4_neuron("adex", [0.0])
+except (ImportError, FileNotFoundError) as error:
+    refusals["rk4_neurons"] = f"{type(error).__name__}: {error}"
+available = [
+    name for name in parameters
+    if importlib.import_module("sc_neurocore.accel." + name).backend_available("julia")
+]
+print(json.dumps({"refusals": refusals, "available": available}))
+"""
+
+
+def test_every_model_names_the_missing_package(tmp_path: Path) -> None:
+    """No model has a Julia lane without the bridge, and each says what to install."""
+    python = reduced_interpreter(tmp_path / "plain", withheld=["juliacall"])
+    source = linked_installation(tmp_path / "installed", real_files=[f"{_PACKAGE}/_runtime.py"])
+    answer = run_in_installation(source, _REFUSALS, json.dumps(_PARAMETERS), interpreter=python)
+    reason = (
+        "ImportError: The Julia backend needs juliacall with a started Julia; "
+        "install the `julia` extra"
+    )
+    assert answer == {
+        "refusals": dict.fromkeys([*_PARAMETERS, "rk4_neurons"], reason),
+        "available": [],
+    }
+
+
+def test_a_package_without_the_julia_sources_names_the_missing_file(tmp_path: Path) -> None:
+    """The wheel does not ship the sources; each model names its own file and its folder."""
+    names = [*_PARAMETERS, "rk4_neurons"]
+    source = linked_installation(
+        tmp_path / "installed",
+        real_files=[f"{_PACKAGE}/_runtime.py"],
+        withheld=[f"{_PACKAGE}/{name}.jl" for name in names],
+    )
+    answer = run_in_installation(source, _REFUSALS, json.dumps(_PARAMETERS))
+    folder = source / "sc_neurocore" / _PACKAGE
+    assert answer == {
+        "refusals": {n: f"FileNotFoundError: {n}.jl is missing at {folder}" for n in names},
+        "available": [],
+    }

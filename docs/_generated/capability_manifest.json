@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6034
+    "test_files": 6033
   },
   "documentation": {
     "public_pages": [
@@ -3837,6 +3837,7 @@
       "tests/test_accel_dvs_recordings.py",
       "tests/test_accel_event_recording_refusals.py",
       "tests/test_accel_event_recordings.py",
+      "tests/test_accel_finite_vector.py",
       "tests/test_accel_go_dvs_failures.py",
       "tests/test_accel_go_dvs_lifecycle.py",
       "tests/test_accel_go_dvs_literals.py",
@@ -4951,8 +4952,6 @@
       "tests/test_discrete_function_units.py",
       "tests/test_dispatcher_error_paths_cdll_open_failure_sets_sentinel_false.py",
       "tests/test_dispatcher_error_paths_input_validation_branches.py",
-      "tests/test_dispatcher_error_paths_julia_missing_kernel_file.py",
-      "tests/test_dispatcher_error_paths_julia_without_juliacall_installed.py",
       "tests/test_dispatcher_error_paths_library_not_built_raises_import_error.py",
       "tests/test_dispatcher_error_paths_non_zero_return_raises_runtime_error.py",
       "tests/test_distillation_self_distiller.py",

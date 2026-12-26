@@ -63,3 +63,5 @@ def test_julia_rejects_length_mismatch_before_dispatch() -> None:
     """Reject incomplete interleaved sample vectors deterministically."""
     with pytest.raises(ValueError, match="xi length"):
         simulate_wong_wang(*_PARAMETERS, np.zeros(2), np.zeros(2), np.zeros(2))
+    with pytest.raises(ValueError, match="^stim1 and stim2 length mismatch: 2 vs 3$"):
+        simulate_wong_wang(*_PARAMETERS, np.zeros(2), np.zeros(3), np.zeros(4))

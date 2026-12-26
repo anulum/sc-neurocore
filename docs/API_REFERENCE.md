@@ -1450,6 +1450,30 @@ RuntimeError
 
 ---
 
+## Module `accel.finite_vector`
+
+### Function `finite_vector(values, name)`
+Return ``values`` as one contiguous row of finite 64-bit numbers.
+
+Parameters
+----------
+values : npt.ArrayLike
+    The trace as the caller gave it; a single number is a trace of one sample.
+name : str
+    Name of the argument, for the refusal.
+
+Returns
+-------
+npt.NDArray&#91;np.float64&#93;
+    The trace, a copy when the given array is not contiguous or of another type.
+
+Raises
+------
+ValueError
+    If the array has more than one dimension or holds a value that is not finite.
+
+---
+
 ## Module `accel.gpu_backend`
 
 ### Function `to_device(arr)`
@@ -1783,6 +1807,8 @@ module : str
 - **__init__**(source, module)
 - **require**()
   - Return the Julia module.
+- **run**(function, \*arguments)
+  - Call a function of a module that marks its refusals, and raise them as errors of Python.
 
 ---
 
@@ -1886,6 +1912,92 @@ Run the complete retained normalized-energy SC trace in Julia.
 
 ---
 
+## Module `accel.julia.neurons.ermentrout_kopell_pop`
+
+### Function `simulate_ermentrout_kopell_pop(r_init, v_init, tau, delta, eta_bar, coupling, dt, ext_input)`
+Run the Julia implementation of the complete MPR recurrence.
+
+A :class:`ValueError` says that the configuration or the drive was refused,
+a :class:`FloatingPointError` that the recurrence reached an invalid state.
+An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+r_init : float
+    Initial firing rate of the population.
+v_init : float
+    Initial mean membrane potential.
+tau : float
+    Membrane time constant.
+delta : float
+    Half width of the distribution of the excitabilities.
+eta_bar : float
+    Centre of the distribution of the excitabilities.
+coupling : float
+    Synaptic coupling inside the population.
+dt : float
+    Step of the explicit Euler update.
+ext_input : npt.ArrayLike
+    External drive, one finite value per step.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
+    The ``r`` and ``v`` traces after the update and both final states.
+
+---
+
+## Module `accel.julia.neurons.jansen_rit`
+
+### Function `simulate_jansen_rit(y0_init, y3_init, y1_init, y4_init, y2_init, y5_init, a_exc, b_exc, a_rate, b_rate, c, e0, v0, r, dt, p_ext)`
+Run the Julia equation-(6) recurrence and return complete traces.
+
+An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+y0_init : float
+    Initial value of the state ``y0``.
+y3_init : float
+    Initial value of the state ``y3``.
+y1_init : float
+    Initial value of the state ``y1``.
+y4_init : float
+    Initial value of the state ``y4``.
+y2_init : float
+    Initial value of the state ``y2``.
+y5_init : float
+    Initial value of the state ``y5``.
+a_exc : float
+    Largest excitatory postsynaptic potential.
+b_exc : float
+    Largest inhibitory postsynaptic potential.
+a_rate : float
+    Inverse time constant of the excitatory synapses.
+b_rate : float
+    Inverse time constant of the inhibitory synapses.
+c : float
+    Connectivity constant.
+e0 : float
+    Half of the largest firing rate.
+v0 : float
+    Potential at half of the largest firing rate.
+r : float
+    Slope of the firing-rate function.
+dt : float
+    Time step.
+p_ext : npt.ArrayLike
+    External drive, one value per step.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
+    Six state traces and the ``eeg`` trace after the update, and the six final states.
+
+---
+
 ## Module `accel.julia.neurons.mat`
 
 ### Function `simulate_mat(currents, *, v, theta1, theta2, refractory_remaining, omega, tau_m, tau_1, tau_2, alpha_1, alpha_2, resistance, refractory_period, dt)`
@@ -1920,6 +2032,71 @@ Run a complete retained-project state/event trace in Julia.
 
 ---
 
+## Module `accel.julia.neurons.resonate_and_fire`
+
+### Function `simulate_resonate_and_fire(x_init, y_init, b, omega, threshold, dt, current)`
+Run the Julia exact-flow recurrence with typed failure translation.
+
+A :class:`ValueError` says that the configuration or the drive was refused,
+a :class:`FloatingPointError` that the recurrence reached an invalid state.
+An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+x_init : float
+    Initial current-like state.
+y_init : float
+    Initial voltage-like state.
+b : float
+    Radial damping or growth coefficient.
+omega : float
+    Angular resonance frequency.
+threshold : float
+    Spike threshold on the voltage-like state.
+dt : float
+    Sampling interval of the drive.
+current : npt.ArrayLike
+    Drive, one finite value per step.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float | int&#93;
+    Both state traces, the spike trace, both final states and the number of spikes.
+
+---
+
+## Module `accel.julia.neurons.rk4_neurons`
+
+### Function `simulate_rk4_neuron(model_name, current_trace, dt)`
+Julia-backed RK4 batch simulator for the first priority neuron models.
+
+The returned schema mirrors ``sc_neurocore_engine.py_rk4_neuron_simulate``:
+state trajectories, zero-based spike indices, and ``n_steps``. An
+:class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+model_name : str
+    Name of the model: Izhikevich, Hodgkin-Huxley or AdEx, in any spelling of the case.
+current_trace : npt.ArrayLike
+    Input current, one finite value per sample.
+dt : float | None, default=None
+    Time step; without it the default of the model.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The state traces, the indices of the samples with a spike and the number of samples.
+
+Raises
+------
+ValueError
+    If the model is unknown or the trace is not a non-empty row of finite numbers.
+
+---
+
 ## Module `accel.julia.neurons.sc_adaptive_threshold_map`
 
 ### Function `simulate_sc_adaptive_threshold_map(x, theta, k, beta, gamma, theta_spike, x_threshold, current)`
@@ -1939,6 +2116,106 @@ Run the complete sampled APSDM trace in Julia.
 
 ### Function `simulate_sc_sigma_delta_accumulator(currents, *, sigma, v_threshold)`
 Run the complete retained bipolar accumulator trace in Julia.
+
+---
+
+## Module `accel.julia.neurons.wilson_cowan`
+
+### Function `simulate_wilson_cowan(e_init, i_init, w_ee, w_ei, w_ie, w_ii, tau_e, tau_i, a, theta, dt, ext_input)`
+Run the Julia-accelerated N-step Wilson-Cowan simulator.
+
+The external drive must be a one-dimensional time series. The wrapper
+validates that shape before Julia dispatch so the kernel never receives an
+implicitly flattened matrix. Returned values match
+``sc_neurocore_engine.py_wilson_cowan_simulate``: per-step ``e`` and ``i``
+arrays plus final scalar rates. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the
+kernel is missing.
+
+Parameters
+----------
+e_init : float
+    Initial rate of the excitatory population.
+i_init : float
+    Initial rate of the inhibitory population.
+w_ee : float
+    Weight from the excitatory to the excitatory population.
+w_ei : float
+    Weight with which the inhibitory population lowers the excitatory one.
+w_ie : float
+    Weight with which the excitatory population drives the inhibitory one.
+w_ii : float
+    Weight from the inhibitory to the inhibitory population.
+tau_e : float
+    Time constant of the excitatory population.
+tau_i : float
+    Time constant of the inhibitory population.
+a : float
+    Slope of the response function.
+theta : float
+    Threshold of the response function.
+dt : float
+    Time step.
+ext_input : npt.ArrayLike
+    External drive, one value per step.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
+    Both rate traces after the update and the two final rates.
+
+---
+
+## Module `accel.julia.neurons.wong_wang`
+
+### Function `simulate_wong_wang(s1_init, s2_init, noise1_init, noise2_init, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt, stim1, stim2, xi)`
+Run the Julia implementation of the published Euler/OU recurrence.
+
+An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+s1_init : float
+    Initial NMDA gating fraction of the first population.
+s2_init : float
+    Initial NMDA gating fraction of the second population.
+noise1_init : float
+    Initial Ornstein-Uhlenbeck current of the first population.
+noise2_init : float
+    Initial Ornstein-Uhlenbeck current of the second population.
+tau_s : float
+    Time constant of the NMDA gates.
+tau_ampa : float
+    Time constant of the AMPA noise currents.
+gamma : float
+    Kinetic factor of the gate activation.
+j_n : float
+    Coupling of a population to itself.
+j_cross : float
+    Coupling between the two populations.
+i_0 : float
+    Common background current.
+sigma : float
+    Amplitude of the noise currents.
+dt : float
+    Time step.
+stim1 : npt.ArrayLike
+    External current of the first population, one value per step.
+stim2 : npt.ArrayLike
+    External current of the second population, one value per step.
+xi : npt.ArrayLike
+    Standard-normal samples, two per step, interleaved.
+
+Returns
+-------
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
+    Six traces after the update and the four final dynamic states.
+
+Raises
+------
+ValueError
+    If the three input traces do not have matching lengths.
 
 ---
 

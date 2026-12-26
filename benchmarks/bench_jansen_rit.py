@@ -70,7 +70,8 @@ SOURCE_PATHS = (
     "src/sc_neurocore/accel/go/services/jansen_rit.go",
     "src/sc_neurocore/accel/go/services/jansen_rit_test.go",
     "src/sc_neurocore/accel/jansen_rit.py",
-    "src/sc_neurocore/accel/julia/neurons/__init__.py",
+    "src/sc_neurocore/accel/julia/kernel.py",
+    "src/sc_neurocore/accel/julia/neurons/jansen_rit.py",
     "src/sc_neurocore/accel/julia/neurons/jansen_rit.jl",
     "src/sc_neurocore/accel/mojo/jansen_rit/__init__.py",
     "src/sc_neurocore/accel/mojo/jansen_rit/jansen_rit.mojo",
@@ -293,6 +294,25 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Measure every backend and write the record.
+
+    Parameters
+    ----------
+    argv : list[str] | None, default=None
+        Arguments of the command line; without them those of the process.
+
+    Returns
+    -------
+    int
+        Exit code of the command.
+
+    Raises
+    ------
+    ValueError
+        If the number of steps or of repeats is not positive.
+    RuntimeError
+        If no Python result stands before the native ones.
+    """
     args = _parser().parse_args(argv)
     if args.steps <= 0 or args.repeats <= 0:
         raise ValueError("steps and repeats must be positive")

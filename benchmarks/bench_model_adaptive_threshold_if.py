@@ -68,7 +68,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/accel/go/adaptive_threshold_if/adaptive_threshold_if.go",
     "src/sc_neurocore/accel/go/services/adaptive_threshold_if.go",
     "src/sc_neurocore/accel/go/services/adaptive_threshold_if_test.go",
-    "src/sc_neurocore/accel/julia/neurons/__init__.py",
+    "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py",
     "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl",
     "src/sc_neurocore/accel/mojo/kernels/adaptive_threshold_if.mojo",
     "src/sc_neurocore/accel/mojo/pixi.lock",
@@ -360,6 +360,25 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Measure every backend and write the record.
+
+    Parameters
+    ----------
+    argv : list[str] | None, default=None
+        Arguments of the command line; without them those of the process.
+
+    Returns
+    -------
+    int
+        Exit code of the command.
+
+    Raises
+    ------
+    ValueError
+        If the number of steps or of repeats is not positive.
+    RuntimeError
+        If no Python result stands before the native ones.
+    """
     args = _parser().parse_args(argv)
     if args.steps <= 0 or args.repeats <= 0:
         raise ValueError("steps and repeats must be positive")

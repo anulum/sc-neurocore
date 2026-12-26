@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6348
+expected_file_count = 6362
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -20769,14 +20769,6 @@ path = "tests/test_dispatcher_error_paths_input_validation_branches.py"
 rationale = "Exercise SC-NeuroCore: dispatcher error paths input validation branches."
 
 [[file]]
-path = "tests/test_dispatcher_error_paths_julia_missing_kernel_file.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths julia missing kernel file."
-
-[[file]]
-path = "tests/test_dispatcher_error_paths_julia_without_juliacall_installed.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths julia without juliacall installed."
-
-[[file]]
 path = "tests/test_dispatcher_error_paths_library_not_built_raises_import_error.py"
 rationale = "Exercise SC-NeuroCore: dispatcher error paths library not built raises import error."
 
@@ -25163,6 +25155,70 @@ rationale = "Conversion leaves the random state of its caller untouched."
 [[file]]
 path = "tests/test_conversion_if_benchmark_installation.py"
 rationale = "The comparison command runs from an installed package with its own scripts."
+
+[[file]]
+path = "src/sc_neurocore/accel/finite_vector.py"
+rationale = "One check for the input traces of the neuron backends."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/__init__.py"
+rationale = "Package that only passes the names of the Julia entry points on."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/wong_wang.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/jansen_rit.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/wilson_cowan.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/ermentrout_kopell_pop.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/resonate_and_fire.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/rk4_neurons.py"
+rationale = "Entry point of one Julia kernel: arguments, result and refusals."
+
+[[file]]
+path = "tests/test_accel_finite_vector.py"
+rationale = "Tests of the check of the input traces."
+
+[[file]]
+path = "tests/test_wong_wang_julia_parity.py"
+rationale = "Parity and refusals of the Julia Wong-Wang lane."
+
+[[file]]
+path = "benchmarks/bench_ermentrout_kopell_pop.py"
+rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/bench_jansen_rit.py"
+rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/bench_model_adaptive_threshold_if.py"
+rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/bench_model_resonate_and_fire.py"
+rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/bench_wilson_cowan.py"
+rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/bench_wong_wang.py"
+rationale = "Benchmark whose record binds the files that hold the code."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

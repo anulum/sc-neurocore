@@ -620,7 +620,6 @@ omit = [
     # NIR 1.0.4 or snnTorch.
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",            # JAX GPU backend
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",       # JAX dense layer
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py", # Optional Julia backend shim
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py", # Optional Julia backend shim
     # --- Neuron model files below 100 % in the measured union (114 of 177) ---
     # Listed one by one; every other neurons/models/ file is measured and must stay at 100 %.

@@ -49,6 +49,7 @@
           "changed": [
             ".github/workflows/ci.yml",
             "Cargo.lock",
+            "benchmarks/bench_model_adaptive_threshold_if.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/Cargo.toml",
             "engine/src/bindings/adaptive_threshold_if.rs",
@@ -57,6 +58,7 @@
             "src/sc_neurocore/accel/go/adaptive_threshold_if/__init__.py",
             "src/sc_neurocore/accel/go/adaptive_threshold_if/adaptive_threshold_if.go",
             "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl",
             "src/sc_neurocore/accel/mojo/adaptive_threshold_if/__init__.py",
             "src/sc_neurocore/accel/mojo/adaptive_threshold_if/adaptive_threshold_if.mojo",
@@ -107,9 +109,11 @@
           "changed": [
             ".github/workflows/ci.yml",
             "Cargo.lock",
+            "benchmarks/bench_model_alpha.py",
             "engine/Cargo.toml",
             "pyproject.toml",
             "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml"
           ],
@@ -649,11 +653,13 @@
           "attribution": "bound_script",
           "changed": [
             "Cargo.lock",
+            "benchmarks/bench_ermentrout_kopell_pop.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/Cargo.toml",
             "engine/src/neurons/mod.rs",
             "pyproject.toml",
             "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",
@@ -1054,9 +1060,11 @@
         {
           "attribution": "bound_script",
           "changed": [
+            "benchmarks/bench_jansen_rit.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/neurons/jansen_rit.rs",
             "engine/src/neurons/mod.rs",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/jansen_rit/__init__.py",
             "src/sc_neurocore/neurons/model_descriptors/JansenRitUnit.toml"
           ],
@@ -1669,10 +1677,12 @@
           "changed": [
             ".github/workflows/ci.yml",
             "Cargo.lock",
+            "benchmarks/bench_model_resonate_and_fire.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/Cargo.toml",
             "pyproject.toml",
             "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",
             "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py",
@@ -2396,7 +2406,9 @@
         {
           "attribution": "bound_script",
           "changed": [
+            "benchmarks/bench_wilson_cowan.py",
             "bridge/sc_neurocore_engine/__init__.py",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py",
             "src/sc_neurocore/neurons/model_descriptors/WilsonCowanUnit.toml"
           ],
@@ -2435,8 +2447,10 @@
         {
           "attribution": "bound_script",
           "changed": [
+            "benchmarks/bench_wong_wang.py",
             "bridge/sc_neurocore_engine/__init__.py",
             "engine/src/wong_wang.rs",
+            "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/wong_wang/__init__.py",
             "src/sc_neurocore/neurons/model_descriptors/WongWangUnit.toml"
           ],

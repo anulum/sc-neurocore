@@ -124,34 +124,15 @@ def test_alpha_julia_facade_is_not_in_package_init() -> None:
     assert Path(implementation_path).resolve() == Path(alpha.__file__).resolve()
 
 
-def test_julia_package_init_cannot_gain_model_implementations() -> None:
-    """Freeze legacy facade bodies; new model code belongs in dedicated modules."""
+def test_julia_package_init_defines_no_function_and_no_class() -> None:
+    """The package passes names on; the code of every model stands in a module of its own."""
     package_init = ROOT / "src/sc_neurocore/accel/julia/neurons/__init__.py"
     tree = ast.parse(package_init.read_text())
-    function_names = {
-        node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-    }
-    assert function_names == {
-        "_as_ermentrout_kopell_pop_input",
-        "_as_jansen_rit_input",
-        "_as_resonate_and_fire_input",
-        "_as_wilson_cowan_ext_input",
-        "_as_wong_wang_inputs",
-        "_dt_or_default",
-        "_ensure_ermentrout_kopell_pop_loaded",
-        "_ensure_jansen_rit_loaded",
-        "_ensure_resonate_and_fire_loaded",
-        "_ensure_rk4_neurons_loaded",
-        "_ensure_wilson_cowan_loaded",
-        "_ensure_wong_wang_loaded",
-        "_normalise_model_name",
-        "simulate_ermentrout_kopell_pop",
-        "simulate_jansen_rit",
-        "simulate_resonate_and_fire",
-        "simulate_rk4_neuron",
-        "simulate_wilson_cowan",
-        "simulate_wong_wang",
-    }
+    assert not [
+        node.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+    ]
 
 
 def test_julia_shared_runtime_is_owned_by_an_internal_module() -> None:
