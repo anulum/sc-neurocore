@@ -77,6 +77,7 @@ from __future__ import annotations
 import json
 import logging
 import tomllib
+import unicodedata
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -104,6 +105,12 @@ _SUPPORTED_SCHEMA_VERSIONS = {1, 2}
 
 # Directory containing bundled TOML/JSON schemas
 _SCHEMA_DIR = Path(__file__).parent / "model_schemas"
+
+# Latin letters that Unicode does not take apart into a letter of ASCII and an accent.
+_PLAIN_LETTERS = str.maketrans(
+    {"ł": "l", "ø": "o", "đ": "d", "ð": "d", "ħ": "h", "ı": "i"}
+    | {"ß": "ss", "æ": "ae", "œ": "oe", "þ": "th"}
+)
 
 
 def _load_toml(path: Path) -> dict[str, Any]:
@@ -508,8 +515,8 @@ class UniversalNeuron:
         Parameters
         ----------
         module_name : str, optional
-            Verilog module name.  Defaults to a sanitised version of the
-            model name.
+            Verilog module name.  Defaults to ``sc_`` and the letters and digits
+            of the model name, in their plain Latin form.
         **kwargs
             Forwarded to :func:`~sc_neurocore.compiler.equation_compiler.compile_to_verilog`.
 
@@ -517,13 +524,25 @@ class UniversalNeuron:
         -------
         str
             Generated Verilog source.
+
+        Raises
+        ------
+        EquationRefusal
+            If no module name is stated and the model name has letters that are
+            not Latin. Without them, different models would share one module name.
         """
         from sc_neurocore.compiler.equation_compiler import compile_to_verilog
 
         if module_name is None:
-            # Sanitise model name to valid Verilog identifier
-            raw = self.name.lower().replace("-", "_").replace(" ", "_")
-            module_name = "sc_" + "".join(c for c in raw if c.isalnum() or c == "_")
+            # Taken apart, a letter with an accent is the letter and a sign outside ASCII.
+            raw = unicodedata.normalize("NFKD", self.name.lower().translate(_PLAIN_LETTERS))
+            kept = [c for c in raw.replace("-", "_").replace(" ", "_") if c.isalnum() or c == "_"]
+            if not all(map(str.isascii, kept)):
+                raise EquationRefusal(
+                    f"The model name {self.name!r} has letters that are not Latin. "
+                    "State a module_name in ASCII."
+                )
+            module_name = "sc_" + "".join(kept)
 
         return compile_to_verilog(self._neuron, module_name=module_name, **kwargs)
 

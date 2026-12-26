@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6020
+    "test_files": 6021
   },
   "documentation": {
     "public_pages": [
@@ -9223,6 +9223,7 @@
       "tests/test_universal_dsl_format_parity.py",
       "tests/test_universal_dsl_introspection.py",
       "tests/test_universal_dsl_list_bundled_schemas.py",
+      "tests/test_universal_dsl_module_name.py",
       "tests/test_universal_dsl_parameter_overrides.py",
       "tests/test_universal_dsl_reset_and_state.py",
       "tests/test_universal_dsl_schema_export.py",

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6301
+expected_file_count = 6302
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24975,6 +24975,10 @@ rationale = "Contracts for the optional pint-based dimensional-unit helpers."
 [[file]]
 path = "tests/test_stochastic_doctor/test_diagnostics_without_the_native_core.py"
 rationale = "Without the native core the diagnostics give the same answers."
+
+[[file]]
+path = "tests/test_universal_dsl_module_name.py"
+rationale = "Names of the hardware modules that models give themselves."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
