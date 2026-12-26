@@ -258,6 +258,11 @@ class MPIRunner:
             local_spikes[idx] = spikes
         return local_spikes
 
+    def _own_draws(self) -> dict[str, Any] | tuple[Any, ...]:
+        """Return the generator state this rank starts with: its own stream of the seed."""
+        sequence = np.random.SeedSequence(self.network.seed, spawn_key=(self.rank,))
+        return np.random.RandomState(np.random.MT19937(sequence)).get_state()
+
     def run(
         self,
         n_steps: int,
@@ -272,28 +277,36 @@ class MPIRunner:
         ``start_step + n_steps - 1``; ``carried_spikes`` (keyed by population
         index) are the spikes of the step before, which the first step's
         projections deliver. Returns the last step's spikes, keyed the same way.
+
+        A model that draws from the process-wide NumPy generator gets a stream of
+        the network's seed for each rank. A later run of the same network goes on
+        with it, and the caller's own generator state is put back afterwards.
         """
-        np.random.seed(self.network.seed + self.rank)
         all_spikes: dict[int, np.ndarray[Any, Any]] = {
             i: np.zeros(p.n, dtype=np.int8) for i, p in enumerate(self._populations)
         }
         for index, spikes in (carried_spikes or {}).items():
             all_spikes[index] = np.asarray(spikes, dtype=np.int8).copy()
 
-        for t in range(n_steps):
-            pop_to_currents = self._currents(all_spikes)
-            local_spikes = self._step_local(pop_to_currents, all_spikes)
-            all_spikes = self._exchange_spikes(local_spikes)
+        callers_draws = np.random.get_state()
+        np.random.set_state(self.network.rank_draws or self._own_draws())
+        try:
+            for t in range(n_steps):
+                pop_to_currents = self._currents(all_spikes)
+                local_spikes = self._step_local(pop_to_currents, all_spikes)
+                all_spikes = self._exchange_spikes(local_spikes)
 
-            if self.rank == 0:
-                net = self.network
-                for mon in net.spike_monitors:
-                    idx = self._index_of.get(id(mon.population))
-                    if idx is not None and idx in all_spikes:
-                        mon.record(all_spikes[idx], start_step + t)
-                for rate_mon in net.rate_monitors:
-                    idx = self._index_of.get(id(rate_mon.population))
-                    if idx is not None and idx in all_spikes:
-                        rate_mon.record(all_spikes[idx], start_step + t, dt)
-
+                if self.rank == 0:
+                    net = self.network
+                    for mon in net.spike_monitors:
+                        idx = self._index_of.get(id(mon.population))
+                        if idx is not None and idx in all_spikes:
+                            mon.record(all_spikes[idx], start_step + t)
+                    for rate_mon in net.rate_monitors:
+                        idx = self._index_of.get(id(rate_mon.population))
+                        if idx is not None and idx in all_spikes:
+                            rate_mon.record(all_spikes[idx], start_step + t, dt)
+        finally:
+            self.network.rank_draws = np.random.get_state()
+            np.random.set_state(callers_draws)
         return all_spikes

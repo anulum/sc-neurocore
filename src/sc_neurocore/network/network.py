@@ -80,6 +80,9 @@ class Network:
         self._clock_dt: float | None = None
         self._spike_captures: dict[SpikeMonitor, SpikeCapture] = {}
         self._last_spikes: dict[int, np.ndarray[Any, Any]] = {}
+        #: Where this rank's draws from the process-wide NumPy generator have got to in
+        #: the MPI runs of this network; None before the first one.
+        self.rank_draws: dict[str, Any] | tuple[Any, ...] | None = None
         for obj in objects:
             self.add(obj)
 

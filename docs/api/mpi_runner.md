@@ -251,7 +251,7 @@ bandwidth (≥ 10 GB/s) but worth noting on slower interconnects.
 (pseudocode):
 
 ```python
-np.random.seed(network.seed + rank)         # deterministic per-rank RNG
+np.random.set_state(network.rank_draws or first_state(network.seed, rank))
 all_spikes = {i: zeros(pop.n) for i, pop in enumerate(populations)}
 
 for t in range(n_steps):
@@ -281,10 +281,11 @@ Key invariants:
 - **Spike causality** — projections see the spikes of the *previous* step's
   exchange, as in the Python backend: the spikes of step `t-1` drive the
   currents of step `t`.
-- **Random draws** — each rank seeds the process-wide NumPy generator with
-  `network.seed + rank`, so a model that draws from it gets another,
-  repeatable sequence on each rank. The connectivity is built before the run
-  and is the same on every rank.
+- **Random draws** — a model that draws from the process-wide NumPy generator
+  gets a repeatable stream of its own on each rank, spawned from the seed of the
+  network with `SeedSequence`. A later run of the network goes on with the
+  stream, and the state the caller's generator had is put back after each run.
+  The connectivity is built before the run and is the same on every rank.
 - **Monitor centralisation** — only rank 0 records, so monitor data is
   available only on rank 0. Other ranks must broadcast or write per-rank
   files if their data matters.
@@ -390,11 +391,11 @@ the `Population`.
 
 See §4. Affects performance, not correctness.
 
-### 12.4 `run` seeds the process-wide NumPy generator
+### 12.4 Draws depend on the number of ranks
 
-`run` calls `np.random.seed(network.seed + rank)` and does not restore the
-earlier state. Code that draws from NumPy's process-wide generator after the run
-continues from the runner's state; give it a generator of its own.
+A model that draws from the process-wide NumPy generator gets other numbers on
+another number of ranks, and others than under the Python backend. A model with a
+`seed` parameter has a generator per neuron and gives the same run everywhere.
 
 ---
 
