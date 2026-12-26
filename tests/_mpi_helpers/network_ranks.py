@@ -26,7 +26,14 @@ import numpy as np
 
 from mpi4py import MPI
 
-from sc_neurocore.network import Network, Population, Projection, RateMonitor, SpikeMonitor
+from sc_neurocore.network import (
+    Network,
+    Population,
+    Projection,
+    RateMonitor,
+    SpikeMonitor,
+    StateMonitor,
+)
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 
@@ -75,6 +82,16 @@ class FailingNeuron(CountingNeuron):
         return super().step(current)
 
 
+class LeavingNeuron(CountingNeuron):
+    """End the program in the third step."""
+
+    def step(self, current: float) -> int:
+        """Advance like the other neurons until the third step."""
+        if self.steps == 2:
+            sys.exit("this neuron ends the program")
+        return super().step(current)
+
+
 class DrawingNeuron(CountingNeuron):
     """Draw its input from the process-wide NumPy generator."""
 
@@ -99,6 +116,63 @@ class LockingNeuron(CountingNeuron):
         """Advance like the other neurons and keep a new lock."""
         self.lock = threading.Lock()
         return super().step(current)
+
+
+class HalfLockedNeuron(CountingNeuron):
+    """Hold a lock on the last rank only."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        if MPI.COMM_WORLD.Get_size() - 1 == RANK:
+            self.lock = threading.Lock()
+
+
+class DecliningNeuron(CountingNeuron):
+    """Refuse the state of another neuron."""
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Raise on every rank that did not step the neuron."""
+        raise LookupError("this neuron takes no state")
+
+
+class CountedPopulation(Population):
+    """Count the steps that its Python neurons take.
+
+    Attributes
+    ----------
+    python_steps : int, default=0
+        How often the neurons were stepped in Python.
+    """
+
+    python_steps: int = 0
+
+    def step_all(
+        self, currents: np.ndarray[Any, Any], spike_gating: bool = False
+    ) -> np.ndarray[Any, Any]:
+        """Step like every population and count it."""
+        self.python_steps += 1
+        return super().step_all(currents, spike_gating)
+
+
+class WidePopulation(Population):
+    """Give the spikes as 64-bit integers, as a vectorised model may."""
+
+    def step_all(
+        self, currents: np.ndarray[Any, Any], spike_gating: bool = False
+    ) -> np.ndarray[Any, Any]:
+        """Step like every population and widen the spikes."""
+        return super().step_all(currents, spike_gating).astype(np.int64)
+
+
+class GradedPopulation(Population):
+    """Give half a spike for each neuron that spikes."""
+
+    def step_all(
+        self, currents: np.ndarray[Any, Any], spike_gating: bool = False
+    ) -> np.ndarray[Any, Any]:
+        """Step like every population and halve the spikes."""
+        halved: np.ndarray[Any, Any] = super().step_all(currents, spike_gating) / 2
+        return halved
 
 
 class FailingMonitor(SpikeMonitor):
@@ -177,8 +251,8 @@ def equations() -> Network:
 
 def engine() -> Network:
     """Return a population that the native engine steps and one that drives it."""
-    first = Population(CountingNeuron, 4)
-    second = Population("SCLapicqueLIFNeuron", 3)
+    first = CountedPopulation(CountingNeuron, 4)
+    second = CountedPopulation("SCLapicqueLIFNeuron", 3)
     return Network(
         first,
         second,
@@ -186,6 +260,34 @@ def engine() -> Network:
         SpikeMonitor(first),
         SpikeMonitor(second),
     )
+
+
+def wide() -> Network:
+    """Return two populations that give their spikes as 64-bit integers."""
+    first, second = (WidePopulation(CountingNeuron, n) for n in (3, 2))
+    return Network(
+        first,
+        second,
+        Projection(first, second, weight=0.5),
+        Projection(second, first, weight=0.25, delay=2.0),
+        SpikeMonitor(first),
+        SpikeMonitor(second),
+    )
+
+
+def differing_delays() -> Network:
+    """Return a network whose projection has another delay on every rank."""
+    source, target = Population(CountingNeuron, 2), Population(CountingNeuron, 2)
+    return Network(source, target, Projection(source, target, weight=1.0, delay=2.0 + RANK))
+
+
+def watched_on_the_last_rank() -> Network:
+    """Return a network in which only the last rank asks for the traces of a population."""
+    watched = Population(CountingNeuron, 2)
+    network = Network(watched, Population(CountingNeuron, 2))
+    if MPI.COMM_WORLD.Get_size() - 1 == RANK:
+        network.add(StateMonitor(watched, ["v"]))
+    return network
 
 
 def described(network: Network) -> dict[str, Any]:
@@ -201,6 +303,11 @@ def described(network: Network) -> dict[str, Any]:
             [axis.tolist() for axis in monitor.raster_data()] for monitor in network.spike_monitors
         ],
         "rates": [monitor.rate.tolist() for monitor in network.rate_monitors],
+        "python_steps": [
+            population.python_steps
+            for population in network.populations
+            if isinstance(population, CountedPopulation)
+        ],
     }
 
 
@@ -229,7 +336,7 @@ def refusal(network: Network, **settings: Any) -> dict[str, Any]:
     """Run a network that cannot finish and return the error and what the run left."""
     try:
         network.run(0.01, backend="mpi", **settings)
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         cause = error.__cause__
         return {
             "error": [type(error).__name__, str(error)],
@@ -274,6 +381,13 @@ def three_inputs() -> Network:
     )
 
 
+def owners(populations: int) -> list[int]:
+    """Return which rank stepped each population, as this rank holds it after the run."""
+    network = Network(*(Population(CountingNeuron, 1) for _ in range(populations)))
+    network.run(0.002, backend="mpi")
+    return [population.neurons[0].stepped_by for population in network.populations]
+
+
 def draws(seed: int, *runs: int) -> dict[str, Any]:
     """Return the draws of a population on every rank and what the caller draws next."""
     network = Network(
@@ -294,11 +408,16 @@ CASES: dict[str, Callable[[], Any]] = {
     "engine": lambda: compared(engine, (40, "mpi"), (20, "python")),
     "unregistered": lambda: compared(unregistered, (9, "mpi")),
     "three-inputs": lambda: compared(three_inputs, (2, "mpi")),
-    "owners": lambda: [
-        [population.neurons[0].stepped_by for population in network.populations]
-        for network in [Network(*(Population(CountingNeuron, 1) for _ in range(5)))]
-        if network.run(0.002, backend="mpi") is None
-    ],
+    "wide-spikes": lambda: compared(wide, (20, "mpi"), (5, "python")),
+    "graded-spikes": lambda: refusal(
+        Network(Population(CountingNeuron, 2), GradedPopulation(CountingNeuron, 2, label="graded"))
+    ),
+    "differing-delays": lambda: refusal(differing_delays()),
+    "watched-on-the-last-rank": lambda: refusal(watched_on_the_last_rank()),
+    "leaving-neuron": lambda: refusal(
+        Network(Population(CountingNeuron, 2), Population(LeavingNeuron, 2))
+    ),
+    "owners": lambda: owners(5),
     "failing-neuron": lambda: refusal(
         Network(Population(CountingNeuron, 2), Population(FailingNeuron, 2))
     ),
@@ -309,6 +428,12 @@ CASES: dict[str, Callable[[], Any]] = {
     ),
     "locking-neuron": lambda: refusal(
         Network(Population(CountingNeuron, 2), Population(LockingNeuron, 2, label="locked"))
+    ),
+    "half-locked-neuron": lambda: refusal(
+        Network(Population(CountingNeuron, 2), Population(HalfLockedNeuron, 2, label="locked"))
+    ),
+    "declining-neuron": lambda: refusal(
+        Network(Population(DecliningNeuron, 2), *(Population(CountingNeuron, 2) for _ in range(2)))
     ),
     "draws-once": lambda: draws(5, 6),
     "draws-twice": lambda: draws(5, 2, 4),

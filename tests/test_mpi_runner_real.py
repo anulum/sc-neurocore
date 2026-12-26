@@ -23,19 +23,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.engine_requirement import require_engine
 from tests.mpi_ranks import RUN_ON_MPI, RankRun, run_ranks
 from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("ranks", [1, 2, 3])
-@pytest.mark.parametrize("case", ["chain", "equations", "three-inputs", "unregistered"])
+@pytest.mark.parametrize(
+    "case", ["chain", "equations", "three-inputs", "unregistered", "wide-spikes"]
+)
 def test_a_run_gives_what_the_python_backend_gives(tmp_path: Path, case: str, ranks: int) -> None:
-    """The monitors of rank 0 hold the spikes and rates of a run in one process."""
+    """Spikes, rates and voltages are the ones of a run in one process, to the last bit."""
     run = run_ranks(ranks, case, tmp_path)
     assert run.returncode == 0, run.output
     first = run.ranks[0]
-    for part in ("spikes", "rates"):
-        assert first["network"][part] == first["reference"][part]
+    assert first["network"] == first["reference"]
 
 
 def test_the_currents_are_added_in_the_order_of_the_network(tmp_path: Path) -> None:
@@ -47,12 +49,76 @@ def test_the_currents_are_added_in_the_order_of_the_network(tmp_path: Path) -> N
     assert target["received"] == "0.6000000000000001"
 
 
+@pytest.mark.parametrize("case", ["chain", "equations", "three-inputs", "unregistered"])
+def test_every_rank_holds_the_whole_network_after_a_run(tmp_path: Path, case: str) -> None:
+    """A rank also has the neurons and the delayed currents that the others have stepped."""
+    run = run_ranks(3, case, tmp_path)
+    assert run.returncode == 0, run.output
+    for record in run.ranks:
+        for part in ("voltages", "states", "in_flight"):
+            assert record["network"][part] == record["reference"][part]
+
+
+def test_a_network_goes_on_after_a_run_on_several_ranks(tmp_path: Path) -> None:
+    """Two runs on the ranks and one in Python are one longer run on every rank."""
+    run = run_ranks(2, "chain-in-parts", tmp_path)
+    assert run.returncode == 0, run.output
+    first, second = run.ranks
+    assert first["network"] == first["reference"]
+    assert second["network"]["states"] == second["reference"]["states"]
+
+
+def test_the_engine_steps_a_population_of_its_rank(tmp_path: Path) -> None:
+    """A rank whose models the engine has gives the same spikes and voltages through it."""
+    require_engine()
+    run = run_ranks(2, "engine", tmp_path)
+    assert run.returncode == 0, run.output
+    first, second = run.ranks
+    # Forty steps under MPI and twenty in Python: rank 1 has the engine for its population.
+    assert first["network"].pop("python_steps") == [60, 20]
+    assert second["network"]["python_steps"] == [20, 20]
+    assert first["reference"].pop("python_steps") == [60, 60]
+    assert first["network"] == first["reference"]
+    assert len(first["reference"]["spikes"][1][0]) > 0
+    assert second["network"]["voltages"] == second["reference"]["voltages"]
+
+
+@pytest.mark.parametrize(
+    ("ranks", "owners"), [(1, [0] * 5), (2, [0, 1, 0, 1, 0]), (7, [0, 1, 2, 3, 4])]
+)
+def test_the_populations_are_dealt_to_the_ranks_in_turn(
+    tmp_path: Path, ranks: int, owners: list[int]
+) -> None:
+    """Each population is stepped by one rank; ranks without a population take part too."""
+    run = run_ranks(ranks, "owners", tmp_path)
+    assert run.returncode == 0, run.output
+    assert run.ranks == [owners] * ranks
+
+
 @pytest.mark.parametrize(
     ("case", "failing", "error"),
     [
         ("failing-neuron", 1, ["ArithmeticError", "this neuron takes two steps only"]),
         ("failing-monitor", 0, ["OSError", "this monitor is full"]),
         ("failing-last-monitor", 0, ["OSError", "this monitor is full"]),
+        ("leaving-neuron", 1, ["SystemExit", "this neuron ends the program"]),
+        (
+            "graded-spikes",
+            1,
+            [
+                "ValueError",
+                "the spikes of population 'graded' are not whole numbers from -128 to 127, "
+                "which is what the ranks exchange; use backend='python'",
+            ],
+        ),
+        (
+            "watched-on-the-last-rank",
+            2,
+            [
+                "NotImplementedError",
+                "state monitors are not supported by the MPI backend; use backend='python'",
+            ],
+        ),
     ],
 )
 def test_an_error_on_one_rank_ends_the_run_on_all(
@@ -64,6 +130,68 @@ def test_an_error_on_one_rank_ends_the_run_on_all(
     told = f"rank {failing} stopped this run; the error is reported there"
     for rank, record in enumerate(run.ranks):
         assert record["error"] == (error if rank == failing else ["RuntimeError", told])
+
+
+@pytest.mark.parametrize(
+    ("case", "cause", "steps"),
+    [
+        ("locked-neuron", "TypeError", 0),
+        ("locking-neuron", "TypeError", 10),
+    ],
+)
+def test_a_neuron_that_cannot_reach_the_other_ranks_is_refused(
+    tmp_path: Path, case: str, cause: str, steps: int
+) -> None:
+    """All ranks learn of it: before the first step, or after a run that made it so."""
+    run = run_ranks(2, case, tmp_path)
+    assert run.returncode == 0, run.output
+    message = (
+        "the neurons of population 'locked' hold state that cannot be sent to another rank; "
+        "use backend='python'"
+    )
+    owner = run.ranks[1]
+    assert owner["error"] == ["StateCannotTravel", message]
+    assert owner["cause"][0] == cause
+    assert owner["steps"][1] == [steps, steps]
+    told = ["RuntimeError", "rank 1 stopped this run; the error is reported there"]
+    assert run.ranks[0]["error"] == (owner["error"] if steps == 0 else told)
+
+
+def test_a_neuron_that_one_rank_alone_cannot_send_stops_all_before_the_first_step(
+    tmp_path: Path,
+) -> None:
+    """The ranks may build different neurons; the first two do not begin without the last."""
+    run = run_ranks(3, "half-locked-neuron", tmp_path)
+    assert run.returncode == 0, run.output
+    told = ["RuntimeError", "rank 2 stopped this run; the error is reported there"]
+    assert [record["error"] for record in run.ranks[:2]] == [told, told]
+    assert run.ranks[2]["error"][0] == "StateCannotTravel"
+    assert [record["steps"] for record in run.ranks] == [[[0, 0], [0, 0]]] * 3
+
+
+def test_a_neuron_that_does_not_take_the_state_is_an_error_on_every_rank(tmp_path: Path) -> None:
+    """Two of three ranks fail after the last step; the one that stepped the neuron learns of it."""
+    run = run_ranks(3, "declining-neuron", tmp_path)
+    assert run.returncode == 0, run.output
+    declined = ["LookupError", "this neuron takes no state"]
+    told = ["RuntimeError", "rank 1 stopped this run; the error is reported there"]
+    assert [record["error"] for record in run.ranks] == [told, declined, declined]
+
+
+def test_ranks_with_other_delays_all_learn_of_it(tmp_path: Path) -> None:
+    """The delayed currents of a projection fit no rank that has built it with another delay."""
+    run = run_ranks(3, "differing-delays", tmp_path)
+    assert run.returncode == 0, run.output
+    refused = ["ValueError", "the state belongs to a projection with other delays"]
+    told = ["RuntimeError", "rank 0 stopped this run; the error is reported there"]
+    assert [record["error"] for record in run.ranks] == [refused, told, refused]
+
+
+def test_such_a_neuron_runs_on_a_single_rank(tmp_path: Path) -> None:
+    """Nothing has to travel where one process steps everything."""
+    run = run_ranks(1, "locked-neuron", tmp_path)
+    assert run.returncode == 0, run.output
+    assert run.ranks == [{"error": None}]
 
 
 def drawn_by_its_owner(run: RankRun) -> list[list[list[float]]]:

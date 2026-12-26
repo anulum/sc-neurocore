@@ -30,6 +30,7 @@ from sc_neurocore.network import rust_dispatch
 from sc_neurocore.network.rust_dispatch import (
     draws_process_random,
     evolving_state,
+    neuron_vector,
     population_divergence,
 )
 from sc_neurocore.neurons import models as model_registry
@@ -121,3 +122,19 @@ def test_process_randomness_without_hidden_state_is_a_divergence(
     assert "process-wide random generators" in population_divergence(population)
     assert np.array_equal(np.random.get_state()[1], numpy_before)
     assert random.getstate() == stdlib_before
+
+
+@pytest.mark.parametrize("values", [[1.0, 2.0], np.array([1, 0], dtype=np.uint8)])
+def test_a_vector_with_a_value_per_neuron_keeps_its_values_and_type(values: Any) -> None:
+    """The array is contiguous, as the engine wants it."""
+    vector = neuron_vector(np.repeat(values, 2)[::2], 2, "the currents")
+    assert vector.tolist() == list(values)
+    assert vector.dtype == np.asarray(values).dtype
+    assert vector.flags["C_CONTIGUOUS"]
+
+
+@pytest.mark.parametrize("values", [[], [1.0], [1.0, 2.0, 3.0], [[1.0, 2.0]], 4.0])
+def test_a_vector_with_another_count_is_refused(values: Any) -> None:
+    """The refusal says which values and how many there should be."""
+    with pytest.raises(ValueError, match=r"the voltages have shape .*, expected \(2,\)"):
+        neuron_vector(values, 2, "the voltages")

@@ -72,7 +72,7 @@ falls back to `'python'`.
 | `all_to_all` | `topology.py` | Dense connectivity |
 | `export_verilog` | `export.py` | Multi-population LIF → Verilog |
 | `MPIRunner` | `mpi_runner.py` | Distributed simulation runner |
-| `HAS_MPI` | `mpi_runner.py` | `bool` — was `mpi4py` importable? |
+| `HAS_MPI` | `mpi_runner.py` | `bool` — did `mpi4py` load with an MPI library? |
 
 The package also re-exports `CorticalColumn`, `PINGCircuit` and the Compte
 working-memory network (`SCCompteWMNetwork` with its specifications, receipts
@@ -508,7 +508,11 @@ each rank r:
     step local populations → local_spikes
     Allgatherv local_spikes → all_spikes
     if r == 0: feed monitors with all_spikes
+  every population and every delay → all ranks
 ```
+
+After the run every rank holds the whole network, so it can be read there and go
+on with another backend. The monitors are filled on rank 0.
 
 The rank that steps the target of a projection delivers it. A rank steps its
 populations through the Rust engine when the engine is importable, exposes `step_population` and supports every local model
@@ -524,8 +528,8 @@ protocol.
 
 `tests/test_mpi_runner_real.py` starts the runner under `mpirun` on one to three
 ranks and compares its spikes with the ones of the Python backend; the hosted CI
-runs it with Open MPI. `tests/test_mpi_runner.py`
-checks the refusals, the packing and the per-rank Rust stepping on one process.
+runs it with Open MPI. `tests/test_mpi_runner.py` checks the refusals and a host
+without `mpi4py`.
 
 The runner does not carry spike gating, FIM feedback, embedded stimuli, state
 monitors or plasticity; the dispatcher refuses them (§3.4).

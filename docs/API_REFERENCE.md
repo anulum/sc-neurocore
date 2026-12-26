@@ -35174,19 +35174,31 @@ Population firing rate in time bins.
 ### Class `MPIRunner`
 MPI-distributed network simulation.
 
-Partitions populations across MPI ranks via round-robin assignment.
-Each rank steps only its local populations; spikes propagate via
-``MPI_Allgatherv`` every timestep.
+Populations are dealt to the ranks in turn. Each rank steps only its own;
+the spikes travel via ``MPI_Allgatherv`` every timestep.
 
-Each rank steps supported local populations through the Rust engine's
-``step_population`` API when the extension is importable and every
-local model on the rank is supported. Otherwise the runner falls back
-to ``Population.step_all`` for CPU-only environments. ``spike_gating``
-and ``fim_lambda`` are unsupported by this runner — the
-``Network._run_mpi`` dispatcher raises ``NotImplementedError`` when
-either is requested with ``backend='mpi'``.
+A rank steps its populations through the Rust engine's ``step_population``
+when the extension is importable, supports every model of the rank and
+would build exactly these neurons. Otherwise it uses
+``Population.step_all``. What the runner cannot carry (``spike_gating``,
+``fim_lambda``, embedded stimuli, state monitors, plasticity) is refused by
+``Network.run(backend="mpi")``, which gives the refusal to the runner: a rank
+that refused on its own would leave the others waiting for it.
 
-- **__init__**(network)
+A :class:`RuntimeError` says that ``mpi4py`` or an MPI library is missing, and a
+:class:`~sc_neurocore.network.population_transfer.StateCannotTravel` that a neuron
+holds state that cannot be sent to the other ranks. If only some ranks have such a
+neuron, the others raise a :class:`RuntimeError` that names one of them.
+
+Parameters
+----------
+network : Network
+    The network, built alike on every rank.
+refusal : Exception | None, default=None
+    Why this rank does not run the network. It is raised here, and the other
+    ranks raise a :class:`RuntimeError` that names this one.
+
+- **__init__**(network, refusal)
 - **run**(n_steps, dt, start_step, carried_spikes)
   - Run the distributed simulation for *n_steps* timesteps.
 
@@ -35274,6 +35286,47 @@ ValueError
 
 ---
 
+## Module `network.population_transfer`
+
+### Class `StateCodec`
+Turn objects into bytes and back, as ``mpi4py.MPI.pickle`` and ``pickle`` do.
+
+- **dumps**(obj, /)
+  - Return the bytes of an object, or raise when it cannot leave its process.
+- **loads**(data, /)
+  - Return the object of such bytes.
+
+### Class `StateCannotTravel`
+A population holds state that cannot be sent to another process.
+
+
+### Class `PopulationTransfer`
+Send the state of one population and put it into another process's copy.
+
+Built before a run, on every rank alike, it finds out which attributes stay
+where they are and refuses a population whose state cannot travel, so that
+all ranks refuse it together and none has stepped anything.
+
+Parameters
+----------
+population : Population
+    The population of this process.
+codec : StateCodec
+    What turns the state into bytes and back.
+
+Raises
+------
+StateCannotTravel
+    If a neuron holds state that cannot leave its process.
+
+- **__init__**(population, codec)
+- **pack**()
+  - Return the state of this population for the other processes.
+- **unpack**(data)
+  - Put the state another process packed into the neurons of this one.
+
+---
+
 ## Module `network.projection`
 
 ### Class `Projection`
@@ -35315,6 +35368,10 @@ delay : float, array-like, or 0
   - Number of synaptic connections.
 - **has_pending**()
   - Return whether delayed current is still in flight from earlier steps.
+- **delay_state**()
+  - Return what is on its way through the delays and the place of the next step.
+- **restore_delay_state**(state)
+  - Continue with what :meth:`delay_state` of an equal projection returned.
 - **delay_mode**()
   - Delay mode: 'none', 'uniform', or 'per_synapse'.
 - **delay_steps**()
@@ -35485,6 +35542,28 @@ Returns
 -------
 list of str
     Empty when the whole network can be dispatched without changing it.
+
+### Function `neuron_vector(values, neurons, name)`
+Return values as an array with one entry per neuron.
+
+Parameters
+----------
+values : Any
+    What crosses the boundary to the engine: currents, spikes or voltages.
+neurons : int
+    How many neurons the population has.
+name : str
+    What the values are, for the refusal.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The values as a contiguous array of their own type.
+
+Raises
+------
+ValueError
+    If there is not exactly one value per neuron.
 
 ---
 

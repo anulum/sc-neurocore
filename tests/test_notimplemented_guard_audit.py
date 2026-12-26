@@ -112,31 +112,6 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
     ),
     _RaiseSite(
         "src/sc_neurocore/network/network.py",
-        "Network._run_mpi",
-        "spike_gating is not supported",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/network/network.py",
-        "Network._run_mpi",
-        "fim_lambda > 0",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/network/network.py",
-        "Network._run_mpi",
-        "embedded stimuli",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/network/network.py",
-        "Network._run_mpi",
-        "state monitors",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/network/network.py",
-        "Network._run_mpi",
-        "synaptic plasticity",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/network/network.py",
         "Network.to_torch",
         "embedded stimuli",
     ),

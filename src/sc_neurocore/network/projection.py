@@ -275,6 +275,47 @@ class Projection:
         history = getattr(self, "_spike_history", None)
         return self._per_syn_delays is not None and history is not None and bool(np.any(history))
 
+    def delay_state(self) -> tuple[np.ndarray[Any, Any], int] | None:
+        """Return what is on its way through the delays and the place of the next step.
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], int] | None
+            A copy of the ring buffer, currents for a uniform delay and spikes for
+            delays per synapse, and the row the next step uses. None without a delay.
+        """
+        if self._delay_buf is not None:
+            return self._delay_buf.copy(), self._delay_idx
+        if self._per_syn_delays is not None:
+            return self._spike_history.copy(), self._hist_idx
+        return None
+
+    def restore_delay_state(self, state: tuple[np.ndarray[Any, Any], int] | None) -> None:
+        """Continue with what :meth:`delay_state` of an equal projection returned.
+
+        Parameters
+        ----------
+        state : tuple[np.ndarray[Any, Any], int] | None
+            The ring buffer and the row of the next step, None without a delay.
+
+        Raises
+        ------
+        ValueError
+            If the state belongs to a projection with other delays.
+        """
+        own = self.delay_state()
+        if state is None or own is None:
+            if state is not own:
+                raise ValueError("the state belongs to a projection with other delays")
+            return
+        buffer, row = state
+        if buffer.shape != own[0].shape or not 0 <= row < len(buffer):
+            raise ValueError("the state belongs to a projection with other delays")
+        if self._delay_buf is not None:
+            self._delay_buf, self._delay_idx = buffer.copy(), row
+        else:
+            self._spike_history, self._hist_idx = buffer.copy(), row
+
     @property
     def delay_mode(self) -> str:
         """Delay mode: 'none', 'uniform', or 'per_synapse'."""

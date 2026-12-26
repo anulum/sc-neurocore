@@ -428,12 +428,41 @@ def network_divergences(populations: Iterable[Population]) -> list[str]:
     return [reason for reason in map(population_divergence, populations) if reason]
 
 
+def neuron_vector(values: Any, neurons: int, name: str) -> np.ndarray[Any, Any]:
+    """Return values as an array with one entry per neuron.
+
+    Parameters
+    ----------
+    values : Any
+        What crosses the boundary to the engine: currents, spikes or voltages.
+    neurons : int
+        How many neurons the population has.
+    name : str
+        What the values are, for the refusal.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The values as a contiguous array of their own type.
+
+    Raises
+    ------
+    ValueError
+        If there is not exactly one value per neuron.
+    """
+    vector = np.asarray(values)
+    if vector.shape != (neurons,):
+        raise ValueError(f"{name} have shape {vector.shape}, expected {(neurons,)}")
+    return np.ascontiguousarray(vector)
+
+
 __all__ = [
     "BRIDGE_CONSTRUCTOR_ARGUMENTS",
     "NATIVE_IDENTITY_DIFFERS",
     "draws_process_random",
     "evolving_state",
     "network_divergences",
+    "neuron_vector",
     "population_divergence",
     "projection_divergences",
 ]

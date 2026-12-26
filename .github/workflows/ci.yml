@@ -4153,6 +4153,7 @@ jobs:
 
   test-optional-extras:
     name: Test optional extra (${{ matrix.name }})
+    needs: [test-engine-wheels]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -4199,6 +4200,22 @@ jobs:
 
       - name: Install hash-pinned optional-profile dependencies
         run: python -m pip install --require-hashes -r "${{ matrix.requirements }}"
+
+      # A rank of the MPI backend steps its populations through the engine when it can.
+      - name: Retrieve this run's ABI-matching engine for the ranks
+        if: matrix.name == 'mpi'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-engine-wheel-py3.14.11
+          path: ${{ runner.temp }}/engine-wheel
+
+      - name: Install the matching engine for the ranks
+        if: matrix.name == 'mpi'
+        working-directory: ${{ runner.temp }}
+        # The path is one literal word, so that Scorecard sees the local wheel as pinned.
+        run: |
+          python -m pip install --no-deps engine-wheel/sc_neurocore_engine-*.whl
+          python -c "import sc_neurocore_engine.sc_neurocore_engine"
 
       - name: Run optional selector
         # The coverage union counts these statements too: no shard has the packages of these legs.

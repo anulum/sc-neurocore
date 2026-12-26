@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6374
+expected_file_count = 6376
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25267,6 +25267,14 @@ rationale = "Runs the MPI backend on real ranks and compares it with the Python 
 [[file]]
 path = "tests/_mpi_helpers/network_ranks.py"
 rationale = "Networks that the tests of the MPI backend run on every rank."
+
+[[file]]
+path = "src/sc_neurocore/network/population_transfer.py"
+rationale = "Carries the state of a population between the ranks of an MPI run."
+
+[[file]]
+path = "tests/test_population_transfer.py"
+rationale = "Moves populations of every catalogue model from one copy to another."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

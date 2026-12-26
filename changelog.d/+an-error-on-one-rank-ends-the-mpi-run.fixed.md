@@ -9,4 +9,7 @@ SC-NeuroCore — changelog fragment
 -->
 An error in a neuron, a projection or a monitor on one rank of `Network.run(backend="mpi")` left the other ranks
 waiting for that rank without end, when the program did not exit after it. Now all ranks leave the run at the next
-exchange of spikes: the failing rank raises its error and the others a `RuntimeError` that names the rank.
+exchange: the failing rank raises its error and the others a `RuntimeError` that names the rank. That holds before the
+first step, for a network that only one rank refuses because of a `StateMonitor` for example, and for the exchange of
+the states and the delays after the last step too. Spikes that a `Population` subclass gives in a wider integer type
+arrive as they are; fractions are refused with a `ValueError`.

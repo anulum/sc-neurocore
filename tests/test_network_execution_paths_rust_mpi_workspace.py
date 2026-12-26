@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (rust_mpi_workspace) from former test_network_execution_paths.py
 
-"""Network execution paths: the release profile, the Rust result decode and the MPI call."""
+"""Network execution paths: the release profile and the Rust result decode."""
 
 from __future__ import annotations
 
@@ -27,9 +27,6 @@ from tests.network_execution_paths_support import (
     _install_fake_rust_engine,
     _load_toml,
     _MODEL,
-)
-from typing import (
-    Any,
 )
 
 
@@ -58,32 +55,3 @@ def test_run_rust_decodes_voltages_and_spike_events(monkeypatch: pytest.MonkeyPa
     # The crafted spike event (neuron 1 at step 2) is decoded into the monitor.
     assert 1 in monitor._neuron_ids
     assert 2 in monitor._timesteps
-
-
-def test_run_mpi_invokes_runner_for_a_clean_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The MPI backend builds the runner and runs it from step 0 for the whole duration."""
-    calls: dict[str, object] = {}
-
-    class _FakeMPIRunner:
-        def __init__(self, net: object) -> None:
-            calls["constructed"] = True
-
-        def run(
-            self,
-            n_steps: int,
-            dt: float,
-            start_step: int = 0,
-            carried_spikes: dict[int, Any] | None = None,
-        ) -> dict[int, Any]:
-            calls["n_steps"] = n_steps
-            calls["start_step"] = start_step
-            return {}
-
-    import sc_neurocore.network.mpi_runner as mpi_runner_module
-
-    monkeypatch.setattr(mpi_runner_module, "MPIRunner", _FakeMPIRunner)
-    pop = Population(_MODEL, 2)
-    Network(pop).run(0.005, dt=0.001, backend="mpi")
-    assert calls["constructed"] is True
-    assert calls["n_steps"] == 5
-    assert calls["start_step"] == 0

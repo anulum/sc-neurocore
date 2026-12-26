@@ -243,7 +243,8 @@ class Network:
         *backend* selects execution: ``'auto'`` picks Rust when available
         and all models are supported, ``'rust'`` forces the Rust backend
         (raises if unavailable), ``'python'`` forces pure-Python,
-        ``'mpi'`` runs MPI-distributed (requires mpi4py).
+        ``'mpi'`` runs MPI-distributed (requires mpi4py); afterwards every rank
+        holds all populations, and rank 0 the monitors.
 
         *spike_gating*: skip a neuron only where skipping and stepping it are
         the same thing: its input is exactly zero, its model declares a pure
@@ -343,39 +344,52 @@ class Network:
         previous = self._spike_captures.get(monitor)
         self._spike_captures[monitor] = previous.extend(capture) if previous else capture
 
-    def _run_mpi(self, duration: float, dt: float) -> int | None:
+    def _mpi_refusal(self) -> Exception | None:
+        """Return why the MPI backend does not run this network, or None when it does.
+
+        ``MPIRunner`` does not carry these features, so a run would give wrong results
+        without a word.
+
+        Returns
+        -------
+        Exception | None
+            The refusal, for the runner to raise once every rank knows of it.
+        """
         if self.observers:
-            raise ValueError("backend='mpi' returns no single steps; step observers need 'python'")
-        # MPIRunner does not honour spike_gating or fim_lambda; refuse
-        # rather than silently producing wrong results.
+            return ValueError("backend='mpi' returns no single steps; step observers need 'python'")
         if self._spike_gating:
-            raise NotImplementedError(
+            return NotImplementedError(
                 "spike_gating is not supported by the MPI backend; "
                 "use backend='python' or rebuild without spike_gating"
             )
         if self.fim_lambda > 0:
-            raise NotImplementedError(
+            return NotImplementedError(
                 "fim_lambda > 0 (FIM feedback) is not supported by the MPI backend; "
                 "use backend='python'"
             )
         if self.stimuli:
-            raise NotImplementedError(
+            return NotImplementedError(
                 "embedded stimuli are not supported by the MPI backend; "
                 "use backend='python' or provide rank-local currents externally"
             )
         if self.state_monitors:
-            raise NotImplementedError(
+            return NotImplementedError(
                 "state monitors are not supported by the MPI backend; use backend='python'"
             )
         if any(proj.plasticity for proj in self.projections):
-            raise NotImplementedError(
+            return NotImplementedError(
                 "synaptic plasticity is not supported by the MPI backend; use backend='python'"
             )
+        return None
 
-        from .mpi_runner import MPIRunner
+    def _run_mpi(self, duration: float, dt: float) -> int | None:
+        from .mpi_runner import HAS_MPI, MPIRunner
 
+        refusal = self._mpi_refusal()
+        if refusal is not None and not HAS_MPI:
+            raise refusal
         n_steps = int(round(duration / dt))
-        runner = MPIRunner(self)
+        runner = MPIRunner(self, refusal)
         index = {id(pop): i for i, pop in enumerate(self.populations)}
         carried = {index[pid]: s for pid, s in self._last_spikes.items() if pid in index}
         final = runner.run(n_steps, dt, start_step=self._elapsed_steps, carried_spikes=carried)

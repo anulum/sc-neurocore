@@ -114,3 +114,56 @@ class TestPerSynapseDelays:
         """A delay array whose length differs from the synapse count is refused."""
         with pytest.raises(ValueError, match="must match"):
             _projection(np.array([1.0, 2.0], dtype=np.float64))
+
+
+PER_SYNAPSE = np.arange(9) % 4
+
+
+class TestDelayState:
+    """What is on its way through a delay can be read and put into an equal projection."""
+
+    @pytest.mark.parametrize("delay", [0.0, 3.0, PER_SYNAPSE], ids=["none", "uniform", "each"])
+    def test_an_equal_projection_goes_on_with_it(self, delay: float | np.ndarray[Any, Any]) -> None:
+        """Both deliver the same currents from there on."""
+        first, second = _projection(delay), _projection(delay)
+        spikes = np.random.default_rng(3).integers(0, 2, (12, 3), dtype=np.int8)
+        for row in spikes[:7]:
+            first.propagate(row)
+        second.restore_delay_state(first.delay_state())
+        delivered = [first.propagate(row).tolist() for row in spikes[7:]]
+        assert [second.propagate(row).tolist() for row in spikes[7:]] == delivered
+        assert any(map(any, delivered))
+
+    @pytest.mark.parametrize("delay", [2.0, PER_SYNAPSE], ids=["uniform", "each"])
+    def test_the_state_is_a_copy(self, delay: float | np.ndarray[Any, Any]) -> None:
+        """Neither the reader nor the projection it goes to shares the buffer."""
+        first, second = _projection(delay), _projection(delay)
+        read = first.delay_state()
+        assert read is not None
+        second.restore_delay_state(read)
+        read[0][:] = 5.0
+        assert not first.has_pending
+        assert not second.has_pending
+
+    def test_a_projection_without_delay_has_none(self) -> None:
+        """Nothing is under way where a spike arrives at the next step."""
+        assert _projection(0.0).delay_state() is None
+
+    @pytest.mark.parametrize(
+        ("own", "other"),
+        [(0.0, 2.0), (2.0, 0.0), (2.0, 3.0), (PER_SYNAPSE, 2.0)],
+        ids=["none and two", "two and none", "two and three", "each and two"],
+    )
+    def test_the_state_of_other_delays_is_refused(
+        self, own: float | np.ndarray[Any, Any], other: float | np.ndarray[Any, Any]
+    ) -> None:
+        """The buffers have other lengths, so the state would be read at a wrong place."""
+        with pytest.raises(ValueError, match="belongs to a projection with other delays"):
+            _projection(own).restore_delay_state(_projection(other).delay_state())
+
+    @pytest.mark.parametrize("row", [-1, 2])
+    def test_a_row_outside_the_buffer_is_refused(self, row: int) -> None:
+        """The buffer has a row for each step of the delay."""
+        projection = _projection(2.0)
+        with pytest.raises(ValueError, match="belongs to a projection with other delays"):
+            projection.restore_delay_state((np.zeros((2, 3)), row))

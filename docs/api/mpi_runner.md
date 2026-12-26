@@ -28,7 +28,8 @@ Do **not** use MPI when:
 - The Rust backend is applicable — single-process Rust is far cheaper than
   several processes that exchange every spike.
 - The network does not fit into one process: every rank builds the whole
-  network and steps only its own populations.
+  network, steps only its own populations and gets the state of the others at the
+  end of the run.
 - Spike gating, FIM feedback (`fim_lambda > 0`), an embedded stimulus, a
   `StateMonitor` or plasticity is needed. `Network.run(backend="mpi")` raises
   `NotImplementedError` naming the feature (§12.1).
@@ -60,8 +61,8 @@ mpirun -n 2 python script.py
 
 When `mpi4py` is absent, `Network.run(backend="mpi")` raises
 `RuntimeError("mpi4py is required for MPI backend: pip install mpi4py")`
-without attempting any partitioning. Where `mpi4py` is installed but the host
-has no MPI library for it, the error says that instead.
+without attempting any partitioning. Where `mpi4py` is installed but does not
+load, because the host has no MPI library for it, the error says that instead.
 
 ---
 
@@ -99,10 +100,17 @@ has no MPI library for it, the error says that instead.
    │  local_spikes = _step_local(currents)                            │
    │  all_spikes = _exchange_spikes(local_spikes)   # Allgatherv      │
    │  if rank == 0: monitors.record(all_spikes, t)                    │
+   └────────────────────────────────┬────────────────────────────────┘
+                                    │
+                                    ▼
+   ┌─────────────────────────────────────────────────────────────────┐
+   │  after the last timestep                                         │
+   │                                                                  │
+   │  every population and every delay → all ranks   # bcast          │
    └─────────────────────────────────────────────────────────────────┘
 ```
 
-Three responsibilities sit inside the runner:
+Four responsibilities sit inside the runner:
 
 1. **Partition** — decide which rank owns each population.
 2. **Route projections** — the rank that steps the target of a projection
@@ -111,6 +119,8 @@ Three responsibilities sit inside the runner:
 3. **Exchange spikes** — pack the local population's spikes into a
    contiguous buffer, allgather the buffer sizes, allgather the buffers
    themselves, unpack back into a per-population dict.
+4. **Share the state** — after the last step, bring the neurons and the
+   currents that are still in a delay to every rank (§7.1).
 
 Monitoring is centralised on rank 0 — only rank 0 calls
 `SpikeMonitor.record` and `RateMonitor.record`. A network with a
@@ -120,17 +130,8 @@ Monitoring is centralised on rank 0 — only rank 0 calls
 
 ## 4. Round-robin partitioning
 
-`MPIRunner._partition_populations` walks the
-network's population list and assigns each population to rank
-`i % size`:
-
-```python
-for i in range(len(self._populations)):
-    owner = i % self.size
-    self._rank_of[i] = owner
-    if owner == self.rank:
-        self._local_indices.append(i)
-```
+Population `i` of the network belongs to rank `i % size`. With more ranks than
+populations the last ranks step nothing and only take part in the exchange.
 
 Properties of this scheme:
 
@@ -180,13 +181,16 @@ header (`int32 idx`, `int32 n`), then appends the spike bytes:
 
 ```text
 chunks = []
-for idx in local_indices:
-    spikes = local_spikes.get(idx, zeros(pop[idx].n, dtype=int8))
+for idx, spikes in local_spikes.items():
     header = array([idx, n], dtype=int32).view(int8)
     chunks.append(header)
     chunks.append(spikes)
 send_buf = concatenate(chunks)        # int8 blob
 ```
+
+A spike travels as one byte. A `Population` subclass may give its spikes in another
+integer type; values that are not whole numbers from -128 to 127 are refused with a
+`ValueError`.
 
 The header is reinterpreted as 8 raw bytes via `.view(int8)` so the whole
 buffer can be a contiguous `int8` array — `MPI.BYTE` is the on-wire type.
@@ -230,10 +234,8 @@ while pos < total:
     pos += n
 ```
 
-The `.copy()` decouples the returned arrays from the receive buffer (which
-is reused next timestep). Skipping the copy would be faster but requires
-the caller to consume `all_spikes` before the next `_exchange_spikes`
-call — currently no caller takes that contract.
+The `.copy()` gives each population an array of its own instead of a view of
+the receive buffer, which is a new one in every step.
 
 ### 6.4 Per-step bandwidth
 
@@ -279,6 +281,8 @@ for t in range(n_steps):
                 mon.record(all_spikes[idx], t)
         for mon in network.rate_monitors:
             ...
+
+_share_state()   # every rank gets every population and every delay
 ```
 
 Key invariants:
@@ -292,8 +296,23 @@ Key invariants:
   stream, and the state the caller's generator had is put back after each run.
   The connectivity is built before the run and is the same on every rank.
 - **Monitor centralisation** — only rank 0 records, so monitor data is
-  available only on rank 0. Other ranks must broadcast or write per-rank
-  files if their data matters.
+  available only on rank 0. A rank that needs them has to get them from there.
+
+### 7.1 The state after a run
+
+After the last step the rank that stepped a population sends its neurons and
+voltages to all others, and the rank that delivered a projection sends what is
+still in its delay. Every rank then holds the network as if it had stepped all of
+it: `population.voltages` can be read anywhere, and the network can go on with
+`backend="python"`. The states are put into the neurons each rank already has.
+
+What travels is the state of the standard copy protocol, serialised by `mpi4py`.
+A function, a class or a module is the same on every rank and stays where it is,
+as do the compiled expressions of an equation neuron. A model whose neurons hold
+something that cannot leave a process (a lock, an open file, a generator inside a
+function) or refer to another neuron of the population is refused before the first
+step with `StateCannotTravel`, a `NotImplementedError`. On one rank nothing has to
+travel, and such a model runs.
 
 ---
 
@@ -331,9 +350,10 @@ This keeps imports cheap for users who never enable the MPI backend.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `Network.run(backend="mpi")` | `Network._run_mpi` refuses what the runner cannot carry, then runs `MPIRunner(self).run(n_steps, dt, …)` | `tests/test_mpi_runner.py::test_single_rank_matches_python` |
+| `Network.run(backend="mpi")` | `Network._run_mpi` refuses what the runner cannot carry, then runs `MPIRunner(self).run(n_steps, dt, …)` | `tests/test_mpi_runner_real.py` |
 | `MPIRunner.__init__` | `_require_mpi`, partition, projection routing, per-rank Rust runner | `tests/test_mpi_runner_real.py` |
-| `_exchange_spikes` | header pack + `Allgather` + `Allgatherv` + unpack | `tests/test_mpi_runner_real.py`, `test_exchange_spikes_mock` |
+| `_exchange_spikes` | header pack + `Allgather` + `Allgatherv` + unpack | `tests/test_mpi_runner_real.py` |
+| `_share_state` | `PopulationTransfer` per population, delay state per projection, `bcast` | `tests/test_mpi_runner_real.py`, `tests/test_population_transfer.py` |
 | Monitor recording | rank 0 only, after each step | `tests/test_mpi_runner_real.py` |
 
 The runner continues an earlier run of the same network: `start_step` and
@@ -351,14 +371,15 @@ PYTHONPATH=src python3 -m pytest tests/test_mpi_runner_real.py tests/test_mpi_ru
 under `mpirun` on one, two and three ranks. Every rank builds the same network,
 runs it with the MPI and with the Python backend and writes what it then holds.
 The test compares the two: noisy populations joined by projections with every
-kind of delay, equation neurons, projections that enter and leave the network. It
-skips where `mpirun` or `mpi4py` is missing; the hosted CI installs Open MPI and
+kind of delay, equation neurons, projections that enter and leave the network, a
+population that the engine steps. It checks that every rank holds the whole
+network afterwards, that a network goes on after the run, and that an error on one
+rank ends the run on all. It skips where `mpirun` or `mpi4py` is missing; the hosted CI installs Open MPI and
 runs it.
 
-`tests/test_mpi_runner.py` runs on one process with a stand-in for the
-communicator: the refusals of §12.1, the round-robin assignment, the packing and
-unpacking of spikes, the same spike count as the Python backend with one rank, and
-the per-rank Rust stepping.
+`tests/test_mpi_runner.py` checks the refusals of §12.1 and a host without
+`mpi4py`. `tests/test_population_transfer.py` moves populations of the catalogue
+models from one copy to another and checks that both go on alike.
 
 Not covered: the loss of a rank and the speed of a real interconnect.
 
@@ -378,9 +399,11 @@ rank to the fastest.
 
 ### 12.1 Refused features
 
-`Network._run_mpi` raises `NotImplementedError` before the runner is built when
+`Network.run(backend="mpi")` raises `NotImplementedError` before the first step when
 the network uses `spike_gating=True`, `fim_lambda > 0`, an embedded stimulus, a
-`StateMonitor` or plasticity. Use `backend="python"` for these.
+`StateMonitor` or plasticity. Use `backend="python"` for these. If only some ranks
+use one, a `StateMonitor` on rank 0 for example, the others raise the `RuntimeError`
+of §12.5.
 
 ### 12.2 Per-rank Rust stepping
 
@@ -399,16 +422,24 @@ See §4. Affects performance, not correctness.
 ### 12.4 Draws depend on the number of ranks
 
 A model that draws from the process-wide NumPy generator gets other numbers on
-another number of ranks, and others than under the Python backend. A model with a
-`seed` parameter has a generator per neuron and gives the same run everywhere.
+another number of ranks, and others than under the Python backend. A model that is
+given a `seed` has a generator per neuron and gives the same run everywhere. Some
+models with a `seed` parameter have no default for it; without one no two runs of
+them are alike on any backend.
 
 ### 12.5 After an error the ranks are at different steps
 
 An error in a step or in a monitor ends the run on all ranks: `rank 1 stopped this
-run; the error is reported there`. The populations of each rank stay where they
-were, which can be one step apart. Build the network anew before the next run. A
-rank that is killed from outside is no such error; what then happens is decided by
-the MPI launcher, which usually ends the whole job.
+run; the error is reported there`. So does a `SystemExit` there. The populations that
+a rank steps stay where they were, and the ones it does not step are in the state from
+before the run. If a rank does not take the state of the others after the last step,
+some populations are already in their last state. Build the network anew before the
+next run.
+
+A rank that is killed from outside is no such error; what then happens is decided by
+the MPI launcher, which usually ends the whole job. The ranks do not compare their
+networks: other populations, projections or durations on one rank than on the others
+can still leave ranks waiting.
 
 ---
 
@@ -439,3 +470,12 @@ Internal:
       members:
         - MPIRunner
         - HAS_MPI
+
+::: sc_neurocore.network.population_transfer
+    options:
+      show_root_heading: true
+      show_source: true
+      members:
+        - PopulationTransfer
+        - StateCannotTravel
+        - StateCodec

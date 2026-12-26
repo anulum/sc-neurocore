@@ -388,6 +388,26 @@ def test_the_union_counts_the_statements_of_the_optional_extras() -> None:
     assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
 
 
+def test_the_mpi_leg_runs_with_the_engine_of_this_run() -> None:
+    """The statements that step a rank through the engine are reached in this leg alone."""
+    job = ci_job("test-optional-extras")
+    assert job["needs"] == ["test-engine-wheels"]
+    steps = [step for step in job["steps"] if step.get("if") == "matrix.name == 'mpi'"]
+    retrieve, install = steps
+    producer = ci_job("test-engine-wheels")["steps"][-1]
+    python = next(
+        step["with"]["python-version"]
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/setup-python@")
+    )
+    expected = producer["with"]["name"].replace("${{ matrix.python-version }}", python)
+    assert retrieve["with"]["name"] == expected
+    assert retrieve["with"]["path"] == f"{install['working-directory']}/engine-wheel"
+    assert "pip install --no-deps engine-wheel/sc_neurocore_engine-*.whl" in install["run"]
+    names = [step.get("name") for step in job["steps"]]
+    assert names.index(install["name"]) < names.index("Run optional selector")
+
+
 def test_hosted_full_suite_uses_memory_reclaiming_batches() -> None:
     """Run every matrix leg in bounded batches without weakening coverage."""
     workflow_text = ci_job_text("test")
