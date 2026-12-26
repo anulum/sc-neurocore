@@ -33,6 +33,8 @@ except ImportError:
 
 
 class DecorrelationStrategy(Enum):
+    """How the bitstreams of a layer are kept independent of each other."""
+
     NONE = "None"
     LFSR = "LFSR"
     SOBOL = "Sobol"
@@ -41,13 +43,41 @@ class DecorrelationStrategy(Enum):
 
 
 class ComputeMode(Enum):
+    """How a layer multiplies: with bitstreams, exactly, or 70 % one way and 30 % the other."""
+
     SC = "SC"
     DETERMINISTIC = "Deterministic"
     HYBRID = "Hybrid"
 
 
+# Bitstream lengths that the engine searches, and its designs in the order of its indices: the exact
+# one, then every length with every decorrelator for bitstreams and once more for the mixed mode.
+_ENGINE_LENGTHS = (64, 128, 256, 512, 1024, 2048)
+_ENGINE_DESIGNS = (
+    (ComputeMode.DETERMINISTIC, 1, DecorrelationStrategy.NONE),
+    *(
+        (mode, length, source)
+        for mode in (ComputeMode.SC, ComputeMode.HYBRID)
+        for length in _ENGINE_LENGTHS
+        for source in DecorrelationStrategy
+    ),
+)
+
+
 @dataclass
 class HardwareBudget:
+    """Limits of the device.
+
+    Attributes
+    ----------
+    max_luts : int
+        Look-up tables of all layers together.
+    max_power_mw : float
+        Power of all layers together, in the relative units of the estimate.
+    max_latency_cycles : int, default=0
+        Cycles of the slowest layer; 0 sets no limit.
+    """
+
     max_luts: int
     max_power_mw: float
     max_latency_cycles: int = 0
@@ -55,6 +85,18 @@ class HardwareBudget:
 
 @dataclass
 class LayerProfile:
+    """One layer of the network to be fitted.
+
+    Attributes
+    ----------
+    id : str
+        Name of the layer in the report.
+    mac_count : int
+        Multiplications that the layer does side by side.
+    is_critical_path : bool, default=False
+        Whether the accuracy of the layer counts twice.
+    """
+
     id: str
     mac_count: int
     is_critical_path: bool = False
@@ -62,6 +104,26 @@ class LayerProfile:
 
 @dataclass
 class LayerConfig:
+    """The design chosen for one layer and its estimate.
+
+    Attributes
+    ----------
+    bitstream_length : int
+        Bits of each stream; 1 for the exact mode.
+    decorrelator : str
+        Value of a ``DecorrelationStrategy``.
+    mode : str
+        Value of a ``ComputeMode``.
+    luts_used : int
+        Look-up tables of the layer.
+    power_used : float
+        Power in the relative units of the estimate.
+    accuracy_score : float
+        Estimated accuracy from 0 to 1.
+    latency_cycles : int, default=0
+        Cycles until the result is there.
+    """
+
     bitstream_length: int
     decorrelator: str
     mode: str
@@ -73,6 +135,24 @@ class LayerConfig:
 
 @dataclass
 class OptimizerReport:
+    """The designs of all layers and what they cost together.
+
+    Attributes
+    ----------
+    config : Dict[str, LayerConfig]
+        Design of each layer by its name.
+    total_luts : int
+        Look-up tables of all layers.
+    total_power_mw : float
+        Power of all layers in the relative units of the estimate.
+    total_latency_cycles : int
+        Cycles of the slowest layer.
+    mean_accuracy : float
+        Mean of the accuracies, with layers on the critical path counted twice.
+    pareto_frontier : List[Tuple[int, float, float]], default=field(default_factory=list)
+        Look-up tables, power and accuracy of the visited designs that no other one beats.
+    """
+
     config: Dict[str, LayerConfig]
     total_luts: int
     total_power_mw: float
@@ -81,6 +161,13 @@ class OptimizerReport:
     pareto_frontier: List[Tuple[int, float, float]] = field(default_factory=list)
 
     def summary(self) -> str:
+        """Return the totals and one line for each layer.
+
+        Returns
+        -------
+        str
+            Text of several lines.
+        """
         lines = [
             f"LUTs: {self.total_luts}, Power: {self.total_power_mw:.2f} mW, "
             f"Latency: {self.total_latency_cycles} cycles, "
@@ -96,6 +183,17 @@ class OptimizerReport:
 
 
 class SCOptimizer:
+    """Choose a design for every layer within the limits of a device.
+
+    ``bitstream_options``, ``decorrelators`` and ``modes`` hold the designs to choose from and may be
+    changed before a search.
+
+    Parameters
+    ----------
+    budget : HardwareBudget
+        Limits that the chosen designs keep together.
+    """
+
     def __init__(self, budget: HardwareBudget):
         self.budget = budget
         self.bitstream_options = [64, 128, 256, 512, 1024, 2048]
@@ -109,7 +207,7 @@ class SCOptimizer:
         decorr: str,
         mode: str,
     ) -> Tuple[int, float, float, int]:
-        """Returns (LUTs, Power_mW, Accuracy_score, Latency_cycles)."""
+        """Return LUTs, power in mW, accuracy score and latency in cycles."""
         if mode == "Deterministic":
             luts = mac_count * 120
             power = mac_count * 0.5
@@ -214,7 +312,20 @@ class SCOptimizer:
     # ------------------------------------------------------------------
 
     def optimize(self, network: List[LayerProfile]) -> Optional[OptimizerReport]:
-        """Greedy knapsack optimization maximizing weighted accuracy."""
+        """Upgrade the smallest designs step by step for the weighted accuracy.
+
+        Each step takes the design that gains the most accuracy for a look-up table.
+
+        Parameters
+        ----------
+        network : List[LayerProfile]
+            Layers to be fitted.
+
+        Returns
+        -------
+        Optional[OptimizerReport]
+            The chosen designs, or None when even the smallest do not fit.
+        """
         current_config: Dict[str, LayerConfig] = {}
         candidates_per_layer = {layer.id: self._generate_candidates(layer) for layer in network}
 
@@ -271,12 +382,33 @@ class SCOptimizer:
         max_iter: int = 2000,
         seed: int = 42,
     ) -> Optional[OptimizerReport]:
-        """Simulated annealing for larger design spaces.
+        """Search larger design spaces by simulated annealing.
 
         Delegates to Rust engine when available (1000×+ speedup).
-        Falls back to pure-Python implementation otherwise.
+        Falls back to pure-Python implementation otherwise, and when the designs to choose from
+        were changed: the engine knows only the list that a new optimiser has.
+
+        Parameters
+        ----------
+        network : List[LayerProfile]
+            Layers to be fitted.
+        t_init : float, default=1.0
+            Temperature at the start.
+        t_min : float, default=0.001
+            Temperature at which the search ends.
+        alpha : float, default=0.95
+            Factor of the temperature after each trial.
+        max_iter : int, default=2000
+            Largest number of trials.
+        seed : int, default=42
+            Seed of the trials. The two implementations draw different numbers from it.
+
+        Returns
+        -------
+        Optional[OptimizerReport]
+            The best designs that were visited, or None when even the smallest do not fit.
         """
-        if _HAS_RUST:
+        if _HAS_RUST and self._has_engine_designs():
             return self._optimize_annealing_rust(
                 network,
                 t_init=t_init,
@@ -292,6 +424,14 @@ class SCOptimizer:
             alpha=alpha,
             max_iter=max_iter,
             seed=seed,
+        )
+
+    def _has_engine_designs(self) -> bool:
+        """Tell whether the designs to choose from are the ones that the engine searches."""
+        return (
+            tuple(self.bitstream_options) == _ENGINE_LENGTHS
+            and self.decorrelators == [source.value for source in DecorrelationStrategy]
+            and self.modes == [mode.value for mode in ComputeMode]
         )
 
     def _optimize_annealing_rust(
@@ -324,19 +464,22 @@ class SCOptimizer:
         if not result.get("feasible", False):
             return None
 
+        chosen = result["best_config"]
         layer_luts = result["layer_luts"]
         layer_power = result["layer_power"]
         layer_accuracy = result["layer_accuracy"]
 
         config: Dict[str, LayerConfig] = {}
         for i, layer in enumerate(network):
+            mode, length, source = _ENGINE_DESIGNS[chosen[i]]
             config[layer.id] = LayerConfig(
-                bitstream_length=0,
-                decorrelator="auto",
-                mode="auto",
+                bitstream_length=length,
+                decorrelator=source.value,
+                mode=mode.value,
                 luts_used=layer_luts[i],
                 power_used=layer_power[i],
                 accuracy_score=layer_accuracy[i],
+                latency_cycles=length,
             )
 
         pareto_luts = result.get("pareto_luts", [])

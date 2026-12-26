@@ -46560,24 +46560,97 @@ ValueError
 ## Module `optimizer.sc_optimizer`
 
 ### Class `DecorrelationStrategy`
+How the bitstreams of a layer are kept independent of each other.
+
 
 ### Class `ComputeMode`
+How a layer multiplies: with bitstreams, exactly, or 70 % one way and 30 % the other.
+
 
 ### Class `HardwareBudget`
+Limits of the device.
+
+Attributes
+----------
+max_luts : int
+    Look-up tables of all layers together.
+max_power_mw : float
+    Power of all layers together, in the relative units of the estimate.
+max_latency_cycles : int, default=0
+    Cycles of the slowest layer; 0 sets no limit.
+
 
 ### Class `LayerProfile`
+One layer of the network to be fitted.
+
+Attributes
+----------
+id : str
+    Name of the layer in the report.
+mac_count : int
+    Multiplications that the layer does side by side.
+is_critical_path : bool, default=False
+    Whether the accuracy of the layer counts twice.
+
 
 ### Class `LayerConfig`
+The design chosen for one layer and its estimate.
+
+Attributes
+----------
+bitstream_length : int
+    Bits of each stream; 1 for the exact mode.
+decorrelator : str
+    Value of a ``DecorrelationStrategy``.
+mode : str
+    Value of a ``ComputeMode``.
+luts_used : int
+    Look-up tables of the layer.
+power_used : float
+    Power in the relative units of the estimate.
+accuracy_score : float
+    Estimated accuracy from 0 to 1.
+latency_cycles : int, default=0
+    Cycles until the result is there.
+
 
 ### Class `OptimizerReport`
+The designs of all layers and what they cost together.
+
+Attributes
+----------
+config : Dict&#91;str, LayerConfig&#93;
+    Design of each layer by its name.
+total_luts : int
+    Look-up tables of all layers.
+total_power_mw : float
+    Power of all layers in the relative units of the estimate.
+total_latency_cycles : int
+    Cycles of the slowest layer.
+mean_accuracy : float
+    Mean of the accuracies, with layers on the critical path counted twice.
+pareto_frontier : List&#91;Tuple&#91;int, float, float&#93;&#93;, default=field(default_factory=list)
+    Look-up tables, power and accuracy of the visited designs that no other one beats.
+
 - **summary**()
+  - Return the totals and one line for each layer.
 
 ### Class `SCOptimizer`
+Choose a design for every layer within the limits of a device.
+
+``bitstream_options``, ``decorrelators`` and ``modes`` hold the designs to choose from and may be
+changed before a search.
+
+Parameters
+----------
+budget : HardwareBudget
+    Limits that the chosen designs keep together.
+
 - **__init__**(budget)
 - **optimize**(network)
-  - Greedy knapsack optimization maximizing weighted accuracy.
+  - Upgrade the smallest designs step by step for the weighted accuracy.
 - **optimize_annealing**(network, \*, t_init, t_min, alpha, max_iter, seed)
-  - Simulated annealing for larger design spaces.
+  - Search larger design spaces by simulated annealing.
 
 ---
 

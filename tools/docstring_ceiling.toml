@@ -779,7 +779,6 @@
 "src/sc_neurocore/online_learning/online_trainer.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/optics/photonic_layer.py" = { D100 = 1, D200 = 1, D205 = 2, D400 = 1, D401 = 2 }
 "src/sc_neurocore/optimizer/resource_optimizer.py" = { DOC105 = 1 }
-"src/sc_neurocore/optimizer/sc_optimizer.py" = { D101 = 7, D102 = 1, D401 = 2 }
 "src/sc_neurocore/physics/heat.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/pipeline/ingestion.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC301 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/pipeline/training.py" = { D200 = 1, D205 = 1, D401 = 1 }

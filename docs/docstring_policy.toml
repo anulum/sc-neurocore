@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6284
+expected_file_count = 6286
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -12203,10 +12203,6 @@ rationale = "Exercise the Arcane-Zenith cognitive core: step from genome."
 [[file]]
 path = "tests/test_arcane_zenith/test_arcane_zenith_symbolic_reasoning_log.py"
 rationale = "Exercise the Arcane-Zenith cognitive core: symbolic reasoning log."
-
-[[file]]
-path = "tests/test_optimizer/sc_optimizer_support.py"
-rationale = "Support the stochastic optimizer tests with typed fake Rust-engine results."
 
 [[file]]
 path = "tests/test_optimizer/test_observation_loader_load_formats.py"
@@ -24907,6 +24903,18 @@ rationale = "Public demonstration of the adaptive audio engine."
 [[file]]
 path = "tests/test_experiments_demo_adaptive_audio.py"
 rationale = "The sweep finds two rhythms, and the lines show the session."
+
+[[file]]
+path = "src/sc_neurocore/optimizer/sc_optimizer.py"
+rationale = "Choose bitstream length, decorrelator and mode of every layer within a budget."
+
+[[file]]
+path = "tests/test_optimizer/test_sc_optimizer_engine_design.py"
+rationale = "The annealing search reports a design that can be built, with the engine and without it."
+
+[[file]]
+path = "tests/test_optics_optimizer_coverage_closure.py"
+rationale = "Export a layout through the optional GDS library and search designs in Python."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

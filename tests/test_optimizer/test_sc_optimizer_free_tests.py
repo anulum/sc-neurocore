@@ -10,17 +10,12 @@
 
 from __future__ import annotations
 
-import pytest
-
 from sc_neurocore.optimizer.sc_optimizer import (
     HardwareBudget,
     LayerProfile,
     SCOptimizer,
 )
-from sc_optimizer_support import (
-    _fake_sa_result,
-    _install_fake_rust,
-)
+from tests.engine_requirement import require_engine
 
 
 def test_is_feasible_rejects_power_over_budget() -> None:
@@ -34,93 +29,61 @@ def test_is_feasible_rejects_power_over_budget() -> None:
 
 def test_annealing_python_handles_infeasible_trials() -> None:
     """Python annealing skips infeasible trials and still reports its feasible start."""
-    # Pin the LUT ceiling to exactly the cheapest candidate: the annealing start
-    # is feasible, but any pricier trial overshoots it and takes the
-    # cool-and-continue rejection path. The feasible start is still returned.
-    layer = LayerProfile(id="L0", mac_count=50)
-    probe = SCOptimizer(HardwareBudget(max_luts=10**9, max_power_mw=10**9))
-    min_luts = min(c.luts_used for c in probe._generate_candidates(layer))
-    opt = SCOptimizer(HardwareBudget(max_luts=min_luts, max_power_mw=10**9))
-    report = opt.optimize_annealing([layer], max_iter=400, seed=1)
+    # The LUT ceiling is the price of the smallest design: two LUTs for each of the 50
+    # multiplications and five for each of the six address bits of 64 cycles. Every dearer
+    # trial overshoots it. A length that the engine does not know keeps the search in Python.
+    opt = SCOptimizer(HardwareBudget(max_luts=130, max_power_mw=10**9))
+    opt.bitstream_options = [64, 4096]
+    report = opt.optimize_annealing([LayerProfile(id="L0", mac_count=50)], max_iter=400, seed=1)
     assert report is not None
+    assert report.total_luts == 130
+    assert report.config["L0"].bitstream_length == 64
 
 
-def test_annealing_dispatches_to_rust_backend(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Annealing uses the Rust backend's frontier when it is present."""
+def test_annealing_dispatches_to_rust_backend() -> None:
+    """The report has the figures that the installed engine gives for the same arguments."""
+    engine = require_engine()
     network = [LayerProfile(id="L0", mac_count=100), LayerProfile(id="L1", mac_count=200)]
-    _install_fake_rust(monkeypatch, _fake_sa_result(len(network)))
-    opt = SCOptimizer(HardwareBudget(max_luts=10**6, max_power_mw=10**4))
-    report = opt.optimize_annealing(network)
+    answer = engine.py_opt_sa_search([100, 200], [1.0, 1.0], 9_000, 1e4, 0, seed=42)
+    report = SCOptimizer(HardwareBudget(9_000, 1e4)).optimize_annealing(network)
     assert report is not None
-    assert len(report.pareto_frontier) == 2
+    assert [layer.luts_used for layer in report.config.values()] == answer["layer_luts"]
+    assert [layer.power_used for layer in report.config.values()] == answer["layer_power"]
+    assert [layer.accuracy_score for layer in report.config.values()] == answer["layer_accuracy"]
 
 
-def test_annealing_rust_frontier_is_sorted_and_deduplicated(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A Rust frontier is sorted by LUTs and deduplicated."""
-    # A Rust backend may emit non-dominated points in arbitrary order and with
-    # exact duplicates; the report must still expose a LUT-sorted, deduplicated
-    # frontier so it honours the same contract as the pure-Python fallback.
+def test_annealing_rust_frontier_is_sorted_and_deduplicated() -> None:
+    """The engine's points come in the order of the search and repeat; the report has neither."""
+    engine = require_engine()
     network = [LayerProfile(id="L0", mac_count=100), LayerProfile(id="L1", mac_count=200)]
-    result = _fake_sa_result(len(network))
-    result["pareto_luts"] = [200, 100, 100]
-    result["pareto_power"] = [2.0, 1.0, 1.0]
-    result["pareto_score"] = [0.95, 0.9, 0.9]
-    _install_fake_rust(monkeypatch, result)
-    opt = SCOptimizer(HardwareBudget(max_luts=10**6, max_power_mw=10**4))
-    report = opt.optimize_annealing(network)
+    raw = engine.py_opt_sa_search([100, 200], [1.0, 1.0], 10**6, 1e4, 0, seed=42)
+    best = engine.py_opt_extract_pareto(
+        raw["pareto_luts"], raw["pareto_power"], raw["pareto_score"]
+    )
+    points = list(zip(best["luts"], best["power"], best["score"], strict=True))
+    assert best["luts"] != sorted(best["luts"])
+    report = SCOptimizer(HardwareBudget(10**6, 1e4)).optimize_annealing(network)
     assert report is not None
-    luts_vals = [p[0] for p in report.pareto_frontier]
-    assert luts_vals == sorted(luts_vals)
-    assert luts_vals == [100, 200]
+    luts = [point[0] for point in report.pareto_frontier]
+    assert luts == sorted(luts)
+    assert len(set(report.pareto_frontier)) == len(report.pareto_frontier)
+    assert set(report.pareto_frontier) == set(points)
 
 
-def test_annealing_rust_infeasible_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An infeasible Rust result gives no report."""
-    network = [LayerProfile(id="L0", mac_count=100)]
-    _install_fake_rust(monkeypatch, _fake_sa_result(len(network), feasible=False))
+def test_annealing_rust_infeasible_returns_none() -> None:
+    """The engine finds no design for a device without look-up tables."""
+    engine = require_engine()
+    assert engine.py_opt_sa_search([100], [1.0], 0, 1e4, 0)["feasible"] is False
+    opt = SCOptimizer(HardwareBudget(max_luts=0, max_power_mw=10**4))
+    assert opt.optimize_annealing([LayerProfile(id="L0", mac_count=100)]) is None
+
+
+def test_annealing_rust_without_pareto_points() -> None:
+    """A search without a trial has no points, and its report the smallest design."""
+    engine = require_engine()
+    assert engine.py_opt_sa_search([100], [1.0], 10**6, 1e4, 0, max_iter=0)["pareto_luts"] == []
     opt = SCOptimizer(HardwareBudget(max_luts=10**6, max_power_mw=10**4))
-    assert opt.optimize_annealing(network) is None
-
-
-def test_annealing_rust_without_pareto_points(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Rust result without Pareto points gives an empty frontier."""
-    network = [LayerProfile(id="L0", mac_count=100)]
-    _install_fake_rust(monkeypatch, _fake_sa_result(len(network), with_pareto=False))
-    opt = SCOptimizer(HardwareBudget(max_luts=10**6, max_power_mw=10**4))
-    report = opt.optimize_annealing(network)
+    report = opt.optimize_annealing([LayerProfile(id="L0", mac_count=100)], max_iter=0)
     assert report is not None
     assert report.pareto_frontier == []
-
-
-def test_module_detects_rust_engine_when_importable() -> None:
-    """Importing the module detects an importable Rust engine."""
-    # Drive the import-time `_HAS_RUST = True` branch by making a stand-in
-    # sc_neurocore_engine importable, then restore the real (engine-absent) state.
-    import importlib
-    import sys
-    import types
-
-    import sc_neurocore.optimizer.sc_optimizer as mod
-
-    from tests.module_reload import preserve_module_identity
-
-    fake = types.ModuleType("sc_neurocore_engine")
-    vars(fake).update(
-        py_opt_sa_search=lambda *a, **k: {},
-        py_opt_extract_pareto=lambda *a, **k: {},
-    )
-    had = sys.modules.get("sc_neurocore_engine")
-    sys.modules["sc_neurocore_engine"] = fake
-    try:
-        # Restore the module's original class identities on exit; a bare reload-to-restore
-        # leaks fresh classes that sibling tests' by-value imports fail isinstance on.
-        with preserve_module_identity(mod):
-            reloaded = importlib.reload(mod)
-            assert reloaded._HAS_RUST is True
-    finally:
-        if had is not None:
-            sys.modules["sc_neurocore_engine"] = had
-        else:
-            sys.modules.pop("sc_neurocore_engine", None)
+    assert report.total_luts == 230

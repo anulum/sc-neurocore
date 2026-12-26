@@ -16,7 +16,6 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from sc_neurocore.optics._photonic_compiler import CompilationResult
-from sc_neurocore.optimizer import sc_optimizer
 from sc_neurocore.optimizer.sc_optimizer import HardwareBudget, LayerProfile, SCOptimizer
 
 
@@ -50,7 +49,6 @@ class _Component:
 
 def _fake_gdsfactory(*, legacy_pdk_fallback: bool) -> ModuleType:
     """Build a deterministic gdsfactory facade for both PDK activation APIs."""
-
     module = ModuleType("gdsfactory")
     gpdk_module = ModuleType("gdsfactory.gpdk")
     activated: list[str] = []
@@ -93,7 +91,6 @@ def test_gds_export_activates_pdk_and_builds_complete_layout(
     monkeypatch: pytest.MonkeyPatch, legacy_pdk_fallback: bool
 ) -> None:
     """GDS export supports both current and legacy generic-PDK activation APIs."""
-
     gdsfactory = _fake_gdsfactory(legacy_pdk_fallback=legacy_pdk_fallback)
     monkeypatch.setitem(sys.modules, "gdsfactory", gdsfactory)
     result = CompilationResult(
@@ -114,14 +111,19 @@ def test_gds_export_activates_pdk_and_builds_complete_layout(
         "total_length_um": 50.0,
         "target": "silicon",
     }
-    assert gdsfactory._activated  # type: ignore[attr-defined]
+    assert gdsfactory._activated
 
 
-def test_python_annealing_dispatch_and_search_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+def _python_optimizer(budget: HardwareBudget) -> SCOptimizer:
+    """Return an optimiser with one length more than the engine knows, so that Python searches."""
+    optimizer = SCOptimizer(budget)
+    optimizer.bitstream_options = [*optimizer.bitstream_options, 4096]
+    return optimizer
+
+
+def test_python_annealing_dispatch_and_search_paths() -> None:
     """Python annealing accepts improvements and returns a reproducible report."""
-
-    monkeypatch.setattr(sc_optimizer, "_HAS_RUST", False)
-    optimizer = SCOptimizer(HardwareBudget(max_luts=500_000, max_power_mw=5_000.0))
+    optimizer = _python_optimizer(HardwareBudget(max_luts=500_000, max_power_mw=5_000.0))
     network = [
         LayerProfile("critical", 50, is_critical_path=True),
         LayerProfile("ordinary", 40),
@@ -142,27 +144,21 @@ def test_python_annealing_dispatch_and_search_paths(monkeypatch: pytest.MonkeyPa
     assert report.pareto_frontier
 
 
-def test_python_annealing_rejects_infeasible_start(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_python_annealing_rejects_infeasible_start() -> None:
     """A budget below the cheapest candidate returns no annealing report."""
-
-    monkeypatch.setattr(sc_optimizer, "_HAS_RUST", False)
-    optimizer = SCOptimizer(HardwareBudget(max_luts=0, max_power_mw=0.0))
+    optimizer = _python_optimizer(HardwareBudget(max_luts=0, max_power_mw=0.0))
 
     assert optimizer.optimize_annealing([LayerProfile("layer", 10)], max_iter=1) is None
 
 
-def test_python_annealing_skips_infeasible_trials(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_python_annealing_skips_infeasible_trials() -> None:
     """A just-feasible starting budget cools past more expensive candidates."""
-
-    monkeypatch.setattr(sc_optimizer, "_HAS_RUST", False)
     layer = LayerProfile("layer", 50)
-    probe = SCOptimizer(HardwareBudget(max_luts=10**9, max_power_mw=10**9))
-    cheapest = min(probe._generate_candidates(layer), key=lambda candidate: candidate.luts_used)
-    optimizer = SCOptimizer(
-        HardwareBudget(max_luts=cheapest.luts_used, max_power_mw=cheapest.power_used)
-    )
+    # Two LUTs for a multiplication and thirty for 64 cycles; a hundredth of a unit at 256 cycles.
+    optimizer = _python_optimizer(HardwareBudget(max_luts=130, max_power_mw=0.125))
 
     report = optimizer.optimize_annealing([layer], max_iter=100, seed=1)
 
     assert report is not None
-    assert report.total_luts == cheapest.luts_used
+    assert report.total_luts == 130
+    assert report.total_power_mw == 0.125
