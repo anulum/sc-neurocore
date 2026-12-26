@@ -694,7 +694,7 @@ rationale = "Lower convolutions and poolings that are small in their file and la
 
 [[file]]
 path = "tests/test_nir_bridge/test_nir_versions.py"
-rationale = "Export and import with whichever supported NIR version is installed."
+rationale = "Export and import with NIR 1.0.4 and 1.0.8, each asked what it can hold."
 
 [[file]]
 path = "tests/test_nir_bridge/test_node_map_state_and_shapes.py"

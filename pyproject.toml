@@ -624,8 +624,8 @@ omit = [
     # core/bipolar.py is now covered (tests/test_bipolar_sc.py, 100%); no longer omitted.
     # adapters/neuroml.py is a pure-stdlib (xml.etree) importer, now covered
     # (tests/test_neuroml_import.py, 100%); no longer omitted.
-    # NIR bridge: one module still has lines this gate does not reach; the others are measured.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/snntorch_bridge.py",
+    # NIR bridge: all of its modules are measured; the interoperability job adds what needs
+    # NIR 1.0.4 or snnTorch.
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",                 # JAX GPU backend
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",            # JAX dense layer
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",      # Optional Julia backend shim
