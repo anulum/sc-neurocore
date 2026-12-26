@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6286
+expected_file_count = 6287
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24915,6 +24915,10 @@ rationale = "The annealing search reports a design that can be built, with the e
 [[file]]
 path = "tests/test_optics_optimizer_coverage_closure.py"
 rationale = "Export a layout through the optional GDS library and search designs in Python."
+
+[[file]]
+path = "tests/test_accel_jit_kernel_contracts.py"
+rationale = "The packed kernels give the bits and the counts that are worked out by hand."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

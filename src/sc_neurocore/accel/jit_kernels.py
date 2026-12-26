@@ -24,7 +24,7 @@ _F = TypeVar("_F", bound=Callable[..., Any])
 
 # Try to import Numba
 try:
-    from numba import jit  # pragma: no cover
+    from numba import jit
 
     HAS_NUMBA = True  # pragma: no cover
 except ImportError:
@@ -45,9 +45,7 @@ except ImportError:
 
 
 @jit(nopython=True)
-def jit_pack_bits(
-    bitstream: np.ndarray[Any, Any], packed_arr: np.ndarray[Any, Any]
-) -> None:  # pragma: no cover
+def jit_pack_bits(bitstream: np.ndarray[Any, Any], packed_arr: np.ndarray[Any, Any]) -> None:
     """Pack a uint8 bitstream into a uint64 word array.
 
     Parameters
@@ -74,7 +72,7 @@ def jit_vec_mac(
     packed_weights: np.ndarray[Any, Any],
     packed_inputs: np.ndarray[Any, Any],
     outputs: np.ndarray[Any, Any],
-) -> None:  # pragma: no cover
+) -> None:
     """Accumulate a packed bitwise multiply-accumulate (MAC).
 
     Computes ``outputs[i] = sum(popcount(packed_weights[i] AND packed_inputs))``.
@@ -107,7 +105,10 @@ def jit_vec_mac(
                     (x >> np.uint64(2)) & np.uint64(0x3333333333333333)
                 )
                 x = (x + (x >> np.uint64(4))) & np.uint64(0x0F0F0F0F0F0F0F0F)
-                x = (x * np.uint64(0x0101010101010101)) >> np.uint64(56)
+                # Add up the eight bytes. A product would wrap, and NumPy warns of that.
+                x = x + (x >> np.uint64(8))
+                x = x + (x >> np.uint64(16))
+                x = x + (x >> np.uint64(32))
 
-                total_bits += x
+                total_bits += x & np.uint64(0x7F)
         outputs[i] = total_bits

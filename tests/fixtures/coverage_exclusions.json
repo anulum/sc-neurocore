@@ -353,22 +353,7 @@
   {
    "path": "src/sc_neurocore/accel/jit_kernels.py",
    "function": "<module>",
-   "code_sha256": "9cb78caa65d23926d8b483666330e4fc4cdb814ad66b8ec85f5e8fb4d3ccd394"
-  },
-  {
-   "path": "src/sc_neurocore/accel/jit_kernels.py",
-   "function": "<module>",
    "code_sha256": "40ddfdbf39a4954897eda7a83f25d44c80a7380771ed770d85fa5904ff103599"
-  },
-  {
-   "path": "src/sc_neurocore/accel/jit_kernels.py",
-   "function": "jit_pack_bits",
-   "code_sha256": "5266af9ad66bec8818bf60e29d62b649a661e982caf875d01bc5acaf8f408079"
-  },
-  {
-   "path": "src/sc_neurocore/accel/jit_kernels.py",
-   "function": "jit_vec_mac",
-   "code_sha256": "5266af9ad66bec8818bf60e29d62b649a661e982caf875d01bc5acaf8f408079"
   },
   {
    "path": "src/sc_neurocore/accel/mpi_driver.py",
