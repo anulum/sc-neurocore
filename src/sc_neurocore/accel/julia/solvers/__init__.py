@@ -14,6 +14,7 @@ The run and its failure are reported through the module logger, not printed.
 from __future__ import annotations
 
 import logging
+import operator
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,7 +27,7 @@ class JuliaFusionSolver:
 
     Parameters
     ----------
-    julia_bin : str, optional
+    julia_bin : str | None, default=None
         Julia executable to run; the ``julia`` found on ``PATH`` when omitted.
 
     Raises
@@ -36,7 +37,6 @@ class JuliaFusionSolver:
     """
 
     def __init__(self, julia_bin: str | None = None) -> None:
-        """Locate the script and the Julia executable."""
         self.julia_script = Path(__file__).parent / "fusion_solver.jl"
         found = shutil.which("julia") if julia_bin is None else julia_bin
         if not found:
@@ -44,22 +44,29 @@ class JuliaFusionSolver:
         self._julia_bin: str = found
 
     def run_dynamics(self, steps: int) -> None:
-        """Run the script for ``steps`` steps and wait for it to finish.
+        """Time every case of the script over ``steps`` solves and wait for the end.
+
+        The script prints the mean time of a solve of each case, after one solve that compiles it.
 
         Parameters
         ----------
         steps : int
-            Step count passed to the script as its only argument.
+            Number of timed solves of each case, at least 1; the only argument of the script.
 
         Raises
         ------
+        ValueError
+            If ``steps`` is smaller than 1.
         subprocess.CalledProcessError
             The Julia process exits with a non-zero status; the failure is
             logged before it is raised again.
         """
-        _LOG.info("Running %s with %d steps", self.julia_script.name, steps)
+        solves = operator.index(steps)
+        if solves < 1:
+            raise ValueError(f"steps must be at least 1, got {solves}")
+        _LOG.info("Running %s with %d solves per case", self.julia_script.name, solves)
         try:
-            subprocess.run([self._julia_bin, str(self.julia_script), str(steps)], check=True)
+            subprocess.run([self._julia_bin, str(self.julia_script), str(solves)], check=True)
         except subprocess.CalledProcessError as e:
             _LOG.error("Julia fusion solver failed: %s", e)
             raise

@@ -14,7 +14,7 @@
     "stubs_julia": 280,
     "stubs_julia_parseable_unloaded": 20,
     "unmapped_mojo": 0,
-    "unmapped_julia": 133
+    "unmapped_julia": 134
   },
   "variant_a_only": {
     "compute": 265,
@@ -11859,6 +11859,7 @@
     "src/sc_neurocore/accel/julia/sc_compte_wm_network/test_sc_compte_wm_network.jl",
     "src/sc_neurocore/accel/julia/solvers/dynamical_analysis.jl",
     "src/sc_neurocore/accel/julia/solvers/neuron_zoo.jl",
+    "src/sc_neurocore/accel/julia/solvers/solver_timing.jl",
     "src/sc_neurocore/accel/julia/solvers/spike_analysis.jl",
     "src/sc_neurocore/accel/julia/test_neurons.jl",
     "src/sc_neurocore/accel/julia/tests/mat_configuration.jl",

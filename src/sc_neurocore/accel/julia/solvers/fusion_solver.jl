@@ -6,7 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete Julia ODE / Scientific Computing Suite
 
-using DifferentialEquations, LinearAlgebra, Statistics, Printf
+using DifferentialEquations, LinearAlgebra, Statistics
+
+include("solver_timing.jl")
 
 # ============================================================
 # §1  LIF (Leaky Integrate-and-Fire) ODE
@@ -302,9 +304,10 @@ end
 # ============================================================
 # BENCHMARK
 # ============================================================
-function run_benchmarks()
+"""Print the mean time of a solve of every case over `solves` timed solves."""
+function run_benchmarks(solves::Integer=DEFAULT_SOLVES)
     println("=" ^ 55)
-    println("SC-NeuroCore Julia ODE Suite — Full Benchmark")
+    println("SC-NeuroCore Julia ODE Suite — Full Benchmark, $solves solves per case")
     println("=" ^ 55)
 
     solvers = [
@@ -324,21 +327,12 @@ function run_benchmarks()
         ("§14 STDP Curve",       () -> compute_stdp_curve()),
     ]
 
-    for (name, solver) in solvers
-        solver()  # warmup / compile
-        t0 = time()
-        for _ in 1:100
-            solver()
-        end
-        t1 = time()
-        @printf("%-25s  %8.3f ms/solve\n", name, (t1 - t0) * 10.0)
-    end
+    time_cases(stdout, solvers, solves)
 
     println("=" ^ 55)
     println("14 ODE models, 15 solver functions")
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    using Printf
-    run_benchmarks()
+    run_benchmarks(solve_count(ARGS))
 end

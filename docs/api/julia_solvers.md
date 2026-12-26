@@ -8,7 +8,7 @@ inputs and observation times. The Python wrapper launches the benchmark.
 from sc_neurocore.accel.julia.solvers import JuliaFusionSolver
 
 solver = JuliaFusionSolver()             # raises if `julia` not on PATH
-solver.run_dynamics(steps=1000)          # shells out to fusion_solver.jl
+solver.run_dynamics(steps=100)           # runs fusion_solver.jl, 100 timed solves per case
 ```
 
 ---
@@ -187,7 +187,7 @@ Python SC network
  └──────────────────────────────────────────────────┘
 ```
 
-The Python wrapper passes an integer to the script and inherits its stdout.
+The Python wrapper passes the number of timed solves to the script and inherits its stdout.
 The benchmark prints timings and uses each solver's own time span. For
 trajectories, include the script and call a solver directly in Julia.
 
@@ -218,13 +218,14 @@ from sc_neurocore.accel.julia.solvers import JuliaFusionSolver
 
 solver = JuliaFusionSolver()
 t0 = time.perf_counter()
-solver.run_dynamics(steps=1000)         # runs the benchmark suite
+solver.run_dynamics(steps=100)          # times 100 solves per case
 print(f"wall: {time.perf_counter() - t0:.2f} s")
 ```
 
 The script prints milliseconds per solve after one warmup per case.
-The Python wrapper forwards the step count as a positional argument.
-The current benchmark ignores that argument and times 100 solves per case.
+The Python wrapper forwards `steps` as the only argument, and the script times
+that many solves per case; without an argument it times 100. Up to version
+4.3.0 the script ignored the argument and always timed 100.
 
 ---
 
@@ -244,7 +245,7 @@ class JuliaFusionSolver:
 ``__init__`` raises ``FileNotFoundError`` with an install hint if
 ``julia`` is not on ``PATH``. ``run_dynamics(steps)`` invokes
 ``julia fusion_solver.jl <steps>``; non-zero exit raises
-``subprocess.CalledProcessError``.
+``subprocess.CalledProcessError``, and a ``steps`` below 1 a ``ValueError``.
 
 To change solver parameters, include the script in Julia and call the
 solver directly with keyword arguments.
@@ -278,10 +279,11 @@ solve_diffusion(; μ=0.5, σ=0.1, tspan=(0.0, 100.0))
 | ``neuron_zoo.jl``         | Population-scale drivers for each ODE (batched over n_neurons) |
 | ``dynamical_analysis.jl`` | Phase-plane / fixed-point / Jacobian / bifurcation tooling |
 | ``spike_analysis.jl``     | Spike-train metrics: ISI, Fano, CV, van-Rossum, SPIKE-dist |
+| ``solver_timing.jl``      | Timing of the cases of ``fusion_solver.jl``; loads no package |
 
-All scripts share the same ``using DifferentialEquations`` header
-so they can be loaded in a single Julia session by
-``include(...)`` if the caller wants to reuse a warm JIT cache.
+None of the four loads ``DifferentialEquations``, so they can be loaded with
+``fusion_solver.jl`` in a single Julia session by ``include(...)`` if the
+caller wants to reuse a warm JIT cache.
 
 ---
 
@@ -292,8 +294,8 @@ over 100 calls after one warmup on a shared Intel i5-11600K workstation
 (Julia 1.11.9, DifferentialEquations.jl 7.17.0). This is a single-host
 measurement of the corrected rate equations.
 
-The suite reports elapsed milliseconds per solve. It times 100 calls per
-case after a warmup. This excludes loading Julia and its packages. For a
+The suite reports elapsed milliseconds per solve. By default it times 100 calls
+per case after a warmup. This excludes loading Julia and its packages. For a
 local measurement run the following from the repository root in an
 environment containing DifferentialEquations.jl.
 
@@ -390,8 +392,10 @@ diff -u engine/tests/fusion_traces.txt "$samples"
 cargo test --locked --no-default-features --test fusion_traces
 ```
 
-The Python wrapper tests check process invocation and error reporting.
-They do not validate numerical solutions.
+The Python wrapper tests run Julia itself and check the count of timed solves
+on two counted cases, how the script reads its argument, and the report of a
+failed run. They do not run the solvers of ``fusion_solver.jl``, which need
+``DifferentialEquations``, and do not validate numerical solutions.
 
 ## 9. Limitations
 

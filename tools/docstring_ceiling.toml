@@ -147,7 +147,6 @@
 "src/sc_neurocore/accel/julia/physics/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/quantum/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/sleep/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/julia/solvers/__init__.py" = { DOC105 = 1, DOC301 = 1 }
 "src/sc_neurocore/accel/julia/spatial/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/spike_dsp/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/spintronic/__init__.py" = { D104 = 1 }
