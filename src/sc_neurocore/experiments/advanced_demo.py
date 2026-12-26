@@ -6,89 +6,124 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Advanced Demo
 
-"""Demonstrate weight loading, multimodal fusion and stochastic inference."""
+"""Load weights, fuse two modalities and stop each inference when it has settled.
+
+Weights from another framework go into a stochastic layer. Audio and video features are
+fused, the layer adds up short bitstreams until its estimate is steady, and a text
+dashboard shows the rates.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
-import time
-import sys
-import os
-from typing import Any
+from numpy.typing import NDArray
 
-# Path Fix
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
-
-from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
-from sc_neurocore.layers.fusion import SCFusionLayer
-from sc_neurocore.utils.model_bridge import SCBridge
-from sc_neurocore.utils.adaptive import AdaptiveInference
 from sc_neurocore.dashboard.text_dashboard import SCDashboard
+from sc_neurocore.layers.fusion import SCFusionLayer
+from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
+from sc_neurocore.utils.adaptive import AdaptiveInference
+from sc_neurocore.utils.model_bridge import SCBridge
 
 
-def run_advanced_demo() -> None:
-    """Run ten fusion steps and display the stochastic layer outputs."""
-    print("Initializing SC-NeuroCore Advanced Features...")
+@dataclass(frozen=True)
+class AdaptiveResult:
+    """One inference.
 
-    # 1. Bridge: Mock loading weights
-    print("[1] Bridge: Loading weights from dictionary...")
-    # Create a mock layer to demonstrate bridge
-    mock_layer = VectorizedSCLayer(n_inputs=10, n_neurons=5)
-    # Mock state dict
-    state_dict = {"layer1.weight": np.random.normal(0, 1, (5, 10))}
-    # Load
-    SCBridge.load_from_state_dict(state_dict, {"layer1": mock_layer})
+    Attributes
+    ----------
+    rates : NDArray[np.float64]
+        Estimate of the mean product of input and weight for each neuron, from 0 to 1. The
+        weights are streams of 64 bits that stay the same, so that each counts as the share
+        of ones in its stream, and more input bits do not remove that error.
+    bits : int
+        Bits per stream that the inference took.
+    """
 
-    # 2. Scalable Compute: Vectorized Layer
-    print("[2] Scalable: Initialized VectorizedSCLayer (Packed 64-bit ops)")
-    layer = VectorizedSCLayer(n_inputs=10, n_neurons=5, length=1024)
+    rates: NDArray[np.float64]
+    bits: int
 
-    # 3. Data Fusion
-    print("[3] Fusion: Initializing Multi-Modal Fusion Layer")
+
+def loaded_layer(weights: NDArray[np.float64]) -> VectorizedSCLayer:
+    """Load a weight matrix into a layer with short streams.
+
+    Parameters
+    ----------
+    weights : NDArray[np.float64]
+        Weights of any range, one row per neuron. The bridge scales them to [0, 1].
+
+    Returns
+    -------
+    VectorizedSCLayer
+        Layer with 64 bits per stream.
+    """
+    layer = VectorizedSCLayer(n_inputs=weights.shape[1], n_neurons=weights.shape[0], length=64)
+    SCBridge.load_from_state_dict({"dense.weight": weights}, {"dense": layer})
+    return layer
+
+
+def adaptive_rates(
+    layer: VectorizedSCLayer, inputs: NDArray[np.float64], tolerance: float = 0.005
+) -> AdaptiveResult:
+    """Add up streams until the mean rate is steady.
+
+    Parameters
+    ----------
+    layer : VectorizedSCLayer
+        Layer with short streams.
+    inputs : NDArray[np.float64]
+        Inputs from 0 to 1.
+    tolerance : float, default=0.005
+        Largest difference between three checks, which are four streams apart.
+
+    Returns
+    -------
+    AdaptiveResult
+        The rates and the bits that they took, between 1,088 and 16,384.
+    """
+    total = np.zeros(layer.n_neurons)
+    streams = 0
+
+    def estimate() -> float:
+        nonlocal total, streams
+        total = total + layer.forward(inputs)
+        streams += 1
+        return float(total.mean()) / (streams * layer.n_inputs)
+
+    AdaptiveInference(
+        check_interval=4, tolerance=tolerance, min_length=8, max_length=256
+    ).run_adaptive(estimate)
+    return AdaptiveResult(total / (streams * layer.n_inputs), streams * layer.length)
+
+
+def run_advanced_demo(steps: int = 10) -> list[AdaptiveResult]:
+    """Run the fused inferences and show each on the dashboard.
+
+    Parameters
+    ----------
+    steps : int, default=10
+        Inferences. Every third one, from the first, gets an empty input.
+
+    Returns
+    -------
+    list[AdaptiveResult]
+        One result per inference.
+    """
+    layer = loaded_layer(np.random.normal(0.0, 1.0, (5, 10)))
     fusion = SCFusionLayer(
         input_dims={"audio": 10, "visual": 10}, fusion_weights={"audio": 0.3, "visual": 0.7}
     )
-
-    # 4. Analytics
-    print("[6] Analytics: Starting Dashboard")
-    dash = SCDashboard(n_neurons=5)
-
-    # 5. Adaptive Inference Logic
-    adaptive = AdaptiveInference(check_interval=64, tolerance=0.02)
-
-    # Simulation Loop
-    for step in range(10):
-        # Generate random multi-modal data
-        # Introduce Sparsity for Energy Check
-        if step % 3 == 0:
-            # Sparse input
-            audio_in = np.zeros(10)
-            visual_in = np.zeros(10)
-            print("    >> Sparse Input Detect (Energy Saving Mode)")
-        else:
-            audio_in = np.random.random(10)
-            visual_in = np.random.random(10)
-
-        # Fuse
-        fused_input = fusion.forward({"audio": audio_in, "visual": visual_in})
-
-        # Adaptive Execution Wrapper
-        def run_layer_step() -> Any:
-            # In a real adaptive loop, we would increment 'length'
-            # Here we simulate the result of a forward pass
-            res = layer.forward(fused_input)
-            # return mean firing rate or confidence as metric?
-            # actually adaptive usually runs *inside* forward.
-            # We'll just call forward here.
-            return res
-
-        # Run
-        rates = run_layer_step()
-
-        # Update Dashboard
-        dash.update(rates, step)
-
-        time.sleep(0.2)
-
-    print("Advanced Demo Complete.")
+    dashboard = SCDashboard(n_neurons=5)
+    results = []
+    for step in range(steps):
+        level = 0.0 if step % 3 == 0 else 1.0
+        features = {name: level * np.random.random(10) for name in ("audio", "visual")}
+        result = adaptive_rates(layer, fusion.forward(features))
+        results.append(result)
+        dashboard.update(result.rates.tolist(), step)
+        print(f"Bits per stream: {result.bits}")
+    return results
 
 
 if __name__ == "__main__":

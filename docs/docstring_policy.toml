@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6256
+expected_file_count = 6263
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24795,6 +24795,34 @@ rationale = "Public weight transfer into and out of layers."
 [[file]]
 path = "tests/test_neuroevolution_vectorised_layers.py"
 rationale = "Descendants compute with the weights they show."
+
+[[file]]
+path = "src/sc_neurocore/experiments/agent_synergy_demo.py"
+rationale = "Public demonstration of the control loop."
+
+[[file]]
+path = "src/sc_neurocore/experiments/exascale_demo.py"
+rationale = "Public demonstration of four building blocks."
+
+[[file]]
+path = "src/sc_neurocore/experiments/mega_advancements_demo.py"
+rationale = "Public demonstration of six components."
+
+[[file]]
+path = "tests/test_experiments_advanced_demo.py"
+rationale = "Rates are compared with exact means and bits are counted."
+
+[[file]]
+path = "tests/test_experiments_agent_synergy_demo.py"
+rationale = "Commands are computed once more from the signal."
+
+[[file]]
+path = "tests/test_experiments_exascale_demo.py"
+rationale = "The search reaches targets that luck does not."
+
+[[file]]
+path = "tests/test_experiments_mega_advancements_demo.py"
+rationale = "Results are compared with their definitions."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

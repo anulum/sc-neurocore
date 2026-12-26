@@ -26325,14 +26325,80 @@ Route subthreshold LIF integration against the analytical solution.
 
 ## Module `experiments.advanced_demo`
 
-### Function `run_advanced_demo()`
-Run ten fusion steps and display the stochastic layer outputs.
+### Class `AdaptiveResult`
+One inference.
+
+Attributes
+----------
+rates : NDArray&#91;np.float64&#93;
+    Estimate of the mean product of input and weight for each neuron, from 0 to 1. The
+    weights are streams of 64 bits that stay the same, so that each counts as the share
+    of ones in its stream, and more input bits do not remove that error.
+bits : int
+    Bits per stream that the inference took.
+
+
+### Function `loaded_layer(weights)`
+Load a weight matrix into a layer with short streams.
+
+Parameters
+----------
+weights : NDArray&#91;np.float64&#93;
+    Weights of any range, one row per neuron. The bridge scales them to &#91;0, 1&#93;.
+
+Returns
+-------
+VectorizedSCLayer
+    Layer with 64 bits per stream.
+
+### Function `adaptive_rates(layer, inputs, tolerance)`
+Add up streams until the mean rate is steady.
+
+Parameters
+----------
+layer : VectorizedSCLayer
+    Layer with short streams.
+inputs : NDArray&#91;np.float64&#93;
+    Inputs from 0 to 1.
+tolerance : float, default=0.005
+    Largest difference between three checks, which are four streams apart.
+
+Returns
+-------
+AdaptiveResult
+    The rates and the bits that they took, between 1,088 and 16,384.
+
+### Function `run_advanced_demo(steps)`
+Run the fused inferences and show each on the dashboard.
+
+Parameters
+----------
+steps : int, default=10
+    Inferences. Every third one, from the first, gets an empty input.
+
+Returns
+-------
+list&#91;AdaptiveResult&#93;
+    One result per inference.
 
 ---
 
 ## Module `experiments.agent_synergy_demo`
 
-### Function `run_agent_demo()`
+### Function `run_agent_demo(steps)`
+Run the control loop and print each command.
+
+Parameters
+----------
+steps : int, default=5
+    Passes through the loop.
+
+Returns
+-------
+NDArray&#91;np.float64&#93;
+    Linear and angular command of each step, from 0 to 1. They are the mean outputs
+    of the first and of the last four channels.
+
 ---
 
 ## Module `experiments.bitstream_drive`
@@ -26692,7 +26758,44 @@ Return *n_samples* of simulated EEG voltage for *stage*.
 
 ## Module `experiments.exascale_demo`
 
+### Class `ExascaleDemoResult`
+Results of the four building blocks.
+
+Attributes
+----------
+chunk : NDArray&#91;np.int64&#93;
+    Part of ten items that this rank received.
+evolved : float
+    Output of the evolved layer; the target is 1.
+twin_voltage : float
+    Voltage that the emulated twin returned for 0.5.
+explanation : str
+    Sentence with the names of the active neurons.
+
+
+### Function `evolved_output(generations, target)`
+Evolve five weights until their sum, computed from streams, is near a target.
+
+Parameters
+----------
+generations : int, default=20
+    Generations of 20 layers.
+target : float, default=1.0
+    Output for five inputs of 1, between 0 and 5.
+
+Returns
+-------
+float
+    Output of the best layer.
+
 ### Function `run_exascale_demo()`
+Run the four building blocks and print their results.
+
+Returns
+-------
+ExascaleDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.experimental_horizons_demo`
@@ -26756,7 +26859,69 @@ BitstreamSpikeRecorder
 
 ## Module `experiments.mega_advancements_demo`
 
+### Class `AdvancementsDemoResult`
+Results of the six components.
+
+Attributes
+----------
+reservoir : NDArray&#91;np.float64&#93;
+    State of five neurons after one input.
+rewarded_weight : float
+    Weight, first 0.5, after a coincidence and a reward of 1.
+flipped : float
+    Share of 1,000 bits that changed at an error rate of 0.3.
+attended : NDArray&#91;np.float64&#93;
+    Mean of the five value rows, weighted by the attention.
+values : NDArray&#91;np.float64&#93;
+    The five value rows.
+verilog : str
+    Generated top module with two dense layers.
+recalled : str
+    Name that the memory finds for the vector of "cat" with a tenth of its bits wrong.
+
+
+### Function `rewarded_weight(reward)`
+Let both sides of a synapse fire once and give a reward.
+
+Parameters
+----------
+reward : float, default=1.0
+    Global reward. The weight changes by learning rate, reward and trace.
+
+Returns
+-------
+float
+    The weight, which began at 0.5.
+
+### Function `two_layer_verilog()`
+Generate a top module with dense layers of 64 and 10 neurons.
+
+Returns
+-------
+str
+    Verilog source.
+
+### Function `recalled_name(damage)`
+Look up a damaged hypervector in a memory with two entries.
+
+Parameters
+----------
+damage : float, default=0.1
+    Share of the 1,000 bits that are flipped before the lookup.
+
+Returns
+-------
+str
+    Name of the nearest entry; the damaged one is "cat".
+
 ### Function `run_demo()`
+Run the six components and print their results.
+
+Returns
+-------
+AdvancementsDemoResult
+    What the lines show.
+
 ---
 
 ## Module `experiments.pattern_trials`

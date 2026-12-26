@@ -6,74 +6,138 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Mega Advancements Demo
 
+"""Six further components, one after another.
+
+A recurrent reservoir, a synapse that learns from a reward, faults in a bitstream,
+attention, generated Verilog and an associative memory of binary hypervectors.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
 import numpy as np
-import sys
-import os
+from numpy.typing import NDArray
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
-
+from sc_neurocore.hdc.base import AssociativeMemory, HDCEncoder
+from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+from sc_neurocore.layers.attention import StochasticAttention
 from sc_neurocore.layers.recurrent import SCRecurrentLayer
 from sc_neurocore.synapses.r_stdp import RewardModulatedSTDPSynapse
 from sc_neurocore.utils.fault_injection import FaultInjector
-from sc_neurocore.layers.attention import StochasticAttention
-from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
-from sc_neurocore.hdc.base import HDCEncoder, AssociativeMemory
 
 
-def run_demo() -> None:
-    print("--- MEGA ADVANCEMENTS DEMO ---")
+@dataclass(frozen=True)
+class AdvancementsDemoResult:
+    """Results of the six components.
 
-    # 1. Recurrent Layer
-    print("\n[1] Testing SC-RNN...")
-    rnn = SCRecurrentLayer(n_inputs=4, n_neurons=5)
-    input_vec = np.array([0.1, 0.8, 0.1, 0.5])
-    state = rnn.step(input_vec)
-    print(f"    New Reservoir State: {state}")
+    Attributes
+    ----------
+    reservoir : NDArray[np.float64]
+        State of five neurons after one input.
+    rewarded_weight : float
+        Weight, first 0.5, after a coincidence and a reward of 1.
+    flipped : float
+        Share of 1,000 bits that changed at an error rate of 0.3.
+    attended : NDArray[np.float64]
+        Mean of the five value rows, weighted by the attention.
+    values : NDArray[np.float64]
+        The five value rows.
+    verilog : str
+        Generated top module with two dense layers.
+    recalled : str
+        Name that the memory finds for the vector of "cat" with a tenth of its bits wrong.
+    """
 
-    # 2. R-STDP
-    print("\n[2] Testing R-STDP...")
-    syn = RewardModulatedSTDPSynapse(w_min=0, w_max=1, w=0.5)
-    # Simulate correlation
-    syn.process_step(1, 1)
-    print(f"    Trace after (1,1): {syn.eligibility_trace}")
-    syn.apply_reward(1.0)
-    print(f"    Weight after Reward: {syn.w}")
+    reservoir: NDArray[np.float64]
+    rewarded_weight: float
+    flipped: float
+    attended: NDArray[np.float64]
+    values: NDArray[np.float64]
+    verilog: str
+    recalled: str
 
-    # 3. Fault Injection
-    print("\n[3] Testing Fault Injection...")
-    bits = np.zeros(10, dtype=np.uint8)
-    corrupted = FaultInjector.inject_bit_flips(bits, 0.3)
-    print(f"    Original: {bits}")
-    print(f"    Corrupted (30% flips): {corrupted}")
 
-    # 4. Attention
-    print("\n[4] Testing Stochastic Attention...")
-    attn = StochasticAttention(dim_k=4)
-    Q = np.random.rand(1, 4)
-    K = np.random.rand(5, 4)
-    V = np.random.rand(5, 4)
-    out = attn.forward(Q, K, V)
-    print(f"    Attention Output Shape: {out.shape}")
+def rewarded_weight(reward: float = 1.0) -> float:
+    """Let both sides of a synapse fire once and give a reward.
 
-    # 5. HDL Gen
-    print("\n[5] Testing HDL Generator...")
-    gen = VerilogGenerator("my_sc_chip")
-    gen.add_layer("Dense", "L1", {"n_neurons": 64})
-    gen.add_layer("Dense", "L2", {"n_neurons": 10})
-    verilog = gen.generate()
-    print(f"    Generated {len(verilog)} chars of Verilog.")
+    Parameters
+    ----------
+    reward : float, default=1.0
+        Global reward. The weight changes by learning rate, reward and trace.
 
-    # 6. HDC
-    print("\n[6] Testing HDC...")
-    hdc = HDCEncoder(dim=100)
-    v1 = hdc.generate_random_vector()
-    v2 = hdc.generate_random_vector()
-    bound = hdc.bind(v1, v2)
-    mem = AssociativeMemory()
-    mem.store("cat", v1)
-    mem.store("dog", v2)
-    res = mem.query(v1)  # Should match cat
-    print(f"    Query(v1) => {res}")
+    Returns
+    -------
+    float
+        The weight, which began at 0.5.
+    """
+    synapse = RewardModulatedSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5)
+    synapse.process_step(1, 1)
+    synapse.apply_reward(reward)
+    return synapse.w
+
+
+def two_layer_verilog() -> str:
+    """Generate a top module with dense layers of 64 and 10 neurons.
+
+    Returns
+    -------
+    str
+        Verilog source.
+    """
+    generator = VerilogGenerator("my_sc_chip")
+    generator.add_layer("Dense", "L1", {"n_neurons": 64})
+    generator.add_layer("Dense", "L2", {"n_neurons": 10})
+    return generator.generate()
+
+
+def recalled_name(damage: float = 0.1) -> str:
+    """Look up a damaged hypervector in a memory with two entries.
+
+    Parameters
+    ----------
+    damage : float, default=0.1
+        Share of the 1,000 bits that are flipped before the lookup.
+
+    Returns
+    -------
+    str
+        Name of the nearest entry; the damaged one is "cat".
+    """
+    encoder = HDCEncoder(dim=1000)
+    memory = AssociativeMemory()
+    for name in ("cat", "dog"):
+        memory.store(name, encoder.item(name))
+    return str(memory.query(FaultInjector.inject_bit_flips(encoder.item("cat"), damage)))
+
+
+def run_demo() -> AdvancementsDemoResult:
+    """Run the six components and print their results.
+
+    Returns
+    -------
+    AdvancementsDemoResult
+        What the lines show.
+    """
+    reservoir = SCRecurrentLayer(n_inputs=4, n_neurons=5).step(np.array([0.1, 0.8, 0.1, 0.5]))
+    print("[1] Reservoir state: [" + " ".join(f"{value:.3f}" for value in reservoir) + "]")
+
+    weight = rewarded_weight()
+    print(f"[2] Weight after a reward: 0.5 -> {weight:.4f}")
+
+    flipped = float(FaultInjector.inject_bit_flips(np.zeros(1000, dtype=np.uint8), 0.3).mean())
+    print(f"[3] Flipped bits: {flipped:.1%} at an error rate of 30%")
+
+    query, keys, values = np.random.rand(1, 4), np.random.rand(5, 4), np.random.rand(5, 4)
+    attended = StochasticAttention(dim_k=4).forward(query, keys, values)
+    print("[4] Attention output: [" + " ".join(f"{value:.3f}" for value in attended[0]) + "]")
+
+    verilog = two_layer_verilog()
+    print(f"[5] Verilog: {verilog.splitlines()[0]} ... {len(verilog.splitlines())} lines")
+
+    recalled = recalled_name()
+    print(f"[6] Memory: a damaged 'cat' is recalled as {recalled!r}")
+    return AdvancementsDemoResult(reservoir, weight, flipped, attended, values, verilog, recalled)
 
 
 if __name__ == "__main__":
