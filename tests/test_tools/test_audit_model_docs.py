@@ -521,9 +521,12 @@ def test_real_repository_resolves_renamed_tests_reexports_and_non_primary_docs()
     )
     assert by_model["astrocyte_adapter"]["doc"]["path"] == "docs/api/models/astrocyte_adapter.md"
 
-    # Genuine missing model doc page remains fail-closed
-    assert by_model["sc_six_state_thalamocortical"]["status"] == "NEEDS_DOC_PAGE"
-    assert "has_doc_page" in by_model["sc_six_state_thalamocortical"]["missing"]
+    # Every model module has its reference page
+    assert [stem for stem, entry in by_model.items() if "has_doc_page" in entry["missing"]] == []
+    assert (
+        by_model["sc_six_state_thalamocortical"]["doc"]["path"]
+        == "docs/api/models/sc_six_state_thalamocortical.md"
+    )
     assert by_model["sc_six_state_thalamocortical"]["tests"]
 
     # Previously misclassified non-primary pages resolve with zero false orphans

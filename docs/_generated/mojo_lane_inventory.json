@@ -556,7 +556,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/reservoir/auto_reservoir.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "11/37",
+      "verbatim_line_share": "2/37",
       "transcription_candidates": []
     },
     {
@@ -954,7 +954,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/chip_compiler/compiler.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "74/105",
+      "verbatim_line_share": "37/105",
       "transcription_candidates": []
     },
     {
@@ -965,7 +965,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/model_zoo/configs.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "189/243",
+      "verbatim_line_share": "153/243",
       "transcription_candidates": []
     },
     {
@@ -1101,7 +1101,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/decoder.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "26/54",
+      "verbatim_line_share": "24/54",
       "transcription_candidates": []
     },
     {
@@ -1310,7 +1310,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/director.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "52/90",
+      "verbatim_line_share": "29/90",
       "transcription_candidates": []
     },
     {
@@ -1321,7 +1321,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/distance.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "83/256",
+      "verbatim_line_share": "77/256",
       "transcription_candidates": []
     },
     {
@@ -1513,7 +1513,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/encoder.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "26/36",
+      "verbatim_line_share": "0/36",
       "transcription_candidates": []
     },
     {
@@ -1524,7 +1524,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/encoding/encoders.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "20/40",
+      "verbatim_line_share": "16/40",
       "transcription_candidates": []
     },
     {
@@ -1740,7 +1740,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/resilience/fault_suite.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "45/75",
+      "verbatim_line_share": "26/75",
       "transcription_candidates": []
     },
     {
@@ -1784,7 +1784,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_dsp/filters.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "8/21",
+      "verbatim_line_share": "0/21",
       "transcription_candidates": []
     },
     {
@@ -2939,7 +2939,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/network.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "15/88",
+      "verbatim_line_share": "14/88",
       "transcription_candidates": []
     },
     {
@@ -3148,7 +3148,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/encoding/optimizer.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "47/74",
+      "verbatim_line_share": "46/74",
       "transcription_candidates": []
     },
     {
@@ -3350,7 +3350,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/network/population.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "17/44",
+      "verbatim_line_share": "13/44",
       "transcription_candidates": []
     },
     {
@@ -3438,7 +3438,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/network/projection.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "66/150",
+      "verbatim_line_share": "63/150",
       "transcription_candidates": []
     },
     {
@@ -3638,7 +3638,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/homeostasis/regulator.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "24/61",
+      "verbatim_line_share": "22/61",
       "transcription_candidates": []
     },
     {
@@ -3759,7 +3759,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nas/sc_nas_engine.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "157/265",
+      "verbatim_line_share": "76/265",
       "transcription_candidates": []
     },
     {
@@ -3935,7 +3935,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nas/search.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "123/151",
+      "verbatim_line_share": "21/151",
       "transcription_candidates": []
     },
     {
@@ -4366,7 +4366,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/stimulus.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "53/79",
+      "verbatim_line_share": "5/79",
       "transcription_candidates": []
     },
     {
@@ -4421,7 +4421,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/substrate.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "79/164",
+      "verbatim_line_share": "61/164",
       "transcription_candidates": []
     },
     {
@@ -4454,7 +4454,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/surrogates.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "37/100",
+      "verbatim_line_share": "36/100",
       "transcription_candidates": []
     },
     {
@@ -4854,7 +4854,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_dsp/wavelets.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "25/32",
+      "verbatim_line_share": "2/32",
       "transcription_candidates": []
     },
     {
