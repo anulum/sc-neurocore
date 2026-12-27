@@ -48953,38 +48953,50 @@ tuple
 ## Module `online_learning.eprop`
 
 ### Class `EpropTrainer`
-E-prop online trainer for a single-layer recurrent SNN.
+E-prop trainer for one recurrent layer of leaky neurons with a leaky readout.
 
-Parameters
+In every step the membrane follows ``v = a v + (1 - a) (W_in x + W_rec z)`` with the spikes ``z``
+of the step before, a neuron at the threshold fires and loses the threshold from its voltage, and
+the readout follows ``y = k y + (1 - k) W_out z``. ``a`` and ``k`` are ``exp(-dt / tau_mem)`` and
+``exp(-dt / tau_trace)``.
+
+Attributes
 ----------
 n_inputs : int
-    Input dimension.
+    Number of inputs.
 n_neurons : int
-    Number of LIF neurons.
+    Number of neurons.
 n_outputs : int
-    Output dimension.
-tau_mem : float
-    Membrane time constant (ms).
-tau_trace : float
-    Eligibility trace decay time constant (ms).
-threshold : float
-    Spike threshold.
-lr : float
+    Number of outputs.
+tau_mem : float, default=20.0
+    Time constant of the membrane (ms).
+tau_trace : float, default=20.0
+    Time constant of the readout, and with it of the eligibility traces (ms).
+threshold : float, default=1.0
+    Voltage at which a neuron fires.
+lr : float, default=0.01
     Learning rate.
-dt : float
-    Timestep (ms).
+dt : float, default=1.0
+    Time step (ms).
+W_in : np.ndarray&#91;Any, Any&#93;, default=field(init=False, repr=False)
+    Weights from the inputs, one row per neuron.
+W_rec : np.ndarray&#91;Any, Any&#93;, default=field(init=False, repr=False)
+    Weights between the neurons; the diagonal stays 0.
+W_out : np.ndarray&#91;Any, Any&#93;, default=field(init=False, repr=False)
+    Weights of the readout, one row per output.
 
 - **__post_init__**()
+  - Draw the weights and clear the state.
 - **reset**()
-  - Reset all internal state and eligibility traces.
+  - Clear the voltages, the readout and all traces; the weights stay.
 - **step**(x, target)
-  - Process one timestep with optional learning.
+  - Advance one time step, and learn from it when a target is given.
 - **train_sequence**(inputs, targets)
-  - Train on one sequence, return mean loss.
+  - Clear the state and learn from every step of one sequence.
 - **predict_sequence**(inputs)
-  - Run inference on a sequence without learning.
+  - Clear the state and run one sequence without learning.
 - **memory_per_step**()
-  - Memory usage per timestep in parameters (O(1) in T).
+  - Count of the numbers that are kept from one step to the next, without the weights.
 
 ---
 

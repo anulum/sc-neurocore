@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6576
+expected_file_count = 6577
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -299,6 +299,10 @@ rationale = "Decide from the structure of a NIR file whether its values may be r
 [[file]]
 path = "src/sc_neurocore/nir_bridge/refusals.py"
 rationale = "The refusal of the NIR bridge, whose text is written for the caller."
+
+[[file]]
+path = "src/sc_neurocore/online_learning/eprop.py"
+rationale = "The e-prop trainer documents the rule that its tests write out"
 
 [[file]]
 path = "src/sc_neurocore/online_learning/online_trainer.py"

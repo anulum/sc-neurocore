@@ -74,14 +74,15 @@ and returns the mean loss.
 
 ## 3. A recurrent layer
 
-`EpropTrainer` has one layer whose neurons also feed each other, and a readout. It follows e-prop:
-the trace of a synapse holds how much it could have changed the voltage of its neuron, and the error
-of the output, sent back through the readout, turns the trace into a change of the weight:
+`EpropTrainer` has one layer whose neurons also feed each other, and a readout that averages their
+spikes over `tau_trace`. It follows e-prop: the trace of a synapse holds how much its weight has
+changed the voltage of its neuron, times how close that voltage was to the threshold. The error of
+the readout, sent back through the readout weights, turns the trace into a change of the weight:
 
 ```python
 from sc_neurocore.online_learning import EpropTrainer
 
-recurrent = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=0.0001)
+recurrent = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=0.001)
 recurrent.W_in *= 4
 print(f"before: {accuracy(recurrent):.0%}")
 for repeat in range(3):
@@ -93,22 +94,25 @@ for repeat in range(3):
 
 ```text
 before: 25%
-after 150 streams: 52%
-after 300 streams: 92%
-after 450 streams: 100%
+after 150 streams: 58%
+after 300 streams: 80%
+after 450 streams: 95%
 ```
 
-The rate `lr` decides much. The target is the same during a whole stream, so a fast learner just
-learns the present answer within a few steps and forgets the last stream:
+The rate `lr` decides much. The target is the same during a whole stream, so a learner that is too
+fast just learns the present answer within a few steps and forgets the last stream:
 
 ```python
-hasty = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=0.01)
-losses = [hasty.train_sequence(*stream(seed)[:2]) for seed in range(150)]
-print(f"loss {losses[0]:.2f} -> {losses[-1]:.2f}, accuracy {accuracy(hasty):.0%}")
+for lr in (0.01, 10.0):
+    learner = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=lr)
+    learner.W_in *= 4
+    losses = [learner.train_sequence(*stream(seed)[:2]) for seed in range(150)]
+    print(f"rate {lr}: loss {np.mean(losses[-10:]):.2f}, accuracy {accuracy(learner):.0%}")
 ```
 
 ```text
-loss 0.47 -> 0.01, accuracy 25%
+rate 0.01: loss 0.24, accuracy 100%
+rate 10.0: loss 0.06, accuracy 25%
 ```
 
 A small loss during online training is no proof of learning. Test on new streams without a target,
@@ -127,12 +131,12 @@ for steps in (100, 10_000, 1_000_000):
 ```
 
 ```text
-      100 steps: online 4,880, through time 10,000
-   10,000 steps: online 4,880, through time 1,000,000
-1,000,000 steps: online 4,880, through time 100,000,000
+      100 steps: online 2,583, through time 10,000
+   10,000 steps: online 2,583, through time 1,000,000
+1,000,000 steps: online 2,583, through time 100,000,000
 ```
 
-There are traces for each synapse, not for each neuron, so for a sequence of fewer than 49 steps this
+There are traces for each synapse, not for each neuron, so for a sequence of fewer than 26 steps this
 network needs more memory online than through time. The online rule pays off when sequences are long
 or have no end.
 
