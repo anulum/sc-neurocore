@@ -12,15 +12,19 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 
 def _load_engine_lapicque() -> tuple[type[Any], Any]:
@@ -39,111 +43,102 @@ except (ImportError, AttributeError):
     _EngineLapicqueCompleteFn = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_HAS_JULIA = False
-_go_lib: Any | None = None
-_go_library_path: str | None = None
-_HAS_GO = False
-_mojo_lib: Any | None = None
-_mojo_library_path: str | None = None
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_TRACE_ARGUMENTS = [*[ctypes.c_double] * 7, ctypes.c_int64, ctypes.c_double, ctypes.c_void_p]
+_PACKET_ARGUMENTS = [
+    *[ctypes.c_double] * 10,
+    *[ctypes.c_int64] * 3,
+    ctypes.c_double,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+]
 
-_ACCEL_ROOT = os.path.dirname(__file__)
+
+class _Kernels(NamedTuple):
+    """The C functions of one library: a voltage trace, and one with the event of each step."""
+
+    trace: Callable[..., int]
+    packet: Callable[..., int]
+    library: Path
+
+
+def _open_go() -> _Kernels:
+    """Open both C functions of the Go library."""
+    library = _ACCEL_ROOT / "go" / "neurons" / "lapicque" / "liblapicque.so"
+    build = "go build -buildmode=c-shared -o liblapicque.so ."
+    return _Kernels(
+        open_native_kernel(library, "lapicque_simulate_c", _TRACE_ARGUMENTS, build=build).require(),
+        open_native_kernel(
+            library, "lapicque_simulate_complete_c", _PACKET_ARGUMENTS, build=build
+        ).require(),
+        library,
+    )
+
+
+def _open_mojo() -> _Kernels:
+    """Open both C functions of the Mojo library."""
+    library = _ACCEL_ROOT / "mojo" / "kernels" / "liblapicque.so"
+    build = (
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o liblapicque.so lapicque.mojo"
+    )
+    return _Kernels(
+        open_native_kernel(
+            library, "lapicque_simulate_c", _TRACE_ARGUMENTS, build=build, load=load_mojo_library
+        ).require(),
+        open_native_kernel(
+            library,
+            "lapicque_simulate_complete_c",
+            _PACKET_ARGUMENTS,
+            build=build,
+            load=load_mojo_library,
+        ).require(),
+        library,
+    )
+
+
+_JULIA = OptionalLane(
+    "Julia Lapicque module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "lapicque.jl", "LapicqueAccel").require,
+)
+_GO = OptionalLane("Go Lapicque library", _open_go)
+_MOJO = OptionalLane("Mojo Lapicque library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the executable Lapicque Julia module when available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source_path = os.path.join(_ACCEL_ROOT, "julia", "neurons", "lapicque.jl")
-    if not os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.LapicqueAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the compiled Lapicque Go C-ABI bridge when available."""
-    global _go_lib, _go_library_path, _HAS_GO
-    if _go_lib is not None:
-        return True
-    library_path = os.path.join(_ACCEL_ROOT, "go", "neurons", "lapicque", "liblapicque.so")
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = ctypes.CDLL(library_path)
-    except OSError:
-        return False
-    simulate = getattr(library, "lapicque_simulate_c", None)
-    complete = getattr(library, "lapicque_simulate_complete_c", None)
-    if simulate is None or complete is None:
-        return False
-    simulate.argtypes = [ctypes.c_double] * 7 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-    ]
-    simulate.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 10 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-        ctypes.POINTER(ctypes.c_uint8),
-    ]
-    complete.restype = ctypes.c_int64
-    _go_lib = library
-    _go_library_path = library_path
-    _HAS_GO = True
-    return True
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the compiled Lapicque Mojo C ABI when available."""
-    global _mojo_lib, _mojo_library_path, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    library_path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "liblapicque.so")
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = load_mojo_library(library_path)
-    except OSError:
-        return False
-    simulate = getattr(library, "lapicque_simulate_c", None)
-    complete = getattr(library, "lapicque_simulate_complete_c", None)
-    if simulate is None or complete is None:
-        return False
-    simulate.argtypes = [ctypes.c_double] * 7 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-    ]
-    simulate.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 10 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-        ctypes.c_int64,
-    ]
-    complete.restype = ctypes.c_int64
-    _mojo_lib = library
-    _mojo_library_path = library_path
-    _HAS_MOJO = True
-    return True
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def backend_available(backend: str) -> bool:
@@ -176,7 +171,7 @@ def lane_libraries(lane: str) -> tuple[Path, ...]:
 
     Returns
     -------
-    tuple of Path
+    tuple[Path, ...]
         For ``rust``, the native module that provides the engine's entry point;
         for ``go`` and ``mojo``, the shared library the loader opened. Empty for
         ``python`` and ``julia``, which load no native library of their own, and
@@ -186,16 +181,14 @@ def lane_libraries(lane: str) -> tuple[Path, ...]:
         module = sys.modules.get(getattr(_EngineLapicqueCompleteFn, "__module__", None) or "")
         origin = getattr(module, "__file__", None)
         return (Path(origin),) if isinstance(origin, str) else ()
-    if lane == "go":
-        return (Path(_go_library_path),) if _go_library_path is not None else ()
-    if lane == "mojo":
-        return (Path(_mojo_library_path),) if _mojo_library_path is not None else ()
-    return ()
+    kernels = {"go": _GO, "mojo": _MOJO}[lane].opened if lane in ("go", "mojo") else None
+    return () if kernels is None else (kernels.library,)
 
 
 def simulate_rust(n_steps: int, current: float) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the factory-default Rust engine recurrence."""
-    assert _EngineLapicqueCls is not None
+    if _EngineLapicqueCls is None:
+        raise RuntimeError("Rust Lapicque engine is unavailable.")
     neuron = _EngineLapicqueCls()
     trace = np.empty(n_steps, dtype=np.float64)
     spikes = 0
@@ -222,7 +215,8 @@ def simulate_rust_complete(
     drive: float,
 ) -> tuple[object, object, float, bool]:
     """Run the complete profile-explicit Rust production batch."""
-    assert _EngineLapicqueCompleteFn is not None
+    if _EngineLapicqueCompleteFn is None:
+        raise RuntimeError("Rust Lapicque complete batch is unavailable.")
     result = _EngineLapicqueCompleteFn(
         v,
         v_rest,
@@ -254,8 +248,7 @@ def simulate_julia(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Julia recurrence with the complete numeric contract."""
-    assert _julia_module is not None
-    result = _julia_module.simulate_trace(
+    result = _JULIA.require().simulate_trace(
         float(v),
         float(v_rest),
         float(v_reset),
@@ -287,8 +280,7 @@ def simulate_julia_complete(
     drive: float,
 ) -> tuple[object, object, float, bool]:
     """Run the complete profile-explicit Julia batch."""
-    assert _julia_module is not None
-    result = _julia_module.simulate_complete(
+    result = _JULIA.require().simulate_complete(
         v,
         v_rest,
         v_reset,
@@ -307,6 +299,76 @@ def simulate_julia_complete(
     return result.trace, result.events, float(result.vf), bool(result.excited)
 
 
+def _trace(
+    kernel: Callable[..., int],
+    lane: str,
+    v: float,
+    v_rest: float,
+    v_reset: float,
+    v_threshold: float,
+    tau: float,
+    resistance: float,
+    dt: float,
+    n_steps: int,
+    current: float,
+) -> tuple[npt.NDArray[np.float64], int, float]:
+    """Run the C function of one library that returns the voltage trace."""
+    output = np.empty(n_steps + 1, dtype=np.float64)
+    spikes = kernel(
+        v, v_rest, v_reset, v_threshold, tau, resistance, dt, n_steps, current, output.ctypes.data
+    )
+    if spikes < 0:
+        raise FloatingPointError(f"{lane} Lapicque kernel rejected the simulation contract.")
+    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
+
+
+def _packet(
+    kernel: Callable[..., int],
+    lane: str,
+    v: float,
+    v_rest: float,
+    v_reset: float,
+    v_threshold: float,
+    tau: float,
+    resistance: float,
+    dt: float,
+    capacitance: float,
+    series_resistance: float,
+    polarization_resistance: float,
+    excited: bool,
+    source_profile: bool,
+    n_steps: int,
+    drive: float,
+) -> tuple[object, object, float, bool]:
+    """Run the C function of one library that returns the voltage trace and the events."""
+    voltage = np.empty(n_steps + 1, dtype=np.float64)
+    events = np.empty(n_steps, dtype=np.uint8)
+    event_count = kernel(
+        v,
+        v_rest,
+        v_reset,
+        v_threshold,
+        tau,
+        resistance,
+        dt,
+        capacitance,
+        series_resistance,
+        polarization_resistance,
+        int(excited),
+        int(source_profile),
+        n_steps,
+        drive,
+        voltage.ctypes.data,
+        events.ctypes.data,
+    )
+    if event_count < 0:
+        raise FloatingPointError(f"{lane} Lapicque kernel rejected the simulation contract.")
+    if event_count != int(np.sum(events, dtype=np.int64)):
+        raise FloatingPointError(f"{lane} Lapicque event count disagrees with its event trace.")
+    final_excited = bool(excited or (source_profile and event_count > 0))
+    return voltage[:n_steps], events, float(voltage[n_steps]), final_excited
+
+
 def simulate_go(
     v: float,
     v_rest: float,
@@ -319,25 +381,10 @@ def simulate_go(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Go service recurrence through its C ABI."""
-    assert _go_lib is not None
-    output = np.empty(n_steps + 1, dtype=np.float64)
-    spikes = int(
-        _go_lib.lapicque_simulate_c(
-            v,
-            v_rest,
-            v_reset,
-            v_threshold,
-            tau,
-            resistance,
-            dt,
-            n_steps,
-            current,
-            output.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-        )
+    kernel = _GO.require().trace
+    return _trace(
+        kernel, "Go", v, v_rest, v_reset, v_threshold, tau, resistance, dt, n_steps, current
     )
-    if spikes < 0:
-        raise FloatingPointError("Go Lapicque kernel rejected the simulation contract.")
-    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
 
 
 def simulate_go_complete(
@@ -357,38 +404,24 @@ def simulate_go_complete(
     drive: float,
 ) -> tuple[object, object, float, bool]:
     """Run the complete Go batch through its mutation-free C ABI."""
-    assert _go_lib is not None
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    event_count = int(
-        _go_lib.lapicque_simulate_complete_c(
-            v,
-            v_rest,
-            v_reset,
-            v_threshold,
-            tau,
-            resistance,
-            dt,
-            capacitance,
-            series_resistance,
-            polarization_resistance,
-            int(excited),
-            int(source_profile),
-            n_steps,
-            drive,
-            voltage.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
+    return _packet(
+        _GO.require().packet,
+        "Go",
+        v,
+        v_rest,
+        v_reset,
+        v_threshold,
+        tau,
+        resistance,
+        dt,
+        capacitance,
+        series_resistance,
+        polarization_resistance,
+        excited,
+        source_profile,
+        n_steps,
+        drive,
     )
-    if event_count < 0 or event_count != int(np.sum(events, dtype=np.int64)):
-        reason = (
-            "kernel rejected the simulation contract"
-            if event_count < 0
-            else "event count disagrees with its event trace"
-        )
-        raise FloatingPointError(f"Go Lapicque {reason}.")
-    final_excited = bool(excited or (source_profile and event_count > 0))
-    return voltage[:n_steps], events, float(voltage[n_steps]), final_excited
 
 
 def simulate_mojo(
@@ -403,25 +436,10 @@ def simulate_mojo(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Mojo recurrence through its C ABI."""
-    assert _mojo_lib is not None
-    output = np.empty(n_steps + 1, dtype=np.float64)
-    spikes = int(
-        _mojo_lib.lapicque_simulate_c(
-            v,
-            v_rest,
-            v_reset,
-            v_threshold,
-            tau,
-            resistance,
-            dt,
-            n_steps,
-            current,
-            int(output.ctypes.data),
-        )
+    kernel = _MOJO.require().trace
+    return _trace(
+        kernel, "Mojo", v, v_rest, v_reset, v_threshold, tau, resistance, dt, n_steps, current
     )
-    if spikes < 0:
-        raise FloatingPointError("Mojo Lapicque kernel rejected the simulation contract.")
-    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
 
 
 def simulate_mojo_complete(
@@ -441,35 +459,21 @@ def simulate_mojo_complete(
     drive: float,
 ) -> tuple[object, object, float, bool]:
     """Run the complete Mojo batch through its mutation-free C ABI."""
-    assert _mojo_lib is not None
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    event_count = int(
-        _mojo_lib.lapicque_simulate_complete_c(
-            v,
-            v_rest,
-            v_reset,
-            v_threshold,
-            tau,
-            resistance,
-            dt,
-            capacitance,
-            series_resistance,
-            polarization_resistance,
-            int(excited),
-            int(source_profile),
-            n_steps,
-            drive,
-            int(voltage.ctypes.data),
-            int(events.ctypes.data),
-        )
+    return _packet(
+        _MOJO.require().packet,
+        "Mojo",
+        v,
+        v_rest,
+        v_reset,
+        v_threshold,
+        tau,
+        resistance,
+        dt,
+        capacitance,
+        series_resistance,
+        polarization_resistance,
+        excited,
+        source_profile,
+        n_steps,
+        drive,
     )
-    if event_count < 0 or event_count != int(np.sum(events, dtype=np.int64)):
-        reason = (
-            "kernel rejected the simulation contract"
-            if event_count < 0
-            else "event count disagrees with its event trace"
-        )
-        raise FloatingPointError(f"Mojo Lapicque {reason}.")
-    final_excited = bool(excited or (source_profile and event_count > 0))
-    return voltage[:n_steps], events, float(voltage[n_steps]), final_excited

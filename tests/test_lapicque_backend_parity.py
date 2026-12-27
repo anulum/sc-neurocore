@@ -29,7 +29,7 @@ from tests.lapicque_backends_support import (
 
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four real compiled lanes without a skipped parity surface."""
-    assert backends._HAS_RUST
+    LapicqueNeuron().simulate(1, backend="rust")
     assert backends.ensure_julia_loaded()
     assert backends.ensure_go_loaded()
     assert backends.ensure_mojo_loaded()
@@ -41,7 +41,6 @@ def test_public_accelerator_trace_matches_default_neuron(backend: str) -> None:
     neuron = LapicqueNeuron()
     expected, expected_spikes = neuron.simulate(120, 2.2, backend="python")
     if backend == "rust":
-        assert backends._HAS_RUST
         trace, spikes, final = backends.simulate_rust(120, 2.2)
     elif backend == "julia":
         assert backends.ensure_julia_loaded()

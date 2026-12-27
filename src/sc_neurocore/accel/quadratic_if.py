@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
-from typing import Any, cast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, NamedTuple, cast
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 
 def _load_engine_quadratic_if() -> tuple[type[Any], Any]:
@@ -37,111 +42,111 @@ except (ImportError, AttributeError):
     _EngineQuadraticIFCompleteFn = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_HAS_JULIA = False
-_go_lib: Any | None = None
-_HAS_GO = False
-_mojo_lib: Any | None = None
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_TRACE_ARGUMENTS = [
+    *[ctypes.c_double] * 4,
+    ctypes.c_int64,
+    ctypes.c_double,
+    ctypes.c_void_p,
+]
+_PACKET_ARGUMENTS = [
+    *[ctypes.c_double] * 4,
+    ctypes.c_int64,
+    ctypes.c_int64,
+    ctypes.c_double,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+]
 
-_ACCEL_ROOT = os.path.dirname(__file__)
+
+class _Kernels(NamedTuple):
+    """The C functions of one library: a voltage trace, and one with the event of each step."""
+
+    trace: Callable[..., int]
+    packet: Callable[..., int]
+
+
+def _open_go() -> _Kernels:
+    """Open both C functions of the Go library."""
+    library = _ACCEL_ROOT / "go" / "neurons" / "quadratic_if" / "libquadratic_if.so"
+    build = "go build -buildmode=c-shared -o libquadratic_if.so ."
+    return _Kernels(
+        open_native_kernel(
+            library, "quadratic_if_simulate_c", _TRACE_ARGUMENTS, build=build
+        ).require(),
+        open_native_kernel(
+            library, "quadratic_if_simulate_complete_c", _PACKET_ARGUMENTS, build=build
+        ).require(),
+    )
+
+
+def _open_mojo() -> _Kernels:
+    """Open both C functions of the Mojo library."""
+    library = _ACCEL_ROOT / "mojo" / "kernels" / "libquadratic_if.so"
+    build = (
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libquadratic_if.so quadratic_if.mojo"
+    )
+    return _Kernels(
+        open_native_kernel(
+            library,
+            "quadratic_if_simulate_c",
+            _TRACE_ARGUMENTS,
+            build=build,
+            load=load_mojo_library,
+        ).require(),
+        open_native_kernel(
+            library,
+            "quadratic_if_simulate_complete_c",
+            _PACKET_ARGUMENTS,
+            build=build,
+            load=load_mojo_library,
+        ).require(),
+    )
+
+
+_JULIA = OptionalLane(
+    "Julia Quadratic IF module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "quadratic_if.jl", "QuadraticIfAccel").require,
+)
+_GO = OptionalLane("Go Quadratic IF library", _open_go)
+_MOJO = OptionalLane("Mojo Quadratic IF library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the executable Quadratic IF Julia module when available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source_path = os.path.join(_ACCEL_ROOT, "julia", "neurons", "quadratic_if.jl")
-    if not os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.QuadraticIfAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the compiled Quadratic IF Go C ABI when available."""
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    library_path = os.path.join(
-        _ACCEL_ROOT,
-        "go",
-        "neurons",
-        "quadratic_if",
-        "libquadratic_if.so",
-    )
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = ctypes.CDLL(library_path)
-    except OSError:
-        return False
-    simulate = getattr(library, "quadratic_if_simulate_c", None)
-    complete = getattr(library, "quadratic_if_simulate_complete_c", None)
-    if simulate is None or complete is None:
-        return False
-    simulate.argtypes = [ctypes.c_double] * 4 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-    ]
-    simulate.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 4 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-        ctypes.POINTER(ctypes.c_uint8),
-    ]
-    complete.restype = ctypes.c_int64
-    _go_lib = library
-    _HAS_GO = True
-    return True
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the compiled Quadratic IF Mojo C ABI when available."""
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    library_path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libquadratic_if.so")
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = load_mojo_library(library_path)
-    except OSError:
-        return False
-    simulate = getattr(library, "quadratic_if_simulate_c", None)
-    complete = getattr(library, "quadratic_if_simulate_complete_c", None)
-    if simulate is None or complete is None:
-        return False
-    simulate.argtypes = [ctypes.c_double] * 4 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-    ]
-    simulate.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 4 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-        ctypes.c_int64,
-    ]
-    complete.restype = ctypes.c_int64
-    _mojo_lib = library
-    _HAS_MOJO = True
-    return True
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def simulate_rust(n_steps: int, current: float) -> tuple[npt.NDArray[np.float64], int, float]:
@@ -167,10 +172,7 @@ def simulate_julia(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Julia recurrence with the complete numeric contract."""
-    module = _julia_module
-    if module is None:
-        raise RuntimeError("Julia Quadratic IF module is unavailable.")
-    result = module.simulate_trace(
+    result = _JULIA.require().simulate_trace(
         float(v),
         float(v_reset),
         float(v_peak),
@@ -182,6 +184,24 @@ def simulate_julia(
     return trace, int(result.spikes), float(result.vf)
 
 
+def _trace(
+    kernel: Callable[..., int],
+    lane: str,
+    v: float,
+    v_reset: float,
+    v_peak: float,
+    dt: float,
+    n_steps: int,
+    current: float,
+) -> tuple[npt.NDArray[np.float64], int, float]:
+    """Run the C function of one library that returns the voltage trace."""
+    output = np.empty(n_steps + 1, dtype=np.float64)
+    spikes = kernel(v, v_reset, v_peak, dt, n_steps, current, output.ctypes.data)
+    if spikes < 0:
+        raise FloatingPointError(f"{lane} Quadratic IF kernel rejected the simulation contract.")
+    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
+
+
 def simulate_go(
     v: float,
     v_reset: float,
@@ -191,24 +211,7 @@ def simulate_go(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Go recurrence through its C ABI."""
-    library = _go_lib
-    if library is None:
-        raise RuntimeError("Go Quadratic IF library is unavailable.")
-    output = np.empty(n_steps + 1, dtype=np.float64)
-    spikes = int(
-        library.quadratic_if_simulate_c(
-            v,
-            v_reset,
-            v_peak,
-            dt,
-            n_steps,
-            current,
-            output.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-        )
-    )
-    if spikes < 0:
-        raise FloatingPointError("Go Quadratic IF kernel rejected the simulation contract.")
-    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
+    return _trace(_GO.require().trace, "Go", v, v_reset, v_peak, dt, n_steps, current)
 
 
 def simulate_mojo(
@@ -220,24 +223,7 @@ def simulate_mojo(
     current: float,
 ) -> tuple[npt.NDArray[np.float64], int, float]:
     """Run the Mojo recurrence through its C ABI."""
-    library = _mojo_lib
-    if library is None:
-        raise RuntimeError("Mojo Quadratic IF library is unavailable.")
-    output = np.empty(n_steps + 1, dtype=np.float64)
-    spikes = int(
-        library.quadratic_if_simulate_c(
-            v,
-            v_reset,
-            v_peak,
-            dt,
-            n_steps,
-            current,
-            int(output.ctypes.data),
-        )
-    )
-    if spikes < 0:
-        raise FloatingPointError("Mojo Quadratic IF kernel rejected the simulation contract.")
-    return np.ascontiguousarray(output[:n_steps]), spikes, float(output[n_steps])
+    return _trace(_MOJO.require().trace, "Mojo", v, v_reset, v_peak, dt, n_steps, current)
 
 
 def simulate_rust_complete(
@@ -266,12 +252,40 @@ def simulate_julia_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the checked profile-explicit Julia batch."""
-    if _julia_module is None:
-        raise RuntimeError("Julia Quadratic IF module is unavailable.")
-    result = _julia_module.simulate_complete(
+    result = _JULIA.require().simulate_complete(
         v, v_reset, v_peak, dt, source_profile, n_steps, current
     )
     return result.trace, result.events, float(result.vf)
+
+
+def _packet(
+    kernel: Callable[..., int],
+    lane: str,
+    v: float,
+    v_reset: float,
+    v_peak: float,
+    dt: float,
+    source_profile: bool,
+    n_steps: int,
+    current: float,
+) -> tuple[object, object, float]:
+    """Run the C function of one library that returns the voltage trace and the events."""
+    voltage = np.empty(n_steps + 1, dtype=np.float64)
+    events = np.empty(n_steps, dtype=np.uint8)
+    count = kernel(
+        v,
+        v_reset,
+        v_peak,
+        dt,
+        int(source_profile),
+        n_steps,
+        current,
+        voltage.ctypes.data,
+        events.ctypes.data,
+    )
+    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
+        raise FloatingPointError(f"{lane} Quadratic IF kernel rejected its packet.")
+    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])
 
 
 def simulate_go_complete(
@@ -284,26 +298,9 @@ def simulate_go_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the failure-atomic Go complete C-ABI packet."""
-    if _go_lib is None:
-        raise RuntimeError("Go Quadratic IF library is unavailable.")
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    count = int(
-        _go_lib.quadratic_if_simulate_complete_c(
-            v,
-            v_reset,
-            v_peak,
-            dt,
-            int(source_profile),
-            n_steps,
-            current,
-            voltage.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
+    return _packet(
+        _GO.require().packet, "Go", v, v_reset, v_peak, dt, source_profile, n_steps, current
     )
-    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
-        raise FloatingPointError("Go Quadratic IF kernel rejected its packet.")
-    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])
 
 
 def simulate_mojo_complete(
@@ -316,23 +313,6 @@ def simulate_mojo_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the failure-atomic Mojo complete C-ABI packet."""
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo Quadratic IF library is unavailable.")
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    count = int(
-        _mojo_lib.quadratic_if_simulate_complete_c(
-            v,
-            v_reset,
-            v_peak,
-            dt,
-            int(source_profile),
-            n_steps,
-            current,
-            int(voltage.ctypes.data),
-            int(events.ctypes.data),
-        )
+    return _packet(
+        _MOJO.require().packet, "Mojo", v, v_reset, v_peak, dt, source_profile, n_steps, current
     )
-    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
-        raise FloatingPointError("Mojo Quadratic IF kernel rejected its packet.")
-    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])

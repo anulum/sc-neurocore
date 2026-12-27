@@ -1099,13 +1099,31 @@ Run the complete configured four-gate contract on one real backend.
 ## Module `accel.coba_lif`
 
 ### Function `ensure_julia_loaded()`
-Load the executable COBA LIF Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled COBA LIF Go C ABI when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled COBA LIF Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust(v, g_e, g_i, refractory_time, c_m, g_l, e_l, e_e, e_i, tau_e, tau_i, v_threshold, v_reset, refractory_period, dt, n_steps, current, delta_ge, delta_gi)`
 Run the complete contract through the production Rust engine.
@@ -1341,13 +1359,31 @@ RuntimeError
 ## Module `accel.dpi_neuron`
 
 ### Function `ensure_julia_loaded()`
-Load the executable DPI Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled DPI Go C ABI when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled DPI Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust(n_steps, current)`
 Run the factory-default Rust engine recurrence.
@@ -1892,13 +1928,31 @@ ValueError
 ## Module `accel.iqif`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia IQIF module when ``juliacall`` is available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the staged Go IQIF C-shared library.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the staged Mojo IQIF shared library.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `backend_available(backend)`
 Return whether one public execution lane is ready.
@@ -3072,13 +3126,31 @@ ValueError
 ## Module `accel.lapicque`
 
 ### Function `ensure_julia_loaded()`
-Load the executable Lapicque Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled Lapicque Go C-ABI bridge when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled Lapicque Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `backend_available(backend)`
 Return whether one named Lapicque lane can run here.
@@ -3097,7 +3169,7 @@ lane : str
 
 Returns
 -------
-tuple of Path
+tuple&#91;Path, ...&#93;
     For ``rust``, the native module that provides the engine's entry point;
     for ``go`` and ``mojo``, the shared library the loader opened. Empty for
     ``python`` and ``julia``, which load no native library of their own, and
@@ -3213,13 +3285,31 @@ RuntimeError
 ## Module `accel.mcculloch_pitts`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia module when ``juliacall`` is available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the staged Go C-shared McCulloch--Pitts library.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the staged Mojo McCulloch--Pitts shared library.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `backend_available(backend)`
 Return whether one public execution lane is ready.
@@ -3572,16 +3662,60 @@ RuntimeError
 
 ---
 
+## Module `accel.optional_lane`
+
+### Class `OptionalLane`
+One backend of a dispatcher.
+
+An open kernel is kept. An absent one is looked for again on the next call, so that a running
+process finds a library that was built in the meantime.
+
+Parameters
+----------
+name : str
+    What a refusal calls the kernel, for example ``"Go Poisson library"``.
+open_kernel : Callable&#91;&#91;&#93;, Kernel&#93;
+    Returns the kernel, or raises an :class:`ImportError` or a :class:`FileNotFoundError` with
+    the reason why this host does not have it.
+
+- **__init__**(name, open_kernel)
+- **opened**()
+  - The kernel when it is open; reading this opens nothing.
+- **load**()
+  - Open the kernel unless it is open.
+- **require**()
+  - Return the kernel.
+
+---
+
 ## Module `accel.perfect_integrator`
 
 ### Function `ensure_julia_loaded()`
-Load the executable perfect-integrator Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled perfect-integrator Go C ABI when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled perfect-integrator Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust_complete(v, c_m, v_threshold, v_reset, dt, source_profile, n_steps, current)`
 Run the complete profile-explicit Rust production batch.
@@ -3600,31 +3734,31 @@ Run the complete Mojo batch through its mutation-free C ABI.
 ## Module `accel.poisson`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia module when ``juliacall`` is available.
+Start Julia and load the committed module unless that is done.
 
 Returns
 -------
 bool
-    ``True`` when the Julia recurrence is ready for execution, otherwise
-    ``False``. Import, source, or runtime failures remain non-fatal probes.
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the staged Go C-shared Poisson library.
+Load the Go library unless that is done.
 
 Returns
 -------
 bool
-    ``True`` when the library exports the configured Poisson ABI, otherwise
-    ``False``.
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the staged Mojo Poisson shared library.
+Load the Mojo library unless that is done.
 
 Returns
 -------
 bool
-    ``True`` when the library exports the configured Poisson ABI, otherwise
-    ``False``.
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust(rate_hz, dt_ms, rng_state, n_steps, rate_override)`
 Run the complete contract through the production Rust engine.
@@ -3644,17 +3778,17 @@ rate_override : float
 
 Returns
 -------
-events : numpy.ndarray
-    Validated contiguous ``uint8`` event trace.
-final_rng : int
-    Non-zero 16-bit LFSR state at batch exit.
+PoissonResult
+    The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
 Raises
 ------
 RuntimeError
     If the Rust engine boundary is unavailable.
-FloatingPointError
-    If the engine returns malformed event or RNG data.
+
+Notes
+-----
+Malformed event or RNG data of the engine end in a ``FloatingPointError``.
 
 ### Function `simulate_julia(rate_hz, dt_ms, rng_state, n_steps, rate_override)`
 Run the committed Julia recurrence with the complete contract.
@@ -3674,17 +3808,13 @@ rate_override : float
 
 Returns
 -------
-events : numpy.ndarray
-    Validated contiguous ``uint8`` event trace.
-final_rng : int
-    Non-zero 16-bit LFSR state at batch exit.
+PoissonResult
+    The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-Raises
-------
-RuntimeError
-    If the Julia module is unavailable.
-FloatingPointError
-    If the module returns malformed event or RNG data.
+Notes
+-----
+A host that cannot run the Julia module gets a ``RuntimeError`` that names the reason.
+Malformed event or RNG data of the module end in a ``FloatingPointError``.
 
 ### Function `simulate_go(rate_hz, dt_ms, rng_state, n_steps, rate_override)`
 Run the Go recurrence through its generated C ABI.
@@ -3704,17 +3834,14 @@ rate_override : float
 
 Returns
 -------
-events : numpy.ndarray
-    Validated contiguous ``uint8`` event trace.
-final_rng : int
-    Non-zero 16-bit LFSR state at batch exit.
+PoissonResult
+    The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-Raises
-------
-RuntimeError
-    If the Go shared library is unavailable.
-FloatingPointError
-    If the C ABI rejects the contract or returns inconsistent data.
+Notes
+-----
+A ``RuntimeError`` names the reason why the Go library is unavailable and the command that
+builds it. A contract that the kernel rejects and inconsistent data end in a
+``FloatingPointError``.
 
 ### Function `simulate_mojo(rate_hz, dt_ms, rng_state, n_steps, rate_override)`
 Run the Mojo recurrence through its shared-library ABI.
@@ -3734,30 +3861,45 @@ rate_override : float
 
 Returns
 -------
-events : numpy.ndarray
-    Validated contiguous ``uint8`` event trace.
-final_rng : int
-    Non-zero 16-bit LFSR state at batch exit.
+PoissonResult
+    The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-Raises
-------
-RuntimeError
-    If the Mojo shared library is unavailable.
-FloatingPointError
-    If the C ABI rejects the contract or returns inconsistent data.
+Notes
+-----
+A ``RuntimeError`` names the reason why the Mojo library is unavailable and the command that
+builds it. A contract that the kernel rejects and inconsistent data end in a
+``FloatingPointError``.
 
 ---
 
 ## Module `accel.quadratic_if`
 
 ### Function `ensure_julia_loaded()`
-Load the executable Quadratic IF Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled Quadratic IF Go C ABI when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled Quadratic IF Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust(n_steps, current)`
 Run the factory-default Rust engine exact-flow recurrence.
@@ -4681,13 +4823,31 @@ ValueError
 ## Module `accel.theta`
 
 ### Function `ensure_julia_loaded()`
-Load the executable Theta Julia module when available.
+Start Julia and load the committed module unless that is done.
+
+Returns
+-------
+bool
+    Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+    Julia does not start or does not take the source, and where the source is missing.
 
 ### Function `ensure_go_loaded()`
-Load the compiled Theta Go C ABI when available.
+Load the Go library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged or was built
+    from other sources.
 
 ### Function `ensure_mojo_loaded()`
-Load the compiled Theta Mojo C ABI when available.
+Load the Mojo library unless that is done.
+
+Returns
+-------
+bool
+    Whether the library can be called. It cannot when it is not built, is damaged, was built
+    from other sources or needs a newer processor.
 
 ### Function `simulate_rust(n_steps, current)`
 Run the factory-default Rust engine exact-flow recurrence.

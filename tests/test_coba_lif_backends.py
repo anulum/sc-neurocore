@@ -79,7 +79,7 @@ def _assert_parity(actual: npt.ArrayLike, expected: npt.ArrayLike) -> None:
 
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four native runtimes without a skipped claimed surface."""
-    assert backends._HAS_RUST
+    COBALIFNeuron().simulate(1, backend="rust")
     assert backends.ensure_julia_loaded()
     assert backends.ensure_go_loaded()
     assert backends.ensure_mojo_loaded()

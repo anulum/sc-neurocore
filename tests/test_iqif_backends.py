@@ -13,7 +13,7 @@ from __future__ import annotations
 import ctypes
 from pathlib import Path
 import subprocess
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +21,8 @@ import pytest
 
 from sc_neurocore.accel import iqif as backends
 from sc_neurocore.neurons.models.iqif import IntegerQIFNeuron
+from tests.dispatcher_lanes import library_function
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -71,10 +73,8 @@ def test_normaliser_rejects_malformed_or_lossy_results(
 
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four real compiled runtimes without skipped surrogates."""
-    assert backends._HAS_RUST
-    assert backends.ensure_julia_loaded()
-    assert backends.ensure_go_loaded()
-    assert backends.ensure_mojo_loaded()
+    for backend in _COMPILED_BACKENDS:
+        assert backends.backend_available(backend)
 
 
 @pytest.mark.parametrize("backend", _COMPILED_BACKENDS)
@@ -111,112 +111,15 @@ def test_empty_batch_preserves_configured_state(backend: str) -> None:
     assert neuron.v == 100
 
 
-def test_auto_uses_first_available_measured_lane(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Auto consults the selector once and propagates the chosen runner."""
-    calls: list[str] = []
-    monkeypatch.setattr(
-        backends,
-        "select_backend_order",
-        lambda _kernel, static: ("go", "rust", "mojo", "julia", "python"),
-    )
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: True)
-
-    def fake_go(*args: int) -> backends.IQIFResult:
-        calls.append("go")
-        n_steps = args[-2]
-        initial = args[0]
-        return np.full(n_steps, initial, dtype=np.int64), 0, initial
-
-    monkeypatch.setattr(backends, "simulate_go", fake_go)
-    neuron = IntegerQIFNeuron()
-    trace, spikes = neuron.simulate(2, 10, backend="auto")
-    assert calls == ["go"]
-    assert trace.tolist() == [128, 128]
-    assert spikes == 0
-
-
-def test_auto_does_not_fall_through_an_available_backend_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only availability falls through; selected execution failures propagate."""
-    monkeypatch.setattr(
-        backends,
-        "select_backend_order",
-        lambda _kernel, static: ("go", "python"),
-    )
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: True)
-
-    def broken(*_args: int) -> backends.IQIFResult:
-        raise FloatingPointError("native failure")
-
-    monkeypatch.setattr(backends, "simulate_go", broken)
-    neuron = IntegerQIFNeuron()
-    with pytest.raises(FloatingPointError, match="native failure"):
-        neuron.simulate(1, 10, backend="auto")
-    assert neuron.v == 128
-
-
-@pytest.mark.parametrize("backend", _COMPILED_BACKENDS)
-def test_requested_backend_reports_unavailable(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Explicit requests fail closed rather than silently using Python."""
-    if backend == "rust":
-        monkeypatch.setattr(backends, "_HAS_RUST", False)
-        monkeypatch.setattr(backends, "_engine_simulate", None)
-    else:
-        monkeypatch.setattr(backends, f"ensure_{backend}_loaded", lambda: False)
-    neuron = IntegerQIFNeuron()
-    with pytest.raises(RuntimeError, match=backend.title()):
-        neuron.simulate(1, 10, backend=backend)
-    assert neuron.v == 128
-
-
-class _RejectingCAbi:
-    def iqif_simulate_c(self, *_args: object) -> int:
-        return -1
-
-
-def test_public_c_runners_name_rejected_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Both C lanes surface rejection with backend-specific diagnostics."""
-    rejecting = _RejectingCAbi()
-    monkeypatch.setattr(backends, "_go_lib", rejecting)
-    monkeypatch.setattr(backends, "_mojo_lib", rejecting)
-    args = (128, 128, 200, 128, 1, 1, 255, 0, 1, 10)
-    with pytest.raises(FloatingPointError, match="Go IQIF kernel rejected"):
-        backends.simulate_go(*args)
-    with pytest.raises(FloatingPointError, match="Mojo IQIF kernel rejected"):
-        backends.simulate_mojo(*args)
-
-
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_invalid_contract_writes_nothing(backend: str) -> None:
     """Go staging and Mojo validation passes are caller-visible atomic."""
-    assert {"go": backends.ensure_go_loaded, "mojo": backends.ensure_mojo_loaded}[backend]()
-    library: Any = backends._go_lib if backend == "go" else backends._mojo_lib
+    simulate = library_function(
+        "iqif", backend, "iqif_simulate_c", [*[ctypes.c_int64] * 10, ctypes.c_void_p]
+    )
     output = np.full(2, -999.0, dtype=np.float64)
-    destination: Any = (
-        output.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
-        if backend == "go"
-        else int(output.ctypes.data)
-    )
-    result = library.iqif_simulate_c(
-        128,
-        128,
-        200,
-        128,
-        -1,
-        1,
-        255,
-        0,
-        1,
-        10,
-        destination,
-    )
-    assert result == -1
+    status = simulate(128, 128, 200, 128, -1, 1, 255, 0, 1, 10, output.ctypes.data)
+    assert status == -1
     np.testing.assert_array_equal(output, np.full(2, -999.0, dtype=np.float64))
 
 
@@ -243,10 +146,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     rows = [line.split() for line in completed.stdout.splitlines()]
     events = np.asarray([int(row[1]) for row in rows], dtype=np.int64)

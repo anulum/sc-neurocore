@@ -18,37 +18,23 @@ import pytest
 
 from sc_neurocore.accel import coba_lif as backends
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
+#: The factory state at rest, its settings, and one step without a drive.
+_RESTING_STEP = (
+    *(-60.0, 0.0, 0.0, 0.0),
+    *(200.0, 10.0, -60.0, 0.0, -80.0, 5.0, 10.0, -50.0, -60.0, 5.0, 0.1),
+    *(1, 0.0, 0.0, 0.0),
+)
 
 
 def test_rust_engine_package_reexports_the_configurable_batch() -> None:
     """Reach the production PyO3 batch through the installed package boundary."""
     import sc_neurocore_engine
 
-    assert backends._HAS_RUST
     assert callable(sc_neurocore_engine.py_coba_lif_simulate)
-    result = sc_neurocore_engine.py_coba_lif_simulate(
-        -60.0,
-        0.0,
-        0.0,
-        0.0,
-        200.0,
-        10.0,
-        -60.0,
-        0.0,
-        -80.0,
-        5.0,
-        10.0,
-        -50.0,
-        -60.0,
-        5.0,
-        0.1,
-        1,
-        0.0,
-        0.0,
-        0.0,
-    )
+    result = sc_neurocore_engine.py_coba_lif_simulate(*_RESTING_STEP)
     assert result[1:] == (0, -60.0, 0.0, 0.0, 0.0)
 
 
@@ -63,27 +49,7 @@ def test_rust_stateful_constructor_rejects_invalid_contract() -> None:
 def test_julia_loader_executes_the_committed_module() -> None:
     """Load Julia source and execute its full-state batch without a surrogate."""
     assert backends.ensure_julia_loaded()
-    trace, spikes, state = backends.simulate_julia(
-        -60.0,
-        0.0,
-        0.0,
-        0.0,
-        200.0,
-        10.0,
-        -60.0,
-        0.0,
-        -80.0,
-        5.0,
-        10.0,
-        -50.0,
-        -60.0,
-        5.0,
-        0.1,
-        1,
-        0.0,
-        0.0,
-        0.0,
-    )
+    trace, spikes, state = backends.simulate_julia(*_RESTING_STEP)
     assert trace.tolist() == [-60.0]
     assert spikes == 0
     assert state == (-60.0, 0.0, 0.0, 0.0)
@@ -99,7 +65,7 @@ def test_go_c_shared_build_reproduces_the_committed_header(tmp_path: Path) -> No
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
     library = ctypes.CDLL(str(output))
@@ -116,16 +82,19 @@ def test_mojo_shared_build_exports_the_real_batch_symbol(tmp_path: Path, mojo_cl
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
     library = ctypes.CDLL(str(output))
     assert library.coba_lif_simulate_c is not None
 
 
-def test_staged_go_and_mojo_artifacts_reload_through_dispatcher() -> None:
-    """Resolve the actual staged libraries through production loader functions."""
+def test_staged_go_and_mojo_artifacts_run_through_the_dispatcher() -> None:
+    """Run one step on each library that is built beside the package."""
     assert backends.ensure_go_loaded()
     assert backends.ensure_mojo_loaded()
-    assert backends._go_lib is not None
-    assert backends._mojo_lib is not None
+    for simulate in (backends.simulate_go, backends.simulate_mojo):
+        trace, spikes, state = simulate(*_RESTING_STEP)
+        assert trace.tolist() == [-60.0]
+        assert spikes == 0
+        assert state == (-60.0, 0.0, 0.0, 0.0)

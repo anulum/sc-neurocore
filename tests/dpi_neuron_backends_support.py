@@ -10,10 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TypeVar
-
-
 import ctypes
 
 
@@ -164,16 +160,7 @@ def _assert_state_parity(actual: npt.ArrayLike, expected: npt.ArrayLike) -> None
     np.testing.assert_allclose(actual_array, expected_array, rtol=0.0, atol=_STATE_ATOL)
 
 
-_R = TypeVar("_R")
-
-
-def _invoke_full_contract(runner: Callable[..., _R]) -> _R:
-    """Invoke one configurable native runner with the public 20-field ABI."""
-    return runner(*_factory_values(), 1, 0.0)
-
-
 __all__ = [
-    "Callable",
     "ctypes",
     "math",
     "os",
@@ -196,5 +183,4 @@ __all__ = [
     "_run",
     "_run_complete",
     "_assert_state_parity",
-    "_invoke_full_contract",
 ]

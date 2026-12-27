@@ -12,11 +12,7 @@ from __future__ import annotations
 
 import math
 import numpy as np
-import numpy.typing as npt
 import pytest
-from collections.abc import (
-    Callable,
-)
 from sc_neurocore.neurons.models.poisson import (
     PoissonNeuron,
 )
@@ -128,102 +124,4 @@ class TestPoissonValidation:
         initial_state = neuron.rng_state
         with pytest.raises(ValueError, match=message):
             neuron.simulate(cast(int, n_steps), rate_override, backend)
-        assert neuron.rng_state == initial_state
-
-    @pytest.mark.parametrize("selected", ["mojo", "go", "julia", "python"])
-    def test_auto_batch_follows_the_declared_backend_fallback_order(
-        self, selected: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Exercise every production fallback without changing its stable order."""
-        from sc_neurocore.accel import poisson as backends
-
-        monkeypatch.setattr(backends, "_HAS_RUST", False)
-        order = ("mojo", "go", "julia")
-        availability = {
-            backend: order.index(backend) >= order.index(selected)
-            if selected != "python"
-            else False
-            for backend in order
-        }
-        calls: list[str] = []
-
-        def loader(backend: str) -> bool:
-            """Record the load attempt and report whether the backend is available."""
-            calls.append(f"load:{backend}")
-            return availability[backend]
-
-        def runner(
-            backend: str,
-        ) -> Callable[
-            [float, float, int, int, float],
-            tuple[npt.NDArray[np.uint8], int],
-        ]:
-            """Return a fake native batch runner for the backend."""
-
-            def run(
-                _rate_hz: float,
-                _dt_ms: float,
-                rng_state: int,
-                n_steps: int,
-                _rate_override: float,
-            ) -> tuple[npt.NDArray[np.uint8], int]:
-                """Record the run and return an all-zero spike train with the state unchanged."""
-                calls.append(f"run:{backend}")
-                return np.zeros(n_steps, dtype=np.uint8), rng_state
-
-            return run
-
-        for backend in order:
-            monkeypatch.setattr(backends, f"ensure_{backend}_loaded", lambda b=backend: loader(b))
-            monkeypatch.setattr(backends, f"simulate_{backend}", runner(backend))
-
-        neuron = PoissonNeuron(rate_hz=0.0, seed=42)
-        events, count = neuron.simulate(2, backend="auto")
-
-        assert events.tolist() == [0, 0]
-        assert count == 0
-        if selected == "python":
-            assert all(not call.startswith("run:") for call in calls)
-        else:
-            assert calls[-1] == f"run:{selected}"
-
-    def test_unavailable_explicit_backend_preserves_rng(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An explicit unavailable lane fails without consuming randomness."""
-        from sc_neurocore.accel import poisson as backends
-
-        monkeypatch.setattr(backends, "_HAS_RUST", False)
-        neuron = PoissonNeuron(seed=42)
-        initial_state = neuron.rng_state
-
-        with pytest.raises(RuntimeError, match="Rust Poisson backend is unavailable"):
-            neuron.simulate(1, backend="rust")
-
-        assert neuron.rng_state == initial_state
-
-    def test_native_failure_restores_the_entry_rng_state(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A native execution error cannot partially commit the batch state."""
-        from sc_neurocore.accel import poisson as backends
-
-        def fail(
-            _rate_hz: float,
-            _dt_ms: float,
-            _rng_state: int,
-            _n_steps: int,
-            _rate_override: float,
-        ) -> tuple[npt.NDArray[np.uint8], int]:
-            """Fail as a native backend would, before returning any state."""
-            raise FloatingPointError("native failure")
-
-        monkeypatch.setattr(backends, "_HAS_RUST", True)
-        monkeypatch.setattr(backends, "simulate_rust", fail)
-        neuron = PoissonNeuron(seed=42)
-        initial_state = neuron.rng_state
-
-        with pytest.raises(FloatingPointError, match="native failure"):
-            neuron.simulate(1, backend="rust")
-
         assert neuron.rng_state == initial_state

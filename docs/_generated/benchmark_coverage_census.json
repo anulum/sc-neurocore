@@ -477,6 +477,7 @@
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
             "tests/cosim_reference_dpi_neuron.py",
+            "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
             "tests/test_dpi_neuron_backends_rejects_and_hints.py",
@@ -495,6 +496,12 @@
           "changed": [
             "benchmarks/bench_model_dpi_neuron.py",
             "hdl/formal/catalogue/sc_dpineuron.v",
+            "src/sc_neurocore/accel/dpi_neuron.py",
+            "tests/test_dpi_neuron_backend_loading.py",
+            "tests/test_dpi_neuron_backends_auto_dispatch.py",
+            "tests/test_dpi_neuron_backends_backend_parity.py",
+            "tests/test_dpi_neuron_backends_rejects_and_hints.py",
+            "tests/test_model_dpi_neuron_contract_rejects.py",
             "tools/emit_catalogue_formal.py"
           ],
           "currency": "outdated",
@@ -505,6 +512,12 @@
           "attribution": "bound_script",
           "changed": [
             "benchmarks/bench_model_dpi_neuron.py",
+            "src/sc_neurocore/accel/dpi_neuron.py",
+            "tests/test_dpi_neuron_backend_loading.py",
+            "tests/test_dpi_neuron_backends_auto_dispatch.py",
+            "tests/test_dpi_neuron_backends_backend_parity.py",
+            "tests/test_dpi_neuron_backends_rejects_and_hints.py",
+            "tests/test_model_dpi_neuron_contract_rejects.py",
             "tools/emit_catalogue_formal.py"
           ],
           "currency": "outdated",
@@ -1116,7 +1129,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "benchmarks/bench_model_lapicque.py"
+            "benchmarks/bench_model_lapicque.py",
+            "src/sc_neurocore/accel/lapicque.py"
           ],
           "currency": "outdated",
           "name": "bench_lapicque.json",

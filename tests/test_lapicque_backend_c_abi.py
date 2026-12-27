@@ -6,17 +6,19 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Lapicque C-ABI rejection contracts
 
+"""The C ABI of the Lapicque kernels refuses a contract and writes nothing."""
+
 from __future__ import annotations
 
 import ctypes
 import math
-from typing import Any
 
 import numpy as np
 import pytest
 
 from sc_neurocore.accel import lapicque as backends
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
+from tests.dispatcher_lanes import library_function
 from tests.lapicque_backends_support import c_arguments
 
 
@@ -33,24 +35,16 @@ def test_c_abi_rejects_invalid_run_without_writing_output(
         resistance=1.0e308 if math.isfinite(current) else 1.0,
     )
     output = np.full(2, -999.0, dtype=np.float64)
-    if backend == "go":
-        if not backends.ensure_go_loaded():
-            pytest.skip("Go Lapicque backend is not built in this environment")
-        assert backends._go_lib is not None
-        result = backends._go_lib.lapicque_simulate_c(
-            *c_arguments(neuron),
-            1,
-            current,
-            output.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-        )
-    else:
-        if not backends.ensure_mojo_loaded():
-            pytest.skip("Mojo Lapicque backend is not built in this environment")
-        assert backends._mojo_lib is not None
-        result = backends._mojo_lib.lapicque_simulate_c(
-            *c_arguments(neuron), 1, current, int(output.ctypes.data)
-        )
-    assert result == -1
+    if not getattr(backends, f"ensure_{backend}_loaded")():
+        pytest.skip(f"{backend} Lapicque backend is not built in this environment")
+    simulate = library_function(
+        "lapicque",
+        backend,
+        "lapicque_simulate_c",
+        [*[ctypes.c_double] * 7, ctypes.c_int64, ctypes.c_double, ctypes.c_void_p],
+    )
+    status = simulate(*c_arguments(neuron), 1, current, output.ctypes.data)
+    assert status == -1
     np.testing.assert_array_equal(output, np.full(2, -999.0, dtype=np.float64))
 
 
@@ -68,20 +62,23 @@ def test_complete_c_abi_rejects_source_batch_without_writing_either_buffer(
     backend: str,
 ) -> None:
     """Prove two-pass atomicity for the state and event custody buffers."""
-    loader = backends.ensure_go_loaded if backend == "go" else backends.ensure_mojo_loaded
-    if not loader():
+    if not getattr(backends, f"ensure_{backend}_loaded")():
         pytest.skip(f"{backend} Lapicque backend is not built in this environment")
-    library = backends._go_lib if backend == "go" else backends._mojo_lib
-    assert library is not None
+    simulate = library_function(
+        "lapicque",
+        backend,
+        "lapicque_simulate_complete_c",
+        [
+            *[ctypes.c_double] * 10,
+            *[ctypes.c_int64] * 3,
+            ctypes.c_double,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ],
+    )
     voltage = np.full(3, -777.0, dtype=np.float64)
     events = np.full(2, 255, dtype=np.uint8)
-    tail: tuple[Any, Any] = (
-        voltage.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-        events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-    )
-    if backend == "mojo":
-        tail = (int(voltage.ctypes.data), int(events.ctypes.data))
-    result = library.lapicque_simulate_complete_c(
+    status = simulate(
         0.0,
         0.0,
         0.0,
@@ -96,8 +93,9 @@ def test_complete_c_abi_rejects_source_batch_without_writing_either_buffer(
         1,
         2,
         math.nan,
-        *tail,
+        voltage.ctypes.data,
+        events.ctypes.data,
     )
-    assert result == -1
+    assert status == -1
     np.testing.assert_array_equal(voltage, np.full(3, -777.0, dtype=np.float64))
     np.testing.assert_array_equal(events, np.full(2, 255, dtype=np.uint8))

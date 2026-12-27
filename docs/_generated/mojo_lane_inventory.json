@@ -6672,9 +6672,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "coba_lif"
@@ -6900,9 +6901,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "dpi_neuron"
@@ -7572,9 +7574,10 @@
         ],
         "static_order": true,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "iqif"
@@ -7686,9 +7689,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "lapicque"
@@ -7906,9 +7910,10 @@
         ],
         "static_order": true,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "mcculloch_pitts"
@@ -8150,9 +8155,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "perfect_integrator"
@@ -8277,9 +8283,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "poisson"
@@ -8378,9 +8385,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "quadratic_if"
@@ -9275,9 +9283,10 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
-        "opens_library": true,
+        "opens_library": false,
         "rust_engine": true,
         "dispatch_modules": [
           "theta"

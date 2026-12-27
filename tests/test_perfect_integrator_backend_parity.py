@@ -25,7 +25,7 @@ from tests.perfect_integrator_backends_support import (
 
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four real compiled lanes without a skipped parity surface."""
-    assert backends._HAS_RUST
+    PerfectIntegratorNeuron().simulate(1, backend="rust")
     assert backends.ensure_julia_loaded()
     assert backends.ensure_go_loaded()
     assert backends.ensure_mojo_loaded()

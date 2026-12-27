@@ -68,16 +68,7 @@ def test_batch_validation_fails_before_dispatch(
         )
 
 
-def test_unknown_and_unavailable_backends_do_not_fall_through(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_unknown_backend_is_refused() -> None:
     """Explicit backend selection is fail-closed."""
-    neuron = McCullochPittsNeuron()
     with pytest.raises(ValueError, match="backend"):
-        neuron.simulate([1], backend="cuda")
-
-    from sc_neurocore.accel import mcculloch_pitts as backends
-
-    monkeypatch.setattr(backends, "backend_available", lambda _backend: False)
-    with pytest.raises(RuntimeError, match="Go"):
-        neuron.simulate([1], backend="go")
+        McCullochPittsNeuron().simulate([1], backend="cuda")

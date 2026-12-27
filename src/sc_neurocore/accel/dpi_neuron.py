@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
-from typing import Any, cast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, NamedTuple, cast
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 _DPIState = tuple[float, float, float]
 _DPIResult = tuple[npt.NDArray[np.float64], int, _DPIState]
@@ -41,99 +46,96 @@ except (ImportError, AttributeError):
     _EngineDPICompleteFn = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_HAS_JULIA = False
-_go_lib: Any | None = None
-_HAS_GO = False
-_mojo_lib: Any | None = None
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_INPUTS = [*[ctypes.c_double] * 18, ctypes.c_int64, ctypes.c_double]
+_TRACE_ARGUMENTS = [*_INPUTS, ctypes.c_void_p]
+_PACKET_ARGUMENTS = [*_INPUTS, *[ctypes.c_void_p] * 4]
 
-_ACCEL_ROOT = os.path.dirname(__file__)
-_DOUBLE_FIELDS = 18
+
+class _Kernels(NamedTuple):
+    """The C functions of one library: a current trace, and one with the state of each step."""
+
+    trace: Callable[..., int]
+    packet: Callable[..., int]
+
+
+def _open_go() -> _Kernels:
+    """Open both C functions of the Go library."""
+    library = _ACCEL_ROOT / "go" / "neurons" / "dpi_neuron" / "libdpi_neuron.so"
+    build = "go build -buildmode=c-shared -o libdpi_neuron.so ."
+    return _Kernels(
+        open_native_kernel(
+            library, "dpi_neuron_simulate_c", _TRACE_ARGUMENTS, build=build
+        ).require(),
+        open_native_kernel(
+            library, "dpi_neuron_simulate_complete_c", _PACKET_ARGUMENTS, build=build
+        ).require(),
+    )
+
+
+def _open_mojo() -> _Kernels:
+    """Open both C functions of the Mojo library."""
+    library = _ACCEL_ROOT / "mojo" / "kernels" / "libdpi_neuron.so"
+    build = (
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libdpi_neuron.so dpi_neuron.mojo"
+    )
+    return _Kernels(
+        open_native_kernel(
+            library, "dpi_neuron_simulate_c", _TRACE_ARGUMENTS, build=build, load=load_mojo_library
+        ).require(),
+        open_native_kernel(
+            library,
+            "dpi_neuron_simulate_complete_c",
+            _PACKET_ARGUMENTS,
+            build=build,
+            load=load_mojo_library,
+        ).require(),
+    )
+
+
+_JULIA = OptionalLane(
+    "Julia DPI module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "dpi_neuron.jl", "DpiNeuronAccel").require,
+)
+_GO = OptionalLane("Go DPI library", _open_go)
+_MOJO = OptionalLane("Mojo DPI library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the executable DPI Julia module when available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source_path = os.path.join(_ACCEL_ROOT, "julia", "neurons", "dpi_neuron.jl")
-    if not os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.DpiNeuronAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
 
-
-def _configure_c_library(library: Any, symbol: str, *, mojo: bool) -> Any | None:
-    """Bind the compatibility and complete DPI C ABI symbols."""
-    simulate = getattr(library, symbol, None)
-    complete = getattr(library, "dpi_neuron_simulate_complete_c", None)
-    if simulate is None or complete is None:
-        return None
-    tail = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_double)
-    simulate.argtypes = [
-        *([ctypes.c_double] * _DOUBLE_FIELDS),
-        ctypes.c_int64,
-        ctypes.c_double,
-        tail,
-    ]
-    simulate.restype = ctypes.c_int64
-    complete_tail = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_double)
-    event_tail = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_uint8)
-    complete.argtypes = [
-        *([ctypes.c_double] * _DOUBLE_FIELDS),
-        ctypes.c_int64,
-        ctypes.c_double,
-        complete_tail,
-        complete_tail,
-        complete_tail,
-        event_tail,
-    ]
-    complete.restype = ctypes.c_int64
-    return library
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the compiled DPI Go C ABI when available."""
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "go", "neurons", "dpi_neuron", "libdpi_neuron.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = ctypes.CDLL(path)
-    except OSError:
-        return False
-    _go_lib = _configure_c_library(library, "dpi_neuron_simulate_c", mojo=False)
-    _HAS_GO = _go_lib is not None
-    return _HAS_GO
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the compiled DPI Mojo C ABI when available."""
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libdpi_neuron.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = load_mojo_library(path)
-    except OSError:
-        return False
-    _mojo_lib = _configure_c_library(library, "dpi_neuron_simulate_c", mojo=True)
-    _HAS_MOJO = _mojo_lib is not None
-    return _HAS_MOJO
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def simulate_rust(n_steps: int, current: float) -> _DPIResult:
@@ -248,10 +250,7 @@ def simulate_julia(
     current: float,
 ) -> _DPIResult:
     """Run the Julia recurrence with the complete circuit contract."""
-    module = _julia_module
-    if module is None:
-        raise RuntimeError("Julia DPI module is unavailable.")
-    result = module.simulate_trace(
+    result = _JULIA.require().simulate_trace(
         i_mem,
         i_ahp,
         refractory_time,
@@ -301,10 +300,7 @@ def simulate_julia_complete(
     current: float,
 ) -> _DPICompleteResult:
     """Run the complete configurable Julia batch."""
-    module = _julia_module
-    if module is None:
-        raise RuntimeError("Julia DPI module is unavailable.")
-    result = module.simulate_complete(
+    result = _JULIA.require().simulate_complete(
         i_mem,
         i_ahp,
         refractory_time,
@@ -340,59 +336,44 @@ def simulate_julia_complete(
 
 
 def _simulate_c(
-    library: Any,
+    kernel: Callable[..., int],
+    lane: str,
     values: tuple[float, ...],
     n_steps: int,
     current: float,
-    *,
-    mojo: bool,
 ) -> _DPIResult:
-    """Run a staged Go or Mojo DPI C ABI."""
+    """Run the C function of one library that writes the final state behind the trace."""
     output = np.empty(n_steps + 3, dtype=np.float64)
-    destination: Any
-    if mojo:
-        destination = int(output.ctypes.data)
-    else:
-        destination = output.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
-    spikes = int(library.dpi_neuron_simulate_c(*values, n_steps, current, destination))
+    spikes = kernel(*values, n_steps, current, output.ctypes.data)
     if spikes < 0:
-        backend = "Mojo" if mojo else "Go"
-        raise FloatingPointError(f"{backend} DPI kernel rejected the simulation contract.")
-    state = (float(output[n_steps]), float(output[n_steps + 1]), float(output[n_steps + 2]))
-    return np.ascontiguousarray(output[:n_steps]), spikes, state
+        raise FloatingPointError(f"{lane} DPI kernel rejected the simulation contract.")
+    i_mem, i_ahp, refractory_time = output[n_steps:].tolist()
+    return np.ascontiguousarray(output[:n_steps]), spikes, (i_mem, i_ahp, refractory_time)
 
 
 def _simulate_c_complete(
-    library: Any,
+    kernel: Callable[..., int],
+    lane: str,
     values: tuple[float, ...],
     n_steps: int,
     current: float,
-    *,
-    mojo: bool,
 ) -> _DPICompleteResult:
-    """Run one failure-atomic complete Go or Mojo C ABI packet."""
+    """Run the C function of one library that writes the state and the event of each step."""
     i_mem = np.empty(n_steps + 1, dtype=np.float64)
     i_ahp = np.empty(n_steps + 1, dtype=np.float64)
     refractory = np.empty(n_steps + 1, dtype=np.float64)
     events = np.empty(n_steps, dtype=np.uint8)
-    if mojo:
-        destinations: tuple[Any, ...] = (
-            int(i_mem.ctypes.data),
-            int(i_ahp.ctypes.data),
-            int(refractory.ctypes.data),
-            int(events.ctypes.data),
-        )
-    else:
-        destinations = (
-            i_mem.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            i_ahp.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            refractory.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
-    count = int(library.dpi_neuron_simulate_complete_c(*values, n_steps, current, *destinations))
-    backend = "Mojo" if mojo else "Go"
+    count = kernel(
+        *values,
+        n_steps,
+        current,
+        i_mem.ctypes.data,
+        i_ahp.ctypes.data,
+        refractory.ctypes.data,
+        events.ctypes.data,
+    )
     if count < 0 or count != int(np.sum(events, dtype=np.int64)):
-        raise FloatingPointError(f"{backend} DPI complete kernel rejected its packet.")
+        raise FloatingPointError(f"{lane} DPI complete kernel rejected its packet.")
     state = (float(i_mem[n_steps]), float(i_ahp[n_steps]), float(refractory[n_steps]))
     return (
         np.ascontiguousarray(i_mem[:n_steps]),
@@ -426,8 +407,7 @@ def simulate_go(
     current: float,
 ) -> _DPIResult:
     """Run the Go recurrence through its C ABI."""
-    if _go_lib is None:
-        raise RuntimeError("Go DPI library is unavailable.")
+    kernel = _GO.require().trace
     values = (
         i_mem,
         i_ahp,
@@ -448,7 +428,7 @@ def simulate_go(
         refractory_period,
         dt,
     )
-    return _simulate_c(_go_lib, values, n_steps, current, mojo=False)
+    return _simulate_c(kernel, "Go", values, n_steps, current)
 
 
 def simulate_mojo(
@@ -474,8 +454,7 @@ def simulate_mojo(
     current: float,
 ) -> _DPIResult:
     """Run the Mojo recurrence through its C ABI."""
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo DPI library is unavailable.")
+    kernel = _MOJO.require().trace
     values = (
         i_mem,
         i_ahp,
@@ -496,7 +475,7 @@ def simulate_mojo(
         refractory_period,
         dt,
     )
-    return _simulate_c(_mojo_lib, values, n_steps, current, mojo=True)
+    return _simulate_c(kernel, "Mojo", values, n_steps, current)
 
 
 def simulate_go_complete(
@@ -522,8 +501,7 @@ def simulate_go_complete(
     current: float,
 ) -> _DPICompleteResult:
     """Run the complete configurable Go batch through its C ABI."""
-    if _go_lib is None:
-        raise RuntimeError("Go DPI library is unavailable.")
+    kernel = _GO.require().packet
     values = (
         i_mem,
         i_ahp,
@@ -544,7 +522,7 @@ def simulate_go_complete(
         refractory_period,
         dt,
     )
-    return _simulate_c_complete(_go_lib, values, n_steps, current, mojo=False)
+    return _simulate_c_complete(kernel, "Go", values, n_steps, current)
 
 
 def simulate_mojo_complete(
@@ -570,8 +548,7 @@ def simulate_mojo_complete(
     current: float,
 ) -> _DPICompleteResult:
     """Run the complete configurable Mojo batch through its C ABI."""
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo DPI library is unavailable.")
+    kernel = _MOJO.require().packet
     values = (
         i_mem,
         i_ahp,
@@ -592,4 +569,4 @@ def simulate_mojo_complete(
         refractory_period,
         dt,
     )
-    return _simulate_c_complete(_mojo_lib, values, n_steps, current, mojo=True)
+    return _simulate_c_complete(kernel, "Mojo", values, n_steps, current)

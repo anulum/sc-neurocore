@@ -12,12 +12,17 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 
 def _load_engine_perfect_integrator() -> tuple[type[Any], Any]:
@@ -42,106 +47,85 @@ except (ImportError, AttributeError):
     _EnginePerfectIntegratorCompleteFn = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_HAS_JULIA = False
-_go_lib: Any | None = None
-_HAS_GO = False
-_mojo_lib: Any | None = None
-_HAS_MOJO = False
-_ACCEL_ROOT = os.path.dirname(__file__)
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_C_ARGUMENTS = [
+    *[ctypes.c_double] * 5,
+    ctypes.c_int64,
+    ctypes.c_int64,
+    ctypes.c_double,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+]
+
+
+def _open_go() -> Callable[..., int]:
+    """Open the C function of the Go library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "go" / "neurons" / "perfect_integrator" / "libperfect_integrator.so",
+        "perfect_integrator_simulate_complete_c",
+        _C_ARGUMENTS,
+        build="go build -buildmode=c-shared -o libperfect_integrator.so .",
+    ).require()
+
+
+def _open_mojo() -> Callable[..., int]:
+    """Open the C function of the Mojo library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "mojo" / "kernels" / "libperfect_integrator.so",
+        "perfect_integrator_simulate_complete_c",
+        _C_ARGUMENTS,
+        build=(
+            f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+            "-o libperfect_integrator.so perfect_integrator.mojo"
+        ),
+        load=load_mojo_library,
+    ).require()
+
+
+_JULIA = OptionalLane(
+    "Julia PerfectIntegrator module",
+    JuliaKernel(
+        _ACCEL_ROOT / "julia" / "neurons" / "perfect_integrator.jl", "PerfectIntegratorAccel"
+    ).require,
+)
+_GO = OptionalLane("Go PerfectIntegrator library", _open_go)
+_MOJO = OptionalLane("Mojo PerfectIntegrator library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the executable perfect-integrator Julia module when available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source_path = os.path.join(_ACCEL_ROOT, "julia", "neurons", "perfect_integrator.jl")
-    if not os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.PerfectIntegratorAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the compiled perfect-integrator Go C ABI when available."""
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    library_path = os.path.join(
-        _ACCEL_ROOT, "go", "neurons", "perfect_integrator", "libperfect_integrator.so"
-    )
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = ctypes.CDLL(library_path)
-    except OSError:
-        return False
-    legacy = getattr(library, "perfect_integrator_simulate_c", None)
-    complete = getattr(library, "perfect_integrator_simulate_complete_c", None)
-    if legacy is None or complete is None:
-        return False
-    legacy.argtypes = [ctypes.c_double] * 5 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-    ]
-    legacy.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 5 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.POINTER(ctypes.c_double),
-        ctypes.POINTER(ctypes.c_uint8),
-    ]
-    complete.restype = ctypes.c_int64
-    _go_lib = library
-    _HAS_GO = True
-    return True
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the compiled perfect-integrator Mojo C ABI when available."""
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    library_path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libperfect_integrator.so")
-    if not os.path.isfile(library_path):
-        return False
-    try:
-        library = load_mojo_library(library_path)
-    except OSError:
-        return False
-    legacy = getattr(library, "perfect_integrator_simulate_c", None)
-    complete = getattr(library, "perfect_integrator_simulate_complete_c", None)
-    if legacy is None or complete is None:
-        return False
-    legacy.argtypes = [ctypes.c_double] * 5 + [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-    ]
-    legacy.restype = ctypes.c_int64
-    complete.argtypes = [ctypes.c_double] * 5 + [
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_int64,
-        ctypes.c_int64,
-    ]
-    complete.restype = ctypes.c_int64
-    _mojo_lib = library
-    _HAS_MOJO = True
-    return True
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def simulate_rust_complete(
@@ -155,7 +139,8 @@ def simulate_rust_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the complete profile-explicit Rust production batch."""
-    assert _EnginePerfectIntegratorCompleteFn is not None
+    if _EnginePerfectIntegratorCompleteFn is None:
+        raise RuntimeError("Rust PerfectIntegrator complete batch is unavailable.")
     result = _EnginePerfectIntegratorCompleteFn(
         v, c_m, v_threshold, v_reset, dt, source_profile, n_steps, current
     )
@@ -173,11 +158,42 @@ def simulate_julia_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the complete profile-explicit Julia batch."""
-    assert _julia_module is not None
-    result = _julia_module.simulate_complete(
+    result = _JULIA.require().simulate_complete(
         v, c_m, v_threshold, v_reset, dt, source_profile, n_steps, current
     )
     return result.trace, result.events, float(result.vf)
+
+
+def _packet(
+    kernel: Callable[..., int],
+    lane: str,
+    v: float,
+    c_m: float,
+    v_threshold: float,
+    v_reset: float,
+    dt: float,
+    source_profile: bool,
+    n_steps: int,
+    current: float,
+) -> tuple[object, object, float]:
+    """Run the C function of one library that returns the voltage trace and the events."""
+    voltage = np.empty(n_steps + 1, dtype=np.float64)
+    events = np.empty(n_steps, dtype=np.uint8)
+    count = kernel(
+        v,
+        c_m,
+        v_threshold,
+        v_reset,
+        dt,
+        int(source_profile),
+        n_steps,
+        current,
+        voltage.ctypes.data,
+        events.ctypes.data,
+    )
+    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
+        raise FloatingPointError(f"{lane} PerfectIntegrator kernel rejected its packet.")
+    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])
 
 
 def simulate_go_complete(
@@ -191,26 +207,8 @@ def simulate_go_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the complete Go batch through its mutation-free C ABI."""
-    assert _go_lib is not None
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    count = int(
-        _go_lib.perfect_integrator_simulate_complete_c(
-            v,
-            c_m,
-            v_threshold,
-            v_reset,
-            dt,
-            int(source_profile),
-            n_steps,
-            current,
-            voltage.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
-    )
-    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
-        raise FloatingPointError("Go PerfectIntegrator kernel rejected its packet.")
-    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])
+    kernel = _GO.require()
+    return _packet(kernel, "Go", v, c_m, v_threshold, v_reset, dt, source_profile, n_steps, current)
 
 
 def simulate_mojo_complete(
@@ -224,23 +222,7 @@ def simulate_mojo_complete(
     current: float,
 ) -> tuple[object, object, float]:
     """Run the complete Mojo batch through its mutation-free C ABI."""
-    assert _mojo_lib is not None
-    voltage = np.empty(n_steps + 1, dtype=np.float64)
-    events = np.empty(n_steps, dtype=np.uint8)
-    count = int(
-        _mojo_lib.perfect_integrator_simulate_complete_c(
-            v,
-            c_m,
-            v_threshold,
-            v_reset,
-            dt,
-            int(source_profile),
-            n_steps,
-            current,
-            int(voltage.ctypes.data),
-            int(events.ctypes.data),
-        )
+    kernel = _MOJO.require()
+    return _packet(
+        kernel, "Mojo", v, c_m, v_threshold, v_reset, dt, source_profile, n_steps, current
     )
-    if count < 0 or count != int(np.sum(events, dtype=np.int64)):
-        raise FloatingPointError("Mojo PerfectIntegrator kernel rejected its packet.")
-    return np.ascontiguousarray(voltage[:n_steps]), events, float(voltage[n_steps])

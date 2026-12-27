@@ -11,7 +11,8 @@
 from __future__ import annotations
 
 import math
-import numpy as np
+import sys
+
 import pytest
 from sc_neurocore.neurons.models.dpi_neuron import (
     DPINeuron,
@@ -93,25 +94,14 @@ def test_non_finite_membrane_candidate_fails_without_reset_masking() -> None:
     assert (neuron.i_mem, neuron.i_ahp, neuron.refractory_time) == before
 
 
-def test_nonlinear_evaluation_failure_is_translated_without_mutation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Contain a nonlinear-domain failure behind the public value contract."""
-    neuron = DPINeuron()
+def test_nonlinear_evaluation_failure_is_translated_without_mutation() -> None:
+    """The feedback current of the largest currents is the first number above the range."""
+    largest = sys.float_info.max
+    neuron = DPINeuron(i_mem=largest, i_0=largest, kappa=0.13)
     before = (neuron.i_mem, neuron.i_ahp, neuron.refractory_time)
-
-    def fail_derivatives(
-        _self: DPINeuron,
-        _current: float,
-        *,
-        spike_active: bool,
-    ) -> tuple[float, float]:
-        assert not spike_active
-        raise OverflowError("nonlinear circuit overflow")
-
-    monkeypatch.setattr(DPINeuron, "_derivatives", fail_derivatives)
-    with pytest.raises(ValueError, match="nonlinear current evaluation failed"):
+    with pytest.raises(ValueError, match="nonlinear current evaluation failed") as refusal:
         neuron.step(0.0)
+    assert isinstance(refusal.value.__cause__, OverflowError)
     assert (neuron.i_mem, neuron.i_ahp, neuron.refractory_time) == before
 
 
@@ -160,32 +150,4 @@ def test_invalid_backend_and_total_current_fail_before_mutation() -> None:
         neuron.simulate(1, math.nan)
     with pytest.raises(ValueError, match="finite and non-negative"):
         neuron.simulate(1, -0.2)
-    assert (neuron.i_mem, neuron.i_ahp, neuron.refractory_time) == before
-
-
-@pytest.mark.parametrize(
-    "packet",
-    [
-        (np.zeros(0), np.zeros(1), np.zeros(1), np.zeros(1), (0.1, 0.1, 0.0)),
-        (np.ones(1), np.ones(1), np.zeros(1), np.array([2]), (1.0, 1.0, 0.0)),
-        (np.ones(1), np.ones(1), np.zeros(1), np.zeros(1), (0.5, 1.0, 0.0)),
-        (np.array([math.nan]), np.ones(1), np.zeros(1), np.zeros(1), (1.0, 1.0, 0.0)),
-        (np.ones(1), np.ones(1), np.zeros(1), np.zeros(1), cast(Any, (1.0, 0.0))),
-        (np.zeros(1), np.ones(1), np.zeros(1), np.zeros(1), (1.0, 1.0, 0.0)),
-    ],
-)
-def test_malformed_backend_packet_fails_before_state_commit(
-    packet: tuple[object, object, object, object, tuple[float, float, float]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Validate all native output before mutating the public instance."""
-    neuron = DPINeuron()
-    before = (neuron.i_mem, neuron.i_ahp, neuron.refractory_time)
-    monkeypatch.setattr("sc_neurocore.accel.dpi_neuron.ensure_go_loaded", lambda: True)
-    monkeypatch.setattr(
-        "sc_neurocore.accel.dpi_neuron.simulate_go_complete",
-        lambda *_args: packet,
-    )
-    with pytest.raises((RuntimeError, FloatingPointError)):
-        neuron.simulate_complete(1, 0.0, backend="go")
     assert (neuron.i_mem, neuron.i_ahp, neuron.refractory_time) == before

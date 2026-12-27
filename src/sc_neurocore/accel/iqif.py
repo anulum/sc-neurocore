@@ -12,16 +12,20 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
-from typing import Any, Protocol, SupportsFloat, cast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol, SupportsFloat, cast
 
 import numpy as np
 import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 IQIFResult = tuple[npt.NDArray[np.int64], int, int]
 KERNEL = "iqif_integer_q03_batch"
@@ -59,81 +63,75 @@ except (ImportError, AttributeError):
     _engine_simulate = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_go_lib: Any | None = None
-_mojo_lib: Any | None = None
-_HAS_JULIA = False
-_HAS_GO = False
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_C_ARGUMENTS = [*[ctypes.c_int64] * 10, ctypes.c_void_p]
 
-_ACCEL_ROOT = os.path.dirname(__file__)
-_INTEGER_ARGUMENTS = 10
+
+def _open_go() -> Callable[..., int]:
+    """Open the C function of the Go library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "go" / "neurons" / "iqif" / "libiqif.so",
+        "iqif_simulate_c",
+        _C_ARGUMENTS,
+        build="go build -buildmode=c-shared -o libiqif.so .",
+    ).require()
+
+
+def _open_mojo() -> Callable[..., int]:
+    """Open the C function of the Mojo library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "mojo" / "kernels" / "libiqif.so",
+        "iqif_simulate_c",
+        _C_ARGUMENTS,
+        build=(
+            f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} -o libiqif.so iqif.mojo"
+        ),
+        load=load_mojo_library,
+    ).require()
+
+
+_JULIA = OptionalLane(
+    "Julia IQIF module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "iqif.jl", "IQIFAccel").require,
+)
+_GO = OptionalLane("Go IQIF library", _open_go)
+_MOJO = OptionalLane("Mojo IQIF library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the committed Julia IQIF module when ``juliacall`` is available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source = os.path.join(_ACCEL_ROOT, "julia", "neurons", "iqif.jl")
-    if not os.path.isfile(source):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source)
-        _julia_module = julia.IQIFAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
 
-
-def _configure_c_library(library: Any, *, mojo: bool) -> Any | None:
-    """Bind one exact IQIF C ABI."""
-    simulate = getattr(library, "iqif_simulate_c", None)
-    if simulate is None:
-        return None
-    destination = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_double)
-    simulate.argtypes = [ctypes.c_int64] * _INTEGER_ARGUMENTS + [destination]
-    simulate.restype = ctypes.c_int64
-    return library
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the staged Go IQIF C-shared library."""
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "go", "neurons", "iqif", "libiqif.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = ctypes.CDLL(path)
-    except OSError:
-        return False
-    _go_lib = _configure_c_library(library, mojo=False)
-    _HAS_GO = _go_lib is not None
-    return _HAS_GO
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the staged Mojo IQIF shared library."""
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libiqif.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = load_mojo_library(path)
-    except OSError:
-        return False
-    _mojo_lib = _configure_c_library(library, mojo=True)
-    _HAS_MOJO = _mojo_lib is not None
-    return _HAS_MOJO
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def backend_available(backend: str) -> bool:
@@ -249,9 +247,7 @@ def simulate_julia(
     current: int,
 ) -> IQIFResult:
     """Run the complete contract through the committed Julia module."""
-    if _julia_module is None:
-        raise RuntimeError("Julia IQIF module is unavailable.")
-    result = _julia_module.simulate_trace(
+    result = _JULIA.require().simulate_trace(
         v,
         v_rest,
         v_threshold,
@@ -274,7 +270,8 @@ def simulate_julia(
 
 
 def _simulate_c(
-    library: Any,
+    kernel: Callable[..., int],
+    lane: str,
     v: int,
     v_rest: int,
     v_threshold: int,
@@ -285,34 +282,16 @@ def _simulate_c(
     v_min: int,
     n_steps: int,
     current: int,
-    *,
-    mojo: bool,
 ) -> IQIFResult:
-    """Run one staged C ABI and validate its Float64 integer transport."""
+    """Run the C function of one library, which returns its integers as Float64 values."""
+    contract = (v, v_rest, v_threshold, v_reset, a, b, v_max, v_min, n_steps, current)
     output = np.empty(n_steps + 1, dtype=np.float64)
-    destination: Any
-    if mojo:
-        destination = int(output.ctypes.data)
-    else:
-        destination = output.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
-    spikes = int(
-        library.iqif_simulate_c(
-            v,
-            v_rest,
-            v_threshold,
-            v_reset,
-            a,
-            b,
-            v_max,
-            v_min,
-            n_steps,
-            current,
-            destination,
-        )
-    )
+    spikes = -1
+    # ctypes would pass the low 64 bits of a wider integer.
+    if all(-(1 << 63) <= value < 1 << 63 for value in contract):
+        spikes = kernel(*contract, output.ctypes.data)
     if spikes < 0:
-        backend = "Mojo" if mojo else "Go"
-        raise FloatingPointError(f"{backend} IQIF kernel rejected the contract.")
+        raise FloatingPointError(f"{lane} IQIF kernel rejected the contract.")
     return normalise_result(
         output[:n_steps],
         spikes,
@@ -336,10 +315,9 @@ def simulate_go(
     current: int,
 ) -> IQIFResult:
     """Run the Go recurrence through its generated C ABI."""
-    if _go_lib is None:
-        raise RuntimeError("Go IQIF library is unavailable.")
     return _simulate_c(
-        _go_lib,
+        _GO.require(),
+        "Go",
         v,
         v_rest,
         v_threshold,
@@ -350,7 +328,6 @@ def simulate_go(
         v_min,
         n_steps,
         current,
-        mojo=False,
     )
 
 
@@ -367,10 +344,9 @@ def simulate_mojo(
     current: int,
 ) -> IQIFResult:
     """Run the Mojo recurrence through its shared-library ABI."""
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo IQIF library is unavailable.")
     return _simulate_c(
-        _mojo_lib,
+        _MOJO.require(),
+        "Mojo",
         v,
         v_rest,
         v_threshold,
@@ -381,5 +357,4 @@ def simulate_mojo(
         v_min,
         n_steps,
         current,
-        mojo=True,
     )

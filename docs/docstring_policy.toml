@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6527
+expected_file_count = 6543
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -15177,10 +15177,6 @@ path = "tests/test_pynq_driver_verify_hardware_link.py"
 rationale = "Exercise SC-NeuroCore: pynq driver verify hardware link."
 
 [[file]]
-path = "tests/test_quadratic_if_backends_auto_dispatch.py"
-rationale = "Exercise SC-NeuroCore: quadratic if backends auto dispatch."
-
-[[file]]
 path = "tests/test_quadratic_if_backends_backend_parity.py"
 rationale = "Exercise SC-NeuroCore: quadratic if backends backend parity."
 
@@ -15551,10 +15547,6 @@ rationale = "Exercise SC-NeuroCore: tensor stream prob to quantum."
 [[file]]
 path = "tests/test_tensor_stream_quantum_to_prob.py"
 rationale = "Exercise SC-NeuroCore: tensor stream quantum to prob."
-
-[[file]]
-path = "tests/test_theta_backends_auto_dispatch.py"
-rationale = "Exercise SC-NeuroCore: theta backends auto dispatch."
 
 [[file]]
 path = "tests/test_theta_backends_backend_parity.py"
@@ -25879,6 +25871,78 @@ rationale = "Monitors of network contracts against their replay in simulation"
 [[file]]
 path = "tests/test_formal_network_fixture_simulation.py"
 rationale = "Simulation of the network that the formal contracts are proven on"
+
+[[file]]
+path = "src/sc_neurocore/accel/optional_lane.py"
+rationale = "One backend of a model dispatcher: opened at its first use, absent with a reason."
+
+[[file]]
+path = "tests/dispatcher_lanes.py"
+rationale = "Hosts, batches and kernels of nine model dispatchers for the lane tests."
+
+[[file]]
+path = "tests/test_accel_optional_lane.py"
+rationale = "When a backend is opened, found later or refused with its reason."
+
+[[file]]
+path = "tests/test_dispatcher_lanes.py"
+rationale = "Nine model dispatchers with and without engine, Julia and built libraries."
+
+[[file]]
+path = "tests/test_dispatcher_results.py"
+rationale = "Kernels of changed sources whose results nine models refuse."
+
+[[file]]
+path = "tests/test_accel_native_wrapper_refusals.py"
+rationale = "Drives that are no number are refused by the built libraries."
+
+[[file]]
+path = "tests/test_coba_lif_backend_loading.py"
+rationale = "The COBA LIF lanes load from a source checkout and compute one step."
+
+[[file]]
+path = "tests/test_coba_lif_backends.py"
+rationale = "The COBA LIF batch gives equal results on every lane."
+
+[[file]]
+path = "tests/test_dpi_neuron_backend_loading.py"
+rationale = "The engine extension of the DPI model is found from a source checkout."
+
+[[file]]
+path = "tests/test_iqif_backend_loading.py"
+rationale = "The integer quadratic lanes load from a source checkout and compute."
+
+[[file]]
+path = "tests/test_iqif_backends.py"
+rationale = "The integer quadratic batch gives equal results on every lane."
+
+[[file]]
+path = "tests/test_lapicque_backend_c_abi.py"
+rationale = "The C interface of the Lapicque kernels refuses a contract and writes nothing."
+
+[[file]]
+path = "tests/test_mcculloch_pitts_backend_loading.py"
+rationale = "The McCulloch-Pitts lanes load from a source checkout and compute."
+
+[[file]]
+path = "tests/test_mcculloch_pitts_backends.py"
+rationale = "The McCulloch-Pitts batch gives equal results on every lane."
+
+[[file]]
+path = "tests/test_perfect_integrator_backend_c_abi.py"
+rationale = "The C interface of the perfect integrator refuses and writes nothing."
+
+[[file]]
+path = "tests/test_perfect_integrator_backend_parity.py"
+rationale = "The perfect integrator batch gives equal results on every lane."
+
+[[file]]
+path = "tests/test_poisson_backend_loading.py"
+rationale = "The Poisson lanes load from a source checkout and compute."
+
+[[file]]
+path = "tests/test_poisson_backends.py"
+rationale = "The Poisson batch gives equal results on every lane."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

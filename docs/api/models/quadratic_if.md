@@ -139,5 +139,6 @@ Focused executable evidence is in:
 - `tests/test_quadratic_if_backends_rejects_and_flow.py`
 - `tests/test_quadratic_if_backends_backend_parity.py`
 - `tests/test_quadratic_if_backends_c_abi.py`
+- `tests/test_dispatcher_lanes.py`
 - `tests/test_cosim_quadratic_if.py`
 - `tests/test_bench_quadratic_if.py`

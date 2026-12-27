@@ -10,13 +10,17 @@
 
 The package is laid out without the compiled libraries of one kernel, and the interpreter lacks the engine and
 ``juliacall``. Every refusal and every fallback is therefore the real one.
+
+A kernel lies in ``accel/<lane>/<kernel>`` beside the wrapper that opens its library. A dispatcher
+that opens its libraries itself has them in other folders, which the caller names.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -37,18 +41,39 @@ class BareHost:
     Attributes
     ----------
     kernel : str
-        Name of the kernel, which is its folder below ``accel/go`` and ``accel/mojo``.
+        Name of the kernel.
     source : Path
         The directory for ``PYTHONPATH``.
     interpreter : Path
-        An interpreter without the engine and ``juliacall``.
+        An interpreter without the withheld distributions.
+    folders : Mapping[str, str], default=field(default_factory=dict)
+        Folder of the kernel below ``accel`` for each lane in which it is not ``<lane>/<kernel>``.
     """
 
     kernel: str
     source: Path
     interpreter: Path
+    folders: Mapping[str, str] = field(default_factory=dict)
 
-    def run(self, script: str, *arguments: str) -> dict[str, Any]:
+    def folder(self, lane: str) -> Path:
+        """Return the folder with the source and the library of a lane.
+
+        Parameters
+        ----------
+        lane : str
+            ``"go"``, ``"mojo"`` or ``"julia"``.
+
+        Returns
+        -------
+        Path
+            The folder in this installation.
+        """
+        below = self.folders.get(lane, f"{lane}/{self.kernel}")
+        return self.source / "sc_neurocore/accel" / below
+
+    def run(
+        self, script: str, *arguments: str, environment: Mapping[str, str] | None = None
+    ) -> dict[str, Any]:
         """Run ``script`` on this host and return its last JSON line.
 
         Parameters
@@ -57,13 +82,21 @@ class BareHost:
             Python source whose last printed line is one JSON object.
         *arguments : str
             Its command-line arguments.
+        environment : Mapping[str, str] | None, default=None
+            Variables set for the child only.
 
         Returns
         -------
         dict[str, Any]
             The decoded object.
         """
-        return run_in_installation(self.source, script, *arguments, interpreter=self.interpreter)
+        return run_in_installation(
+            self.source,
+            script,
+            *arguments,
+            environment=environment,
+            interpreter=self.interpreter,
+        )
 
     def expect_the_command(self, lane: str, refusal: str) -> None:
         """Check that a refusal states the library that is missing and the command that builds it.
@@ -75,7 +108,7 @@ class BareHost:
         refusal : str
             The text of the :class:`ImportError`.
         """
-        folder = self.source / "sc_neurocore/accel" / lane / self.kernel
+        folder = self.folder(lane)
         start = f"lib{self.kernel}.so is not built. Run: cd {folder} && {lane} build "
         assert refusal.startswith(start)
 
@@ -97,7 +130,13 @@ class BareHost:
         )
 
 
-def bare_host(root: Path, kernel: str) -> BareHost:
+def bare_host(
+    root: Path,
+    kernel: str,
+    *,
+    folders: Mapping[str, str] | None = None,
+    withheld: Sequence[str] = ("sc-neurocore-engine", "juliacall"),
+) -> BareHost:
     """Lay out a host without accelerators in ``root``.
 
     Parameters
@@ -106,20 +145,30 @@ def bare_host(root: Path, kernel: str) -> BareHost:
         An empty directory of the test.
     kernel : str
         Name of the kernel, for example ``"adc_to_spike"``.
+    folders : Mapping[str, str] | None, default=None
+        Folder below ``accel`` for each of the lanes ``go``, ``mojo`` and ``julia`` when
+        ``accel/<kernel>.py`` opens the kernels itself. That file and these folders are then real
+        ones. Without it each compiled lane has its wrapper in ``accel/<lane>/<kernel>``.
+    withheld : Sequence[str], default=("sc-neurocore-engine", "juliacall")
+        Distributions that the interpreter does not have.
 
     Returns
     -------
     BareHost
         The host.
     """
-    folders = [f"accel/{lane}/{kernel}" for lane in COMPILED_LANES]
-    source = linked_installation(
-        root / "installed",
-        real_files=[f"{folder}/__init__.py" for folder in folders],
-        withheld=[f"{folder}/lib{kernel}.so" for folder in folders],
-    )
-    withheld = ["sc-neurocore-engine", "juliacall"]
-    return BareHost(kernel, source, reduced_interpreter(root / "environment", withheld=withheld))
+    if folders is None:
+        places = [f"accel/{lane}/{kernel}" for lane in COMPILED_LANES]
+        real_files = [f"{place}/__init__.py" for place in places]
+        absent = [f"{place}/lib{kernel}.so" for place in places]
+    else:
+        real_files = [f"accel/{kernel}.py", f"accel/{folders['julia']}/__init__.py"]
+        absent = [f"accel/{folders[lane]}/lib{kernel}.so" for lane in COMPILED_LANES]
+        # The build writes a header beside its library: not through a link to the committed one.
+        absent.append(f"accel/{folders['go']}/lib{kernel}.h")
+    source = linked_installation(root / "installed", real_files=real_files, withheld=absent)
+    interpreter = reduced_interpreter(root / "environment", withheld=withheld)
+    return BareHost(kernel, source, interpreter, folders or {})
 
 
 __all__ = ["COMPILED_LANES", "BareHost", "bare_host"]

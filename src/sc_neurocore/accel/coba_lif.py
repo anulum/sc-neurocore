@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
-from typing import Any, Protocol, cast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol, cast
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 _COBAState = tuple[float, float, float, float]
 _COBAResult = tuple[npt.NDArray[np.float64], int, _COBAState]
@@ -64,88 +69,81 @@ except (ImportError, AttributeError):
     _engine_coba_simulate = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_HAS_JULIA = False
-_go_lib: Any | None = None
-_HAS_GO = False
-_mojo_lib: Any | None = None
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
+_C_ARGUMENTS = [
+    *[ctypes.c_double] * 15,
+    ctypes.c_int64,
+    *[ctypes.c_double] * 3,
+    ctypes.c_void_p,
+]
 
-_ACCEL_ROOT = os.path.dirname(__file__)
-_DOUBLE_FIELDS = 15
+
+def _open_go() -> Callable[..., int]:
+    """Open the C function of the Go library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "go" / "neurons" / "coba_lif" / "libcoba_lif.so",
+        "coba_lif_simulate_c",
+        _C_ARGUMENTS,
+        build="go build -buildmode=c-shared -o libcoba_lif.so .",
+    ).require()
+
+
+def _open_mojo() -> Callable[..., int]:
+    """Open the C function of the Mojo library."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "mojo" / "kernels" / "libcoba_lif.so",
+        "coba_lif_simulate_c",
+        _C_ARGUMENTS,
+        build=(
+            f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+            "-o libcoba_lif.so coba_lif.mojo"
+        ),
+        load=load_mojo_library,
+    ).require()
+
+
+_JULIA = OptionalLane(
+    "Julia COBA LIF module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "coba_lif.jl", "CobaLifAccel").require,
+)
+_GO = OptionalLane("Go COBA LIF library", _open_go)
+_MOJO = OptionalLane("Mojo COBA LIF library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the executable COBA LIF Julia module when available."""
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source_path = os.path.join(_ACCEL_ROOT, "julia", "neurons", "coba_lif.jl")
-    if not os.path.isfile(source_path):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source_path)
-        _julia_module = julia.CobaLifAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
+    """Start Julia and load the committed module unless that is done.
 
-
-def _configure_c_library(library: Any, symbol: str, *, mojo: bool) -> Any | None:
-    """Bind one COBA LIF C ABI symbol and return the configured library."""
-    simulate = getattr(library, symbol, None)
-    if simulate is None:
-        return None
-    destination = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_double)
-    simulate.argtypes = [
-        *([ctypes.c_double] * _DOUBLE_FIELDS),
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_double,
-        ctypes.c_double,
-        destination,
-    ]
-    simulate.restype = ctypes.c_int64
-    return library
+    Returns
+    -------
+    bool
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
+    """
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the compiled COBA LIF Go C ABI when available."""
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "go", "neurons", "coba_lif", "libcoba_lif.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = ctypes.CDLL(path)
-    except OSError:
-        return False
-    _go_lib = _configure_c_library(library, "coba_lif_simulate_c", mojo=False)
-    _HAS_GO = _go_lib is not None
-    return _HAS_GO
+    """Load the Go library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
+    """
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the compiled COBA LIF Mojo C ABI when available."""
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libcoba_lif.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = load_mojo_library(path)
-    except OSError:
-        return False
-    _mojo_lib = _configure_c_library(library, "coba_lif_simulate_c", mojo=True)
-    _HAS_MOJO = _mojo_lib is not None
-    return _HAS_MOJO
+    """Load the Mojo library unless that is done.
+
+    Returns
+    -------
+    bool
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
+    """
+    return _MOJO.load()
 
 
 def simulate_rust(
@@ -224,10 +222,7 @@ def simulate_julia(
     delta_gi: float,
 ) -> _COBAResult:
     """Run the Julia recurrence with the complete public contract."""
-    module = _julia_module
-    if module is None:
-        raise RuntimeError("Julia COBA LIF module is unavailable.")
-    result = module.simulate_trace(
+    result = _JULIA.require().simulate_trace(
         v,
         g_e,
         g_i,
@@ -261,42 +256,21 @@ def simulate_julia(
 
 
 def _simulate_c(
-    library: Any,
+    kernel: Callable[..., int],
+    lane: str,
     values: tuple[float, ...],
     n_steps: int,
     current: float,
     delta_ge: float,
     delta_gi: float,
-    *,
-    mojo: bool,
 ) -> _COBAResult:
-    """Run a staged Go or Mojo COBA LIF C ABI."""
+    """Run the C function of one library, which writes the final state behind the trace."""
     output = np.empty(n_steps + 4, dtype=np.float64)
-    destination: Any
-    if mojo:
-        destination = int(output.ctypes.data)
-    else:
-        destination = output.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
-    spikes = int(
-        library.coba_lif_simulate_c(
-            *values,
-            n_steps,
-            current,
-            delta_ge,
-            delta_gi,
-            destination,
-        )
-    )
+    spikes = kernel(*values, n_steps, current, delta_ge, delta_gi, output.ctypes.data)
     if spikes < 0:
-        backend = "Mojo" if mojo else "Go"
-        raise FloatingPointError(f"{backend} COBA LIF kernel rejected the contract.")
-    state = (
-        float(output[n_steps]),
-        float(output[n_steps + 1]),
-        float(output[n_steps + 2]),
-        float(output[n_steps + 3]),
-    )
-    return np.ascontiguousarray(output[:n_steps]), spikes, state
+        raise FloatingPointError(f"{lane} COBA LIF kernel rejected the contract.")
+    v, g_e, g_i, refractory_time = output[n_steps:].tolist()
+    return np.ascontiguousarray(output[:n_steps]), spikes, (v, g_e, g_i, refractory_time)
 
 
 def simulate_go(
@@ -321,8 +295,7 @@ def simulate_go(
     delta_gi: float,
 ) -> _COBAResult:
     """Run the Go recurrence through its C ABI."""
-    if _go_lib is None:
-        raise RuntimeError("Go COBA LIF library is unavailable.")
+    kernel = _GO.require()
     values = (
         v,
         g_e,
@@ -340,7 +313,7 @@ def simulate_go(
         refractory_period,
         dt,
     )
-    return _simulate_c(_go_lib, values, n_steps, current, delta_ge, delta_gi, mojo=False)
+    return _simulate_c(kernel, "Go", values, n_steps, current, delta_ge, delta_gi)
 
 
 def simulate_mojo(
@@ -365,8 +338,7 @@ def simulate_mojo(
     delta_gi: float,
 ) -> _COBAResult:
     """Run the Mojo recurrence through its C ABI."""
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo COBA LIF library is unavailable.")
+    kernel = _MOJO.require()
     values = (
         v,
         g_e,
@@ -384,4 +356,4 @@ def simulate_mojo(
         refractory_period,
         dt,
     )
-    return _simulate_c(_mojo_lib, values, n_steps, current, delta_ge, delta_gi, mojo=True)
+    return _simulate_c(kernel, "Mojo", values, n_steps, current, delta_ge, delta_gi)

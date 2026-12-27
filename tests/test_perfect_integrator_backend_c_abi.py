@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Perfect Integrator C ABI rejection contracts
 
+"""The C ABI of the perfect integrator kernels refuses a contract and writes nothing."""
+
 from __future__ import annotations
 
 import ctypes
@@ -16,6 +18,7 @@ import pytest
 
 from sc_neurocore.accel import perfect_integrator as backends
 from sc_neurocore.neurons.models.perfect_integrator import PerfectIntegratorNeuron
+from tests.dispatcher_lanes import library_function
 from tests.perfect_integrator_backends_support import c_arguments
 
 
@@ -33,31 +36,23 @@ def test_c_abi_rejects_invalid_run_without_writing_output(
     )
     output = np.full(2, -999.0, dtype=np.float64)
     events = np.full(1, 255, dtype=np.uint8)
-    if backend == "go":
-        if not backends.ensure_go_loaded():
-            pytest.skip("Go Perfect Integrator backend is not built in this environment")
-        assert backends._go_lib is not None
-        result = backends._go_lib.perfect_integrator_simulate_complete_c(
-            *c_arguments(neuron),
-            1,
-            1,
-            current,
-            output.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            events.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
-    else:
-        if not backends.ensure_mojo_loaded():
-            pytest.skip("Mojo Perfect Integrator backend is not built in this environment")
-        assert backends._mojo_lib is not None
-        result = backends._mojo_lib.perfect_integrator_simulate_complete_c(
-            *c_arguments(neuron),
-            1,
-            1,
-            current,
-            int(output.ctypes.data),
-            int(events.ctypes.data),
-        )
-    assert result == -1
+    if not getattr(backends, f"ensure_{backend}_loaded")():
+        pytest.skip(f"{backend} Perfect Integrator backend is not built in this environment")
+    simulate = library_function(
+        "perfect_integrator",
+        backend,
+        "perfect_integrator_simulate_complete_c",
+        [
+            *[ctypes.c_double] * 5,
+            ctypes.c_int64,
+            ctypes.c_int64,
+            ctypes.c_double,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ],
+    )
+    status = simulate(*c_arguments(neuron), 1, 1, current, output.ctypes.data, events.ctypes.data)
+    assert status == -1
     np.testing.assert_array_equal(output, np.full(2, -999.0, dtype=np.float64))
     np.testing.assert_array_equal(events, np.full(1, 255, dtype=np.uint8))
 

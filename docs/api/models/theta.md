@@ -161,9 +161,10 @@ claiming an isolated benchmarking host.
 - `tests/test_model_theta_theta_*.py`: analytic dynamics, phase geometry,
   validation, network integration, complete packets, and public simulation.
 - `tests/test_theta_backends_*.py`: executable four-lane complete-packet
-  parity, full-parameter ABIs, fail-closed buffers, fallback order, and the
-  Rust-safety trace probe.
-- `tests/test_theta_backend_loading.py`: optional-runtime loading failures.
+  parity, full-parameter ABIs, fail-closed buffers, and the Rust-safety trace
+  probe.
+- `tests/test_dispatcher_lanes.py`: absent, damaged, and foreign kernels with
+  the reason of each refusal, and the fallback order.
 - `tests/test_reference_theta.py`: PDF-bound receipt digests and independent
   analytic circle-flow/event oracle.
 - `tests/test_cosim_theta.py`: paired schemas, Q16.16 event counts, circular

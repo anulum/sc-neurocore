@@ -9128,13 +9128,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/coba_lif.py",
-      "line": 85,
+      "line": 107,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/coba_lif.jl"
     },
     {
       "python": "src/sc_neurocore/accel/dpi_neuron.py",
-      "line": 62,
+      "line": 99,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/dpi_neuron.jl"
     },
@@ -9152,7 +9152,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/iqif.py",
-      "line": 80,
+      "line": 95,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/iqif.jl"
     },
@@ -9356,31 +9356,31 @@
     },
     {
       "python": "src/sc_neurocore/accel/lapicque.py",
-      "line": 61,
+      "line": 102,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/lapicque.jl"
     },
     {
       "python": "src/sc_neurocore/accel/mcculloch_pitts.py",
-      "line": 72,
+      "line": 97,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/mcculloch_pitts.jl"
     },
     {
       "python": "src/sc_neurocore/accel/perfect_integrator.py",
-      "line": 61,
+      "line": 88,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/perfect_integrator.jl"
     },
     {
       "python": "src/sc_neurocore/accel/poisson.py",
-      "line": 76,
+      "line": 100,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/poisson.jl"
     },
     {
       "python": "src/sc_neurocore/accel/quadratic_if.py",
-      "line": 57,
+      "line": 110,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/quadratic_if.jl"
     },
@@ -9398,7 +9398,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/theta.py",
-      "line": 57,
+      "line": 100,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/theta.jl"
     },

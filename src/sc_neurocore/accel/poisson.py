@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
-import os
-from typing import Any, Protocol, cast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol, cast
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
 
 PoissonResult = tuple[npt.NDArray[np.uint8], int]
 
@@ -49,109 +54,89 @@ except (ImportError, AttributeError):
     _engine_simulate = None
     _HAS_RUST = False
 
-_julia_module: Any | None = None
-_go_lib: Any | None = None
-_mojo_lib: Any | None = None
-_HAS_JULIA = False
-_HAS_GO = False
-_HAS_MOJO = False
+_ACCEL_ROOT = Path(__file__).resolve().parent
 
-_ACCEL_ROOT = os.path.dirname(__file__)
+
+def _open_go() -> Callable[..., int]:
+    """Open the C function of the Go library, which takes 16 bits of the RNG state."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "go" / "neurons" / "poisson" / "libpoisson.so",
+        "poisson_simulate_c",
+        [
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_uint16,
+            ctypes.c_int64,
+            ctypes.c_double,
+            ctypes.c_void_p,
+        ],
+        build="go build -buildmode=c-shared -o libpoisson.so .",
+    ).require()
+
+
+def _open_mojo() -> Callable[..., int]:
+    """Open the C function of the Mojo library, whose integers have 64 bits."""
+    return open_native_kernel(
+        _ACCEL_ROOT / "mojo" / "kernels" / "libpoisson.so",
+        "poisson_simulate_c",
+        [
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_int64,
+            ctypes.c_int64,
+            ctypes.c_double,
+            ctypes.c_void_p,
+        ],
+        build=(
+            f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+            "-o libpoisson.so poisson.mojo"
+        ),
+        load=load_mojo_library,
+    ).require()
+
+
+_JULIA = OptionalLane(
+    "Julia Poisson module",
+    JuliaKernel(_ACCEL_ROOT / "julia" / "neurons" / "poisson.jl", "PoissonAccel").require,
+)
+_GO = OptionalLane("Go Poisson library", _open_go)
+_MOJO = OptionalLane("Mojo Poisson library", _open_mojo)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the committed Julia module when ``juliacall`` is available.
+    """Start Julia and load the committed module unless that is done.
 
     Returns
     -------
     bool
-        ``True`` when the Julia recurrence is ready for execution, otherwise
-        ``False``. Import, source, or runtime failures remain non-fatal probes.
+        Whether the module can be called. It cannot where ``juliacall`` is not installed, where
+        Julia does not start or does not take the source, and where the source is missing.
     """
-    global _julia_module, _HAS_JULIA
-    if _julia_module is not None:
-        return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source = os.path.join(_ACCEL_ROOT, "julia", "neurons", "poisson.jl")
-    if not os.path.isfile(source):
-        return False
-    try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source)
-        _julia_module = julia.PoissonAccel
-    except (ImportError, AttributeError, RuntimeError):
-        return False
-    _HAS_JULIA = True
-    return True
-
-
-def _configure_c_library(library: Any, *, mojo: bool) -> Any | None:
-    """Bind the real Poisson C ABI for Go or Mojo."""
-    simulate = getattr(library, "poisson_simulate_c", None)
-    if simulate is None:
-        return None
-    rng_type = ctypes.c_int64 if mojo else ctypes.c_uint16
-    destination = ctypes.c_int64 if mojo else ctypes.POINTER(ctypes.c_double)
-    simulate.argtypes = [
-        ctypes.c_double,
-        ctypes.c_double,
-        rng_type,
-        ctypes.c_int64,
-        ctypes.c_double,
-        destination,
-    ]
-    simulate.restype = ctypes.c_int64
-    return library
+    return _JULIA.load()
 
 
 def ensure_go_loaded() -> bool:
-    """Load the staged Go C-shared Poisson library.
+    """Load the Go library unless that is done.
 
     Returns
     -------
     bool
-        ``True`` when the library exports the configured Poisson ABI, otherwise
-        ``False``.
+        Whether the library can be called. It cannot when it is not built, is damaged or was built
+        from other sources.
     """
-    global _go_lib, _HAS_GO
-    if _go_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "go", "neurons", "poisson", "libpoisson.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = ctypes.CDLL(path)
-    except OSError:
-        return False
-    _go_lib = _configure_c_library(library, mojo=False)
-    _HAS_GO = _go_lib is not None
-    return _HAS_GO
+    return _GO.load()
 
 
 def ensure_mojo_loaded() -> bool:
-    """Load the staged Mojo Poisson shared library.
+    """Load the Mojo library unless that is done.
 
     Returns
     -------
     bool
-        ``True`` when the library exports the configured Poisson ABI, otherwise
-        ``False``.
+        Whether the library can be called. It cannot when it is not built, is damaged, was built
+        from other sources or needs a newer processor.
     """
-    global _mojo_lib, _HAS_MOJO
-    if _mojo_lib is not None:
-        return True
-    path = os.path.join(_ACCEL_ROOT, "mojo", "kernels", "libpoisson.so")
-    if not os.path.isfile(path):
-        return False
-    try:
-        library = load_mojo_library(path)
-    except OSError:
-        return False
-    _mojo_lib = _configure_c_library(library, mojo=True)
-    _HAS_MOJO = _mojo_lib is not None
-    return _HAS_MOJO
+    return _MOJO.load()
 
 
 def _normalise_result(events: npt.ArrayLike, final_rng: int | float) -> PoissonResult:
@@ -199,17 +184,17 @@ def simulate_rust(
 
     Returns
     -------
-    events : numpy.ndarray
-        Validated contiguous ``uint8`` event trace.
-    final_rng : int
-        Non-zero 16-bit LFSR state at batch exit.
+    PoissonResult
+        The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
     Raises
     ------
     RuntimeError
         If the Rust engine boundary is unavailable.
-    FloatingPointError
-        If the engine returns malformed event or RNG data.
+
+    Notes
+    -----
+    Malformed event or RNG data of the engine end in a ``FloatingPointError``.
     """
     simulate = _engine_simulate
     if simulate is None:
@@ -241,55 +226,35 @@ def simulate_julia(
 
     Returns
     -------
-    events : numpy.ndarray
-        Validated contiguous ``uint8`` event trace.
-    final_rng : int
-        Non-zero 16-bit LFSR state at batch exit.
+    PoissonResult
+        The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-    Raises
-    ------
-    RuntimeError
-        If the Julia module is unavailable.
-    FloatingPointError
-        If the module returns malformed event or RNG data.
+    Notes
+    -----
+    A host that cannot run the Julia module gets a ``RuntimeError`` that names the reason.
+    Malformed event or RNG data of the module end in a ``FloatingPointError``.
     """
-    module = _julia_module
-    if module is None:
-        raise RuntimeError("Julia Poisson module is unavailable.")
-    result = module.simulate_trace(rate_hz, dt_ms, rng_state, n_steps, rate_override)
+    result = _JULIA.require().simulate_trace(rate_hz, dt_ms, rng_state, n_steps, rate_override)
     return _normalise_result(result.events, result.rng_state_f)
 
 
 def _simulate_c(
-    library: Any,
+    kernel: Callable[..., int],
+    lane: str,
     rate_hz: float,
     dt_ms: float,
     rng_state: int,
     n_steps: int,
     rate_override: float,
-    *,
-    mojo: bool,
 ) -> PoissonResult:
-    """Run one staged Go or Mojo C ABI with atomic output validation."""
+    """Run the C function of one library and compare its count with its trace."""
     output = np.empty(n_steps + 1, dtype=np.float64)
-    destination: Any
-    if mojo:
-        destination = int(output.ctypes.data)
-    else:
-        destination = output.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
-    spikes = int(
-        library.poisson_simulate_c(
-            rate_hz,
-            dt_ms,
-            rng_state,
-            n_steps,
-            rate_override,
-            destination,
-        )
-    )
+    spikes = -1
+    # The Go kernel would take a wider state by its low 16 bits.
+    if 1 <= rng_state <= 0xFFFF:
+        spikes = kernel(rate_hz, dt_ms, rng_state, n_steps, rate_override, output.ctypes.data)
     if spikes < 0:
-        backend = "Mojo" if mojo else "Go"
-        raise FloatingPointError(f"{backend} Poisson kernel rejected the contract.")
+        raise FloatingPointError(f"{lane} Poisson kernel rejected the contract.")
     result = _normalise_result(output[:n_steps], output[n_steps])
     if spikes != int(np.sum(result[0], dtype=np.int64)):
         raise FloatingPointError("Poisson C ABI spike count disagrees with its event trace.")
@@ -320,29 +285,16 @@ def simulate_go(
 
     Returns
     -------
-    events : numpy.ndarray
-        Validated contiguous ``uint8`` event trace.
-    final_rng : int
-        Non-zero 16-bit LFSR state at batch exit.
+    PoissonResult
+        The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-    Raises
-    ------
-    RuntimeError
-        If the Go shared library is unavailable.
-    FloatingPointError
-        If the C ABI rejects the contract or returns inconsistent data.
+    Notes
+    -----
+    A ``RuntimeError`` names the reason why the Go library is unavailable and the command that
+    builds it. A contract that the kernel rejects and inconsistent data end in a
+    ``FloatingPointError``.
     """
-    if _go_lib is None:
-        raise RuntimeError("Go Poisson library is unavailable.")
-    return _simulate_c(
-        _go_lib,
-        rate_hz,
-        dt_ms,
-        rng_state,
-        n_steps,
-        rate_override,
-        mojo=False,
-    )
+    return _simulate_c(_GO.require(), "Go", rate_hz, dt_ms, rng_state, n_steps, rate_override)
 
 
 def simulate_mojo(
@@ -369,26 +321,13 @@ def simulate_mojo(
 
     Returns
     -------
-    events : numpy.ndarray
-        Validated contiguous ``uint8`` event trace.
-    final_rng : int
-        Non-zero 16-bit LFSR state at batch exit.
+    PoissonResult
+        The contiguous ``uint8`` event trace and the non-zero 16-bit LFSR state at batch exit.
 
-    Raises
-    ------
-    RuntimeError
-        If the Mojo shared library is unavailable.
-    FloatingPointError
-        If the C ABI rejects the contract or returns inconsistent data.
+    Notes
+    -----
+    A ``RuntimeError`` names the reason why the Mojo library is unavailable and the command that
+    builds it. A contract that the kernel rejects and inconsistent data end in a
+    ``FloatingPointError``.
     """
-    if _mojo_lib is None:
-        raise RuntimeError("Mojo Poisson library is unavailable.")
-    return _simulate_c(
-        _mojo_lib,
-        rate_hz,
-        dt_ms,
-        rng_state,
-        n_steps,
-        rate_override,
-        mojo=True,
-    )
+    return _simulate_c(_MOJO.require(), "Mojo", rate_hz, dt_ms, rng_state, n_steps, rate_override)

@@ -10,13 +10,8 @@
 
 from __future__ import annotations
 
-import ctypes
 import importlib
-import importlib.util
-import os
-import inspect
 import math
-import sys
 from types import ModuleType
 from typing import cast
 
@@ -25,7 +20,6 @@ import pytest
 
 from sc_neurocore.accel import (
     adaptive_threshold_if,
-    coba_lif,
     gpu_backend,
     iqif,
     mcculloch_pitts,
@@ -33,115 +27,6 @@ from sc_neurocore.accel import (
 )
 from sc_neurocore.accel.go import alpha as go_alpha
 from sc_neurocore.accel.mojo import alpha as mojo_alpha
-
-
-@pytest.mark.parametrize(
-    ("module_name", "engine_field"),
-    [
-        ("sc_neurocore.accel.coba_lif", "_engine_coba_simulate"),
-    ],
-)
-def test_model_accelerator_import_falls_back_without_rust_engine(
-    monkeypatch: pytest.MonkeyPatch, module_name: str, engine_field: str
-) -> None:
-    """Import-time Rust absence leaves a deterministic unavailable marker."""
-    original_import = importlib.import_module
-    module = original_import(module_name)
-
-    def import_without_engine(name: str, package: str | None = None) -> ModuleType:
-        if name == "sc_neurocore_engine":
-            raise ImportError("engine unavailable")
-        return original_import(name, package)
-
-    monkeypatch.setattr(importlib, "import_module", import_without_engine)
-    module = importlib.reload(sys.modules[module.__name__])
-
-    assert module._HAS_RUST is False
-    assert getattr(module, engine_field) is None
-    monkeypatch.undo()
-    importlib.reload(module)
-
-
-def test_coba_loaders_fail_closed_at_every_external_boundary(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """COBA Julia, Go, and Mojo discovery never exposes partial runtimes."""
-    monkeypatch.setattr(coba_lif, "_julia_module", None)
-    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
-    assert coba_lif.ensure_julia_loaded() is False
-    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: object())
-    monkeypatch.setattr(os.path, "isfile", lambda _path: False)
-    assert coba_lif.ensure_julia_loaded() is False
-    monkeypatch.setattr(os.path, "isfile", lambda _path: True)
-
-    def fail_import(_name: str) -> ModuleType:
-        raise RuntimeError("Julia load failed")
-
-    monkeypatch.setattr(importlib, "import_module", fail_import)
-    assert coba_lif.ensure_julia_loaded() is False
-    assert coba_lif._configure_c_library(object(), "missing", mojo=False) is None
-
-    for state_name, loader_name in (
-        ("_go_lib", "ensure_go_loaded"),
-        ("_mojo_lib", "ensure_mojo_loaded"),
-    ):
-        monkeypatch.setattr(coba_lif, state_name, None)
-        monkeypatch.setattr(os.path, "isfile", lambda _path: False)
-        assert getattr(coba_lif, loader_name)() is False
-        monkeypatch.setattr(os.path, "isfile", lambda _path: True)
-
-        def fail_cdll(_path: str) -> object:
-            raise OSError("shared object rejected")
-
-        monkeypatch.setattr(ctypes, "CDLL", fail_cdll)
-        assert getattr(coba_lif, loader_name)() is False
-
-
-@pytest.mark.parametrize(
-    ("module", "function_name", "state_name"),
-    [
-        *[
-            (coba_lif, function_name, state_name)
-            for function_name, state_name in (
-                ("simulate_rust", "_engine_coba_simulate"),
-                ("simulate_julia", "_julia_module"),
-                ("simulate_go", "_go_lib"),
-                ("simulate_mojo", "_mojo_lib"),
-            )
-        ],
-        *[
-            (iqif, function_name, state_name)
-            for function_name, state_name in (
-                ("simulate_rust", "_engine_simulate"),
-                ("simulate_julia", "_julia_module"),
-                ("simulate_go", "_go_lib"),
-                ("simulate_mojo", "_mojo_lib"),
-            )
-        ],
-        *[
-            (mcculloch_pitts, function_name, state_name)
-            for function_name, state_name in (
-                ("evaluate_rust", "_engine_evaluate"),
-                ("evaluate_julia", "_julia_module"),
-                ("evaluate_go", "_go_lib"),
-                ("evaluate_mojo", "_mojo_lib"),
-            )
-        ],
-    ],
-)
-def test_remaining_native_facades_reject_unavailable_backends(
-    monkeypatch: pytest.MonkeyPatch,
-    module: ModuleType,
-    function_name: str,
-    state_name: str,
-) -> None:
-    """Direct model facades check availability before touching arguments."""
-    monkeypatch.setattr(module, state_name, None)
-    function = getattr(module, function_name)
-    arguments = [0 for _ in inspect.signature(function).parameters]
-
-    with pytest.raises(RuntimeError, match="unavailable"):
-        function(*arguments)
 
 
 def test_model_backend_inventory_handles_unknown_names(

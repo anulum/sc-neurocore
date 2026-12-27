@@ -141,9 +141,9 @@ def library_folder(host: BareHost, lane: str) -> Path:
     Returns
     -------
     Path
-        The folder of the wrapper and the source of the kernel.
+        The folder with the source of the kernel.
     """
-    return host.source / "sc_neurocore/accel" / lane / host.kernel
+    return host.folder(lane)
 
 
 @contextmanager
@@ -173,14 +173,14 @@ def without_library_afterwards(host: BareHost, lane: str) -> Iterator[Path]:
 def other_source(
     host: BareHost, lane: str, written: str, instead: str, *, name: str | None = None
 ) -> Iterator[None]:
-    """Replace one passage in the host's copy of a kernel's source while its library is built.
+    """Replace one passage in the host's copy of a kernel's source for the time of the block.
 
     Parameters
     ----------
     host : BareHost
         The host.
     lane : str
-        ``"go"`` or ``"mojo"``.
+        ``"go"``, ``"mojo"`` or ``"julia"``.
     written : str
         A passage of the source. It is replaced wherever it stands.
     instead : str
@@ -193,7 +193,8 @@ def other_source(
     None
         Nothing; the source is a link to the original again afterwards.
     """
-    source = library_folder(host, lane) / (name or f"{host.kernel}.{lane}")
+    suffix = "jl" if lane == "julia" else lane
+    source = host.folder(lane) / (name or f"{host.kernel}.{suffix}")
     original = source.resolve()
     text = original.read_text(encoding="utf-8")
     assert written in text

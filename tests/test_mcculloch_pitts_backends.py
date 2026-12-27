@@ -20,11 +20,17 @@ import pytest
 
 from sc_neurocore.accel import mcculloch_pitts as backends
 from sc_neurocore.neurons.models.mcculloch_pitts import McCullochPittsNeuron
+from tests.dispatcher_lanes import library_function
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
 _COUNTS = np.asarray([0, 1, 2, 3, (1 << 31) - 1], dtype=np.int64)
 _FLAGS = np.asarray([False, False, False, True, False], dtype=np.bool_)
+_C_FUNCTION = (
+    "mcculloch_pitts_evaluate_c",
+    [ctypes.c_int64, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64, ctypes.c_void_p],
+)
 
 
 @pytest.mark.parametrize(
@@ -51,10 +57,8 @@ def test_normaliser_rejects_malformed_or_lossy_results(
 
 def test_every_acceleration_backend_is_executable() -> None:
     """Expose all four real compiled runtimes without skipped surrogates."""
-    assert backends._HAS_RUST
-    assert backends.ensure_julia_loaded()
-    assert backends.ensure_go_loaded()
-    assert backends.ensure_mojo_loaded()
+    for backend in _COMPILED_BACKENDS:
+        assert backends.backend_available(backend)
 
 
 @pytest.mark.parametrize("backend", _COMPILED_BACKENDS)
@@ -79,123 +83,51 @@ def test_empty_batch_is_exact_and_stateless(backend: str) -> None:
     assert event_count == 0
 
 
-def test_auto_uses_first_available_measured_lane(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Auto consults the selector once and executes only its chosen runner."""
-    calls: list[str] = []
-    monkeypatch.setattr(
-        backends,
-        "select_backend_order",
-        lambda _kernel, static: ("go", "rust", "mojo", "julia", "python"),
-    )
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: True)
-
-    def fake_go(
-        theta: int,
-        counts: np.ndarray[Any, np.dtype[np.int64]],
-        flags: np.ndarray[Any, np.dtype[np.uint8]],
-    ) -> backends.McCullochPittsResult:
-        calls.append("go")
-        assert theta == 2
-        events = np.asarray((flags == 0) & (counts >= theta), dtype=np.uint8)
-        return events, int(events.sum())
-
-    monkeypatch.setattr(backends, "evaluate_go", fake_go)
-    events, event_count = McCullochPittsNeuron(theta=2).simulate([1, 2], backend="auto")
-    assert calls == ["go"]
-    assert events.tolist() == [0, 1]
-    assert event_count == 1
+@pytest.mark.parametrize("backend", ("go", "mojo"))
+def test_c_lanes_read_the_values_of_a_column_and_not_its_memory(backend: str) -> None:
+    """A view with a stride, a narrower integer type and Boolean flags mean what they show."""
+    evaluate = {"go": backends.evaluate_go, "mojo": backends.evaluate_mojo}[backend]
+    counts = np.asarray([0, 1, 2, 3, 7], dtype=np.int64)
+    flags = np.asarray([0, 0, 0, 1, 0], dtype=np.uint8)
+    table = np.stack([counts, np.full(5, 9)], axis=1)
+    columns: list[tuple[Any, Any]] = [
+        (table[:, 0], flags),
+        (counts.astype(np.int32), flags),
+        (counts, flags.astype(np.bool_)),
+        (counts, np.stack([flags, 1 - flags], axis=1)[:, 0]),
+    ]
+    for rows, vetoes in columns:
+        events, event_count = evaluate(2, rows, vetoes)
+        assert events.tolist() == [0, 0, 1, 0, 1]
+        assert event_count == 2
 
 
-def test_auto_does_not_fall_through_an_available_backend_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only availability falls through; selected execution failures propagate."""
-    monkeypatch.setattr(
-        backends,
-        "select_backend_order",
-        lambda _kernel, static: ("go", "python"),
-    )
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: True)
-
-    def broken(*_args: object) -> backends.McCullochPittsResult:
-        raise FloatingPointError("native failure")
-
-    monkeypatch.setattr(backends, "evaluate_go", broken)
-    with pytest.raises(FloatingPointError, match="native failure"):
-        McCullochPittsNeuron().simulate([1], backend="auto")
-
-
-@pytest.mark.parametrize("backend", _COMPILED_BACKENDS)
-def test_requested_backend_reports_unavailable(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Explicit requests fail closed instead of silently using Python."""
-    if backend == "rust":
-        monkeypatch.setattr(backends, "_HAS_RUST", False)
-        monkeypatch.setattr(backends, "_engine_evaluate", None)
-    else:
-        monkeypatch.setattr(backends, f"ensure_{backend}_loaded", lambda: False)
-    with pytest.raises(RuntimeError, match=backend.title()):
-        McCullochPittsNeuron().simulate([1], backend=backend)
-
-
-class _RejectingCAbi:
-    def mcculloch_pitts_evaluate_c(self, *_args: object) -> int:
-        return -1
-
-
-def test_public_c_runners_name_rejected_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Both C lanes surface rejection with backend-specific diagnostics."""
-    rejecting = _RejectingCAbi()
-    monkeypatch.setattr(backends, "_go_lib", rejecting)
-    monkeypatch.setattr(backends, "_mojo_lib", rejecting)
-    counts = np.asarray([1], dtype=np.int64)
-    flags = np.asarray([0], dtype=np.uint8)
-    with pytest.raises(FloatingPointError, match="Go McCulloch-Pitts kernel rejected"):
-        backends.evaluate_go(1, counts, flags)
-    with pytest.raises(FloatingPointError, match="Mojo McCulloch-Pitts kernel rejected"):
-        backends.evaluate_mojo(1, counts, flags)
+@pytest.mark.parametrize("backend", ("go", "mojo"))
+def test_c_lanes_do_not_round_a_count(backend: str) -> None:
+    """A column that is no column of whole numbers is refused before the library sees it."""
+    evaluate = {"go": backends.evaluate_go, "mojo": backends.evaluate_mojo}[backend]
+    counts: Any = np.asarray([1.5, 2.0])
+    with pytest.raises(TypeError, match="float64"):
+        evaluate(2, counts, np.zeros(2, dtype=np.uint8))
 
 
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_invalid_contract_writes_nothing(backend: str) -> None:
     """Go staging and Mojo validation passes make rejected writes atomic."""
-    assert {"go": backends.ensure_go_loaded, "mojo": backends.ensure_mojo_loaded}[backend]()
-    library: Any = backends._go_lib if backend == "go" else backends._mojo_lib
+    evaluate = library_function("mcculloch_pitts", backend, *_C_FUNCTION)
     counts = np.asarray([-1, 2], dtype=np.int64)
     flags = np.asarray([0, 0], dtype=np.uint8)
     output = np.full(2, 77, dtype=np.uint8)
-    if backend == "go":
-        result = library.mcculloch_pitts_evaluate_c(
-            1,
-            counts.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
-            flags.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-            len(counts),
-            output.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
-        )
-    else:
-        result = library.mcculloch_pitts_evaluate_c(
-            1,
-            int(counts.ctypes.data),
-            int(flags.ctypes.data),
-            len(counts),
-            int(output.ctypes.data),
-        )
-    assert result == -1
+    status = evaluate(1, counts.ctypes.data, flags.ctypes.data, 2, output.ctypes.data)
+    assert status == -1
     np.testing.assert_array_equal(output, np.full(2, 77, dtype=np.uint8))
 
 
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_accepts_zero_rows_without_buffers(backend: str) -> None:
     """Both C contracts define an empty stateless batch without dummy memory."""
-    assert {"go": backends.ensure_go_loaded, "mojo": backends.ensure_mojo_loaded}[backend]()
-    library: Any = backends._go_lib if backend == "go" else backends._mojo_lib
-    if backend == "go":
-        result = library.mcculloch_pitts_evaluate_c(1, None, None, 0, None)
-    else:
-        result = library.mcculloch_pitts_evaluate_c(1, 0, 0, 0, 0)
-    assert result == 0
+    evaluate = library_function("mcculloch_pitts", backend, *_C_FUNCTION)
+    assert evaluate(1, None, None, 0, None) == 0
 
 
 def test_standalone_rust_safety_matches_public_truth_rows(tmp_path: Path) -> None:
@@ -221,14 +153,14 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
         [str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     expected_events, expected_count = McCullochPittsNeuron(theta=2).simulate(
         _COUNTS,
