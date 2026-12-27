@@ -56,90 +56,111 @@ def _binned_population(trains: list[np.ndarray[Any, Any]], bin_size: int) -> np.
     return np.vstack(binned)
 
 
-def _var_coefficients(
-    trains_binned: np.ndarray[Any, Any], order: int
-) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Fit a regularised VAR model.
+def _centred(series: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Subtract the mean of each series."""
+    centred: np.ndarray[Any, Any] = series - series.mean(axis=1, keepdims=True)
+    return centred
 
-    Parameters
-    ----------
-    trains_binned:
-        Population spike-count matrix with shape ``(n_neurons, n_bins)``.
-    order:
-        Positive autoregressive order.
 
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray]
-        Coefficient matrix with shape ``(order * n_neurons, n_neurons)`` and
-        residual covariance with shape ``(n_neurons, n_neurons)``. Too-short
-        histories return a zero-coefficient identity-covariance fallback.
+def _history(series: np.ndarray[Any, Any], order: int) -> np.ndarray[Any, Any]:
+    """Return one row per bin from ``order`` on: 1 and the ``order`` bins before it of each series.
+
+    The constant takes up what the means of these bins differ from the means of the series.
     """
-    d, t = trains_binned.shape
-    if t <= order + 1:
-        return np.zeros((order * d, d)), np.eye(d)
-    y = trains_binned[:, order:].T  # (T-order) x d
-    x_parts = [trains_binned[:, order - k - 1 : t - k - 1].T for k in range(order)]
-    x = np.hstack(x_parts)  # (T-order) x (order*d)
-    reg = 1e-8 * np.eye(x.shape[1])
-    beta = np.linalg.solve(x.T @ x + reg, x.T @ y)
-    residuals = y - x @ beta
-    cov = residuals.T @ residuals / max(residuals.shape[0], 1)
-    return beta, cov
+    n = series.shape[1]
+    past = [series[:, order - lag : n - lag].T for lag in range(1, order + 1)]
+    return np.hstack([np.ones((n - order, 1)), *past])
+
+
+def _fit(x: np.ndarray[Any, Any], y: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return the coefficients of a least-squares fit with a very small ridge."""
+    solution: np.ndarray[Any, Any] = np.linalg.solve(x.T @ x + 1e-8 * np.eye(x.shape[1]), x.T @ y)
+    return solution
+
+
+def _model(
+    series: np.ndarray[Any, Any], order: int, n_freqs: int
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Fit an autoregressive model; return ``A(f)`` for every frequency and the noise covariance.
+
+    The model is one of the deviations from the means: with its mean a series would predict another
+    one just by having a mean.
+
+    ``A(f)`` is ``1 - sum_k A_k exp(-2 pi i f k)``. A recording that is too short for any fit gives
+    the model without a past.
+    """
+    d, n = series.shape
+    lags, noise = np.zeros((order, d, d)), np.eye(d)
+    if n > order + 1:
+        series = _centred(series)
+        x, y = _history(series, order), series[:, order:].T
+        weights = _fit(x, y)
+        lags = weights[1:].reshape(order, d, d).transpose(0, 2, 1)
+        residuals = y - x @ weights
+        noise = residuals.T @ residuals / len(residuals)
+    freqs = np.linspace(0, 0.5, n_freqs)
+    phases = np.exp(-2j * np.pi * np.outer(freqs, np.arange(1, order + 1)))
+    return np.eye(d) - np.tensordot(phases, lags, axes=1), noise
+
+
+def _share(size: np.ndarray[Any, Any], axis: int) -> np.ndarray[Any, Any]:
+    """Divide by the Euclidean norm along an axis and put the frequencies last."""
+    norm = np.sqrt((size**2).sum(axis=axis, keepdims=True))
+    share = np.divide(size, norm, out=np.zeros_like(size), where=norm > 0.0)
+    last: np.ndarray[Any, Any] = np.moveaxis(share, 0, -1)
+    return last
+
+
+def _granger(source: np.ndarray[Any, Any], known: list[np.ndarray[Any, Any]], order: int) -> float:
+    """Return the log ratio of the errors for ``known[0]`` without and with the source."""
+    n = min(series.size for series in (source, *known))
+    series = _centred(np.array([one[:n] for one in (*known, source)]))
+    if n - order <= order * len(series) + 1:
+        return 0.0  # more unknowns than bins
+    y = series[0, order:]
+
+    def error(used: np.ndarray[Any, Any]) -> float:
+        x = _history(used, order)
+        return float(np.sum((y - x @ _fit(x, y)) ** 2))
+
+    without = error(series[:-1])
+    if without <= 1e-12 * float(y @ y):
+        return 0.0  # the past of the known series explains everything
+    return float(np.log(without / max(error(series), 1e-30)))
 
 
 def pairwise_granger_causality(
     source: np.ndarray[Any, Any], target: np.ndarray[Any, Any], bin_size: int = 10, order: int = 5
 ) -> float:
-    """Return pairwise Granger causality from ``source`` to ``target``.
+    """Compute the Granger causality from one spike train to another (Granger, 1969).
 
     Parameters
     ----------
-    source:
-        One-dimensional binary or count-valued source spike train.
-    target:
-        One-dimensional binary or count-valued target spike train.
-    bin_size:
-        Positive number of samples per spike-count bin.
-    order:
-        Positive autoregressive model order.
+    source : np.ndarray[Any, Any]
+        One-dimensional spike train whose past may help.
+    target : np.ndarray[Any, Any]
+        One-dimensional spike train that is predicted.
+    bin_size : int, default=10
+        Number of samples per spike-count bin.
+    order : int, default=5
+        Number of past bins in the model.
 
     Returns
     -------
     float
-        Log-likelihood ratio. Positive values indicate that past source counts
-        reduce target prediction error under the regularised Granger model.
+        ``ln(error without the source / error with it)`` of two regressions with a constant. Of
+        independent trains it is about ``order`` divided by the number of bins. It is 0 when there
+        are not more bins than coefficients, and when the past of the target explains the target.
 
     Raises
     ------
     ValueError
-        If ``bin_size`` or ``order`` is not positive, or if either train is not
-        one-dimensional and finite.
+        If a number is not a positive integer or a train is not one-dimensional and finite.
     """
     bin_size = _require_positive_int("bin_size", bin_size)
     order = _require_positive_int("order", order)
     cs = _binned_train(source, bin_size, name="source")
-    ct = _binned_train(target, bin_size, name="target")
-    n = min(cs.size, ct.size)
-    if n <= 2 * order:
-        return 0.0
-    cs, ct = cs[:n], ct[:n]
-    y = ct[order:]
-    x_r = np.column_stack([ct[order - k - 1 : n - k - 1] for k in range(order)])
-    x_f = np.column_stack([x_r] + [cs[order - k - 1 : n - k - 1] for k in range(order)])
-
-    def _sse(x: np.ndarray[Any, Any], yy: np.ndarray[Any, Any]) -> float:
-        xtx = x.T @ x
-        reg = 1e-8 * np.eye(xtx.shape[0])
-        beta = np.linalg.solve(xtx + reg, x.T @ yy)
-        residuals = yy - x @ beta
-        return float(np.sum(residuals**2))
-
-    sse_r = _sse(x_r, y)
-    sse_f = _sse(x_f, y)
-    if sse_f <= 0:
-        return 0.0
-    return float(np.log(max(sse_r, 1e-30) / max(sse_f, 1e-30)))
+    return _granger(cs, [_binned_train(target, bin_size, name="target")], order)
 
 
 def conditional_granger_causality(
@@ -149,226 +170,166 @@ def conditional_granger_causality(
     bin_size: int = 10,
     order: int = 5,
 ) -> float:
-    """Return conditional Granger causality from ``source`` to ``target``.
-
-    The reduced model predicts ``target`` from its own history and the
-    ``condition`` history. The full model adds ``source`` history, following the
-    Geweke conditional Granger construction.
+    """Compute the Granger causality that a third spike train does not explain (Geweke, 1984).
 
     Parameters
     ----------
-    source:
-        One-dimensional binary or count-valued source spike train.
-    target:
-        One-dimensional binary or count-valued target spike train.
-    condition:
-        One-dimensional binary or count-valued conditioning spike train.
-    bin_size:
-        Positive number of samples per spike-count bin.
-    order:
-        Positive autoregressive model order.
+    source : np.ndarray[Any, Any]
+        One-dimensional spike train whose past may help.
+    target : np.ndarray[Any, Any]
+        One-dimensional spike train that is predicted.
+    condition : np.ndarray[Any, Any]
+        One-dimensional spike train whose past stands in both regressions.
+    bin_size : int, default=10
+        Number of samples per spike-count bin.
+    order : int, default=5
+        Number of past bins in the model.
 
     Returns
     -------
     float
-        Log-likelihood ratio after controlling for ``condition``. Positive
-        values indicate source-specific predictive information.
+        ``ln(error without the source / error with it)``, 0 in the cases of
+        `pairwise_granger_causality`.
 
     Raises
     ------
     ValueError
-        If ``bin_size`` or ``order`` is not positive, or if any train is not
-        one-dimensional and finite.
+        If a number is not a positive integer or a train is not one-dimensional and finite.
     """
     bin_size = _require_positive_int("bin_size", bin_size)
     order = _require_positive_int("order", order)
     cs = _binned_train(source, bin_size, name="source")
-    ct = _binned_train(target, bin_size, name="target")
-    cc = _binned_train(condition, bin_size, name="condition")
-    n = min(cs.size, ct.size, cc.size)
-    if n <= 2 * order:
-        return 0.0
-    cs, ct, cc = cs[:n], ct[:n], cc[:n]
-    y = ct[order:]
-    x_cond = np.column_stack(
-        [ct[order - k - 1 : n - k - 1] for k in range(order)]
-        + [cc[order - k - 1 : n - k - 1] for k in range(order)]
-    )
-    x_full = np.column_stack([x_cond] + [cs[order - k - 1 : n - k - 1] for k in range(order)])
-
-    def _sse(x: np.ndarray[Any, Any], yy: np.ndarray[Any, Any]) -> float:
-        reg = 1e-8 * np.eye(x.shape[1])
-        beta = np.linalg.solve(x.T @ x + reg, x.T @ yy)
-        return float(np.sum((yy - x @ beta) ** 2))
-
-    sse_c = _sse(x_cond, y)
-    sse_f = _sse(x_full, y)
-    if sse_f <= 0:
-        return 0.0
-    return float(np.log(max(sse_c, 1e-30) / max(sse_f, 1e-30)))
+    known = [
+        _binned_train(target, bin_size, name="target"),
+        _binned_train(condition, bin_size, name="condition"),
+    ]
+    return _granger(cs, known, order)
 
 
 def spectral_granger_causality(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 10, order: int = 5, n_freqs: int = 64
 ) -> np.ndarray[Any, Any]:
-    """Return frequency-domain Granger causality for a spike-train population.
+    """Compute the Granger causality between every two spike trains by frequency (Geweke, 1982).
+
+    Every pair gets a model of its own, so a third train that drives both of them shows as a
+    causality between them. The mean over the frequencies is the pairwise causality, up to the
+    number of past bins that the target alone would need.
 
     Parameters
     ----------
-    trains:
-        Non-empty list of one-dimensional spike trains. All trains must produce
-        the same number of bins.
-    bin_size:
-        Positive number of samples per spike-count bin.
-    order:
-        Positive autoregressive model order.
-    n_freqs:
-        Positive number of frequencies in the closed interval ``[0, 0.5]``.
+    trains : list[np.ndarray[Any, Any]]
+        One-dimensional spike trains; all have to give the same number of bins.
+    bin_size : int, default=10
+        Number of samples per spike-count bin.
+    order : int, default=5
+        Number of past bins in the model.
+    n_freqs : int, default=64
+        Number of frequencies from 0 to half a cycle per bin.
 
     Returns
     -------
-    np.ndarray
-        Array with shape ``(n_neurons, n_neurons, n_freqs)``. Singular transfer
-        matrices are skipped and leave the corresponding frequency slice at
-        zero rather than raising during the inverse.
+    np.ndarray[Any, Any]
+        Causality with the shape target, source, frequency; 0 on the diagonal.
 
     Raises
     ------
     ValueError
-        If any domain parameter is not positive, if the population is empty, if
-        any train is not one-dimensional and finite, or if binned lengths differ.
+        If a number is not a positive integer, there is no train, a train is not one-dimensional
+        and finite, or the numbers of bins differ.
     """
     bin_size = _require_positive_int("bin_size", bin_size)
     order = _require_positive_int("order", order)
     n_freqs = _require_positive_int("n_freqs", n_freqs)
     binned = _binned_population(trains, bin_size)
     d = binned.shape[0]
-    beta, sigma = _var_coefficients(binned, order)
-    freqs = np.linspace(0, 0.5, n_freqs)
     gc = np.zeros((d, d, n_freqs))
-    for fi, f in enumerate(freqs):
-        a_f = np.eye(d, dtype=complex)
-        for k in range(order):
-            coeff_block = beta[k * d : (k + 1) * d, :].T
-            a_f -= coeff_block * np.exp(-2j * np.pi * f * (k + 1))
-        det_a = np.linalg.det(a_f)
-        if abs(det_a) < 1e-30:
-            continue
-        h = np.linalg.inv(a_f)
-        s = h @ sigma @ h.conj().T
-        for i in range(d):
-            for j in range(d):
-                if i == j:
-                    continue
-                if abs(s[i, i]) > 1e-30:
-                    gc[i, j, fi] = max(
-                        0.0,
-                        np.log(
-                            abs(s[i, i]) / abs(s[i, i] - sigma[j, j] * abs(h[i, j]) ** 2 + 1e-30)
-                        ).real,
-                    )
+    for i, j in ((i, j) for i in range(d) for j in range(d) if i != j):
+        a, noise = _model(binned[[i, j]], order, n_freqs)
+        # The transfer function is [[a11, -a01], ...] / det A; the determinant cancels below.
+        own, other = a[:, 1, 1], -a[:, 0, 1]
+        power = (
+            noise[0, 0] * np.abs(own) ** 2
+            + noise[1, 1] * np.abs(other) ** 2
+            + 2.0 * noise[0, 1] * np.real(own * other.conj())
+        )
+        # The part of the source noise that the target noise does not already hold.
+        free = noise[1, 1] - noise[0, 1] ** 2 / noise[0, 0] if noise[0, 0] > 0.0 else 0.0
+        rest = np.maximum(power - free * np.abs(other) ** 2, 1e-30 * power)
+        ratio = np.divide(power, rest, out=np.ones(n_freqs), where=power > 0.0)
+        gc[i, j] = np.log(np.maximum(ratio, 1.0))
     return gc
 
 
 def partial_directed_coherence(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 10, order: int = 5, n_freqs: int = 64
 ) -> np.ndarray[Any, Any]:
-    """Return partial directed coherence for a spike-train population.
+    """Compute the partial directed coherence of spike trains (Baccala and Sameshima, 2001).
 
     Parameters
     ----------
-    trains:
-        Non-empty list of one-dimensional spike trains. All trains must produce
-        the same number of bins.
-    bin_size:
-        Positive number of samples per spike-count bin.
-    order:
-        Positive autoregressive model order.
-    n_freqs:
-        Positive number of frequencies in the closed interval ``[0, 0.5]``.
+    trains : list[np.ndarray[Any, Any]]
+        One-dimensional spike trains; all have to give the same number of bins.
+    bin_size : int, default=10
+        Number of samples per spike-count bin.
+    order : int, default=5
+        Number of past bins in the model.
+    n_freqs : int, default=64
+        Number of frequencies from 0 to half a cycle per bin.
 
     Returns
     -------
-    np.ndarray
-        Normalised PDC tensor with shape ``(n_neurons, n_neurons, n_freqs)``.
+    np.ndarray[Any, Any]
+        ``|A_ij(f)|`` divided by the norm of its column, with the shape target, source, frequency.
 
     Raises
     ------
     ValueError
-        If any domain parameter is not positive, if the population is empty, if
-        any train is not one-dimensional and finite, or if binned lengths differ.
+        If a number is not a positive integer, there is no train, a train is not one-dimensional
+        and finite, or the numbers of bins differ.
     """
     bin_size = _require_positive_int("bin_size", bin_size)
     order = _require_positive_int("order", order)
     n_freqs = _require_positive_int("n_freqs", n_freqs)
-    binned = _binned_population(trains, bin_size)
-    d = binned.shape[0]
-    beta, _ = _var_coefficients(binned, order)
-    freqs = np.linspace(0, 0.5, n_freqs)
-    pdc = np.zeros((d, d, n_freqs))
-    for fi, f in enumerate(freqs):
-        a_f = np.eye(d, dtype=complex)
-        for k in range(order):
-            coeff_block = beta[k * d : (k + 1) * d, :].T
-            a_f -= coeff_block * np.exp(-2j * np.pi * f * (k + 1))
-        for j in range(d):
-            norm = np.sqrt(np.sum(np.abs(a_f[:, j]) ** 2))
-            if norm > 0:
-                for i in range(d):
-                    pdc[i, j, fi] = np.abs(a_f[i, j]) / norm
-    return pdc
+    a, _ = _model(_binned_population(trains, bin_size), order, n_freqs)
+    return _share(np.abs(a), axis=1)
 
 
 def directed_transfer_function(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 10, order: int = 5, n_freqs: int = 64
 ) -> np.ndarray[Any, Any]:
-    """Return the directed transfer function for a spike-train population.
+    """Compute the directed transfer function of spike trains (Kaminski and Blinowska, 1991).
 
     Parameters
     ----------
-    trains:
-        Non-empty list of one-dimensional spike trains. All trains must produce
-        the same number of bins.
-    bin_size:
-        Positive number of samples per spike-count bin.
-    order:
-        Positive autoregressive model order.
-    n_freqs:
-        Positive number of frequencies in the closed interval ``[0, 0.5]``.
+    trains : list[np.ndarray[Any, Any]]
+        One-dimensional spike trains; all have to give the same number of bins.
+    bin_size : int, default=10
+        Number of samples per spike-count bin.
+    order : int, default=5
+        Number of past bins in the model.
+    n_freqs : int, default=64
+        Number of frequencies from 0 to half a cycle per bin.
 
     Returns
     -------
-    np.ndarray
-        Normalised DTF tensor with shape ``(n_neurons, n_neurons, n_freqs)``.
-        Singular transfer matrices are skipped and leave the corresponding
-        frequency slice at zero.
+    np.ndarray[Any, Any]
+        ``|H_ij(f)|`` with ``H = A^-1``, divided by the norm of its row, with the shape target,
+        source, frequency. The square is the share of the power that the paper calls gamma squared.
 
     Raises
     ------
     ValueError
-        If any domain parameter is not positive, if the population is empty, if
-        any train is not one-dimensional and finite, or if binned lengths differ.
+        If a number is not a positive integer, there is no train, a train is not one-dimensional
+        and finite, or the numbers of bins differ.
     """
     bin_size = _require_positive_int("bin_size", bin_size)
     order = _require_positive_int("order", order)
     n_freqs = _require_positive_int("n_freqs", n_freqs)
-    binned = _binned_population(trains, bin_size)
-    d = binned.shape[0]
-    beta, sigma = _var_coefficients(binned, order)
-    freqs = np.linspace(0, 0.5, n_freqs)
-    dtf = np.zeros((d, d, n_freqs))
-    for fi, f in enumerate(freqs):
-        a_f = np.eye(d, dtype=complex)
-        for k in range(order):
-            coeff_block = beta[k * d : (k + 1) * d, :].T
-            a_f -= coeff_block * np.exp(-2j * np.pi * f * (k + 1))
-        det_a = np.linalg.det(a_f)
-        if abs(det_a) < 1e-30:
-            continue
-        h = np.linalg.inv(a_f)
-        for i in range(d):
-            norm = np.sqrt(np.sum(np.abs(h[i, :]) ** 2))
-            if norm > 0:
-                for j in range(d):
-                    dtf[i, j, fi] = np.abs(h[i, j]) / norm
-    return dtf
+    a, _ = _model(_binned_population(trains, bin_size), order, n_freqs)
+    # The inverse without the division by the determinant, which the norm of the row removes: it
+    # has a limit where A(f) is singular, at the frequency of an undamped rhythm.
+    left, size, right = np.linalg.svd(a)
+    size = size / size[:, :1]
+    others = np.stack([np.delete(size, k, axis=1).prod(axis=1) for k in range(len(trains))], axis=1)
+    transfer = right.conj().swapaxes(1, 2) * others[:, np.newaxis] @ left.conj().swapaxes(1, 2)
+    return _share(np.abs(transfer), axis=2)

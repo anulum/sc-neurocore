@@ -166,7 +166,6 @@
 "src/sc_neurocore/adapters/neuroml.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/analysis/explainability.py" = { DOC105 = 1 }
 "src/sc_neurocore/analysis/phi_estimation.py" = { DOC105 = 2 }
-"src/sc_neurocore/analysis/spike_stats/causality.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6, DOC203 = 4 }
 "src/sc_neurocore/analysis/spike_stats/dimensionality.py" = { DOC105 = 3, DOC203 = 3 }
 "src/sc_neurocore/analysis/spike_stats/gpfa.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 3 }
 "src/sc_neurocore/analysis/spike_stats/neural_decoders.py" = { DOC105 = 1, DOC203 = 1 }

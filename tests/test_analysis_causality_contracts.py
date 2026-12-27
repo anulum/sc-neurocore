@@ -14,7 +14,6 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-import sc_neurocore.analysis.spike_stats.causality as causality_module
 from sc_neurocore.analysis.spike_stats.causality import (
     conditional_granger_causality,
     directed_transfer_function,
@@ -105,26 +104,3 @@ def test_short_population_uses_stable_var_fallback() -> None:
 
     assert spectrum.shape == (2, 2, 3)
     assert np.all(np.isfinite(spectrum))
-
-
-def test_singular_frequency_transfer_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Singular VAR transfer matrices leave spectral GC and DTF at zero."""
-
-    def singular_var(
-        trains_binned: npt.NDArray[np.float64], order: int
-    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-        dimension = trains_binned.shape[0]
-        if order != 1:
-            raise AssertionError("test fixture expects VAR(1)")
-        return np.eye(dimension, dtype=np.float64), np.eye(dimension, dtype=np.float64)
-
-    monkeypatch.setattr(causality_module, "_var_coefficients", singular_var)
-    trains = [_binary_train(), _binary_train()]
-
-    spectrum = spectral_granger_causality(trains, bin_size=1, order=1, n_freqs=1)
-    dtf = directed_transfer_function(trains, bin_size=1, order=1, n_freqs=1)
-
-    assert spectrum.shape == (2, 2, 1)
-    assert dtf.shape == (2, 2, 1)
-    assert np.array_equal(spectrum, np.zeros_like(spectrum))
-    assert np.array_equal(dtf, np.zeros_like(dtf))

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6577
+expected_file_count = 6578
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -499,6 +499,10 @@ rationale = "Vivado-gated synthesis contract for the ADC-to-spike quantiser."
 [[file]]
 path = "tests/test_aer_router_backpressure.py"
 rationale = "The AER router hands every fan-out word over exactly once, however its receiver stalls."
+
+[[file]]
+path = "tests/test_analysis_causality_contracts.py"
+rationale = "The causality measures refuse arguments they cannot use"
 
 [[file]]
 path = "tests/test_async_fifo_rtl.py"

@@ -1,7 +1,7 @@
 {
   "generator": "tools/julia_lane_inventory.py",
   "julia": {
-    "version": "1.13.4",
+    "version": "1.13.5",
     "parse_method": "Meta.parseall; every :error and :incomplete node is a refusal; nothing is evaluated"
   },
   "counts": {
@@ -792,7 +792,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/causality.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "58/131",
+      "verbatim_line_share": "15/131",
       "transcription_candidates": []
     },
     {
@@ -806,7 +806,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/correlation.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "112/214",
+      "verbatim_line_share": "94/214",
       "transcription_candidates": []
     },
     {
@@ -890,7 +890,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/lfp.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "20/45",
+      "verbatim_line_share": "8/45",
       "transcription_candidates": []
     },
     {
@@ -3093,7 +3093,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/learning/advanced.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "19/205",
+      "verbatim_line_share": "12/205",
       "transcription_candidates": []
     },
     {
@@ -6197,7 +6197,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/online_learning/eprop.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "12/88",
+      "verbatim_line_share": "2/88",
       "transcription_candidates": []
     },
     {

@@ -211,11 +211,11 @@ leave the affected frequency slice at zero instead of failing during inversion.
 
 | Function | Description |
 |----------|-------------|
-| `pairwise_granger_causality(source, target, ...)` | Pairwise Granger causality log-likelihood ratio (Granger 1969) |
+| `pairwise_granger_causality(source, target, ...)` | Log ratio of the prediction errors without and with the source, for counts without their mean (Granger 1969) |
 | `conditional_granger_causality(source, target, cond, ...)` | Conditional GC controlling for a third signal (Geweke 1984) |
-| `spectral_granger_causality(trains, bin_size, order, ...)` | Frequency-domain GC via VAR model (Geweke 1982) |
-| `partial_directed_coherence(trains, ...)` | PDC: normalised directed connectivity (Baccala & Sameshima 2001) |
-| `directed_transfer_function(trains, ...)` | DTF: normalised transfer function (Kaminski & Blinowska 1991) |
+| `spectral_granger_causality(trains, bin_size, order, ...)` | The same by frequency, from a two-channel model of every pair (Geweke 1982) |
+| `partial_directed_coherence(trains, ...)` | Size of `A(f)` divided by the norm of its column (Baccala & Sameshima 2001) |
+| `directed_transfer_function(trains, ...)` | Size of the inverse of `A(f)` divided by the norm of its row (Kaminski & Blinowska 1991) |
 
 **Polyglot boundary.** The maintained runtime path for these estimators is the
 Python/NumPy reference above. Generated Julia, Mojo, and Rust safety-note files

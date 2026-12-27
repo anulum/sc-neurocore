@@ -5950,144 +5950,137 @@ float
 ## Module `analysis.spike_stats.causality`
 
 ### Function `pairwise_granger_causality(source, target, bin_size, order)`
-Return pairwise Granger causality from ``source`` to ``target``.
+Compute the Granger causality from one spike train to another (Granger, 1969).
 
 Parameters
 ----------
-source:
-    One-dimensional binary or count-valued source spike train.
-target:
-    One-dimensional binary or count-valued target spike train.
-bin_size:
-    Positive number of samples per spike-count bin.
-order:
-    Positive autoregressive model order.
+source : np.ndarray&#91;Any, Any&#93;
+    One-dimensional spike train whose past may help.
+target : np.ndarray&#91;Any, Any&#93;
+    One-dimensional spike train that is predicted.
+bin_size : int, default=10
+    Number of samples per spike-count bin.
+order : int, default=5
+    Number of past bins in the model.
 
 Returns
 -------
 float
-    Log-likelihood ratio. Positive values indicate that past source counts
-    reduce target prediction error under the regularised Granger model.
+    ``ln(error without the source / error with it)`` of two regressions with a constant. Of
+    independent trains it is about ``order`` divided by the number of bins. It is 0 when there
+    are not more bins than coefficients, and when the past of the target explains the target.
 
 Raises
 ------
 ValueError
-    If ``bin_size`` or ``order`` is not positive, or if either train is not
-    one-dimensional and finite.
+    If a number is not a positive integer or a train is not one-dimensional and finite.
 
 ### Function `conditional_granger_causality(source, target, condition, bin_size, order)`
-Return conditional Granger causality from ``source`` to ``target``.
-
-The reduced model predicts ``target`` from its own history and the
-``condition`` history. The full model adds ``source`` history, following the
-Geweke conditional Granger construction.
+Compute the Granger causality that a third spike train does not explain (Geweke, 1984).
 
 Parameters
 ----------
-source:
-    One-dimensional binary or count-valued source spike train.
-target:
-    One-dimensional binary or count-valued target spike train.
-condition:
-    One-dimensional binary or count-valued conditioning spike train.
-bin_size:
-    Positive number of samples per spike-count bin.
-order:
-    Positive autoregressive model order.
+source : np.ndarray&#91;Any, Any&#93;
+    One-dimensional spike train whose past may help.
+target : np.ndarray&#91;Any, Any&#93;
+    One-dimensional spike train that is predicted.
+condition : np.ndarray&#91;Any, Any&#93;
+    One-dimensional spike train whose past stands in both regressions.
+bin_size : int, default=10
+    Number of samples per spike-count bin.
+order : int, default=5
+    Number of past bins in the model.
 
 Returns
 -------
 float
-    Log-likelihood ratio after controlling for ``condition``. Positive
-    values indicate source-specific predictive information.
+    ``ln(error without the source / error with it)``, 0 in the cases of
+    `pairwise_granger_causality`.
 
 Raises
 ------
 ValueError
-    If ``bin_size`` or ``order`` is not positive, or if any train is not
-    one-dimensional and finite.
+    If a number is not a positive integer or a train is not one-dimensional and finite.
 
 ### Function `spectral_granger_causality(trains, bin_size, order, n_freqs)`
-Return frequency-domain Granger causality for a spike-train population.
+Compute the Granger causality between every two spike trains by frequency (Geweke, 1982).
+
+Every pair gets a model of its own, so a third train that drives both of them shows as a
+causality between them. The mean over the frequencies is the pairwise causality, up to the
+number of past bins that the target alone would need.
 
 Parameters
 ----------
-trains:
-    Non-empty list of one-dimensional spike trains. All trains must produce
-    the same number of bins.
-bin_size:
-    Positive number of samples per spike-count bin.
-order:
-    Positive autoregressive model order.
-n_freqs:
-    Positive number of frequencies in the closed interval ``&#91;0, 0.5&#93;``.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One-dimensional spike trains; all have to give the same number of bins.
+bin_size : int, default=10
+    Number of samples per spike-count bin.
+order : int, default=5
+    Number of past bins in the model.
+n_freqs : int, default=64
+    Number of frequencies from 0 to half a cycle per bin.
 
 Returns
 -------
-np.ndarray
-    Array with shape ``(n_neurons, n_neurons, n_freqs)``. Singular transfer
-    matrices are skipped and leave the corresponding frequency slice at
-    zero rather than raising during the inverse.
+np.ndarray&#91;Any, Any&#93;
+    Causality with the shape target, source, frequency; 0 on the diagonal.
 
 Raises
 ------
 ValueError
-    If any domain parameter is not positive, if the population is empty, if
-    any train is not one-dimensional and finite, or if binned lengths differ.
+    If a number is not a positive integer, there is no train, a train is not one-dimensional
+    and finite, or the numbers of bins differ.
 
 ### Function `partial_directed_coherence(trains, bin_size, order, n_freqs)`
-Return partial directed coherence for a spike-train population.
+Compute the partial directed coherence of spike trains (Baccala and Sameshima, 2001).
 
 Parameters
 ----------
-trains:
-    Non-empty list of one-dimensional spike trains. All trains must produce
-    the same number of bins.
-bin_size:
-    Positive number of samples per spike-count bin.
-order:
-    Positive autoregressive model order.
-n_freqs:
-    Positive number of frequencies in the closed interval ``&#91;0, 0.5&#93;``.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One-dimensional spike trains; all have to give the same number of bins.
+bin_size : int, default=10
+    Number of samples per spike-count bin.
+order : int, default=5
+    Number of past bins in the model.
+n_freqs : int, default=64
+    Number of frequencies from 0 to half a cycle per bin.
 
 Returns
 -------
-np.ndarray
-    Normalised PDC tensor with shape ``(n_neurons, n_neurons, n_freqs)``.
+np.ndarray&#91;Any, Any&#93;
+    ``|A_ij(f)|`` divided by the norm of its column, with the shape target, source, frequency.
 
 Raises
 ------
 ValueError
-    If any domain parameter is not positive, if the population is empty, if
-    any train is not one-dimensional and finite, or if binned lengths differ.
+    If a number is not a positive integer, there is no train, a train is not one-dimensional
+    and finite, or the numbers of bins differ.
 
 ### Function `directed_transfer_function(trains, bin_size, order, n_freqs)`
-Return the directed transfer function for a spike-train population.
+Compute the directed transfer function of spike trains (Kaminski and Blinowska, 1991).
 
 Parameters
 ----------
-trains:
-    Non-empty list of one-dimensional spike trains. All trains must produce
-    the same number of bins.
-bin_size:
-    Positive number of samples per spike-count bin.
-order:
-    Positive autoregressive model order.
-n_freqs:
-    Positive number of frequencies in the closed interval ``&#91;0, 0.5&#93;``.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One-dimensional spike trains; all have to give the same number of bins.
+bin_size : int, default=10
+    Number of samples per spike-count bin.
+order : int, default=5
+    Number of past bins in the model.
+n_freqs : int, default=64
+    Number of frequencies from 0 to half a cycle per bin.
 
 Returns
 -------
-np.ndarray
-    Normalised DTF tensor with shape ``(n_neurons, n_neurons, n_freqs)``.
-    Singular transfer matrices are skipped and leave the corresponding
-    frequency slice at zero.
+np.ndarray&#91;Any, Any&#93;
+    ``|H_ij(f)|`` with ``H = A^-1``, divided by the norm of its row, with the shape target,
+    source, frequency. The square is the share of the power that the paper calls gamma squared.
 
 Raises
 ------
 ValueError
-    If any domain parameter is not positive, if the population is empty, if
-    any train is not one-dimensional and finite, or if binned lengths differ.
+    If a number is not a positive integer, there is no train, a train is not one-dimensional
+    and finite, or the numbers of bins differ.
 
 ---
 

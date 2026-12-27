@@ -6,14 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (assembly_waveform_spatial) from former test_spike_stats_toolkit_edge_contracts_variability.py
 
-"""Edge contracts of cell assemblies, the cubic statistic, the amplitude cutoff, place fields, inhomogeneous Poisson trains, waveform recovery, the directed transfer function and spatial information."""
+"""Edge contracts of cell assemblies, the cubic statistic, the amplitude cutoff, place fields, inhomogeneous Poisson trains, waveform recovery and spatial information."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.causality import (
-    directed_transfer_function,
-)
 from sc_neurocore.analysis.spike_stats.network import (
     cell_assembly_detection,
 )
@@ -88,14 +85,6 @@ def test_waveform_recovery_short() -> None:
     assert np.isnan(r)
 
 
-def test_dtf_singular() -> None:
-    """The directed transfer function of silent, singular trains still has entries."""
-    # causality.py:186 — det_a near zero → continue
-    trains = [np.zeros(50, dtype=np.int8)] * 3
-    r = directed_transfer_function(trains, order=2)
-    assert r.shape[0] > 0
-
-
 def test_spatial_info_with_rate() -> None:
     """Spatial information of a random train over random positions is finite."""
     # stimulus.py:74 — mean_rate > 0 path
@@ -129,12 +118,3 @@ def test_waveform_recovery_valid() -> None:
     wf = np.array([0.0, -1.0, -0.5, 0.2, 0.8, 0.5, 0.1])
     r = waveform_recovery_slope(wf, dt=1.0)
     assert np.isfinite(r)
-
-
-def test_dtf_with_real_data() -> None:
-    """The directed transfer function of random trains has entries."""
-    # causality.py:186 — det_a NOT near zero
-    rng = np.random.default_rng(42)
-    trains = [rng.integers(0, 2, size=200, dtype=np.int8) for _ in range(3)]
-    r = directed_transfer_function(trains, order=2)
-    assert r.shape[0] > 0
