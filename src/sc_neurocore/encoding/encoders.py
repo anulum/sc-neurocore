@@ -44,6 +44,21 @@ def _threshold(threshold: float) -> None:
         raise ValueError("threshold must be positive and finite")
 
 
+def _exceeds(values: np.ndarray[Any, Any], threshold: float) -> np.ndarray[Any, Any]:
+    """Mark each value that differs from the one of the step before by more than a threshold."""
+    before = np.concatenate([values[:1], values[:-1]])
+    marks: np.ndarray[Any, Any]
+    if values.dtype.kind == "f":
+        marks = np.abs(values - before) > threshold
+        return marks
+    # A difference of two integers can leave their type, but not the unsigned one of 64 bits,
+    # whose arithmetic drops the same multiple of 2**64 from both numbers.
+    larger, smaller = np.maximum(values, before), np.minimum(values, before)
+    change = larger.astype(np.uint64) - smaller.astype(np.uint64)
+    marks = change > np.uint64(min(math.floor(threshold), 2**64 - 1))
+    return marks
+
+
 def rate_encode(values: np.ndarray[Any, Any], T: int, seed: int = 42) -> np.ndarray[Any, Any]:
     """Rate coding: spike probability proportional to value.
 
@@ -95,7 +110,7 @@ def delta_encode(values: np.ndarray[Any, Any], threshold: float = 0.1) -> np.nda
     Parameters
     ----------
     values : ndarray of shape (T,) or (T, N)
-        Time-varying input signal.
+        Time-varying input signal. Integers of every width are compared exactly.
     threshold : float
 
     Returns
@@ -107,8 +122,7 @@ def delta_encode(values: np.ndarray[Any, Any], threshold: float = 0.1) -> np.nda
     _threshold(threshold)
     if values.ndim == 1:
         values = values[:, np.newaxis]
-    diff = np.abs(np.diff(values, axis=0, prepend=values[:1]))
-    spikes: np.ndarray[Any, Any] = (diff > threshold).astype(np.int8)
+    spikes: np.ndarray[Any, Any] = _exceeds(values, threshold).astype(np.int8)
     return spikes
 
 
@@ -182,7 +196,9 @@ def rank_order_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, A
     values = _values(values)
     N = len(values)
     spikes = np.zeros((T, N), dtype=np.int8)
-    order = np.argsort(-values)  # highest first
+    # Highest first. The complement of an integer falls as the integer rises, and unlike the
+    # negative it always fits the type: that of an unsigned zero is zero, the smallest.
+    order = np.argsort(-values if values.dtype.kind == "f" else ~values)
     for rank, neuron_idx in enumerate(order):
         t = min(rank, T - 1)
         if values[neuron_idx] > 0:
