@@ -6,9 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN Simulator Comparison Benchmark — 20 SC-NeuroCore
 
-"""
-SNN Simulator Comparison Benchmark — 20 SC-NeuroCore Variants
-==============================================================
+"""Compare variants of SC-NeuroCore with Brian2 on the Brunel balanced network.
 
 Head-to-head comparison of 20 SC-NeuroCore neuron/synapse/layer variants
 against Brian2's ``iaf_psc_delta`` on the Brunel balanced network.
@@ -57,6 +55,8 @@ from brunel_translator import (
 
 @dataclass
 class VariantResult:
+    """What one variant measured, or why it did not run."""
+
     variant: str
     total_spikes: int
     mean_rate_hz: float
@@ -94,6 +94,7 @@ def _brunel_ext_lambda(bp: BrunelParams) -> float:
 # Brian2 reference
 # ---------------------------------------------------------------------------
 def run_brian2_reference(bp: BrunelParams) -> VariantResult | None:
+    """Run the network in Brian2, or give None when Brian2 is not installed."""
     try:
         import brian2
     except ImportError:
@@ -153,6 +154,7 @@ def run_brian2_reference(bp: BrunelParams) -> VariantResult | None:
 # V1: StochasticLIF — delta-PSC bug fix
 # ---------------------------------------------------------------------------
 def run_v1_stochastic_lif(bp: BrunelParams) -> VariantResult:
+    """Run the network with one `StochasticLIFNeuron` object per neuron."""
     from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v1_stochastic_lif(bp)
@@ -206,6 +208,7 @@ def run_v1_stochastic_lif(bp: BrunelParams) -> VariantResult:
 # V2: Rate-matched SC bitstream (probability domain)
 # ---------------------------------------------------------------------------
 def run_v2_rate_matched(bp: BrunelParams) -> VariantResult:
+    """Run up to 100 inputs and outputs of `VectorizedSCLayer`, which has no spikes."""
     from sc_neurocore import VectorizedSCLayer
 
     params = translate_v2_rate_matched(bp)
@@ -247,6 +250,7 @@ def run_v2_rate_matched(bp: BrunelParams) -> VariantResult:
 # V3: FixedPointLIF Q8.8 (hardware-faithful)
 # ---------------------------------------------------------------------------
 def run_v3_fixed_point(bp: BrunelParams) -> VariantResult:
+    """Run the network with `FixedPointLIFNeuron` and eight bits after the point."""
     from sc_neurocore import FixedPointLIFNeuron
 
     params = translate_v3_fixed_point(bp)
@@ -311,6 +315,7 @@ def run_v3_fixed_point(bp: BrunelParams) -> VariantResult:
 # V4: Hybrid SC synapses + analog LIF
 # ---------------------------------------------------------------------------
 def run_v4_hybrid(bp: BrunelParams) -> VariantResult:
+    """Run the network with jumps from bitstream weights, scaled by a random number per spike."""
     from sc_neurocore import StochasticLIFNeuron, BitstreamSynapse
 
     params = translate_v4_hybrid(bp)
@@ -374,6 +379,7 @@ def run_v4_hybrid(bp: BrunelParams) -> VariantResult:
 # V5: Izhikevich neuron — burst dynamics
 # ---------------------------------------------------------------------------
 def run_v5_izhikevich(bp: BrunelParams) -> VariantResult:
+    """Run Izhikevich neurons with a constant current of 5 in place of the leaky ones."""
     from sc_neurocore import SCIzhikevichNeuron
 
     params = translate_v5_izhikevich(bp)
@@ -421,6 +427,7 @@ def run_v5_izhikevich(bp: BrunelParams) -> VariantResult:
 # V6: Homeostatic LIF — self-regulating threshold
 # ---------------------------------------------------------------------------
 def run_v6_homeostatic(bp: BrunelParams) -> VariantResult:
+    """Run the network with neurons that regulate their own threshold."""
     from sc_neurocore import HomeostaticLIFNeuron
 
     params = translate_v6_homeostatic(bp)
@@ -465,6 +472,7 @@ def run_v6_homeostatic(bp: BrunelParams) -> VariantResult:
 # V7: Noisy LIF — stochastic membrane noise
 # ---------------------------------------------------------------------------
 def run_v7_noisy(bp: BrunelParams) -> VariantResult:
+    """Run the network with noise on the membrane."""
     from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v7_noisy(bp)
@@ -509,6 +517,7 @@ def run_v7_noisy(bp: BrunelParams) -> VariantResult:
 # V8: Refractory LIF — 5-step refractory period
 # ---------------------------------------------------------------------------
 def run_v8_refractory(bp: BrunelParams) -> VariantResult:
+    """Run the network with a refractory period of five steps."""
     from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v8_refractory(bp)
@@ -553,6 +562,7 @@ def run_v8_refractory(bp: BrunelParams) -> VariantResult:
 # V9: Post-kick LIF — delta-PSC AFTER step() (Brian2 timing)
 # ---------------------------------------------------------------------------
 def run_v9_post_kick(bp: BrunelParams) -> VariantResult:
+    """Run the network with the jumps applied after the step, as in Brian2."""
     from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v9_post_kick(bp)
@@ -598,6 +608,7 @@ def run_v9_post_kick(bp: BrunelParams) -> VariantResult:
 # V10: Exact-leak LIF — exp(-dt/tau) instead of Euler
 # ---------------------------------------------------------------------------
 def run_v10_exact_leak(bp: BrunelParams) -> VariantResult:
+    """Run the network with the exact exponential leak in place of Euler's."""
     from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v10_exact_leak(bp)
@@ -650,6 +661,7 @@ def run_v10_exact_leak(bp: BrunelParams) -> VariantResult:
 # V11: Q4.12 fixed-point — higher precision
 # ---------------------------------------------------------------------------
 def run_v11_q16(bp: BrunelParams) -> VariantResult:
+    """Run the network in fixed point with twelve bits after the point."""
     from sc_neurocore import FixedPointLIFNeuron
 
     params = translate_v11_q16(bp)
@@ -708,6 +720,7 @@ def run_v11_q16(bp: BrunelParams) -> VariantResult:
 # V12: STDP — online weight learning
 # ---------------------------------------------------------------------------
 def run_v12_stdp(bp: BrunelParams) -> VariantResult:
+    """Run the network with plastic synapses on up to 2000 excitatory connections."""
     from sc_neurocore import StochasticLIFNeuron, StochasticSTDPSynapse
 
     params = translate_v12_stdp(bp)
@@ -777,6 +790,7 @@ def run_v12_stdp(bp: BrunelParams) -> VariantResult:
 # V13: Dot-product — multi-channel SC summation
 # ---------------------------------------------------------------------------
 def run_v13_dot_product(bp: BrunelParams) -> VariantResult:
+    """Run up to 50 neurons that all connect through `BitstreamDotProduct`."""
     from sc_neurocore import StochasticLIFNeuron, BitstreamSynapse, BitstreamDotProduct
 
     params = translate_v13_dot_product(bp)
@@ -836,6 +850,7 @@ def run_v13_dot_product(bp: BrunelParams) -> VariantResult:
 # V14: Sobol bitstream — low-discrepancy encoding
 # ---------------------------------------------------------------------------
 def run_v14_sobol(bp: BrunelParams) -> VariantResult:
+    """Run the network with jumps that one bit of a Sobol sequence lets through or holds back."""
     from sc_neurocore import StochasticLIFNeuron, BitstreamSynapse
     from sc_neurocore.utils.bitstreams import generate_sobol_bitstream
 
@@ -893,6 +908,7 @@ def run_v14_sobol(bp: BrunelParams) -> VariantResult:
 # V15: JAX vectorized — JIT-compiled LIF layer
 # ---------------------------------------------------------------------------
 def run_v15_jax(bp: BrunelParams) -> VariantResult:
+    """Run the JAX layer, or say that JAX is not installed."""
     try:
         from sc_neurocore import JaxSCDenseLayer
         from sc_neurocore.accel.jax_backend import jnp, HAS_JAX
@@ -935,7 +951,7 @@ def run_v15_jax(bp: BrunelParams) -> VariantResult:
         ext_events = jnp.array(rng.poisson(_brunel_ext_lambda(bp), bp.n_total).astype(float))
         I_syn = jnp.dot(prev_spikes, w_jax)
         I_total = ext_events * params["weight_exc"] + I_syn
-        spikes_jax = layer.step(I_total)
+        spikes_jax = layer.step(I_total, values="currents")
         prev_spikes = spikes_jax.astype(float)
         spike_count += int(jnp.sum(spikes_jax))
 
@@ -950,6 +966,7 @@ def run_v15_jax(bp: BrunelParams) -> VariantResult:
 # V16: Recurrent reservoir — SCRecurrentLayer
 # ---------------------------------------------------------------------------
 def run_v16_recurrent(bp: BrunelParams) -> VariantResult:
+    """Run up to 100 neurons of `SCRecurrentLayer`, which has no spikes."""
     from sc_neurocore import SCRecurrentLayer
 
     params = translate_v16_recurrent(bp)
@@ -993,6 +1010,7 @@ def run_v16_recurrent(bp: BrunelParams) -> VariantResult:
 # V17: Memristive — hardware defects
 # ---------------------------------------------------------------------------
 def run_v17_memristive(bp: BrunelParams) -> VariantResult:
+    """Run up to 100 neurons of a layer with faulty memristors, which has no spikes."""
     from sc_neurocore import MemristiveDenseLayer
 
     params = translate_v17_memristive(bp)
@@ -1038,6 +1056,7 @@ def run_v17_memristive(bp: BrunelParams) -> VariantResult:
 # V18: Numba JIT — compiled inner loop
 # ---------------------------------------------------------------------------
 def run_v18_numba(bp: BrunelParams) -> VariantResult:
+    """Run the network in arrays, compiled by Numba where it is installed."""
     params = translate_v18_numba(bp)
     rng = np.random.default_rng(bp.seed)
 
@@ -1137,6 +1156,7 @@ def run_v18_numba(bp: BrunelParams) -> VariantResult:
 # V19: PyTorch CUDA — GPU-accelerated LIF
 # ---------------------------------------------------------------------------
 def run_v19_pytorch_cuda(bp: BrunelParams) -> VariantResult:
+    """Run the network on a CUDA device, or say that there is none."""
     try:
         import torch
 
@@ -1201,6 +1221,7 @@ def run_v19_pytorch_cuda(bp: BrunelParams) -> VariantResult:
 # V20: Vectorized NumPy — batch neuron update (no per-neuron loop)
 # ---------------------------------------------------------------------------
 def run_v20_vectorized_numpy(bp: BrunelParams) -> VariantResult:
+    """Run the network in NumPy arrays without a loop over the neurons."""
     params = translate_v20_vectorized_numpy(bp)
     rng = np.random.default_rng(bp.seed)
     n = params["n_total"]
@@ -1393,6 +1414,7 @@ VARIANTS = {
 
 
 def _serialize(obj):
+    """Return a NumPy number as the number that JSON knows."""
     if isinstance(obj, (np.integer,)):
         return int(obj)
     if isinstance(obj, (np.floating,)):
@@ -1405,6 +1427,7 @@ def run_all(
     variants: list[str] | None = None,
     brian2_result: VariantResult | None = None,
 ) -> list[VariantResult]:
+    """Run the named variants one after another and print a line for each."""
     targets = variants or ["v1", "v2", "v3", "v4"]
     results: list[VariantResult] = []
 
@@ -1432,6 +1455,7 @@ def run_all(
 
 
 def format_markdown(results: list[VariantResult]) -> str:
+    """Give the results as a table in Markdown."""
     lines = [
         "| Variant | Spikes | Rate (Hz) | Brian2 Ratio | Wall (s) | Note |",
         "|---------|-------:|----------:|-------------:|---------:|------|",
@@ -1454,6 +1478,7 @@ def format_markdown(results: list[VariantResult]) -> str:
 
 
 def main() -> None:
+    """Read the arguments, run the chosen variants and write their record."""
     ap = argparse.ArgumentParser(description="SNN comparison: 20 SC-NeuroCore variants vs Brian2")
     ap.add_argument("--all", action="store_true", help="run all variants + Brian2")
     ap.add_argument("--variant", choices=list(VARIANTS.keys()), action="append")

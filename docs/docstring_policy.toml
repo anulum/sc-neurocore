@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6389
+expected_file_count = 6390
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25211,6 +25211,10 @@ rationale = "Benchmark whose record binds the files that hold the code."
 [[file]]
 path = "benchmarks/bench_wong_wang.py"
 rationale = "Benchmark whose record binds the files that hold the code."
+
+[[file]]
+path = "benchmarks/snn_comparison.py"
+rationale = "Program that compares the variants with Brian2."
 
 [[file]]
 path = "src/sc_neurocore/accel/julia/neurons/_runtime.py"

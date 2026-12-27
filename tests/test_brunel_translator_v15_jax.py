@@ -43,5 +43,5 @@ class TestV15Jax:
             seed=42,
         )
         I_t = jnp.ones(10) * 5.0
-        spikes = layer.step(I_t)
+        spikes = layer.step(I_t, values="currents")
         assert spikes.shape == (10,)

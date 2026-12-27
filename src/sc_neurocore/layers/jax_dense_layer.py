@@ -16,7 +16,7 @@ boost over the loop-based SCDenseLayer and enables native TPU/GPU scaling.
 from __future__ import annotations
 from dataclasses import dataclass
 import math
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import numpy as np
 
@@ -172,43 +172,43 @@ class JaxSCDenseLayer:
             raise ValueError("weights must contain only finite values")
         return arr
 
-    def _validate_current_vector(self, currents: Any) -> Any:
-        arr = jnp.asarray(currents)
-        if not np.issubdtype(np.dtype(arr.dtype), np.floating):
-            raise ValueError("I_t must be a floating-point array")
-        if arr.shape not in ((self.n_neurons,), (self.n_inputs,)):
+    def _go_through_the_weights(self, name: str, length: int, values: str | None) -> bool:
+        """Say whether values of this length are inputs and not currents."""
+        lengths = {"inputs": self.n_inputs, "currents": self.n_neurons}
+        if values is None:
+            fitting = [kind for kind, expected in lengths.items() if expected == length]
+            if len(fitting) == 2:
+                raise ValueError(
+                    f"the layer has {length} inputs and {length} neurons: say with "
+                    f"values='inputs' or values='currents' what {name} holds"
+                )
+            values = fitting[0] if fitting else None
+        elif values not in lengths:
+            raise ValueError("values must be 'inputs', 'currents' or None")
+        if values is None or lengths[values] != length:
             raise ValueError(
-                f"I_t shape {arr.shape} must match layer current shape {(self.n_neurons,)} "
-                f"or input shape {(self.n_inputs,)}"
+                f"{name} shape does not fit: {length} values for {self.n_inputs} inputs "
+                f"or {self.n_neurons} currents"
             )
-        if not np.isfinite(np.asarray(arr)).all():
-            raise ValueError("I_t must contain only finite values")
-        return arr
+        return values == "inputs"
 
-    def _current_from_step_input(self, values: Any) -> Any:
-        arr = self._validate_current_vector(values)
-        if arr.shape == (self.n_inputs,) and self.n_inputs != self.n_neurons:
-            return self.weights @ arr
-        return arr
-
-    def _validate_current_sequence(self, currents: Any) -> Any:
-        arr = jnp.asarray(currents)
+    def _checked(self, name: str, given: Any, ndim: int, values: str | None) -> tuple[Any, bool]:
+        """Return the array and whether its rows go through the weights."""
+        arr = jnp.asarray(given)
         if not np.issubdtype(np.dtype(arr.dtype), np.floating):
-            raise ValueError("currents must be a floating-point array")
-        if arr.ndim != 2:
-            raise ValueError(f"currents must be 2-D, got {arr.ndim}-D")
+            raise ValueError(f"{name} must be a floating-point array")
+        if arr.ndim != ndim:
+            raise ValueError(f"{name} must be {ndim}-D, got shape {arr.shape}")
         if arr.shape[0] == 0:
-            raise ValueError("currents must be non-empty")
-        if arr.shape[1] not in (self.n_neurons, self.n_inputs):
-            raise ValueError(
-                f"currents shape {arr.shape} must match time x layer shape (*, {self.n_neurons}) "
-                f"or time x input shape (*, {self.n_inputs})"
-            )
+            raise ValueError(f"{name} must be non-empty")
+        project = self._go_through_the_weights(name, arr.shape[-1], values)
         if not np.isfinite(np.asarray(arr)).all():
-            raise ValueError("currents must contain only finite values")
-        return arr
+            raise ValueError(f"{name} must contain only finite values")
+        return arr, project
 
-    def step(self, I_t: jax.Array) -> jax.Array:
+    def step(
+        self, I_t: jax.Array, values: Literal["inputs", "currents"] | None = None
+    ) -> jax.Array:
         """Advance the entire layer by one time step.
 
         One Euler step of ``dt_ms`` for the neuron of
@@ -220,6 +220,9 @@ class JaxSCDenseLayer:
         I_t : jax.Array
             One value for each input, which goes through the weights, or one current for
             each neuron.
+        values : Literal["inputs", "currents"] | None, default=None
+            Which of the two the values are. Without it their number decides; a layer
+            with as many inputs as neurons needs it.
 
         Returns
         -------
@@ -227,7 +230,8 @@ class JaxSCDenseLayer:
             The spike of each neuron as uint8. A :class:`ValueError` says what is wrong
             with the values.
         """
-        current = self._current_from_step_input(I_t)
+        given, project = self._checked("I_t", I_t, 1, values)
+        current = self.weights @ given if project else given
         self.rng_key, subkey = jax.random.split(self.rng_key)
         # Both as in StochasticLIFNeuron: the input grows with the time of the step, the
         # noise with its square root.
@@ -248,13 +252,17 @@ class JaxSCDenseLayer:
         res: jax.Array = spikes
         return res
 
-    def run(self, currents: jax.Array) -> jax.Array:
+    def run(
+        self, currents: jax.Array, values: Literal["inputs", "currents"] | None = None
+    ) -> jax.Array:
         """Run for multiple steps.
 
         Parameters
         ----------
         currents : jax.Array
             One row for each step, as :meth:`step` takes it.
+        values : Literal["inputs", "currents"] | None, default=None
+            What the rows hold, as in :meth:`step`.
 
         Returns
         -------
@@ -265,14 +273,8 @@ class JaxSCDenseLayer:
         # Note: In a production JAX implementation, we would use jax.lax.scan
         # for maximum performance.
 
-        currents = self._validate_current_sequence(currents)
-        T = currents.shape[0]
-        all_spikes = []
-
-        for t in range(T):
-            all_spikes.append(self.step(currents[t]))
-
-        return jnp.stack(all_spikes)
+        rows, _ = self._checked("currents", currents, 2, values)
+        return jnp.stack([self.step(row, values) for row in rows])
 
     def reset(self) -> None:
         """Return every neuron to rest; the weights and the noise go on."""

@@ -18,7 +18,8 @@ pip install sc-neurocore[jax]
 The `JaxSCDenseLayer` provides a JAX-compatible SC dense layer. Inputs of
 shape `(n_inputs,)` are projected through the layer weights into neuron
 currents; direct current vectors of shape `(n_neurons,)` remain supported for
-low-level experiments.
+low-level experiments. For a layer with as many inputs as neurons, say which of
+the two you pass: `layer.step(x, values="inputs")` or `values="currents"`.
 
 ```python
 import jax.numpy as jnp

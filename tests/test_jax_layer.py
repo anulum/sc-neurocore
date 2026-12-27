@@ -125,6 +125,8 @@ def test_jax_dense_layer_step():
         (np.array([1.0, 0.0, 1.0], dtype=np.float32), "shape"),
         (np.array([1, 0, 1, 0], dtype=np.int64), "floating-point"),
         (np.array([1.0, np.nan, 1.0, 0.0], dtype=np.float32), "finite"),
+        (np.zeros((1, 4)), "1-D, got shape"),
+        (np.zeros(0), "non-empty"),
     ],
 )
 def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
@@ -133,6 +135,32 @@ def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
 
     with pytest.raises(ValueError, match=match):
         layer.step(current)
+
+
+def test_jax_dense_layer_with_as_many_inputs_as_neurons_does_not_guess():
+    """The weights are neither left out nor applied without a word."""
+    swap = np.array([[0.0, 1.0], [1.0, 0.0]])
+    values = np.array([2.0, 0.0])
+    layer = JaxSCDenseLayer(2, 2, neuron_params={"noise_std": 0.0}, weights=swap)
+    with pytest.raises(ValueError, match="2 inputs and 2 neurons: say with values='inputs'"):
+        layer.step(values)
+    with pytest.raises(ValueError, match="what currents holds"):
+        layer.run(values[None])
+    assert to_host(layer.step(values, values="inputs")).tolist() == [0, 1]
+    assert to_host(layer.run(values[None], values="inputs")).tolist() == [[0, 1]]
+    layer.reset()
+    assert to_host(layer.step(values, values="currents")).tolist() == [1, 0]
+
+
+def test_jax_dense_layer_takes_the_stated_kind_of_values_only():
+    """A statement that does not fit the number of values is refused."""
+    layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
+    with pytest.raises(ValueError, match="I_t shape does not fit: 4 values for 2 inputs"):
+        layer.step(np.zeros(4), values="inputs")
+    with pytest.raises(ValueError, match="currents shape does not fit: 2 values"):
+        layer.run(np.zeros((1, 2)), values="currents")
+    with pytest.raises(ValueError, match="values must be 'inputs', 'currents' or None"):
+        layer.step(np.zeros(4), values="weights")
 
 
 @pytest.mark.parametrize("dt_ms", [0.1, 0.5, 1.0, 2.0])
@@ -185,7 +213,7 @@ def test_jax_dense_layer_run():
         np.array([[2.0, 0.0], [2.0, 0.0], [2.0, 0.0], [2.0, 0.0], [2.0, 0.0]], dtype=np.float32)
     )
 
-    all_spikes = layer.run(currents)
+    all_spikes = layer.run(currents, values="currents")
     all_spikes_np = to_host(all_spikes)
 
     assert all_spikes_np.shape == (5, 2)
@@ -240,4 +268,4 @@ def test_jax_dense_layer_run_rejects_invalid_currents(currents, match):
     layer = JaxSCDenseLayer(n_neurons=2, n_inputs=2, seed=456)
 
     with pytest.raises(ValueError, match=match):
-        layer.run(currents)
+        layer.run(currents, values="currents")

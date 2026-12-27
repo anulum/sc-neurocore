@@ -32920,9 +32920,9 @@ Examples
 
 - **__post_init__**()
   - Check the arguments and give the neurons, the weights and the noise their start.
-- **step**(I_t)
+- **step**(I_t, values)
   - Advance the entire layer by one time step.
-- **run**(currents)
+- **run**(currents, values)
   - Run for multiple steps.
 - **reset**()
   - Return every neuron to rest; the weights and the noise go on.

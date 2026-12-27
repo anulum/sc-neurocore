@@ -97,7 +97,9 @@ The public contract is tested as follows:
 `JaxSCDenseLayer` accepts dense inputs shaped `(n_inputs,)` or `(T, n_inputs)`
 and projects them through a validated `(n_neurons, n_inputs)` weight matrix.
 It also accepts direct current vectors shaped `(n_neurons,)` or
-`(T, n_neurons)` for low-level LIF experiments. Constructor and runtime inputs
+`(T, n_neurons)` for low-level LIF experiments. The number of values says which
+of the two they are. A layer with as many inputs as neurons cannot tell and asks
+for `values="inputs"` or `values="currents"`. Constructor and runtime inputs
 validate dimensions, finite values, dense weight shape, known neuron parameter
 keys, and JAX PRNG seed range before backend execution.
 
@@ -107,7 +109,8 @@ dt_ms`, plus noise of the standard deviation `noise_std * sqrt(dt_ms)`.
 
 *Correction, 27 December 2026.* Up to release 4.3.0 only the leak followed `dt_ms`;
 the input and the noise were the ones of a step of 1 ms. Runs with the default step of
-1 ms are not affected.
+1 ms are not affected. A layer with as many inputs as neurons took every vector for
+currents and left its weights out.
 
 The class is exported through the lazy package facades as
 `sc_neurocore.JaxSCDenseLayer` and `sc_neurocore.layers.JaxSCDenseLayer`.
