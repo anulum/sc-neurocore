@@ -6,8 +6,12 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Spike sorting quality metrics
 
-use super::basic;
+use std::collections::BTreeMap;
+
 use nalgebra::DMatrix;
+
+use super::basic;
+use super::variability::histogram;
 
 // ── helpers ─────────────────────────────────────────────────────────
 
@@ -19,20 +23,25 @@ use nalgebra::DMatrix;
 /// [`covariance_matrix`]), so the quadratic form is evaluated through its
 /// Cholesky factorisation — `Σ = L Lᵀ`, then `Σ X = D` is solved for the
 /// centred points `D` and the distance is the column-wise dot product
-/// `Dᵢᵀ Xᵢ`. The covariance is never inverted explicitly, which is both more
-/// accurate and cheaper than forming `Σ⁻¹` and multiplying.
+/// `Dᵢᵀ Xᵢ`. The covariance is never inverted explicitly.
+///
+/// Features that are not finite are refused, and so is a cluster whose features depend on each other
+/// so closely that rounding leaves no positive-definite covariance.
 fn cluster_mahalanobis_sq(
     cluster: &[f64],
     n_cluster: usize,
     points: &[f64],
     n_pts: usize,
     d: usize,
-) -> Vec<f64> {
+) -> Result<Vec<f64>, String> {
+    if !cluster.iter().chain(points).all(|v| v.is_finite()) {
+        return Err("the features must be finite".to_string());
+    }
     let mu = col_mean(cluster, n_cluster, d);
     let cov = covariance_matrix(cluster, n_cluster, d);
     let chol = DMatrix::<f64>::from_row_slice(d, d, &cov)
         .cholesky()
-        .expect("cluster covariance must be symmetric positive-definite");
+        .ok_or("Matrix is not positive definite")?;
 
     // Centred points as columns of a `d × n_pts` matrix.
     let mut diffs = DMatrix::<f64>::zeros(d, n_pts);
@@ -43,9 +52,8 @@ fn cluster_mahalanobis_sq(
     }
     let solved = chol.solve(&diffs); // Σ⁻¹ · diffs, column-wise
 
-    (0..n_pts)
-        .map(|i| (0..d).map(|j| diffs[(j, i)] * solved[(j, i)]).sum::<f64>())
-        .collect()
+    let square = |i| (0..d).map(|j| diffs[(j, i)] * solved[(j, i)]).sum();
+    Ok((0..n_pts).map(square).collect())
 }
 
 /// Covariance matrix (d x d) of row-major data (n x d), with regularisation.
@@ -95,9 +103,30 @@ fn col_mean(data: &[f64], n: usize, d: usize) -> Vec<f64> {
     mu
 }
 
-// ── public functions ──────────���─────────────────────────────────────
+/// Squared distance between two points.
+fn squared_distance(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum()
+}
 
-/// Isolation distance. Harris et al. 2001.
+/// Largest value, NaN when one of the values is so. All values are zero or more.
+fn largest(values: impl Iterator<Item = f64>) -> f64 {
+    values.max_by(f64::total_cmp).unwrap_or(f64::NAN)
+}
+
+/// Place of the smallest value, the first one of equal values.
+fn first_smallest(values: impl Iterator<Item = f64>) -> usize {
+    let smallest = values.enumerate().min_by(|a, b| a.1.total_cmp(&b.1));
+    smallest.map_or(0, |(i, _)| i)
+}
+
+// ── public functions ────────────────────────────────────────────────
+
+/// Isolation distance of a cluster (Harris et al. 2001, doi:10.1016/S0896-6273(01)00447-0).
+///
+/// The squared Mahalanobis distance from the cluster centre to the `n_cluster`-th nearest noise
+/// spike, the radius within which there are as many noise spikes as cluster spikes. NaN for fewer
+/// than two cluster spikes or fewer noise spikes than cluster spikes. Features that are not finite
+/// and a covariance that is not positive definite are refused.
 ///
 /// `cluster`: row-major `(n_cluster, n_features)`.
 /// `noise`: row-major `(n_noise, n_features)`.
@@ -107,17 +136,13 @@ pub fn isolation_distance(
     noise: &[f64],
     n_noise: usize,
     n_features: usize,
-) -> f64 {
+) -> Result<f64, String> {
     if n_cluster < 2 || n_noise < n_cluster {
-        return f64::NAN;
+        return Ok(f64::NAN);
     }
-    let mut mah = cluster_mahalanobis_sq(cluster, n_cluster, noise, n_noise, n_features);
-    mah.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    if n_cluster - 1 < mah.len() {
-        mah[n_cluster - 1]
-    } else {
-        *mah.last().unwrap()
-    }
+    let mut mah = cluster_mahalanobis_sq(cluster, n_cluster, noise, n_noise, n_features)?;
+    let (_, nth, _) = mah.select_nth_unstable_by(n_cluster - 1, f64::total_cmp);
+    Ok(*nth)
 }
 
 /// Probability that a chi-squared variable with `dof` degrees of freedom exceeds `x`.
@@ -146,229 +171,206 @@ fn chi_squared_tail(x: f64, dof: usize) -> f64 {
 ///
 /// The sum over the noise spikes of the probability that a spike of a normal cluster lies at least
 /// as far from the centre, divided by the number of cluster spikes. NaN for fewer than two cluster
-/// spikes or without noise.
+/// spikes or without noise. Refuses what [`isolation_distance`] refuses.
 pub fn l_ratio(
     cluster: &[f64],
     n_cluster: usize,
     noise: &[f64],
     n_noise: usize,
     n_features: usize,
-) -> f64 {
+) -> Result<f64, String> {
     if n_cluster < 2 || n_noise == 0 {
-        return f64::NAN;
+        return Ok(f64::NAN);
     }
-    let mah = cluster_mahalanobis_sq(cluster, n_cluster, noise, n_noise, n_features);
+    let mah = cluster_mahalanobis_sq(cluster, n_cluster, noise, n_noise, n_features)?;
     let sum: f64 = mah
         .iter()
         .map(|&m| chi_squared_tail(m.max(0.0), n_features))
         .sum();
-    sum / n_cluster as f64
+    Ok(sum / n_cluster as f64)
 }
 
-/// Mean silhouette score. Rousseeuw 1987.
+/// Mean silhouette of labelled points (Rousseeuw 1987, doi:10.1016/0377-0427(87)90125-7).
+///
+/// `s = (b - a) / max(a, b)` with `a` the mean distance to the other points of the own cluster and
+/// `b` the smallest mean distance to the points of another cluster. A point that is alone in its
+/// cluster has `s = 0`. The mean is 0 for fewer than two clusters.
 ///
 /// `features`: row-major `(n, d)`. `labels`: `(n,)`.
 pub fn silhouette_score(features: &[f64], n: usize, d: usize, labels: &[i64]) -> f64 {
-    if n < 2 {
+    let mut clusters: BTreeMap<i64, Vec<&[f64]>> = BTreeMap::new();
+    let point = |i: usize| &features[i * d..(i + 1) * d];
+    for (i, &label) in labels.iter().enumerate() {
+        clusters.entry(label).or_default().push(point(i));
+    }
+    if clusters.len() < 2 {
         return 0.0;
     }
-    let mut classes: Vec<i64> = labels.to_vec();
-    classes.sort();
-    classes.dedup();
-    if classes.len() < 2 {
-        return 0.0;
-    }
-
-    let mut scores = vec![0.0f64; n];
-    for i in 0..n {
-        let own = labels[i];
-        // a_i: mean distance to own cluster
-        let mut own_sum = 0.0;
-        let mut own_count = 0usize;
-        for j in 0..n {
-            if labels[j] == own && j != i {
-                own_sum +=
-                    euclidean_dist(&features[i * d..(i + 1) * d], &features[j * d..(j + 1) * d]);
-                own_count += 1;
+    let score = |i: usize| {
+        let distance = |other: &&[f64]| squared_distance(point(i), other).sqrt();
+        let (mut own, mut nearest) = (0.0, f64::INFINITY);
+        for (&label, points) in &clusters {
+            let total: f64 = points.iter().map(distance).sum();
+            if label != labels[i] {
+                nearest = f64::min(nearest, total / points.len() as f64);
+            } else if points.len() > 1 {
+                own = total / (points.len() - 1) as f64;
+            } else {
+                return 0.0;
             }
         }
-        let a_i = if own_count > 0 {
-            own_sum / own_count as f64
-        } else {
-            0.0
-        };
-
-        // b_i: min mean distance to any other cluster
-        let mut b_i = f64::INFINITY;
-        for &c in &classes {
-            if c == own {
-                continue;
-            }
-            let mut c_sum = 0.0;
-            let mut c_count = 0usize;
-            for j in 0..n {
-                if labels[j] == c {
-                    c_sum += euclidean_dist(
-                        &features[i * d..(i + 1) * d],
-                        &features[j * d..(j + 1) * d],
-                    );
-                    c_count += 1;
-                }
-            }
-            if c_count > 0 {
-                b_i = b_i.min(c_sum / c_count as f64);
-            }
-        }
-        let denom = a_i.max(b_i).max(1e-30);
-        scores[i] = (b_i - a_i) / denom;
-    }
-    scores.iter().sum::<f64>() / n as f64
+        (nearest - own) / own.max(nearest).max(1e-30)
+    };
+    (0..n).map(score).sum::<f64>() / n as f64
 }
 
-fn euclidean_dist(a: &[f64], b: &[f64]) -> f64 {
-    a.iter()
-        .zip(b.iter())
-        .map(|(&x, &y)| (x - y).powi(2))
-        .sum::<f64>()
-        .sqrt()
-}
-
-/// d-prime (sensitivity index) between two clusters. Green & Swets 1966.
+/// Sensitivity index d' between two clusters (Green & Swets 1966).
+///
+/// The points are projected on the line through the two cluster means, and the distance of the means
+/// is divided by the root of the mean of the two variances there. 0 for equal means, infinite for
+/// different means without any spread along the line, NaN when a cluster has no points.
 ///
 /// Both are row-major `(n, d)`.
 pub fn d_prime(cluster_a: &[f64], n_a: usize, cluster_b: &[f64], n_b: usize, d: usize) -> f64 {
-    if n_a == 0 || n_b == 0 || d == 0 {
+    if n_a == 0 || n_b == 0 {
+        return f64::NAN;
+    }
+    let (mean_a, mean_b) = (col_mean(cluster_a, n_a, d), col_mean(cluster_b, n_b, d));
+    let distance = squared_distance(&mean_a, &mean_b).sqrt();
+    if distance < 1e-30 {
         return 0.0;
     }
-    let mu_a = col_mean(cluster_a, n_a, d);
-    let mu_b = col_mean(cluster_b, n_b, d);
-    let mut direction = vec![0.0f64; d];
-    for j in 0..d {
-        direction[j] = mu_b[j] - mu_a[j];
+    let along = mean_a.iter().zip(&mean_b).map(|(a, b)| (b - a) / distance);
+    let direction: Vec<f64> = along.collect();
+    let variance = |points: &[f64], n: usize| {
+        let project = |point: &[f64]| -> f64 {
+            let products = point.iter().zip(&direction).map(|(x, u)| x * u);
+            products.sum()
+        };
+        let line: Vec<f64> = points.chunks_exact(d).map(project).collect();
+        let mean = line.iter().sum::<f64>() / n as f64;
+        line.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64
+    };
+    let pooled_std = (0.5 * (variance(cluster_a, n_a) + variance(cluster_b, n_b))).sqrt();
+    if pooled_std > 1e-30 {
+        distance / pooled_std
+    } else {
+        f64::INFINITY
     }
-    let norm: f64 = direction.iter().map(|&v| v * v).sum::<f64>().sqrt();
-    if norm < 1e-30 {
-        return 0.0;
-    }
-    for v in &mut direction {
-        *v /= norm;
-    }
-    // Project
-    let proj_a: Vec<f64> = (0..n_a)
-        .map(|i| {
-            (0..d)
-                .map(|j| cluster_a[i * d + j] * direction[j])
-                .sum::<f64>()
-        })
-        .collect();
-    let proj_b: Vec<f64> = (0..n_b)
-        .map(|i| {
-            (0..d)
-                .map(|j| cluster_b[i * d + j] * direction[j])
-                .sum::<f64>()
-        })
-        .collect();
-    let mean_a: f64 = proj_a.iter().sum::<f64>() / n_a as f64;
-    let mean_b: f64 = proj_b.iter().sum::<f64>() / n_b as f64;
-    let var_a: f64 = proj_a.iter().map(|&v| (v - mean_a).powi(2)).sum::<f64>() / n_a as f64;
-    let var_b: f64 = proj_b.iter().map(|&v| (v - mean_b).powi(2)).sum::<f64>() / n_b as f64;
-    let pooled_std = (0.5 * (var_a + var_b)).sqrt();
-    if pooled_std < 1e-30 {
-        return 0.0;
-    }
-    (mean_a - mean_b).abs() / pooled_std
 }
 
-/// ISI violation rate: fraction of ISIs below refractory period. Hill et al. 2011.
+/// Fraction of the inter-spike intervals that are shorter than the refractory period.
+///
+/// It is the raw fraction. The share of foreign spikes that Hill et al. (2011,
+/// doi:10.1523/JNEUROSCI.0971-11.2011) estimate from the same intervals also needs the firing rate
+/// and the length of the recording. An interval of just the refractory period is no violation. 0 for
+/// fewer than two spikes, NaN for a time step that is not above zero.
 pub fn isi_violation_rate(binary_train: &[i32], dt: f64, refractory_ms: f64) -> f64 {
-    let intervals = basic::isi(binary_train, dt);
+    if dt.is_nan() || dt <= 0.0 {
+        return f64::NAN;
+    }
+    // Whole steps times dt: a difference of two spike times is off in its last digits.
+    let intervals = basic::isi(binary_train, 1.0);
     if intervals.is_empty() {
         return 0.0;
     }
-    let ref_sec = refractory_ms / 1000.0;
-    let violations = intervals.iter().filter(|&&i| i < ref_sec).count();
-    violations as f64 / intervals.len() as f64
+    let limit = refractory_ms / 1000.0 * (1.0 - 1e-9);
+    let violations = intervals.iter().filter(|&&steps| steps * dt < limit);
+    violations.count() as f64 / intervals.len() as f64
 }
 
-/// Presence ratio: fraction of time bins with at least one spike. IBL 2019.
+/// Fraction of the recording in which a unit fires at all.
+///
+/// The recording is cut into `n_bins` equal parts, or one part per sample of a shorter train, and
+/// the parts with a spike are counted. 0 for an empty train and without parts.
 pub fn presence_ratio(binary_train: &[i32], n_bins: usize) -> f64 {
-    let counts = basic::bin_spike_train(binary_train, binary_train.len().max(1) / n_bins.max(1));
-    if counts.is_empty() {
+    let samples = binary_train.len();
+    let parts = n_bins.min(samples);
+    if parts == 0 {
         return 0.0;
     }
-    counts.iter().filter(|&&c| c > 0).count() as f64 / counts.len() as f64
+    let spikes = (0..samples).filter(|&i| binary_train[i] > 0);
+    let mut occupied: Vec<usize> = spikes.map(|i| i * parts / samples).collect();
+    occupied.dedup();
+    occupied.len() as f64 / parts as f64
 }
 
-/// Amplitude cutoff estimate. Hill et al. 2011.
+/// A histogram smoothed with a Gaussian of three bins, which ends after twelve; the histogram is
+/// mirrored at both ends.
+fn smoothed(counts: &[usize]) -> Vec<f64> {
+    let gaussian = |k: i32| (-0.5 * (f64::from(k) / 3.0).powi(2)).exp();
+    let weights: Vec<f64> = (0..=12).map(gaussian).collect();
+    let total = weights[0] + 2.0 * weights[1..].iter().sum::<f64>();
+    let period = 2 * counts.len();
+    let count = |i: usize| counts[(i % period).min(period - 1 - i % period)] as f64;
+    (0..counts.len())
+        .map(|i| {
+            let around = (1..=12).map(|k| {
+                let before = i + period - k % period;
+                weights[k] * (count(before) + count(i + k))
+            });
+            (weights[0] * count(i) + around.sum::<f64>()) / total
+        })
+        .collect()
+}
+
+/// Estimate of the fraction of spikes that were too small to be detected.
+///
+/// Hill et al. (2011, doi:10.1523/JNEUROSCI.0971-11.2011) fit a normal distribution to the
+/// amplitudes and take its part below the detection threshold. This is the variant without a fit of
+/// the Allen Institute's `ecephys_spike_sorting`, which only assumes that the amplitudes are spread
+/// symmetrically about their mode: the histogram is smoothed, the bin above the mode with the height
+/// of the lowest bin is found, and the area `m` from there upwards stands for the part that is
+/// missing below. The result is `m / (n + m)` for the area `n` of all detected spikes.
+///
+/// It lies between 0 and 0.5; 0.5 means that half of the spikes or more are missing. NaN for fewer
+/// than ten spikes, an amplitude that is not finite and no bins.
 pub fn amplitude_cutoff(amplitudes: &[f64], bins: usize) -> f64 {
-    if amplitudes.len() < 10 {
+    if amplitudes.len() < 10 || bins == 0 || !amplitudes.iter().all(|v| v.is_finite()) {
         return f64::NAN;
     }
-    let min = amplitudes.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = amplitudes.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let range = if (max - min).abs() < 1e-30 {
-        1.0
-    } else {
-        max - min
-    };
-    let mut hist = vec![0usize; bins];
-    for &a in amplitudes {
-        let mut k = ((a - min) / range * bins as f64) as usize;
-        if k >= bins {
-            k = bins - 1;
-        }
-        hist[k] += 1;
-    }
-    let peak_idx = hist.iter().enumerate().max_by_key(|(_, &c)| c).unwrap().0;
-    if peak_idx == 0 {
-        return 0.5;
-    }
-    let left_count: usize = hist[..peak_idx].iter().sum();
-    let right_count: usize = hist[peak_idx..].iter().sum();
-    let total = left_count + right_count;
-    if total == 0 {
-        return 0.0;
-    }
-    let estimated_missing = right_count.saturating_sub(left_count);
-    estimated_missing as f64 / (total + estimated_missing) as f64
+    let height = smoothed(&histogram(amplitudes, bins));
+    let upper = &height[first_smallest(height.iter().map(|h| -h))..];
+    let opposite = first_smallest(upper.iter().map(|h| (h - height[0]).abs()));
+    let missing: f64 = upper[opposite..].iter().sum();
+    missing / (height.iter().sum::<f64>() + missing)
 }
 
-/// Signal-to-noise ratio of spike waveforms. Suner et al. 2005.
+/// Signal-to-noise ratio of spike waveforms, `(max(W) - min(W)) / (2 SD)` with `W` the mean waveform
+/// and `SD` the standard deviation of all samples about it.
+///
+/// This is the definition of Suner et al. (2005, doi:10.1109/TNSRE.2005.857687) as Kelly et al.
+/// (2007, doi:10.1523/JNEUROSCI.4906-06.2007) write it down. Infinite for equal waveforms without
+/// noise. NaN for fewer than two waveforms, for flat ones without noise and for ones without samples.
 ///
 /// `waveforms`: row-major `(n_spikes, n_samples)`.
 pub fn snr(waveforms: &[f64], n_spikes: usize, n_samples: usize) -> f64 {
     if n_spikes < 2 || n_samples == 0 {
         return f64::NAN;
     }
-    // Mean waveform
-    let mut mean_wf = vec![0.0f64; n_samples];
-    for i in 0..n_spikes {
-        for j in 0..n_samples {
-            mean_wf[j] += waveforms[i * n_samples + j];
-        }
+    let mean = col_mean(waveforms, n_spikes, n_samples);
+    let highest = mean.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let lowest = mean.iter().copied().fold(f64::INFINITY, f64::min);
+    let amplitude = highest - lowest;
+    let rows = waveforms.chunks_exact(n_samples);
+    let squares: f64 = rows.map(|row| squared_distance(row, &mean)).sum();
+    let noise_std = (squares / waveforms.len() as f64).sqrt();
+    if noise_std >= 1e-30 {
+        amplitude / (2.0 * noise_std)
+    } else if amplitude > 0.0 {
+        f64::INFINITY
+    } else {
+        f64::NAN
     }
-    for v in &mut mean_wf {
-        *v /= n_spikes as f64;
-    }
-    let peak = mean_wf.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
-    // Noise std: mean of per-sample std
-    let mut noise_std_sum = 0.0f64;
-    for j in 0..n_samples {
-        let mean_j = mean_wf[j];
-        let var_j: f64 = (0..n_spikes)
-            .map(|i| (waveforms[i * n_samples + j] - mean_j).powi(2))
-            .sum::<f64>()
-            / n_spikes as f64;
-        noise_std_sum += var_j.sqrt();
-    }
-    let noise_std = noise_std_sum / n_samples as f64;
-    if noise_std < 1e-30 {
-        return f64::INFINITY;
-    }
-    peak / noise_std
 }
 
-/// Nearest-neighbour hit rate. Chung et al. 2017.
+/// Mean share of the `k` nearest neighbours of a cluster's spikes that belong to the cluster too.
+///
+/// This is the hit rate of the Allen Institute's `ecephys_spike_sorting`, after the isolation of
+/// Chung et al. (2017, doi:10.1016/j.neuron.2017.08.030), who compare two clusters at a time with
+/// equally many spikes of each. Here a larger noise set lowers the rate. The spike itself does not
+/// count, and of equally distant spikes those of the cluster come first. NaN for `k` cluster spikes
+/// or fewer and for a `k` of 0.
 ///
 /// `cluster` and `noise` are row-major `(n, d)`.
 pub fn nn_hit_rate(
@@ -379,41 +381,29 @@ pub fn nn_hit_rate(
     d: usize,
     k: usize,
 ) -> f64 {
-    if n_c < k + 1 {
+    if k == 0 || n_c <= k {
         return f64::NAN;
     }
-    let n_total = n_c + n_noise;
-    // Build combined points + labels
-    let mut all_points = Vec::with_capacity(n_total * d);
-    all_points.extend_from_slice(cluster);
-    all_points.extend_from_slice(noise);
-
-    let mut hits = 0usize;
-    for i in 0..n_c {
-        // Compute distances to all points
-        let mut dists: Vec<(usize, f64)> = (0..n_total)
-            .map(|j| {
-                if j == i {
-                    (j, f64::INFINITY)
-                } else {
-                    let dist = (0..d)
-                        .map(|f| (all_points[i * d + f] - all_points[j * d + f]).powi(2))
-                        .sum::<f64>()
-                        .sqrt();
-                    (j, dist)
-                }
-            })
+    let points = [cluster, noise].concat();
+    let point = |i: usize| &points[i * d..(i + 1) * d];
+    let hits = |i: usize| {
+        let others = (0..n_c + n_noise).filter(|&j| j != i);
+        let mut neighbours: Vec<(f64, usize)> = others
+            .map(|j| (squared_distance(point(i), point(j)), j))
             .collect();
-        dists.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-        let all_in_cluster = dists[..k].iter().all(|(idx, _)| *idx < n_c);
-        if all_in_cluster {
-            hits += 1;
-        }
-    }
-    hits as f64 / n_c as f64
+        neighbours.select_nth_unstable_by(k - 1, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        neighbours[..k].iter().filter(|(_, j)| *j < n_c).count()
+    };
+    (0..n_c).map(hits).sum::<usize>() as f64 / (n_c * k) as f64
 }
 
-/// Waveform drift metric. IBL 2019.
+/// How far the spike amplitude wanders during a recording.
+///
+/// The spikes are put in order of time and cut into `n_bins` parts of equal count, up to one spike.
+/// With `m` the mean amplitudes of the parts, the result is `(max(m) - min(m)) / mean(m)`. It is a
+/// measure of this library. Noise alone gives a value above 0, which falls with the number of spikes
+/// per part. The amplitude is the largest absolute sample. NaN for fewer spikes than parts and
+/// without parts or samples.
 ///
 /// `waveforms`: row-major `(n_spikes, n_samples)`.
 /// `timestamps`: `(n_spikes,)`.
@@ -424,224 +414,257 @@ pub fn drift_metric(
     timestamps: &[f64],
     n_bins: usize,
 ) -> f64 {
-    if n_spikes < n_bins || n_samples == 0 {
+    if n_bins == 0 || n_spikes < n_bins || n_samples == 0 {
         return f64::NAN;
     }
-    // Amplitudes
-    let amplitudes: Vec<f64> = (0..n_spikes)
-        .map(|i| {
-            waveforms[i * n_samples..(i + 1) * n_samples]
-                .iter()
-                .map(|v| v.abs())
-                .fold(0.0f64, f64::max)
+    let rows = waveforms.chunks_exact(n_samples);
+    let amplitudes = rows.map(|row| largest(row.iter().map(|v| v.abs())));
+    let mut spikes: Vec<(f64, f64)> = timestamps.iter().copied().zip(amplitudes).collect();
+    spikes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (size, longer) = (n_spikes / n_bins, n_spikes % n_bins);
+    // The first parts take the spikes that are left over, one each.
+    let start = |part: usize| part * size + part.min(longer);
+    let means: Vec<f64> = (0..n_bins)
+        .map(|part| {
+            let spikes = &spikes[start(part)..start(part + 1)];
+            spikes.iter().map(|spike| spike.1).sum::<f64>() / spikes.len() as f64
         })
         .collect();
-    // Sort by timestamp
-    let mut sorted_idx: Vec<usize> = (0..n_spikes).collect();
-    sorted_idx.sort_by(|&a, &b| timestamps[a].partial_cmp(&timestamps[b]).unwrap());
-    let sorted_amp: Vec<f64> = sorted_idx.iter().map(|&i| amplitudes[i]).collect();
-
-    let bin_size = sorted_amp.len() / n_bins;
-    if bin_size == 0 {
-        return f64::NAN;
-    }
-    let mut means = vec![0.0f64; n_bins];
-    for i in 0..n_bins {
-        let chunk = &sorted_amp[i * bin_size..(i + 1) * bin_size];
-        means[i] = chunk.iter().sum::<f64>() / chunk.len() as f64;
-    }
-    let mean_of_means: f64 = means.iter().sum::<f64>() / n_bins as f64;
-    if mean_of_means.abs() < 1e-30 {
+    let lowest = means.iter().copied().fold(f64::INFINITY, f64::min);
+    let range = largest(means.iter().copied()) - lowest;
+    if range < 1e-30 {
         return 0.0;
     }
-    let max_m = means.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let min_m = means.iter().cloned().fold(f64::INFINITY, f64::min);
-    (max_m - min_m) / mean_of_means
+    range / (means.iter().sum::<f64>() / n_bins as f64)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn make_cluster(centre: &[f64], n: usize, spread: f64, seed: u64) -> Vec<f64> {
-        let d = centre.len();
-        let mut data = vec![0.0f64; n * d];
-        let mut rng = seed;
-        for i in 0..n {
-            for j in 0..d {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
-                let u = (rng >> 33) as f64 / (1u64 << 31) as f64 - 0.5;
-                data[i * d + j] = centre[j] + u * spread;
-            }
-        }
-        data
+    fn assert_near(value: f64, wanted: f64) {
+        assert!((value - wanted).abs() < 1e-7, "{value} is not {wanted}");
+    }
+
+    /// The cluster -1 and 1 has the variance 2, so noise at `x` is `x^2 / 2` away.
+    #[test]
+    fn isolation_distance_takes_as_many_noise_spikes_as_the_cluster_has() {
+        let distance = isolation_distance(&[-1.0, 1.0], 2, &[3.0, -2.0, 1.0], 3, 1);
+        assert_near(distance.unwrap(), 2.0);
+        assert!(isolation_distance(&[1.0], 1, &[2.0], 1, 1)
+            .unwrap()
+            .is_nan());
+        assert!(isolation_distance(&[-1.0, 1.0], 2, &[3.0], 1, 1)
+            .unwrap()
+            .is_nan());
+    }
+
+    /// Four spikes at a distance of 1 on two axes have the covariance 2/3. With two features the
+    /// probability beyond the squared distance `x` is `exp(-x / 2)`.
+    #[test]
+    fn l_ratio_of_two_features_by_hand() {
+        let cluster = [1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, -1.0];
+        let ratio = l_ratio(&cluster, 4, &[2.0, 0.0, 0.0, 0.0], 2, 2);
+        assert_near(ratio.unwrap(), ((-3.0_f64).exp() + 1.0) / 4.0);
+        assert!(l_ratio(&cluster, 4, &[], 0, 2).unwrap().is_nan());
     }
 
     #[test]
-    fn test_isolation_distance_well_separated() {
-        let c = make_cluster(&[0.0, 0.0], 30, 1.0, 42);
-        let n = make_cluster(&[10.0, 10.0], 50, 1.0, 99);
-        let id = isolation_distance(&c, 30, &n, 50, 2);
-        assert!(
-            id > 10.0,
-            "ID={id} should be large for well-separated clusters"
+    fn mahalanobis_distances_need_finite_and_independent_features() {
+        let noise = [0.0, f64::NAN, 1.0, 1.0];
+        let cluster = [1.0, 0.0, 0.0, 1.0];
+        assert!(isolation_distance(&cluster, 2, &noise, 2, 2).is_err());
+        assert!(l_ratio(&noise, 2, &cluster, 2, 2).is_err());
+        // Beside a variance of 2^100 the regularisation of 1e-8 is lost.
+        let far = 2.0_f64.powi(50);
+        let line = [-far, -far, 0.0, 0.0, far, far];
+        assert!(isolation_distance(&line, 3, &[0.0; 6], 3, 2).is_err());
+        assert!(l_ratio(&line, 3, &cluster, 2, 2).is_err());
+    }
+
+    /// Points at 0, 2 and 10: 0 has the mean distances 2 and 10 and so 0.8, 2 has 2 and 8 and so
+    /// 0.75, and 10 is alone.
+    #[test]
+    fn silhouette_of_three_points_by_hand() {
+        let score = silhouette_score(&[0.0, 2.0, 10.0], 3, 1, &[4, 4, -1]);
+        assert_near(score, (0.8 + 0.75) / 3.0);
+    }
+
+    /// The nearest of the other clusters counts: at 0 it is the one at 1 and not the one at -9.
+    #[test]
+    fn silhouette_takes_the_nearest_other_cluster() {
+        let score = silhouette_score(&[0.0, 0.0, 1.0, 1.0, -9.0, -9.0], 6, 1, &[0, 0, 1, 1, 2, 2]);
+        assert_near(score, 1.0);
+        // Swapped partners: own distance 1, other distance 1/2.
+        assert_near(
+            silhouette_score(&[0.0, 1.0, 0.0, 1.0], 4, 1, &[0, 0, 1, 1]),
+            -0.5,
         );
     }
 
     #[test]
-    fn test_isolation_distance_small_cluster() {
-        assert!(isolation_distance(&[1.0], 1, &[2.0], 1, 1).is_nan());
+    fn silhouette_needs_two_clusters() {
+        assert_eq!(silhouette_score(&[1.0, 2.0], 2, 1, &[7, 7]), 0.0);
+        assert_eq!(silhouette_score(&[], 0, 1, &[]), 0.0);
+        assert_eq!(silhouette_score(&[3.0; 4], 4, 1, &[0, 0, 1, 1]), 0.0);
     }
 
+    /// Means at 0 and 3, 4 and so 5 apart. On the line between them the first cluster spreads by 1,
+    /// the second by 2; its spread across the line does not count.
     #[test]
-    fn test_l_ratio_well_separated() {
-        let c = make_cluster(&[0.0, 0.0], 20, 0.5, 42);
-        let n = make_cluster(&[10.0, 10.0], 30, 0.5, 99);
-        let lr = l_ratio(&c, 20, &n, 30, 2);
-        assert!(
-            lr < 0.1,
-            "L-ratio={lr} should be low for well-separated clusters"
-        );
-    }
-
-    #[test]
-    fn test_silhouette_two_clusters() {
-        let mut features = Vec::new();
-        let mut labels = Vec::new();
-        for i in 0..10 {
-            features.push(i as f64);
-            features.push(0.0);
-            labels.push(0i64);
-        }
-        for i in 0..10 {
-            features.push(100.0 + i as f64);
-            features.push(0.0);
-            labels.push(1i64);
-        }
-        let s = silhouette_score(&features, 20, 2, &labels);
-        assert!(
-            s > 0.8,
-            "Silhouette={s} should be high for well-separated clusters"
-        );
-    }
-
-    #[test]
-    fn test_silhouette_single_cluster() {
-        let features = vec![1.0, 2.0, 3.0, 4.0];
-        let labels = vec![0i64, 0i64];
-        assert_eq!(silhouette_score(&features, 2, 2, &labels), 0.0);
-    }
-
-    #[test]
-    fn test_d_prime_separated() {
-        let a = make_cluster(&[0.0, 0.0], 20, 1.0, 42);
-        let b = make_cluster(&[10.0, 10.0], 20, 1.0, 99);
-        let dp = d_prime(&a, 20, &b, 20, 2);
-        assert!(dp > 5.0, "d'={dp} should be large for separated clusters");
-    }
-
-    #[test]
-    fn test_d_prime_identical() {
-        let a = vec![1.0, 1.0, 1.0, 1.0];
-        let b = vec![1.0, 1.0, 1.0, 1.0];
-        assert_eq!(d_prime(&a, 2, &b, 2, 2), 0.0);
-    }
-
-    #[test]
-    fn test_isi_violation_rate() {
-        // Regular ISI of 10ms, refractory 1.5ms -> no violations
-        let mut train = vec![0i32; 200];
-        for i in (0..200).step_by(10) {
-            train[i] = 1;
-        }
-        let rate = isi_violation_rate(&train, 0.001, 1.5);
-        assert_eq!(rate, 0.0);
-    }
-
-    #[test]
-    fn test_isi_violation_rate_violations() {
-        // ISI of 1ms, refractory 1.5ms -> all violations
-        let train = vec![1i32; 10];
-        let rate = isi_violation_rate(&train, 0.001, 1.5);
-        assert_eq!(rate, 1.0);
-    }
-
-    #[test]
-    fn test_presence_ratio() {
-        let mut train = vec![0i32; 1000];
-        for i in (0..1000).step_by(5) {
-            train[i] = 1;
-        }
-        let pr = presence_ratio(&train, 100);
-        assert!(pr > 0.9, "Presence ratio {pr} should be high");
-    }
-
-    #[test]
-    fn test_amplitude_cutoff_basic() {
-        // Gaussian-like amplitudes
-        let amps: Vec<f64> = (0..100).map(|i| 50.0 + (i as f64 - 50.0) * 0.5).collect();
-        let ac = amplitude_cutoff(&amps, 50);
-        assert!((0.0..=1.0).contains(&ac));
-    }
-
-    #[test]
-    fn test_amplitude_cutoff_few() {
-        assert!(amplitude_cutoff(&[1.0, 2.0], 10).is_nan());
-    }
-
-    #[test]
-    fn test_snr_basic() {
-        // 5 identical waveforms -> infinite SNR
-        let wf = vec![
-            0.0, -1.0, 0.5, 0.0, 0.0, -1.0, 0.5, 0.0, 0.0, -1.0, 0.5, 0.0, 0.0, -1.0, 0.5, 0.0,
-            0.0, -1.0, 0.5, 0.0,
+    fn d_prime_by_hand() {
+        let a = [-0.6, -0.8, 0.6, 0.8];
+        let b = [
+            3.0 - 1.2 + 8.0,
+            4.0 - 1.6 - 6.0,
+            3.0 + 1.2 - 8.0,
+            4.0 + 1.6 + 6.0,
         ];
-        let s = snr(&wf, 5, 4);
-        assert!(s.is_infinite() || s > 100.0);
+        assert_near(d_prime(&a, 2, &b, 2, 2), 5.0 / 2.5_f64.sqrt());
+        assert_near(d_prime(&b, 2, &a, 2, 2), 5.0 / 2.5_f64.sqrt());
     }
 
     #[test]
-    fn test_snr_few() {
-        assert!(snr(&[1.0], 1, 1).is_nan());
-    }
-
-    #[test]
-    fn test_nn_hit_rate_perfect() {
-        let c = make_cluster(&[0.0, 0.0], 20, 0.1, 42);
-        let n = make_cluster(&[100.0, 100.0], 20, 0.1, 99);
-        let hr = nn_hit_rate(&c, 20, &n, 20, 2, 4);
-        assert!((hr - 1.0).abs() < 1e-12, "Hit rate={hr} should be 1.0");
-    }
-
-    #[test]
-    fn test_nn_hit_rate_too_few() {
-        assert!(nn_hit_rate(&[1.0, 2.0], 1, &[3.0, 4.0], 1, 2, 4).is_nan());
-    }
-
-    #[test]
-    fn test_drift_metric_stable() {
-        // Constant amplitude -> drift = 0
-        let n = 100;
-        let wf: Vec<f64> = (0..n).flat_map(|_| vec![0.0, 1.0, 0.0]).collect();
-        let ts: Vec<f64> = (0..n).map(|i| i as f64).collect();
-        let dm = drift_metric(&wf, n, 3, &ts, 10);
-        assert!(
-            (dm).abs() < 1e-10,
-            "Drift={dm} should be ~0 for stable waveforms"
+    fn d_prime_without_spread_or_distance() {
+        assert_eq!(d_prime(&[1.0; 4], 2, &[1.0; 4], 2, 2), 0.0);
+        assert_eq!(
+            d_prime(&[1.0; 4], 2, &[2.0, 1.0, 2.0, 1.0], 2, 2),
+            f64::INFINITY
         );
+        assert!(d_prime(&[], 0, &[1.0; 4], 2, 2).is_nan());
+    }
+
+    /// Intervals of 1, 2, 3 and 4 steps of 0.5 ms; three steps are just the refractory period.
+    #[test]
+    fn violations_are_shorter_than_the_refractory_period() {
+        let train = [1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1];
+        assert_eq!(isi_violation_rate(&train, 0.0005, 1.5), 0.5);
+        assert_eq!(isi_violation_rate(&train, 0.0005, 0.0), 0.0);
+        assert_eq!(isi_violation_rate(&train, 0.0005, 9.0), 1.0);
+        assert_eq!(isi_violation_rate(&[0, 1, 0], 0.001, 1.5), 0.0);
+        assert!(isi_violation_rate(&train, 0.0, 1.5).is_nan());
+        assert!(isi_violation_rate(&train, f64::NAN, 1.5).is_nan());
+    }
+
+    /// An interval of three steps of 0.1 ms is 0.3 ms, also where rounding makes it shorter.
+    #[test]
+    fn an_interval_of_the_refractory_period_is_no_violation() {
+        for start in 0..500 {
+            let mut train = vec![0; start + 4];
+            (train[start], train[start + 3]) = (1, 1);
+            assert_eq!(isi_violation_rate(&train, 0.0001, 0.3), 0.0);
+        }
+    }
+
+    /// Ten steps in four parts of 2.5 steps: the spikes lie in the first, second and last part.
+    #[test]
+    fn presence_ratio_cuts_the_whole_recording() {
+        let train = [1, 1, 0, 1, 0, 0, 0, 0, 0, 1];
+        assert_eq!(presence_ratio(&train, 4), 0.75);
+        assert_eq!(presence_ratio(&train, 1), 1.0);
+        assert_eq!(presence_ratio(&train, 100), 0.4);
+        assert_eq!(presence_ratio(&[0; 10], 4), 0.0);
+        assert_eq!(presence_ratio(&[], 4), 0.0);
+        assert_eq!(presence_ratio(&train, 0), 0.0);
+    }
+
+    /// One bin of 25 spikes takes the shape of the Gaussian, and the mirror keeps all of them.
+    #[test]
+    fn smoothing_keeps_the_number_of_spikes() {
+        let mut counts = [0; 40];
+        counts[2] = 25;
+        let height = smoothed(&counts);
+        assert_near(height.iter().sum(), 25.0);
+        // At bin 5 the Gaussian and its mirror image at bin -3 are 1 and 8/3 widths away.
+        let ratio = height[5] / height[14];
+        let gaussian = |x: f64| (-0.5 * x * x).exp();
+        let wanted = (gaussian(1.0) + gaussian(8.0 / 3.0)) / gaussian(4.0);
+        assert!(
+            (ratio / wanted - 1.0).abs() < 1e-12,
+            "{ratio} is not {wanted}"
+        );
+        // A histogram shorter than the Gaussian is mirrored again and again.
+        assert_near(smoothed(&[3, 5]).iter().sum(), 8.0);
+    }
+
+    /// Amplitudes of a triangular distribution from 0 to 2, of which the lowest share is missing.
+    #[test]
+    fn amplitude_cutoff_finds_the_missing_share_of_a_symmetric_distribution() {
+        let quantile = |p: f64| {
+            if p < 0.5 {
+                (2.0 * p).sqrt()
+            } else {
+                2.0 - (2.0 * (1.0 - p)).sqrt()
+            }
+        };
+        for missing in [0.1, 0.2, 0.4] {
+            let place = |i: i32| missing + (1.0 - missing) * (f64::from(i) + 0.5) / 20_000.0;
+            let amplitudes: Vec<f64> = (0..20_000).map(|i| quantile(place(i))).collect();
+            let estimate = amplitude_cutoff(&amplitudes, 500);
+            assert!(
+                (estimate - missing).abs() < 0.02,
+                "{estimate} is not {missing}"
+            );
+        }
+    }
+
+    /// Falling heights have their mode in the lowest bin. Equal amplitudes lie in the middle of the
+    /// histogram, and nothing is cut off there.
+    #[test]
+    fn amplitude_cutoff_at_its_limits() {
+        let falling: Vec<f64> = (0..10)
+            .flat_map(|bin| vec![f64::from(bin); 20 - 2 * bin as usize])
+            .collect();
+        assert_eq!(amplitude_cutoff(&falling, 10), 0.5);
+        assert_eq!(amplitude_cutoff(&[4.0; 10], 100), 0.0);
+        assert!(amplitude_cutoff(&[4.0; 9], 100).is_nan());
+        assert!(amplitude_cutoff(&[4.0; 10], 0).is_nan());
+        assert!(amplitude_cutoff(&[f64::NAN; 10], 100).is_nan());
+    }
+
+    /// The mean waveform goes from -4 to 2, and each sample is 1 away from it.
+    #[test]
+    fn snr_by_hand() {
+        let waveforms = [1.0, -5.0, 3.0, -1.0, -3.0, 1.0];
+        assert_near(snr(&waveforms, 2, 3), 3.0);
+        assert_eq!(snr(&[0.0, 1.0, 0.0, 1.0], 2, 2), f64::INFINITY);
+        assert!(snr(&[1.0; 4], 2, 2).is_nan());
+        assert!(snr(&[0.0, 1.0], 1, 2).is_nan());
+        assert!(snr(&[], 2, 0).is_nan());
+    }
+
+    /// Cluster at 0, 1 and 5, noise at 6 and 20. The two nearest of 0 are 1 and 5, those of 1 are 0
+    /// and 5, and those of 5 are 6 and 1.
+    #[test]
+    fn hit_rate_is_the_mean_share_of_the_neighbours() {
+        let (cluster, noise) = ([0.0, 1.0, 5.0], [6.0, 20.0]);
+        assert_near(nn_hit_rate(&cluster, 3, &noise, 2, 1, 2), 5.0 / 6.0);
+        assert_near(nn_hit_rate(&cluster, 3, &noise, 2, 1, 1), 2.0 / 3.0);
+        assert_near(nn_hit_rate(&cluster, 3, &[], 0, 1, 2), 1.0);
+        assert!(nn_hit_rate(&cluster, 3, &noise, 2, 1, 3).is_nan());
+        assert!(nn_hit_rate(&cluster, 3, &noise, 2, 1, 0).is_nan());
+    }
+
+    /// Amplitudes 1 to 7 in order of time in three parts: 1 2 3, 4 5 and 6 7.
+    #[test]
+    fn drift_uses_all_spikes_in_order_of_time() {
+        let waveforms = [
+            0.5, -7.0, 0.0, 1.0, 2.0, 0.0, 0.0, 3.0, -4.0, 1.0, 5.0, 0.0, 0.0, 6.0,
+        ];
+        let times = [7.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mean = (2.0 + 4.5 + 6.5) / 3.0;
+        assert_near(drift_metric(&waveforms, 7, 2, &times, 3), 4.5 / mean);
+        assert_eq!(drift_metric(&waveforms, 7, 2, &times, 1), 0.0);
+        assert_eq!(drift_metric(&[0.0; 14], 7, 2, &times, 3), 0.0);
     }
 
     #[test]
-    fn test_drift_metric_drifting() {
-        // Increasing amplitude -> positive drift
-        let n = 100;
-        let wf: Vec<f64> = (0..n).flat_map(|i| vec![0.0, i as f64, 0.0]).collect();
-        let ts: Vec<f64> = (0..n).map(|i| i as f64).collect();
-        let dm = drift_metric(&wf, n, 3, &ts, 10);
-        assert!(
-            dm > 0.5,
-            "Drift={dm} should be positive for drifting waveforms"
-        );
+    fn drift_of_useless_input() {
+        let times = [1.0, 2.0];
+        assert!(drift_metric(&[1.0, 2.0], 2, 1, &times, 3).is_nan());
+        assert!(drift_metric(&[1.0, 2.0], 2, 1, &times, 0).is_nan());
+        assert!(drift_metric(&[], 2, 0, &times, 1).is_nan());
+        assert!(drift_metric(&[1.0, f64::NAN], 2, 1, &times, 2).is_nan());
     }
 
     #[test]
@@ -650,7 +673,7 @@ mod tests {
         // closed-form `diffᵀ Σ⁻¹ diff` using the 2×2 analytic inverse.
         let cluster = vec![0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 2.0, 2.0];
         let point = vec![5.0, 3.0];
-        let mah = cluster_mahalanobis_sq(&cluster, 4, &point, 1, 2);
+        let mah = cluster_mahalanobis_sq(&cluster, 4, &point, 1, 2).unwrap();
 
         let cov = covariance_matrix(&cluster, 4, 2);
         let (a, b, c, dd) = (cov[0], cov[1], cov[2], cov[3]);
@@ -672,7 +695,7 @@ mod tests {
         // The cluster mean has zero Mahalanobis distance from itself.
         let cluster = vec![1.0, 4.0, 3.0, 4.0, 1.0, 8.0, 3.0, 8.0];
         let centre = vec![2.0, 6.0]; // column means
-        let mah = cluster_mahalanobis_sq(&cluster, 4, &centre, 1, 2);
+        let mah = cluster_mahalanobis_sq(&cluster, 4, &centre, 1, 2).unwrap();
         assert!(
             mah[0].abs() < 1e-9,
             "centre distance {} should be ~0",

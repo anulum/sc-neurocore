@@ -1406,109 +1406,180 @@ fn py_spike_phase_histogram(
 
 // ── Sorting quality PyO3 wrappers (P0-A: spike_stats/sorting_quality)
 
+/// The rows of a matrix one after the other, whatever its order in memory.
+fn by_rows(matrix: &PyReadonlyArray2<'_, f64>) -> Vec<f64> {
+    matrix.as_array().iter().copied().collect()
+}
+
+/// The rows of two sets of points and the number of their features, which must be the same.
+fn feature_rows(
+    a: &PyReadonlyArray2<'_, f64>,
+    b: &PyReadonlyArray2<'_, f64>,
+) -> PyResult<(Vec<f64>, Vec<f64>, usize)> {
+    let (one, other) = (a.shape()[1], b.shape()[1]);
+    let message = format!("both sets of points need the same features, got {one} and {other}");
+    require(one == other, message)?;
+    Ok((by_rows(a), by_rows(b), one))
+}
+
+/// Return the isolation distance of a cluster, a squared Mahalanobis distance.
+/// Features that are not finite and a covariance that is not positive definite are refused.
 #[pyfunction]
 fn py_isolation_distance(
     cluster: PyReadonlyArray2<'_, f64>,
     noise: PyReadonlyArray2<'_, f64>,
-) -> f64 {
-    let c_shape = cluster.shape();
-    let n_shape = noise.shape();
-    let d = c_shape[1];
-    let c_data: Vec<f64> = cluster.as_slice().unwrap().to_vec();
-    let n_data: Vec<f64> = noise.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::isolation_distance(&c_data, c_shape[0], &n_data, n_shape[0], d)
+) -> PyResult<f64> {
+    let (c, n, d) = feature_rows(&cluster, &noise)?;
+    let (n_c, n_noise) = (cluster.shape()[0], noise.shape()[0]);
+    analysis::sorting_quality::isolation_distance(&c, n_c, &n, n_noise, d)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the L-ratio of a cluster.
+/// Features that are not finite and a covariance that is not positive definite are refused.
 #[pyfunction]
-fn py_l_ratio(cluster: PyReadonlyArray2<'_, f64>, noise: PyReadonlyArray2<'_, f64>) -> f64 {
-    let c_shape = cluster.shape();
-    let n_shape = noise.shape();
-    let d = c_shape[1];
-    let c_data: Vec<f64> = cluster.as_slice().unwrap().to_vec();
-    let n_data: Vec<f64> = noise.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::l_ratio(&c_data, c_shape[0], &n_data, n_shape[0], d)
+fn py_l_ratio(
+    cluster: PyReadonlyArray2<'_, f64>,
+    noise: PyReadonlyArray2<'_, f64>,
+) -> PyResult<f64> {
+    let (c, n, d) = feature_rows(&cluster, &noise)?;
+    let (n_c, n_noise) = (cluster.shape()[0], noise.shape()[0]);
+    analysis::sorting_quality::l_ratio(&c, n_c, &n, n_noise, d).map_err(PyValueError::new_err)
 }
 
+/// Return the mean silhouette of labelled points. One label per point is needed.
 #[pyfunction]
 fn py_silhouette_score(
     features: PyReadonlyArray2<'_, f64>,
     labels: PyReadonlyArray1<'_, i64>,
-) -> f64 {
-    let shape = features.shape();
-    let f_data: Vec<f64> = features.as_slice().unwrap().to_vec();
-    let l_data: Vec<i64> = labels.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::silhouette_score(&f_data, shape[0], shape[1], &l_data)
+) -> PyResult<f64> {
+    let (n, d) = (features.shape()[0], features.shape()[1]);
+    let labels = contiguous(&labels, "labels")?;
+    require(
+        labels.len() == n,
+        format!("{n} points need as many labels, got {}", labels.len()),
+    )?;
+    let rows = by_rows(&features);
+    Ok(analysis::sorting_quality::silhouette_score(
+        &rows, n, d, labels,
+    ))
 }
 
+/// Return the sensitivity index d' between two clusters on the line through their means.
 #[pyfunction]
-fn py_d_prime(cluster_a: PyReadonlyArray2<'_, f64>, cluster_b: PyReadonlyArray2<'_, f64>) -> f64 {
-    let a_shape = cluster_a.shape();
-    let b_shape = cluster_b.shape();
-    let d = a_shape[1];
-    let a_data: Vec<f64> = cluster_a.as_slice().unwrap().to_vec();
-    let b_data: Vec<f64> = cluster_b.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::d_prime(&a_data, a_shape[0], &b_data, b_shape[0], d)
+fn py_d_prime(
+    cluster_a: PyReadonlyArray2<'_, f64>,
+    cluster_b: PyReadonlyArray2<'_, f64>,
+) -> PyResult<f64> {
+    let (a, b, d) = feature_rows(&cluster_a, &cluster_b)?;
+    let (n_a, n_b) = (cluster_a.shape()[0], cluster_b.shape()[0]);
+    Ok(analysis::sorting_quality::d_prime(&a, n_a, &b, n_b, d))
 }
 
+/// Return the fraction of the inter-spike intervals that are shorter than the refractory period.
+/// A time step that is not above zero is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, refractory_ms=1.5))]
 fn py_isi_violation_rate(
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
     refractory_ms: f64,
-) -> f64 {
-    analysis::sorting_quality::isi_violation_rate(
-        binary_train.as_slice().unwrap(),
+) -> PyResult<f64> {
+    require(dt > 0.0, format!("dt must be above zero, got {dt:?}"))?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::sorting_quality::isi_violation_rate(
+        train,
         dt,
         refractory_ms,
-    )
+    ))
 }
 
+/// Return the fraction of `n_bins` equal parts of the recording in which a unit fires.
+/// An `n_bins` below 1 is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, n_bins=100))]
-fn py_presence_ratio(binary_train: PyReadonlyArray1<'_, i32>, n_bins: usize) -> f64 {
-    analysis::sorting_quality::presence_ratio(binary_train.as_slice().unwrap(), n_bins)
+fn py_presence_ratio(binary_train: PyReadonlyArray1<'_, i32>, n_bins: i64) -> PyResult<f64> {
+    require(
+        n_bins >= 1,
+        format!("n_bins must be at least 1, got {n_bins}"),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::sorting_quality::presence_ratio(
+        train,
+        n_bins as usize,
+    ))
 }
 
+/// Return an estimate of the fraction of spikes that were too small to be detected.
+/// Amplitudes that are not finite and `bins` below 1 are refused.
 #[pyfunction]
 #[pyo3(signature = (amplitudes, bins=100))]
-fn py_amplitude_cutoff(amplitudes: PyReadonlyArray1<'_, f64>, bins: usize) -> f64 {
-    analysis::sorting_quality::amplitude_cutoff(amplitudes.as_slice().unwrap(), bins)
+fn py_amplitude_cutoff(amplitudes: PyReadonlyArray1<'_, f64>, bins: i64) -> PyResult<f64> {
+    let amplitudes = contiguous(&amplitudes, "amplitudes")?;
+    if amplitudes.len() >= 10 {
+        require(bins >= 1, format!("bins must be at least 1, got {bins}"))?;
+        require(
+            amplitudes.iter().all(|v| v.is_finite()),
+            "the amplitudes must be finite".to_string(),
+        )?;
+    }
+    Ok(analysis::sorting_quality::amplitude_cutoff(
+        amplitudes,
+        bins.max(0) as usize,
+    ))
 }
 
+/// Return the signal-to-noise ratio of spike waveforms.
 #[pyfunction]
 fn py_snr(waveforms: PyReadonlyArray2<'_, f64>) -> f64 {
     let shape = waveforms.shape();
-    let data: Vec<f64> = waveforms.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::snr(&data, shape[0], shape[1])
+    analysis::sorting_quality::snr(&by_rows(&waveforms), shape[0], shape[1])
 }
 
+/// Return the mean share of the `k` nearest neighbours of a cluster's spikes that are in the cluster.
+/// A `k` below 1 is refused.
 #[pyfunction]
 #[pyo3(signature = (cluster, noise, k=4))]
 fn py_nn_hit_rate(
     cluster: PyReadonlyArray2<'_, f64>,
     noise: PyReadonlyArray2<'_, f64>,
-    k: usize,
-) -> f64 {
-    let c_shape = cluster.shape();
-    let n_shape = noise.shape();
-    let d = c_shape[1];
-    let c_data: Vec<f64> = cluster.as_slice().unwrap().to_vec();
-    let n_data: Vec<f64> = noise.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::nn_hit_rate(&c_data, c_shape[0], &n_data, n_shape[0], d, k)
+    k: i64,
+) -> PyResult<f64> {
+    require(k >= 1, format!("k must be at least 1, got {k}"))?;
+    let (c, n, d) = feature_rows(&cluster, &noise)?;
+    let (n_c, n_noise) = (cluster.shape()[0], noise.shape()[0]);
+    Ok(analysis::sorting_quality::nn_hit_rate(
+        &c, n_c, &n, n_noise, d, k as usize,
+    ))
 }
 
+/// Return how far the spike amplitude wanders during a recording, relative to its mean.
+/// One timestamp per waveform and an `n_bins` of at least 1 are needed.
 #[pyfunction]
 #[pyo3(signature = (waveforms, timestamps, n_bins=10))]
 fn py_drift_metric(
     waveforms: PyReadonlyArray2<'_, f64>,
     timestamps: PyReadonlyArray1<'_, f64>,
-    n_bins: usize,
-) -> f64 {
-    let shape = waveforms.shape();
-    let data: Vec<f64> = waveforms.as_slice().unwrap().to_vec();
-    let ts: Vec<f64> = timestamps.as_slice().unwrap().to_vec();
-    analysis::sorting_quality::drift_metric(&data, shape[0], shape[1], &ts, n_bins)
+    n_bins: i64,
+) -> PyResult<f64> {
+    let (n, samples) = (waveforms.shape()[0], waveforms.shape()[1]);
+    let times = contiguous(&timestamps, "timestamps")?;
+    require(
+        times.len() == n,
+        format!("{n} waveforms need as many timestamps, got {}", times.len()),
+    )?;
+    require(
+        n_bins >= 1,
+        format!("n_bins must be at least 1, got {n_bins}"),
+    )?;
+    let rows = by_rows(&waveforms);
+    Ok(analysis::sorting_quality::drift_metric(
+        &rows,
+        n,
+        samples,
+        times,
+        n_bins as usize,
+    ))
 }
 
 // ── Dimensionality PyO3 wrappers (P0-A: spike_stats/dimensionality)
