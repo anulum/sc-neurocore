@@ -38,13 +38,13 @@ import pytest
 
 from sc_neurocore import analysis
 from sc_neurocore._source_checkout import require_source_checkout_package
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 _PROBE = r"""
 import importlib, importlib.abc, json, pkgutil, sys
 from pathlib import Path
-from types import SimpleNamespace
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -97,22 +97,14 @@ try:
     refusals["heat"] = None
 except ModuleNotFoundError as exc:
     refusals["heat"] = str(exc)
-try:
-    from sc_neurocore.identity import StateDecoder
-    history = [[1, 0, 1, 0]] * 12
-    decoder = StateDecoder(SimpleNamespace(spike_history=history, n_cortical=4))
-    decoder.extract_connectivity_signature()
-    refusals["decoder"] = None
-except ModuleNotFoundError as exc:
-    refusals["decoder"] = str(exc)
 
 import numpy as np
-from sc_neurocore.identity import DirectorController, IdentitySubstrate
+from sc_neurocore.identity import DirectorController, IdentitySubstrate, StateDecoder
 
 rng = np.random.default_rng(7)
 substrate = IdentitySubstrate(n_cortical=8, n_inhibitory=4, n_memory=4, seed=3)
-substrate._spike_history = [(rng.random(8) < 0.05).astype(np.int8) for _ in range(600)]
-substrate._total_steps = 600
+substrate.run(0.3, stimuli_sequence=15.0 * (rng.random((300, 8)) < 0.05))
+history = [row.tolist() for row in substrate.spike_history]
 director = DirectorController(substrate)
 monitor = director.monitor()
 health = substrate.health_check()
@@ -128,10 +120,11 @@ from sc_neurocore.spike_codec.predictive_codec import PredictiveSpikeCodec
 from sc_neurocore.utils.bitstreams import BitstreamEncoder
 
 for name, call in (
+    ("decoder", StateDecoder(substrate).extract_connectivity_signature),
     ("extract_state", substrate.extract_state),
     ("priming", StateDecoder(substrate).generate_priming_context),
     ("photonic_codesign", lambda: importlib.import_module("sc_neurocore.bridges.photonic_codesign")),
-    ("monitor", lambda: SpikeMonitor.cross_correlation(object.__new__(SpikeMonitor), 0, 1)),
+    ("monitor", lambda: SpikeMonitor(substrate.cortical).cross_correlation(0, 1)),
     ("chaotic", lambda: BitstreamEncoder(mode="chaotic", seed=3)),
 ):
     try:
@@ -153,7 +146,7 @@ print(json.dumps({
     "failures": failures,
     "blocker_works": blocker_works,
     "refusals": refusals,
-    "history": [row.tolist() for row in substrate._spike_history],
+    "history": history,
     "monitor": monitor,
     "health": health,
     "director_methods": director_methods,
@@ -176,7 +169,7 @@ def probe() -> dict[str, object]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=900,
+        timeout=time_limit(900),
     )
     assert completed.returncode == 0, completed.stderr[-4000:]
     result: dict[str, object] = json.loads(completed.stdout.strip().splitlines()[-1])
@@ -257,39 +250,27 @@ def test_predictive_world_model_round_trips_without_source_packages(
     assert probe["world_model_round_trip"] is True
 
 
-def _same(measured: object, expected: float) -> bool:
-    """Return whether a JSON-decoded float equals ``expected``, with nan equal to nan."""
-    assert isinstance(measured, float)
-    return bool(np.isclose(measured, expected, rtol=1e-12, atol=0.0, equal_nan=True))
-
-
 def test_identity_monitors_run_without_analysis_and_match_it(probe: dict[str, object]) -> None:
-    """The director and the health check run in the blocked process and agree with analysis."""
-    history = probe["history"]
-    monitor = probe["monitor"]
-    health = probe["health"]
+    """The Director and the health check run in the blocked process and agree with analysis."""
+    history, monitor, health = probe["history"], probe["monitor"], probe["health"]
     assert isinstance(history, list) and isinstance(monitor, dict) and isinstance(health, dict)
-    recent = np.array(history, dtype=np.int8)
-    assert recent.shape == (600, 8)
+    spikes = np.array(history, dtype=np.int8)
+    assert spikes.shape == (300, 8)
+    trains, together = spikes.T, spikes.sum(axis=1, dtype=np.int64)
+    psd, _ = analysis.power_spectrum(together)
+    share = psd[psd > 0] / psd.sum()
+    expected = {
+        "mean_rate": np.mean([analysis.firing_rate(train) for train in trains]),
+        "cv": np.mean([analysis.cv_isi(train) for train in trains]),
+        "fano": np.mean([analysis.fano_factor(train, window_ms=50.0) for train in trains]),
+    }
 
-    director_train = (recent[-500:].sum(axis=1) > 0).astype(np.int8)
-    assert monitor["n_steps"] == 600
-    assert _same(monitor["mean_rate"], analysis.firing_rate(director_train))
-    assert _same(monitor["cv"], analysis.cv_isi(director_train))
-    assert _same(monitor["fano"], analysis.fano_factor(director_train, window_ms=50.0))
-    assert _same(monitor["perm_entropy"], analysis.permutation_entropy(director_train))
-    assert 0.0 < monitor["perm_entropy"] <= 1.0
-
-    health_train = (recent.sum(axis=1) > 0).astype(np.int8)
-    psd, _ = analysis.power_spectrum(health_train)
-    p_norm = psd / psd.sum()
-    p_norm = p_norm[p_norm > 0]
-    assert health["n_steps"] == 600
-    assert _same(health["mean_rate"], analysis.firing_rate(health_train))
-    assert _same(health["cv"], analysis.cv_isi(health_train))
-    assert _same(health["fano"], analysis.fano_factor(health_train, window_ms=50.0))
-    assert _same(health["spectral_entropy"], float(-np.sum(p_norm * np.log2(p_norm))))
-    assert isinstance(health["is_healthy"], bool)
+    for measured in (monitor, health):
+        assert measured["n_steps"] == 300
+        assert {name: measured[name] for name in expected} == pytest.approx(expected, rel=1e-12)
+    assert monitor["perm_entropy"] == pytest.approx(analysis.permutation_entropy(together))
+    assert health["spectral_entropy"] == pytest.approx(-np.sum(share * np.log2(share)))
+    assert health["is_healthy"] is True
 
 
 def test_director_diagnosis_report_and_correction_run_without_analysis(
@@ -316,18 +297,30 @@ def test_an_absent_package_is_refused_with_the_feature_named() -> None:
     )
 
 
-def test_a_missing_dependency_inside_a_present_package_is_not_masked(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_missing_dependency_inside_a_present_package_is_not_masked(tmp_path: Path) -> None:
     """A third-party module missing inside the package is raised unchanged."""
     package = tmp_path / "source_checkout_probe_pkg"
     package.mkdir()
     (package / "__init__.py").write_text(
         "import third_party_module_absent_for_this_test\n", encoding="utf-8"
     )
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, "source_checkout_probe_pkg", raising=False)
-    with pytest.raises(ModuleNotFoundError) as caught:
-        require_source_checkout_package("source_checkout_probe_pkg", "The feature under test")
-    assert caught.value.name == "third_party_module_absent_for_this_test"
-    assert "source checkout" not in str(caught.value)
+    script = (
+        "from sc_neurocore._source_checkout import require_source_checkout_package\n"
+        "try:\n"
+        "    require_source_checkout_package('source_checkout_probe_pkg', 'The feature')\n"
+        "except ModuleNotFoundError as error:\n"
+        "    print(error.name, error, sep='\\n')\n"
+    )
+    path = os.pathsep.join([str(REPO_ROOT / "src"), str(tmp_path)])
+    completed = subprocess.run(
+        [sys.executable, "-P", "-c", script],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": path},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert completed.stdout.splitlines() == [
+        "third_party_module_absent_for_this_test",
+        "No module named 'third_party_module_absent_for_this_test'",
+    ]

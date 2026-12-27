@@ -113,7 +113,7 @@ that are planned but not yet implemented in this repository.
     - Weight quantiser, type checker
 - **`identity/`**
     - `IdentitySubstrate`: 3-population persistent SNN (HH + WB + HR)
-    - `TraceEncoder`: LSH text-to-spike encoding
+    - `TraceEncoder`: text-to-spike encoding
     - `StateDecoder`: PCA + attractor extraction
     - `Checkpoint`: Lazarus protocol (save/restore/merge)
     - `DirectorController`: L16 cybernetic self-regulation

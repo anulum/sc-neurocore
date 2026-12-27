@@ -35828,6 +35828,27 @@ One SC network tenant on the hypervisor.
 
 ---
 
+## Module `identity._dynamics`
+
+### Function `neuron_dynamics(spikes, dt)`
+Measure each neuron and return the means.
+
+Parameters
+----------
+spikes : np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of the shape (steps, neurons) with at least one entry.
+dt : float
+    Length of a step in seconds.
+
+Returns
+-------
+dict&#91;str, float&#93;
+    ``mean_rate`` in hertz over all neurons; ``cv``, the coefficient of variation of the
+    intervals, over the neurons with three spikes or more; ``fano``, the Fano factor in windows
+    of 50 ms, over the neurons with a spike. The last two are NaN when no neuron has enough.
+
+---
+
 ## Module `identity.checkpoint`
 
 ### Class `Checkpoint`
@@ -35871,33 +35892,49 @@ substrate : IdentitySubstrate
 ## Module `identity.director`
 
 ### Class `DirectorController`
-L16 self-monitoring and self-regulation for the identity substrate.
+Watches the cortical neurons of a substrate and corrects its weights.
+
+The bounds stand in ``target_rate`` in hertz, ``target_cv`` and ``target_fano`` as pairs of a
+lowest and a highest value, and can be changed there.
+
+Parameters
+----------
+substrate : IdentitySubstrate
+    Network to watch. Its seed also seeds the random numbers of the corrections, so equal
+    networks get equal corrections.
 
 - **__init__**(substrate)
 - **monitor**()
-  - Measure current dynamics from recent spike history.
+  - Measure the last 500 steps.
 - **diagnose**()
-  - Identify problems in network dynamics.
+  - Name what lies out of bounds.
 - **correct**()
-  - Apply corrective actions based on diagnosis.
+  - Make one small change of the weights for each finding of :meth:`diagnose`.
 - **report**()
-  - Generate human-readable health report.
+  - Write the measurements, their bounds and the diagnosis as text.
 
 ---
 
 ## Module `identity.encoder`
 
 ### Class `TraceEncoder`
-Encode reasoning traces as temporal spike patterns.
+Turns a text into a spike pattern, the same one for the same text.
 
-LSH maps text chunks to neuron groups. Poisson spike trains
-weighted by chunk salience deliver the encoded signal.
+Parameters
+----------
+n_neurons : int, default=500
+    Neurons of the pattern.
+hash_dims : int, default=64
+    Bins in which the words are counted. The bin of a word comes from a hash of all its
+    letters; words in the same bin are the same to the encoder.
+seed : int, default=42
+    Seed of the projection and of the spikes.
 
 - **__init__**(n_neurons, hash_dims, seed)
 - **encode**(text, duration_ms, dt)
-  - Convert text to spike pattern array (n_neurons, n_steps).
+  - Turn a text into spikes.
 - **encode_key_value**(key, value)
-  - Encode a key-value pair as a combined spike pattern.
+  - Turn a key and its value into the spikes of one sentence.
 
 ---
 
@@ -35919,12 +35956,14 @@ Every projection delivers the spikes of one timestep in the next, as in :class:`
   - Advance the network by one timestep with external current into the cortical neurons.
 - **run**(duration, dt, stimuli_sequence)
   - Run for *duration* seconds. Optional time-varying stimuli array.
-- **inject_experience**(reasoning_trace)
-  - Encode a reasoning trace as spike patterns and inject via run().
+- **inject_experience**(reasoning_trace, duration_ms)
+  - Turn a text into spikes and drive the cortical neurons with them.
 - **extract_state**()
   - Extract current network state for session priming.
 - **health_check**()
-  - L16 Director: check network dynamics are healthy.
+  - Measure the last 1000 steps and compare them with wide bounds.
+- **dt**()
+  - Return the length of a step in seconds: that of the earlier steps, or 1 ms before them.
 - **spike_history**()
   - Return the recorded cortical spike vectors, oldest first.
 - **ee_weights**()

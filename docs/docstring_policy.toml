@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6627
+expected_file_count = 6614
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -287,6 +287,10 @@ rationale = "Public demonstration of a gate over coupled oscillators."
 [[file]]
 path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
 rationale = "Auto-generate Triple Modular Redundancy wrappers for Verilog modules."
+
+[[file]]
+path = "src/sc_neurocore/identity/_dynamics.py"
+rationale = "Firing statistics of the neurons of the identity substrate."
 
 [[file]]
 path = "src/sc_neurocore/identity/encoder.py"
@@ -783,6 +787,14 @@ rationale = "The state-machine test of tenant isolation in the hypervisor is ful
 [[file]]
 path = "tests/test_identity_checkpoint_merge.py"
 rationale = "Merging averages the sessions of one identity substrate and refuses another network."
+
+[[file]]
+path = "tests/test_identity_director.py"
+rationale = "What the Director measures, names and corrects."
+
+[[file]]
+path = "tests/test_identity_encoder.py"
+rationale = "Texts as spike patterns for the identity substrate."
 
 [[file]]
 path = "tests/test_identity_substrate_feedback_and_restore.py"
@@ -9821,10 +9833,6 @@ path = "tests/test_spike_train_statistics.py"
 rationale = "Pin the shipped core's values, edge cases, re-exported identities, import direction, and agreement with an independent oracle and the Rust helper."
 
 [[file]]
-path = "tests/test_identity_and_variability_remaining_branches.py"
-rationale = "Reach the director, decoder and analysis variability branches that no other suite reaches, so the files changed by the core promotion are wholly covered."
-
-[[file]]
 path = "tests/test_cazelles_map_backends.py"
 rationale = "Pin Cazelles map backend parity, published parameters, breakpoints and failure-atomic validation, and hold the descriptor to what the bound schemas do outside the map domain."
 
@@ -14613,10 +14621,6 @@ path = "tests/test_hls_export_threshold_and_reset.py"
 rationale = "Exercise SC-NeuroCore: hls export threshold and reset."
 
 [[file]]
-path = "tests/identity_director_support.py"
-rationale = "Provide the names and run substrate shared by the identity director tests."
-
-[[file]]
 path = "tests/identity_substrate_support.py"
 rationale = "Provide the names and substrate builder shared by the identity substrate tests."
 
@@ -14681,48 +14685,8 @@ path = "tests/test_hypothesis_fuzz_universal_dsl_fuzz.py"
 rationale = "Exercise SC-NeuroCore: hypothesis fuzz universal dsl fuzz."
 
 [[file]]
-path = "tests/test_identity_director_correct.py"
-rationale = "Exercise SC-NeuroCore: identity director correct."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_connectivity.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose connectivity."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_rate_too_high.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose rate too high."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_rate_too_low.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose rate too low."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_silent.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose silent."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_too_chaotic_bursty.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose too chaotic bursty."
-
-[[file]]
-path = "tests/test_identity_director_diagnose_too_regular.py"
-rationale = "Exercise SC-NeuroCore: identity director diagnose too regular."
-
-[[file]]
-path = "tests/test_identity_director_helper_functions.py"
-rationale = "Exercise SC-NeuroCore: identity director helper functions."
-
-[[file]]
-path = "tests/test_identity_director_report.py"
-rationale = "Exercise SC-NeuroCore: identity director report."
-
-[[file]]
 path = "tests/test_identity_lazarus_checkpoint.py"
 rationale = "Exercise SC-NeuroCore: identity lazarus checkpoint."
-
-[[file]]
-path = "tests/test_identity_lazarus_director_controller.py"
-rationale = "Exercise SC-NeuroCore: identity lazarus director controller."
 
 [[file]]
 path = "tests/test_identity_lazarus_identity_substrate.py"
@@ -14733,10 +14697,6 @@ path = "tests/test_identity_lazarus_state_decoder.py"
 rationale = "Exercise SC-NeuroCore: identity lazarus state decoder."
 
 [[file]]
-path = "tests/test_identity_lazarus_trace_encoder.py"
-rationale = "Exercise SC-NeuroCore: identity lazarus trace encoder."
-
-[[file]]
 path = "tests/test_identity_substrate_checkpoint.py"
 rationale = "Exercise SC-NeuroCore: identity substrate checkpoint."
 
@@ -14745,16 +14705,8 @@ path = "tests/test_identity_substrate_decoder.py"
 rationale = "Exercise SC-NeuroCore: identity substrate decoder."
 
 [[file]]
-path = "tests/test_identity_substrate_director.py"
-rationale = "Exercise SC-NeuroCore: identity substrate director."
-
-[[file]]
 path = "tests/test_identity_substrate_experience_injection.py"
 rationale = "Exercise SC-NeuroCore: identity substrate experience injection."
-
-[[file]]
-path = "tests/test_identity_substrate_health_check.py"
-rationale = "Exercise SC-NeuroCore: identity substrate health check."
 
 [[file]]
 path = "tests/test_identity_substrate_state_extraction.py"
@@ -14763,10 +14715,6 @@ rationale = "Exercise SC-NeuroCore: identity substrate state extraction."
 [[file]]
 path = "tests/test_identity_substrate_substrate_creation.py"
 rationale = "Exercise SC-NeuroCore: identity substrate substrate creation."
-
-[[file]]
-path = "tests/test_identity_substrate_trace_encoder.py"
-rationale = "Exercise SC-NeuroCore: identity substrate trace encoder."
 
 [[file]]
 path = "tests/test_intelligence_digital_twin_digital_twin.py"

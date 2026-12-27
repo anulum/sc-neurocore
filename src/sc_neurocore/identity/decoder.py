@@ -181,14 +181,15 @@ class StateDecoder:
         n_attractors = len(attractors)
 
         trains = self._recent_trains(n_neurons=20)
-        rates = [firing_rate(t) for t in trains] if trains else []
+        rates = [firing_rate(t, self.substrate.dt) for t in trains] if trains else []
         mean_rate = float(np.mean(rates)) if rates else 0.0
 
         cvs = [cv_isi(t) for t in trains] if trains else []
         valid_cvs = [c for c in cvs if not np.isnan(c)]
         mean_cv = float(np.mean(valid_cvs)) if valid_cvs else float("nan")
 
-        health = self.substrate.health_check()
+        healthy = self.substrate.health_check()["is_healthy"]
+        health = {True: "OK", False: "DEGRADED", None: "not measured yet"}[healthy]
 
         lines = [
             f"Substrate active: {n_steps} steps.",
@@ -196,7 +197,7 @@ class StateDecoder:
             f"Stable attractors: {n_attractors}"
             + (f" (sizes: {[len(a) for a in attractors]})." if attractors else "."),
             f"Mean rate: {mean_rate:.1f} Hz, CV: {mean_cv:.2f}.",
-            f"Health: {'OK' if health['is_healthy'] else 'DEGRADED'}.",
+            f"Health: {health}.",
         ]
 
         ee_weights = self.substrate.ee_weights

@@ -29,7 +29,10 @@ from sc_neurocore.network import (
 )
 from sc_neurocore._source_checkout import require_source_checkout_package
 from sc_neurocore.network.topology import small_world
-from sc_neurocore.spike_train_statistics import cv_isi, fano_factor, firing_rate, power_spectrum
+from sc_neurocore.spike_train_statistics import firing_rate, power_spectrum
+
+from ._dynamics import neuron_dynamics
+from .encoder import TraceEncoder
 
 _HOMEOSTATIC_TARGET_RATE = 10.0  # Hz, Turrigiano 2008
 
@@ -210,19 +213,21 @@ class IdentitySubstrate:
             all_spikes[t] = self.step(stim, dt)
         return all_spikes
 
-    def inject_experience(self, reasoning_trace: str) -> None:
-        """Encode a reasoning trace as spike patterns and inject via run().
+    def inject_experience(self, reasoning_trace: str, duration_ms: int = 200) -> None:
+        """Turn a text into spikes and drive the cortical neurons with them.
 
-        Uses TraceEncoder (imported lazily to avoid circular deps).
+        Parameters
+        ----------
+        reasoning_trace : str
+            Text that a :class:`~sc_neurocore.identity.encoder.TraceEncoder` with the seed of the
+            substrate encodes. Each spike is a current of 15 for one step.
+        duration_ms : int, default=200
+            Time that the sentences share. A long text needs more of it: with less than a step for
+            each sentence the encoder refuses.
         """
-        from .encoder import TraceEncoder
-
         encoder = TraceEncoder(n_neurons=self.n_cortical, seed=self.seed)
-        pattern = encoder.encode(reasoning_trace, duration_ms=200, dt=0.001)
-        n_steps = pattern.shape[1]
-        for t in range(n_steps):
-            currents = pattern[:, t] * 15.0  # scale spikes to nA-range current
-            self.step(currents)
+        for spikes in encoder.encode(reasoning_trace, duration_ms, self.dt).T:
+            self.step(spikes * 15.0, self.dt)
 
     def extract_state(self) -> dict[str, Any]:
         """Extract current network state for session priming."""
@@ -246,7 +251,7 @@ class IdentitySubstrate:
             for i in range(min(self.n_cortical, 50))
         ]
 
-        rates = np.array([firing_rate(t) for t in trains])
+        rates = np.array([firing_rate(t, self.dt) for t in trains])
         projected, explained = spike_train_pca(trains, n_components=min(5, len(trains)))
 
         n_fc = min(20, len(trains))
@@ -261,43 +266,49 @@ class IdentitySubstrate:
         }
 
     def health_check(self) -> dict[str, Any]:
-        """L16 Director: check network dynamics are healthy."""
+        """Measure the last 1000 steps and compare them with wide bounds.
+
+        Returns
+        -------
+        dict[str, Any]
+            ``mean_rate`` in hertz, ``cv`` and ``fano`` are means over the single cortical neurons;
+            ``spectral_entropy`` in bits describes the number of cortical spikes in each step.
+            ``is_healthy`` is true when the rate lies between 0.1 and 100 Hz, the coefficient of
+            variation between 0.2 and 3 and the Fano factor between 0.1 and 10; a value that cannot
+            be measured does not count. It is None before the first 100 steps, when nothing is
+            measured. ``n_steps`` counts all steps.
+        """
         if len(self._spike_history) < 100:
             return {
                 "mean_rate": 0.0,
                 "cv": float("nan"),
                 "fano": float("nan"),
                 "spectral_entropy": float("nan"),
-                "is_healthy": True,
+                "is_healthy": None,
                 "n_steps": self._total_steps,
             }
 
         recent = np.array(self._spike_history[-1000:], dtype=np.int8)
-        pop_train_binary = recent.any(axis=1).astype(np.int8)
+        measured = neuron_dynamics(recent, self.dt)
+        power, _ = power_spectrum(recent.sum(axis=1, dtype=np.int64), self.dt)
+        share = power[power > 0] / max(power.sum(), np.finfo(np.float64).tiny)
 
-        mean_r = firing_rate(pop_train_binary)
-        cv = cv_isi(pop_train_binary)
-        fano = fano_factor(pop_train_binary, window_ms=50.0)
-        psd, freqs = power_spectrum(pop_train_binary)
-        if psd.size > 0 and psd.sum() > 0:
-            p_norm = psd / psd.sum()
-            p_norm = p_norm[p_norm > 0]
-            s_entropy = float(-np.sum(p_norm * np.log2(p_norm)))
-        else:
-            s_entropy = 0.0
-
-        rate_ok = 1.0 <= mean_r <= 500.0
-        cv_ok = np.isnan(cv) or 0.2 <= cv <= 3.0
-        fano_ok = np.isnan(fano) or 0.1 <= fano <= 10.0
-
+        rate, cv, fano = measured["mean_rate"], measured["cv"], measured["fano"]
         return {
-            "mean_rate": mean_r,
-            "cv": cv,
-            "fano": fano,
-            "spectral_entropy": s_entropy,
-            "is_healthy": rate_ok and cv_ok and fano_ok,
+            **measured,
+            "spectral_entropy": float(-np.sum(share * np.log2(share))) + 0.0,
+            "is_healthy": bool(
+                0.1 <= rate <= 100.0
+                and (np.isnan(cv) or 0.2 <= cv <= 3.0)
+                and (np.isnan(fano) or 0.1 <= fano <= 10.0)
+            ),
             "n_steps": self._total_steps,
         }
+
+    @property
+    def dt(self) -> float:
+        """Return the length of a step in seconds: that of the earlier steps, or 1 ms before them."""
+        return self.network.clock_dt or 0.001
 
     @property
     def spike_history(self) -> list[np.ndarray[Any, Any]]:

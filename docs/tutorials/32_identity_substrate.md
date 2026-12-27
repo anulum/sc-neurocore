@@ -45,8 +45,9 @@ Without input the network stays silent.
 
 `TraceEncoder` cuts the text into sentences and gives each its share of the time. The words of a
 sentence are counted in 64 bins, a fixed random projection turns the bins into one rate for each
-neuron, and spikes are drawn at these rates. The first and the last sentence, and sentences with many
-different words, get higher rates:
+neuron, and spikes are drawn at these rates. Averaged over all neurons, a rate is 5 Hz times a factor
+between 0.3 and 1.5: the first and the last sentence, and sentences with many different words, get
+more:
 
 ```python
 from sc_neurocore.identity import TraceEncoder
@@ -57,11 +58,12 @@ print("neurons, steps:", pattern.shape, "spikes:", int(pattern.sum()))
 ```
 
 ```text
-neurons, steps: (20, 200) spikes: 18
+neurons, steps: (20, 200) spikes: 14
 ```
 
-The same text always gives the same pattern. The opposite does not hold: with 64 bins the bin of a
-word depends on its first character alone, so "method" and "model" are the same to the encoder.
+The same text always gives the same pattern. The opposite does not hold: the order of the words does
+not count, and two words that fall into the same of the 64 bins are the same to the encoder. Give a
+larger `hash_dims` when you compare texts with many words.
 
 ## 3. Give the network a text
 
@@ -83,11 +85,12 @@ for text in (
 ```
 
 ```text
- 16 spikes, largest change of a weight so far: 0.0030 of 0.5
- 12 spikes, largest change of a weight so far: 0.0030 of 0.5
+ 11 spikes, largest change of a weight so far: 0.0091 of 0.5
+ 12 spikes, largest change of a weight so far: 0.0106 of 0.5
 ```
 
-Two short texts move no weight by more than one percent.
+Two short texts move no weight by more than three percent. The sentences of a text share 200 ms; give
+a long one more with `duration_ms`.
 
 ## 4. Read the state
 
@@ -109,7 +112,7 @@ print(decoder.generate_priming_context())
 components, bins of 10 steps: (5, 45)
 connectivity: (20, 20)
 groups of neurons that fire together: 0
-Substrate active: 450 steps. Dominant patterns: 5. Stable attractors: 0. Mean rate: 3.1 Hz, CV: 0.41. Health: OK. E-E weights: mean=0.4998, std=0.0006.
+Substrate active: 450 steps. Dominant patterns: 5. Stable attractors: 0. Mean rate: 2.6 Hz, CV: 0.39. Health: OK. E-E weights: mean=0.4999, std=0.0018.
 ```
 
 What the decoder calls an attractor state is a group of neurons whose spike trains correlate by at
@@ -148,36 +151,40 @@ different connections and `merge` refuses them.
 
 ## 6. The Director
 
-`DirectorController` measures the last 500 steps, names what is out of bounds and changes weights:
+`DirectorController` measures the last 500 steps, names what is out of bounds and changes weights.
+Here each neuron first gets 40 strong currents a second at random:
 
 ```python
 from sc_neurocore.identity import DirectorController
 
 director = DirectorController(substrate)
-print("found:", director.diagnose())
+print("before:", director.diagnose())
+noise = 15.0 * (np.random.default_rng(0).random((500, 20)) < 0.04)
+substrate.run(0.5, stimuli_sequence=noise)
+print(director.report())
+
 inhibition = substrate.proj_ie.data.copy()
 director.correct()
 print(f"inhibition of the cortical neurons times {np.mean(substrate.proj_ie.data / inhibition):.2f}")
-print(director.report())
 ```
 
 ```text
-found: ['rate_too_high', 'connectivity_too_dense']
+before: []
+Rate: 26.1 Hz (target: 5.0-20.0)
+CV: 0.65 (target: 0.5-1.5)
+Fano: 0.50 (target: 0.5-2.0)
+Permutation entropy: 0.825
+Corrections applied: 0
+Diagnosis: rate_too_high
 inhibition of the cortical neurons times 1.10
-Rate: 68.1 Hz (target: 5.0-20.0)
-CV: 0.81 (target: 0.5-1.5)
-Fano: 0.75 (target: 0.5-2.0)
-Permutation entropy: 0.276
-Corrections applied: 1
-Diagnosis: rate_too_high, connectivity_too_dense
 ```
 
-- The rate is the share of steps in which at least one cortical neuron fires, given per second. It
-  grows with the size of the network and is not the rate of one neuron.
+- Rate, CV and Fano factor are measured for each cortical neuron and averaged. A Poisson process has a
+  CV, the variation of the intervals between spikes, and a Fano factor of 1.
+- The permutation entropy describes the number of spikes from step to step. It has no bounds.
 - A rate that is too high makes the inhibition 10 % stronger, one that is too low 10 % weaker.
-- `connectivity_too_dense` appears whenever more than 95 % of the existing cortical connections have a
-  weight other than zero, which is so in every new network. The correction sets weights below 0.01
-  to zero.
+- A network without input is silent, and each correction weakens its inhibition further. Correct only
+  a network that is being driven.
 
 One call makes one small step. Measure again before you call it once more.
 
@@ -203,9 +210,9 @@ print(f"largest difference of a weight: {np.abs(seen.ee_weights - unseen.ee_weig
 ```
 
 ```text
-spikes of the answers: [14, 14]
+spikes of the answers: [7, 7]
 steps with a different answer: 0
-largest difference of a weight: 0.0094
+largest difference of a weight: 0.0101
 ```
 
 Both copies answer with the same spikes in the same steps. The weights differ, but by too little to

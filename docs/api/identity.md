@@ -43,9 +43,10 @@ health = substrate.health_check()
 
 ### TraceEncoder
 
-LSH-based text-to-spike-pattern encoding. Maps text chunks to neuron
-groups via locality-sensitive hashing, generates Poisson spike trains
-weighted by chunk salience.
+Turns a text into spikes. The words of a sentence are counted in `hash_dims` bins by
+a hash of all their letters, and a random projection of the counts gives each neuron
+its rate. The rates average 5 Hz times the salience of the sentence, whatever the
+number of neurons. Sentences with common words drive mostly the same neurons.
 
 ```python
 from sc_neurocore.identity import TraceEncoder
@@ -90,9 +91,10 @@ merged = Checkpoint.merge(["session_01.npz", "session_02.npz"])
 
 ### DirectorController (L16)
 
-Self-monitoring and self-regulation. Measures rate, CV, Fano factor,
-permutation entropy. Diagnoses problems (rate drift, chaos, silence,
-connectivity collapse) and applies corrective actions.
+Measures the firing rate, the CV of the intervals and the Fano factor of each cortical
+neuron, averages them, and compares the means with bounds. It also finds a network in
+which nearly all pairs are connected or nearly all built connections have lost their
+weight. `correct` makes one small change of the weights for each finding.
 
 ```python
 from sc_neurocore.identity import DirectorController
