@@ -4,23 +4,21 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Chaotic RNG for Stochastic Computing Bitstreams
+# SC-NeuroCore — Sequences of the logistic and the tent map
 
-"""Chaotic random number generators for stochastic computing bitstreams.
+"""Number sequences of two chaotic maps, and bitstreams made from them.
 
-Provides deterministic-chaos alternatives to linear PRNGs (LFSR, MT19937)
-for SC bitstream encoding. Chaotic maps produce sequences with desirable
-statistical properties for stochastic arithmetic: uniform marginal
-distribution (at r=4), low short-range autocorrelation, and tunable
-correlation structure.
+The maps are deterministic: each value fixes the next. Their values are spread over (0, 1) like
+random draws, but neighbouring values depend on one another, and so do the bits of a stream.
+Rounding also leads every sequence into a cycle: from the default start the logistic map repeats
+14.6 million values after the first 1.4 million, and the tent map 28.9 million after the first 123
+million. The generators are for studies of such streams. Where independent draws are needed, take
+``numpy.random.default_rng``.
 
 References
 ----------
-Phatak & Rao, "Logistic map as a random number generator",
-Physical Review E 51(4), 1995.
-
-Li et al., "Chaotic random bit generator realized with a
-microcontroller", J. Micromech. Microeng., 2019.
+Phatak S. C., Suresh Rao S., "Logistic map: a possible random-number generator", Phys. Rev. E 51
+(1995) 3670-3678, doi:10.1103/PhysRevE.51.3670, arXiv:cond-mat/9310004.
 """
 
 from __future__ import annotations
@@ -30,30 +28,40 @@ from typing import Any
 
 import numpy as np
 
+#: Largest number below 1. A state just beside 1/2 is rounded to 1, from where the map goes to 0
+#: and stays there; Phatak and Rao saw this end their sequences in single precision.
+_BELOW_ONE = 1.0 - 2.0**-53
+
 
 @dataclass
 class ChaoticRNG:
-    """Logistic-map chaotic RNG for SC bitstream generation.
+    """Sequence of the logistic map ``x_(n+1) = r x_n (1 - x_n)``.
 
-    x_{n+1} = r * x_n * (1 - x_n)
+    At ``r = 4`` the values have the density ``1 / (pi sqrt(x (1 - x)))`` on (0, 1), the Beta
+    distribution with both parameters 1/2: mean 1/2, variance 1/8, and most values near 0 and 1.
+    They are not uniform. The transform ``(2 / pi) arcsin(sqrt(x))`` makes them so (Phatak and Rao
+    1995, equation 2.3, in another notation), and :meth:`generate_bitstream` applies it.
 
-    At r=4.0 the logistic map is fully chaotic with Lyapunov exponent
-    ln(2) ~ 0.693 and an invariant density Beta(0.5, 0.5) on (0, 1).
-    The 100-step burn-in discards transients from the initial condition.
+    Below 4 the density has no such formula, and in windows of ``r``, for instance around 3.83, the
+    sequence is a short cycle.
 
-    Parameters
+    Attributes
     ----------
-    r : float
-        Bifurcation parameter. Must be in (3.57, 4.0] for chaos.
-        Default 4.0 gives maximal chaos.
-    x : float
-        Initial condition in (0, 1). Avoid 0.0, 0.5, 1.0 exactly
-        (these are fixed/periodic points at r=4).
-    burn_in : int
-        Steps to discard before first output.
+    r : float, default=4.0
+        Parameter of the map, above 3.57 and not above 4.
+    x : float, default=0.37
+        Start value between 0 and 1.
+    burn_in : int, default=100
+        Number of values left out before the first one.
 
-    Example
-    -------
+    Raises
+    ------
+    ValueError
+        If ``r`` or ``x`` is out of range, or if ``x`` leads to a fixed point of the map, as 1/4 and
+        3/4 do at ``r = 4``.
+
+    Examples
+    --------
     >>> rng = ChaoticRNG(r=4.0, x=0.37)
     >>> bits = rng.generate_bitstream(p=0.5, length=1000)
     >>> bool(0.4 < bits.mean() < 0.6)
@@ -66,101 +74,143 @@ class ChaoticRNG:
     _state: float = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        """Check ``x`` and ``r``, then run the burn-in iterations from ``x``."""
-        if not 0.0 < self.x < 1.0:
-            raise ValueError(f"x must be in (0, 1), got {self.x}")
-        if not 3.0 < self.r <= 4.0:
-            raise ValueError(f"r must be in (3, 4], got {self.r}")
-        self._state = self.x
-        for _ in range(self.burn_in):
-            self._state = self.r * self._state * (1.0 - self._state)
+        """Check ``r`` and go to the end of the burn-in."""
+        if not 3.57 < self.r <= 4.0:
+            raise ValueError(f"r must be in (3.57, 4], got {self.r}")
+        self.reset()
+
+    def _step(self, s: float) -> float:
+        """Return the state after ``s``."""
+        return min(self.r * s * (1.0 - s), _BELOW_ONE)
 
     def random(self, size: int) -> np.ndarray[Any, Any]:
-        """Generate *size* chaotic floats in (0, 1).
+        """Return the next values of the sequence.
 
-        Uses scalar iteration (logistic map is inherently sequential).
-        For bulk generation, see :meth:`random_vectorized`.
+        Parameters
+        ----------
+        size : int
+            Number of values.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Values between 0 and 1, not uniform; each is the map of the one before.
         """
         out = np.empty(size, dtype=np.float64)
         s = self._state
-        r = self.r
         for i in range(size):
-            s = r * s * (1.0 - s)
+            s = self._step(s)
             out[i] = s
         self._state = s
         return out
 
     def random_vectorized(self, size: int, n_maps: int = 8) -> np.ndarray[Any, Any]:
-        """Generate samples from *n_maps* independent logistic maps in parallel.
+        """Return values of several sequences in turn.
 
-        Seeds each map with a different initial condition derived from the
-        primary state. Returns *size* samples by round-robin interleaving.
-        Faster than scalar iteration for large *size* at the cost of
-        slightly different correlation structure.
+        The start values are drawn from the density of the class text by a NumPy generator, which
+        the present state seeds. Value ``i`` comes from sequence ``i % n_maps``, so values that are
+        less than ``n_maps`` apart do not depend on one another.
+
+        Parameters
+        ----------
+        size : int
+            Number of values.
+        n_maps : int, default=8
+            Number of sequences.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Values between 0 and 1, not uniform.
+
+        Raises
+        ------
+        ValueError
+            If ``n_maps`` is below 1.
         """
-        states = np.empty(n_maps, dtype=np.float64)
-        s = self._state
-        for j in range(n_maps):
-            s = self.r * s * (1.0 - s)
-            states[j] = s
-        self._state = s
-
+        if n_maps < 1:
+            raise ValueError(f"n_maps must be at least 1, got {n_maps!r}")
+        states = np.random.default_rng(int(self._state * 2.0**53)).beta(0.5, 0.5, n_maps)
+        self._state = self._step(self._state)
         steps_per_map = (size + n_maps - 1) // n_maps
-        buf = np.empty((n_maps, steps_per_map), dtype=np.float64)
+        values = np.empty((steps_per_map, n_maps), dtype=np.float64)
         for t in range(steps_per_map):
-            states = self.r * states * (1.0 - states)
-            buf[:, t] = states
-        self._state = float(states[0])
-        return buf.ravel(order="F")[:size]
+            states = np.minimum(self.r * states * (1.0 - states), _BELOW_ONE)
+            values[t] = states
+        return values.ravel()[:size]
 
     def generate_bitstream(self, p: float, length: int) -> np.ndarray[Any, Any]:
-        """Generate SC bitstream where P(bit=1) ~ *p*.
+        """Return a stream in which a share ``p`` of the bits is 1.
 
-        Applies the inverse CDF of Beta(0.5, 0.5) to map chaotic samples to
-        uniform, then thresholds at *p*. This corrects for the non-uniform
-        invariant density of the logistic map at r=4.
+        A bit is 1 where the value, made uniform by ``(2 / pi) arcsin(sqrt(x))``, lies below ``p``.
+        The bits are not independent. Two neighbours are both 1 with the probability ``p / 2`` for
+        ``p <= 2/3`` and ``2 p - 1`` above, against ``p^2`` for independent bits; the two agree at
+        ``p = 1/2``. Error bounds for independent bits do not hold for the stream. Phatak and Rao
+        take every fourth value or fewer to remove the dependence.
 
         Parameters
         ----------
         p : float
-            Target probability in [0, 1].
+            Share of ones, between 0 and 1.
         length : int
             Number of bits.
 
         Returns
         -------
         np.ndarray[Any, Any]
-            Binary array of shape (length,), dtype uint8.
+            Bits as ``uint8``.
+
+        Raises
+        ------
+        ValueError
+            If ``p`` is not a probability, or if ``r`` is not 4, where the transform does not hold.
         """
-        vals = self.random(length)
-        # CDF of Beta(0.5,0.5) is (2/pi)*arcsin(sqrt(x)) — apply to uniformize
-        uniform = np.arcsin(np.sqrt(np.clip(vals, 1e-15, 1.0 - 1e-15))) * (2.0 / np.pi)
+        if not 0.0 <= p <= 1.0:
+            raise ValueError(f"p must be in [0, 1], got {p}")
+        if self.r != 4.0:
+            raise ValueError(f"a bitstream needs r = 4, got {self.r}")
+        uniform = (2.0 / np.pi) * np.arcsin(np.sqrt(self.random(length)))
         bits: np.ndarray[Any, Any] = (uniform < p).astype(np.uint8)
         return bits
 
     def lyapunov_exponent(self, n_steps: int = 10_000) -> float:
-        """Estimate the maximal Lyapunov exponent via derivative averaging.
+        """Estimate the Lyapunov exponent as the mean of ``ln |r (1 - 2 x_n)|``.
 
-        For the logistic map: lambda = (1/N) * sum(ln|r*(1 - 2*x_n)|).
-        At r=4.0, the theoretical value is ln(2) ~ 0.6931.
+        Parameters
+        ----------
+        n_steps : int, default=10_000
+            Number of values in the mean.
+
+        Returns
+        -------
+        float
+            Exponent per step; ``ln 2`` at ``r = 4``, and below 0 for a cycle that attracts.
         """
         s = self._state
-        r = self.r
         total = 0.0
         for _ in range(n_steps):
-            deriv = abs(r * (1.0 - 2.0 * s))
+            deriv = abs(self.r * (1.0 - 2.0 * s))
             if deriv > 0:
                 total += np.log(deriv)
-            s = r * s * (1.0 - s)
+            s = self._step(s)
         self._state = s
         return total / n_steps
 
     def shannon_entropy(self, n_samples: int = 10_000, n_bins: int = 100) -> float:
-        """Estimate Shannon entropy of the chaotic sequence in bits.
+        """Estimate the entropy of the values in equal bins.
 
-        Uniform distribution on (0, 1) has entropy log2(n_bins).
-        At r=4.0, values follow Beta(0.5, 0.5) with theoretical
-        entropy ~ log2(n_bins) - 0.27 bits below uniform.
+        Parameters
+        ----------
+        n_samples : int, default=10_000
+            Number of values.
+        n_bins : int, default=100
+            Number of bins between 0 and 1.
+
+        Returns
+        -------
+        float
+            Entropy (bits). At ``r = 4`` and 100 bins it is 6.35, against ``log2(100) = 6.64`` for
+            uniform values.
         """
         samples = self.random(n_samples)
         counts, _ = np.histogram(samples, bins=n_bins, range=(0.0, 1.0))
@@ -169,17 +219,35 @@ class ChaoticRNG:
         return float(-np.sum(probs * np.log2(probs)))
 
     def autocorrelation(self, n_samples: int = 10_000, max_lag: int = 50) -> np.ndarray[Any, Any]:
-        """Compute autocorrelation of the chaotic sequence up to *max_lag*.
+        """Estimate the autocorrelation of the values.
 
-        A good chaotic RNG should show near-zero autocorrelation for all
-        lags > 0. Returns array of shape (max_lag + 1,) with R[0] = 1.0.
+        At ``r = 4`` it is 0 at every lag above 0, although each value fixes the next. It is no test
+        of independence.
+
+        Parameters
+        ----------
+        n_samples : int, default=10_000
+            Number of values.
+        max_lag : int, default=50
+            Largest lag.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Correlations at the lags 0 to ``max_lag``; zeros for a single value.
+
+        Raises
+        ------
+        ValueError
+            If there are not more values than lags.
         """
+        if n_samples <= max_lag:
+            raise ValueError(f"max_lag must be below n_samples, got {max_lag} and {n_samples}")
         samples = self.random(n_samples)
-        mean = samples.mean()
         var = samples.var()
         if var == 0:
             return np.zeros(max_lag + 1)
-        centered = samples - mean
+        centered = samples - samples.mean()
         acf = np.empty(max_lag + 1, dtype=np.float64)
         acf[0] = 1.0
         for lag in range(1, max_lag + 1):
@@ -189,61 +257,89 @@ class ChaoticRNG:
         return acf
 
     def reset(self, x: float | None = None) -> None:
-        """Reset to initial condition (with fresh burn-in)."""
-        self._state = x if x is not None else self.x
+        """Start again, with the burn-in.
+
+        Parameters
+        ----------
+        x : float | None, default=None
+            Start value; ``None`` takes that of the generator.
+
+        Raises
+        ------
+        ValueError
+            If the start value is out of range or leads to a fixed point of the map.
+        """
+        start = self.x if x is None else x
+        if not 0.0 < start < 1.0:
+            raise ValueError(f"x must be in (0, 1), got {start}")
+        s = start
         for _ in range(self.burn_in):
-            self._state = self.r * self._state * (1.0 - self._state)
+            s = self._step(s)
+        following = self._step(s)
+        if self._step(following) == following:
+            raise ValueError(f"x = {start} leads to a fixed point of the map, choose another")
+        self._state = s
 
     @property
     def state(self) -> float:
-        """Current internal state."""
+        """Last value of the sequence."""
         return self._state
 
 
 @dataclass
 class TentMapRNG:
-    """Tent map chaotic RNG — piecewise linear alternative to logistic map.
+    """Sequence of the tent map ``x_(n+1) = mu min(x_n, 1 - x_n)``.
 
-    x_{n+1} = mu * min(x_n, 1 - x_n)
+    The values fill the interval from ``mu (1 - mu / 2)`` to ``mu / 2``. The nearer ``mu`` is to 2,
+    the nearer they come to the uniform distribution on (0, 1). At 2 itself each step takes one bit
+    from a binary number, so a sequence is over after some 50 steps; that value is refused.
 
-    At mu=2.0 the tent map is topologically conjugate to the logistic map
-    at r=4.0 but has uniform invariant density on (0, 1) — better for
-    SC bitstream generation where uniform marginals are desired.
-
-    Parameters
+    Attributes
     ----------
-    mu : float
-        Slope parameter. Must be in (1, 2] for chaos. Default 2.0.
-    x : float
-        Initial condition in (0, 1).
+    mu : float, default=1.9999
+        Slope of the map, above 1 and below 2.
+    x : float, default=0.37
+        Start value between 0 and 1.
+    burn_in : int, default=100
+        Number of values left out before the first one.
+
+    Raises
+    ------
+    ValueError
+        If ``mu`` or ``x`` is out of range.
     """
 
-    # mu=2.0 exactly is degenerate in float64 (hits rational periodic orbits).
-    # mu=1.9999 retains full chaos with uniform-like density.
     mu: float = 1.9999
     x: float = 0.37
     burn_in: int = 100
     _state: float = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        """Check ``x`` and ``mu``, then run the burn-in iterations from ``x``."""
-        if not 0.0 < self.x < 1.0:
-            raise ValueError(f"x must be in (0, 1), got {self.x}")
-        if not 1.0 < self.mu <= 2.0:
-            raise ValueError(f"mu must be in (1, 2], got {self.mu}")
-        self._state = self.x
-        for _ in range(self.burn_in):
-            self._state = self._step(self._state)
+        """Check ``mu`` and go to the end of the burn-in."""
+        if not 1.0 < self.mu < 2.0:
+            raise ValueError(f"mu must be in (1, 2), got {self.mu}")
+        self.reset()
 
     def _step(self, s: float) -> float:
+        """Return the state after ``s``; a state next to 0 is moved away from it."""
         s = self.mu * min(s, 1.0 - s)
-        # Guard against collapse to 0 (fixed point at mu=2.0)
         if s < 1e-15:
             s = 1e-10
         return s
 
     def random(self, size: int) -> np.ndarray[Any, Any]:
-        """Generate *size* chaotic floats in (0, 1)."""
+        """Return the next values of the sequence.
+
+        Parameters
+        ----------
+        size : int
+            Number of values.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Values between 0 and 1; each is the map of the one before.
+        """
         out = np.empty(size, dtype=np.float64)
         s = self._state
         for i in range(size):
@@ -253,17 +349,54 @@ class TentMapRNG:
         return out
 
     def generate_bitstream(self, p: float, length: int) -> np.ndarray[Any, Any]:
-        """Generate SC bitstream where P(bit=1) ~ *p*."""
-        vals = self.random(length)
-        return (vals < p).astype(np.uint8)
+        """Return a stream in which a bit is 1 where the value lies below ``p``.
+
+        The share of ones is ``p`` as far as the values are uniform: to about 0.001 for the default
+        ``mu``, and not at all for a ``mu`` far below 2. As in
+        :meth:`ChaoticRNG.generate_bitstream`, neighbouring bits depend on one another.
+
+        Parameters
+        ----------
+        p : float
+            Share of ones, between 0 and 1.
+        length : int
+            Number of bits.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Bits as ``uint8``.
+
+        Raises
+        ------
+        ValueError
+            If ``p`` is not a probability.
+        """
+        if not 0.0 <= p <= 1.0:
+            raise ValueError(f"p must be in [0, 1], got {p}")
+        return (self.random(length) < p).astype(np.uint8)
 
     def reset(self, x: float | None = None) -> None:
-        """Reset to initial condition (with fresh burn-in)."""
-        self._state = x if x is not None else self.x
+        """Start again, with the burn-in.
+
+        Parameters
+        ----------
+        x : float | None, default=None
+            Start value; ``None`` takes that of the generator.
+
+        Raises
+        ------
+        ValueError
+            If the start value is out of range.
+        """
+        start = self.x if x is None else x
+        if not 0.0 < start < 1.0:
+            raise ValueError(f"x must be in (0, 1), got {start}")
+        self._state = start
         for _ in range(self.burn_in):
             self._state = self._step(self._state)
 
     @property
     def state(self) -> float:
-        """Current internal state."""
+        """Last value of the sequence."""
         return self._state

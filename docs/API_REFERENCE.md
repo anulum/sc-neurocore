@@ -11336,77 +11336,88 @@ str
 ## Module `chaos.rng`
 
 ### Class `ChaoticRNG`
-Logistic-map chaotic RNG for SC bitstream generation.
+Sequence of the logistic map ``x_(n+1) = r x_n (1 - x_n)``.
 
-x_{n+1} = r * x_n * (1 - x_n)
+At ``r = 4`` the values have the density ``1 / (pi sqrt(x (1 - x)))`` on (0, 1), the Beta
+distribution with both parameters 1/2: mean 1/2, variance 1/8, and most values near 0 and 1.
+They are not uniform. The transform ``(2 / pi) arcsin(sqrt(x))`` makes them so (Phatak and Rao
+1995, equation 2.3, in another notation), and :meth:`generate_bitstream` applies it.
 
-At r=4.0 the logistic map is fully chaotic with Lyapunov exponent
-ln(2) ~ 0.693 and an invariant density Beta(0.5, 0.5) on (0, 1).
-The 100-step burn-in discards transients from the initial condition.
+Below 4 the density has no such formula, and in windows of ``r``, for instance around 3.83, the
+sequence is a short cycle.
 
-Parameters
+Attributes
 ----------
-r : float
-    Bifurcation parameter. Must be in (3.57, 4.0&#93; for chaos.
-    Default 4.0 gives maximal chaos.
-x : float
-    Initial condition in (0, 1). Avoid 0.0, 0.5, 1.0 exactly
-    (these are fixed/periodic points at r=4).
-burn_in : int
-    Steps to discard before first output.
+r : float, default=4.0
+    Parameter of the map, above 3.57 and not above 4.
+x : float, default=0.37
+    Start value between 0 and 1.
+burn_in : int, default=100
+    Number of values left out before the first one.
 
-Example
--------
+Raises
+------
+ValueError
+    If ``r`` or ``x`` is out of range, or if ``x`` leads to a fixed point of the map, as 1/4 and
+    3/4 do at ``r = 4``.
+
+Examples
+--------
 >>> rng = ChaoticRNG(r=4.0, x=0.37)
 >>> bits = rng.generate_bitstream(p=0.5, length=1000)
 >>> bool(0.4 < bits.mean() < 0.6)
 True
 
 - **__post_init__**()
-  - Check ``x`` and ``r``, then run the burn-in iterations from ``x``.
+  - Check ``r`` and go to the end of the burn-in.
 - **random**(size)
-  - Generate *size* chaotic floats in (0, 1).
+  - Return the next values of the sequence.
 - **random_vectorized**(size, n_maps)
-  - Generate samples from *n_maps* independent logistic maps in parallel.
+  - Return values of several sequences in turn.
 - **generate_bitstream**(p, length)
-  - Generate SC bitstream where P(bit=1) ~ *p*.
+  - Return a stream in which a share ``p`` of the bits is 1.
 - **lyapunov_exponent**(n_steps)
-  - Estimate the maximal Lyapunov exponent via derivative averaging.
+  - Estimate the Lyapunov exponent as the mean of ``ln |r (1 - 2 x_n)|``.
 - **shannon_entropy**(n_samples, n_bins)
-  - Estimate Shannon entropy of the chaotic sequence in bits.
+  - Estimate the entropy of the values in equal bins.
 - **autocorrelation**(n_samples, max_lag)
-  - Compute autocorrelation of the chaotic sequence up to *max_lag*.
+  - Estimate the autocorrelation of the values.
 - **reset**(x)
-  - Reset to initial condition (with fresh burn-in).
+  - Start again, with the burn-in.
 - **state**()
-  - Current internal state.
+  - Last value of the sequence.
 
 ### Class `TentMapRNG`
-Tent map chaotic RNG — piecewise linear alternative to logistic map.
+Sequence of the tent map ``x_(n+1) = mu min(x_n, 1 - x_n)``.
 
-x_{n+1} = mu * min(x_n, 1 - x_n)
+The values fill the interval from ``mu (1 - mu / 2)`` to ``mu / 2``. The nearer ``mu`` is to 2,
+the nearer they come to the uniform distribution on (0, 1). At 2 itself each step takes one bit
+from a binary number, so a sequence is over after some 50 steps; that value is refused.
 
-At mu=2.0 the tent map is topologically conjugate to the logistic map
-at r=4.0 but has uniform invariant density on (0, 1) — better for
-SC bitstream generation where uniform marginals are desired.
-
-Parameters
+Attributes
 ----------
-mu : float
-    Slope parameter. Must be in (1, 2&#93; for chaos. Default 2.0.
-x : float
-    Initial condition in (0, 1).
+mu : float, default=1.9999
+    Slope of the map, above 1 and below 2.
+x : float, default=0.37
+    Start value between 0 and 1.
+burn_in : int, default=100
+    Number of values left out before the first one.
+
+Raises
+------
+ValueError
+    If ``mu`` or ``x`` is out of range.
 
 - **__post_init__**()
-  - Check ``x`` and ``mu``, then run the burn-in iterations from ``x``.
+  - Check ``mu`` and go to the end of the burn-in.
 - **random**(size)
-  - Generate *size* chaotic floats in (0, 1).
+  - Return the next values of the sequence.
 - **generate_bitstream**(p, length)
-  - Generate SC bitstream where P(bit=1) ~ *p*.
+  - Return a stream in which a bit is 1 where the value lies below ``p``.
 - **reset**(x)
-  - Reset to initial condition (with fresh burn-in).
+  - Start again, with the burn-in.
 - **state**()
-  - Current internal state.
+  - Last value of the sequence.
 
 ---
 

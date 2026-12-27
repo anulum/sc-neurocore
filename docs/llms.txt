@@ -230,7 +230,7 @@
 - [Adapters](https://anulum.github.io/sc-neurocore/api/adapters/): Domain-specific adapter layer.
 - [Audio](https://anulum.github.io/sc-neurocore/api/audio/): Audio entrainment pipeline: adaptive session engine, entrainment verification scoring (EVS), SSGF-based geometry-to-audio mapping, and per-user profile persistence.
 - [Bio](https://anulum.github.io/sc-neurocore/api/bio/): Biological computing interfaces: DNA-based weight storage, gene regulatory network modulation, and neuromodulatory dynamics (dopamine, serotonin, norepinephrine).
-- [Chaos](https://anulum.github.io/sc-neurocore/api/chaos/): Deterministic-chaos random number generators for stochastic computing bitstream encoding.
+- [Chaos](https://anulum.github.io/sc-neurocore/api/chaos/): sc_neurocore.chaos makes number sequences from two chaotic maps, and bitstreams from those numbers.
 - [Core Modules](https://anulum.github.io/sc-neurocore/api/core/): Central infrastructure: model definition language parser, simulation orchestrator, and tensor streaming for spike data.
 - [Dashboard](https://anulum.github.io/sc-neurocore/api/dashboard/): Text-based dashboard for monitoring spiking network simulations in the terminal.
 - [Generative](https://anulum.github.io/sc-neurocore/api/generative/): Spike-driven generative models: audio synthesis from neural activity, text generation via spiking language models, and 3D mesh generation.

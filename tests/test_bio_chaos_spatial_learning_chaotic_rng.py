@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.chaos.rng import (
     ChaoticRNG,
 )
@@ -20,9 +21,9 @@ class TestChaoticRNG:
     """The chaotic logistic-map random generator."""
 
     def test_burn_in_changes_state(self) -> None:
-        """Burn-in moves the state from its seed."""
-        rng = ChaoticRNG()
-        assert rng.x != 0.5
+        """Burn-in moves the state from its start, and none leaves it there."""
+        assert ChaoticRNG(x=0.37, burn_in=0).state == 0.37
+        assert ChaoticRNG(x=0.37, burn_in=1).state == 4.0 * 0.37 * 0.63
 
     def test_random_shape_and_range(self) -> None:
         """Random values have the asked shape and lie in [0, 1]."""
@@ -47,7 +48,7 @@ class TestChaoticRNG:
         assert np.all(ChaoticRNG().generate_bitstream(0.0, 100) == 0)
         assert np.all(ChaoticRNG().generate_bitstream(1.0, 100) == 1)
 
-    def test_autocorrelation_at_the_fixed_point_is_zero(self) -> None:
-        """At the logistic map's fixed point (x = 0.75, r = 4) the sequence is constant, so every lag reads 0."""
-        acf = ChaoticRNG(x=0.75, r=4.0).autocorrelation(n_samples=100, max_lag=5)
-        np.testing.assert_array_equal(acf, np.zeros(6))
+    def test_the_fixed_point_is_refused(self) -> None:
+        """At the logistic map's fixed point (x = 0.75, r = 4) the sequence would be constant."""
+        with pytest.raises(ValueError, match="fixed point"):
+            ChaoticRNG(x=0.75, r=4.0)

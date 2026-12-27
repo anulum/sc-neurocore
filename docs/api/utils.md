@@ -25,8 +25,9 @@ for `encode()`.
 - Inputs are first mapped into unipolar probability.
 - Output is produced with the same bitstream interface as Bernoulli/Sobol.
 - The encode/decode API and output semantics remain unchanged.
-- Equal seeds initialise the same logistic-map state; different seeds initialise
-  different states.
+- Equal seeds give the same stream and different seeds another one; without a seed
+  the stream is that of the default start of the generator.
+- Neighbouring bits depend on one another; see the page of the generators.
 
 For chaotic-rng test coverage and implementation details:
 

@@ -43,13 +43,11 @@ class TestChaoticRNG:
         assert set(np.unique(bs)).issubset({0, 1})
 
     def test_generate_bitstream_probability(self) -> None:
-        """A stream at probability 0.5 is neither all zeros nor all ones."""
-        # x=0.5 is a fixed point for r=4, so use a different init
-        rng = ChaoticRNG(r=4.0, x=0.3)
-        bs = rng.generate_bitstream(0.4, 10000)
-        # Chaotic logistic map has arcsine distribution, not uniform.
-        # Bitstream probability won't exactly match p, but should be non-trivial.
-        assert 0.0 < bs.mean() < 1.0
+        """A stream at probability 0.4 has that share of ones."""
+        bs = ChaoticRNG(r=4.0, x=0.3).generate_bitstream(0.4, 10_000)
+        # Six standard deviations of a mean of 10,000 bits that vary up to 2.2 times as much as
+        # independent ones.
+        assert abs(bs.mean() - 0.4) < 6.0 * np.sqrt(2.2 * 0.25 / 10_000)
 
     def test_deterministic_same_init(self) -> None:
         """Two generators from the same state draw the same values."""

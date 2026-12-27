@@ -517,8 +517,12 @@ class BitstreamEncoder:
             )
             from sc_neurocore.chaos.rng import ChaoticRNG
 
-            x0 = (self.seed % 997) / 1000.0 + 0.001 if self.seed is not None else 0.5
-            self._chaotic_rng = ChaoticRNG(r=4.0, x=x0)
+            if self.seed is None:
+                self._chaotic_rng = ChaoticRNG()
+            else:
+                word = np.random.SeedSequence(self.seed % 2**64).generate_state(1)[0]
+                # An odd multiple of 2^-33, so never 1/4 or 3/4, where the map stands still.
+                self._chaotic_rng = ChaoticRNG(x=(int(word) + 0.5) / 2**32)
         elif self.mode != "sobol":
             raise SCEncodingError(f"Unknown mode: {self.mode}")
 

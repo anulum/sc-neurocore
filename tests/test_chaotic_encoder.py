@@ -4,58 +4,58 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tests for chaotic RNG → BitstreamEncoder integration
+# SC-NeuroCore — Tests of the bitstream encoder in chaotic mode
 
-"""Tests for BitstreamEncoder mode='chaotic' (logistic map RNG)."""
+"""The bitstream encoder with the logistic map as its source of numbers."""
+
+from __future__ import annotations
 
 import numpy as np
+import pytest
 
-from sc_neurocore.utils.bitstreams import BitstreamEncoder, bitstream_to_probability
+from sc_neurocore.utils.bitstreams import BitstreamEncoder
+
+_LENGTH = 10_000
+#: Six standard deviations of a share of bits whose sum varies up to 2.2 times as much as for
+#: independent ones.
+_TOLERANCE = 6.0 * np.sqrt(2.2 * 0.25 / _LENGTH)
 
 
-class TestChaoticEncoder:
-    def test_encode_returns_binary(self):
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=256, mode="chaotic", seed=42)
-        bits = enc.encode(0.5)
-        assert bits.dtype == np.uint8
-        assert set(np.unique(bits)).issubset({0, 1})
+def _encoder(seed: int | None, length: int = _LENGTH) -> BitstreamEncoder:
+    """Return a chaotic encoder for values from -1 to 3."""
+    return BitstreamEncoder(x_min=-1.0, x_max=3.0, length=length, mode="chaotic", seed=seed)
 
-    def test_encode_shape(self):
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=512, mode="chaotic", seed=42)
-        bits = enc.encode(0.7)
-        assert bits.shape == (512,)
 
-    def test_probability_convergence(self):
-        """Chaotic bitstream should converge to target probability."""
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=10000, mode="chaotic", seed=42)
-        bits = enc.encode(0.6)
-        p_hat = bitstream_to_probability(bits)
-        np.testing.assert_allclose(p_hat, 0.6, atol=0.05)
+@pytest.mark.parametrize("seed", [None, 0, 42, 249, 499, 749, -5, 2**40])
+def test_every_seed_encodes_the_value(seed: int | None) -> None:
+    """The share of ones is the place of the value in its range, whatever the seed.
 
-    def test_decode_roundtrip(self):
-        # Logistic map has arcsine distribution, so convergence is slower than Bernoulli
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=10000, mode="chaotic", seed=42)
-        x = 0.5
-        bits = enc.encode(x)
-        x_rec = enc.decode(bits)
-        np.testing.assert_allclose(x_rec, x, atol=0.1)
+    A start at 1/4, 1/2 or 3/4 would leave the map at one value and the bits all alike.
+    """
+    encoder = _encoder(seed)
+    for value, share in ((-0.6, 0.1), (1.0, 0.5), (2.6, 0.9)):
+        bits = encoder.encode(value)
+        assert bits.shape == (_LENGTH,) and bits.dtype == np.uint8
+        assert bits.mean() == pytest.approx(share, abs=_TOLERANCE)
+        assert encoder.decode(bits) == pytest.approx(value, abs=4.0 * _TOLERANCE)
 
-    def test_deterministic_same_seed(self):
-        enc_a = BitstreamEncoder(x_min=0.0, x_max=1.0, length=100, mode="chaotic", seed=99)
-        enc_b = BitstreamEncoder(x_min=0.0, x_max=1.0, length=100, mode="chaotic", seed=99)
-        np.testing.assert_array_equal(enc_a.encode(0.5), enc_b.encode(0.5))
 
-    def test_different_seeds_differ(self):
-        enc_a = BitstreamEncoder(x_min=0.0, x_max=1.0, length=100, mode="chaotic", seed=1)
-        enc_b = BitstreamEncoder(x_min=0.0, x_max=1.0, length=100, mode="chaotic", seed=2)
-        assert not np.array_equal(enc_a.encode(0.5), enc_b.encode(0.5))
+def test_the_ends_of_the_range_are_exact() -> None:
+    """The smallest value gives only zeros and the largest only ones."""
+    encoder = _encoder(42, 200)
+    assert not encoder.encode(-1.0).any()
+    assert encoder.encode(3.0).all()
 
-    def test_zero_encodes_all_zeros(self):
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=200, mode="chaotic", seed=42)
-        bits = enc.encode(0.0)
-        assert np.all(bits == 0)
 
-    def test_one_encodes_all_ones(self):
-        enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=200, mode="chaotic", seed=42)
-        bits = enc.encode(1.0)
-        assert np.all(bits == 1)
+def test_a_seed_names_one_stream() -> None:
+    """Equal seeds repeat the stream, and other seeds give another one."""
+    first = _encoder(1, 200).encode(1.0)
+    np.testing.assert_array_equal(first, _encoder(1, 200).encode(1.0))
+    for other in (2, 998, 1995):
+        assert not np.array_equal(first, _encoder(other, 200).encode(1.0))
+
+
+def test_streams_of_two_seeds_multiply() -> None:
+    """The AND of two streams from different seeds has the product of their shares."""
+    product = _encoder(1).encode(0.2) & _encoder(2).encode(0.6)
+    assert product.mean() == pytest.approx(0.3 * 0.4, abs=_TOLERANCE)

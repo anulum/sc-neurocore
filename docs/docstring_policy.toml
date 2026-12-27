@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6593
+expected_file_count = 6594
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -551,6 +551,10 @@ rationale = "Evidence contract for the controlled SC stochastic adaptation bench
 [[file]]
 path = "tests/test_cdc_synchroniser_rtl.py"
 rationale = "Check each way of crossing in the netlist, and run it between clocks of any ratio."
+
+[[file]]
+path = "tests/test_chaotic_encoder.py"
+rationale = "Tests of the bitstream encoder in chaotic mode for the starts at which the logistic map stands still."
 
 [[file]]
 path = "tests/test_cli_mapping.py"
