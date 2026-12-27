@@ -16,7 +16,6 @@ from sc_neurocore.analysis.spike_stats import autocorrelation_time
 from sc_neurocore.analysis.spike_stats import coincidence_index
 from sc_neurocore.analysis.spike_stats import covariance_matrix
 from sc_neurocore.analysis.spike_stats import joint_psth
-from sc_neurocore.analysis.spike_stats import noise_correlation
 from sc_neurocore.analysis.spike_stats import signal_correlation
 from sc_neurocore.analysis.spike_stats import spike_count_covariance
 from sc_neurocore.analysis.spike_stats import spike_time_tiling_coefficient
@@ -60,12 +59,6 @@ class TestSynchrony:
         """The autocorrelation time of a Poisson train is non-negative."""
         tau = autocorrelation_time(poisson_train)
         assert tau >= 0
-
-    def test_noise_correlation(self, population: list[np.ndarray[Any, Any]]) -> None:
-        """The noise correlation of five trains is 5x5 with ones on the diagonal."""
-        nc = noise_correlation(population)
-        assert nc.shape == (5, 5)
-        assert np.allclose(np.diag(nc), 1.0)
 
     def test_signal_correlation(self, population: list[np.ndarray[Any, Any]]) -> None:
         """The signal correlation of five trains is 5x5."""

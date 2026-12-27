@@ -20,6 +20,7 @@ import numpy as np
 from sc_neurocore.utils.steps import steps_within
 
 from .basic import bin_spike_train, spike_times
+from .lfp import _averaged_coherence
 
 _HAS_RUST = False
 _ssc: Any = None  # the optional native extension
@@ -43,18 +44,18 @@ def cross_correlation(
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First one-dimensional spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second one-dimensional spike train.
-    max_lag_ms : float
+    max_lag_ms : float, default=50.0
         Maximum lag magnitude in milliseconds; must be finite and non-negative.
-    dt : float
+    dt : float, default=0.001
         Sampling timestep in seconds; must be finite and positive.
 
     Returns
     -------
-    tuple of numpy.ndarray
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
         ``(correlation, lags_ms)`` spanning ``[-max_lag, +max_lag]`` timesteps;
         lags whose magnitude reaches or exceeds the shared train length carry
         zero overlap and evaluate to ``0.0``.
@@ -133,14 +134,14 @@ def pairwise_correlation(
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
+    trains : list[np.ndarray[Any, Any]]
         Binary spike trains aligned to a shared sampling clock.
-    dt : float
+    dt : float, default=0.001
         Sampling timestep in seconds (retained for API symmetry).
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Symmetric ``(n_neurons, n_neurons)`` correlation matrix, or ``(1, 0)``
         when ``trains`` is empty.
     """
@@ -163,13 +164,13 @@ def event_synchronization(
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First binary spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second binary spike train.
-    dt : float
+    dt : float, default=0.001
         Sampling timestep in seconds.
-    tau_ms : float
+    tau_ms : float, default=5.0
         Coincidence tolerance window in milliseconds.
 
     Returns
@@ -200,40 +201,40 @@ def event_synchronization(
 
 
 def spike_train_coherence(
-    train_a: np.ndarray[Any, Any], train_b: np.ndarray[Any, Any], dt: float = 0.001
+    train_a: np.ndarray[Any, Any],
+    train_b: np.ndarray[Any, Any],
+    dt: float = 0.001,
+    segment: int | None = None,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Compute magnitude-squared spectral coherence between two spike trains.
+    """Compute the magnitude-squared coherence between two spike trains.
+
+    The spectra are averaged over half-overlapping segments with a Hann window (Welch 1967); of a
+    single segment the coherence is 1 at every frequency. Independent trains give about 1 divided
+    by the number of segments and not 0.
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First binary spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second binary spike train.
-    dt : float
-        Sampling timestep in seconds.
+    dt : float, default=0.001
+        Time step (s).
+    segment : int | None, default=None
+        Samples per segment; ``None`` cuts the recording into eight segments.
 
     Returns
     -------
-    tuple of numpy.ndarray
-        ``(coherence, freqs_hz)`` across real FFT frequencies, or two empty
-        arrays when fewer than two samples are shared.
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        Coherence in [0, 1] and the frequencies (Hz); 0 where one of the trains has no power, and
+        two empty arrays for fewer than nine shared samples.
+
+    Raises
+    ------
+    ValueError
+        If the segment does not fit twice into the recording.
     """
-    n = min(train_a.size, train_b.size)
-    if n < 2:
-        return np.array([]), np.array([])
-    a = train_a[:n].astype(np.float64) - train_a[:n].mean()
-    b = train_b[:n].astype(np.float64) - train_b[:n].mean()
-    fa = np.fft.rfft(a)
-    fb = np.fft.rfft(b)
-    pab = fa * np.conj(fb)
-    paa = np.abs(fa) ** 2
-    pbb = np.abs(fb) ** 2
-    denom = paa * pbb
-    denom[denom == 0] = 1e-30
-    coh = np.abs(pab) ** 2 / denom
-    freqs = np.fft.rfftfreq(n, d=dt)
-    return coh, freqs
+    return _averaged_coherence(train_a, train_b, dt, segment)
 
 
 def spike_time_tiling_coefficient(
@@ -246,13 +247,13 @@ def spike_time_tiling_coefficient(
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First binary spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second binary spike train.
-    dt_param : float
+    dt_param : float, default=0.001
         Sampling timestep in seconds.
-    delta_ms : float
+    delta_ms : float, default=5.0
         Symmetric coincidence half-window in milliseconds.
 
     Returns
@@ -315,14 +316,14 @@ def covariance_matrix(
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
+    trains : list[np.ndarray[Any, Any]]
         Binary spike trains across neurons.
-    bin_size : int
+    bin_size : int, default=10
         Number of timesteps per count bin.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         ``(n_neurons, n_neurons)`` sample covariance matrix across bins.
     """
     binned = [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
@@ -338,11 +339,11 @@ def autocorrelation_time(
 
     Parameters
     ----------
-    binary_train : numpy.ndarray
+    binary_train : np.ndarray[Any, Any]
         Binary spike train.
-    dt : float
+    dt : float, default=0.001
         Sampling timestep in seconds.
-    max_lag_ms : float
+    max_lag_ms : float, default=100.0
         Maximum integration lag in milliseconds.
 
     Returns
@@ -364,59 +365,86 @@ def autocorrelation_time(
     return float(tau)
 
 
+def _counts_by_trial(trains: list[np.ndarray[Any, Any]], bin_size: int) -> np.ndarray[Any, Any]:
+    """Return the spike counts by neuron, trial and bin; a one-dimensional train is one trial."""
+    trials = [np.atleast_2d(np.asarray(train)) for train in trains]
+    if any(train.ndim != 2 for train in trials) or len({train.shape[0] for train in trials}) != 1:
+        raise ValueError("every neuron needs an array of trials by steps with the same trials")
+    counts = [[bin_spike_train(row, bin_size) for row in train] for train in trials]
+    shortest = min(row.size for train in counts for row in train)
+    return np.array([[row[:shortest] for row in train] for train in counts], dtype=np.float64)
+
+
+def _correlation_of_rows(rows: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return the Pearson correlation of centred rows; 0 where a row does not vary."""
+    size = np.sqrt((rows**2).sum(axis=1))
+    scale = np.outer(size, size)
+    result: np.ndarray[Any, Any] = np.divide(
+        rows @ rows.T, scale, out=np.zeros_like(scale), where=scale > 0.0
+    )
+    np.fill_diagonal(result, 1.0)
+    return result
+
+
 def noise_correlation(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 50
 ) -> np.ndarray[Any, Any]:
-    """Compute residual noise correlation across binned spike trains (Averbeck & Lee, 2006).
+    """Compute the noise correlation of neurons over repeated trials (Averbeck and Lee, 2006).
+
+    It is the correlation of what remains of the spike counts after the mean over the trials of
+    the same stimulus is taken from every neuron and bin: the variability that two neurons share.
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
-        Binary spike trains across neurons.
-    bin_size : int
-        Number of timesteps per count bin.
+    trains : list[np.ndarray[Any, Any]]
+        One array per neuron with one binary spike train per row; row ``k`` is the same trial for
+        all neurons.
+    bin_size : int, default=50
+        Number of time steps per count bin.
 
     Returns
     -------
-    numpy.ndarray
-        Symmetric ``(n_neurons, n_neurons)`` residual correlation matrix.
+    np.ndarray[Any, Any]
+        Symmetric matrix with one row per neuron; 0 for a neuron whose counts do not vary from
+        trial to trial.
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two trials, or the neurons have different numbers of trials.
     """
-    binned = [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
-    min_bins = min(b.size for b in binned)
-    mat = np.array([b[:min_bins] for b in binned])
-    residuals = mat - mat.mean(axis=0, keepdims=True)
-    n = len(trains)
-    corr = np.eye(n)
-    for i in range(n):
-        for j in range(i + 1, n):
-            std_i = residuals[i].std()
-            std_j = residuals[j].std()
-            if std_i > 0 and std_j > 0:
-                corr[i, j] = corr[j, i] = np.mean(residuals[i] * residuals[j]) / (std_i * std_j)
-    return corr
+    counts = _counts_by_trial(trains, bin_size)
+    if counts.shape[1] < 2:
+        raise ValueError("noise_correlation needs at least two trials per neuron")
+    residuals = counts - counts.mean(axis=1, keepdims=True)
+    return _correlation_of_rows(residuals.reshape(len(trains), -1))
 
 
 def signal_correlation(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 50
 ) -> np.ndarray[Any, Any]:
-    """Compute binned signal Pearson correlation across spike trains.
+    """Compute the correlation of the neurons' mean responses over time.
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
-        Binary spike trains across neurons.
-    bin_size : int
-        Number of timesteps per count bin.
+    trains : list[np.ndarray[Any, Any]]
+        One array per neuron with one binary spike train per row, or a single train. The counts are
+        averaged over the trials first.
+    bin_size : int, default=50
+        Number of time steps per count bin.
 
     Returns
     -------
-    numpy.ndarray
-        ``(n_neurons, n_neurons)`` Pearson correlation matrix of binned counts.
+    np.ndarray[Any, Any]
+        Symmetric matrix with one row per neuron; 0 for a neuron whose mean response is constant.
+
+    Raises
+    ------
+    ValueError
+        If the neurons have different numbers of trials.
     """
-    binned = [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
-    min_bins = min(b.size for b in binned)
-    mat = np.array([b[:min_bins] for b in binned])
-    return np.asarray(np.corrcoef(mat))
+    responses = _counts_by_trial(trains, bin_size).mean(axis=1)
+    return _correlation_of_rows(responses - responses.mean(axis=1, keepdims=True))
 
 
 def spike_count_covariance(
@@ -426,14 +454,14 @@ def spike_count_covariance(
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
+    trains : list[np.ndarray[Any, Any]]
         Binary spike trains across neurons.
-    window : int
+    window : int, default=50
         Number of timesteps per count window.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         ``(n_neurons, n_neurons)`` windowed spike-count covariance matrix.
     """
     return covariance_matrix(trains, bin_size=window)
@@ -446,16 +474,16 @@ def joint_psth(
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First binary spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second binary spike train.
-    bin_size : int
+    bin_size : int, default=10
         Number of timesteps per count bin.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Two-dimensional ``(n_bins, n_bins)`` outer-product covariance matrix.
     """
     ca = bin_spike_train(train_a, bin_size).astype(np.float64)
@@ -477,13 +505,13 @@ def coincidence_index(
 
     Parameters
     ----------
-    train_a : numpy.ndarray
+    train_a : np.ndarray[Any, Any]
         First binary spike train.
-    train_b : numpy.ndarray
+    train_b : np.ndarray[Any, Any]
         Second binary spike train.
-    dt : float
+    dt : float, default=0.001
         Sampling timestep in seconds.
-    delta_ms : float
+    delta_ms : float, default=2.0
         Coincidence half-window in milliseconds.
 
     Returns

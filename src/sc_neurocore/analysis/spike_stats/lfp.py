@@ -6,68 +6,149 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-LFP coupling: phase locking, coherence, phase
 
-"""Spike-LFP coupling: phase locking, coherence, phase histograms."""
+"""Spike-LFP coupling: phase locking, coherence, phase histograms.
+
+The phase functions read the phase of the whole signal that they get. Filter the LFP to the band of
+interest first; a broadband signal has no single phase.
+"""
 
 from __future__ import annotations
 
 from typing import Any
+
 import numpy as np
+from scipy.signal import csd, hilbert, welch
+
+#: Below this number of samples not even two half-overlapping segments of two samples fit.
+_SHORTEST_RECORDING = 9
+
+
+def _averaged_coherence(
+    x: np.ndarray[Any, Any], y: np.ndarray[Any, Any], dt: float, segment: int | None
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return the magnitude-squared coherence averaged over half-overlapping Hann segments."""
+    n = min(x.size, y.size)
+    if segment is None:
+        if n < _SHORTEST_RECORDING:
+            return np.array([]), np.array([])
+        segment = 2 * n // 9  # eight segments
+    elif not 2 <= segment <= 2 * n // 3:
+        raise ValueError(
+            f"segment must be at least 2 and fit twice into {n} samples with half overlap, "
+            f"got {segment!r}"
+        )
+    settings: dict[str, Any] = {"fs": 1.0 / dt, "window": "hann", "nperseg": segment}
+    a, b = x[:n].astype(np.float64), y[:n].astype(np.float64)
+    freqs, cross = csd(a, b, **settings)
+    power = welch(a, **settings)[1] * welch(b, **settings)[1]
+    coherence = np.divide(np.abs(cross) ** 2, power, out=np.zeros_like(power), where=power > 0.0)
+    return np.minimum(coherence, 1.0), freqs
+
+
+def _phase(lfp_signal: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return the phase of the analytic signal of the LFP without its mean."""
+    centred = lfp_signal.astype(np.float64) - lfp_signal.mean()
+    if not np.any(centred):
+        raise ValueError("lfp_signal is constant and has no phase")
+    phase: np.ndarray[Any, Any] = np.angle(hilbert(centred))
+    return phase
 
 
 def phase_locking_value(
     binary_train: np.ndarray[Any, Any], lfp_signal: np.ndarray[Any, Any]
 ) -> float:
-    """Phase locking value (PLV) between spikes and LFP phase.
+    """Compute the phase-locking value between spikes and the LFP phase.
 
-    Extracts instantaneous phase of LFP via Hilbert transform,
-    then computes PLV = |mean(exp(j*phase_at_spikes))|.
+    It is ``|mean(exp(i * phase))|`` over the phases of the analytic signal at the spikes: 1 when
+    all spikes fall on one phase, near 0 when they fall on any.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train; a positive sample is a spike.
+    lfp_signal : np.ndarray[Any, Any]
+        Signal with the same time steps, filtered to one band.
+
+    Returns
+    -------
+    float
+        Value in [0, 1]; 0 without spikes.
+
+    Raises
+    ------
+    ValueError
+        If the signal is constant.
     """
     n = min(binary_train.size, lfp_signal.size)
-    analytic = np.fft.ifft(
-        np.fft.fft(lfp_signal[:n].astype(np.float64)) * 2 * (np.arange(n) > 0).astype(np.float64)
-    )
-    phase = np.angle(analytic)
-    spike_idx = np.where(binary_train[:n] > 0)[0]
-    if spike_idx.size == 0:
+    spikes = binary_train[:n] > 0
+    if not np.any(spikes):
         return 0.0
-    return float(np.abs(np.mean(np.exp(1j * phase[spike_idx]))))
+    return float(np.abs(np.mean(np.exp(1j * _phase(lfp_signal[:n])[spikes]))))
 
 
 def spike_field_coherence(
-    binary_train: np.ndarray[Any, Any], lfp_signal: np.ndarray[Any, Any], dt: float = 0.001
+    binary_train: np.ndarray[Any, Any],
+    lfp_signal: np.ndarray[Any, Any],
+    dt: float = 0.001,
+    segment: int | None = None,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Spike-field coherence (SFC) between binary train and LFP.
+    """Compute the magnitude-squared coherence between a spike train and the LFP.
 
-    Returns (coherence, freqs_hz). SFC = |S_xy|^2 / (S_xx * S_yy).
+    ``|S_xy|^2 / (S_xx * S_yy)`` needs spectra that are averaged over segments; of a single one it
+    is 1 at every frequency. The segments overlap by half and carry a Hann window (Welch 1967).
+    Independent signals give about 1 divided by the number of segments and not 0.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train.
+    lfp_signal : np.ndarray[Any, Any]
+        Signal with the same time steps.
+    dt : float, default=0.001
+        Time step (s).
+    segment : int | None, default=None
+        Samples per segment; ``None`` cuts the recording into eight segments.
+
+    Returns
+    -------
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        Coherence in [0, 1] and the frequencies (Hz); 0 where one of the signals has no power, and
+        two empty arrays for fewer than nine samples.
+
+    Raises
+    ------
+    ValueError
+        If the segment does not fit twice into the recording.
     """
-    n = min(binary_train.size, lfp_signal.size)
-    if n < 2:
-        return np.array([]), np.array([])
-    a = binary_train[:n].astype(np.float64) - binary_train[:n].mean()
-    b = lfp_signal[:n].astype(np.float64) - lfp_signal[:n].mean()
-    fa, fb = np.fft.rfft(a), np.fft.rfft(b)
-    sab = fa * np.conj(fb)
-    saa = np.abs(fa) ** 2
-    sbb = np.abs(fb) ** 2
-    denom = saa * sbb
-    denom[denom == 0] = 1e-30
-    sfc = np.abs(sab) ** 2 / denom
-    return sfc, np.fft.rfftfreq(n, d=dt)
+    return _averaged_coherence(binary_train, lfp_signal, dt, segment)
 
 
 def spike_phase_histogram(
     binary_train: np.ndarray[Any, Any], lfp_signal: np.ndarray[Any, Any], n_bins: int = 36
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Histogram of LFP phase at spike times.
+    """Count the spikes by the LFP phase at which they fall.
 
-    Returns (counts, bin_centers_rad) with bins spanning [-pi, pi].
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train; a positive sample is a spike.
+    lfp_signal : np.ndarray[Any, Any]
+        Signal with the same time steps, filtered to one band.
+    n_bins : int, default=36
+        Number of equal bins between -pi and pi.
+
+    Returns
+    -------
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        Counts and the centres of the bins (rad).
+
+    Raises
+    ------
+    ValueError
+        If the signal is constant.
     """
     n = min(binary_train.size, lfp_signal.size)
-    analytic = np.fft.ifft(
-        np.fft.fft(lfp_signal[:n].astype(np.float64)) * 2 * (np.arange(n) > 0).astype(np.float64)
-    )
-    phase = np.angle(analytic)
-    spike_phases = phase[binary_train[:n] > 0]
+    spike_phases = _phase(lfp_signal[:n])[binary_train[:n] > 0]
     edges = np.linspace(-np.pi, np.pi, n_bins + 1)
     hist, _ = np.histogram(spike_phases, bins=edges)
     centers = (edges[:-1] + edges[1:]) / 2

@@ -114,12 +114,12 @@ Cross-correlation, synchrony, and covariance measures.
 | `cross_correlation(a, b, max_lag_ms, dt)` | Cross-correlogram between two binary trains |
 | `pairwise_correlation(trains, dt)` | Pairwise Pearson correlation matrix across neurons |
 | `event_synchronization(a, b, dt, tau_ms)` | Quian Quiroga et al. 2002 event synchronization |
-| `spike_train_coherence(a, b, dt)` | Magnitude-squared coherence between spike trains |
+| `spike_train_coherence(a, b, dt, segment)` | Magnitude-squared coherence averaged over half-overlapping segments (Welch 1967) |
 | `spike_time_tiling_coefficient(a, b, dt, delta_ms)` | STTC, corrects for rate bias (Cutts & Eglen 2014) |
 | `covariance_matrix(trains, bin_size)` | Spike count covariance matrix (de la Rocha et al. 2007) |
 | `autocorrelation_time(train, dt, max_lag_ms)` | Autocorrelation time until first zero crossing |
-| `noise_correlation(trains, bin_size)` | Trial-to-trial variability correlation (Averbeck & Lee 2006) |
-| `signal_correlation(trains, bin_size)` | Tuning similarity via Pearson correlation of mean responses |
+| `noise_correlation(trains, bin_size)` | Correlation of the counts that remain after the mean over the trials; one array of trials by steps per neuron (Averbeck & Lee 2006) |
+| `signal_correlation(trains, bin_size)` | Pearson correlation of the responses averaged over the trials |
 | `spike_count_covariance(trains, window)` | Windowed spike count covariance (Kohn & Smith 2005) |
 | `joint_psth(a, b, bin_size)` | Joint PSTH matrix (Aertsen et al. 1989) |
 | `coincidence_index(a, b, dt, delta_ms)` | Rate-corrected coincidence index kappa (Joris et al. 2006) |
@@ -157,13 +157,17 @@ Spike-triggered analysis and receptive field estimation.
 
 ### LFP Coupling (`spike_stats.lfp`)
 
-Spike-LFP phase locking, coherence, and phase histograms.
+Spike-LFP phase locking, coherence, and phase histograms. Filter the LFP to one band before you ask
+for its phase; a constant signal is refused.
 
 | Function | Description |
 |----------|-------------|
 | `phase_locking_value(train, lfp)` | PLV via Hilbert phase at spike times |
-| `spike_field_coherence(train, lfp, dt)` | Spike-field coherence SFC in frequency domain |
+| `spike_field_coherence(train, lfp, dt, segment)` | Magnitude-squared coherence averaged over half-overlapping segments (Welch 1967) |
 | `spike_phase_histogram(train, lfp, n_bins)` | Histogram of LFP phase at spike times |
+
+Two independent signals do not have the coherence 0 but about 1 divided by the number of segments.
+A shorter `segment` lowers this floor and makes the frequencies coarser.
 
 ### Surrogates (`spike_stats.surrogates`)
 

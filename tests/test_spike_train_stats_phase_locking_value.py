@@ -4,36 +4,60 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestPhaseLockingValue from former test_spike_train_stats.py
+# SC-NeuroCore — Tests of the phase-locking value
 
-"""Focused suite: TestPhaseLockingValue from former test_spike_train_stats.py."""
+"""The phase-locking value against phases that are known exactly."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
-from sc_neurocore.analysis.spike_stats import (
-    phase_locking_value,
-)
-from tests.spike_train_stats_support import (
-    _poisson_train,
-)
+import pytest
+
+from sc_neurocore.analysis.spike_stats import phase_locking_value
+
+#: Ten whole periods of a 10 Hz cosine; sample ``k`` has the phase ``2 pi k / 100``.
+LFP = np.cos(2 * np.pi * np.arange(1000) / 100)
+
+
+def _train(*samples: int) -> np.ndarray[Any, Any]:
+    """Return a train with a spike at the given samples of every period."""
+    train = np.zeros(1000, dtype=np.uint8)
+    for sample in samples:
+        train[sample::100] = 1
+    return train
 
 
 class TestPhaseLockingValue:
     """The phase-locking value of spikes to an LFP."""
 
-    def test_locked(self) -> None:
-        """Spikes at the peaks of a 10 Hz sine give a phase-locking value above 0.5."""
-        lfp = np.sin(2 * np.pi * 10 * np.arange(10000) * 0.001)
-        train = np.zeros(10000, dtype=np.uint8)
-        peaks = np.where(lfp > 0.99)[0]
-        train[peaks] = 1
-        plv = phase_locking_value(train, lfp)
-        assert plv > 0.5
+    @pytest.mark.parametrize("sample", [0, 10, 25, 60, 99])
+    def test_one_phase_gives_one(self, sample: int) -> None:
+        """Spikes at one phase of every period give 1, whichever phase it is."""
+        assert phase_locking_value(_train(sample), LFP) == pytest.approx(1.0, abs=1e-12)
 
-    def test_random_low(self) -> None:
-        """Poisson spikes against a 10 Hz sine give a phase-locking value below 0.5."""
-        lfp = np.sin(2 * np.pi * 10 * np.arange(5000) * 0.001)
-        train = _poisson_train(50.0, 5.0)[:5000]
-        plv = phase_locking_value(train, lfp)
-        assert plv < 0.5
+    @pytest.mark.parametrize(
+        ("samples", "expected"),
+        [
+            ((0, 25), np.sqrt(0.5)),
+            ((10, 20), np.cos(np.pi / 10)),
+            ((0, 50), 0.0),
+            ((5, 30, 55, 80), 0.0),
+        ],
+    )
+    def test_several_phases_give_the_length_of_their_mean(
+        self, samples: tuple[int, ...], expected: float
+    ) -> None:
+        """Two phases with the angle d between them give cos(d / 2); opposite phases give 0."""
+        assert phase_locking_value(_train(*samples), LFP) == pytest.approx(expected, abs=1e-12)
+
+    def test_an_offset_of_the_signal_changes_nothing(self) -> None:
+        """A constant added to the LFP leaves the value as it is."""
+        train = _train(0, 25)
+        assert phase_locking_value(train, LFP + 7.0) == pytest.approx(np.sqrt(0.5), abs=1e-12)
+
+    def test_a_constant_signal_is_refused(self) -> None:
+        """A constant signal has no phase."""
+        with pytest.raises(ValueError, match="constant"):
+            phase_locking_value(_train(0), np.full(1000, 3.0))

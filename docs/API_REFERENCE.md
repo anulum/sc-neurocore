@@ -6098,18 +6098,18 @@ Compute the normalised cross-correlogram between two spike trains.
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First one-dimensional spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second one-dimensional spike train.
-max_lag_ms : float
+max_lag_ms : float, default=50.0
     Maximum lag magnitude in milliseconds; must be finite and non-negative.
-dt : float
+dt : float, default=0.001
     Sampling timestep in seconds; must be finite and positive.
 
 Returns
 -------
-tuple of numpy.ndarray
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
     ``(correlation, lags_ms)`` spanning ``&#91;-max_lag, +max_lag&#93;`` timesteps;
     lags whose magnitude reaches or exceeds the shared train length carry
     zero overlap and evaluate to ``0.0``.
@@ -6126,14 +6126,14 @@ Compute the pairwise Pearson correlation matrix across spike trains.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Binary spike trains aligned to a shared sampling clock.
-dt : float
+dt : float, default=0.001
     Sampling timestep in seconds (retained for API symmetry).
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Symmetric ``(n_neurons, n_neurons)`` correlation matrix, or ``(1, 0)``
     when ``trains`` is empty.
 
@@ -6142,13 +6142,13 @@ Compute event synchronisation (Quian Quiroga et al., 2002).
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First binary spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second binary spike train.
-dt : float
+dt : float, default=0.001
     Sampling timestep in seconds.
-tau_ms : float
+tau_ms : float, default=5.0
     Coincidence tolerance window in milliseconds.
 
 Returns
@@ -6156,36 +6156,47 @@ Returns
 float
     Normalised event coincidence count in ``&#91;0, 1&#93;`` for sparse trains.
 
-### Function `spike_train_coherence(train_a, train_b, dt)`
-Compute magnitude-squared spectral coherence between two spike trains.
+### Function `spike_train_coherence(train_a, train_b, dt, segment)`
+Compute the magnitude-squared coherence between two spike trains.
+
+The spectra are averaged over half-overlapping segments with a Hann window (Welch 1967); of a
+single segment the coherence is 1 at every frequency. Independent trains give about 1 divided
+by the number of segments and not 0.
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First binary spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second binary spike train.
-dt : float
-    Sampling timestep in seconds.
+dt : float, default=0.001
+    Time step (s).
+segment : int | None, default=None
+    Samples per segment; ``None`` cuts the recording into eight segments.
 
 Returns
 -------
-tuple of numpy.ndarray
-    ``(coherence, freqs_hz)`` across real FFT frequencies, or two empty
-    arrays when fewer than two samples are shared.
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Coherence in &#91;0, 1&#93; and the frequencies (Hz); 0 where one of the trains has no power, and
+    two empty arrays for fewer than nine shared samples.
+
+Raises
+------
+ValueError
+    If the segment does not fit twice into the recording.
 
 ### Function `spike_time_tiling_coefficient(train_a, train_b, dt_param, delta_ms)`
 Compute the Spike Time Tiling Coefficient (Cutts & Eglen, 2014).
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First binary spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second binary spike train.
-dt_param : float
+dt_param : float, default=0.001
     Sampling timestep in seconds.
-delta_ms : float
+delta_ms : float, default=5.0
     Symmetric coincidence half-window in milliseconds.
 
 Returns
@@ -6198,14 +6209,14 @@ Compute the binned spike-count covariance matrix (de la Rocha et al., 2007).
 
 Parameters
 ----------
-trains : list of numpy.ndarray
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Binary spike trains across neurons.
-bin_size : int
+bin_size : int, default=10
     Number of timesteps per count bin.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     ``(n_neurons, n_neurons)`` sample covariance matrix across bins.
 
 ### Function `autocorrelation_time(binary_train, dt, max_lag_ms)`
@@ -6213,11 +6224,11 @@ Integrate normalised autocorrelation up to its first negative crossing.
 
 Parameters
 ----------
-binary_train : numpy.ndarray
+binary_train : np.ndarray&#91;Any, Any&#93;
     Binary spike train.
-dt : float
+dt : float, default=0.001
     Sampling timestep in seconds.
-max_lag_ms : float
+max_lag_ms : float, default=100.0
     Maximum integration lag in milliseconds.
 
 Returns
@@ -6226,48 +6237,64 @@ float
     Estimated autocorrelation timescale in seconds.
 
 ### Function `noise_correlation(trains, bin_size)`
-Compute residual noise correlation across binned spike trains (Averbeck & Lee, 2006).
+Compute the noise correlation of neurons over repeated trials (Averbeck and Lee, 2006).
+
+It is the correlation of what remains of the spike counts after the mean over the trials of
+the same stimulus is taken from every neuron and bin: the variability that two neurons share.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
-    Binary spike trains across neurons.
-bin_size : int
-    Number of timesteps per count bin.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One array per neuron with one binary spike train per row; row ``k`` is the same trial for
+    all neurons.
+bin_size : int, default=50
+    Number of time steps per count bin.
 
 Returns
 -------
-numpy.ndarray
-    Symmetric ``(n_neurons, n_neurons)`` residual correlation matrix.
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with one row per neuron; 0 for a neuron whose counts do not vary from
+    trial to trial.
+
+Raises
+------
+ValueError
+    If there are fewer than two trials, or the neurons have different numbers of trials.
 
 ### Function `signal_correlation(trains, bin_size)`
-Compute binned signal Pearson correlation across spike trains.
+Compute the correlation of the neurons' mean responses over time.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
-    Binary spike trains across neurons.
-bin_size : int
-    Number of timesteps per count bin.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One array per neuron with one binary spike train per row, or a single train. The counts are
+    averaged over the trials first.
+bin_size : int, default=50
+    Number of time steps per count bin.
 
 Returns
 -------
-numpy.ndarray
-    ``(n_neurons, n_neurons)`` Pearson correlation matrix of binned counts.
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with one row per neuron; 0 for a neuron whose mean response is constant.
+
+Raises
+------
+ValueError
+    If the neurons have different numbers of trials.
 
 ### Function `spike_count_covariance(trains, window)`
 Compute windowed spike-count covariance (Kohn & Smith, 2005).
 
 Parameters
 ----------
-trains : list of numpy.ndarray
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Binary spike trains across neurons.
-window : int
+window : int, default=50
     Number of timesteps per count window.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     ``(n_neurons, n_neurons)`` windowed spike-count covariance matrix.
 
 ### Function `joint_psth(train_a, train_b, bin_size)`
@@ -6275,16 +6302,16 @@ Compute the mean-centred Joint PSTH matrix (Aertsen et al., 1989).
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First binary spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second binary spike train.
-bin_size : int
+bin_size : int, default=10
     Number of timesteps per count bin.
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, Any&#93;
     Two-dimensional ``(n_bins, n_bins)`` outer-product covariance matrix.
 
 ### Function `coincidence_index(train_a, train_b, dt, delta_ms)`
@@ -6292,13 +6319,13 @@ Compute the rate-corrected coincidence index kappa (Joris et al., 2006).
 
 Parameters
 ----------
-train_a : numpy.ndarray
+train_a : np.ndarray&#91;Any, Any&#93;
     First binary spike train.
-train_b : numpy.ndarray
+train_b : np.ndarray&#91;Any, Any&#93;
     Second binary spike train.
-dt : float
+dt : float, default=0.001
     Sampling timestep in seconds.
-delta_ms : float
+delta_ms : float, default=2.0
     Coincidence half-window in milliseconds.
 
 Returns
@@ -6607,20 +6634,78 @@ Returns (ks_statistic, passes_at_95pct).
 ## Module `analysis.spike_stats.lfp`
 
 ### Function `phase_locking_value(binary_train, lfp_signal)`
-Phase locking value (PLV) between spikes and LFP phase.
+Compute the phase-locking value between spikes and the LFP phase.
 
-Extracts instantaneous phase of LFP via Hilbert transform,
-then computes PLV = |mean(exp(j*phase_at_spikes))|.
+It is ``|mean(exp(i * phase))|`` over the phases of the analytic signal at the spikes: 1 when
+all spikes fall on one phase, near 0 when they fall on any.
 
-### Function `spike_field_coherence(binary_train, lfp_signal, dt)`
-Spike-field coherence (SFC) between binary train and LFP.
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train; a positive sample is a spike.
+lfp_signal : np.ndarray&#91;Any, Any&#93;
+    Signal with the same time steps, filtered to one band.
 
-Returns (coherence, freqs_hz). SFC = |S_xy|^2 / (S_xx * S_yy).
+Returns
+-------
+float
+    Value in &#91;0, 1&#93;; 0 without spikes.
+
+Raises
+------
+ValueError
+    If the signal is constant.
+
+### Function `spike_field_coherence(binary_train, lfp_signal, dt, segment)`
+Compute the magnitude-squared coherence between a spike train and the LFP.
+
+``|S_xy|^2 / (S_xx * S_yy)`` needs spectra that are averaged over segments; of a single one it
+is 1 at every frequency. The segments overlap by half and carry a Hann window (Welch 1967).
+Independent signals give about 1 divided by the number of segments and not 0.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train.
+lfp_signal : np.ndarray&#91;Any, Any&#93;
+    Signal with the same time steps.
+dt : float, default=0.001
+    Time step (s).
+segment : int | None, default=None
+    Samples per segment; ``None`` cuts the recording into eight segments.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Coherence in &#91;0, 1&#93; and the frequencies (Hz); 0 where one of the signals has no power, and
+    two empty arrays for fewer than nine samples.
+
+Raises
+------
+ValueError
+    If the segment does not fit twice into the recording.
 
 ### Function `spike_phase_histogram(binary_train, lfp_signal, n_bins)`
-Histogram of LFP phase at spike times.
+Count the spikes by the LFP phase at which they fall.
 
-Returns (counts, bin_centers_rad) with bins spanning &#91;-pi, pi&#93;.
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train; a positive sample is a spike.
+lfp_signal : np.ndarray&#91;Any, Any&#93;
+    Signal with the same time steps, filtered to one band.
+n_bins : int, default=36
+    Number of equal bins between -pi and pi.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Counts and the centres of the bins (rad).
+
+Raises
+------
+ValueError
+    If the signal is constant.
 
 ---
 

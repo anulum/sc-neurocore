@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6575
+expected_file_count = 6576
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -775,6 +775,10 @@ rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, wit
 [[file]]
 path = "tests/test_spike_log_intervals.py"
 rationale = "Exercise interval identity across the conversion and replay APIs."
+
+[[file]]
+path = "tests/test_spike_train_stats_trial_correlations.py"
+rationale = "The noise and signal correlations are checked against examples worked out by hand"
 
 [[file]]
 path = "tests/test_spikeinterface_adapter.py"
