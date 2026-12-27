@@ -271,7 +271,7 @@ Ordered stages, each with its entry symbol (verified end-to-end):
    nested hierarchy in a `NeuronGraph`; its historical facade delegates to
    seven acyclic responsibility modules.
 3. **SC-NIR build** — `build_scnir_from_neuron_graph()` (`ir/scnir_convert.py`).
-4. **Precision analysis** — `compile_for_chip()` (`chip_compiler/compiler.py:70`).
+4. **Chip plan** — `compile_for_chip()` (`chip_compiler/compiler.py`).
 5. **Fixed-point quantisation** — `compile_adaptive_precision()`
    (`compiler/compiler_impl.py:25`, dual-datapath with hysteresis).
 6. **AST → Verilog** — the stable `compiler/verilog_compiler.py` facade routes

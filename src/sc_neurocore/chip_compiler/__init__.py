@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Multi-chip neuromorphic hardware compiler
 
-"""Target-agnostic SNN compiler: map networks to neuromorphic chips via YAML specs."""
+"""Check whether a spiking network fits a neuromorphic chip, from a description of the chip."""
 
 from .chip_spec import ChipSpec, CoreSpec, load_chip_spec, BUILTIN_CHIPS
 from .compiler import compile_for_chip, CompilationResult, CoreMapping

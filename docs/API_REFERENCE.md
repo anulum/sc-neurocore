@@ -12317,33 +12317,56 @@ ValueError
 ## Module `chip_compiler.chip_spec`
 
 ### Class `CoreSpec`
-Specification for one neuromorphic core.
+What one core holds.
+
+Attributes
+----------
+max_neurons : int
+    Neurons of one core.
+max_synapses_per_neuron : int
+    Connections that arrive at one neuron.
+weight_bits : int
+    Width of a stored weight.
+supported_neuron_types : list&#91;str&#93;
+    Names of the neuron models.
+has_on_chip_learning : bool, default=False
+    Whether the core changes weights by itself.
+learning_rules : list&#91;str&#93;, default=field(default_factory=list)
+    Names of the rules it learns with.
+max_delay_steps : int, default=0
+    Longest delay of a connection in time steps.
+max_synapses : int, default=0
+    Weights that the memory of one core holds, or 0 when no such limit is known.
 
 
 ### Class `ChipSpec`
-Full neuromorphic chip specification.
+Description of a chip whose cores are all alike.
 
-Parameters
+Attributes
 ----------
 name : str
-    Chip identifier (e.g., 'loihi2', 'xylo', 'akida').
+    Name of the chip, such as 'loihi2'.
 vendor : str
+    Who makes it.
 total_cores : int
+    Number of cores.
 core : CoreSpec
-    Per-core specification (assumes homogeneous cores).
-clock_mhz : float
-power_mw_per_core : float
-    Estimated dynamic power per active core.
-routing_topology : str
-    'mesh', 'crossbar', 'tree', 'ring'
-max_fan_out : int
-    Maximum outgoing connections per neuron.
-analog_noise_cv : float
-    Coefficient of variation for analog process variation.
-    0.0 for fully digital chips.
+    What one core holds.
+clock_mhz : float, default=100.0
+    Clock rate.
+power_mw_per_core : float, default=1.0
+    Estimated dynamic power of an active core.
+routing_topology : str, default="mesh"
+    How the cores are connected: 'mesh', 'crossbar', 'tree' or 'ring'.
+max_fan_out : int, default=4096
+    Connections that leave one neuron.
+analog_noise_cv : float, default=0.0
+    Coefficient of variation between analogue circuits, 0 for a digital chip.
 
 - **total_neurons**()
+  - Return the neurons of all cores together.
 - **total_power_mw**()
+  - Return the estimated power with every core active.
 - **fits**(n_neurons, max_fan_out)
   - Check if a network fits on this chip.
 - **cores_needed**(n_neurons)
@@ -12357,36 +12380,81 @@ Load and validate a chip spec from a JSON file.
 ## Module `chip_compiler.compiler`
 
 ### Class `CoreMapping`
-Mapping of neurons to one chip core.
+Neighbouring neurons of one layer on one core. A core can hold pieces of several layers.
+
+Attributes
+----------
+core_id : int
+    Number of the core.
+layer_index : int
+    Number of the layer.
+neuron_start : int
+    First neuron of the piece.
+neuron_end : int
+    Neuron after the last one.
+n_neurons : int
+    Neurons of the piece.
+n_synapses : int, default=0
+    Connections that arrive at them.
 
 
 ### Class `CompilationResult`
-Result of compiling an SNN to a chip target.
+What :func:`compile_for_chip` found.
+
+Attributes
+----------
+chip : str
+    Name of the chip.
+success : bool, default=False
+    True when no limit is broken.
+core_mappings : list&#91;CoreMapping&#93;, default=field(default_factory=list)
+    Which neurons go to which core.
+total_cores_used : int, default=0
+    Cores that hold neurons, also when the chip has fewer.
+total_neurons_mapped : int, default=0
+    Neurons of all layers.
+weight_bits : int, default=0
+    Width of a weight on the chip.
+violations : list&#91;str&#93;, default=field(default_factory=list)
+    The broken limits.
+warnings : list&#91;str&#93;, default=field(default_factory=list)
+    What costs accuracy without breaking a limit.
+quantized_weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;, default=field(default_factory=list, repr=False)
+    The weights as the chip would store them.
 
 - **summary**()
   - Return a plain-text report: the status, the mapping totals, then each violation and warning.
 
-### Function `compile_for_chip(layer_sizes, weights, neuron_types, target)`
-Compile an SNN to a target neuromorphic chip.
+### Function `compile_for_chip(layer_sizes, weights, neuron_types, target, *, max_delays, learning_rules)`
+Spread a network over the cores of a chip and name what does not fit.
+
+The layers are packed in their order: a core takes neurons of the next layer while it has room
+for them and for their weights.
 
 Parameters
 ----------
-layer_sizes : list of (n_inputs, n_neurons)
-    Input and neuron count of each layer.
-weights : list of ndarray, optional
-    Weight matrices per layer. If provided, they are quantised to the core's weight precision: a symmetric grid
-    for two or more bits, and plus or minus the mean magnitude for one bit. A precision below one bit, or a
-    matrix that is empty or holds NaN or infinity, is a violation, and then no matrix is quantised.
-neuron_types : list of str, optional
-    Neuron type per layer (e.g., 'LIF', 'Izhikevich').
-target : str or ChipSpec
-    Target chip name or spec.
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
+    Number of inputs and of neurons of each layer.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93; | None, default=None
+    One matrix for each layer, neurons by inputs. A weight of zero is no connection. Without
+    weights every input reaches every neuron. The matrices are rounded to the width of the
+    chip: a symmetric grid for two or more bits, and plus or minus the mean magnitude for one
+    bit. When one of them is empty, has another shape or holds NaN or infinity, that is a
+    violation and none is rounded.
+neuron_types : list&#91;str&#93; | None, default=None
+    Neuron model of each layer, such as 'LIF'.
+target : str | ChipSpec, default="loihi2"
+    Name of a built-in chip, or a description.
+max_delays : list&#91;int&#93; | None, default=None
+    Longest delay of the connections into each layer, in time steps.
+learning_rules : list&#91;str | None&#93; | None, default=None
+    Rule that each layer learns with on the chip, or None for a layer that does not learn.
 
 Returns
 -------
 CompilationResult
-    The mapping, the quantised weights, and every violation and warning; ``success`` is true only without
-    violations.
+    The mapping, the rounded weights, and every violation and warning; ``success`` is true only
+    without violations.
 
 ---
 

@@ -218,7 +218,7 @@
 - [Homeostasis](https://anulum.github.io/sc-neurocore/api/homeostasis/): Homeostatic regulation: self-stabilising SNN without manual tuning.
 - [Multi-Timescale](https://anulum.github.io/sc-neurocore/api/temporal_hierarchy/): A layer whose synapses each have a time constant of their own, and a network whose layers run on clocks of their own.
 - [Temporal Properties](https://anulum.github.io/sc-neurocore/api/temporal_properties/): Verify safety and liveness properties of SNN spike trains.
-- [Chip Compiler](https://anulum.github.io/sc-neurocore/api/chip_compiler/): Target-agnostic SNN compiler with built-in specs for Loihi 2, SynSense Xylo/Speck, BrainChip Akida, SpiNNaker2, and BrainScaleS-2.
+- [Chip Compiler](https://anulum.github.io/sc-neurocore/api/chip_compiler/): Checks whether a spiking network fits a neuromorphic chip and spreads its neurons over the cores.
 - [SC Intermediate Representation](https://anulum.github.io/sc-neurocore/api/sc-ir/): The Rust ir::printer::print and ir::parser::parse functions serialise the native compute graph.
 - [Equation Native IR](https://anulum.github.io/sc-neurocore/api/equation-native-ir/): compile_to_ir compiles an EquationNeuron into native integer arithmetic, comparisons, selections, function programs and state registers.
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/api/spikformer/): Spike-driven attention, state-space models, and CPG positional encoding.

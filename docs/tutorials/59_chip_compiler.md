@@ -14,26 +14,28 @@ from sc_neurocore.chip_compiler import BUILTIN_CHIPS
 
 for name, chip in BUILTIN_CHIPS.items():
     core = chip.core
-    print(f"{name:13}{chip.total_cores:4} cores of {core.max_neurons:5} neurons, "
-          f"{core.weight_bits:2}-bit weights, {', '.join(core.supported_neuron_types)}")
+    stored = f"{core.max_synapses:,} weights" if core.max_synapses else "no limit named"
+    print(f"{name:13}{chip.total_cores:4} cores of {core.max_neurons:5} neurons, {stored:15} "
+          f"of {core.weight_bits:2} bits, {', '.join(core.supported_neuron_types)}")
 ```
 
 ```text
-loihi2        128 cores of   128 neurons,  8-bit weights, LIF, ALIF, Izhikevich, Compartmental
-xylo            1 cores of  1000 neurons,  8-bit weights, IAF, LIF
-speck           1 cores of 32768 neurons,  4-bit weights, IAF
-akida          80 cores of   256 neurons,  4-bit weights, IF, LIF
-spinnaker2    152 cores of  1024 neurons, 16-bit weights, LIF, Izhikevich, HH, Custom
-brainscales2    1 cores of   512 neurons,  6-bit weights, AdEx, LIF
+loihi2        128 cores of  8192 neurons, 131,072 weights of  8 bits, LIF, ALIF, Izhikevich, Compartmental
+xylo            1 cores of  1000 neurons, no limit named  of  8 bits, IAF, LIF
+speck           9 cores of 16384 neurons, 16,384 weights  of  8 bits, IAF
+akida          80 cores of 15000 neurons, no limit named  of  4 bits, IF, LIF
+spinnaker2    152 cores of  1024 neurons, no limit named  of 16 bits, LIF, Izhikevich, HH, Custom
+brainscales2    1 cores of   512 neurons, no limit named  of  6 bits, AdEx, LIF
 ```
 
-These are the numbers of the package, not a data sheet. They are rounded, some are lower than the chip
-allows, and new versions of a chip change them. Compare them with the vendor's documents before you
-decide, and give the chip a description of your own (section 5) where they differ.
+Some numbers come from the makers of the chips, the rest are estimates of this package;
+[the reference](../api/chip_compiler.md#chip-descriptions) says which. The nine cores of a Speck differ, so the table
+gives what each of them has at least. Compare with the documents of the maker before you decide, and give the chip a
+description of your own (section 5) where they differ.
 
 ## 2. A first answer
 
-Every layer is a pair of the number of its inputs and the number of its neurons:
+Every layer is a pair of the number of its inputs and the number of its neurons. The weights stand as neurons by inputs:
 
 ```python
 import numpy as np
@@ -49,25 +51,28 @@ print(result.summary())
 
 ```text
 Compilation [loihi2]: SUCCESS
-  Cores: 3
+  Cores: 2
   Neurons: 266
   Weight precision: 8-bit
 ```
 
-A layer with more neurons than one core holds is cut into pieces, and every piece gets a core of its
-own. Two small layers never share a core, so a chip with a single core takes one layer only:
+The layers are packed one after another. A core takes neurons as long as it has room for them and for their weights, so
+two small layers share a core, and a layer that is too large goes on in the next:
 
 ```python
 for piece in result.core_mappings:
-    print(f"core {piece.core_id}: layer {piece.layer_index}, "
-          f"neurons {piece.neuron_start} to {piece.neuron_end - 1}")
+    print(f"core {piece.core_id}: layer {piece.layer_index}, neurons {piece.neuron_start} to "
+          f"{piece.neuron_end - 1}, {piece.n_synapses:,} weights")
 ```
 
 ```text
-core 0: layer 0, neurons 0 to 127
-core 1: layer 0, neurons 128 to 255
-core 2: layer 1, neurons 0 to 9
+core 0: layer 0, neurons 0 to 166, 130,928 weights
+core 1: layer 0, neurons 167 to 255, 69,776 weights
+core 1: layer 1, neurons 0 to 9, 2,560 weights
 ```
+
+Here the weights set the limit: a core would hold 8,192 neurons, but only 131,072 weights. A weight of zero needs no
+connection and is not counted, so a pruned network needs fewer cores.
 
 ## 3. What rounding does to the weights
 
@@ -102,21 +107,18 @@ for name in BUILTIN_CHIPS:
 ```
 
 ```text
-loihi2       fits, 3 cores
-xylo         does not fit, 2 cores
-    Needs 2 cores but xylo has 1
-speck        does not fit, 2 cores
+loihi2       fits, 2 cores
+xylo         fits, 1 cores
+speck        does not fit, 13 cores
     Layer 0: neuron type 'LIF' not supported on speck. Supported: ['IAF']
     Layer 1: neuron type 'LIF' not supported on speck. Supported: ['IAF']
-    Needs 2 cores but speck has 1
+    Needs 13 cores but speck has 9
+akida        fits, 1 cores
     Weight quantisation to 4-bit introduces 4.2% relative error
     Weight quantisation to 4-bit introduces 2.3% relative error
-akida        fits, 2 cores
-    Weight quantisation to 4-bit introduces 4.2% relative error
-    Weight quantisation to 4-bit introduces 2.3% relative error
-spinnaker2   fits, 2 cores
-brainscales2 does not fit, 2 cores
-    Needs 2 cores but brainscales2 has 1
+spinnaker2   fits, 1 cores
+brainscales2 does not fit, 1 cores
+    Layer 0: 784 inputs of one neuron exceed brainscales2 max 256
     brainscales2 has 20% analog noise CV. Use variation-aware training (digital_twin.FPGAMismatchModel)
 ```
 
@@ -125,25 +127,28 @@ brainscales2 does not fit, 2 cores
 | Check | Compared with |
 |-------|---------------|
 | neurons of the whole network | cores times neurons of a core |
-| cores after the layers are cut | `total_cores` |
-| neuron type of each layer, if you name it | `supported_neuron_types` |
-| neurons of a layer, as the connections that leave each of its inputs | `max_fan_out` |
-| weights are finite, and not empty | — |
+| cores after the layers are packed | `total_cores` |
+| connections that arrive at one neuron | `max_synapses_per_neuron`, and `max_synapses` of a core |
+| connections that leave one input of a layer | `max_fan_out` |
+| neuron model of each layer, if you name it in `neuron_types` | `supported_neuron_types` |
+| longest delay of each layer, if you name it in `max_delays` | `max_delay_steps` |
+| learning rule of each layer, if you name it in `learning_rules` | `learning_rules` of the core |
+| one matrix for each layer, of the right shape, finite and not empty | — |
 
-Three limits of a description are not checked: the inputs of one neuron (`max_synapses_per_neuron`), the
-longest delay and the learning rules. Look at the inputs yourself:
+A chip has more limits than these. The routes between its cores, the rate of spikes they carry and the memory for the
+state of a synapse are not looked at.
+
+Delays and learning are asked for by layer:
 
 ```python
-for name, chip in BUILTIN_CHIPS.items():
-    limit = chip.core.max_synapses_per_neuron
-    crowded = [number for number, (inputs, _) in enumerate(layers) if inputs > limit]
-    if crowded:
-        print(f"{name}: more than {limit} inputs for each neuron in layer {crowded}")
+result = compile_for_chip(layers, target="brainscales2", max_delays=[0, 12], learning_rules=["STDP", None])
+for remark in result.violations:
+    print(remark)
 ```
 
 ```text
-speck: more than 512 inputs for each neuron in layer [0]
-brainscales2: more than 256 inputs for each neuron in layer [0]
+Layer 1: delay of 12 steps exceeds brainscales2 max 4
+Layer 0: 784 inputs of one neuron exceed brainscales2 max 256
 ```
 
 ## 5. Describe your own chip
@@ -167,11 +172,10 @@ print(compile_for_chip([(128, 600), (600, 10)], neuron_types=["LIF", "HH"], targ
 
 ```text
 Compilation [my_asic]: FAILED
-  Cores: 3
+  Cores: 2
   Neurons: 610
   Weight precision: 8-bit
   [VIOLATION] Layer 1: neuron type 'HH' not supported on my_asic. Supported: ['LIF', 'ALIF']
-  [VIOLATION] Needs 3 cores but my_asic has 2
 ```
 
 The same description can live in a JSON file with the names of the parameters as keys;
@@ -181,8 +185,9 @@ The same description can live in a JSON file with the names of the parameters as
 
 - [Chip compiler](../api/chip_compiler.md) lists the parameters.
 - [Tutorial 77: Quantisation-Aware Training](77_qat.md) trains a network for weights of few bits.
-- M. Davies et al.: Loihi: a neuromorphic manycore processor with on-chip learning. IEEE Micro 38, 82–99, 2018.
-- C. Mayr et al.: SpiNNaker 2: a 10 million core processor system for brain simulation and machine learning.
-  arXiv:1911.02385, 2019.
+- Intel Labs: Taking neuromorphic computing to the next level with Loihi 2. Technology brief, 2021.
+- [Sinabs: Overview of Speck](https://sinabs.readthedocs.io/main/speck/overview.html) and
+  [Rockpool: Overview of the Xylo family](https://rockpool.ai/devices/xylo-overview.html).
+- [The SpiNNaker2 chip: a many-core platform for flexible and scalable brain-inspired computing](https://arxiv.org/abs/2607.24396).
 - C. Pehle et al.: The BrainScaleS-2 accelerated neuromorphic system with hybrid plasticity.
   Frontiers in Neuroscience 16, 795876, 2022.

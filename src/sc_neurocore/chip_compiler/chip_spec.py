@@ -6,14 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuromorphic chip specification model
 
-"""Chip specification model for multi-target compilation.
+"""Descriptions of neuromorphic chips.
 
-Each neuromorphic chip is described by a ChipSpec: cores, neurons/core,
-weight precision, connectivity constraints, supported neuron models,
-and on-chip learning capabilities. Built-in specs for Loihi 2, SynSense
-Xylo/Speck, BrainChip Akida, and SpiNNaker2.
-
-Specs can be loaded from JSON for custom/future chips.
+A :class:`ChipSpec` names the cores of a chip and what one core holds: neurons, weights and their
+width, connections, delays, neuron models and learning rules. Six chips are built in; a JSON file
+describes any other.
 """
 
 from __future__ import annotations
@@ -28,7 +25,27 @@ import json
 
 @dataclass
 class CoreSpec:
-    """Specification for one neuromorphic core."""
+    """What one core holds.
+
+    Attributes
+    ----------
+    max_neurons : int
+        Neurons of one core.
+    max_synapses_per_neuron : int
+        Connections that arrive at one neuron.
+    weight_bits : int
+        Width of a stored weight.
+    supported_neuron_types : list[str]
+        Names of the neuron models.
+    has_on_chip_learning : bool, default=False
+        Whether the core changes weights by itself.
+    learning_rules : list[str], default=field(default_factory=list)
+        Names of the rules it learns with.
+    max_delay_steps : int, default=0
+        Longest delay of a connection in time steps.
+    max_synapses : int, default=0
+        Weights that the memory of one core holds, or 0 when no such limit is known.
+    """
 
     max_neurons: int
     max_synapses_per_neuron: int
@@ -37,30 +54,33 @@ class CoreSpec:
     has_on_chip_learning: bool = False
     learning_rules: list[str] = field(default_factory=list)
     max_delay_steps: int = 0
+    max_synapses: int = 0
 
 
 @dataclass
 class ChipSpec:
-    """Full neuromorphic chip specification.
+    """Description of a chip whose cores are all alike.
 
-    Parameters
+    Attributes
     ----------
     name : str
-        Chip identifier (e.g., 'loihi2', 'xylo', 'akida').
+        Name of the chip, such as 'loihi2'.
     vendor : str
+        Who makes it.
     total_cores : int
+        Number of cores.
     core : CoreSpec
-        Per-core specification (assumes homogeneous cores).
-    clock_mhz : float
-    power_mw_per_core : float
-        Estimated dynamic power per active core.
-    routing_topology : str
-        'mesh', 'crossbar', 'tree', 'ring'
-    max_fan_out : int
-        Maximum outgoing connections per neuron.
-    analog_noise_cv : float
-        Coefficient of variation for analog process variation.
-        0.0 for fully digital chips.
+        What one core holds.
+    clock_mhz : float, default=100.0
+        Clock rate.
+    power_mw_per_core : float, default=1.0
+        Estimated dynamic power of an active core.
+    routing_topology : str, default="mesh"
+        How the cores are connected: 'mesh', 'crossbar', 'tree' or 'ring'.
+    max_fan_out : int, default=4096
+        Connections that leave one neuron.
+    analog_noise_cv : float, default=0.0
+        Coefficient of variation between analogue circuits, 0 for a digital chip.
     """
 
     name: str
@@ -75,10 +95,12 @@ class ChipSpec:
 
     @property
     def total_neurons(self) -> int:
+        """Return the neurons of all cores together."""
         return self.total_cores * self.core.max_neurons
 
     @property
     def total_power_mw(self) -> float:
+        """Return the estimated power with every core active."""
         return self.total_cores * self.power_mw_per_core
 
     def fits(self, n_neurons: int, max_fan_out: int = 0) -> bool:
@@ -123,7 +145,12 @@ _REQUIRED_CORE_FIELDS = (
     "weight_bits",
     "supported_neuron_types",
 )
-_OPTIONAL_CORE_FIELDS = ("has_on_chip_learning", "learning_rules", "max_delay_steps")
+_OPTIONAL_CORE_FIELDS = (
+    "has_on_chip_learning",
+    "learning_rules",
+    "max_delay_steps",
+    "max_synapses",
+)
 _ROUTING_TOPOLOGIES = {"mesh", "crossbar", "tree", "ring"}
 
 
@@ -183,6 +210,8 @@ def _validate_core_payload(value: Any, *, source: str) -> CoreSpec:
         core["learning_rules"] = _required_str_list(value, "learning_rules", source)
     if "max_delay_steps" in value:
         core["max_delay_steps"] = _required_non_negative_int(value, "max_delay_steps", source)
+    if "max_synapses" in value:
+        core["max_synapses"] = _required_non_negative_int(value, "max_synapses", source)
     return CoreSpec(**core)
 
 
@@ -276,20 +305,23 @@ def _required_float(payload: Mapping[str, Any], key: str, source: str) -> float:
     return result
 
 
-# Built-in chip specifications
+#: Descriptions of six chips. Numbers without a source below are estimates of this package.
 BUILTIN_CHIPS: dict[str, ChipSpec] = {
+    # Intel, "Taking Neuromorphic Computing to the Next Level with Loihi 2", technology brief:
+    # up to 128 neuron cores, each with up to 8192 neurons and 128 KB of synaptic memory.
     "loihi2": ChipSpec(
         name="loihi2",
         vendor="Intel",
         total_cores=128,
         core=CoreSpec(
-            max_neurons=128,
+            max_neurons=8192,
             max_synapses_per_neuron=8192,
             weight_bits=8,
             supported_neuron_types=["LIF", "ALIF", "Izhikevich", "Compartmental"],
             has_on_chip_learning=True,
             learning_rules=["STDP", "R-STDP", "e-prop"],
             max_delay_steps=63,
+            max_synapses=128 * 1024,
         ),
         clock_mhz=100,
         power_mw_per_core=0.5,
@@ -297,6 +329,8 @@ BUILTIN_CHIPS: dict[str, ChipSpec] = {
         max_fan_out=8192,
         analog_noise_cv=0.0,  # digital
     ),
+    # Rockpool documentation, "Overview of the Xylo family": 1000 hidden neurons and 8-bit weights
+    # in XyloAudio 2, whose 8 readout neurons stand beside them. It names no delays.
     "xylo": ChipSpec(
         name="xylo",
         vendor="SynSense",
@@ -307,7 +341,7 @@ BUILTIN_CHIPS: dict[str, ChipSpec] = {
             weight_bits=8,
             supported_neuron_types=["IAF", "LIF"],
             has_on_chip_learning=False,
-            max_delay_steps=15,
+            max_delay_steps=0,
         ),
         clock_mhz=50,
         power_mw_per_core=0.1,
@@ -315,30 +349,37 @@ BUILTIN_CHIPS: dict[str, ChipSpec] = {
         max_fan_out=1000,
         analog_noise_cv=0.0,
     ),
+    # Sinabs documentation, "Overview of Speck", and its table of layer constraints: nine cores with
+    # 8-bit weights and memory for 16 Ki to 64 Ki neurons and as many weights. The cores differ, so
+    # these are the numbers that every one of them has.
     "speck": ChipSpec(
         name="speck",
         vendor="SynSense",
-        total_cores=1,
+        total_cores=9,
         core=CoreSpec(
-            max_neurons=32768,
-            max_synapses_per_neuron=512,
-            weight_bits=4,
+            max_neurons=16 * 1024,
+            max_synapses_per_neuron=16 * 1024,
+            weight_bits=8,
             supported_neuron_types=["IAF"],
             has_on_chip_learning=False,
             max_delay_steps=0,
+            max_synapses=16 * 1024,
         ),
         clock_mhz=200,
         power_mw_per_core=0.5,
         routing_topology="crossbar",
-        max_fan_out=512,
+        max_fan_out=16 * 1024,
         analog_noise_cv=0.0,
     ),
+    # BrainChip, announcement of the Akida architecture: 1.2 million neurons, here spread evenly
+    # over 80 processing units. Its user guide: 4-bit weights; only a last fully connected layer
+    # with weights of one bit learns, which this description cannot say.
     "akida": ChipSpec(
         name="akida",
         vendor="BrainChip",
         total_cores=80,
         core=CoreSpec(
-            max_neurons=256,
+            max_neurons=15_000,
             max_synapses_per_neuron=4096,
             weight_bits=4,
             supported_neuron_types=["IF", "LIF"],
@@ -352,6 +393,8 @@ BUILTIN_CHIPS: dict[str, ChipSpec] = {
         max_fan_out=4096,
         analog_noise_cv=0.0,
     ),
+    # "The SpiNNaker2 chip", arXiv:2607.24396: 152 processing elements and more than 150,000
+    # neurons. They are processors, so a program decides about models, weights and delays.
     "spinnaker2": ChipSpec(
         name="spinnaker2",
         vendor="University of Manchester / Dresden",
@@ -371,6 +414,8 @@ BUILTIN_CHIPS: dict[str, ChipSpec] = {
         max_fan_out=16384,
         analog_noise_cv=0.0,
     ),
+    # C. Pehle et al., Frontiers in Neuroscience 16, 795876, 2022: 512 neuron circuits with 256
+    # synapse circuits each.
     "brainscales2": ChipSpec(
         name="brainscales2",
         vendor="University of Heidelberg",

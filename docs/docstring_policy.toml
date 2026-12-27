@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6627
+expected_file_count = 6629
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -191,6 +191,14 @@ rationale = "BCI Studio orchestrator for real-time closed-loop brain-computer in
 [[file]]
 path = "src/sc_neurocore/benchmarks/metrics.py"
 rationale = "Public metrics of a benchmark run in the format of NeuroBench."
+
+[[file]]
+path = "src/sc_neurocore/chip_compiler/__init__.py"
+rationale = "Package of the chip planner; every public name is documented where it is defined."
+
+[[file]]
+path = "src/sc_neurocore/chip_compiler/chip_spec.py"
+rationale = "Chip descriptions; every field is named with its unit and where the built-in numbers come from."
 
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_backends.py"
