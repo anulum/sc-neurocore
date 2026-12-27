@@ -64,7 +64,7 @@ for lane in ("python", "rust", "julia", "go", "mojo"):
         report["refusals"][lane] = f"{type(error).__name__}: {error}"
     else:
         report["results"][lane] = {
-            key: value if isinstance(value, float) else value.tolist()
+            key: value.tolist() if hasattr(value, "tolist") else value
             for key, value in result.items()
         }
 for lane in ("go", "mojo"):
@@ -170,7 +170,9 @@ def without_library_afterwards(host: BareHost, lane: str) -> Iterator[Path]:
 
 
 @contextmanager
-def other_source(host: BareHost, lane: str, written: str, instead: str) -> Iterator[None]:
+def other_source(
+    host: BareHost, lane: str, written: str, instead: str, *, name: str | None = None
+) -> Iterator[None]:
     """Replace one passage in the host's copy of a kernel's source while its library is built.
 
     Parameters
@@ -183,13 +185,15 @@ def other_source(host: BareHost, lane: str, written: str, instead: str) -> Itera
         A passage of the source. It is replaced wherever it stands.
     instead : str
         What stands there for the time of the block.
+    name : str | None, default=None
+        Name of the source where it is not that of the kernel.
 
     Yields
     ------
     None
         Nothing; the source is a link to the original again afterwards.
     """
-    source = library_folder(host, lane) / f"{host.kernel}.{lane}"
+    source = library_folder(host, lane) / (name or f"{host.kernel}.{lane}")
     original = source.resolve()
     text = original.read_text(encoding="utf-8")
     assert written in text

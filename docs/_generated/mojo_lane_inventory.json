@@ -6,7 +6,7 @@
     "translated_stub": 308,
     "implementation_fn": 35,
     "implementation_def": 135,
-    "built_by_builder": 67,
+    "built_by_builder": 68,
     "implementation_fn_built_by_builder": 0,
     "translated_stub_declared_mirror": 308,
     "transcription_rule_header_source_of_truth": 0,
@@ -16,7 +16,7 @@
     "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
-    "library_literals_attributed_to_mojo": 67,
+    "library_literals_attributed_to_mojo": 68,
     "models": 177,
     "models_selector": 23,
     "models_fixed_order": 10,
@@ -4938,8 +4938,10 @@
       "path": "src/sc_neurocore/accel/mojo/mckean/mckean_abi.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/mckean/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5730,7 +5732,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/mckean/__init__.py",
       "library": "libmckean.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/mckean/mckean_abi.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/mixed_dense/__init__.py",

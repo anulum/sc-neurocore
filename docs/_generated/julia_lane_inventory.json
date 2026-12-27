@@ -3730,7 +3730,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/benda_herz.jl",
-      "sha256": "5581c015ff9d171a1a15cc8ddeec774449347d81044f5c233e849561a72e83d4",
+      "sha256": "5135bf40d48204a417a82d18dbee0124b205c6ed3c203363eb210ae489cf46ce",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -4909,7 +4909,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/mckean.jl",
-      "sha256": "8f01bae61b3ae124f2d617ca857b079c692bd889441b14a22c9807f86ea2600f",
+      "sha256": "9c124abc0431cd1230325f6b12724abf45d58eefa62e9632f862d3dcf29d6d95",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5571,7 +5571,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_stochastic_rate_adaptation.jl",
-      "sha256": "17af810cc8fa7d8cc5fd5418883a343f440a9fedd4888c6f70289762f1639b15",
+      "sha256": "dc7e51182ab54721f2fea35540ef97f3476ab814a6cf4157ec0907e51959b675",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9206,13 +9206,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/benda_herz.py",
-      "line": 29,
+      "line": 21,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/benda_herz.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/benda_herz.py",
-      "line": 68,
+      "line": 23,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_stochastic_rate_adaptation.jl"
     },
@@ -9266,13 +9266,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/mckean.py",
-      "line": 29,
+      "line": 21,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/mckean.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/mckean.py",
-      "line": 70,
+      "line": 23,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_triangular_mckean.jl"
     },
@@ -9638,31 +9638,31 @@
     },
     {
       "python": "tools/spdx_header_audit.py",
-      "line": 153,
+      "line": 152,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/booth_rinzel.jl"
     },
     {
       "python": "tools/spdx_header_audit.py",
-      "line": 154,
+      "line": 153,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/nlif.jl"
     },
     {
       "python": "tools/spdx_header_audit.py",
-      "line": 156,
+      "line": 155,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/sc_compte_wm_network/bench_sc_compte_wm_network.jl"
     },
     {
       "python": "tools/spdx_header_audit.py",
-      "line": 157,
+      "line": 156,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/sc_compte_wm_network/run_sc_compte_wm_network.jl"
     },
     {
       "python": "tools/spdx_header_audit.py",
-      "line": 158,
+      "line": 157,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/sc_compte_wm_network/test_sc_compte_wm_network.jl"
     },

@@ -29,11 +29,11 @@ Primary references:
 
 Python, Rust, Julia, Go, and Mojo execute complete arbitrary-current traces
 through `sc_neurocore.accel.mckean`. Every runtime rejects non-finite input and
-preserves state when a candidate leaves the enrolled safety envelope. A
-deterministic independent-oracle receipt anchors trajectory parity; focused
-tests cover the source equations, event semantics, schema parity, NetworkRunner,
-native backends, signed-Q32.32 RTL co-simulation, Yosys coarse synthesis, and
-bounded reset safety.
+ends the batch with a `ValueError` when a candidate leaves the enrolled safety
+envelope. A deterministic independent-oracle receipt anchors trajectory parity;
+focused tests cover the source equations, event semantics, schema parity,
+NetworkRunner, native backends, signed-Q32.32 RTL co-simulation, Yosys coarse
+synthesis, and bounded reset safety.
 
 `SCTriangularMcKeanNeuron` separately preserves the prior three-branch project
 recurrence and is count-neutral. Spatial diffusion, traveling waves, and network

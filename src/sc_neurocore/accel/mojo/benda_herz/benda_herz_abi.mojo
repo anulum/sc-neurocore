@@ -4,27 +4,116 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Benda-Herz batch simulation exported from Mojo
+# SC-NeuroCore — Mojo batch of the Benda–Herz phase neuron
 # Build: mojo build --emit shared-lib -o libbenda_herz.so benda_herz_abi.mojo
 
+from std.math import isfinite, sqrt
 from std.memory import UnsafePointer
-from std.math import sqrt
 
-def rate(a:Float64,current:Float64,gain:Float64,rheo:Float64)->Float64:
-    return gain*sqrt(max(current-a-rheo,0.0))
 
-def rhs_a(a:Float64,current:Float64,gain:Float64,rheo:Float64,slope:Float64,tau:Float64)->Float64:
-    return (slope*rate(a,current,gain,rheo)-a)/tau
+def _valid_configuration(
+    a: Float64, phase: Float64, gain: Float64, rheobase: Float64, slope: Float64, tau: Float64, dt: Float64
+) -> Bool:
+    return (
+        isfinite(a)
+        and a >= 0.0
+        and phase >= 0.0
+        and phase < 1.0
+        and isfinite(gain)
+        and gain > 0.0
+        and isfinite(rheobase)
+        and isfinite(slope)
+        and slope >= 0.0
+        and isfinite(tau)
+        and tau > 0.0
+        and isfinite(dt)
+        and dt > 0.0
+    )
 
-def rhs_p(a:Float64,current:Float64,gain:Float64,rheo:Float64)->Float64:
-    return rate(a,current,gain,rheo)/1000.0
 
+@always_inline
+def _valid_stage(a: Float64, current: Float64) -> Bool:
+    return isfinite(a) and a >= 0.0 and isfinite(current - a)
+
+
+@always_inline
+def _rate(a: Float64, current: Float64, gain: Float64, rheobase: Float64) -> Float64:
+    return gain * sqrt(max(current - a - rheobase, 0.0))
+
+
+# The caller owns Float64 currents[steps], adaptation[steps] and phases[steps], Int64 events[steps] and one Float64
+# for each final value; none of them overlaps another.
+# Status 0 writes the complete result. 1 refuses a negative count, 2 the configuration and 3 a current that is not
+# finite, all before anything is written. 4 refuses a state within a step; the traces then hold the steps before it.
 @export
-def benda_herz_simulate_c(steps:Int,a0:Float64,p0:Float64,gain:Float64,rheo:Float64,slope:Float64,tau:Float64,dt:Float64,currents_addr:Int,adaptation_addr:Int,phases_addr:Int,events_addr:Int,afinal_addr:Int,pfinal_addr:Int)->Int:
-    if steps<0:return 1
-    var currents=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=currents_addr);var adaptation=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=adaptation_addr);var phases=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=phases_addr);var events=UnsafePointer[Int64,MutAnyOrigin](unsafe_from_address=events_addr);var afinal=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=afinal_addr);var pfinal=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=pfinal_addr);var a=a0;var phase=p0
-    for i in range(steps):
-        var k1a=rhs_a(a,currents[i],gain,rheo,slope,tau);var k1p=rhs_p(a,currents[i],gain,rheo);var k2a=rhs_a(a+0.5*dt*k1a,currents[i],gain,rheo,slope,tau);var k2p=rhs_p(a+0.5*dt*k1a,currents[i],gain,rheo);var k3a=rhs_a(a+0.5*dt*k2a,currents[i],gain,rheo,slope,tau);var k3p=rhs_p(a+0.5*dt*k2a,currents[i],gain,rheo);var k4a=rhs_a(a+dt*k3a,currents[i],gain,rheo,slope,tau);var k4p=rhs_p(a+dt*k3a,currents[i],gain,rheo);var scale=dt/6.0;a=a+scale*(k1a+2.0*k2a+2.0*k3a+k4a);phase=phase+scale*(k1p+2.0*k2p+2.0*k3p+k4p);var event:Int64=0
-        if phase>=1.0:phase=0.0;event=1
-        adaptation[i]=a;phases[i]=phase;events[i]=event
-    afinal[0]=a;pfinal[0]=phase;return 0
+def benda_herz_simulate_c(
+    steps: Int,
+    a_init: Float64,
+    phase_init: Float64,
+    gain: Float64,
+    rheobase: Float64,
+    slope: Float64,
+    tau: Float64,
+    dt: Float64,
+    currents_addr: Int,
+    adaptation_addr: Int,
+    phases_addr: Int,
+    events_addr: Int,
+    a_final_addr: Int,
+    phase_final_addr: Int,
+) -> Int:
+    """Advance the adaptation and the phase through a trace of currents."""
+    if steps < 0:
+        return 1
+    if not _valid_configuration(a_init, phase_init, gain, rheobase, slope, tau, dt):
+        return 2
+    var currents = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=currents_addr)
+    var adaptation = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=adaptation_addr)
+    var phases = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=phases_addr)
+    var events = UnsafePointer[Int64, MutAnyOrigin](unsafe_from_address=events_addr)
+    var a_final = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=a_final_addr)
+    var phase_final = UnsafePointer[Float64, MutAnyOrigin](unsafe_from_address=phase_final_addr)
+    for index in range(steps):
+        if not isfinite(currents[index]):
+            return 3
+    var a = a_init
+    var phase = phase_init
+    var scale = dt / 6.0
+    for index in range(steps):
+        var current = currents[index]
+        var r1 = _rate(a, current, gain, rheobase)
+        var k1 = (slope * r1 - a) / tau
+        var a2 = a + 0.5 * dt * k1
+        var r2 = _rate(a2, current, gain, rheobase)
+        var k2 = (slope * r2 - a2) / tau
+        var a3 = a + 0.5 * dt * k2
+        var r3 = _rate(a3, current, gain, rheobase)
+        var k3 = (slope * r3 - a3) / tau
+        var a4 = a + dt * k3
+        var r4 = _rate(a4, current, gain, rheobase)
+        var k4 = (slope * r4 - a4) / tau
+        var next_a = a + scale * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        var next_phase = phase + scale * (r1 / 1000.0 + 2.0 * (r2 / 1000.0) + 2.0 * (r3 / 1000.0) + r4 / 1000.0)
+        # A rate that is not finite leaves the phase not finite: no rate is negative, so none cancels another.
+        if not (
+            _valid_stage(a, current)
+            and _valid_stage(a2, current)
+            and _valid_stage(a3, current)
+            and _valid_stage(a4, current)
+            and isfinite(next_a)
+            and next_a >= 0.0
+            and next_phase < 2.0
+        ):
+            return 4
+        a = next_a
+        phase = next_phase
+        var event: Int64 = 0
+        if phase >= 1.0:
+            phase = 0.0
+            event = 1
+        adaptation[index] = a
+        phases[index] = phase
+        events[index] = event
+    a_final[0] = a
+    phase_final[0] = phase
+    return 0

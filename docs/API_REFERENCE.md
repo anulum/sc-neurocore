@@ -1023,8 +1023,64 @@ RuntimeError
 ## Module `accel.benda_herz`
 
 ### Function `backend_available(backend)`
+Say whether a backend can run here.
+
+Parameters
+----------
+backend : str
+    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``.
+
+Returns
+-------
+bool
+    Whether its engine, library or Julia source loads. An unknown name is not available.
+
 ### Function `auto_backend()`
+Return the backend that ``"auto"`` stands for on this host.
+
+Returns
+-------
+str
+    The first available one of the measured order, or ``"python"``.
+
 ### Function `simulate_benda_herz(currents, *, a, phase, onset_gain, rheobase, adaptation_slope, tau_a, dt, backend)`
+Run a complete trace of the Benda–Herz neuron on one backend.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+a : float, default=0.0
+    Initial adaptation.
+phase : float, default=0.0
+    Initial phase of the spike generator, from 0 to below 1.
+onset_gain : float, default=60.0
+    Gain of the square-root onset curve, in hertz.
+rheobase : float, default=0.0
+    Current at which the onset curve starts.
+adaptation_slope : float, default=0.1
+    Steady-state adaptation for one hertz.
+tau_a : float, default=100.0
+    Time constant of the adaptation, in milliseconds.
+dt : float, default=0.1
+    Time step, in milliseconds.
+backend : str, default="auto"
+    ``"auto"`` or one of the names that :func:`backend_available` knows.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``adaptation``, ``phases`` and ``events`` after each step, ``a_final`` and ``phase_final``.
+
+Raises
+------
+ValueError
+    If an argument is refused, the backend is unknown or the state leaves the range of the model.
+RuntimeError
+    If the backend that was asked for by name is not available here.
+FloatingPointError
+    If a backend returns a malformed result or one that contradicts itself.
+
 ---
 
 ## Module `accel.brunel_wang`
@@ -2210,10 +2266,73 @@ dict&#91;str, object&#93;
 ## Module `accel.julia.neurons.benda_herz`
 
 ### Function `simulate_benda_herz(currents, *, a, phase, onset_gain, rheobase, adaptation_slope, tau_a, dt)`
-Run a source Benda-Herz trace in Julia.
+Run the Julia implementation of the Benda–Herz recurrence.
+
+A :class:`ValueError` says that the currents are no finite row, or that the kernel refuses the configuration or a
+state that it computes. An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+a : float, default=0.0
+    Initial adaptation.
+phase : float, default=0.0
+    Initial phase of the spike generator, from 0 to below 1.
+onset_gain : float, default=60.0
+    Gain of the square-root onset curve, in hertz.
+rheobase : float, default=0.0
+    Current at which the onset curve starts.
+adaptation_slope : float, default=0.1
+    Steady-state adaptation for one hertz.
+tau_a : float, default=100.0
+    Time constant of the adaptation, in milliseconds.
+dt : float, default=0.1
+    Time step, in milliseconds.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``adaptation``, ``phases`` and ``events`` after each step, ``a_final`` and ``phase_final``.
 
 ### Function `simulate_sc_stochastic_rate_adaptation(currents, uniforms, *, a, f_max, beta, i_half, tau_a, delta_a, dt)`
-Run the retained SC recurrence with controlled uniforms in Julia.
+Run the Julia implementation of the SC stochastic rate adaptation.
+
+An :class:`ImportError` says that the host has no working Julia, a :class:`FileNotFoundError` that the source of
+the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+uniforms : npt.ArrayLike
+    Random number of each step, from 0 to below 1.
+a : float, default=0.0
+    Initial adaptation.
+f_max : float, default=200.0
+    Largest rate, in hertz.
+beta : float, default=0.1
+    Slope of the logistic onset curve.
+i_half : float, default=5.0
+    Effective current at half of the largest rate.
+tau_a : float, default=100.0
+    Time constant of the adaptation, in milliseconds.
+delta_a : float, default=0.5
+    Adaptation gained for one hertz and millisecond.
+dt : float, default=1.0
+    Time step, in milliseconds.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``adaptation`` and ``events`` after each step and ``a_final``.
+
+Raises
+------
+ValueError
+    If a trace is no finite row, the traces differ in length, or the kernel refuses the configuration, a uniform
+    or a state that it computes.
 
 ---
 
@@ -2606,7 +2725,35 @@ dict&#91;str, object&#93;
 ## Module `accel.julia.neurons.mckean`
 
 ### Function `simulate_mckean(currents, *, v, w, a, lambda_, mu, b, dt)`
-Run a complete source McKean state/event trace in Julia.
+Run the Julia implementation of the McKean recurrence.
+
+A :class:`ValueError` says that the currents are no finite row, or that the kernel refuses the configuration or a
+state that it computes. An :class:`ImportError` says that the host has no working Julia, a
+:class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=0.0
+    Initial voltage, within 1e6 of zero.
+w : float, default=0.0
+    Initial recovery, within 1e6 of zero.
+a : float, default=0.25
+    Voltage of the switching line.
+lambda_ : float, default=1.0
+    Decay rate of the voltage.
+mu : float, default=1.0
+    Drive above the switching line, more than ``lambda_ * a``.
+b : float, default=0.01
+    Rate of the recovery.
+dt : float, default=0.1
+    Time step, at most 1.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``recovery`` and ``events`` after each step, ``v_final`` and ``w_final``.
 
 ---
 
@@ -3312,12 +3459,14 @@ One function of a compiled library, or the reason why it cannot be called.
 
 Attributes
 ----------
-function : Callable&#91;..., int&#93; | None
+function : Callable&#91;..., Any&#93; | None
     The exported function with its C signature attached; ``None`` when the lane is unavailable.
 absence : str, default=""
     Why the lane is unavailable and how to build the library; empty when it is available.
 cause : Exception | None, default=None
     The error of the loader, when there was one.
+library : ctypes.CDLL | None, default=None
+    The opened library that holds the function; ``None`` when the lane is unavailable.
 
 - **available**()
   - Whether the function can be called.
@@ -3340,7 +3489,7 @@ build : str
 load : Callable&#91;&#91;str&#93;, ctypes.CDLL&#93;, default=ctypes.CDLL
     What loads the file.
 restype : Any, default=ctypes.c_int64
-    C integer type of the status that the function returns.
+    C type of what the function returns: the integer type of its status, or a structure.
 
 Returns
 -------
@@ -4269,8 +4418,66 @@ FloatingPointError
 ## Module `accel.sc_stochastic_rate_adaptation`
 
 ### Function `backend_available(backend)`
+Say whether a backend can run here.
+
+Parameters
+----------
+backend : str
+    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``.
+
+Returns
+-------
+bool
+    Whether its engine, library or Julia source loads. An unknown name is not available.
+
 ### Function `auto_backend()`
+Return the backend that ``"auto"`` stands for on this host.
+
+Returns
+-------
+str
+    The first available one of the measured order, or ``"python"``.
+
 ### Function `simulate_sc_stochastic_rate_adaptation(currents, uniforms, *, a, f_max, beta, i_half, tau_a, delta_a, dt, backend)`
+Run a complete trace of the SC stochastic rate adaptation on one backend.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+uniforms : npt.ArrayLike
+    Random number of each step, from 0 to below 1.
+a : float, default=0.0
+    Initial adaptation.
+f_max : float, default=200.0
+    Largest rate, in hertz.
+beta : float, default=0.1
+    Slope of the logistic onset curve.
+i_half : float, default=5.0
+    Effective current at half of the largest rate.
+tau_a : float, default=100.0
+    Time constant of the adaptation, in milliseconds.
+delta_a : float, default=0.5
+    Adaptation gained for one hertz and millisecond.
+dt : float, default=1.0
+    Time step, in milliseconds.
+backend : str, default="auto"
+    ``"auto"`` or one of the names that :func:`backend_available` knows.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``adaptation`` and ``events`` after each step and ``a_final``.
+
+Raises
+------
+ValueError
+    If an argument is refused, the backend is unknown or the state leaves the range of the model.
+RuntimeError
+    If the backend that was asked for by name is not available here.
+FloatingPointError
+    If a backend returns a malformed result or one that contradicts itself.
+
 ---
 
 ## Module `accel.sc_triangular_mckean`
@@ -4452,6 +4659,22 @@ Raises
 ------
 FloatingPointError
     If the recurrence refuses a value that it computed.
+
+### Function `value_refusals()`
+Raise a computed state that a kernel refuses as the :class:`ValueError` of its Python model.
+
+Enclose the call of a kernel whose model refuses an argument and a computed state alike, not the checks of what
+the kernel returned.
+
+Yields
+------
+None
+    Nothing; the caller runs the kernel.
+
+Raises
+------
+ValueError
+    If the kernel refuses a state that it computed.
 
 ---
 

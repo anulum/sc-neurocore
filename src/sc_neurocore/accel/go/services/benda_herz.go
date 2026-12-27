@@ -25,19 +25,37 @@ func (s BendaHerzNeuronState) Valid() bool {
 		finite(s.AdaptationSlope) && s.AdaptationSlope >= 0 && finite(s.TauA) && s.TauA > 0 && finite(s.Dt) && s.Dt > 0
 }
 
-func (s BendaHerzNeuronState) rhs(a, current float64) (float64, float64) {
+// rhs returns the derivatives of adaptation and phase, and false for a stage outside the range of the model.
+func (s BendaHerzNeuronState) rhs(a, current float64) (float64, float64, bool) {
+	if !finite(a) || a < 0 || !finite(current-a) {
+		return 0, 0, false
+	}
 	rate := s.OnsetGain * math.Sqrt(math.Max(current-a-s.Rheobase, 0))
-	return (s.AdaptationSlope*rate - a) / s.TauA, rate / 1000.0
+	return (s.AdaptationSlope*rate - a) / s.TauA, rate / 1000.0, finite(rate)
 }
 
+// Step advances one sample and returns the event, or -1 without a change when the model refuses the
+// configuration, the current, a stage of the Runge-Kutta step or its result.
 func (s *BendaHerzNeuronState) Step(current float64) int {
 	if !s.Valid() || !finite(current) {
 		return -1
 	}
-	k1a, k1p := s.rhs(s.A, current)
-	k2a, k2p := s.rhs(s.A+0.5*s.Dt*k1a, current)
-	k3a, k3p := s.rhs(s.A+0.5*s.Dt*k2a, current)
-	k4a, k4p := s.rhs(s.A+s.Dt*k3a, current)
+	k1a, k1p, ok := s.rhs(s.A, current)
+	if !ok {
+		return -1
+	}
+	k2a, k2p, ok := s.rhs(s.A+0.5*s.Dt*k1a, current)
+	if !ok {
+		return -1
+	}
+	k3a, k3p, ok := s.rhs(s.A+0.5*s.Dt*k2a, current)
+	if !ok {
+		return -1
+	}
+	k4a, k4p, ok := s.rhs(s.A+s.Dt*k3a, current)
+	if !ok {
+		return -1
+	}
 	scale := s.Dt / 6.0
 	nextA := s.A + scale*(k1a+2*k2a+2*k3a+k4a)
 	nextPhase := s.Phase + scale*(k1p+2*k2p+2*k3p+k4p)

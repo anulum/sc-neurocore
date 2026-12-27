@@ -6,7 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One error for a computed state that left its range
 
-"""Turn the refusals of a recurrence that got checked arguments into one error for every backend."""
+"""Turn the refusals of a recurrence into one error for every backend.
+
+A family of models has one of two contracts. In the first a refused argument is a :class:`ValueError` and a computed
+state out of its range a :class:`FloatingPointError`; :func:`state_refusals` gives a backend that does not tell the two
+apart this contract. In the second the Python model refuses both with a :class:`ValueError`; :func:`value_refusals`
+gives it to the kernels whose shared checks tell the two apart.
+"""
 
 from __future__ import annotations
 
@@ -38,4 +44,27 @@ def state_refusals() -> Iterator[None]:
         raise FloatingPointError(str(error)) from error
 
 
-__all__ = ["state_refusals"]
+@contextmanager
+def value_refusals() -> Iterator[None]:
+    """Raise a computed state that a kernel refuses as the :class:`ValueError` of its Python model.
+
+    Enclose the call of a kernel whose model refuses an argument and a computed state alike, not the checks of what
+    the kernel returned.
+
+    Yields
+    ------
+    None
+        Nothing; the caller runs the kernel.
+
+    Raises
+    ------
+    ValueError
+        If the kernel refuses a state that it computed.
+    """
+    try:
+        yield
+    except FloatingPointError as error:
+        raise ValueError(str(error)) from error
+
+
+__all__ = ["state_refusals", "value_refusals"]

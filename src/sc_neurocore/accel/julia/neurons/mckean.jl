@@ -10,6 +10,23 @@
 module McKeanAccel
 
 export McKeanNeuronState, simulate, step!, valid
+export McKeanCandidateError, McKeanConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, initial state or current."""
+struct McKeanConfigurationError <: Exception
+    message::String
+end
+
+"""A state beyond the safety envelope that the recurrence reached."""
+struct McKeanCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::McKeanConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::McKeanCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa McKeanConfigurationError
+is_candidate_error(error)::Bool = error isa McKeanCandidateError
 
 """Complete state and configuration for the source-bound scalar system."""
 mutable struct McKeanNeuronState
@@ -68,20 +85,33 @@ function step!(state::McKeanNeuronState, current::Float64 = 0.0)
     return previous < state.a <= v ? 1 : 0
 end
 
-"""Execute a complete current trace and return states, events, and final state."""
+"""
+Execute a complete current trace and return states, events, and final state.
+
+A `McKeanConfigurationError` refuses the state, a parameter or a current before the first step, a
+`McKeanCandidateError` a state that the recurrence reaches.
+"""
 function simulate(
     currents::AbstractVector{<:Real};
     state::McKeanNeuronState = McKeanNeuronState(),
 )
+    valid(state) || throw(McKeanConfigurationError("McKean rejected configuration"))
+    all(isfinite, currents) || throw(McKeanConfigurationError("McKean rejected current"))
     voltages = zeros(length(currents))
     recovery = zeros(length(currents))
     events = zeros(Int, length(currents))
     for index in eachindex(currents)
-        events[index] = step!(state, Float64(currents[index]))
+        event = step!(state, Float64(currents[index]))
+        event < 0 && throw(McKeanCandidateError("McKean rejected RK4 candidate"))
+        events[index] = event
         voltages[index] = state.v
         recovery[index] = state.w
     end
     return (; voltages, recovery, events, state)
 end
+
+"""Return the traces from a state and parameters in the order of the fields of `McKeanNeuronState`."""
+simulate(currents::AbstractVector{<:Real}, configuration::Vararg{Float64,7}) =
+    simulate(currents; state=McKeanNeuronState(configuration...))
 
 end

@@ -17,6 +17,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.julia.kernel import started_julia
 from sc_neurocore.neurons.models.sc_triangular_mckean import SCTriangularMcKeanNeuron
 
 KERNEL = "sc_triangular_mckean_rk4_batch"
@@ -36,6 +37,8 @@ def backend_available(backend: str) -> bool:
         return True
     probe = SCTriangularMcKeanNeuron()
     try:
+        if backend == "julia":  # one that does not start is absent, however juliacall reports it
+            started_julia()
         probe.simulate(0, backend=backend)
     except (ImportError, RuntimeError):
         return False

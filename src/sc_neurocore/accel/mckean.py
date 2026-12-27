@@ -56,7 +56,7 @@ def backend_available(backend: str) -> bool:
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_mckean_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:

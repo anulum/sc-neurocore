@@ -38,6 +38,18 @@ def _native(backend: str) -> Any:
 
 
 def backend_available(backend: str) -> bool:
+    """Say whether a backend can run here.
+
+    Parameters
+    ----------
+    backend : str
+        ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``.
+
+    Returns
+    -------
+    bool
+        Whether its engine, library or Julia source loads. An unknown name is not available.
+    """
     if backend == "python":
         return True
     if backend == "rust":
@@ -48,7 +60,7 @@ def backend_available(backend: str) -> bool:
             importlib.import_module(
                 "sc_neurocore.accel.julia.neurons"
             )._ensure_sc_stochastic_rate_adaptation_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -61,6 +73,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the backend that ``"auto"`` stands for on this host.
+
+    Returns
+    -------
+    str
+        The first available one of the measured order, or ``"python"``.
+    """
     return next(
         (b for b in select_backend_order(KERNEL, static=_AUTO_BACKENDS) if backend_available(b)),
         "python",
@@ -105,6 +124,45 @@ def simulate_sc_stochastic_rate_adaptation(
     dt: float = 1.0,
     backend: str = "auto",
 ) -> dict[str, object]:
+    """Run a complete trace of the SC stochastic rate adaptation on one backend.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    uniforms : npt.ArrayLike
+        Random number of each step, from 0 to below 1.
+    a : float, default=0.0
+        Initial adaptation.
+    f_max : float, default=200.0
+        Largest rate, in hertz.
+    beta : float, default=0.1
+        Slope of the logistic onset curve.
+    i_half : float, default=5.0
+        Effective current at half of the largest rate.
+    tau_a : float, default=100.0
+        Time constant of the adaptation, in milliseconds.
+    delta_a : float, default=0.5
+        Adaptation gained for one hertz and millisecond.
+    dt : float, default=1.0
+        Time step, in milliseconds.
+    backend : str, default="auto"
+        ``"auto"`` or one of the names that :func:`backend_available` knows.
+
+    Returns
+    -------
+    dict[str, object]
+        ``adaptation`` and ``events`` after each step and ``a_final``.
+
+    Raises
+    ------
+    ValueError
+        If an argument is refused, the backend is unknown or the state leaves the range of the model.
+    RuntimeError
+        If the backend that was asked for by name is not available here.
+    FloatingPointError
+        If a backend returns a malformed result or one that contradicts itself.
+    """
     config = tuple(float(x) for x in (a, f_max, beta, i_half, tau_a, delta_a, dt))
     drive = np.ascontiguousarray(currents, dtype=np.float64)
     randoms = np.ascontiguousarray(uniforms, dtype=np.float64)

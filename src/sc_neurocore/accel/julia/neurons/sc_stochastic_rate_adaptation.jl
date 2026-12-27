@@ -9,6 +9,24 @@
 module SCStochasticRateAdaptationAccel
 
 export step!, simulate, SCStochasticRateAdaptationNeuronState, valid, reset!, f_onset, rk4_candidate
+export simulate_controlled, SCStochasticRateAdaptationCandidateError
+export SCStochasticRateAdaptationConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, initial state, current or uniform."""
+struct SCStochasticRateAdaptationConfigurationError <: Exception
+    message::String
+end
+
+"""A state within a step that left the range of the model."""
+struct SCStochasticRateAdaptationCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::SCStochasticRateAdaptationConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::SCStochasticRateAdaptationCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa SCStochasticRateAdaptationConfigurationError
+is_candidate_error(error)::Bool = error isa SCStochasticRateAdaptationCandidateError
 
 mutable struct SCStochasticRateAdaptationNeuronState
     a::Float64
@@ -120,17 +138,37 @@ function simulate(n_steps::Int=1000; I_ext::Float64=10.0, dt::Float64=1.0)
     return trace, spikes
 end
 
-"""Execute a controlled current/uniform trace for cross-runtime parity."""
+"""
+Execute a controlled current/uniform trace for cross-runtime parity.
+
+A `SCStochasticRateAdaptationConfigurationError` refuses the state, a parameter, a current or a uniform
+outside `[0, 1)` before the first step, a `SCStochasticRateAdaptationCandidateError` a state that the
+recurrence reaches.
+"""
 function simulate_controlled(currents::AbstractVector{Float64}, uniforms::AbstractVector{Float64}; state::SCStochasticRateAdaptationNeuronState=SCStochasticRateAdaptationNeuronState())
-    length(currents) == length(uniforms) || error("current/uniform length mismatch")
+    refuse(what) = throw(SCStochasticRateAdaptationConfigurationError("SC rate adaptation rejected " * what))
+    length(currents) == length(uniforms) || refuse("traces of different lengths")
+    valid(state) || refuse("configuration")
+    all(isfinite, currents) && all(uniform -> 0.0 <= uniform < 1.0, uniforms) || refuse("current or uniform")
     adaptation = Vector{Float64}(undef, length(currents))
     events = Vector{Int64}(undef, length(currents))
     for index in eachindex(currents)
-        state.rng_threshold = uniforms[index]
-        events[index] = step!(state, currents[index])
-        adaptation[index] = state.a
+        next_a, probability, ok = rk4_candidate(state, currents[index])
+        ok || throw(SCStochasticRateAdaptationCandidateError("SC rate adaptation rejected RK4 candidate"))
+        state.a = next_a
+        events[index] = uniforms[index] < probability
+        adaptation[index] = next_a
     end
     (; adaptation, events, state)
 end
+
+"""Execute the trace from the fields of the state in their order, without its threshold."""
+simulate_controlled(
+    currents::AbstractVector{Float64},
+    uniforms::AbstractVector{Float64},
+    configuration::Vararg{Float64,7},
+) = simulate_controlled(
+    currents, uniforms; state=SCStochasticRateAdaptationNeuronState(configuration..., 0.0)
+)
 
 end # module SCStochasticRateAdaptationAccel

@@ -4,34 +4,26 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — dedicated Julia neuron facade
+# SC-NeuroCore — Julia facades of the McKean and SC triangular recurrences
+
+"""Python entry points of the Julia kernels of the McKean neuron and the SC triangular recurrence."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
+from sc_neurocore.accel.state_refusals import value_refusals
 
-_MCKEAN_LOADED = False
-_SC_TRIANGULAR_MCKEAN_LOADED = False
-
-
-def _ensure_mckean_loaded() -> Any:
-    """Include the source-bound McKean module."""
-    global _MCKEAN_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _MCKEAN_LOADED:
-        jl_path = _KERNEL_DIR / "mckean.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"mckean.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _MCKEAN_LOADED = True
-    return _jl.McKeanAccel
+_MCKEAN = JuliaKernel(KERNEL_DIR / "mckean.jl", "McKeanAccel")
+_SC_TRIANGULAR_MCKEAN = JuliaKernel(
+    KERNEL_DIR / "sc_triangular_mckean.jl", "SCTriangularMcKeanAccel"
+)
+_ensure_mckean_loaded = _MCKEAN.require
+_ensure_sc_triangular_mckean_loaded = _SC_TRIANGULAR_MCKEAN.require
 
 
 def simulate_mckean(
@@ -45,13 +37,40 @@ def simulate_mckean(
     b: float = 0.01,
     dt: float = 0.1,
 ) -> dict[str, object]:
-    """Run a complete source McKean state/event trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia McKean current must be finite and one-dimensional")
-    module = _ensure_mckean_loaded()
-    state = module.McKeanNeuronState(v, w, a, lambda_, mu, b, dt)
-    result = module.simulate(drive, state=state)
+    """Run the Julia implementation of the McKean recurrence.
+
+    A :class:`ValueError` says that the currents are no finite row, or that the kernel refuses the configuration or a
+    state that it computes. An :class:`ImportError` says that the host has no working Julia, a
+    :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=0.0
+        Initial voltage, within 1e6 of zero.
+    w : float, default=0.0
+        Initial recovery, within 1e6 of zero.
+    a : float, default=0.25
+        Voltage of the switching line.
+    lambda_ : float, default=1.0
+        Decay rate of the voltage.
+    mu : float, default=1.0
+        Drive above the switching line, more than ``lambda_ * a``.
+    b : float, default=0.01
+        Rate of the recovery.
+    dt : float, default=0.1
+        Time step, at most 1.
+
+    Returns
+    -------
+    dict[str, object]
+        ``voltages``, ``recovery`` and ``events`` after each step, ``v_final`` and ``w_final``.
+    """
+    drive = finite_vector(currents, "currents")
+    configuration = (v, w, a, lambda_, mu, b, dt)
+    with value_refusals():
+        result = _MCKEAN.run("simulate", drive, *(float(value) for value in configuration))
     return {
         "voltages": np.asarray(result.voltages, dtype=np.float64),
         "recovery": np.asarray(result.recovery, dtype=np.float64),
@@ -61,15 +80,4 @@ def simulate_mckean(
     }
 
 
-def _ensure_sc_triangular_mckean_loaded() -> Any:
-    """Include the retained SC triangular recurrence module."""
-    global _SC_TRIANGULAR_MCKEAN_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _SC_TRIANGULAR_MCKEAN_LOADED:
-        jl_path = _KERNEL_DIR / "sc_triangular_mckean.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"sc_triangular_mckean.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _SC_TRIANGULAR_MCKEAN_LOADED = True
-    return _jl.SCTriangularMcKeanAccel
+__all__ = ["simulate_mckean"]

@@ -9,6 +9,23 @@
 module BendaHerzAccel
 
 export BendaHerzNeuronState, step!, reset!, valid, simulate
+export BendaHerzCandidateError, BendaHerzConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused parameter, initial state or current."""
+struct BendaHerzConfigurationError <: Exception
+    message::String
+end
+
+"""A state within a step that left the range of the model."""
+struct BendaHerzCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::BendaHerzConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::BendaHerzCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa BendaHerzConfigurationError
+is_candidate_error(error)::Bool = error isa BendaHerzCandidateError
 
 """State and parameters for Benda-Herz equations (8) and (45)."""
 mutable struct BendaHerzNeuronState
@@ -30,12 +47,14 @@ function valid(s::BendaHerzNeuronState)::Bool
         isfinite(s.tau_a) && s.tau_a > 0.0 && isfinite(s.dt) && s.dt > 0.0
 end
 
+"""Return the derivatives of adaptation and phase, not a number for a stage outside the range of the model."""
 function rhs(s::BendaHerzNeuronState, a::Float64, current::Float64)
+    isfinite(a) && a >= 0.0 && isfinite(current - a) || return (NaN, NaN)
     rate = s.onset_gain * sqrt(max(current - a - s.rheobase, 0.0))
     ((s.adaptation_slope * rate - a) / s.tau_a, rate / 1000.0)
 end
 
-"""Advance one candidate-first RK4 sample and return the phase event."""
+"""Advance one candidate-first RK4 sample; return the phase event, or -1 without a change for a refusal."""
 function step!(s::BendaHerzNeuronState, current::Float64=0.0)::Int
     valid(s) && isfinite(current) || return -1
     k1a, k1p = rhs(s, s.a, current)
@@ -61,17 +80,30 @@ function reset!(s::BendaHerzNeuronState)::Nothing
     nothing
 end
 
-"""Return complete adaptation, phase, and event traces."""
+"""
+Return complete adaptation, phase, and event traces.
+
+A `BendaHerzConfigurationError` refuses the state, a parameter or a current before the first step, a
+`BendaHerzCandidateError` a state that the recurrence reaches.
+"""
 function simulate(currents::AbstractVector{Float64}; state::BendaHerzNeuronState=BendaHerzNeuronState())
+    valid(state) || throw(BendaHerzConfigurationError("Benda-Herz rejected configuration"))
+    all(isfinite, currents) || throw(BendaHerzConfigurationError("Benda-Herz rejected current"))
     adaptation = Vector{Float64}(undef, length(currents))
     phases = Vector{Float64}(undef, length(currents))
     events = Vector{Int64}(undef, length(currents))
     for index in eachindex(currents)
-        events[index] = step!(state, currents[index])
+        event = step!(state, currents[index])
+        event < 0 && throw(BendaHerzCandidateError("Benda-Herz rejected RK4 candidate"))
+        events[index] = event
         adaptation[index] = state.a
         phases[index] = state.phase
     end
     (; adaptation, phases, events, state)
 end
+
+"""Return the traces from a state and parameters in the order of the fields of `BendaHerzNeuronState`."""
+simulate(currents::AbstractVector{Float64}, configuration::Vararg{Float64,7}) =
+    simulate(currents; state=BendaHerzNeuronState(configuration...))
 
 end

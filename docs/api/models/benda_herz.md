@@ -23,4 +23,8 @@ spike-frequency adaptation*, Neural Computation 15, 2523-2564,
 DOI `10.1162/089976603322385063`.
 
 Five-runtime dispatch is available through
-`sc_neurocore.accel.benda_herz.simulate_benda_herz`.
+`sc_neurocore.accel.benda_herz.simulate_benda_herz`. A refused argument and a
+state that leaves the range of the model end the batch with a `ValueError`: an
+adaptation below zero or beyond the numbers, also within a Runge-Kutta step,
+and a phase with more than one event in a step. The Rust backend looks only at
+the end of a step, not at the stages within it.

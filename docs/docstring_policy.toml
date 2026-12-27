@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6475
+expected_file_count = 6487
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -137,8 +137,12 @@ path = "src/sc_neurocore/_host_memory.py"
 rationale = "Derive a memory limit from the host that carries the work, not from a fixed figure."
 
 [[file]]
+path = "src/sc_neurocore/accel/benda_herz.py"
+rationale = "Batch dispatcher of the Benda-Herz model."
+
+[[file]]
 path = "src/sc_neurocore/accel/go/benda_herz/__init__.py"
-rationale = "ctypes loader for the source Benda-Herz Go ABI."
+rationale = "Go library of the Benda-Herz model."
 
 [[file]]
 path = "src/sc_neurocore/adapters/sonata.py"
@@ -25671,6 +25675,50 @@ rationale = "What the wrappers of the threshold models check before a kernel run
 [[file]]
 path = "tests/threshold_model_batches.py"
 rationale = "Batches that the tests of the threshold models share."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/mckean/__init__.py"
+rationale = "Go library of the McKean model."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_stochastic_rate_adaptation/__init__.py"
+rationale = "Go library of the SC stochastic rate adaptation."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/benda_herz.py"
+rationale = "Julia entry points of the two rate adaptation models."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/mckean.py"
+rationale = "Julia entry point of the McKean model."
+
+[[file]]
+path = "src/sc_neurocore/accel/mckean.py"
+rationale = "Batch dispatcher of the McKean model."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py"
+rationale = "Batch dispatcher of the SC stochastic rate adaptation."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_triangular_mckean.py"
+rationale = "Batch dispatcher of the SC triangular McKean recurrence."
+
+[[file]]
+path = "tests/rate_model_batches.py"
+rationale = "Batches and references of the rate and McKean models."
+
+[[file]]
+path = "tests/test_rate_model_lanes.py"
+rationale = "Absent and foreign lanes of the rate and McKean models."
+
+[[file]]
+path = "tests/test_rate_model_refusals.py"
+rationale = "Refusals of the rate and McKean models on every lane."
+
+[[file]]
+path = "tests/test_sc_triangular_mckean_lanes.py"
+rationale = "Lanes of the SC triangular McKean recurrence."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

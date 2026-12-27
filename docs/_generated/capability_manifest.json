@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6050
+    "test_files": 6054
   },
   "documentation": {
     "public_pages": [
@@ -3728,6 +3728,7 @@
       "tests/public_api_support.py",
       "tests/qc_e2e_support.py",
       "tests/quadratic_if_backends_support.py",
+      "tests/rate_model_batches.py",
       "tests/rate_unit_host.py",
       "tests/reload_guard.py",
       "tests/resilience_support.py",
@@ -7530,6 +7531,8 @@
       "tests/test_random_units.py",
       "tests/test_raster_stream_iterators.py",
       "tests/test_raster_stream_packet_parity.py",
+      "tests/test_rate_model_lanes.py",
+      "tests/test_rate_model_refusals.py",
       "tests/test_rate_model_state_refusals.py",
       "tests/test_readiness_artifact_refresh.py",
       "tests/test_readiness_evidence_ledger.py",
@@ -7821,6 +7824,7 @@
       "tests/test_sc_stochastic_rate_adaptation_network.py",
       "tests/test_sc_stochastic_rate_adaptation_validation.py",
       "tests/test_sc_three_state_phantom_rust_python_parity.py",
+      "tests/test_sc_triangular_mckean_lanes.py",
       "tests/test_sc_upward_crossing_rulkov_map.py",
       "tests/test_sc_upward_crossing_rulkov_map_backends.py",
       "tests/test_sc_upward_crossing_rulkov_map_engine_binding.py",

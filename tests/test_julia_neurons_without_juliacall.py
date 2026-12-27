@@ -20,8 +20,8 @@ from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced
 _PACKAGE = "accel/julia/neurons"
 
 
-def test_the_simulation_names_the_missing_extra(tmp_path: Path) -> None:
-    """The package loads, says that Julia is absent, and refuses a simulation with the reason.
+def test_the_package_says_that_julia_is_absent(tmp_path: Path) -> None:
+    """The package loads without JuliaCall and takes no error of Python for one of Julia.
 
     Parameters
     ----------
@@ -32,19 +32,12 @@ def test_the_simulation_names_the_missing_extra(tmp_path: Path) -> None:
     answer = run_in_reduced_interpreter(
         python,
         "import json\n"
-        "import numpy as np\n"
         "from sc_neurocore.accel.julia import neurons\n"
         "from sc_neurocore.accel.julia.neurons import _runtime\n"
-        "refusals = []\n"
-        "try:\n"
-        "    neurons.simulate_mckean(np.ones(3))\n"
-        "except ImportError as error:\n"
-        "    refusals.append(str(error))\n"
-        "print(json.dumps({'julia': _runtime.HAS_JULIA_NEURONS, 'refusals': refusals,\n"
+        "print(json.dumps({'julia': _runtime.HAS_JULIA_NEURONS,\n"
         "    'own': neurons.is_julia_error(ValueError('of Python'))}))",
     )
-    assert answer["julia"] is answer["own"] is False
-    assert answer["refusals"] == ["juliacall not available; install the `julia` extra"]
+    assert answer == {"julia": False, "own": False}
 
 
 _PARAMETERS = {
@@ -65,6 +58,9 @@ _PARAMETERS = {
     "sc_resetting_mat": [],
     "sigma_delta": [],
     "sc_sigma_delta_accumulator": [],
+    "benda_herz": [],
+    "sc_stochastic_rate_adaptation": [],
+    "mckean": [],
     "energy_lif": [],
     "sc_normalized_energy_lif": [],
     "brunel_wang": [-70.0, 0.0, -70.0, -55.0, -50.0, 20.0, 2.0, 2.08, 0.104, 0.327, 1.25]
@@ -78,6 +74,7 @@ _PARAMETERS = {
 #: Input traces of an empty batch for the models that do not take exactly one row.
 _TRACES = {
     "alpha": [[], []],
+    "sc_stochastic_rate_adaptation": [[], []],
     "wong_wang": [[], [], []],
     "brunel_wang": [[], [], [], []],
     "compte_wm": [[], [], [], []],
@@ -152,6 +149,7 @@ _DISPATCHERS = (
     "sc_resetting_mat",
     "sc_sigma_delta_accumulator",
     "sc_stochastic_rate_adaptation",
+    "sc_triangular_mckean",
     "sigma_delta",
     "wilson_cowan",
     "wong_wang",

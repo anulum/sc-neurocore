@@ -1296,6 +1296,9 @@
           "changed": [
             "benchmarks/_non_resetting_lif_benchmark.py",
             "engine/src/neurons/simple_spiking/mckean.rs",
+            "src/sc_neurocore/accel/julia/neurons/mckean.jl",
+            "src/sc_neurocore/accel/mckean.py",
+            "src/sc_neurocore/accel/mojo/mckean/mckean_abi.mojo",
             "src/sc_neurocore/neurons/model_descriptors/McKeanNeuron.toml"
           ],
           "currency": "outdated",
@@ -2008,6 +2011,7 @@
           "changed": [
             "benchmarks/_non_resetting_lif_benchmark.py",
             "engine/src/neurons/simple_spiking/sc_triangular_mckean.rs",
+            "src/sc_neurocore/accel/sc_triangular_mckean.py",
             "src/sc_neurocore/neurons/models/sc_triangular_mckean.py"
           ],
           "currency": "outdated",

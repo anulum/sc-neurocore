@@ -30,30 +30,33 @@ class NativeKernel:
 
     Attributes
     ----------
-    function : Callable[..., int] | None
+    function : Callable[..., Any] | None
         The exported function with its C signature attached; ``None`` when the lane is unavailable.
     absence : str, default=""
         Why the lane is unavailable and how to build the library; empty when it is available.
     cause : Exception | None, default=None
         The error of the loader, when there was one.
+    library : ctypes.CDLL | None, default=None
+        The opened library that holds the function; ``None`` when the lane is unavailable.
     """
 
-    function: Callable[..., int] | None
+    function: Callable[..., Any] | None
     absence: str = ""
     cause: Exception | None = None
+    library: ctypes.CDLL | None = None
 
     @property
     def available(self) -> bool:
         """Whether the function can be called."""
         return self.function is not None
 
-    def require(self) -> Callable[..., int]:
+    def require(self) -> Callable[..., Any]:
         """Return the function.
 
         Returns
         -------
-        Callable[..., int]
-            The exported function; it returns the status of the kernel.
+        Callable[..., Any]
+            The exported function; it returns the status of the kernel, or the structure of one step that holds it.
 
         Raises
         ------
@@ -89,7 +92,7 @@ def open_native_kernel(
     load : Callable[[str], ctypes.CDLL], default=ctypes.CDLL
         What loads the file.
     restype : Any, default=ctypes.c_int64
-        C integer type of the status that the function returns.
+        C type of what the function returns: the integer type of its status, or a structure.
 
     Returns
     -------
@@ -100,14 +103,15 @@ def open_native_kernel(
     if not library.is_file():
         return NativeKernel(None, f"{library.name} is not built. {how}")
     try:
-        function = getattr(load(str(library)), symbol)
+        opened = load(str(library))
+        function = getattr(opened, symbol)
     except OSError as error:
         return NativeKernel(None, f"{library.name} cannot be loaded on this host. {how}", error)
     except AttributeError as error:
         return NativeKernel(None, f"{library.name} was built from other sources. {how}", error)
     function.argtypes = list(argtypes)
     function.restype = restype
-    return NativeKernel(function)
+    return NativeKernel(function, library=opened)
 
 
 __all__ = ["NativeKernel", "open_native_kernel"]

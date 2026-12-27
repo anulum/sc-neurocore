@@ -28,6 +28,7 @@ def test_a_library_with_the_function_opens() -> None:
     kernel = _open(Path(_ctypes.__file__))
     assert kernel.available
     assert kernel.absence == ""
+    assert isinstance(kernel.library, ctypes.CDLL)
     function = kernel.require()
     assert function is kernel.function
     assert getattr(function, "restype", None) is ctypes.c_int64
@@ -37,6 +38,7 @@ def test_a_library_that_was_never_built_names_the_command(tmp_path: Path) -> Non
     """The command can be pasted: it starts in the folder of the library."""
     kernel = _open(tmp_path / "libkernel.so")
     assert not kernel.available
+    assert kernel.library is None
     with pytest.raises(ImportError) as refusal:
         kernel.require()
     assert str(refusal.value) == (
