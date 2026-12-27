@@ -20,21 +20,27 @@ because no in-batch negatives are available.
 
 ## CSDPRule - Contrastive Signal-Dependent Plasticity
 
-Biologically plausible local learning rule. Generalises the Forward-Forward algorithm to spiking circuits:
+Learning rule for the weights of one layer (Ororbia, Science Advances 10, 2024). The goodness of an answer is the sum
+of its squared activities, and the layer takes a sample for a real one with the probability
+`p = 1 / (1 + exp(threshold - goodness))`:
 
-- **Positive phase:** Present real data → Hebbian update: `dW = lr * (post ⊗ pre) - decay * W`
-- **Negative phase:** Present corrupted data → anti-Hebbian update: `dW = -lr * (post ⊗ pre)`
-- **Goodness:** `g = Σ(activations²)` — positive data should have high goodness, negative data low
+- **Real sample:** `dW = lr * (1 - p) * (post ⊗ pre) - decay * W`
+- **Spoilt sample:** `dW = -lr * p * (post ⊗ pre)`
+
+So the weights settle when the layer tells the samples apart. The paper takes activity traces behind the connection
+and depresses the connections from silent inputs to active neurons; here you choose the activities, and `decay` takes
+a share of the weights away.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
 | `lr` | 0.01 | Learning rate |
-| `decay` | 0.001 | Weight decay |
+| `decay` | 0.001 | Share of the weights that a real sample takes away |
+| `threshold` | 10.0 | Goodness at which `p` is one half |
 
-`lr` and `decay` must be finite and non-negative. Update inputs are validated as
+All three must be finite and non-negative. Update inputs are validated as
 `weights.shape == (len(post_spikes), len(pre_spikes))`; all weights and spike
 vectors must be finite. Updates return new arrays and do not mutate the input
-matrix.
+matrix. `modulated(activations, positive=...)` returns the activities times `1 - p` or `p`.
 
 ## Usage
 
@@ -68,7 +74,9 @@ W = csdp.contrastive_step(
 the goodness score on a chosen lane: `backend="python"` (the original above and
 the floor), `"julia"` (`accel/julia/contrastive/ssl.jl`) or `"mojo"`
 (`accel/mojo/contrastive_ssl`). Every input is validated with the original's
-own checks before any lane runs, so all lanes refuse the same inputs.
+own checks before any lane runs, so all lanes refuse the same inputs. The
+contrastive signal is computed there too: a lane gets the activities `post`
+already weighted with it.
 `backend="auto"` follows the measured order for kernel `contrastive_ssl` on the
 host; without a committed measurement it is Python alone.
 
@@ -98,15 +106,17 @@ The public Python API is covered by the module-specific
 | Python | Public InfoNCE and CSDP contracts, validation guards, deterministic algebra | `pytest tests/test_contrastive*.py` |
 | Julia lane | Dispatcher lane; InfoNCE, CSDP and goodness parity | `pytest tests/test_contrastive_ssl_julia_parity.py` |
 | Mojo lane | Dispatcher lane (C ABI); InfoNCE, CSDP and goodness parity | `pytest tests/test_contrastive_ssl_mojo_parity.py` |
-| Rust | Standalone safety mirror for row-wise InfoNCE and CSDP matrix updates; not a dispatcher lane | `rustc --edition=2021 --test src/sc_neurocore/accel/rust/safety/ssl.rs` |
-| Julia | Row-wise InfoNCE and CSDP validation of `ssl.jl` | `julia --startup-file=no --history-file=no ... validate_ssl()` |
-| Mojo | Standalone InfoNCE/CSDP validation kernel | `mojo src/sc_neurocore/accel/mojo/kernels/ssl.mojo` |
+| Rust | Standalone mirror of InfoNCE and of the matrix updates without the contrastive signal; not a dispatcher lane | `rustc --edition=2021 --test src/sc_neurocore/accel/rust/safety/ssl.rs` |
+| Julia | InfoNCE and the matrix updates of `ssl.jl`, given weighted activities | `julia --startup-file=no --history-file=no ... validate_ssl()` |
+| Mojo | Standalone InfoNCE and matrix updates without the contrastive signal | `mojo src/sc_neurocore/accel/mojo/kernels/ssl.mojo` |
 
 `benchmarks/results/bench_contrastive_ssl.json` records the latest local,
 non-isolated evidence, taken on 11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz (CPU 0, load average
 6.61 6.58 5.66). The Python public API measured 1000 deterministic calls
 at 14561.756 InfoNCE calls/s and 47018.991 CSDP contrastive steps/s.
-Through the dispatcher, on the same 32 × 64 views and 2 × 2 rule (calls/s):
+The table gives the calls per second through the dispatcher, on the same 32 × 64
+views and 2 × 2 rule. The rates of the CSDP step were taken before the
+contrastive signal was part of it:
 
 | Lane | InfoNCE | CSDP step (two phases) | Goodness |
 |------|--------:|-----------------------:|---------:|

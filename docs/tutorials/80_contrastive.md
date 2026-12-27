@@ -62,15 +62,18 @@ class of row `i`. [Tutorial 57](57_spike_augmentation.md) shows how to make the 
 ## 2. More activity for real samples
 
 `CSDPRule` changes the weights of one layer from the activity before and behind it. A real sample strengthens
-the connections between active neurons, a spoilt one weakens them:
+the connections between active neurons, a spoilt one weakens them, and both the more the worse the layer judges
+the sample. Its judgement is the goodness, the sum of the squared activities:
 
 ```text
-real:    W += lr * post * pre^T - decay * W
-spoilt:  W -= lr * post * pre^T
+p = 1 / (1 + exp(threshold - goodness))        the layer takes the sample for a real one
+
+real:    W += lr * (1 - p) * post * pre^T - decay * W
+spoilt:  W -= lr * p * post * pre^T
 ```
 
-`goodness` is the sum of the squared activities. Here the samples are four noisy patterns, and a spoilt sample is
-a real one with its pixels in random order:
+Here the samples are four noisy patterns, and a spoilt sample is a real one with its pixels in random order. The
+threshold is 10, the default:
 
 ```python
 from sc_neurocore.contrastive import CSDPRule
@@ -108,17 +111,20 @@ for step in range(1001):
 
 ```text
 after    0 steps: real  3.0, spoilt  2.8
-after  100 steps: real 20.2, spoilt 14.3
-after  300 steps: real 23.0, spoilt 18.4
-after 1000 steps: real 23.0, spoilt 19.0
+after  100 steps: real 12.3, spoilt  6.4
+after  300 steps: real 13.5, spoilt  4.6
+after 1000 steps: real 13.7, spoilt  2.8
 ```
 
-The rule needs only what the two ends of a connection know: no error comes back from later layers. But look at
-the numbers. Both values grow, because a real sample is always strengthened, however good its answer is
-already. The neurons run into their limit, and the difference does not go on growing. The method of Ororbia
-prevents this with a signal that fades when the goodness is on the right side of a threshold; the class has no
-such signal. Stop early, measure on samples that you kept back, or scale the steps yourself: `positive_update`
-and `negative_update` can be called one by one.
+At first the layer takes nothing for real, so real samples strengthen it and both values grow. As soon as the
+goodness of a real sample is above the threshold, it changes little, and the spoilt samples pull their own value
+down. The rule needs the activity before and behind a connection and the goodness of the layer: no error comes back
+from later layers.
+
+The threshold has to fit the layer. With 32 neurons that reach at most 1 the goodness cannot exceed 32. A
+threshold near zero lets every sample pass for real, and with a threshold out of reach no answer is ever good
+enough, so real samples go on strengthening the weights. The paper uses 10 and takes a trace of the spikes as the
+activity behind the connection; you choose what you hand over as `post`.
 
 ## 3. From there to a classifier
 

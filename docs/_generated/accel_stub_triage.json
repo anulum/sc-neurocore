@@ -7932,7 +7932,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 16,
+        "operators": 11,
         "basis": "a"
       },
       "stubs": [
@@ -7940,7 +7940,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/blocks.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "6/23",
+          "verbatim_line_share": "3/23",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7949,7 +7949,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/residual/blocks.jl",
           "rule": "header",
-          "verbatim_line_share": "5/56",
+          "verbatim_line_share": "4/56",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9488,10 +9488,9 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls",
-          "multiplicative operators"
+          "numpy calls"
         ],
-        "operators": 10,
+        "operators": 9,
         "basis": "a"
       },
       "stubs": [
@@ -9499,7 +9498,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spike_gnn.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "14/35",
+          "verbatim_line_share": "8/35",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9508,7 +9507,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/spike_gnn/spike_gnn.jl",
           "rule": "header",
-          "verbatim_line_share": "14/57",
+          "verbatim_line_share": "10/57",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9527,7 +9526,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 34,
+        "operators": 44,
         "basis": "a"
       },
       "stubs": [
@@ -9535,7 +9534,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/normalizers.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "16/62",
+          "verbatim_line_share": "12/62",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9544,7 +9543,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/spike_norm/normalizers.jl",
           "rule": "header",
-          "verbatim_line_share": "20/95",
+          "verbatim_line_share": "15/95",
           "loaders": [],
           "named_by": [],
           "declared": null

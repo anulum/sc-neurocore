@@ -754,7 +754,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/residual/blocks.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "6/23",
+      "verbatim_line_share": "3/23",
       "transcription_candidates": []
     },
     {
@@ -3093,7 +3093,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_norm/normalizers.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "16/62",
+      "verbatim_line_share": "12/62",
       "transcription_candidates": []
     },
     {
@@ -4190,7 +4190,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_gnn/spike_gnn.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "14/35",
+      "verbatim_line_share": "8/35",
       "transcription_candidates": []
     },
     {

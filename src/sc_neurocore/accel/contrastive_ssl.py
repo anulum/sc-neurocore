@@ -15,6 +15,8 @@ Python original is the reference and the floor. Julia (``accel/julia/
 contrastive/ssl.jl``) and Mojo (``accel/mojo/contrastive_ssl``) are parity
 lanes. Every input is validated here, with the original's own validators,
 before any lane runs, so all lanes refuse the same inputs with the same errors.
+The contrastive signal of a CSDP phase is computed here too: a lane gets the
+activities of the layer already weighted with it.
 
 ``backend="auto"`` follows the measured order for kernel ``contrastive_ssl``
 on this host. Without a committed measurement that order is Python alone, so
@@ -25,7 +27,7 @@ Parity bounds against Python, stated per lane:
 - InfoNCE loss: relative ``LOSS_RTOL``. The original's BLAS matrix product and
   the lanes' sequential sums round differently.
 - CSDP phases: ``|lane - python| <= CSDP_TERM_EPS * eps * (|W| + lr*|post (x) pre|
-  + decay*|W|)`` element by element. Julia is exact (factor 0). The Mojo
+  + decay*|W|)`` element by element, with the weighted activities as ``post``. Julia is exact (factor 0). The Mojo
   compiler contracts multiply and add into fused multiply-adds, which round once
   where the original rounds twice, so its factor is 4.
 - Goodness: relative ``GOODNESS_RTOL``. NumPy and Julia both sum pairwise but in
@@ -81,6 +83,11 @@ def backend_available(backend: str) -> bool:
     -------
     bool
         ``True`` when the lane's runtime and its source or library load.
+
+    Raises
+    ------
+    Exception
+        Any error of the Julia lane that does not say that Julia or its source is missing.
     """
     if backend == "python":
         return True
@@ -136,11 +143,13 @@ def infonce_loss(
 
     Parameters
     ----------
-    view_a, view_b : array_like of shape (batch, n_features)
-        Spike rates of two augmentations of the same inputs.
-    temperature : float, default 0.5
+    view_a : npt.ArrayLike
+        Spike rates of one augmentation, with the shape ``(batch, n_features)``.
+    view_b : npt.ArrayLike
+        Spike rates of another augmentation of the same inputs.
+    temperature : float, default=0.5
         Contrastive temperature; finite and positive.
-    backend : {"auto", "python", "julia", "mojo"}, default "auto"
+    backend : Backend, default="auto"
         The execution lane.
 
     Returns
@@ -177,28 +186,35 @@ def csdp_update(
     positive: bool,
     lr: float = 0.01,
     decay: float = 0.001,
+    threshold: float = 10.0,
     backend: Backend = "auto",
 ) -> npt.NDArray[np.float64]:
     """Return one CSDP phase applied to ``weights``.
 
     Parameters
     ----------
-    weights : array_like of shape (n_post, n_pre)
-        Current synaptic weights; ``n_pre`` may be zero.
-    pre_spikes, post_spikes : array_like of shape (n_pre,) and (n_post,)
-        Presynaptic and postsynaptic spike-rate vectors.
+    weights : npt.ArrayLike
+        Current synaptic weights, with the shape ``(n_post, n_pre)``; ``n_pre`` may be zero.
+    pre_spikes : npt.ArrayLike
+        Activities before the connections.
+    post_spikes : npt.ArrayLike
+        Activities behind them.
     positive : bool
-        ``True`` for the Hebbian phase (:meth:`CSDPRule.positive_update`),
-        ``False`` for the anti-Hebbian phase (:meth:`CSDPRule.negative_update`).
-    lr, decay : float
-        Finite, non-negative rule parameters.
-    backend : {"auto", "python", "julia", "mojo"}, default "auto"
+        ``True`` for a real sample (:meth:`CSDPRule.positive_update`),
+        ``False`` for a spoilt one (:meth:`CSDPRule.negative_update`).
+    lr : float, default=0.01
+        Learning rate, finite and not negative.
+    decay : float, default=0.001
+        Share of the weights that a real sample takes away, finite and not negative.
+    threshold : float, default=10.0
+        Goodness at which a sample counts as real with a probability of one half.
+    backend : Backend, default="auto"
         The execution lane.
 
     Returns
     -------
-    ndarray of shape (n_post, n_pre)
-        The updated weights, in a new array.
+    npt.NDArray[np.float64]
+        The updated weights, in a new array of the same shape.
 
     Raises
     ------
@@ -208,7 +224,7 @@ def csdp_update(
     RuntimeError
         If an explicitly named lane is not available.
     """
-    rule = CSDPRule(lr=lr, decay=decay)
+    rule = CSDPRule(lr=lr, decay=decay, threshold=threshold)
     w = _as_weight_matrix(np.asarray(weights))
     pre = _as_float_vector(np.asarray(pre_spikes), "pre_spikes")
     post = _as_float_vector(np.asarray(post_spikes), "post_spikes")
@@ -221,7 +237,7 @@ def csdp_update(
     result: npt.NDArray[np.float64] = _lane(lane).csdp_update(
         np.ascontiguousarray(w),
         np.ascontiguousarray(pre),
-        np.ascontiguousarray(post),
+        np.ascontiguousarray(rule.modulated(post, positive=positive)),
         rule.lr,
         rule.decay,
         positive=positive,
@@ -234,9 +250,9 @@ def goodness(activations: npt.ArrayLike, *, backend: Backend = "auto") -> float:
 
     Parameters
     ----------
-    activations : array_like
+    activations : npt.ArrayLike
         Activations of any shape.
-    backend : {"auto", "python", "julia", "mojo"}, default "auto"
+    backend : Backend, default="auto"
         The execution lane.
 
     Returns

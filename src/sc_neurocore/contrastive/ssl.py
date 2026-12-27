@@ -6,13 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-based self-supervised learning
 
-"""Contrastive self-supervised learning for SNNs.
+"""Learning from spikes without labels: a contrastive loss and a local rule.
 
-SpikeContrastiveLoss: InfoNCE-style loss for spike representations.
-CSDPRule: Contrastive Signal-Dependent Plasticity — biologically
-plausible local learning rule (Science Advances 2024).
-
-No SNN library ships self-supervised learning utilities.
+`SpikeContrastiveLoss` compares two views of the same samples. `CSDPRule` strengthens a layer
+for real samples and weakens it for spoilt ones, each the less the better the layer already
+tells them apart (Ororbia, Science Advances 10, 2024).
 """
 
 from __future__ import annotations
@@ -75,7 +73,7 @@ class SpikeContrastiveLoss:
 
     Parameters
     ----------
-    temperature : float
+    temperature : float, default=0.5
         Contrastive temperature scaling.
     """
 
@@ -91,10 +89,10 @@ class SpikeContrastiveLoss:
 
         Parameters
         ----------
-        view_a : ndarray of shape (batch, n_features)
-            Spike rates from augmentation A.
-        view_b : ndarray of shape (batch, n_features)
-            Spike rates from augmentation B.
+        view_a : np.ndarray[Any, Any]
+            Spike rates from augmentation A, one row for each sample.
+        view_b : np.ndarray[Any, Any]
+            Spike rates from augmentation B, with the same samples in the same rows.
 
         Returns
         -------
@@ -141,31 +139,58 @@ class SpikeContrastiveLoss:
 
 @dataclass
 class CSDPRule:
-    """Contrastive Signal-Dependent Plasticity.
+    """Contrastive signal-dependent plasticity for the weights of one layer.
 
-    Local learning rule: weight update depends on (pre, post, contrastive_signal).
-    Positive phase: present real data → Hebbian update.
-    Negative phase: present corrupted data → anti-Hebbian update.
+    The goodness of an answer is the sum of its squared activities. A layer takes a sample for a
+    real one with the probability `p = 1 / (1 + exp(threshold - goodness))`. The update is the
+    product of the activities before and behind a connection, times how wrong that is: `1 - p`
+    for a real sample, `p` for a spoilt one. So the weights settle when the goodness of real
+    samples is above the threshold and that of spoilt ones below it.
 
-    Generalizes Forward-Forward to spiking circuits.
+    The paper takes activity traces behind the connection, and depresses the connections from
+    silent inputs to active neurons. Here you choose the activities, and a real sample takes the
+    share `decay` of every weight away.
 
-    Reference: Ororbia 2024, Science Advances
-
-    Parameters
+    Attributes
     ----------
-    lr : float
+    lr : float, default=0.01
         Learning rate.
-    decay : float
-        Weight decay for regularization.
+    decay : float, default=0.001
+        Share of the weights that a real sample takes away.
+    threshold : float, default=10.0
+        Goodness at which a sample counts as real with a probability of one half.
     """
 
     lr: float = 0.01
     decay: float = 0.001
+    threshold: float = 10.0
 
     def __post_init__(self) -> None:
         """Validate the scalar learning-rule parameters."""
         self.lr = _finite_scalar(self.lr, "lr")
         self.decay = _finite_scalar(self.decay, "decay")
+        self.threshold = _finite_scalar(self.threshold, "threshold")
+
+    def modulated(self, activations: np.ndarray[Any, Any], *, positive: bool) -> FloatArray:
+        """Weight the activities of the layer with the contrastive signal.
+
+        Parameters
+        ----------
+        activations : np.ndarray[Any, Any]
+            Activities behind the connections.
+        positive : bool
+            Whether the sample is a real one.
+
+        Returns
+        -------
+        FloatArray
+            The activities times `1 - p` for a real sample or `p` for a spoilt one.
+        """
+        values = np.asarray(activations, dtype=np.float64)
+        excess = self.goodness(values) - self.threshold
+        signal = np.exp(-np.logaddexp(0.0, excess if positive else -excess))
+        result: FloatArray = signal * values
+        return result
 
     def positive_update(
         self,
@@ -173,16 +198,29 @@ class CSDPRule:
         pre_spikes: np.ndarray[Any, Any],
         post_spikes: np.ndarray[Any, Any],
     ) -> np.ndarray[Any, Any]:
-        """Hebbian update from positive (real) data.
+        """Strengthen the connections between activities of a real sample.
 
-        dW = lr * (post @ pre^T) - decay * W
+        Parameters
+        ----------
+        weights : np.ndarray[Any, Any]
+            Weights with the shape `(n_post, n_pre)`.
+        pre_spikes : np.ndarray[Any, Any]
+            Activities before the connections.
+        post_spikes : np.ndarray[Any, Any]
+            Activities behind them.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            New weights, `W + lr * (1 - p) * outer(post, pre) - decay * W`.
         """
         weights_matrix, pre_vector, post_vector = self._validate_update_inputs(
             weights,
             pre_spikes,
             post_spikes,
         )
-        dW = self.lr * np.outer(post_vector, pre_vector) - self.decay * weights_matrix
+        signal = self.modulated(post_vector, positive=True)
+        dW = self.lr * np.outer(signal, pre_vector) - self.decay * weights_matrix
         return weights_matrix + dW
 
     def negative_update(
@@ -191,16 +229,28 @@ class CSDPRule:
         pre_spikes: np.ndarray[Any, Any],
         post_spikes: np.ndarray[Any, Any],
     ) -> np.ndarray[Any, Any]:
-        """Anti-Hebbian update from negative (corrupted) data.
+        """Weaken the connections between activities of a spoilt sample.
 
-        dW = -lr * (post @ pre^T)
+        Parameters
+        ----------
+        weights : np.ndarray[Any, Any]
+            Weights with the shape `(n_post, n_pre)`.
+        pre_spikes : np.ndarray[Any, Any]
+            Activities before the connections.
+        post_spikes : np.ndarray[Any, Any]
+            Activities behind them.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            New weights, `W - lr * p * outer(post, pre)`.
         """
         weights_matrix, pre_vector, post_vector = self._validate_update_inputs(
             weights,
             pre_spikes,
             post_spikes,
         )
-        dW = -self.lr * np.outer(post_vector, pre_vector)
+        dW = -self.lr * np.outer(self.modulated(post_vector, positive=False), pre_vector)
         return weights_matrix + dW
 
     def contrastive_step(
@@ -211,30 +261,47 @@ class CSDPRule:
         neg_pre: np.ndarray[Any, Any],
         neg_post: np.ndarray[Any, Any],
     ) -> np.ndarray[Any, Any]:
-        """Apply one positive phase followed by one negative phase.
+        """Learn from one real and then from one spoilt sample.
 
         Parameters
         ----------
-        weights : ndarray of shape (n_post, n_pre)
-            Current synaptic weight matrix.
-        pos_pre, neg_pre : ndarray of shape (n_pre,)
-            Presynaptic spike-rate vectors for real and corrupted samples.
-        pos_post, neg_post : ndarray of shape (n_post,)
-            Postsynaptic activation vectors for real and corrupted samples.
+        weights : np.ndarray[Any, Any]
+            Weights with the shape `(n_post, n_pre)`.
+        pos_pre : np.ndarray[Any, Any]
+            Activities before the connections for the real sample.
+        pos_post : np.ndarray[Any, Any]
+            Activities behind them for the real sample.
+        neg_pre : np.ndarray[Any, Any]
+            Activities before the connections for the spoilt sample.
+        neg_post : np.ndarray[Any, Any]
+            Activities behind them for the spoilt sample.
 
         Returns
         -------
-        ndarray of shape (n_post, n_pre)
-            Updated weights after Hebbian and anti-Hebbian phases.
+        np.ndarray[Any, Any]
+            New weights after both updates.
         """
         w = self.positive_update(weights, pos_pre, pos_post)
         w = self.negative_update(w, neg_pre, neg_post)
         return w
 
     def goodness(self, activations: np.ndarray[Any, Any]) -> float:
-        """Compute 'goodness' score (sum of squared activations).
+        """Return the sum of the squared activities.
 
-        Positive data should have high goodness, negative data low.
+        Parameters
+        ----------
+        activations : np.ndarray[Any, Any]
+            Activities of any shape.
+
+        Returns
+        -------
+        float
+            Large for a sample that the layer takes for a real one.
+
+        Raises
+        ------
+        ValueError
+            If an activity is not finite.
         """
         values = np.asarray(activations, dtype=np.float64)
         if not np.all(np.isfinite(values)):

@@ -1167,6 +1167,11 @@ Returns
 bool
     ``True`` when the lane's runtime and its source or library load.
 
+Raises
+------
+Exception
+    Any error of the Julia lane that does not say that Julia or its source is missing.
+
 ### Function `auto_backend()`
 Return the first available lane in this host's measured order.
 
@@ -1180,11 +1185,13 @@ Return the mean InfoNCE loss of two spike-rate views.
 
 Parameters
 ----------
-view_a, view_b : array_like of shape (batch, n_features)
-    Spike rates of two augmentations of the same inputs.
-temperature : float, default 0.5
+view_a : npt.ArrayLike
+    Spike rates of one augmentation, with the shape ``(batch, n_features)``.
+view_b : npt.ArrayLike
+    Spike rates of another augmentation of the same inputs.
+temperature : float, default=0.5
     Contrastive temperature; finite and positive.
-backend : {"auto", "python", "julia", "mojo"}, default "auto"
+backend : Backend, default="auto"
     The execution lane.
 
 Returns
@@ -1200,27 +1207,33 @@ ValueError
 RuntimeError
     If an explicitly named lane is not available.
 
-### Function `csdp_update(weights, pre_spikes, post_spikes, *, positive, lr, decay, backend)`
+### Function `csdp_update(weights, pre_spikes, post_spikes, *, positive, lr, decay, threshold, backend)`
 Return one CSDP phase applied to ``weights``.
 
 Parameters
 ----------
-weights : array_like of shape (n_post, n_pre)
-    Current synaptic weights; ``n_pre`` may be zero.
-pre_spikes, post_spikes : array_like of shape (n_pre,) and (n_post,)
-    Presynaptic and postsynaptic spike-rate vectors.
+weights : npt.ArrayLike
+    Current synaptic weights, with the shape ``(n_post, n_pre)``; ``n_pre`` may be zero.
+pre_spikes : npt.ArrayLike
+    Activities before the connections.
+post_spikes : npt.ArrayLike
+    Activities behind them.
 positive : bool
-    ``True`` for the Hebbian phase (:meth:`CSDPRule.positive_update`),
-    ``False`` for the anti-Hebbian phase (:meth:`CSDPRule.negative_update`).
-lr, decay : float
-    Finite, non-negative rule parameters.
-backend : {"auto", "python", "julia", "mojo"}, default "auto"
+    ``True`` for a real sample (:meth:`CSDPRule.positive_update`),
+    ``False`` for a spoilt one (:meth:`CSDPRule.negative_update`).
+lr : float, default=0.01
+    Learning rate, finite and not negative.
+decay : float, default=0.001
+    Share of the weights that a real sample takes away, finite and not negative.
+threshold : float, default=10.0
+    Goodness at which a sample counts as real with a probability of one half.
+backend : Backend, default="auto"
     The execution lane.
 
 Returns
 -------
-ndarray of shape (n_post, n_pre)
-    The updated weights, in a new array.
+npt.NDArray&#91;np.float64&#93;
+    The updated weights, in a new array of the same shape.
 
 Raises
 ------
@@ -1235,9 +1248,9 @@ Return the goodness score (sum of squared activations).
 
 Parameters
 ----------
-activations : array_like
+activations : npt.ArrayLike
     Activations of any shape.
-backend : {"auto", "python", "julia", "mojo"}, default "auto"
+backend : Backend, default="auto"
     The execution lane.
 
 Returns
@@ -24227,7 +24240,7 @@ augmentation. Negative pairs = different inputs.
 
 Parameters
 ----------
-temperature : float
+temperature : float, default=0.5
     Contrastive temperature scaling.
 
 - **__init__**(temperature)
@@ -24235,33 +24248,39 @@ temperature : float
   - Compute contrastive loss for a batch of spike-rate pairs.
 
 ### Class `CSDPRule`
-Contrastive Signal-Dependent Plasticity.
+Contrastive signal-dependent plasticity for the weights of one layer.
 
-Local learning rule: weight update depends on (pre, post, contrastive_signal).
-Positive phase: present real data → Hebbian update.
-Negative phase: present corrupted data → anti-Hebbian update.
+The goodness of an answer is the sum of its squared activities. A layer takes a sample for a
+real one with the probability `p = 1 / (1 + exp(threshold - goodness))`. The update is the
+product of the activities before and behind a connection, times how wrong that is: `1 - p`
+for a real sample, `p` for a spoilt one. So the weights settle when the goodness of real
+samples is above the threshold and that of spoilt ones below it.
 
-Generalizes Forward-Forward to spiking circuits.
+The paper takes activity traces behind the connection, and depresses the connections from
+silent inputs to active neurons. Here you choose the activities, and a real sample takes the
+share `decay` of every weight away.
 
-Reference: Ororbia 2024, Science Advances
-
-Parameters
+Attributes
 ----------
-lr : float
+lr : float, default=0.01
     Learning rate.
-decay : float
-    Weight decay for regularization.
+decay : float, default=0.001
+    Share of the weights that a real sample takes away.
+threshold : float, default=10.0
+    Goodness at which a sample counts as real with a probability of one half.
 
 - **__post_init__**()
   - Validate the scalar learning-rule parameters.
+- **modulated**(activations, \*, positive)
+  - Weight the activities of the layer with the contrastive signal.
 - **positive_update**(weights, pre_spikes, post_spikes)
-  - Hebbian update from positive (real) data.
+  - Strengthen the connections between activities of a real sample.
 - **negative_update**(weights, pre_spikes, post_spikes)
-  - Anti-Hebbian update from negative (corrupted) data.
+  - Weaken the connections between activities of a spoilt sample.
 - **contrastive_step**(weights, pos_pre, pos_post, neg_pre, neg_post)
-  - Apply one positive phase followed by one negative phase.
+  - Learn from one real and then from one spoilt sample.
 - **goodness**(activations)
-  - Compute 'goodness' score (sum of squared activations).
+  - Return the sum of the squared activities.
 
 ---
 
