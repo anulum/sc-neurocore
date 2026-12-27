@@ -25,6 +25,7 @@ from sc_neurocore.accel.mojo.sc_compte_wm_network import (
 )
 from sc_neurocore.network import (
     CounterPoissonDrive,
+    SCCompteWMNetwork,
     SCCompteWMNetworkSpec,
     SCCompteWMStimulus,
 )
@@ -94,6 +95,18 @@ def test_a_current_that_leaves_the_voltage_range_moves_nothing() -> None:
     with pytest.raises(ValueError, match="^Mojo atomic network step rejected .* status 4$"):
         network.step(np.full(2048, -1.0e9))
     assert network.state().sha256() == before
+
+
+def test_a_cell_far_above_the_threshold_spikes_as_in_python() -> None:
+    """A stimulus of 5 microamperes is one spike in every cell, whatever voltage it would reach."""
+    stimulus = SCCompteWMStimulus(0.0, 0.02, 5.0e6, kind="global_current", center_deg=None)
+    network, reference = SCCompteWMMojoNetwork(), SCCompteWMNetwork()
+    receipt = network.run(0.02, stimuli=(stimulus,), statistics_window_ms=0.02)
+    expected = reference.run(0.02, stimuli=(stimulus,), statistics_window_ms=0.02)
+    assert receipt.excitatory_spikes == expected.excitatory_spikes == 2048
+    assert receipt.spike_sha256 == expected.spike_sha256
+    np.testing.assert_array_equal(network.state().v_exc_mv, np.full(2048, -60.0))
+    np.testing.assert_array_equal(network.state().refractory_exc_ms, np.full(2048, 2.0))
 
 
 def test_a_given_state_is_copied_and_reset_returns_to_the_start() -> None:

@@ -629,6 +629,8 @@ def sc_compte_wm_network_step_c(
         scratch_real,
         scratch_imag,
     )
+    # A cell at or above its threshold is reset before the state is committed and
+    # a refractory one is held at the reset, so no voltage can end above 100 mV.
     var valid = True
     for index in range(N_EXC):
         stage_v_exc[index] = v_exc[index] + DT_MS * derivative_v_exc[index]
@@ -642,7 +644,6 @@ def sc_compte_wm_network_step_c(
         if not (
             isfinite(stage_v_exc[index])
             and stage_v_exc[index] >= -200.0
-            and stage_v_exc[index] <= 100.0
             and isfinite(stage_ext_exc[index])
             and stage_ext_exc[index] >= 0.0
             and stage_ext_exc[index] <= 1.0e6
@@ -672,7 +673,6 @@ def sc_compte_wm_network_step_c(
         if not (
             isfinite(stage_v_inh[index])
             and stage_v_inh[index] >= -200.0
-            and stage_v_inh[index] <= 100.0
             and isfinite(stage_ext_inh[index])
             and stage_ext_inh[index] >= 0.0
             and stage_ext_inh[index] <= 1.0e6
