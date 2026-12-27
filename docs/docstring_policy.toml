@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6632
+expected_file_count = 6635
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26235,6 +26235,18 @@ rationale = "Known first steps, the residual error of the code and both ways to 
 [[file]]
 path = "tests/test_jax_pages.py"
 rationale = "Runs the examples of the JAX pages."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/deploy.py"
+rationale = "Route that starts the network pipeline; its time limit is part of the contract"
+
+[[file]]
+path = "src/sc_neurocore/studio/tool_time.py"
+rationale = "Time one Studio request may spend in its FPGA tools"
+
+[[file]]
+path = "tests/test_studio_tool_time.py"
+rationale = "Time limits of the Studio tools that really expire"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

@@ -161,6 +161,8 @@ def test_the_requested_memory_limit_holds_for_the_synthesis_tool(tmp_path: Path)
         {"graph": {}, "target": "ice40", "eda_process_cpu_seconds": "fast"},
         {"graph": {}, "target": "ice40", "eda_process_memory_bytes": 1.5},
         {"graph": {}, "target": "ice40", "eda_process_cpu_seconds": 0},
+        {"graph": {}, "target": "ice40", "eda_process_wall_seconds": "soon"},
+        {"graph": {}, "target": "ice40", "eda_process_wall_seconds": 0},
         {"graph": {}, "target": "ice40", "q_format": "Q4.4"},
     ],
 )
@@ -171,7 +173,7 @@ def test_pipeline_process_task_rejects_invalid_payloads(
     """Invalid process payloads fail before pipeline artifacts are written."""
     context = _context(tmp_path)
 
-    with pytest.raises(ValueError, match="Studio pipeline payload|EDA process CPU limit"):
+    with pytest.raises(ValueError, match="Studio pipeline payload|EDA process (CPU|time) limit"):
         run_pipeline_process_task(context, payload)
 
     assert context.artifacts == ()

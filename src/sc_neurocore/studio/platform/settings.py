@@ -83,6 +83,9 @@ DEFAULT_STUDIO_JOB_END_SECONDS = (
     + DEFAULT_KILL_GRACE_SECONDS
     + 2 * DEFAULT_BUSY_TIMEOUT_MS / 1000.0
 )
+#: Share of a job's time its FPGA tools may take. The rest starts the worker and writes the
+#: result, so a tool that is too slow ends with a refusal and not with the whole job.
+STUDIO_EDA_SHARE_OF_JOB_TIME = 0.9
 DEFAULT_STUDIO_EDA_PROCESS_CPU_SECONDS = 120.0
 DEFAULT_STUDIO_EDA_PROCESS_MEMORY_BYTES = 2 * 1024 * 1024 * 1024
 DEFAULT_STUDIO_BROWSER_SESSION_TTL_SECONDS = 12 * 60 * 60.0
@@ -262,6 +265,17 @@ class StudioRuntimeSettings:
             The limit of the job and the time that its end may take, in seconds.
         """
         return self.job_default_timeout_seconds + self.job_end_seconds
+
+    @property
+    def eda_process_wall_seconds(self) -> float:
+        """Return how long the FPGA tools of one job may run together.
+
+        Returns
+        -------
+        float
+            The larger part of the job's own limit, in seconds.
+        """
+        return STUDIO_EDA_SHARE_OF_JOB_TIME * self.job_default_timeout_seconds
 
     def _validate_production_profile(self) -> None:
         """Validate fail-closed settings required for production deployments."""

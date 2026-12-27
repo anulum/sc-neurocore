@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -62,7 +63,6 @@ from sc_neurocore.safety_cert.evidence_packet import (  # noqa: E402
     tool_versions,
     verify_evidence_packet,
 )
-from sc_neurocore.studio.synthesis import SYNTHESIS_TIMEOUT_SECONDS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,11 +86,15 @@ def dense_text(
 
     Parameters
     ----------
-    n_inputs, n_neurons, width : int
-        Geometry and state width.
-    weights : list of float
+    n_inputs : int
+        Number of inputs.
+    n_neurons : int
+        Number of neurons.
+    width : int
+        Width of the state.
+    weights : list[float]
         Row-major weights.
-    weight_type : str or None
+    weight_type : str | None
         Declared weight vector type, or the builder's default.
 
     Returns
@@ -184,8 +188,8 @@ DESIGNS = {
     "3x2 wide": (3, 2, 40, [0.5, 0.25, 1.0, 0.5, 0.9, 0.75], "vec<fixed<12,10>,6>"),
 }
 
-#: Designs whose Yosys run may exceed the Studio's fixed 60-second synthesis limit on a
-#: loaded host: the 40-bit state words make each neuron's multipliers large.
+#: Designs whose Yosys run takes minutes on a loaded host: the 40-bit state words make
+#: each neuron's multipliers large.
 SLOW_SYNTHESIS = frozenset({"3x2 wide"})
 
 
@@ -245,7 +249,7 @@ def test_a_real_dense_design_exports_a_verifying_packet(label: str, tmp_path: Pa
     verdict = read_json(out / "cosim/verdict.json")
     assert verdict["verdict"] == "AGREE" and verdict["cycles"] == 256
     _check_formal(out)
-    _check_synthesis(out, may_time_out=label in SLOW_SYNTHESIS)
+    _check_synthesis(out)
     _check_place_and_route(out, slow=label in SLOW_SYNTHESIS)
     tools = read_json(out / "tools.json")
     assert set(tools["tools"]) == set(TOOLS) and tools["sc_neurocore"]
@@ -365,23 +369,11 @@ def _check_formal(out: Path) -> None:
             assert all(shutil.which(name) is None for name in missing)
 
 
-def _check_synthesis(out: Path, *, may_time_out: bool) -> None:
-    """Check the Yosys record against the tool's presence.
-
-    A design that may exceed the synthesis time limit must then be recorded as failed
-    for exactly that reason, with the report written and the gap stated; any other
-    outcome than completion or that timeout fails.
-    """
+def _check_synthesis(out: Path) -> None:
+    """Check the Yosys record against the tool's presence."""
     synthesis = read_json(out / "synthesis/synthesis.json")
     if shutil.which("yosys") is None:
         assert synthesis["status"] == "unavailable"
-        return
-    if may_time_out and synthesis["status"] == "failed":
-        assert synthesis["reason"] == f"Synthesis timed out ({SYNTHESIS_TIMEOUT_SECONDS}s)"
-        report = (out / synthesis["report"]).read_bytes()
-        assert synthesis["report_sha256"] == hashlib.sha256(report).hexdigest()
-        gap = f"No synthesis result: synthesis failed ({synthesis['reason']})."
-        assert gap in read_json(out / "evidence.json")["boundary"]["does_not_establish"]
         return
     assert synthesis["status"] == "completed"
     report = (out / synthesis["report"]).read_bytes()
@@ -654,7 +646,7 @@ def test_the_place_and_route_members_are_bound_by_the_manifest(
         The shared packet.
     tmp_path : Path
         Directory of the tampered copy.
-    change : callable
+    change : Any
         The change made to the copy.
     message : str
         Expected problem.
@@ -845,7 +837,7 @@ def test_an_unusable_manifest_is_refused(
         The shared packet.
     tmp_path : Path
         Directory of the copy.
-    content : str or None
+    content : str | None
         Replacement manifest text, or ``None`` to delete it.
     message : str
         Expected start of the problem.
@@ -989,7 +981,7 @@ def test_the_contained_modules_are_the_layer_instances(tmp_path: Path, ice40_loo
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=SYNTHESIS_TIMEOUT_SECONDS,
+        timeout=time_limit(60),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     modules = read_json(tmp_path / "dense.json")["modules"]
@@ -1392,7 +1384,7 @@ def test_the_solver_an_engine_line_needs(engine: str, binary: str | None) -> Non
     ----------
     engine : str
         Engine line of a job.
-    binary : str or None
+    binary : str | None
         Solver executable it needs.
     """
     from sc_neurocore.safety_cert.evidence_toolchain import _solver_binary

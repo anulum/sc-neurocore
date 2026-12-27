@@ -23,7 +23,10 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.platform import StudioRuntimeSettings
+from sc_neurocore.studio.platform import (
+    DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS,
+    StudioRuntimeSettings,
+)
 from sc_neurocore.studio.selected_rtl_evidence import selected_rtl_chain
 from tests.test_studio_synthesis_terminal import selected_request
 
@@ -172,14 +175,20 @@ def test_the_terminal_names_the_fault_of_a_record(
 
 
 def test_the_terminal_admits_the_records_of_the_studio(
-    studio: TestClient, selected: dict[str, Any]
+    studio: TestClient, selected: dict[str, Any], tmp_path: Path
 ) -> None:
-    """Untouched records get their job, whose result binds the same digests."""
+    """Untouched records get their job, whose result binds the same digests.
+
+    The job's tools get the larger part of its time.
+    """
     answer = studio.post("/api/synth/terminal", json=selected)
     assert answer.status_code == 200, answer.text
     evidence = {name: selected[name] for name in (COMPILE, PARITY)}
     assert answer.json()["source_chain"] == selected_rtl_chain(selected["verilog"], **evidence)
     assert len(studio.get("/api/studio/jobs").json()["jobs"]) == 1
+    (request,) = (tmp_path / "jobs").glob("*/.studio_process_payload.json")
+    handed = json.loads(request.read_text(encoding="utf-8"))["eda_process_wall_seconds"]
+    assert handed == pytest.approx(0.9 * DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS)
 
 
 @pytest.mark.parametrize("route", ["/api/synth/run", "/api/synth/multi-target"])

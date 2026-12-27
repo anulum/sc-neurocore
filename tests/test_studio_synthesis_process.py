@@ -209,6 +209,7 @@ def test_terminal_process_task_custodies_routed_artifacts_and_evidence(
         ("synthesis", {"verilog": "module t(); endmodule", "eda_process_cpu_seconds": "fast"}),
         ("multi", {}),
         ("multi", {"verilog": "module t(); endmodule", "eda_process_memory_bytes": 1.5}),
+        ("multi", {"verilog": "module t(); endmodule", "eda_process_wall_seconds": "soon"}),
         ("pnr", {"target": "ice40"}),
         ("pnr", {"json_path": "", "target": "ice40"}),
         ("pnr", {"json_path": "/etc/passwd.json", "target": "ice40"}),

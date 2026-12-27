@@ -326,7 +326,13 @@ def run_formal_job(
     return record
 
 
-def synthesize(verilog: str, out_dir: Path, target: str = "ice40") -> dict[str, Any]:
+def synthesize(
+    verilog: str,
+    out_dir: Path,
+    target: str = "ice40",
+    *,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
     """Synthesise a design with Yosys through the Studio synthesis backend.
 
     A report Yosys produced, successful or not, is written to
@@ -338,8 +344,11 @@ def synthesize(verilog: str, out_dir: Path, target: str = "ice40") -> dict[str, 
         The top level with every library source it needs.
     out_dir : Path
         Packet directory that receives the report.
-    target : str, default "ice40"
+    target : str, default="ice40"
         Synthesis target identifier of :func:`sc_neurocore.studio.synthesis.run_synthesis`.
+    timeout_seconds : float | None, default=None
+        Limit for Yosys, set for the executing host. Without it only a hanging Yosys
+        is stopped, after :data:`sc_neurocore.studio.synthesis.SYNTHESIS_TIMEOUT_SECONDS`.
 
     Returns
     -------
@@ -347,14 +356,16 @@ def synthesize(verilog: str, out_dir: Path, target: str = "ice40") -> dict[str, 
         The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
         the report path and its SHA-256 when a report exists.
     """
-    from sc_neurocore.studio.synthesis import run_synthesis
+    from sc_neurocore.studio.synthesis import EdaProcessLimits, run_synthesis
 
     record: dict[str, Any] = {"tool": "yosys", "target": target}
     if shutil.which("yosys") is None:
         record.update(status="unavailable", reason="yosys is not installed")
         return record
     try:
-        report = run_synthesis(verilog, target)
+        report = run_synthesis(
+            verilog, target, process_limits=EdaProcessLimits(wall_seconds=timeout_seconds)
+        )
     except ValueError as error:
         record.update(status="failed", reason=str(error))
         return record
@@ -440,7 +451,7 @@ def place_and_route(
         The verified graph.
     out_dir : Path
         Packet directory that receives the reports.
-    target : str, default "ice40"
+    target : str, default="ice40"
         FPGA routing target selector.
     clock_mhz : int, default 12
         Clock the timing is judged at; must be positive.

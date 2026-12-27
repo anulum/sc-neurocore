@@ -18,6 +18,7 @@ from typing import Any, cast
 import pytest
 
 from sc_neurocore.studio.project_pipeline import PIPELINE_COSIM_STEP_LIMIT
+from sc_neurocore.studio.synthesis import EdaProcessLimits
 from tests.studio_integration_support import (
     PIPELINE_ROUTE,
     create_population,
@@ -161,25 +162,23 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         )
         assert set(result["trace"]) >= {"rtl_sha256", "synthesis_source_sha256"}
 
-    def test_a_synthesis_that_runs_out_of_time_says_so_with_the_network_size(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A synthesis timeout is reported with the network size."""
-        # Real Yosys, stopped by a shortened limit. The default 100-neuron
-        # canvas network hits the real 60 s limit, and the canvas said
+    def test_a_synthesis_that_runs_out_of_time_says_so_with_the_network_size(self) -> None:
+        """The steps before synthesis use up the time; the answer names the network's size."""
+        # A large canvas network reaches the limit, and the canvas said
         # "Pipeline failed at synthesise: unknown".
-        from sc_neurocore.studio import synthesis as synthesis_module
-
-        monkeypatch.setattr(synthesis_module, "SYNTHESIS_TIMEOUT_SECONDS", 0.01)
-        result = run_pipeline(self._supported_graph())
+        # expires: the co-simulation alone takes longer than a hundredth of a second.
+        limits = EdaProcessLimits(wall_seconds=0.01)
+        result = run_pipeline(self._supported_graph(), process_limits=limits)
 
         assert result["success"] is False
         assert result["step"] == "synthesise"
         assert result["steps"]["synthesise"]["timed_out"] is True
         assert result["error"] == (
-            "Yosys did not finish within its 0.01 s limit for this 4-neuron network, so whether "
-            "it fits the iCE40 UP5K is unknown; synthesis time grows quickly with network size, "
-            "so try fewer neurons"
+            "yosys did not finish within the 0.01 s this run may take. "
+            "In the Studio the limit follows SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS; "
+            "a Python caller sets wall_seconds of EdaProcessLimits. "
+            "Whether this 4-neuron network fits the iCE40 UP5K is unknown. Synthesis time "
+            "grows quickly with network size, so fewer neurons may finish in time."
         )
         assert "rtl_sha256" in result["trace"]
 

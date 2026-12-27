@@ -555,8 +555,8 @@ def export_evidence_packet(
         Source checkout holding the formal jobs and the Git identity; the checkout this
         package runs from when omitted, if any.
     pnr_timeout_s : float
-        Limit for each Yosys and nextpnr run of the place and route, set for the
-        executing host.
+        Limit for the synthesis and for each Yosys and nextpnr run of the place
+        and route, set for the executing host.
 
     Returns
     -------
@@ -654,7 +654,9 @@ def export_evidence_packet(
     )
 
     zynq = synthesis_target in ZYNQ_TARGETS
-    synthesis = {} if zynq else synthesize(source, out_dir, synthesis_target)
+    synthesis = (
+        {} if zynq else synthesize(source, out_dir, synthesis_target, timeout_seconds=pnr_timeout_s)
+    )
     route = place_and_route(
         graph, out_dir, synthesis_target, clock_mhz, timeout_seconds=pnr_timeout_s
     )

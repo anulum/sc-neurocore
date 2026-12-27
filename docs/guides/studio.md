@@ -1625,7 +1625,9 @@ answers `503 studio_job_wait_exceeded` and the job goes on. Use
 `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each declared artefact
 written by a worker. Use `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
 `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES` to apply host-supported CPU and
-memory ceilings to Yosys and nextpnr child processes. Studio refuses to start,
+memory ceilings to Yosys and nextpnr child processes. The tools of one job share
+nine tenths of its timeout, so a design that needs longer calls for a larger
+`SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS`. Studio refuses to start,
 and `studio-preflight` fails, when a timeout, CPU limit, session lifetime, login
 window or login cooldown is not a positive number of seconds of at most 100
 years, or when the memory ceiling is not between 1 and 2^63 - 1 bytes. The

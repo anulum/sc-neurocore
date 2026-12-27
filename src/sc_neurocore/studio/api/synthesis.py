@@ -129,6 +129,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
                 payload={
                     "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                     "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                    "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                     "target": target,
                     "verilog": verilog,
                 },
@@ -147,6 +148,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
                 payload={
                     "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                     "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                    "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                     "verilog": verilog,
                 },
             )
@@ -173,6 +175,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
                     "cosim_parity": req.cosim_parity,
                     "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                     "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                    "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                     "target": target,
                     "verilog": verilog,
                 },
@@ -202,6 +205,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
             payload: dict[str, Any] = {
                 "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                 "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                 "job_id": job_id,
                 "target": target,
             }
@@ -213,6 +217,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
             payload = {
                 "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                 "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                 "json_path": confined_path,
                 "target": target,
             }

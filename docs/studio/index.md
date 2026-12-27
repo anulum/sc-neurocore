@@ -677,7 +677,8 @@ runtime features:
   `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each worker artifact.
   External EDA child processes also receive host-supported CPU and memory
   ceilings from `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
-  `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`. The local worker manager
+  `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`, and nine tenths of the job's
+  timeout as the time they share. The local worker manager
   tracks allowed job kinds, active/completed/failed/timed-out counts,
   aggregate thread/process execution-model counts, and one resource profile per
   allowed job kind. Each profile records default timeout, per-artifact size

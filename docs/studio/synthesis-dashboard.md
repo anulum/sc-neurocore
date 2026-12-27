@@ -124,9 +124,9 @@ has), and the view says whether the device holds the design: a netlist that
 synthesises is not a design that fits. The network pipeline stops at a `fit`
 step when it does not. When synthesis itself fails the pipeline stops at
 `synthesise` with Yosys's own `ERROR:` lines (the end of its log is usually
-the help text it prints after an error); when Yosys runs past its 60 s limit
-(`timed_out: true`), the stop names the network's size and says the fit is
-unknown. The iCE40 capacity is the UltraPlus UP5K's: 5280
+the help text it prints after an error); when Yosys reaches a time limit
+(`timed_out: true`), the stop names the limit, the setting that raises it and
+the network's size, and says the fit is unknown. The iCE40 capacity is the UltraPlus UP5K's: 5280
 LUTs and flip-flops, 30 EBR blocks and 8 SB_MAC16 DSP blocks. The
 multi-target comparison table shows all four metrics across all targets.
 
@@ -231,8 +231,17 @@ routed design of at most 16 MiB. If routing fails, the terminal keeps the
 synthesised netlist and omits the routed design and its digest.
 On POSIX hosts, Yosys and nextpnr child processes receive configured CPU and
 address-space ceilings from `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
-`SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`; unsupported hosts keep the
-existing wall-clock subprocess timeouts.
+`SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`; unsupported hosts keep only the
+wall-clock limit.
+
+All tools of one request share nine tenths of the job's time,
+`SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS`: 270 of the default 300 seconds. What
+one tool leaves goes to the next, and the remaining tenth starts the worker and
+writes the result, so a design that takes too long is answered and not lost with
+its job. A tool that reaches this limit or its processor-time ceiling is
+stopped, and the error names the limit that applied and the setting that raises
+it. The same functions called from Python take the limit as `wall_seconds` of
+`EdaProcessLimits`; without one a tool that hangs is stopped after 30 minutes.
 
 ### GET /api/synth/tools-status
 

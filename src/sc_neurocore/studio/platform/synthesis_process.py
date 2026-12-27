@@ -49,9 +49,9 @@ def run_synthesis_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write path-confined result and evidence artifacts.
-    payload:
+    payload : Mapping[str, object]
         JSON object matching the public ``/api/synth/run`` request contract.
 
     Returns
@@ -59,10 +59,10 @@ def run_synthesis_process_task(
     dict[str, object]
         Path-free synthesis result payload.
 
-    Raises
-    ------
-    ValueError
-        If the payload does not match the JSON-serializable synthesis contract.
+    Notes
+    -----
+    A payload that does not match the JSON-serializable synthesis contract is refused with
+    a ``ValueError``.
     """
     request = _synthesis_request_from_payload(payload)
     return _run_with_evidence(
@@ -87,9 +87,9 @@ def run_multi_target_synthesis_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write path-confined result and evidence artifacts.
-    payload:
+    payload : Mapping[str, object]
         JSON object matching the public ``/api/synth/multi-target`` contract.
 
     Returns
@@ -97,10 +97,10 @@ def run_multi_target_synthesis_process_task(
     dict[str, object]
         Path-free multi-target synthesis result payload.
 
-    Raises
-    ------
-    ValueError
-        If the payload does not match the JSON-serializable synthesis contract.
+    Notes
+    -----
+    A payload that does not match the JSON-serializable synthesis contract is refused with
+    a ``ValueError``.
     """
     request = _multi_target_request_from_payload(payload)
     return _run_with_evidence(
@@ -124,9 +124,9 @@ def run_pnr_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write path-confined result and evidence artifacts.
-    payload:
+    payload : Mapping[str, object]
         JSON object matching the public ``/api/synth/pnr`` request contract.
 
     Returns
@@ -134,10 +134,10 @@ def run_pnr_process_task(
     dict[str, object]
         Path-free PnR result payload.
 
-    Raises
-    ------
-    ValueError
-        If the payload does not match the JSON-serializable PnR contract.
+    Notes
+    -----
+    A payload that does not match the JSON-serializable PnR contract is refused with
+    a ``ValueError``.
     """
     request = _pnr_request_from_payload(payload)
     allowed_root = context._work_dir.parent
@@ -338,11 +338,14 @@ def _process_limits_from_payload(payload: Mapping[str, object]) -> EdaProcessLim
     raw_memory_bytes = payload.get("eda_process_memory_bytes")
     cpu_seconds = _optional_float_field(raw_cpu_seconds, "eda_process_cpu_seconds")
     memory_bytes = _optional_int_field(raw_memory_bytes, "eda_process_memory_bytes")
-    if cpu_seconds is None and memory_bytes is None:
+    raw_wall_seconds = payload.get("eda_process_wall_seconds")
+    wall_seconds = _optional_float_field(raw_wall_seconds, "eda_process_wall_seconds")
+    if cpu_seconds is None and memory_bytes is None and wall_seconds is None:
         return None
     return EdaProcessLimits(
         cpu_seconds=cpu_seconds,
         address_space_bytes=memory_bytes,
+        wall_seconds=wall_seconds,
     )
 
 

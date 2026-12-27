@@ -27,7 +27,6 @@ from typing import Any
 
 import pytest
 
-from sc_neurocore.studio import synthesis
 from sc_neurocore.studio.synthesis import (
     multi_target_synthesis,
     run_pnr,
@@ -72,26 +71,6 @@ def test_a_target_without_a_device_cannot_build_a_command(
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(ValueError, match="PnR target device is not configured"):
         run_pnr(str(_netlist(tmp_path)), "probe")
-
-
-def test_place_and_route_reports_its_time_limit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A router that does not end within its time is stopped and reported.
-
-    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
-    the review record: the router's real deadline is 120 seconds, which no test may
-    spend, so the outcome replaces the router launch.
-    """
-    netlist = str(_netlist(tmp_path))
-    (tmp_path / "nextpnr-ice40").symlink_to(sys.executable)
-    monkeypatch.setenv("PATH", str(tmp_path))
-
-    def timed_out(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        raise subprocess.TimeoutExpired(command, 120)
-
-    monkeypatch.setattr(synthesis, "_run_eda_command", timed_out)
-    assert run_pnr(netlist, "ice40") == {"success": False, "error": "PnR timed out (120s)"}
 
 
 @pytest.mark.skipif(

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6088
+    "test_files": 6089
   },
   "documentation": {
     "public_pages": [
@@ -8787,6 +8787,7 @@
       "tests/test_studio_templates_list_and_get.py",
       "tests/test_studio_templates_template_parsing.py",
       "tests/test_studio_templates_template_structure.py",
+      "tests/test_studio_tool_time.py",
       "tests/test_studio_trace_import.py",
       "tests/test_studio_trace_projection.py",
       "tests/test_studio_training_architecture.py",

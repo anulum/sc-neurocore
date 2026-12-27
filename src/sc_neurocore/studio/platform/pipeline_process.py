@@ -126,11 +126,14 @@ def _process_limits_from_payload(payload: Mapping[str, object]) -> EdaProcessLim
     raw_memory_bytes = payload.get("eda_process_memory_bytes")
     cpu_seconds = _optional_float_field(raw_cpu_seconds, "eda_process_cpu_seconds")
     memory_bytes = _optional_int_field(raw_memory_bytes, "eda_process_memory_bytes")
-    if cpu_seconds is None and memory_bytes is None:
+    raw_wall_seconds = payload.get("eda_process_wall_seconds")
+    wall_seconds = _optional_float_field(raw_wall_seconds, "eda_process_wall_seconds")
+    if cpu_seconds is None and memory_bytes is None and wall_seconds is None:
         return None
     return EdaProcessLimits(
         cpu_seconds=cpu_seconds,
         address_space_bytes=memory_bytes,
+        wall_seconds=wall_seconds,
     )
 
 

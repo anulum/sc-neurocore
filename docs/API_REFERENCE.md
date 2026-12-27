@@ -56024,8 +56024,8 @@ repository : Path or None, optional
     Source checkout holding the formal jobs and the Git identity; the checkout this
     package runs from when omitted, if any.
 pnr_timeout_s : float
-    Limit for each Yosys and nextpnr run of the place and route, set for the
-    executing host.
+    Limit for the synthesis and for each Yosys and nextpnr run of the place
+    and route, set for the executing host.
 
 Returns
 -------
@@ -56142,7 +56142,7 @@ ValueError
 FileExistsError
     The output already holds the retained inputs for this job.
 
-### Function `synthesize(verilog, out_dir, target)`
+### Function `synthesize(verilog, out_dir, target, *, timeout_seconds)`
 Synthesise a design with Yosys through the Studio synthesis backend.
 
 A report Yosys produced, successful or not, is written to
@@ -56154,8 +56154,11 @@ verilog : str
     The top level with every library source it needs.
 out_dir : Path
     Packet directory that receives the report.
-target : str, default "ice40"
+target : str, default="ice40"
     Synthesis target identifier of :func:`sc_neurocore.studio.synthesis.run_synthesis`.
+timeout_seconds : float | None, default=None
+    Limit for Yosys, set for the executing host. Without it only a hanging Yosys
+    is stopped, after :data:`sc_neurocore.studio.synthesis.SYNTHESIS_TIMEOUT_SECONDS`.
 
 Returns
 -------
@@ -56186,7 +56189,7 @@ graph : FeedbackGraph
     The verified graph.
 out_dir : Path
     Packet directory that receives the reports.
-target : str, default "ice40"
+target : str, default="ice40"
     FPGA routing target selector.
 clock_mhz : int, default 12
     Clock the timing is judged at; must be positive.
@@ -71555,6 +71558,8 @@ Runtime settings consumed by the Studio FastAPI application.
   - Validate settings that affect Studio security boundaries.
 - **job_wait_seconds**()
   - Return how long a request waits for a job before it answers without a result.
+- **eda_process_wall_seconds**()
+  - Return how long the FPGA tools of one job may run together.
 - **validate_bind_host**(host)
   - Refuse a non-loopback listener without production identity settings.
 
@@ -75204,9 +75209,9 @@ Run one Studio synthesis request in an isolated process.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write path-confined result and evidence artifacts.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object matching the public ``/api/synth/run`` request contract.
 
 Returns
@@ -75214,19 +75219,19 @@ Returns
 dict&#91;str, object&#93;
     Path-free synthesis result payload.
 
-Raises
-------
-ValueError
-    If the payload does not match the JSON-serializable synthesis contract.
+Notes
+-----
+A payload that does not match the JSON-serializable synthesis contract is refused with
+a ``ValueError``.
 
 ### Function `run_multi_target_synthesis_process_task(context, payload)`
 Run one Studio multi-target synthesis request in an isolated process.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write path-confined result and evidence artifacts.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object matching the public ``/api/synth/multi-target`` contract.
 
 Returns
@@ -75234,19 +75239,19 @@ Returns
 dict&#91;str, object&#93;
     Path-free multi-target synthesis result payload.
 
-Raises
-------
-ValueError
-    If the payload does not match the JSON-serializable synthesis contract.
+Notes
+-----
+A payload that does not match the JSON-serializable synthesis contract is refused with
+a ``ValueError``.
 
 ### Function `run_pnr_process_task(context, payload)`
 Run one Studio PnR request in an isolated process.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write path-confined result and evidence artifacts.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object matching the public ``/api/synth/pnr`` request contract.
 
 Returns
@@ -75254,10 +75259,10 @@ Returns
 dict&#91;str, object&#93;
     Path-free PnR result payload.
 
-Raises
-------
-ValueError
-    If the payload does not match the JSON-serializable PnR contract.
+Notes
+-----
+A payload that does not match the JSON-serializable PnR contract is refused with
+a ``ValueError``.
 
 ### Function `run_synthesis_terminal_process_task(context, payload)`
 Run digest-bound selected-model synthesis and PnR in one isolated job.
@@ -76649,15 +76654,16 @@ graph; neither was the caller's network.
 
 Parameters
 ----------
-graph:
+graph : dict&#91;str, Any&#93;
     Studio network graph payload.
-target:
+target : str, default="ice40"
     Studio synthesis target identifier.
-q_format:
+q_format : str, default="Q8.8"
     ``Q8.8`` or ``Q16.16``, the fixed-point format of the hardware.
-process_limits:
+process_limits : EdaProcessLimits | None, default=None
     Optional host-supported CPU and address-space ceilings for the
-    downstream synthesis child process.
+    downstream synthesis child process, and the time limit of the whole
+    run, of which the synthesis gets what the steps before it left.
 
 Returns
 -------
@@ -77805,15 +77811,19 @@ Attributes
 ----------
 cpu_seconds : float | None, default=None
     Maximum CPU seconds allowed for the child process on hosts that expose
-    POSIX ``RLIMIT_CPU``. ``None`` leaves CPU accounting to the existing
-    wall-clock timeout.
+    POSIX ``RLIMIT_CPU``. ``None`` leaves only the wall-clock limit.
 address_space_bytes : int | None, default=None
     Maximum address space bytes allowed for the child process on hosts that
     expose POSIX ``RLIMIT_AS``. ``None`` leaves memory unconstrained by this
     helper.
+wall_seconds : float | None, default=None
+    Seconds that all tools of one call may take together. ``None`` takes
+    :data:`SYNTHESIS_TIMEOUT_SECONDS`.
 
 - **__post_init__**()
   - Refuse a configured ceiling that the child process could not be given.
+- **tool_time**()
+  - Return the time of a call that begins now.
 
 ### Class `SynthesisTerminalExecution`
 Public terminal report plus private implementation artifacts.
@@ -77832,7 +77842,7 @@ dict&#91;str, Any&#93;
 ### Function `supported_targets()`
 Return synthesis targets accepted by the Studio EDA routes.
 
-### Function `run_synthesis(verilog_source, target, *, process_limits, tool_status)`
+### Function `run_synthesis(verilog_source, target, *, process_limits, tool_status, tool_time)`
 Run Yosys synthesis and return resource usage.
 
 Parameters
@@ -77842,17 +77852,21 @@ verilog_source : str
 target : str, default="ice40"
     Studio synthesis target identifier.
 process_limits : EdaProcessLimits | None, default=None
-    Optional host-supported CPU and address-space ceilings for the Yosys
-    child process.
+    Optional time limit and host-supported CPU and address-space ceilings
+    for the Yosys child process.
 tool_status : ToolStatusMap | None, default=None
     Optional path-free EDA tool status snapshot. When omitted, the backend
     captures a fresh snapshot for this result.
+tool_time : ToolTime | None, default=None
+    Time shared with other tool runs of the same request. When omitted, the
+    time of ``process_limits`` begins with this call.
 
 Returns
 -------
 dict&#91;str, Any&#93;
     Path-free synthesis result with success state, target, resource counts,
-    capacity metadata, utilisation, or a bounded error message.
+    capacity metadata, utilisation, or a bounded error message. A run that
+    reached a time limit also carries ``timed_out``.
 
 Raises
 ------
@@ -77877,7 +77891,7 @@ verilog_source : str
     SystemVerilog or Verilog source text to synthesise.
 process_limits : EdaProcessLimits | None, default=None
     Optional host-supported CPU and address-space ceilings applied to every
-    Yosys child process.
+    Yosys child process, and the time that all of them share.
 
 Returns
 -------
@@ -77940,7 +77954,7 @@ AuthoredRefusal
     uses control characters, half of a surrogate pair or backslashes, or does not
     end in ``.json``.
 
-### Function `run_pnr(json_path, target, *, process_limits, allowed_root, output_dir)`
+### Function `run_pnr(json_path, target, *, process_limits, allowed_root, output_dir, tool_time)`
 Run nextpnr place-and-route and return timing report.
 
 Parameters
@@ -77952,8 +77966,8 @@ json_path : str
 target : str, default="ice40"
     Studio target identifier with nextpnr support.
 process_limits : EdaProcessLimits | None, default=None
-    Optional host-supported CPU and address-space ceilings for the nextpnr
-    child process.
+    Optional time limit and host-supported CPU and address-space ceilings
+    for the nextpnr child process.
 allowed_root : Path | None, default=None
     Optional root directory confining netlist reads. Studio HTTP and worker
     callers always supply the Studio jobs root.
@@ -77961,6 +77975,9 @@ output_dir : Path | None, default=None
     Optional private scratch directory for retaining the routed design. When
     omitted, nextpnr writes only inside a fresh ephemeral temporary
     directory so pre-existing sibling files are never overwritten.
+tool_time : ToolTime | None, default=None
+    Time shared with other tool runs of the same request. When omitted, the
+    time of ``process_limits`` begins with this call.
 
 Returns
 -------
@@ -78188,6 +78205,49 @@ Return all curated Studio equation templates.
 
 ### Function `get_template(name)`
 Return one curated Studio equation template by name.
+
+---
+
+## Module `studio.tool_time`
+
+### Class `ToolTimeUsedUp`
+One tool reached a time limit; the text names the limit and its setting.
+
+
+### Class `ToolTime`
+Wall-clock time the tools of one request share.
+
+Attributes
+----------
+seconds : float
+    The whole time of the request.
+ends_at : float
+    When it ends, on the clock of ``time.monotonic``.
+
+- **from_now**(seconds)
+  - Return a time that begins at this moment.
+- **left**()
+  - Return the seconds left, 0 when the time is over.
+- **refusal**(tool)
+  - Say that a tool was still running when the time was over.
+
+### Function `processor_time_refusal(tool, seconds)`
+Say that a tool was stopped at its processor-time ceiling.
+
+Parameters
+----------
+tool : str
+    Name of the tool that was stopped.
+seconds : float
+    The ceiling it was started with.
+
+Returns
+-------
+str
+    The limit, and what raises it.
+
+### Function `finished_children_processor_seconds()`
+Return the processor time of every child process this process has waited for.
 
 ---
 

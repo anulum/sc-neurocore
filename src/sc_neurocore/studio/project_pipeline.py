@@ -60,15 +60,16 @@ def run_pipeline(
 
     Parameters
     ----------
-    graph:
+    graph : dict[str, Any]
         Studio network graph payload.
-    target:
+    target : str, default="ice40"
         Studio synthesis target identifier.
-    q_format:
+    q_format : str, default="Q8.8"
         ``Q8.8`` or ``Q16.16``, the fixed-point format of the hardware.
-    process_limits:
+    process_limits : EdaProcessLimits | None, default=None
         Optional host-supported CPU and address-space ceilings for the
-        downstream synthesis child process.
+        downstream synthesis child process, and the time limit of the whole
+        run, of which the synthesis gets what the steps before it left.
 
     Returns
     -------
@@ -98,12 +99,12 @@ def run_pipeline(
         cosimulate,
         synthesis_source,
     )
-    from sc_neurocore.studio import synthesis as synthesis_module
     from sc_neurocore.studio.synthesis import run_synthesis
     from sc_neurocore.studio.synthesis_capacity import capacity_device_name, capacity_sentence
 
     if q_format not in PIPELINE_Q_FORMATS:
         raise ValueError(f"q_format must be one of {sorted(PIPELINE_Q_FORMATS)}, got {q_format!r}")
+    tool_time = (process_limits or EdaProcessLimits()).tool_time()
     steps: dict[str, Any] = {}
 
     errors = validate_graph(graph)
@@ -165,7 +166,7 @@ def run_pipeline(
         )
 
     source = synthesis_source(compiled)
-    synthesis = run_synthesis(source, target, process_limits=process_limits)
+    synthesis = run_synthesis(source, target, process_limits=process_limits, tool_time=tool_time)
     steps["synthesise"] = synthesis
     trace = {
         "input_sha256": cosim.input_sha256,
@@ -179,10 +180,9 @@ def run_pipeline(
         if synthesis.get("timed_out"):
             return stopped(
                 "synthesise",
-                f"Yosys did not finish within its {synthesis_module.SYNTHESIS_TIMEOUT_SECONDS} s "
-                f"limit for this {steps['simulate']['n_total']}-neuron network, so whether it "
-                f"fits the {capacity_device_name(target)} is unknown; synthesis time grows "
-                "quickly with network size, so try fewer neurons",
+                f"{synthesis['error']} Whether this {steps['simulate']['n_total']}-neuron "
+                f"network fits the {capacity_device_name(target)} is unknown. Synthesis time "
+                "grows quickly with network size, so fewer neurons may finish in time.",
                 trace=trace,
             )
         return stopped(

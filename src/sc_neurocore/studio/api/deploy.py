@@ -38,6 +38,7 @@ def build_deploy_router(context: StudioApiContext) -> APIRouter:
                 payload={
                     "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
                     "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                    "eda_process_wall_seconds": eda_process_limits.wall_seconds,
                     "graph": graph,
                     "target": target,
                     "q_format": data.get("q_format", "Q8.8"),

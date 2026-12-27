@@ -425,6 +425,7 @@ def _assemble_context(
         eda_process_limits=EdaProcessLimits(
             cpu_seconds=settings.eda_process_cpu_seconds,
             address_space_bytes=settings.eda_process_memory_bytes,
+            wall_seconds=settings.eda_process_wall_seconds,
         ),
     )
 

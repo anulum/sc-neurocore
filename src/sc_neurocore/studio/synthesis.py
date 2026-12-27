@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess  # nosec B404
 import tempfile
@@ -56,12 +57,24 @@ from sc_neurocore.studio.synthesis_provenance import (
     build_synthesis_target_provenance,
     build_synthesis_target_provenance_matrix,
 )
+from sc_neurocore.studio.tool_time import (
+    ToolTime,
+    ToolTimeUsedUp,
+    finished_children_processor_seconds,
+    processor_time_refusal,
+)
 
 _EDA_TOOL_ALLOWLIST = frozenset({"yosys", "nextpnr-ice40", "nextpnr-ecp5", "firtool"})
 _MAX_TERMINAL_ARTIFACT_BYTES = 16 * 1024 * 1024
 _PNR_JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _PNR_MAX_RELATIVE_PATH_LENGTH = 512
 _PNR_MAX_PATH_SEGMENTS = 16
+#: The processor time of ended children is counted in whole steps of a coarse clock.
+_PROCESSOR_CLOCK_STEP_SECONDS = 0.1
+
+#: Seconds the tools of one call may run when its caller sets no limit. A tool that hangs
+#: ends there; the Studio sets the limit from the time of the job.
+SYNTHESIS_TIMEOUT_SECONDS = 1800
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,16 +85,19 @@ class EdaProcessLimits:
     ----------
     cpu_seconds : float | None, default=None
         Maximum CPU seconds allowed for the child process on hosts that expose
-        POSIX ``RLIMIT_CPU``. ``None`` leaves CPU accounting to the existing
-        wall-clock timeout.
+        POSIX ``RLIMIT_CPU``. ``None`` leaves only the wall-clock limit.
     address_space_bytes : int | None, default=None
         Maximum address space bytes allowed for the child process on hosts that
         expose POSIX ``RLIMIT_AS``. ``None`` leaves memory unconstrained by this
         helper.
+    wall_seconds : float | None, default=None
+        Seconds that all tools of one call may take together. ``None`` takes
+        :data:`SYNTHESIS_TIMEOUT_SECONDS`.
     """
 
     cpu_seconds: float | None = None
     address_space_bytes: int | None = None
+    wall_seconds: float | None = None
 
     def __post_init__(self) -> None:
         """Refuse a configured ceiling that the child process could not be given."""
@@ -89,6 +105,19 @@ class EdaProcessLimits:
             require_duration(self.cpu_seconds, "EDA process CPU limit")
         if self.address_space_bytes is not None:
             require_address_space(self.address_space_bytes, "EDA process memory limit")
+        if self.wall_seconds is not None:
+            require_duration(self.wall_seconds, "EDA process time limit")
+
+    def tool_time(self) -> ToolTime:
+        """Return the time of a call that begins now.
+
+        Returns
+        -------
+        ToolTime
+            The time its tools share.
+        """
+        limit = SYNTHESIS_TIMEOUT_SECONDS if self.wall_seconds is None else self.wall_seconds
+        return ToolTime.from_now(limit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +214,64 @@ def _run_eda_command(
     )
 
 
+def _call_time(limits: EdaProcessLimits | None, shared: ToolTime | None = None) -> ToolTime:
+    """Return the time a request shares, or the time of a call that begins now."""
+    return shared or (limits or EdaProcessLimits()).tool_time()
+
+
+def _run_in_time(
+    command: Sequence[str],
+    tool_time: ToolTime,
+    *,
+    cwd: Path | None = None,
+    process_limits: EdaProcessLimits | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run one tool of a call in the time the call has left.
+
+    A tool that reaches its processor-time ceiling is ended by the kernel without a word, so
+    the processor time it was charged for tells that end from any other.
+
+    Parameters
+    ----------
+    command : Sequence[str]
+        The resolved program and its arguments.
+    tool_time : ToolTime
+        The time of the call.
+    cwd : Path | None, default=None
+        Folder to run in.
+    process_limits : EdaProcessLimits | None, default=None
+        Ceilings of the child process.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The run that ended by itself, whatever its exit code.
+
+    Raises
+    ------
+    ToolTimeUsedUp
+        The tool was stopped at one of the two time limits.
+    """
+    tool = Path(command[0]).name
+    spent = finished_children_processor_seconds()
+    try:
+        completed = _run_eda_command(
+            command, cwd=cwd, timeout_seconds=tool_time.left(), process_limits=process_limits
+        )
+    except subprocess.TimeoutExpired:
+        raise ToolTimeUsedUp(tool_time.refusal(tool)) from None
+    spent = finished_children_processor_seconds() - spent
+    ceiling = process_limits.cpu_seconds if process_limits is not None else None
+    if (
+        ceiling is not None
+        and _eda_process_limits_supported()
+        and completed.returncode == -signal.SIGKILL
+        and spent > ceil(ceiling) - _PROCESSOR_CLOCK_STEP_SECONDS
+    ):
+        raise ToolTimeUsedUp(processor_time_refusal(tool, ceil(ceiling)))
+    return completed
+
+
 def check_tools() -> dict[str, Any]:
     """Detect which EDA tools are installed.
 
@@ -216,10 +303,6 @@ def check_tools() -> dict[str, Any]:
     return tools
 
 
-#: Seconds Yosys may run for one synthesis before the Studio stops it.
-SYNTHESIS_TIMEOUT_SECONDS = 60
-
-
 def supported_targets() -> tuple[str, ...]:
     """Return synthesis targets accepted by the Studio EDA routes."""
     return tuple(_TARGETS)
@@ -231,6 +314,7 @@ def run_synthesis(
     *,
     process_limits: EdaProcessLimits | None = None,
     tool_status: ToolStatusMap | None = None,
+    tool_time: ToolTime | None = None,
 ) -> dict[str, Any]:
     """Run Yosys synthesis and return resource usage.
 
@@ -241,17 +325,21 @@ def run_synthesis(
     target : str, default="ice40"
         Studio synthesis target identifier.
     process_limits : EdaProcessLimits | None, default=None
-        Optional host-supported CPU and address-space ceilings for the Yosys
-        child process.
+        Optional time limit and host-supported CPU and address-space ceilings
+        for the Yosys child process.
     tool_status : ToolStatusMap | None, default=None
         Optional path-free EDA tool status snapshot. When omitted, the backend
         captures a fresh snapshot for this result.
+    tool_time : ToolTime | None, default=None
+        Time shared with other tool runs of the same request. When omitted, the
+        time of ``process_limits`` begins with this call.
 
     Returns
     -------
     dict[str, Any]
         Path-free synthesis result with success state, target, resource counts,
-        capacity metadata, utilisation, or a bounded error message.
+        capacity metadata, utilisation, or a bounded error message. A run that
+        reached a time limit also carries ``timed_out``.
 
     Raises
     ------
@@ -266,6 +354,7 @@ def run_synthesis(
         raise ValueError("verilog_source exceeds 2 MiB size limit")
     if target not in _TARGETS:
         raise ValueError(f"Unknown target: {target}. Supported: {list(_TARGETS.keys())}")
+    tool_time = _call_time(process_limits, tool_time)
     status = check_tools() if tool_status is None else tool_status
     target_provenance = build_synthesis_target_provenance(
         target,
@@ -279,6 +368,7 @@ def run_synthesis(
             verilog_source,
             target,
             root=Path(tmpdir),
+            tool_time=tool_time,
             process_limits=process_limits,
             target_provenance=target_provenance,
         )
@@ -308,6 +398,7 @@ def run_synthesis_terminal(
         compile_traceability=compile_traceability,
         cosim_parity=cosim_parity,
     )
+    tool_time = _call_time(process_limits)
     tool_status = check_tools()
     target_provenance = build_synthesis_target_provenance(
         target,
@@ -322,6 +413,7 @@ def run_synthesis_terminal(
             verilog_source,
             target,
             root=root,
+            tool_time=tool_time,
             process_limits=process_limits,
             target_provenance=target_provenance,
             terminal=True,
@@ -346,6 +438,7 @@ def run_synthesis_terminal(
             target,
             process_limits=process_limits,
             output_dir=root,
+            tool_time=tool_time,
         )
         netlist_json = json_path.read_bytes()
         routed_path = _pnr_output_path(json_path, target)
@@ -375,6 +468,7 @@ def _run_synthesis_in_directory(
     target: str,
     *,
     root: Path,
+    tool_time: ToolTime,
     process_limits: EdaProcessLimits | None,
     target_provenance: Mapping[str, object],
     terminal: bool = False,
@@ -410,10 +504,10 @@ def _run_synthesis_in_directory(
             None,
         )
     try:
-        completed = _run_eda_command(
+        completed = _run_in_time(
             [yosys_executable, "-s", str(script_path)],
+            tool_time,
             cwd=root,
-            timeout_seconds=SYNTHESIS_TIMEOUT_SECONDS,
             process_limits=process_limits,
         )
         log = completed.stdout + completed.stderr
@@ -438,11 +532,11 @@ def _run_synthesis_in_directory(
             },
             None,
         )
-    except subprocess.TimeoutExpired:
+    except ToolTimeUsedUp as refusal:
         return (
             {
                 "success": False,
-                "error": f"Synthesis timed out ({SYNTHESIS_TIMEOUT_SECONDS}s)",
+                "error": str(refusal),
                 "timed_out": True,
                 "target": target,
                 "target_provenance": dict(target_provenance),
@@ -679,7 +773,7 @@ def multi_target_synthesis(
         SystemVerilog or Verilog source text to synthesise.
     process_limits : EdaProcessLimits | None, default=None
         Optional host-supported CPU and address-space ceilings applied to every
-        Yosys child process.
+        Yosys child process, and the time that all of them share.
 
     Returns
     -------
@@ -697,6 +791,7 @@ def multi_target_synthesis(
         raise ValueError("verilog_source must not be empty")
     if len(verilog_source.encode("utf-8")) > 2 * 1024 * 1024:
         raise ValueError("verilog_source exceeds 2 MiB size limit")
+    tool_time = _call_time(process_limits)
     tool_status = check_tools()
     results = {}
     for target in _TARGETS:
@@ -705,6 +800,7 @@ def multi_target_synthesis(
             target,
             process_limits=process_limits,
             tool_status=tool_status,
+            tool_time=tool_time,
         )
     return {
         "target_provenance_matrix": build_synthesis_target_provenance_matrix(
@@ -943,6 +1039,7 @@ def run_pnr(
     process_limits: EdaProcessLimits | None = None,
     allowed_root: Path | None = None,
     output_dir: Path | None = None,
+    tool_time: ToolTime | None = None,
 ) -> dict[str, Any]:
     """Run nextpnr place-and-route and return timing report.
 
@@ -955,8 +1052,8 @@ def run_pnr(
     target : str, default="ice40"
         Studio target identifier with nextpnr support.
     process_limits : EdaProcessLimits | None, default=None
-        Optional host-supported CPU and address-space ceilings for the nextpnr
-        child process.
+        Optional time limit and host-supported CPU and address-space ceilings
+        for the nextpnr child process.
     allowed_root : Path | None, default=None
         Optional root directory confining netlist reads. Studio HTTP and worker
         callers always supply the Studio jobs root.
@@ -964,6 +1061,9 @@ def run_pnr(
         Optional private scratch directory for retaining the routed design. When
         omitted, nextpnr writes only inside a fresh ephemeral temporary
         directory so pre-existing sibling files are never overwritten.
+    tool_time : ToolTime | None, default=None
+        Time shared with other tool runs of the same request. When omitted, the
+        time of ``process_limits`` begins with this call.
 
     Returns
     -------
@@ -975,6 +1075,7 @@ def run_pnr(
     pnr_tool = cfg["pnr"] if cfg else None
     if not cfg or pnr_tool is None:
         return {"success": False, "error": f"No PnR tool for target {target}"}
+    tool_time = _call_time(process_limits, tool_time)
 
     if allowed_root is not None:
         raw_bytes, read_error = _open_and_read_confined_netlist(allowed_root, json_path)
@@ -1007,9 +1108,9 @@ def run_pnr(
                 host_prefixes.extend([str(root), str(root.resolve())])
 
         try:
-            result = _run_eda_command(
+            result = _run_in_time(
                 _pnr_command(pnr_executable, cfg, staged_json, output_path),
-                timeout_seconds=120,
+                tool_time,
                 process_limits=process_limits,
             )
             log = _sanitize_pnr_log(result.stdout + result.stderr, host_prefixes=host_prefixes)
@@ -1036,8 +1137,8 @@ def run_pnr(
             return outcome
         except FileNotFoundError:
             return {"success": False, "error": f"{pnr_tool} not found"}
-        except subprocess.TimeoutExpired:
-            return {"success": False, "error": "PnR timed out (120s)"}
+        except ToolTimeUsedUp as refusal:
+            return {"success": False, "error": str(refusal)}
         except OSError:
             return {"success": False, "error": "PnR command or output failed"}
 
