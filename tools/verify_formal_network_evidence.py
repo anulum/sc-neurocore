@@ -29,7 +29,11 @@ Runner = Callable[..., subprocess.CompletedProcess[str]]
 
 @dataclass(frozen=True)
 class FormalEvidenceConfig:
-    """Inputs for one generated formal network evidence check."""
+    """Inputs for one generated formal network evidence check.
+
+    The defaults are contracts that the generated circuit keeps: its outputs spike together and
+    at most every second step.
+    """
 
     output: Path
     module_name: str = "dense_lif_frontier_fixture"
@@ -39,12 +43,12 @@ class FormalEvidenceConfig:
     output_index: int = 0
     window_cycles: int = 8
     max_spikes: int = 4
-    refractory_cycles: int = 2
-    antagonistic_pair: str | None = "0,1"
-    temporal_separation: str | None = "0,1,2"
-    coactivation_cap: int | None = 1
-    population_silence: str | None = "2,2"
-    population_inactivity: int | None = 3
+    refractory_cycles: int = 1
+    antagonistic_pair: str | None = None
+    temporal_separation: str | None = None
+    coactivation_cap: int | None = 2
+    population_silence: str | None = "2,1"
+    population_inactivity: int | None = None
     formal_depth: int = 20
     formal_mode: str = "bmc"
 
@@ -456,7 +460,7 @@ def main(
     parser.add_argument("--output-index", type=int, default=0)
     parser.add_argument("--window-cycles", type=int, default=8)
     parser.add_argument("--max-spikes", type=int, default=4)
-    parser.add_argument("--refractory-cycles", type=int, default=2)
+    parser.add_argument("--refractory-cycles", type=int, default=1)
     parser.add_argument("--antagonistic-pair", default=None)
     parser.add_argument("--temporal-separation", default=None)
     parser.add_argument("--coactivation-cap", type=int, default=None)
@@ -476,29 +480,19 @@ def main(
         window_cycles=args.window_cycles,
         max_spikes=args.max_spikes,
         refractory_cycles=args.refractory_cycles,
-        antagonistic_pair=(
-            args.antagonistic_pair
-            if args.antagonistic_pair is not None
-            else ("0,1" if args.output_width >= 2 else None)
-        ),
-        temporal_separation=(
-            args.temporal_separation
-            if args.temporal_separation is not None
-            else ("0,1,2" if args.output_width >= 2 else None)
-        ),
+        antagonistic_pair=args.antagonistic_pair,
+        temporal_separation=args.temporal_separation,
         coactivation_cap=(
             args.coactivation_cap
             if args.coactivation_cap is not None
-            else (1 if args.output_width >= 2 else None)
+            else (args.output_width if args.output_width >= 2 else None)
         ),
         population_silence=(
             args.population_silence
             if args.population_silence is not None
-            else ("2,2" if args.output_width >= 2 else None)
+            else ("2,1" if args.output_width >= 2 else None)
         ),
-        population_inactivity=(
-            args.population_inactivity if args.population_inactivity is not None else 3
-        ),
+        population_inactivity=args.population_inactivity,
         formal_depth=args.formal_depth,
         formal_mode=args.formal_mode,
     )

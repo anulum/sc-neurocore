@@ -210,8 +210,9 @@ can validate archived evidence without regenerating artefacts.
 ## CI Evidence Check
 
 Repository CI jobs can use `tools/verify_formal_network_evidence.py` as the
-single formal-evidence gate. The tool runs `sc-neurocore formal verify-network`,
-passes `--run-symbiyosys` only when `sby` is available, then reloads
+single formal-evidence gate. The tool runs `sc-neurocore formal verify-network`
+with contracts that the fixture keeps, passes `--run-symbiyosys` only when `sby`
+is available, then reloads
 `formal_rate_bound_report.json` and validates it with
 `validate_formal_network_report(..., artifact_root=<output>)`.
 
@@ -257,7 +258,9 @@ the final pass/fail state. Missing per-output reports, reports that target the
 wrong output index, or artefact paths outside the per-output root fail the gate.
 A missing `sby` binary is not treated as a fabricated proof; it simply keeps
 SymbiYosys unrequested while still enforcing generated artefact and report
-schema validity.
+schema validity. `symbiyosys_requested` in the summary tells both cases apart.
+Contracts that the fixture breaks, such as `--coactivation-cap 1`, fail the gate
+wherever `sby` is installed.
 
 ## Scope
 
