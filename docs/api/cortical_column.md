@@ -481,6 +481,15 @@ backends with SciPy where the host has them. The rows of the table
 with `dist=F` are SciPy runs, whichever backend was asked for,
 because such a column has no stacked matrices.
 
+The stored record names all five backends as used, but holds runs of
+Python, Julia, and Go only, and its Julia and Go runs with `dist=F`
+are SciPy runs. The program now measures a native backend only
+with stacked matrices, records an absent one with the reason, and
+compares the firing rates of each native run with those of SciPy. A
+short run is
+`python benchmarks/bench_cortical_column.py --largest-scale 0.02 --output record.json`.
+The next complete measurement replaces the stored record.
+
 Under the 5-language `parallel_csr_multi_spmv_add` architecture ported across Julia, Go, and Mojo, the per-step overhead is one batched call. For instance, the **Go** backend natively parititions row chunks with `sync.WaitGroup` pulling the total simulation wall clock at `scale=0.1` down to **71.81 s** (vs **100.19 s** on raw SciPy), overcoming the initial memory unpacking costs at the Python bridge boundary.
 
 For tests, fast smoke + determinism cases use `scale = 0.02 /

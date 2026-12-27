@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6546
+expected_file_count = 6548
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25761,10 +25761,6 @@ path = "benchmarks/bench_model_threshold_linear_rate.py"
 rationale = "Benchmark program whose record names its sources and the lanes it measured"
 
 [[file]]
-path = "benchmarks/snn_comparison.py"
-rationale = "Program that compares the variants with Brian2."
-
-[[file]]
 path = "tests/test_bench_coba_lif.py"
 rationale = "Real runs of a benchmark program checked against independent solutions"
 
@@ -25955,6 +25951,18 @@ rationale = "Exercise SC-NeuroCore: the lanes that multiply the synapses of the 
 [[file]]
 path = "tests/test_no_incidental_runtime_provisioning.py"
 rationale = "Exercise SC-NeuroCore: imports and a first column that provision no optional runtime."
+
+[[file]]
+path = "benchmarks/bench_cortical_column.py"
+rationale = "Measure the backends of the cortical column and record which are absent."
+
+[[file]]
+path = "benchmarks/snn_comparison.py"
+rationale = "Program that compares the variants with Brian2."
+
+[[file]]
+path = "tests/test_bench_cortical_column.py"
+rationale = "Exercise the benchmark program of the cortical column on hosts with and without lanes."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

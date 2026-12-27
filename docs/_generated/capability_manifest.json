@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6061
+    "test_files": 6062
   },
   "documentation": {
     "public_pages": [
@@ -4134,6 +4134,7 @@
       "tests/test_bench_coba_lif.py",
       "tests/test_bench_compte_wm.py",
       "tests/test_bench_connor_stevens_mojo.py",
+      "tests/test_bench_cortical_column.py",
       "tests/test_bench_dna_mapper_import.py",
       "tests/test_bench_dpi_neuron.py",
       "tests/test_bench_energy_lif_dual_identity.py",

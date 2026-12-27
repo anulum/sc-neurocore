@@ -22,9 +22,9 @@
     "transcription_rule_ambiguous": 0,
     "transcription_rule_none": 0,
     "transcription_rule_not_a_transcript": 293,
-    "references": 231,
+    "references": 232,
     "references_resolved": 120,
-    "references_named": 108,
+    "references_named": 109,
     "references_missing": 0,
     "references_unresolved": 3
   },
@@ -8365,6 +8365,12 @@
       "line": 75,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/connor_stevens.jl"
+    },
+    {
+      "python": "benchmarks/bench_cortical_column.py",
+      "line": 76,
+      "status": "named",
+      "target": "src/sc_neurocore/accel/julia/network/cortical_column.jl"
     },
     {
       "python": "benchmarks/bench_courage_nekorkin_map_simulate.py",
