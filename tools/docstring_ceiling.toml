@@ -509,7 +509,7 @@
 "src/sc_neurocore/network/monitor.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
 "src/sc_neurocore/network/population.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC404 = 1 }
 "src/sc_neurocore/network/population_seeds.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/network/projection.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/network/projection.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/network/quiescence.py" = { DOC203 = 1 }
 "src/sc_neurocore/network/rust_dispatch.py" = { DOC105 = 2, DOC203 = 7 }
 "src/sc_neurocore/network/spike_recording.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }

@@ -39107,7 +39107,16 @@ Synaptic projection from source to target population.
 
 Parameters
 ----------
-delay : float, array-like, or 0
+source : Population
+    Neurons whose spikes the projection carries.
+target : Population
+    Neurons that receive a current in the step after a spike.
+weight : float
+    Current of one spike, in the unit of the target's model; negative for
+    inhibition. Connections given as arrays bring their own weights.
+probability : float, default=1.0
+    Chance of a connection between two neurons, for the topology "random".
+delay : float | np.ndarray&#91;Any, Any&#93;, default=0.0
     Axonal delay **in timesteps**, not in milliseconds. The unit is the
     integration step the network is run at, so the same number means a
     different physical delay at a different ``dt``.
@@ -39134,9 +39143,18 @@ delay : float, array-like, or 0
     rounding. This facade rounds because it predates that rule and callers
     depend on it; the difference is stated here rather than left to be
     discovered.
+topology : str | tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;, default="random"
+    "random", "all_to_all", or the three arrays of compressed rows: the
+    starts of the rows, the target neurons and the weights.
+plasticity : str | None, default=None
+    "stdp" for weights that learn, see :meth:`update_plasticity`.
+seed : int, default=42
+    Seed of the random connections.
+weight_threshold : float, default=0.0
+    Connections up to this strength carry no current; above 0 it makes use
+    of weights that were pruned.
 
 - **__init__**(source, target, weight, probability, delay, topology, plasticity, seed, weight_threshold)
-  - Create projection with CSR connectivity and optional delay/plasticity.
 - **n_synapses**()
   - Number of synaptic connections.
 - **has_pending**()
@@ -39154,7 +39172,7 @@ delay : float, array-like, or 0
 - **propagate**(source_spikes)
   - Compute target currents from source spikes through CSR connectivity.
 - **update_plasticity**(src_spikes, tgt_spikes, a_plus, a_minus, tau, directional_bias)
-  - Trace-based STDP weight update.
+  - Change the strength of every connection by the spikes of one step.
 
 ### Function `validate_csr_topology(indptr, indices, data, n_source, n_target, *, context)`
 Validate and normalize CSR connectivity arrays.

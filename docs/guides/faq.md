@@ -81,14 +81,15 @@ step/reset), and the Studio web UI. The omitted modules are listed in
 
 ### What is the FIM feedback parameter?
 
-`Network(fim_lambda=λ)` enables Fisher Information Metric self-observation
-feedback. After each plasticity step, each neuron's outgoing weights are
-corrected by `ΔW -= λ · (activity_i - μ) / N`, pulling activity toward
-the population mean. Derived from validated quantum control experiments
-showing FIM alone synchronises networks (K=0, λ≥8).
+`Network(fim_lambda=λ)` weakens the connections of neurons that are more active
+than their population. After each step the strength of a neuron's outgoing
+connections falls by `λ · (activity_i - μ) / N`, and grows when the neuron is
+below the mean.
 
-Default is 0 (disabled). Recommended operating range: λ ≈ 2–3 × λ_c
-where λ_c ≈ 0.149·N.
+The default is 0, which switches it off, and we have no value to recommend. The
+idea and the law λ_c ≈ 0.149·N come from coupled phase oscillators. In our
+[experiment with leaky neurons](https://github.com/anulum/sc-neurocore/blob/main/experiments/RESULTS_fim_lambda_scaling_2026-03-29.md)
+the law did not hold.
 
 ---
 

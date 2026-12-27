@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6111
+    "test_files": 6112
   },
   "documentation": {
     "public_pages": [
@@ -7046,6 +7046,7 @@
       "tests/test_network_execution_paths_monitor_and_dispatch.py",
       "tests/test_network_execution_paths_rust_mpi_workspace.py",
       "tests/test_network_export_and_bridge_refusals.py",
+      "tests/test_network_learning_weights.py",
       "tests/test_network_monitor_edges.py",
       "tests/test_network_monitor_fidelity.py",
       "tests/test_network_monitors_stimulus_poisson_input.py",

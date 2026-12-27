@@ -97,13 +97,17 @@ An object with the method `observe_step(spikes)` is registered as an observer
 step with the spikes of each population; the learning rules
 `RewardModulatedLearner` and `HomeostaticPlasticity` work this way.
 
-`fim_lambda` enables a **Fisher Information Metric self-observation
-feedback** (`_apply_fim`): each timestep the per-source
-weight is pulled toward the population mean of its source spike vector by
-`λ_fim · (activity_i − μ) / N`. The mechanism is derived from
-scpn-quantum-control NB26-28 (FIM alone synchronises at K=0, λ ≥ 8,
-increases Φ by 73 %, and is topology-universal). Set to `0.0` (default) to
-disable.
+`fim_lambda` weakens the connections of neurons that are more active than their
+population. In each timestep the strength of a connection, the size of its
+weight, falls by `fim_lambda · (activity_i − mean) / N` of its source neuron,
+and grows when the neuron is below the mean. An inhibitory connection stays
+inhibitory, and no strength falls below zero. `0.0` (default) switches it off.
+
+The idea comes from the Fisher-information feedback of coupled phase oscillators
+in scpn-quantum-control (notebooks 26 to 28). Here it changes weights and not
+phases, which is not the same loop: in our experiment with leaky neurons the law
+of the oscillators did not hold
+([negative result](https://github.com/anulum/sc-neurocore/blob/main/experiments/RESULTS_fim_lambda_scaling_2026-03-29.md)).
 
 ### 3.2 `run`
 
@@ -308,9 +312,13 @@ so the speed-up is real but linear in connection count.
 
 - Pre/post traces decay with `tau` (default 20 timesteps), incremented on
   spike
-- LTD on pre-spike: `data[k] -= a_minus * post_trace[j]`
-- LTP on post-spike: `data[k] += a_plus * directional_bias * pre_trace[i]`
-- Weights clipped at 0 (no sign change)
+- LTD on pre-spike: `strength[k] -= a_minus * post_trace[j]`
+- LTP on post-spike: `strength[k] += a_plus * directional_bias * pre_trace[i]`
+- The strength is the size of the weight and stops at 0. The sign stays: an
+  inhibitory connection (negative weight) stays inhibitory, also from a
+  strength of 0 upwards. Nothing limits the strength from above.
+- A delay of the projection is not part of the rule: both traces take the spikes
+  of the step in which the neurons fire.
 
 `directional_bias` scales `a_plus` per projection. The scpn-quantum-control
 NB19 measurement of autonomic → cortical asymmetry suggests **1.36** for

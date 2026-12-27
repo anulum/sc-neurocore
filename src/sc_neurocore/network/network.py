@@ -576,29 +576,29 @@ class Network:
                 proj.update_plasticity(src_sp, tgt_sp)
 
     def _apply_fim(self, last_spikes: dict[int, np.ndarray[Any, Any]]) -> None:
-        """Fisher Information Metric self-observation feedback.
+        """Weaken the connections of neurons that are more active than their population.
 
-        Pulls each neuron's activity toward the population mean,
-        creating a global synchronisation force analogous to the FIM
-        gradient in the Kuramoto model.
+        The strength of a connection, the size of its weight, falls by
+        ``fim_lambda * (activity - mean) / N`` of its source neuron and grows
+        for a neuron below the mean. An inhibitory connection stays inhibitory,
+        and no strength falls below zero.
 
-        ΔW_ij -= λ_fim · (activity_i - μ) / N
+        The idea comes from the Fisher-information feedback of coupled phase
+        oscillators in scpn-quantum-control (notebooks 26 to 28). There it acts
+        on the phases, here on the weights, which is not the same loop.
 
-        Derived from scpn-quantum-control NB26-28: FIM alone synchronises
-        (K=0, λ≥8), increases Φ by 73%, and is topology-universal.
+        Parameters
+        ----------
+        last_spikes : dict[int, np.ndarray[Any, Any]]
+            Spikes of this step for each population, by the id of the population.
         """
-        lam = self.fim_lambda
         for proj in self.projections:
-            src_sp = last_spikes.get(id(proj.source), np.zeros(proj.source.n))
             n_src = proj.source.n
-            mu = float(np.mean(src_sp))
-            deviation = src_sp.astype(np.float64) - mu
-            for i in range(n_src):
-                if deviation[i] == 0:
-                    continue
-                correction = lam * deviation[i] / n_src
-                for k in range(proj.indptr[i], proj.indptr[i + 1]):
-                    proj.data[k] = max(0.0, proj.data[k] - correction)
+            spikes = last_spikes.get(id(proj.source), np.zeros(n_src)).astype(np.float64)
+            deviation = np.repeat(spikes - spikes.mean(), np.diff(proj.indptr))
+            strength = np.abs(proj.data) - self.fim_lambda * deviation / n_src
+            # A weight of -0.0 is an inhibitory connection that has lost its strength.
+            proj.data[:] = np.copysign(np.maximum(strength, 0.0), proj.data)
 
     def to_torch(
         self,

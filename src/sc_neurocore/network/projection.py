@@ -137,7 +137,16 @@ class Projection:
 
     Parameters
     ----------
-    delay : float, array-like, or 0
+    source : Population
+        Neurons whose spikes the projection carries.
+    target : Population
+        Neurons that receive a current in the step after a spike.
+    weight : float
+        Current of one spike, in the unit of the target's model; negative for
+        inhibition. Connections given as arrays bring their own weights.
+    probability : float, default=1.0
+        Chance of a connection between two neurons, for the topology "random".
+    delay : float | np.ndarray[Any, Any], default=0.0
         Axonal delay **in timesteps**, not in milliseconds. The unit is the
         integration step the network is run at, so the same number means a
         different physical delay at a different ``dt``.
@@ -164,6 +173,16 @@ class Projection:
         rounding. This facade rounds because it predates that rule and callers
         depend on it; the difference is stated here rather than left to be
         discovered.
+    topology : str | tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]], default="random"
+        "random", "all_to_all", or the three arrays of compressed rows: the
+        starts of the rows, the target neurons and the weights.
+    plasticity : str | None, default=None
+        "stdp" for weights that learn, see :meth:`update_plasticity`.
+    seed : int, default=42
+        Seed of the random connections.
+    weight_threshold : float, default=0.0
+        Connections up to this strength carry no current; above 0 it makes use
+        of weights that were pruned.
     """
 
     TOPOLOGY_MAP = {
@@ -187,11 +206,6 @@ class Projection:
         seed: int = 42,
         weight_threshold: float = 0.0,
     ) -> None:
-        """Create projection with CSR connectivity and optional delay/plasticity.
-
-        *weight_threshold*: skip synapses with |w| <= threshold during
-        propagation. Set > 0 to exploit weight sparsity after pruning.
-        """
         self.source = source
         self.target = target
         self.weight = weight
@@ -332,7 +346,7 @@ class Projection:
 
         Returns
         -------
-        int or numpy.ndarray
+        int | np.ndarray[Any, Any]
             The executed uniform delay, ``0`` when there is none, or the
             per-synapse array.
 
@@ -440,12 +454,27 @@ class Projection:
         tau: float = 20.0,
         directional_bias: float = 1.0,
     ) -> None:
-        """Trace-based STDP weight update.
+        """Change the strength of every connection by the spikes of one step.
 
-        *directional_bias* scales a_plus for this projection. Set to 1.36
-        for bottom-up (sensory → higher) projections per quantum-control
-        NB19 (measured autonomic → cortical asymmetry = 0.36).
-        Default 1.0 = symmetric learning.
+        A target spike adds the trace of earlier source spikes, a source spike
+        takes the trace of earlier target spikes away. The strength is the size
+        of the weight: an inhibitory connection stays inhibitory, and no strength
+        falls below zero.
+
+        Parameters
+        ----------
+        src_spikes : np.ndarray[Any, Any]
+            Spikes of the source population in this step, 0 or 1.
+        tgt_spikes : np.ndarray[Any, Any]
+            Spikes of the target population in the same step.
+        a_plus : float, default=0.01
+            Largest gain for one pair of spikes.
+        a_minus : float, default=0.012
+            Largest loss for one pair of spikes.
+        tau : float, default=20.0
+            Time constant of the traces in steps.
+        directional_bias : float, default=1.0
+            Factor on the gain of this projection.
         """
         if self.plasticity != "stdp":
             return
@@ -453,15 +482,14 @@ class Projection:
         self._pre_trace = self._pre_trace * decay + src_spikes.astype(np.float64)
         self._post_trace = self._post_trace * decay + tgt_spikes.astype(np.float64)
 
-        n_src = self.source.n
-        for i in range(n_src):
-            for k in range(self.indptr[i], self.indptr[i + 1]):
-                j = self.indices[k]
-                if src_spikes[i]:
-                    self.data[k] -= a_minus * self._post_trace[j]
-                if tgt_spikes[j]:
-                    self.data[k] += a_plus * directional_bias * self._pre_trace[i]
-                self.data[k] = max(0.0, self.data[k])
+        sources = np.repeat(np.arange(self.source.n), np.diff(self.indptr))
+        targets = self.indices
+        strength = np.abs(self.data)
+        strength -= np.where(src_spikes[sources] != 0, a_minus * self._post_trace[targets], 0.0)
+        gain = a_plus * directional_bias * self._pre_trace[sources]
+        strength += np.where(tgt_spikes[targets] != 0, gain, 0.0)
+        # A weight of -0.0 is an inhibitory connection that has lost its strength.
+        self.data[:] = np.copysign(np.maximum(strength, 0.0), self.data)
 
         # Enforce K symmetry for self-projections (same source and target).
         # Gradient/STDP updates break W = W^T after ~30 steps (SPO Finding #7).
