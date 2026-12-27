@@ -60,10 +60,35 @@ def mutual_information(
 def transfer_entropy(
     source: np.ndarray[Any, Any], target: np.ndarray[Any, Any], bin_size: int = 10, lag: int = 1
 ) -> float:
-    """Transfer entropy from source to target spike train (bits).
+    """Return the transfer entropy from the source to the target.
 
-    TE = H(target_future | target_past) - H(target_future | target_past, source_past)
+    It is ``H(T | T') - H(T | T', S')`` for the spike count ``T`` of the target in a bin and the
+    counts ``T'`` of the target and ``S'`` of the source ``lag`` bins before (Schreiber 2000,
+    doi:10.1103/PhysRevLett.85.461, with one bin of the past of each).
+
+    Parameters
+    ----------
+    source : np.ndarray[Any, Any]
+        Spike train that may drive the other one, one entry per time step.
+    target : np.ndarray[Any, Any]
+        Spike train that may be driven. The bins that only the longer train has are not used.
+    bin_size : int, default=10
+        Time steps per bin.
+    lag : int, default=1
+        Bins from the past to the present, 1 or more.
+
+    Returns
+    -------
+    float
+        Transfer entropy in bits, not below 0; 0 for trains of ``lag`` bins or fewer.
+
+    Raises
+    ------
+    ValueError
+        If ``lag`` or ``bin_size`` is below 1.
     """
+    if lag < 1:
+        raise ValueError(f"lag must be at least 1, got {lag}")
     cs = bin_spike_train(source, bin_size)
     ct = bin_spike_train(target, bin_size)
     n = min(cs.size, ct.size)

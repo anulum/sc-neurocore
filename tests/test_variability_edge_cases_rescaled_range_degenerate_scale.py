@@ -6,26 +6,24 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRescaledRangeDegenerateScale from former test_variability_edge_cases.py
 
-"""Focused suite: TestRescaledRangeDegenerateScale from former test_variability_edge_cases.py."""
+"""The rescaled range with the smallest windows there are."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.variability import (
-    rescaled_range,
-)
+import pytest
+
+from sc_neurocore.analysis.spike_stats.variability import rescaled_range
 
 
-class TestRescaledRangeDegenerateScale:
-    """The rescaled range terminates when its first window step stalls.
+def test_windows_of_one_step_are_passed_over() -> None:
+    """One step has no spread; the next windows have two and three steps, and so on."""
+    train = np.arange(300) % 3 == 0
+    assert rescaled_range(train, min_window=1) == rescaled_range(train, min_window=2)
 
-    min_window == 1 makes the first 1.5x step stall at 1; the unit-step guard
-    must force progress so the analysis terminates instead of looping forever.
-    """
 
-    def test_min_window_one_terminates(self) -> None:
-        """A minimum window of one terminates with a finite rescaled range."""
-        train = np.zeros(300, dtype=np.int8)
-        train[::3] = 1
-        result = rescaled_range(train, min_window=1)
-        assert np.isfinite(result)
+@pytest.mark.parametrize("min_window", [0, -3])
+def test_a_window_without_steps_is_refused(min_window: int) -> None:
+    """There is nothing to measure in it."""
+    with pytest.raises(ValueError, match=f"min_window must be at least 1, got {min_window}"):
+        rescaled_range(np.arange(100) % 2, min_window)

@@ -363,8 +363,10 @@ def d_prime(cluster_a: np.ndarray[Any, Any], cluster_b: np.ndarray[Any, Any]) ->
     -------
     float
         Distance in standard deviations; 0 for equal means and infinite for different means without
-        any spread along the line.
+        any spread along the line. NaN when a cluster has no points.
     """
+    if not (cluster_a.size and cluster_b.size):
+        return float("nan")
     mu_a = cluster_a.mean(axis=0)
     mu_b = cluster_b.mean(axis=0)
     direction = mu_b - mu_a

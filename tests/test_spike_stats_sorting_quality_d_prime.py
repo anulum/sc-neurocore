@@ -38,3 +38,11 @@ def test_equal_means() -> None:
 def test_clusters_without_spread() -> None:
     """Two different points are infinitely many standard deviations apart."""
     assert d_prime(np.ones((5, 2)), np.full((5, 2), 2.0)) == np.inf
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_cluster_without_points() -> None:
+    """There is no mean to measure a distance from."""
+    points, none = np.ones((5, 2)), np.empty((0, 2))
+    assert np.isnan(d_prime(points, none))
+    assert np.isnan(d_prime(none, points))

@@ -356,9 +356,12 @@ pub fn sample_entropy(data: &[f64], m: usize, r: f64) -> f64 {
 }
 
 /// Permutation entropy (Bandt & Pompe 2002). Normalized to [0, 1].
+///
+/// One sample has no order, so `order` 1 gives 0. NaN for an `order` or `delay` of 0, a value that
+/// is not finite and fewer than `order * delay` values.
 pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
     let n = data.len();
-    if order < 2 || delay == 0 || !data.iter().all(|v| v.is_finite()) {
+    if order == 0 || delay == 0 || !data.iter().all(|v| v.is_finite()) {
         return f64::NAN;
     }
     let Some(min_len) = order.checked_mul(delay) else {
@@ -763,7 +766,9 @@ mod tests {
     fn permutation_entropy_handles_invalid_params_nan_and_large_order() {
         let data: Vec<f64> = (0..30).map(|i| ((i * 7) % 13) as f64).collect();
         assert!(permutation_entropy(&data, 0, 1).is_nan());
-        assert!(permutation_entropy(&data, 1, 1).is_nan());
+        assert_eq!(permutation_entropy(&data, 1, 1), 0.0);
+        assert_eq!(permutation_entropy(&data, 1, 30), 0.0);
+        assert!(permutation_entropy(&data, 1, 31).is_nan());
         assert!(permutation_entropy(&data, 3, 0).is_nan());
         assert!(permutation_entropy(&[0.0, f64::NAN, 1.0, 2.0, 3.0], 3, 1).is_nan());
         // order = 21 exceeds 21! > u64::MAX and previously overflowed usize factorial.

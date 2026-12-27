@@ -6888,9 +6888,32 @@ Mutual information between two binned spike trains (bits).
 MI = H(A) + H(B) - H(A,B) using binned spike counts.
 
 ### Function `transfer_entropy(source, target, bin_size, lag)`
-Transfer entropy from source to target spike train (bits).
+Return the transfer entropy from the source to the target.
 
-TE = H(target_future | target_past) - H(target_future | target_past, source_past)
+It is ``H(T | T') - H(T | T', S')`` for the spike count ``T`` of the target in a bin and the
+counts ``T'`` of the target and ``S'`` of the source ``lag`` bins before (Schreiber 2000,
+doi:10.1103/PhysRevLett.85.461, with one bin of the past of each).
+
+Parameters
+----------
+source : np.ndarray&#91;Any, Any&#93;
+    Spike train that may drive the other one, one entry per time step.
+target : np.ndarray&#91;Any, Any&#93;
+    Spike train that may be driven. The bins that only the longer train has are not used.
+bin_size : int, default=10
+    Time steps per bin.
+lag : int, default=1
+    Bins from the past to the present, 1 or more.
+
+Returns
+-------
+float
+    Transfer entropy in bits, not below 0; 0 for trains of ``lag`` bins or fewer.
+
+Raises
+------
+ValueError
+    If ``lag`` or ``bin_size`` is below 1.
 
 ### Function `spike_train_entropy(binary_train, bin_size, word_length)`
 Return the entropy of the binary words in a spike train.
@@ -7873,7 +7896,7 @@ Returns
 -------
 float
     Distance in standard deviations; 0 for equal means and infinite for different means without
-    any spread along the line.
+    any spread along the line. NaN when a cluster has no points.
 
 ### Function `isi_violation_rate(binary_train, dt, refractory_ms)`
 Compute the fraction of inter-spike intervals that are shorter than the refractory period.
@@ -8652,9 +8675,30 @@ Uses the Rust helper when it is built, otherwise
 defines the result and refuses ``order`` or ``delay`` below 1.
 
 ### Function `hurst_exponent(binary_train, min_window)`
-Hurst exponent via detrended fluctuation analysis (DFA). Peng et al. 1994.
+Return the scaling exponent of a detrended fluctuation analysis.
 
-H > 0.5: long-range positive correlation. H < 0.5: anti-correlated.
+The train without its mean is summed up, cut into windows and freed from a straight line in
+each. The exponent is the slope of the logarithm of what remains, as a root mean square,
+against that of the window (Peng et al. 1994, doi:10.1103/PhysRevE.49.1685). The windows grow
+from ``min_window`` steps by half to a quarter of the train.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train, one entry per time step.
+min_window : int, default=10
+    Steps of the smallest window, 3 or more, because a line fits two steps without a remainder.
+
+Returns
+-------
+float
+    0.5 without correlation, more for a positive one over long times and less for a negative
+    one. NaN when fewer than two windows fit four times into the train.
+
+Raises
+------
+ValueError
+    If ``min_window`` is below 3.
 
 ### Function `allan_factor(binary_train, dt, n_scales)`
 Allan factor for spike trains. Allan 1966, adapted for point processes.
@@ -8662,9 +8706,30 @@ Allan factor for spike trains. Allan 1966, adapted for point processes.
 Returns (af_values, window_sizes_s). AF > 1 indicates fractal clustering.
 
 ### Function `rescaled_range(binary_train, min_window)`
-Hurst exponent via rescaled range (R/S) analysis. Hurst 1951.
+Return the Hurst exponent of a rescaled range analysis (Hurst 1951).
 
-Classic alternative to DFA. Returns H from log-log fit of R/S vs scale.
+In each window the range of the sum of the deviations from its mean is divided by its standard
+deviation. The exponent is the slope of the logarithm of the mean of these quotients against
+that of the window. The windows grow from ``min_window`` steps by half to half of the train.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train, one entry per time step.
+min_window : int, default=10
+    Steps of the smallest window, 1 or more. Windows of one step have no spread and do not
+    count.
+
+Returns
+-------
+float
+    Near 0.5 without correlation; short windows raise it. NaN for a train of fewer than four of
+    the smallest windows or without spread.
+
+Raises
+------
+ValueError
+    If ``min_window`` is below 1.
 
 ### Function `complexity_pdf(binary_train, dt, bins)`
 Return the histogram of the inter-spike intervals as a probability density.

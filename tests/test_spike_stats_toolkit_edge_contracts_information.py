@@ -42,6 +42,13 @@ def test_transfer_entropy_needs_more_bins_than_the_lag() -> None:
     assert transfer_entropy(np.zeros(3), np.zeros(3), lag=5) == 0.0
 
 
+@pytest.mark.parametrize("lag", [0, -2])
+def test_transfer_entropy_needs_a_past(lag: int) -> None:
+    """Without a lag the past would be the present."""
+    with pytest.raises(ValueError, match=f"lag must be at least 1, got {lag}"):
+        transfer_entropy(np.ones(100), np.ones(100), lag=lag)
+
+
 def test_a_train_shorter_than_one_word_has_no_entropy() -> None:
     """Both word entropies are NaN when not even one word fits."""
     assert np.isnan(spike_train_entropy(np.zeros(2), word_length=5))

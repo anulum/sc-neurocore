@@ -286,10 +286,33 @@ def permutation_entropy(
 
 
 def hurst_exponent(binary_train: np.ndarray[Any, Any], min_window: int = 10) -> float:
-    """Hurst exponent via detrended fluctuation analysis (DFA). Peng et al. 1994.
+    """Return the scaling exponent of a detrended fluctuation analysis.
 
-    H > 0.5: long-range positive correlation. H < 0.5: anti-correlated.
+    The train without its mean is summed up, cut into windows and freed from a straight line in
+    each. The exponent is the slope of the logarithm of what remains, as a root mean square,
+    against that of the window (Peng et al. 1994, doi:10.1103/PhysRevE.49.1685). The windows grow
+    from ``min_window`` steps by half to a quarter of the train.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train, one entry per time step.
+    min_window : int, default=10
+        Steps of the smallest window, 3 or more, because a line fits two steps without a remainder.
+
+    Returns
+    -------
+    float
+        0.5 without correlation, more for a positive one over long times and less for a negative
+        one. NaN when fewer than two windows fit four times into the train.
+
+    Raises
+    ------
+    ValueError
+        If ``min_window`` is below 3.
     """
+    if min_window < 3:
+        raise ValueError(f"min_window must be at least 3, got {min_window}")
     x = binary_train.astype(np.float64)
     n = x.size
     if n < 4 * min_window:
@@ -310,9 +333,7 @@ def hurst_exponent(binary_train: np.ndarray[Any, Any], min_window: int = 10) -> 
             f2 += np.mean((chunk - trend) ** 2)
         f2 /= n_seg
         flucts.append(np.sqrt(f2))
-        # int(1.5*s) > s for every integer s >= 2 (since 0.5*s >= 1), and a DFA
-        # window of size 1 cannot be detrended (polyfit would be singular), so s
-        # is never 1 here; the scale strictly increases and cannot stagnate.
+        # int(1.5 * s) is above s for every s of 2 and more.
         s = int(s * 1.5)
     if len(scales) < 2:
         return float("nan")
@@ -351,10 +372,33 @@ def allan_factor(
 
 
 def rescaled_range(binary_train: np.ndarray[Any, Any], min_window: int = 10) -> float:
-    """Hurst exponent via rescaled range (R/S) analysis. Hurst 1951.
+    """Return the Hurst exponent of a rescaled range analysis (Hurst 1951).
 
-    Classic alternative to DFA. Returns H from log-log fit of R/S vs scale.
+    In each window the range of the sum of the deviations from its mean is divided by its standard
+    deviation. The exponent is the slope of the logarithm of the mean of these quotients against
+    that of the window. The windows grow from ``min_window`` steps by half to half of the train.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train, one entry per time step.
+    min_window : int, default=10
+        Steps of the smallest window, 1 or more. Windows of one step have no spread and do not
+        count.
+
+    Returns
+    -------
+    float
+        Near 0.5 without correlation; short windows raise it. NaN for a train of fewer than four of
+        the smallest windows or without spread.
+
+    Raises
+    ------
+    ValueError
+        If ``min_window`` is below 1.
     """
+    if min_window < 1:
+        raise ValueError(f"min_window must be at least 1, got {min_window}")
     x = binary_train.astype(np.float64)
     n = x.size
     if n < 4 * min_window:
