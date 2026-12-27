@@ -21,9 +21,6 @@ from tests.cli_deploy_support import (
 from tests.cli_test_support import (
     run_cli,
 )
-from unittest import (
-    mock,
-)
 
 
 def test_deploy_without_model_reports_usage(capsys: pytest.CaptureFixture[str]) -> None:
@@ -193,54 +190,55 @@ def test_deploy_rejects_incompatible_dense_weight_chain(
 
 
 def test_deploy_reports_checkpoint_trust_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Trusted-checkpoint loader failures remain controlled command errors."""
-    import sc_neurocore.security.checkpoint_loading as checkpoint_loading
-
+    """A file that changed since its digest was stated ends the command before it is read."""
+    torch = pytest.importorskip("torch")
     checkpoint = tmp_path / "model.pt"
-    checkpoint.write_bytes(b"fixture")
-    monkeypatch.setattr(
-        checkpoint_loading,
-        "safe_load_checkpoint",
-        mock.Mock(
-            side_effect=checkpoint_loading.CheckpointTrustError("digest does not match fixture")
-        ),
-    )
+    torch.save({"layer.weight": torch.ones(2, 2)}, checkpoint)
+    digest = _checkpoint_digest(checkpoint)
+    torch.save({"layer.weight": torch.zeros(2, 2)}, checkpoint)
 
-    assert (
-        _run_checkpoint_deploy(
-            checkpoint,
-            tmp_path / "out",
-            digest="0" * 64,
-        )
-        == 1
-    )
-    assert "digest does not match fixture" in capsys.readouterr().out
+    assert _run_checkpoint_deploy(checkpoint, tmp_path / "out", digest=digest) == 1
+    assert "Error: SHA-256 mismatch for checkpoint: model.pt" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("state", [[], {1: object()}])
+@pytest.mark.parametrize("state", ["list", "number as a name"])
 def test_deploy_rejects_non_string_state_dictionary(
-    state: object,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    state: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Checkpoint payloads must be dictionaries with string keys."""
-    import sc_neurocore.security.checkpoint_loading as checkpoint_loading
-
+    torch = pytest.importorskip("torch")
     checkpoint = tmp_path / "model.pt"
-    checkpoint.write_bytes(b"fixture")
-    monkeypatch.setattr(checkpoint_loading, "safe_load_checkpoint", lambda *_args, **_kwargs: state)
+    tensor = torch.ones(2, 2)
+    torch.save([tensor] if state == "list" else {1: tensor}, checkpoint)
 
-    assert (
-        _run_checkpoint_deploy(
-            checkpoint,
-            tmp_path / "out",
-            digest="0" * 64,
-        )
-        == 1
-    )
+    digest = _checkpoint_digest(checkpoint)
+    assert _run_checkpoint_deploy(checkpoint, tmp_path / "out", digest=digest) == 1
     assert "state_dict-like dictionary" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("content", ["whole model", "half a file", "no file of PyTorch", "nothing"])
+def test_deploy_names_a_file_that_holds_no_plain_tensors(
+    content: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command says what to save, and never how to load the file with code execution."""
+    torch = pytest.importorskip("torch")
+    checkpoint = tmp_path / "model.pt"
+    if content == "whole model":
+        torch.save(torch.nn.Linear(2, 2), checkpoint)
+    elif content == "half a file":
+        torch.save({"layer.weight": torch.ones(2, 2)}, checkpoint)
+        whole = checkpoint.read_bytes()
+        checkpoint.write_bytes(whole[: len(whole) // 2])
+    else:
+        checkpoint.write_bytes(b"" if content == "nothing" else b"# weights of the model")
+
+    digest = _checkpoint_digest(checkpoint)
+    assert _run_checkpoint_deploy(checkpoint, tmp_path / "out", digest=digest) == 1
+    printed = capsys.readouterr()
+    assert printed.out.splitlines()[-1] == (
+        "Error: model.pt cannot be loaded as plain tensors on cpu. "
+        "Save the model's state_dict() with torch.save()."
+    )
+    assert "weights_only" not in printed.out + printed.err

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6636
+expected_file_count = 6638
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26251,6 +26251,14 @@ rationale = "Time limits of the Studio tools that really expire"
 [[file]]
 path = "src/sc_neurocore/edge/web_deploy.py"
 rationale = "The browser bundle of a model and the values its manifest can hold"
+
+[[file]]
+path = "tests/test_checkpoint_loading_digest_trust.py"
+rationale = "Digest trust and plain tensors of the checkpoint loader."
+
+[[file]]
+path = "tests/test_checkpoint_loading_legacy_trust.py"
+rationale = "Digest trust and metadata of the legacy checkpoint loader."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

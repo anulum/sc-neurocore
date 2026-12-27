@@ -231,6 +231,7 @@ def _deploy_model(
             print("Error: --checkpoint-sha256 must be exactly 64 hexadecimal characters.")
             return 1
         from sc_neurocore.security.checkpoint_loading import (
+            CheckpointContentError,
             CheckpointTrustError,
             safe_load_checkpoint,
         )
@@ -241,7 +242,7 @@ def _deploy_model(
                 trusted_sha256={model_path: checkpoint_sha256},
                 map_location="cpu",
             )
-        except CheckpointTrustError as exc:
+        except (CheckpointContentError, CheckpointTrustError) as exc:
             print(f"Error: {exc}")
             return 1
         converted = _convert_checkpoint(

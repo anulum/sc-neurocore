@@ -57411,11 +57411,45 @@ cross-hierarchy boosts, symmetrisation, zero diagonal.
 Raised when a checkpoint is not present in the trusted digest set.
 
 
+### Class `CheckpointContentError`
+Raised when a trusted PyTorch file cannot be loaded as plain tensors.
+
+The error of PyTorch is the cause of this one. Its own text explains how to
+load the file with code execution, which this module does not suggest.
+
+
 ### Function `safe_load_checkpoint(path, *, trusted_sha256, map_location, max_bytes)`
 Load a tensor/state-dict checkpoint only after SHA-256 verification.
 
 The trust map accepts either the file name or the resolved full path as key.
 Safetensors uses the verified bytes directly. Older PyTorch files use ``weights_only=True``.
+
+Parameters
+----------
+path : str | Path
+    The checkpoint, a ``.safetensors`` archive or a PyTorch file.
+trusted_sha256 : Mapping&#91;str, str&#93;
+    SHA-256 digests by file name or resolved path.
+map_location : str | torch.device, default="cpu"
+    Device that receives the tensors.
+max_bytes : int, default=DEFAULT_MAX_CHECKPOINT_BYTES
+    Largest accepted file size.
+
+Returns
+-------
+Any
+    What the checkpoint holds, usually a mapping of names to tensors.
+
+Raises
+------
+CheckpointContentError
+    The digest matches, and PyTorch cannot load the file as plain tensors: it
+    holds a whole model or other objects, or it is damaged.
+
+Notes
+-----
+A path, size limit or digest that is not accepted raises
+:class:`CheckpointTrustError` before any content is read.
 
 ### Function `safe_load_legacy_checkpoint(path, *, trusted_sha256, map_location, max_bytes)`
 Load a metadata checkpoint through pickle only after SHA-256 verification.

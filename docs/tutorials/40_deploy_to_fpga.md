@@ -148,6 +148,7 @@ largest change of an output below 0.05: True
 
 The checksum is required, because a file in the format of PyTorch can contain a program. Pass the checksum that the
 maker of the file has given you, and not one that you computed from a file of unknown origin.
+Save the `state_dict` and not the whole model: `deploy` refuses a whole model, because reading it would run its code.
 
 - `T` is the number of steps in which the converted network counts its spikes. More steps are more precise and slower.
 - Convolutions, normalisation and any other parameters are refused and not left out in silence.

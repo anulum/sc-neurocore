@@ -33,6 +33,14 @@ class CheckpointTrustError(ValueError):
     """Raised when a checkpoint is not present in the trusted digest set."""
 
 
+class CheckpointContentError(ValueError):
+    """Raised when a trusted PyTorch file cannot be loaded as plain tensors.
+
+    The error of PyTorch is the cause of this one. Its own text explains how to
+    load the file with code execution, which this module does not suggest.
+    """
+
+
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 DEFAULT_MAX_CHECKPOINT_BYTES = 512 * 1024 * 1024  # 512 MiB
 
@@ -133,13 +141,46 @@ def safe_load_checkpoint(
 
     The trust map accepts either the file name or the resolved full path as key.
     Safetensors uses the verified bytes directly. Older PyTorch files use ``weights_only=True``.
+
+    Parameters
+    ----------
+    path : str | Path
+        The checkpoint, a ``.safetensors`` archive or a PyTorch file.
+    trusted_sha256 : Mapping[str, str]
+        SHA-256 digests by file name or resolved path.
+    map_location : str | torch.device, default="cpu"
+        Device that receives the tensors.
+    max_bytes : int, default=DEFAULT_MAX_CHECKPOINT_BYTES
+        Largest accepted file size.
+
+    Returns
+    -------
+    Any
+        What the checkpoint holds, usually a mapping of names to tensors.
+
+    Raises
+    ------
+    CheckpointContentError
+        The digest matches, and PyTorch cannot load the file as plain tensors: it
+        holds a whole model or other objects, or it is damaged.
+
+    Notes
+    -----
+    A path, size limit or digest that is not accepted raises
+    :class:`CheckpointTrustError` before any content is read.
     """
     data = _load_verified_bytes(path, trusted_sha256=trusted_sha256, max_bytes=max_bytes)
     if Path(path).suffix == ".safetensors":
         from .tensor_archive import decode_tensor_checkpoint
 
         return decode_tensor_checkpoint(data, map_location)
-    return torch.load(io.BytesIO(data), map_location=map_location, weights_only=True)
+    try:
+        return torch.load(io.BytesIO(data), map_location=map_location, weights_only=True)
+    except Exception as error:  # a damaged file fails in seven ways, from KeyError to RuntimeError
+        raise CheckpointContentError(
+            f"{Path(path).name} cannot be loaded as plain tensors on {map_location}. "
+            "Save the model's state_dict() with torch.save()."
+        ) from error
 
 
 def safe_load_legacy_checkpoint(
