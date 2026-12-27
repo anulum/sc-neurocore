@@ -36,15 +36,3 @@ def test_the_library_lies_in_hdl(
         expected = baseline_primitive_text(name, ice40=target == "ice40")
         assert (project / "hdl" / name).read_text(encoding="utf-8") == expected
     assert f"Copied {len(names)} Verilog modules" in capsys.readouterr().out
-
-
-def test_a_second_deployment_renews_the_library(tmp_path: Path) -> None:
-    """A module left by an earlier version is gone after the next deployment."""
-    model = write_graph(tmp_path / "model.nir")
-    project = tmp_path / "project"
-    stale = project / "hdl" / "stale.v"
-    stale.parent.mkdir(parents=True)
-    stale.write_text("stale", encoding="utf-8")
-
-    assert run_cli("deploy", str(model), "--target", "artix7", "--output", str(project)) == 0
-    assert not stale.exists()

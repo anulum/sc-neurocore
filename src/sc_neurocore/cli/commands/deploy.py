@@ -20,6 +20,7 @@ from sc_neurocore.hdl.native_tools import absolute_tool_path
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _MAX_DEPLOY_DENSE_PARAMS = 20_000_000
+_TOP_MODULE = "sc_deploy_lif"
 
 
 def add_deploy_command(
@@ -59,6 +60,11 @@ def add_deploy_command(
             "ReLU thresholds and measures the target fixed-point fit"
         ),
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace files of the output directory that differ from those of this deployment",
+    )
     parser.set_defaults(handler=run_deploy)
 
 
@@ -89,6 +95,7 @@ def run_deploy(args: argparse.Namespace) -> int:
         int(args.T),
         checkpoint_sha256=args.checkpoint_sha256,
         calibration_path=args.calibration,
+        overwrite=args.overwrite,
     )
 
 
@@ -105,6 +112,7 @@ def _deploy_model(
     *,
     checkpoint_sha256: str | None = None,
     calibration_path: str | None = None,
+    overwrite: bool = False,
 ) -> int:
     """Deploy a model to FPGA or browser artefacts.
 
@@ -120,10 +128,12 @@ def _deploy_model(
         Imported model timestep.
     bitstream_length : int
         Stochastic bitstream length used by the generated workload model.
-    checkpoint_sha256 : str | None
+    checkpoint_sha256 : str | None, default=None
         Required digest for PyTorch checkpoint inputs.
-    calibration_path : str | None
+    calibration_path : str | None, default=None
         Samples for ReLU calibration and the target fixed-point report.
+    overwrite : bool, default=False
+        Replace project files that differ from those of this deployment.
 
     Returns
     -------
@@ -140,27 +150,23 @@ def _deploy_model(
     print()
 
     if target == "web":
-        from sc_neurocore.edge.web_deploy import WebDeploymentConfig, build_web_deployment
-
-        try:
-            manifest = build_web_deployment(
-                model_path,
-                output_dir,
-                WebDeploymentConfig(dt=dt, bitstream_length=bitstream_length),
-            )
-        except (OSError, ValueError) as exc:
-            print(f"Error: {exc}")
-            return 1
-
-        print("[1/1] Browser deployment scaffold generated")
-        print(f"  Manifest: {os.path.join(output_dir, manifest.artefacts['manifest'])}")
-        print(f"  Entry:    {os.path.join(output_dir, manifest.artefacts['html'])}")
-        return 0
+        return _deploy_web(model_path, output_dir, dt, bitstream_length)
 
     deployment_layer_sizes = [(1, 1)]
+    ext = os.path.splitext(model_path)[1].lower()
+    if ext not in (".nir", ".pt", ".pth"):
+        print(f"Error: unsupported file format '{ext}'. Supported: .nir, .pt")
+        return 1
+    files = _project_files(target, converted=ext != ".nir")
+    changed = [] if overwrite else _changed_files(output_dir, files)
+    if changed:
+        print(f"Error: {output_dir} holds files that differ from those of this deployment:")
+        for name in changed:
+            print(f"  {name}")
+        print("Choose another --output, or replace them with --overwrite.")
+        return 1
 
     # Step 1: Load model
-    ext = os.path.splitext(model_path)[1].lower()
     if ext == ".nir":
         print("[1/5] Loading NIR graph...")
         from sc_neurocore.nir_bridge import from_nir
@@ -168,7 +174,7 @@ def _deploy_model(
         network = from_nir(model_path, dt=dt)
         print(f"  Loaded {len(network.topo_order)} nodes")
         print("[2/5] The NIR graph is validated only; no RTL is generated for it")
-    elif ext in (".pt", ".pth"):
+    else:
         print("[1/5] Loading the trusted PyTorch checkpoint and converting its network...")
         if not checkpoint_sha256:
             print(
@@ -199,39 +205,23 @@ def _deploy_model(
         if converted is None:
             return 1
         deployment_layer_sizes = converted
-        network = None
-    else:
-        print(f"Error: unsupported file format '{ext}'. Supported: .nir, .pt")
-        return 1
 
-    # Step 3: Generate Verilog
+    # Steps 3 to 5: Write the project
+    for name, text in files.items():
+        path = Path(output_dir, name)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    template = files[f"{_TOP_MODULE}.sv"]
+    modules = sum(name.startswith("hdl/") for name in files)
     print("[3/5] Generating the generic LIF RTL template (it carries no trained weights)...")
-    from sc_neurocore.compiler.equation_compiler import equation_to_fpga
-
-    neuron, sv_code = equation_to_fpga(
-        "dv/dt = (-v + I) / tau",
-        threshold="v > 1.0",
-        reset="v = 0.0",
-        params={"tau": 20.0},
-        module_name="sc_deploy_lif",
-    )
-    sv_path = os.path.join(output_dir, "sc_deploy_lif.sv")
-    with open(sv_path, "w") as f:
-        f.write(sv_code)
-    print(f"  Generated {len(sv_code)} chars -> {sv_path}")
-
+    print(f"  Generated {len(template)} chars -> {os.path.join(output_dir, _TOP_MODULE)}.sv")
     print("[4/5] Copying HDL modules...")
-    hdl_dst = os.path.join(output_dir, "hdl")
-    if os.path.exists(hdl_dst):
-        import shutil
-
-        shutil.rmtree(hdl_dst)
-    n_copied = _write_verilog_library(output_dir, target)
-    print(f"  Copied {n_copied} Verilog modules to {hdl_dst}/")
-
-    # Step 5: Generate project files
+    print(f"  Copied {modules} Verilog modules to {os.path.join(output_dir, 'hdl')}/")
     print("[5/5] Generating project files...")
-    _generate_project(output_dir, target, "sc_deploy_lif", converted=ext in (".pt", ".pth"))
+    if "Makefile" in files:
+        print(f"  Makefile for {target} (Yosys flow)")
+    else:
+        print(f"  project.tcl for {target} (Vivado flow)")
     from sc_neurocore.edge.power_thermal import PowerThermalConfig, write_power_thermal_model
 
     power_model_path = write_power_thermal_model(
@@ -249,25 +239,44 @@ def _deploy_model(
     import shutil
 
     cfg = TARGET_CONFIGS[target]
-    yosys_installed = cfg["tool"] == "yosys" and shutil.which("yosys") is not None
-    if yosys_installed:
-        synth_ok = run_auto_synthesis(output_dir, target, "sc_deploy_lif", cfg)
-    else:
-        synth_ok = False
-
+    if cfg["tool"] != "yosys" or shutil.which("yosys") is None:
+        print()
+        print(f"Deploy complete. Project in {output_dir}/")
+        _print_next_step(output_dir, cfg["tool"])
+        return 0
+    synth_ok = run_auto_synthesis(output_dir, target, _TOP_MODULE, cfg)
     print()
     print(f"Deploy complete. Project in {output_dir}/")
     if synth_ok:
         print("Synthesis succeeded. Results in output directory.")
-    elif yosys_installed:
-        print("Synthesis flow failed (errors above). The generated project is kept.")
-        return 1
-    elif cfg["tool"] == "yosys":
+        return 0
+    print("Synthesis flow failed (errors above). The generated project is kept.")
+    return 1
+
+
+def _print_next_step(output_dir: str, tool: str) -> None:
+    """Say how to synthesise the project where ``deploy`` could not do it."""
+    if tool == "yosys":
         print("Yosys not found. To synthesize manually:")
         print(f"  cd {output_dir} && make synth")
     else:
         print("Vivado project generated. To synthesize:")
         print(f"  cd {output_dir} && vivado -mode batch -source project.tcl")
+
+
+def _deploy_web(model_path: str, output_dir: str, dt: float, bitstream_length: int) -> int:
+    """Write the browser deployment and return the status of the command."""
+    from sc_neurocore.edge.web_deploy import WebDeploymentConfig, build_web_deployment
+
+    try:
+        config = WebDeploymentConfig(dt=dt, bitstream_length=bitstream_length)
+        manifest = build_web_deployment(model_path, output_dir, config)
+    except (OSError, ValueError) as exc:
+        print(f"Error: {exc}")
+        return 1
+    print("[1/1] Browser deployment scaffold generated")
+    print(f"  Manifest: {Path(output_dir, manifest.artefacts['manifest'])}")
+    print(f"  Entry:    {Path(output_dir, manifest.artefacts['html'])}")
     return 0
 
 
@@ -458,22 +467,66 @@ TARGET_CONFIGS: dict[str, dict[str, str]] = {
 }
 
 
-def _generate_project(
-    output_dir: str, target: str, top_module: str, *, converted: bool = False
-) -> None:
-    """Write the target-specific build script and deployment README."""
-    import os
+def _project_files(target: str, *, converted: bool) -> dict[str, str]:
+    """Return the text of each project file by its path below the output directory."""
+    from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+    from sc_neurocore.hdl.resources import baseline_primitive_text, list_baseline_primitive_rtl
 
+    _, template = equation_to_fpga(
+        "dv/dt = (-v + I) / tau",
+        threshold="v > 1.0",
+        reset="v = 0.0",
+        params={"tau": 20.0},
+        module_name=_TOP_MODULE,
+    )
+    script_name, script = _build_script(target)
+    readme = f"""# SC-NeuroCore Deployment — {target}
+
+Generated by `sc-neurocore deploy`.
+
+## Files
+- `{_TOP_MODULE}.sv` — Generic LIF neuron template (Q8.8 fixed-point); it does
+  not carry the deployed model's weights
+- `hdl/` — SC-NeuroCore Verilog library (encoders, synapses, layers) for a
+  design of your own; the template needs none of it, so the build does not read it
+- `{script_name}` — Build script
+{_CONVERTED_FILES if converted else ""}
+## Build
+{"make synth" if script_name == "Makefile" else "vivado -mode batch -source project.tcl"}
+"""
+    library = {
+        f"hdl/{name}": baseline_primitive_text(name, ice40=target == "ice40")
+        for name in list_baseline_primitive_rtl()
+    }
+    return {f"{_TOP_MODULE}.sv": template, **library, script_name: script, "README.md": readme}
+
+
+def _build_script(target: str) -> tuple[str, str]:
+    """Return the name and the text of the build script for a hardware family."""
     cfg = TARGET_CONFIGS[target]
-
-    if cfg["tool"] == "yosys":
-        (placed_option, placed_suffix), packer, bitstream = _PLACED_OUTPUTS[cfg["family"]]
-        makefile = f"""# SC-NeuroCore Deploy — {target} target
-TOP = {top_module}
+    if cfg["tool"] == "vivado":
+        return (
+            "project.tcl",
+            f"""# SC-NeuroCore Deploy — {target} Vivado project
+create_project sc_deploy vivado -part {cfg["device"]}{cfg["package"]}-1
+# Add the modules of hdl/ that a design of your own uses.
+add_files {_TOP_MODULE}.sv
+set_property top {_TOP_MODULE} [current_fileset]
+launch_runs synth_1 -jobs 4
+wait_on_run synth_1
+launch_runs impl_1 -jobs 4
+wait_on_run impl_1
+""",
+        )
+    (placed_option, placed_suffix), packer, bitstream = _PLACED_OUTPUTS[cfg["family"]]
+    return (
+        "Makefile",
+        f"""# SC-NeuroCore Deploy — {target} target
+TOP = {_TOP_MODULE}
 DEVICE = {cfg["device"]}
 
 # Add the modules of hdl/ that a design of your own uses.
-VERILOG_FILES = {top_module}.sv
+VERILOG_FILES = {_TOP_MODULE}.sv
 
 .PHONY: synth pnr bitstream clean
 
@@ -488,42 +541,18 @@ bitstream: pnr
 
 clean:
 \trm -f *.json *.{placed_suffix} *.{bitstream}
-"""
-        with open(os.path.join(output_dir, "Makefile"), "w") as f:
-            f.write(makefile)
-        print(f"  Makefile for {target} (Yosys flow)")
+""",
+    )
 
-    else:
-        tcl = f"""# SC-NeuroCore Deploy — {target} Vivado project
-create_project sc_deploy vivado -part {cfg["device"]}{cfg["package"]}-1
-# Add the modules of hdl/ that a design of your own uses.
-add_files {top_module}.sv
-set_property top {top_module} [current_fileset]
-launch_runs synth_1 -jobs 4
-wait_on_run synth_1
-launch_runs impl_1 -jobs 4
-wait_on_run impl_1
-"""
-        with open(os.path.join(output_dir, "project.tcl"), "w") as f:
-            f.write(tcl)
-        print(f"  project.tcl for {target} (Vivado flow)")
 
-    readme = f"""# SC-NeuroCore Deployment — {target}
-
-Generated by `sc-neurocore deploy`.
-
-## Files
-- `{top_module}.sv` — Generic LIF neuron template (Q8.8 fixed-point); it does
-  not carry the deployed model's weights
-- `hdl/` — SC-NeuroCore Verilog library (encoders, synapses, layers) for a
-  design of your own; the template needs none of it, so the build does not read it
-- `{"Makefile" if cfg["tool"] == "yosys" else "project.tcl"}` — Build script
-{_CONVERTED_FILES if converted else ""}
-## Build
-{"make synth" if cfg["tool"] == "yosys" else "vivado -mode batch -source project.tcl"}
-"""
-    with open(os.path.join(output_dir, "README.md"), "w") as f:
-        f.write(readme)
+def _changed_files(output_dir: str, files: dict[str, str]) -> list[str]:
+    """Name the project files that lie in a directory with another text."""
+    return [
+        name
+        for name, text in files.items()
+        if (path := Path(output_dir, name)).exists()
+        and not (path.is_file() and path.read_bytes() == text.encode("utf-8"))
+    ]
 
 
 _CONVERTED_FILES = """- `converted_network.npz` / `converted_network.json` — The checkpoint's converted
@@ -608,16 +637,3 @@ def _convert_checkpoint(
     verdict = "compatible" if report.compatible else "; ".join(report.refusals)
     print(f"  {profile.name} {profile.q_format_label}: {verdict} -> target_report.json")
     return loaded.layer_sizes
-
-
-def _write_verilog_library(output_dir: str, target: str) -> int:
-    """Write the packaged Verilog modules into ``hdl/`` and return their number."""
-    from sc_neurocore.hdl.resources import baseline_primitive_text, list_baseline_primitive_rtl
-
-    folder = Path(output_dir, "hdl")
-    folder.mkdir()
-    names = list_baseline_primitive_rtl()
-    for name in names:
-        source = baseline_primitive_text(name, ice40=target == "ice40")
-        (folder / name).write_text(source, encoding="utf-8")
-    return len(names)

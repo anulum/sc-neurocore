@@ -583,6 +583,11 @@ Deploy a NIR graph:
 sc-neurocore deploy model.nir --target ice40 --output build/deploy
 ```
 
+The command stops before it writes when the output directory holds a project
+file or a module of `hdl/` with another text than it would write, and names
+these files. `--overwrite` replaces them. Other files of the directory stay as
+they are. Give each target a directory of its own.
+
 PyTorch checkpoints are treated as untrusted input. `.pt`/`.pth` deployment
 requires an explicit SHA-256 digest and either a dense ReLU chain `state_dict`
 (bounded, finite, floating-point, composition-compatible, rebuilt in registration

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6111
+    "test_files": 6112
   },
   "documentation": {
     "public_pages": [
@@ -4580,6 +4580,7 @@
       "tests/test_cli_deploy_deploy_nir.py",
       "tests/test_cli_deploy_deploy_pytorch.py",
       "tests/test_cli_deploy_deploy_web.py",
+      "tests/test_cli_deploy_existing_files.py",
       "tests/test_cli_deploy_hdl_tree.py",
       "tests/test_cli_deploy_tool_errors.py",
       "tests/test_cli_deploy_validation.py",

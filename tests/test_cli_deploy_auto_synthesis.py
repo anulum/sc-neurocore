@@ -26,6 +26,8 @@ from tests.cli_test_support import (
     fake_module,
     run_cli,
 )
+from tests.nir_file_support import write_graph
+from tests.tool_path_support import only_tools
 from unittest import (
     mock,
 )
@@ -444,20 +446,21 @@ def test_a_hierarchical_design_is_placed_and_routed(
 def test_the_generated_makefile_builds_a_bitstream(
     target: str, tools: tuple[str, ...], outputs: tuple[str, ...], tmp_path: Path
 ) -> None:
-    """``make bitstream`` in a deployment runs each family's own place-and-route and packer."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-
+    """``make bitstream`` builds a design of one's own with each family's own tools."""
     missing = [tool for tool in (*tools, "make") if shutil.which(tool) is None]
     if missing:
         pytest.skip(f"not installed: {', '.join(missing)}")
-    (tmp_path / "hdl").mkdir()
-    (tmp_path / "hdl" / "cell.v").write_text(
+    model = write_graph(tmp_path / "model.nir")
+    project = tmp_path / "project"
+    with only_tools(tmp_path / "tools"):
+        assert run_cli("deploy", str(model), "--target", target, "--output", str(project)) == 0
+    (project / "hdl" / "cell.v").write_text(
         "module cell(input wire clk, input wire d, output reg q);\n"
         "    always @(posedge clk) q <= ~d;\n"
         "endmodule\n",
         encoding="utf-8",
     )
-    (tmp_path / "fixture.sv").write_text(
+    (project / "fixture.sv").write_text(
         "module fixture(input wire clk, input wire d, output wire q);\n"
         "    wire mid;\n"
         "    cell first(.clk(clk), .d(d), .q(mid));\n"
@@ -465,14 +468,13 @@ def test_the_generated_makefile_builds_a_bitstream(
         "endmodule\n",
         encoding="utf-8",
     )
-    deploy_command._generate_project(str(tmp_path), target, "fixture")
     built = subprocess.run(
-        ["make", "bitstream", "VERILOG_FILES=hdl/cell.v fixture.sv"],
-        cwd=tmp_path,
+        ["make", "bitstream", "TOP=fixture", "VERILOG_FILES=hdl/cell.v fixture.sv"],
+        cwd=project,
         capture_output=True,
         text=True,
         timeout=600,
     )
     assert built.returncode == 0, built.stdout[-2000:] + built.stderr[-2000:]
     for name in outputs:
-        assert (tmp_path / name).stat().st_size > 0, name
+        assert (project / name).stat().st_size > 0, name
