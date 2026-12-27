@@ -460,7 +460,9 @@ def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path:
     budget = time_limit(120)
     client = _build_client(tmp_path, job_timeout_seconds=3 * budget)
     manager = _manager(client)
-    config = {"dataset": "synthetic", "hidden": [16], "batch_size": 1024, "timesteps": 1}
+    # Epochs of 25 steps on several small batches: the case reads the log of the ended run as a whole,
+    # and quick epochs could fill more than the first part that such a reader is given.
+    config = {"dataset": "synthetic", "hidden": [16], "batch_size": 64, "timesteps": 25}
     started = client.post("/api/training/start", json={**config, "epochs": 1})
     source = cast(str, started.json()["job_id"])
     assert manager.wait(source, timeout_seconds=budget).status == "completed"
