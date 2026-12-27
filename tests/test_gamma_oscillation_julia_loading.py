@@ -55,8 +55,10 @@ def _build_and_step(backend: str, project: Path) -> tuple[str, list[str]]:
     tuple[str, list[str]]
         The refusal, empty when there was none, and the Julia packages that were loaded.
     """
+    # a host that names its own Julia would pass by the empty project
+    named = {"PYTHON_JULIACALL_EXE", "PYTHON_JULIACALL_PROJECT"}
     environment = {
-        **os.environ,
+        **{name: value for name, value in os.environ.items() if name not in named},
         "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), os.environ.get("PYTHONPATH", "")]),
         "PYTHON_JULIAPKG_PROJECT": str(project),
         "PYTHON_JULIAPKG_OFFLINE": "yes",
