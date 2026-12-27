@@ -185,6 +185,8 @@ describe("the mark for the first drawing of the catalogue", () => {
     // React gives each opened panel its own ids.
     const drawn = () => host.innerHTML.replace(/_r_[0-9a-z]+_/g, "");
     await told(() => host.textContent).toContain(`${String(catalogue.length)}/${String(catalogue.length)} models`);
+    // The rows can stand before the answer that brings the filters; the number of proven models comes with it.
+    await told(() => host.textContent).toMatch(/perfect, proven [0-9]/);
     const usual = drawn();
     performance.clearMarks();
     // A page without User Timing has no such method; this DOM has it. The case above reads its real marks.
