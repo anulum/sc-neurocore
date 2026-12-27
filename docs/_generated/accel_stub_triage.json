@@ -708,9 +708,10 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "pure numeric calls with multiplicative operators"
         ],
-        "operators": 9,
+        "operators": 8,
         "basis": "a"
       },
       "stubs": [

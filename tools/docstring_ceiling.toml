@@ -214,7 +214,6 @@
 "src/sc_neurocore/adapters/holonomic/neuromodulation.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 1 }
 "src/sc_neurocore/adapters/importers.py" = { DOC105 = 5, DOC203 = 4 }
 "src/sc_neurocore/adapters/neuroml.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/adapters/spikeinterface.py" = { DOC105 = 4, DOC203 = 4 }
 "src/sc_neurocore/analysis/explainability.py" = { DOC105 = 1 }
 "src/sc_neurocore/analysis/phi_estimation.py" = { DOC105 = 2 }
 "src/sc_neurocore/analysis/spike_stats/causality.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6, DOC203 = 4 }

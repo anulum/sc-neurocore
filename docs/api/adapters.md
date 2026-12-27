@@ -83,9 +83,9 @@ are refused. Node-type and edge-type CSV files are not read.
 
 ## SpikeInterface / Neo Adapter
 
-Import experimental spike data into SC-NeuroCore. Converts between
-SpikeInterface sorting results and SC-NeuroCore representations
-(bitstream matrices, Population inputs, SC probabilities).
+Turns the spike times of a recording into bitstreams, currents for a population
+and probabilities. [Tutorial 29](../tutorials/29_spikeinterface_import.md) shows
+each function.
 
 ::: sc_neurocore.adapters.spikeinterface
 

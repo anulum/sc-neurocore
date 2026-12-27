@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5964
+    "test_files": 5962
   },
   "documentation": {
     "public_pages": [
@@ -8083,9 +8083,7 @@
       "tests/test_spike_train_stats_transfer_entropy.py",
       "tests/test_spike_train_stats_van_rossum_distance.py",
       "tests/test_spike_train_stats_victor_purpura_distance.py",
-      "tests/test_spikeinterface_adapter_firing_rates_to_sc_probs.py",
-      "tests/test_spikeinterface_adapter_spike_trains_to_bitstreams.py",
-      "tests/test_spikeinterface_adapter_spike_trains_to_population_input.py",
+      "tests/test_spikeinterface_adapter.py",
       "tests/test_spikformer_cpg_positional_encoding.py",
       "tests/test_spikformer_spike_driven_attention.py",
       "tests/test_spikformer_spiky_state_space.py",

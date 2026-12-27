@@ -3409,66 +3409,92 @@ ValueError
 ## Module `adapters.spikeinterface`
 
 ### Function `spike_trains_to_bitstreams(spike_times, duration_ms, dt)`
-Convert spike times to binary bitstream matrix.
+Convert spike times to a matrix of zeros and ones.
+
+A time that is a multiple of the bin width counts to the bin that begins there, also where the
+floating-point quotient falls just short of the whole number, such as ``0.3 / 0.1``.
 
 Parameters
 ----------
-spike_times : dict mapping unit_id → array of spike times (ms)
+spike_times : dict&#91;int, np.ndarray&#91;Any, Any&#93;&#93;
+    Spike times in milliseconds by the number of the unit.
 duration_ms : float
-    Total recording duration in ms.
-dt : float
-    Time bin width in ms.
+    Length of the recording in milliseconds. Spikes before 0 and from this time on are left
+    out.
+dt : float, default=1.0
+    Width of a time bin in milliseconds.
 
 Returns
 -------
-np.ndarray
-    Shape (n_units, n_bins), dtype uint8, binary {0, 1}.
+np.ndarray&#91;Any, Any&#93;
+    Matrix of the shape (units, bins) with the units in ascending order. An entry is 1 when the
+    unit has at least one spike in the bin. The last bin is shorter when the duration is no
+    multiple of the width.
+
+Raises
+------
+ValueError
+    If the duration or the width is not positive and finite, or a time is not finite.
 
 ### Function `spike_trains_to_population_input(spike_times, duration_ms, dt)`
-Convert spike times to current input array for Population.step_all().
+Convert spike times to currents for ``Population.step_all``.
 
-Each spike becomes a current pulse of amplitude 1.0 at the spike time bin.
+A bin with a spike is a current of 1.0 for one step.
 
 Parameters
 ----------
-spike_times : dict mapping unit_id → array of spike times (ms)
+spike_times : dict&#91;int, np.ndarray&#91;Any, Any&#93;&#93;
+    Spike times in milliseconds by the number of the unit.
 duration_ms : float
-dt : float
+    Length of the recording in milliseconds. Spikes before 0 and from this time on are left
+    out.
+dt : float, default=1.0
+    Width of a time bin in milliseconds.
 
 Returns
 -------
-np.ndarray
-    Shape (n_timesteps, n_units), suitable for time-stepped simulation.
+np.ndarray&#91;Any, Any&#93;
+    Currents of the shape (bins, units) with the units in ascending order.
 
 ### Function `firing_rates_to_sc_probs(spike_times, duration_ms, max_rate_hz)`
-Convert firing rates to SC probabilities in &#91;0, 1&#93;.
+Convert the firing rate of each unit to a probability.
 
 Parameters
 ----------
-spike_times : dict mapping unit_id → array of spike times (ms)
+spike_times : dict&#91;int, np.ndarray&#91;Any, Any&#93;&#93;
+    Spike times in milliseconds by the number of the unit.
 duration_ms : float
-max_rate_hz : float
-    Rate corresponding to probability 1.0.
+    Length of the recording in milliseconds. Spikes before 0 and from this time on do not
+    count.
+max_rate_hz : float, default=100.0
+    Rate that becomes probability 1, as every higher one.
 
 Returns
 -------
-np.ndarray
-    Shape (n_units,), probabilities in &#91;0, 1&#93;.
+np.ndarray&#91;Any, Any&#93;
+    Probabilities of the shape (units,) with the units in ascending order.
+
+Raises
+------
+ValueError
+    If the duration or the largest rate is not positive and finite, or a time is not finite.
 
 ### Function `from_sorting(sorting, dt)`
-Convert a SpikeInterface SortingExtractor to bitstream matrix.
+Convert a sorting to a matrix of zeros and ones.
 
 Parameters
 ----------
-sorting : spikeinterface.core.BaseSorting
-    SpikeInterface sorting result.
-dt : float
-    Time bin width in ms.
+sorting : Any
+    Sorting of SpikeInterface with one segment and a registered recording, or an object with
+    the methods ``get_unit_ids``, ``get_sampling_frequency``, ``get_total_samples`` and
+    ``get_unit_spike_train``. The names of its units are whole numbers.
+dt : float, default=1.0
+    Width of a time bin in milliseconds.
 
 Returns
 -------
-np.ndarray
-    Shape (n_units, n_bins), dtype uint8.
+np.ndarray&#91;Any, Any&#93;
+    Matrix of the shape (units, bins) with the units in ascending order.
 
 ---
 

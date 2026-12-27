@@ -52,6 +52,8 @@ probs = firing_rates_to_sc_probs(spike_times, duration_ms=200.0, max_rate_hz=50.
 print(f"SC probabilities: {probs}")  # [0.5, 0.3, 0.6] (rates normalized to [0,1])
 ```
 
+The functions read the time from 0 to `duration_ms`. Spikes before and after it are left out.
+
 ## 2. Feed Into SC Layer
 
 Use firing rates as input probabilities to an SC dense layer:
