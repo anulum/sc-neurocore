@@ -266,14 +266,14 @@ Neural population decoding algorithms.
 
 ### Network (`spike_stats.network`)
 
-Network-level analysis: connectivity, assemblies, synfire chains.
+Network-level analysis: connectivity, coincidences, assemblies and chains of delays.
 
 | Function | Description |
 |----------|-------------|
-| `functional_connectivity(trains, max_lag_ms, dt)` | Infer connectivity from peak cross-correlation |
-| `unitary_events(trains, bin_size, alpha)` | Detect significant synchronous bins (Gruen et al. 2002) |
-| `cell_assembly_detection(trains, bin_size, threshold)` | PCA-based cell assembly detection (Lopes-dos-Santos et al. 2013) |
-| `synfire_chain_detection(trains, dt, max_delay_ms, ...)` | Cross-correlation peak ordering (Abeles 1991) |
+| `functional_connectivity(trains, max_lag_ms, dt)` | Largest absolute cross-correlation of every pair |
+| `unitary_events(trains, bin_size, alpha)` | Bins in which all trains fire, if their number exceeds the Poisson limit of independent trains (Grün et al. 2002) |
+| `cell_assembly_detection(trains, bin_size, threshold)` | Assemblies by principal and independent components (Lopes-dos-Santos et al. 2013); `threshold` is in units of an even weight |
+| `synfire_chain_detection(trains, dt, max_delay_ms, min_chain_length, alpha)` | Own heuristic: chains of neurons that follow each other at a delay more frequent than chance |
 
 ### Point Process (`spike_stats.point_process`)
 

@@ -27,7 +27,6 @@ max_complexity = 10
 "src/sc_neurocore/accel/wong_wang.py::normalise_result" = 11
 "src/sc_neurocore/adapters/holonomic/l13_source.py::L13_SourceAdapter._project_feedback" = 11
 "src/sc_neurocore/analysis/spike_stats/correlation.py::cross_correlation" = 11
-"src/sc_neurocore/analysis/spike_stats/network.py::synfire_chain_detection" = 14
 "src/sc_neurocore/analysis/spike_stats/sorting_quality.py::_sq_dispatch" = 11
 "src/sc_neurocore/analysis/spike_stats/spade.py::_extend_to_spatiotemporal" = 15
 "src/sc_neurocore/analysis/spike_stats/spade.py::_find_frequent_itemsets" = 11

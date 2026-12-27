@@ -7136,26 +7136,128 @@ ValueError
 ## Module `analysis.spike_stats.network`
 
 ### Function `functional_connectivity(trains, max_lag_ms, dt)`
-Infer functional connectivity matrix from peak cross-correlation.
+Compute the largest absolute cross-correlation of every pair of trains.
 
-Returns NxN matrix where entry (i,j) is max |cross-correlation|
-between neuron i and neuron j within +/-max_lag.
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains with the same time steps.
+max_lag_ms : float, default=20.0
+    Longest lag to either side (ms).
+dt : float, default=0.001
+    Time step (s).
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with one row per train and 1 on the diagonal.
 
 ### Function `unitary_events(trains, bin_size, alpha)`
-Unitary event analysis. Gruen et al. 2002.
+Find the bins in which all trains fire together, if that happens more often than by chance.
 
-Detects bins where coincident spikes exceed chance (Poisson assumption).
-Returns list of significant bin indices.
+A train is active in a bin with the probability ``p_i``, its share of active bins. Independent
+trains are all active in ``n_exp = bins * prod(p_i)`` bins on average. The coincidences are
+unitary events when a Poisson count with this mean reaches the observed number with a
+probability below ``alpha`` (Grün, Diesmann & Aertsen 2002, Neural Comput. 14:43,
+doi:10.1162/089976602753284455). The test speaks about all coincidences at once and not about
+a single bin.
+
+The rates must be steady over the trains. Cut a recording with changing rates into windows and
+call the function for each.
+
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains; the shortest sets the number of bins.
+bin_size : int, default=5
+    Steps per bin.
+alpha : float, default=0.05
+    Significance level, between 0 and 1.
+
+Returns
+-------
+list&#91;int&#93;
+    Indices of the bins with a coincidence of all trains; empty when there are no more than
+    chance explains, and for fewer than two trains.
+
+Raises
+------
+ValueError
+    If ``alpha`` does not lie between 0 and 1.
 
 ### Function `cell_assembly_detection(trains, bin_size, threshold)`
-Cell assembly detection via PCA on binned spike matrix. Lopes-dos-Santos et al. 2013.
+Find groups of neurons that fire in the same bins, by principal and independent components.
 
-Returns list of assemblies (each a list of neuron indices above threshold).
+The counts per bin are z-scored. Every eigenvalue of their correlation matrix above
+``(1 + sqrt(neurons / bins))**2``, the Marčenko-Pastur bound for independent trains, stands for
+one assembly. An independent component analysis inside the space of these eigenvectors gives
+one weight pattern per assembly; the eigenvectors alone mix assemblies of similar strength
+(Lopes-dos-Santos, Ribeiro & Tort 2013, J. Neurosci. Methods 220:149,
+doi:10.1016/j.jneumeth.2013.04.010).
 
-### Function `synfire_chain_detection(trains, dt, max_delay_ms, min_chain_length)`
-Synfire chain detection via cross-correlation peak ordering. Abeles 1991.
+The authors' program returns the patterns and names no members. Here a pattern has length 1
+and its largest weight is positive, and a member has more than ``threshold`` times the weight
+``1 / sqrt(n)`` that all ``n`` neurons would have in an even pattern. ``m`` equal members have
+``1 / sqrt(m)``, so a threshold of 2 misses an assembly of a quarter of the neurons or more.
 
-Returns list of chains (ordered neuron indices with sequential activation).
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains; the shortest sets the number of bins.
+bin_size : int, default=5
+    Steps per bin.
+threshold : float, default=1.0
+    Smallest weight of a member in units of ``1 / sqrt(n)``. Take a lower one for an assembly
+    of nearly all neurons.
+
+Returns
+-------
+list&#91;list&#91;int&#93;&#93;
+    Members of each assembly with at least two of them, in ascending order. A neuron can
+    belong to several. Fewer than three trains give an empty list.
+
+Raises
+------
+ValueError
+    If there are not more bins than trains; the bound does not hold then.
+
+### Function `synfire_chain_detection(trains, dt, max_delay_ms, min_chain_length, alpha)`
+Order neurons into chains by the delays at which they follow each other.
+
+Neuron ``j`` follows neuron ``i`` when the most frequent delay between their spikes occurs more
+often than independent trains explain: a Poisson count with the mean ``steps * p_i * p_j``
+reaches the observed number with a probability below ``alpha``, divided by the number of
+delays and ordered pairs that are looked at. A chain goes from each neuron to the one that
+follows it soonest.
+
+This is a heuristic of this library and not a published detector. In the synfire chain of
+Abeles (1991, Corticonics) whole pools of neurons fire together one after the other; here a
+link is a single pair, and nothing tests that the links of a chain fire in one sweep. Regular
+or bursting trains can exceed the Poisson limit without any connection.
+
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains with the same time steps; they are cut to the shortest.
+dt : float, default=0.001
+    Time step (s).
+max_delay_ms : float, default=20.0
+    Longest delay of one link (ms).
+min_chain_length : int, default=3
+    Fewest neurons in a chain.
+alpha : float, default=0.01
+    Probability that independent Poisson trains give any link at all, between 0 and 1.
+
+Returns
+-------
+list&#91;list&#91;int&#93;&#93;
+    Chains of neuron indices in the order of firing, longest first. A chain whose neurons are
+    all part of a longer one is left out.
+
+Raises
+------
+ValueError
+    If ``alpha`` does not lie between 0 and 1, or a duration is no usable length of time.
 
 ---
 
