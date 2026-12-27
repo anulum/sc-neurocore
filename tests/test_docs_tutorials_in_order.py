@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,9 +32,12 @@ TUTORIALS = REPOSITORY / "docs" / "tutorials"
 PAGES = (
     "01_stochastic_computing_fundamentals.md",
     "02_building_your_first_snn.md",
+    "04_hyperdimensional_computing.md",
     "05_rust_engine_performance.md",
+    "06_brunel_network_translation.md",
     "07_mnist_sc_classification.md",
     "08_online_learning_stdp.md",
+    "09_hardware_cosimulation.md",
     "10_reservoir_computing.md",
     "11_multi_scale_networks.md",
     "12_neuromorphic_signal_processing.md",
@@ -44,6 +48,8 @@ PAGES = (
     "17_custom_neuron_models.md",
     "18_ensemble_methods.md",
     "19_sc_theory_deep_dive.md",
+    "20_adapter_ecosystem.md",
+    "21_formal_verification.md",
     "22_neuron_model_selection.md",
     "23_spike_train_analysis.md",
     "24_biological_circuits.md",
@@ -51,9 +57,16 @@ PAGES = (
     "26_predictive_coding.md",
     "27_fault_tolerance.md",
     "28_learning_rules.md",
+    "29_spikeinterface_import.md",
+    "30_nir_bridge.md",
+    "31_network_simulation_engine.md",
+    "32_identity_substrate.md",
+    "33_equation_to_verilog.md",
     "34_arcane_neuron.md",
     "35_model_zoo.md",
+    "36_mpi_distributed.md",
     "38_ann_to_snn_conversion.md",
+    "40_deploy_to_fpga.md",
     "41_energy_estimation.md",
     "42_spike_debugger.md",
     "43_platform_profiler.md",
@@ -63,6 +76,8 @@ PAGES = (
     "47_autofit.md",
     "48_digital_twin.md",
     "49_multimodal_fusion.md",
+    "50_aer_communication.md",
+    "51_nas.md",
     "52_formal_equiv.md",
     "53_spike_profiler.md",
     "54_spikformer.md",
@@ -70,22 +85,36 @@ PAGES = (
     "56_architecture_doctor.md",
     "57_spike_augmentation.md",
     "58_continual_learning.md",
+    "59_chip_compiler.md",
     "60_temporal_verification.md",
     "61_explainability.md",
     "62_privacy.md",
+    "63_fault_resilience.md",
+    "64_encoding_optimizer.md",
+    "65_event_driven.md",
     "66_snn_optimizer.md",
+    "67_spike_dsp.md",
+    "68_homeostasis.md",
     "69_multi_timescale.md",
     "70_spike_codec.md",
     "71_symbolic_reasoning.md",
+    "72_energy_accounting.md",
+    "73_spike_gnn.md",
+    "74_reservoir.md",
+    "75_spike_norm.md",
     "77_qat.md",
+    "78_residual.md",
     "79_control.md",
+    "80_contrastive.md",
     "81_transfer.md",
     "82_spike_ode.md",
     "83_topology.md",
     "84_few_shot.md",
 )
 #: Packages that a tutorial tells its reader to install.
-EXTRAS = ("matplotlib", "pennylane", "sklearn", "torch")
+EXTRAS = ("matplotlib", "nir", "pennylane", "sklearn", "torch")
+#: Programs that the examples of a tutorial start.
+PROGRAMS = ("iverilog", "sby")
 
 
 def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
@@ -134,6 +163,9 @@ def test_a_tutorial_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
     for package in EXTRAS:
         if package in imported and importlib.util.find_spec(package) is None:
             pytest.skip(f"the tutorial uses {package}")
+    for program in PROGRAMS:
+        if f'"{program}"' in text and shutil.which(program) is None:
+            pytest.skip(f"the tutorial starts {program}")
     assert len(EXAMPLE.findall(text)) == len(
         re.findall(r"^\s*(?:`{3,}|~{3,})\s*(?:python|py)\b", text, re.M | re.I)
     )

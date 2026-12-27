@@ -1,261 +1,189 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 30: NIR Bridge — Cross-Framework SNN Interoperability
+# Tutorial 30: Exchange Networks With Other Programs
 
-SC-NeuroCore implements the [NIR](https://neuroir.org/) (Neuromorphic Intermediate
-Representation) standard with 100% primitive coverage (18/18) and verified interop
-with Norse, snnTorch, SpikingJelly, Sinabs, and Rockpool. This tutorial walks through
-importing, running, exporting, and deploying NIR graphs.
+[NIR](https://neuroir.org/) is a file format in which programs for spiking networks exchange their models. A
+network is a graph: its nodes are layers and neurons with their parameters, its edges say what is connected.
+Several training programs write it. SC-NeuroCore reads such a graph, runs it, writes it again, and turns graphs
+of supported nodes into Verilog.
 
-## What is NIR?
-
-NIR defines a common graph format for spiking neural networks. A model trained in
-snnTorch can be exported to NIR, imported into SC-NeuroCore, simulated with stochastic
-bitstreams, and compiled to FPGA via the IR compiler. NIR is the bridge between
-GPU-trained models and hardware deployment.
-
-## Prerequisites
+The examples build on one another; run them in order. They need the reference package of the format:
 
 ```bash
-pip install sc-neurocore nir
+pip install "sc-neurocore[nir]"
 ```
 
-## 1. Import a Simple NIR Graph
+## 1. Read a graph
+
+Usually another program gives you the graph or the file. Here it is made by hand:
 
 ```python
-import numpy as np
 import nir
+import numpy as np
 from sc_neurocore.nir_bridge import from_nir, to_nir
 
-# Build a 3-input LIF network manually
+graph = nir.NIRGraph(
+    nodes={
+        "input": nir.Input(input_type={"input": np.array([3])}),
+        "weights": nir.Affine(weight=np.array([[0.8, 0.4, 0.2], [0.3, 0.9, 1.0]]), bias=np.zeros(2)),
+        "neurons": nir.LIF(tau=np.full(2, 20.0), r=np.ones(2), v_leak=np.zeros(2), v_threshold=np.full(2, 0.7)),
+        "output": nir.Output(output_type={"output": np.array([2])}),
+    },
+    edges=[("input", "weights"), ("weights", "neurons"), ("neurons", "output")],
+)
+network = from_nir(graph, dt=1.0)
+print(network.summary())
+for note in network.interchange_notes:
+    print(f"{note.kind}: {note.detail}")
+```
+
+```text
+SCNetwork: 4 nodes, 3 edges
+  input: SCInputNode
+  weights: SCAffineNode
+  neurons: SCLIFNode
+  output: SCOutputNode
+  inputs: ['input']
+  outputs: ['output']
+assumed: NIR stores no timestep; dynamics use dt=1.0 supplied to the importer
+assumed: NIR stores no reset rule; spiking nodes use 'reset' (this bridge defaults to 'reset' to v_reset)
+```
+
+A graph says how neurons behave in continuous time. It says neither which time step to use nor what exactly happens
+at a spike. The notes tell what the import has assumed. `from_nir` also takes the path of a file.
+
+## 2. Run it
+
+`step` advances the network by one step and `run` by many with the same input. The state stays until `reset`:
+
+```python
+current = {"input": np.array([1.0, 0.5, 0.2])}
+spikes = np.array(network.run(current, steps=100)["output"])
+for neuron in range(2):
+    print(f"neuron {neuron} fires at", np.flatnonzero(spikes[:, neuron]))
+```
+
+```text
+neuron 0 fires at [21 43 65 87]
+neuron 1 fires at [26 53 80]
+```
+
+The potential follows `v += ((v_leak - v) + r * input) * dt / tau`. A neuron fires when it is above the threshold,
+not at it.
+
+## 3. Write it
+
+```python
+to_nir(network, "network.nir")
+again = from_nir("network.nir")
+
+same = np.array_equal(np.array(again.run(current, steps=100)["output"]), spikes)
+print("the same spikes from the file:", same)
+print("time constants:", nir.read("network.nir").nodes["neurons"].tau)
+```
+
+```text
+the same spikes from the file: True
+time constants: [20. 20.]
+```
+
+The file also holds the time step and the kind of reset, as extra data of SC-NeuroCore. Do not expect another program
+to use them. The state is not in the file: a network that is read from it starts at rest.
+
+## 4. Feedback
+
+When the edges form a circle, the edge that closes it gets a delay of one step:
+
+```python
 nodes = {
-    "input": nir.Input(input_type={"input": np.array([3])}),
-    "affine": nir.Affine(
-        weight=np.random.randn(2, 3).astype(np.float32),
-        bias=np.zeros(2, dtype=np.float32),
-    ),
-    "lif": nir.LIF(
-        tau=np.full(2, 20.0),
-        r=np.ones(2),
-        v_leak=np.zeros(2),
-        v_threshold=np.ones(2),
+    "input": nir.Input(input_type={"input": np.array([2])}),
+    "neurons": nir.CubaLIF(
+        tau_mem=np.full(2, 20.0), tau_syn=np.full(2, 10.0), r=np.ones(2),
+        v_leak=np.zeros(2), v_threshold=np.ones(2), w_in=np.ones(2),
     ),
     "output": nir.Output(output_type={"output": np.array([2])}),
 }
-edges = [("input", "affine"), ("affine", "lif"), ("lif", "output")]
-graph = nir.NIRGraph(nodes=nodes, edges=edges)
-
-# Import into SC-NeuroCore
-network = from_nir(graph, dt=1.0)
-network.summary()
+for strength in (0.0, -2.0):
+    circle = nir.NIRGraph(
+        nodes={**nodes, "inhibition": nir.Linear(weight=strength * (1 - np.eye(2)))},
+        edges=[
+            ("input", "neurons"), ("neurons", "inhibition"), ("inhibition", "neurons"), ("neurons", "output"),
+        ],
+    )
+    recurrent = from_nir(circle, dt=1.0)
+    counts = np.sum(recurrent.run({"input": np.array([1.6, 1.5])}, steps=200)["output"], axis=0)
+    print(f"mutual inhibition {strength}: spikes {counts.astype(int)}")
+print(recurrent.summary().splitlines()[-3])
 ```
 
-## 2. Run the Network
+```text
+mutual inhibition 0.0: spikes [9 8]
+mutual inhibition -2.0: spikes [8 7]
+  recurrent: ['inhibition']
+```
+
+## 5. From another program
+
+The same numbers do not mean the same thing everywhere. Compare a few runs of both programs before you rely on an
+import, and look at three points:
+
+- **The time step.** `dt` has to be the step of the program that wrote the graph, in the unit of its time constants.
+- **The reset.** By default a neuron goes to `v_reset`. `reset_mode="subtract"` takes the threshold away instead, and
+  `"snntorch-subtract"` does it as snnTorch does.
+- **The resistance `r`.** Some programs put a factor with the time step into it.
+
+For snnTorch there are two functions that settle these points themselves, `from_snntorch` and `to_snntorch`, for
+chains of its layers `Linear`, `Leaky` and `Synaptic` in double precision. The [integration
+guide](../guides/nir_integration.md) shows them. It also names the programs and versions with which the exchange is
+tested, and what is known to differ.
+
+## 6. All kinds of nodes
+
+| Node | What it does |
+|------|--------------|
+| `Input`, `Output` | where values enter and leave |
+| `Affine`, `Linear`, `Scale` | weights with a bias, weights, one factor for each value |
+| `Conv1d`, `Conv2d`, `SumPool2d`, `AvgPool2d` | convolutions and pooling |
+| `Flatten` | changes the shape |
+| `Delay` | holds values back; the time is rounded to whole steps |
+| `Threshold` | gives a one above the threshold |
+| `IF`, `LIF`, `CubaLIF` | neurons without a leak, with a leak, and with a filter for the input |
+| `I`, `LI`, `CubaLI` | the same without spikes |
+
+`from_nir` reads all eighteen kinds of version 1.0.8 of the format, and graphs within graphs.
+
+## 7. To Verilog
+
+`to_hardware` turns the network into Verilog with numbers in fixed point:
 
 ```python
-# Step-by-step execution
-for t in range(100):
-    out = network.step({"input": np.array([1.0, 0.5, 0.2])})
-    if np.any(out["output"] > 0):
-        print(f"  t={t}: spike! output={out['output']}")
+result = network.to_hardware(module_name="small_network", data_width=16, fraction=8)
+print(result.q_format, "-", result.total_neurons, "neurons,", result.total_synapses, "synapses,", result.interconnect)
+print("modules of neurons:", list(result.neuron_modules))
+print("notes:", result.warnings)
 
-# Or batch execution
-network.reset()
-results = network.run({"input": np.array([1.0, 0.5, 0.2])}, steps=200)
-total_spikes = sum(np.sum(s) for s in results["output"])
-print(f"Total spikes in 200 steps: {total_spikes}")
+with open("small_network.v", "w", encoding="utf-8") as stream:
+    stream.write(result.top_module)
 ```
 
-## 3. Export Back to NIR
-
-SC-NeuroCore's roundtrip preserves all parameters bit-for-bit:
-
-```python
-graph_out = to_nir(network)
-
-# Verify roundtrip fidelity
-orig_lif = graph.nodes["lif"]
-exported_lif = graph_out.nodes["lif"]
-assert np.allclose(orig_lif.tau, exported_lif.tau)
-assert np.allclose(orig_lif.r, exported_lif.r)
-assert np.allclose(orig_lif.v_threshold, exported_lif.v_threshold)
-print("Roundtrip: all LIF parameters match exactly")
-
-# Save to file
-nir.write("my_model.nir", graph_out)
+```text
+Q8.8 - 2 neurons, 6 synapses, direct
+modules of neurons: ['lif']
+notes: []
 ```
 
-## 4. CubaLIF with Recurrent Connections
+The result holds more than the top module: `neuron_modules`, `weight_rom` and the modules of the bitstream sources.
+From the shell, `sc-neurocore compile-nir network.nir --target artix7 -o build/` writes all of them. Only the reset
+to `v_reset` can be built; the two others are refused.
 
-Many real SNN models use current-based LIF neurons with feedback. NIR represents
-recurrent edges as graph cycles. SC-NeuroCore automatically detects and handles them.
+The Verilog computes with rounded numbers, so its spikes can differ from those above. Compare them in a simulation,
+and see the [compilation guide](../guides/nir_fpga_compilation.md) for the number formats and the ways to connect
+the neurons.
 
-```python
-nodes = {
-    "input": nir.Input(input_type={"input": np.array([4])}),
-    "affine": nir.Affine(
-        weight=np.random.randn(3, 4).astype(np.float32),
-        bias=np.zeros(3, dtype=np.float32),
-    ),
-    "cuba": nir.CubaLIF(
-        tau_mem=np.full(3, 20.0),
-        tau_syn=np.full(3, 10.0),
-        r=np.ones(3),
-        v_leak=np.zeros(3),
-        v_threshold=np.ones(3),
-        w_in=np.ones(3),
-    ),
-    "rec": nir.Linear(weight=np.eye(3, dtype=np.float32) * 0.5),
-    "output": nir.Output(output_type={"output": np.array([3])}),
-}
-edges = [
-    ("input", "affine"),
-    ("affine", "cuba"),
-    ("cuba", "rec"),       # forward to recurrent weights
-    ("rec", "cuba"),       # back edge (cycle) — automatic delay insertion
-    ("cuba", "output"),
-]
-graph = nir.NIRGraph(nodes=nodes, edges=edges)
-network = from_nir(graph, dt=1.0)
+## Further reading
 
-# The network detects the cycle and inserts a unit delay
-results = network.run({"input": np.ones(4) * 2.0}, steps=100)
-spikes = sum(np.sum(s) for s in results["output"])
-print(f"CubaLIF + recurrent: {spikes} spikes in 100 steps")
-```
-
-## 5. Import from snnTorch
-
-snnTorch models export to NIR with `dt=1e-4` hardcoded and subtract-reset:
-
-```python
-import torch
-from snntorch.export_nir import export_to_nir
-
-# Assume `model` is a trained snnTorch Sequential model
-graph = export_to_nir(model, torch.randn(1, n_input))
-
-# dt must match snnTorch's 1e-4, reset_mode must be "subtract"
-network = from_nir(graph, dt=1e-4, reset_mode="subtract")
-```
-
-!!! warning "Float precision"
-    snnTorch uses float32 (PyTorch), SC-NeuroCore uses float64 (NumPy).
-    Expect 6-8% spike mismatches at threshold boundaries over long runs.
-    The equations are algorithmically equivalent.
-
-## 6. Import from Norse
-
-```python
-import torch
-import norse.torch as norse
-
-model = norse.SequentialState(
-    norse.LIFBoxCell(),
-    norse.LILinearCell(128, 10),
-)
-graph = norse.to_nir(model, torch.randn(1, 128))
-network = from_nir(graph, dt=1.0)
-```
-
-!!! note "Norse tau observation"
-    Norse `export_nir.py` computes `tau = dt / tau_inv` (default dt=0.001),
-    baking the timestep into exported time constants. If the exported tau
-    values seem wrong, check `examples/norse_nir_roundtrip.py` for details.
-
-## 7. Import from SpikingJelly
-
-```python
-import torch
-from spikingjelly.activation_based import neuron, layer, functional
-from spikingjelly.activation_based.nir_exchange import export_to_nir
-
-functional.set_step_mode(model, "s")
-graph = export_to_nir(model, torch.randn(1, n_input), dt=1e-4)
-network = from_nir(graph, dt=1e-4)
-```
-
-Verified: exact spike match across 27 configurations (1,350 steps, 0 mismatches).
-
-## 8. The r-Encoding Problem
-
-The `r` field in NIR neuron primitives means different things in different frameworks.
-The same physical neuron produces different NIR `r` values:
-
-| Framework | r encoding | dt for `from_nir()` |
-|---|---|---|
-| Sinabs | `r = 1.0` (fixed) | `dt=1.0` |
-| snnTorch | `r = tau_mem / dt` (dt=1e-4) | `dt=1e-4` |
-| Rockpool | `r = tau * exp(-dt/tau) / dt` | Match module's dt |
-| Norse | `r = 1.0` | `dt=1.0` |
-| SpikingJelly | tau has dt baked in | Match export dt |
-
-Always match the dt to the exporting framework.
-
-## 9. All 18 NIR Primitives
-
-SC-NeuroCore maps every NIR primitive:
-
-| NIR Primitive | SC-NeuroCore Node | Purpose |
-|---|---|---|
-| `Input` | `SCInputNode` | Graph entry point |
-| `Output` | `SCOutputNode` | Graph exit point |
-| `LIF` | `SCLIFNode` | Leaky integrate-and-fire |
-| `IF` | `SCIFNode` | Integrate-and-fire (no leak) |
-| `LI` | `SCLINode` | Leaky integrator (no threshold) |
-| `I` | `SCIntegratorNode` | Pure integrator |
-| `CubaLIF` | `SCCubaLIFNode` | Current-based LIF with synaptic filter |
-| `CubaLI` | `SCCubaLINode` | Current-based leaky integrator |
-| `Affine` | `SCAffineNode` | W @ x + b |
-| `Linear` | `SCLinearNode` | W @ x |
-| `Scale` | `SCScaleNode` | Element-wise scaling |
-| `Threshold` | `SCThresholdNode` | Spike generation |
-| `Flatten` | `SCFlattenNode` | Tensor reshape |
-| `Delay` | `SCDelayNode` | Circular buffer delay |
-| `Conv1d` | `SCConv1dNode` | 1D convolution |
-| `Conv2d` | `SCConv2dNode` | 2D convolution |
-| `SumPool2d` | `SCSumPool2dNode` | Spatial sum pooling |
-| `AvgPool2d` | `SCAvgPool2dNode` | Average pooling |
-
-## 10. From NIR to FPGA
-
-The full pipeline: train in snnTorch → export to NIR → import into SC-NeuroCore →
-compile to IR → emit SystemVerilog → synthesize for FPGA.
-
-```python
-from sc_neurocore.nir_bridge import from_nir
-from sc_neurocore.compiler import compile_to_verilog
-from sc_neurocore.compiler.equation_compiler import equation_to_fpga
-
-# Step 1: Import NIR graph
-network = from_nir(graph, dt=1e-4, reset_mode="subtract")
-
-# Step 2: For individual neuron models, compile to Verilog
-neuron, sv_code = equation_to_fpga(
-    "dv/dt = (-v + I) / tau",
-    threshold="v > 1.0", reset="v = 0.0",
-    params={"tau": 20.0}, module_name="nir_lif",
-)
-with open("nir_lif.sv", "w") as f:
-    f.write(sv_code)
-print(f"Generated {len(sv_code)} chars of SystemVerilog")
-```
-
-## Runnable Demos
-
-```bash
-# Synthetic CubaLIF + recurrent (no extra deps)
-python examples/nir_roundtrip_demo.py
-
-# Norse weights (requires norse, torch)
-python examples/norse_nir_roundtrip.py
-
-# SpikingJelly weights (requires spikingjelly, torch)
-python examples/spikingjelly_nir_roundtrip.py
-```
-
-## Further Reading
-
-- [NIR Integration Guide](../guides/nir_integration.md) — full API reference and framework-specific details
-- [NIR Bridge API](../api/nir_bridge.md) — auto-generated API docs
-- [NIR Standard](https://neuroir.org/) — the NIR specification
+- [NIR bridge](../api/nir_bridge.md) lists the parameters, the notes and the files that are refused.
+- `examples/nir_roundtrip_demo.py` in a source checkout is a complete program.
+- [Tutorial 09: Compare the Python Model With the Hardware](09_hardware_cosimulation.md) shows such a simulation.
+- J. E. Pedersen and others: Neuromorphic intermediate representation: A unified instruction set for interoperable
+  brain-inspired computing. Nature Communications 15, 8122, 2024.

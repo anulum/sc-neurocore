@@ -1,126 +1,123 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 36: MPI Distributed Simulation
+# Tutorial 36: Run a Network on Several Processes
 
-SC-NeuroCore supports billion-neuron simulations via MPI (Message Passing
-Interface). Populations are distributed across processes, projections handle
-inter-process spike exchange, and the Network engine transparently manages
-communication.
+The network engine of [Tutorial 31](31_network_simulation_engine.md) can share its populations among several
+processes, on one computer or on many. The processes talk through MPI, the message passing interface that computing
+clusters use.
 
-## Prerequisites
+It helps when the network has several large populations and stepping their neurons takes most of the time. What it
+cannot do is listed in section 3; read that first when your network has inputs or synapses that learn.
 
-```bash
-pip install mpi4py
-# On Ubuntu/Debian: sudo apt install libopenmpi-dev
-# On macOS: brew install open-mpi
-```
+## 1. The program
 
-## 1. Basic MPI Run
-
-The same Network API works — just set `backend="mpi"`:
+Save this as `ring.py`. Four groups of neurons inhibit one another in a ring. They fire without an input, because
+their resting potential lies above the threshold:
 
 ```python
-# mpi_demo.py
-from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
-from sc_neurocore.network.population import Population
-from sc_neurocore.network.projection import Projection
-from sc_neurocore.network.network import Network
-from sc_neurocore.network.monitor import SpikeMonitor
-from sc_neurocore.network.stimulus import PoissonInput
+from sc_neurocore.network import HAS_MPI, Network, Population, Projection, SpikeMonitor
 
-exc = Population(HodgkinHuxleyNeuron, n=10000, label="exc")
-inh = Population(HodgkinHuxleyNeuron, n=2500, label="inh")
+groups = [
+    Population(
+        "StochasticLIFNeuron", n=50, label=f"group {i}",
+        params={"v_rest": 1.1 + 0.1 * i, "v_threshold": 1.0, "noise_std": 0.02, "seed": i},
+    )
+    for i in range(4)
+]
+ring = [
+    Projection(groups[i], groups[(i + 1) % 4], weight=-0.3, probability=0.2, seed=i) for i in range(4)
+]
+monitors = [SpikeMonitor(group) for group in groups]
+network = Network(*groups, *ring, *monitors)
 
-exc_exc = Projection(exc, exc, weight=0.02, topology="random", probability=0.02)
-exc_inh = Projection(exc, inh, weight=0.05, topology="random", probability=0.05)
-inh_exc = Projection(inh, exc, weight=-0.1, topology="random", probability=0.05)
-
-drive = PoissonInput(n=10000, rate_hz=50.0, weight=1.0, dt=0.001)
-mon = SpikeMonitor(exc)
-
-net = Network(exc, inh, exc_exc, exc_inh, inh_exc, drive, mon)
-net.run(duration=1.0, dt=0.001, backend="mpi")
-
-from mpi4py import MPI
-if MPI.COMM_WORLD.Get_rank() == 0:
-    print(f"Total spikes: {mon.count}")
+network.run(duration=0.5, dt=0.001, backend="mpi" if HAS_MPI else "python")
+if any(monitor.count for monitor in monitors):
+    print("spikes of the groups:", [monitor.count for monitor in monitors])
 ```
 
-Launch with MPI:
+```text
+spikes of the groups: [52, 694, 77, 895]
+```
+
+`HAS_MPI` is true when the package `mpi4py` is installed. Then the program runs on as many processes as you start:
 
 ```bash
-mpirun -np 4 python mpi_demo.py
+sudo apt install openmpi-bin libopenmpi-dev   # Debian and Ubuntu; other systems have a package of Open MPI or MPICH
+pip install mpi4py
+mpirun -np 2 python ring.py
 ```
 
-## 2. How Distribution Works
+One process or two give the same four numbers. Every process runs the whole program, but only the first one, rank 0,
+receives the spikes. That is why the last lines ask whether there are any.
 
-The MPI runner partitions populations across ranks:
+## 2. Who does what
 
-| 12,500 neurons on 4 ranks | Rank 0 | Rank 1 | Rank 2 | Rank 3 |
-|---|---|---|---|---|
-| Excitatory (10,000) | 2,500 | 2,500 | 2,500 | 2,500 |
-| Inhibitory (2,500) | 625 | 625 | 625 | 625 |
+Whole populations are given out in turn, in the order in which the network holds them. With two processes rank 0 has
+the groups 0 and 2, and rank 1 has the groups 1 and 3. In each step a process
 
-Each rank:
+1. adds up the currents of its populations from the spikes of the step before,
+2. steps the neurons of its populations,
+3. sends their spikes to all others and receives theirs.
 
-1. Steps its local neurons
-2. Gathers local spikes
-3. Allgather spikes across all ranks (MPI_Allgather)
-4. Applies incoming spikes via projections
-5. Records local spikes
+This has consequences:
 
-Communication cost is proportional to the number of spikes per timestep,
-not the number of neurons.
+- **One population is never divided.** More processes than populations are of no use; those without a population
+  only wait. Split a large population into several and connect them, if you want to spread it.
+- **The slowest process sets the pace.** Give the populations an order in which the large ones go to different
+  processes.
+- **A message has one byte for each neuron**, whether it fires or not.
+- **Memory is not shared out.** Every process builds the whole network with all its connections.
 
-## 3. Scaling
+The repository has no record of the speed with several processes. Measure it with your own network: run it with one
+process, then with two and four, and compare.
 
-| Neurons | Ranks | Time (1s sim) | Speedup |
-|---------|------:|---------------|---------|
-| 10K | 1 | ~60s | 1.0x |
-| 10K | 4 | ~18s | 3.3x |
-| 100K | 16 | ~45s | — |
-| 1M | 64 | ~120s | — |
+## 3. What it cannot do
 
-Near-linear scaling up to the communication-bound regime (~100K spikes/step).
+`run(backend="mpi")` refuses a network with
 
-## 4. HPC Job Script
+- input objects (`PoissonInput`, `StepCurrent`, `TimedArray`),
+- projections that learn (`plasticity="stdp"`),
+- a `StateMonitor`, or observers of single steps,
+- `spike_gating` or `fim_lambda`.
 
-Example Slurm submission script for a cluster:
+It names the reason:
+
+```python
+from sc_neurocore.network import PoissonInput
+
+drive = PoissonInput(n=50, rate_hz=100.0, weight=1.0)
+drive.target = groups[0]
+try:
+    Network(groups[0], drive).run(duration=0.01, dt=0.001, backend="mpi")
+except NotImplementedError as reason:
+    print(reason)
+```
+
+```text
+embedded stimuli are not supported by the MPI backend; use backend='python' or provide rank-local currents externally
+```
+
+`SpikeMonitor` and `RateMonitor` work and are filled on rank 0. After the run each process knows the potentials of
+its own populations only.
+
+## 4. On a cluster
+
+A script for the scheduler Slurm that runs the program on four processes:
 
 ```bash
 #!/bin/bash
-#SBATCH --job-name=sc-neurocore-mpi
-#SBATCH --nodes=4
-#SBATCH --ntasks-per-node=16
-#SBATCH --time=01:00:00
+#SBATCH --job-name=ring
+#SBATCH --ntasks=4
+#SBATCH --time=00:10:00
 
-module load python/3.12 openmpi
 source venv/bin/activate
-
-mpirun -np 64 python large_simulation.py
+srun python ring.py
 ```
 
-## 5. Combining MPI with Rust
+`mpi4py` must be built for the MPI of the cluster. Ask its documentation which modules to load.
 
-For maximum performance, use MPI for distribution and Rust for per-rank
-computation:
+## Further reading
 
-```python
-# Each MPI rank uses the Rust NetworkRunner for its local partition
-net.run(duration=1.0, dt=0.001, backend="mpi")
-# The MPI runner automatically delegates local stepping to Rust
-# if sc_neurocore_engine is available
-```
-
-## Limitations
-
-- All ranks must have the same Python environment and sc-neurocore version
-- Projections with plasticity (STDP) across ranks require additional synchronization
-- The allgather step becomes the bottleneck above ~100K spikes per timestep
-- Not all neuron models support MPI (check `_rust_supports_model()`)
-
-## Further Reading
-
-- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md) — single-process API
-- [Tutorial 35: Model Zoo](35_model_zoo.md) — pre-built configs to scale up
-- [Rust Engine](../api/rust-engine.md) — SIMD acceleration on each rank
+- [Network](../api/network.md) lists the parameters.
+- [Tutorial 05: Rust Engine Performance](05_rust_engine_performance.md) is the other way to more speed.
+- The [documentation of mpi4py](https://mpi4py.readthedocs.io/) says how to install it for other systems.

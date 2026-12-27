@@ -54,7 +54,6 @@ PINNED = {
     "docs/api/models/tum_network.md": 1,
     "docs/api/models/unipolar_brush_cell.md": 8,
     "docs/api/models/vip_neuron.md": 1,
-    "docs/tutorials/67_spike_dsp.md": 1,
     "docs/validation/adaptive_threshold_if_source_fidelity.md": 1,
     "engine/src/neurons/cerebellar/unipolar_brush.rs": 1,
     "engine/src/neurons/channels/bk.rs": 2,

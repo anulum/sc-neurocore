@@ -1,80 +1,112 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 50: AER-over-UDP Communication
+# Tutorial 50: Send Spikes Over UDP
 
-Route addressed spike events between software processes over UDP.
-The examples below use the SC-NeuroCore packet format and its localhost
-raster adapter.
+When few neurons fire, it is shorter to send who fired and when than one bit for every neuron and step. This is
+called address-event representation (AER). `sc_neurocore.comm` packs such events into UDP packets and reads them on
+the other side. Both sides are Python programs; the examples run them in one process on this computer.
 
-## What is AER
+The examples build on one another; run them in order.
 
-Address-Event Representation (Boahen 2000) is the standard
-communication protocol for neuromorphic systems. When a neuron fires,
-its address (ID) is broadcast as a packet. Only active neurons generate
-traffic — idle neurons consume zero bandwidth.
-
-```text
-Traditional bus: clock every cycle → N neurons × N timesteps data
-AER bus: fire event only → proportional to spike count
-```
-
-Packet size depends on the event rate, encoded fields and transport headers.
-
-## Sending Events
+## 1. Send and receive
 
 ```python
-from sc_neurocore.comm import AERSender, AEREvent
 import numpy as np
+from sc_neurocore.comm import AEREvent, AERReceiver, AERSender
 
-sender = AERSender(host="127.0.0.1", port=9000)
+receiver = AERReceiver(port=0, timeout=1.0)  # 0: the system chooses a free port
+sender = AERSender(host="127.0.0.1", port=receiver.bound_port)
 
-# Send individual events
-events = [
+sender.send([
     AEREvent(timestamp=100, neuron_id=5),
     AEREvent(timestamp=100, neuron_id=12),
     AEREvent(timestamp=200, neuron_id=7),
-]
-sender.send(events)
-print(f"Sent {len(events)} events")
-
-# Or from a binary spike vector (auto-converts to AER)
-spikes = np.zeros(100, dtype=np.int8)
-spikes[[5, 12, 47, 83]] = 1  # 4 active neurons
-sender.send_spikes(spikes, timestamp=300)
-print(f"Sent {spikes.sum()} spikes as AER")
-
-sender.close()
+])
+for event in receiver.receive():
+    print(event)
 ```
 
-## Receiving Events
+```text
+AEREvent(timestamp=100, neuron_id=5, data=0)
+AEREvent(timestamp=100, neuron_id=12, data=0)
+AEREvent(timestamp=200, neuron_id=7, data=0)
+```
+
+The unit of `timestamp` is yours to choose. `send_spikes` takes the spikes of one step as a vector of zeros and ones,
+and `receive_as_vector` gives such a vector back:
 
 ```python
-from sc_neurocore.comm import AERReceiver
+spikes = np.zeros(100, dtype=np.int8)
+spikes[[5, 12, 47, 83]] = 1
+sender.send_spikes(spikes, timestamp=300)
 
-receiver = AERReceiver(port=9000, timeout=1.0)
+received, timestamp = receiver.receive_as_vector(n_neurons=100)
+print("neurons:", np.flatnonzero(received), "at", timestamp)
+```
 
-events = receiver.receive()
-for e in events:
-    print(f"t={e.timestamp:>6}, neuron={e.neuron_id:>4}")
+```text
+neurons: [ 5 12 47 83] at 300
+```
 
-# Continuous receive loop (for real-time applications)
-receiver = AERReceiver(port=9000, timeout=0.1)
-while True:
-    events = receiver.receive()
-    if events:
-        # Process events...
-        print(f"Received {len(events)} events")
+`receive` returns the events of one packet, and an empty list when none came within `timeout`. Bind the receiver
+before the sender starts: a packet that nobody waits for is lost. A receiver listens on this computer alone; to hear
+others, give it `host="0.0.0.0"` or the address of the network card.
 
+## 2. The packet
+
+```text
+header, 8 bytes
+  0-1  0xAE01
+  2-3  number of the packet
+  4-5  number of events, at most 186
+  6-7  zero
+each event, 8 bytes
+  0-3  timestamp
+  4-5  neuron
+  6-7  data, zero unless you set it
+```
+
+All numbers have the high byte first. A packet holds at most 1500 bytes. With the headers of IP and UDP it is then
+longer than an ordinary Ethernet frame, so the network splits a full packet in two. `send` cuts a longer list into
+several packets:
+
+```python
+events = [AEREvent(timestamp=t, neuron_id=t % 100) for t in range(400)]
+print("packets sent:", sender.send(events))
+print("events in each:", [len(receiver.receive_packet().events) for _ in range(3)])
+
+small = AEREvent(timestamp=2**32 + 7, neuron_id=65_536 + 3)
+sender.send([small])
+print("too large for the field:", receiver.receive()[0])
+```
+
+```text
+packets sent: 3
+events in each: [186, 186, 28]
+too large for the field: AEREvent(timestamp=7, neuron_id=3, data=0)
+```
+
+Numbers that do not fit are cut to the width of the field without an error, so keep neurons below 65,536.
+`receive_packet` returns the number of the packet as well and refuses a damaged one; `receive` drops it.
+
+UDP does not promise that a packet arrives, nor in which order. Nothing here sends a lost packet again.
+
+When is it shorter? One event takes 64 bits, one step of a raster one bit for each neuron. So events win when fewer
+than one neuron in 64 fires in a step.
+
+```python
+sender.close()
 receiver.close()
 ```
 
 ## Sending a compressed raster
 
+`send_aer_packet` sends a whole recording that `AERSpikeCodec` has compressed, and `receive_aer_packet` puts it
+together again:
+
 ```python
 from contextlib import closing
-import numpy as np
-
-from sc_neurocore.comm import AERReceiver, AERSender, receive_aer_packet, send_aer_packet
+from sc_neurocore.comm import receive_aer_packet, send_aer_packet
 from sc_neurocore.spike_codec import AERSpikeCodec
 
 codec = AERSpikeCodec()
@@ -84,125 +116,41 @@ with closing(AERReceiver(port=0)) as receiver:
     with closing(AERSender(port=receiver.bound_port)) as sender:
         transfer = send_aer_packet(sender, packet, timestamp_origin=100, ticks_per_sample=5)
         result = receive_aer_packet(receiver, transfer)
-np.testing.assert_array_equal(codec.decompress(result.packet), spikes)
+print(transfer)
+print("the same:", np.array_equal(codec.decompress(result.packet), spikes))
 ```
-
-In a distributed application, pass an `announce` callback to
-`send_aer_packet` to share the transfer descriptor through the control
-channel before data is sent. Start the receiver while the sender is
-active. The socket receive queue is finite. The adapter accepts
-reordering within the expected sequence window and reports loss on timeout.
-It refuses malformed or duplicate datagrams and does not retransmit them.
-The verified round trip uses software on localhost.
-The adapter checks the declared rows × channels before allocating a
-raster. The default admits up to 67,108,864 int8 cells. Pass
-`max_raster_cells` with the same application budget on both sides to
-enforce a smaller limit, or choose an explicit larger admitted window.
-
-The [installed simulation example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback)
-reopens a recording and checks every received tick and channel. It also
-shows how to preserve the time origin of a late monitor and the shape of
-a silent capture that sends no datagrams. When calculating a firing rate,
-use the duration of the observed window in seconds, including quiet rows.
-For the example clock this is `rows * ticks_per_sample / ticks_per_second`.
-Add the origin only when converting a local spike time to an absolute tick.
-
-## Packet Format
 
 ```text
-AER-over-UDP packet (up to 1500 bytes of UDP payload):
-
-Header (8 bytes):
-  [0:2]  Magic: 0xAE01 (identifies AER packet)
-  [2:4]  Sequence number (for drop detection)
-  [4:6]  Event count (0–186)
-  [6:8]  Reserved (zero)
-
-Per Event (8 bytes):
-  [0:4]  Timestamp (uint32 ticks, units selected by the application)
-  [4:6]  Neuron ID (uint16, 0–65,535)
-  [6:8]  Data (16-bit: payload, polarity, layer ID, etc.)
-
-Max events per packet: floor((1500 - 8) / 8) = 186
+AERTransfer(rows=3, channels=2, first_sequence=0, packet_count=1, timestamp_origin=100, ticks_per_sample=5)
+the same: True
 ```
 
-All datagram fields use big-endian byte order. The raster adapter uses a
-zero data field and requires the complete timestamp range to fit uint32.
-The payload limit excludes IP and UDP headers.
+The receiver needs the `transfer`, which holds the shape of the raster, the clock and the numbers of the packets.
+Between two computers, pass an `announce` callback to `send_aer_packet`: it gets the transfer before the first
+packet leaves, so that you can send it over a channel of your own. Start the receiver while the sender is active;
+the queue of the socket is finite.
 
-## Multi-FPGA Cluster
+The function puts packets in order, refuses damaged or doubled ones and reports a loss after the timeout. It
+checks rows × channels before it allocates the raster and admits up to 67,108,864 cells. Pass `max_raster_cells` with
+the same number on both sides for another limit.
 
-Connect multiple FPGAs via standard Ethernet switches:
+The [installed simulation example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback) reopens a
+recording and checks every received tick and channel. It also shows how to preserve the time origin of a late
+monitor and the shape of a silent recording, which sends no packets. For a firing rate use the duration of the whole
+window in seconds, quiet rows included: `rows * ticks_per_sample / ticks_per_second`.
 
-```text
-FPGA_A (layer 1) → Ethernet switch → FPGA_B (layer 2) → FPGA_C (readout)
-```
+## Address events in hardware
 
-Each FPGA uses `sc_aer_encoder.v` (output) and `sc_aer_router.v` (input).
-The clocked encoder emits one lowest-index pending address per cycle and records
-the service-cycle timestamp. Already pending spike bits coalesce, with clearing
-the served bit taking precedence over a simultaneous spike on that bit. A queue
-between the encoder and transport owns downstream flow control.
+`hdl/sc_aer_encoder.v` turns the spikes of a population into events inside a chip, one per clock cycle and the
+lowest pending neuron first; its timestamp is the cycle in which the event leaves. A neuron that fires again while its
+event waits is sent once. `hdl/sc_aer_router.v` hands events on to their targets with the weights of a table.
 
-```python
-# FPGA A: encode output spikes as AER-over-UDP
-sender_a = AERSender(host="192.168.1.10", port=9000)  # FPGA B address
+The repository has no hardware that speaks Ethernet or UDP. To connect a board, you need a network core of your own
+and the packing described above.
 
-# FPGA B: receive, process, forward
-receiver_b = AERReceiver(port=9000)
-sender_b = AERSender(host="192.168.1.11", port=9000)  # FPGA C address
+## Further reading
 
-# FPGA C: receive and classify
-receiver_c = AERReceiver(port=9000)
-```
-
-Bandwidth at 1% firing rate, 10K neurons per FPGA:
-
-```text
-Events/second: 10,000 × 0.01 × 1000 Hz = 100,000 events/s
-Bandwidth: 100,000 × 8 bytes = 800 KB/s (0.6% of Gigabit Ethernet)
-```
-
-The raw Gigabit Ethernet line-rate ceiling for eight-byte events is
-15.625 million events/second before framing and protocol overhead — enough for
-a multi-million neuron distributed system.
-
-## Hardware-in-the-Loop
-
-Run part of the network in simulation, part on FPGA:
-
-```python
-# Python simulation (layers 1-3)
-from sc_neurocore.studio.network import simulate_ei_network
-
-result = simulate_ei_network(n_exc=800, n_inh=200, duration=100.0)
-
-# Send output spikes to FPGA (layer 4)
-sender = AERSender(host="192.168.1.100", port=9000)
-for t, nid in zip(result["spike_times"], result["spike_neurons"]):
-    sender.send([AEREvent(timestamp=int(t * 1000), neuron_id=nid)])
-
-# Receive FPGA output
-receiver = AERReceiver(port=9001)
-fpga_spikes = receiver.receive()
-```
-
-## Use Cases
-
-| Application | Setup | Why AER |
-|-------------|-------|---------|
-| Multi-FPGA SNN | 2-8 FPGAs via switch | Standard networking, no custom interconnect |
-| FPGA ↔ host | FPGA + PC | Live visualisation in Studio |
-| HIL simulation | Python + FPGA | Verify hardware against software golden model |
-| DVS → FPGA | Camera + FPGA | DVS cameras natively output AER |
-| Distributed neuromorphic | Multiple chips | SpiNNaker, Loihi use AER internally |
-
-## References
-
-- Boahen (2000). "Point-to-point connectivity between neuromorphic
-  chips using address events." IEEE TCAS-II 47(5):416-434.
-- Serrano-Gotarredona et al. (2009). "A Neuromorphic Cortical-Layer
-  Microchip for Spike-Based Event Processing Vision Systems." IEEE
-  TCAS-I 56(3):601-612.
-- Deiss et al. (1998). "Address-event asynchronous local broadcast
-  protocol." Analog Integrated Circuits 13(1):67-81.
+- [Communication](../api/comm.md) lists the parameters.
+- [Tutorial 65: Event-Driven Simulation](65_event_driven.md) computes with events instead of steps.
+- K. A. Boahen: Point-to-point connectivity between neuromorphic chips using address events. IEEE Transactions on
+  Circuits and Systems II 47, 416–434, 2000.

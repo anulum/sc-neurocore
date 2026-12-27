@@ -42,10 +42,6 @@ path = "engine/target/criterion/*/new/estimates.json"
 reason = "Criterion writes these files when the reader runs the benchmarks."
 
 [[name]]
-path = "hdl/formal/my_module_formal.v"
-reason = "The tutorial asks the reader to create this file."
-
-[[name]]
 path = "tests/test_cosim_your_new_model.py"
 reason = "The guide asks the reader to create this file."
 

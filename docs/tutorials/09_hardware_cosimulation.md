@@ -1,233 +1,162 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Python ↔ Verilog Co-simulation
+# Tutorial 09: Compare the Python Model With the Hardware
 
-Verify that the Python neuron model and the Verilog RTL produce
-identical spike trains. This is the critical validation step before
-FPGA deployment: any divergence means the hardware will not match
-the software simulation.
+A co-simulation gives a circuit and a Python model the same input and compares their outputs, clock cycle by
+clock cycle. It shows before a design goes to an FPGA whether the circuit does what the Python program does.
 
-**Prerequisites**: `pip install sc-neurocore`, Verilator installed
-(see [FPGA Toolchain Guide](../hardware/FPGA_TOOLCHAIN_GUIDE.md))
+This page does so for the leaky integrate-and-fire neuron. It exists twice:
 
-## 1. The two models
+| | Where | Numbers |
+|---|---|---|
+| Python | `sc_neurocore.FixedPointLIFNeuron` | integers, wrapped to 16 bits as in the circuit |
+| Verilog | `sc_lif_neuron.v`, part of the package | signed 16-bit words, 8 bits of them after the point |
 
-SC-NeuroCore ships both a Python and a Verilog implementation of the
-LIF neuron:
+The examples build on one another; run them in order. They need [Icarus
+Verilog](https://steveicarus.github.io/iverilog/), which provides the commands `iverilog` and `vvp`.
 
-| Model | File | Arithmetic |
-|-------|------|-----------|
-| Python | `sc_neurocore.neurons.fixed_point_lif` | Signed Q8.8 fixed-point |
-| Verilog | `hdl/sc_lif_neuron.v` | Signed Q8.8 fixed-point |
+## 1. The Python side
 
-Both use identical bit-width (16), fraction (8), leak/gain
-multipliers, and threshold comparison. The Python `FixedPointLIFNeuron`
-is a **bit-true model** — every intermediate value is masked to 16-bit
-signed range, exactly matching the Verilog.
-
-## 2. Generate a test vector
-
-Create a stimulus file with random currents, leak, and gain values:
+With 8 bits after the point the number 256 stands for 1.0. In each step the neuron loses the share `leak_k / 256` of
+its potential and gains `I_t * gain_k / 256`. At the threshold, 256 by default, it fires:
 
 ```python
 import numpy as np
 from sc_neurocore import FixedPointLIFNeuron
 
-np.random.seed(42)
-N_STEPS = 200
+currents = np.random.default_rng(1).integers(-20, 60, size=500)
+neuron = FixedPointLIFNeuron(refractory_period=2)
+python = np.array([neuron.step(leak_k=16, gain_k=256, I_t=int(current)) for current in currents])
+print("spikes:", python[:, 0].sum(), "largest potential:", python[:, 1].max())
 
-# Random parameters within valid range
-leak_k = 240   # close to 1.0 in Q8 (~0.94)
-gain_k = 16    # ~0.0625 in Q8
-currents = np.random.randint(-50, 100, size=N_STEPS)
-
-# Run Python model
-neuron = FixedPointLIFNeuron()
-py_spikes = []
-py_voltages = []
-for I in currents:
-    spike, v = neuron.step(leak_k=leak_k, gain_k=gain_k, I_t=int(I))
-    py_spikes.append(spike)
-    py_voltages.append(v)
-
-print(f"Python: {sum(py_spikes)} spikes in {N_STEPS} steps")
-
-# Write stimulus file for Verilator
-with open("stimulus.txt", "w") as f:
-    f.write(f"# leak_k={leak_k} gain_k={gain_k}\n")
-    for I in currents:
-        f.write(f"{int(I)}\n")
+np.savetxt("stimulus.txt", currents, fmt="%d")
 ```
 
-## 3. Verilator testbench
-
-The testbench reads `stimulus.txt`, drives the Verilog `sc_lif_neuron`
-module, and writes `rtl_output.txt`:
-
-```cpp
-// tb_cosim.cpp
-#include <verilated.h>
-#include "Vsc_lif_neuron.h"
-#include <fstream>
-#include <cstdint>
-
-int main(int argc, char** argv) {
-    Verilated::commandArgs(argc, argv);
-    auto* top = new Vsc_lif_neuron;
-
-    std::ifstream stim("stimulus.txt");
-    std::ofstream out("rtl_output.txt");
-    std::string line;
-
-    int leak_k = 240, gain_k = 16;
-    top->clk = 0;
-    top->rst_n = 0;
-    top->ALPHA_LEAK = leak_k;
-    top->GAIN_IN = gain_k;
-    top->I_in = 0;
-    top->noise_in = 0;
-
-    // Reset for 2 cycles
-    for (int i = 0; i < 4; i++) {
-        top->clk = !top->clk;
-        top->eval();
-    }
-    top->rst_n = 1;
-
-    while (std::getline(stim, line)) {
-        if (line[0] == '#') continue;
-        int16_t I = std::stoi(line);
-        top->I_in = I;
-
-        // Posedge
-        top->clk = 1;
-        top->eval();
-        out << (int)top->spike_out << " " << (int16_t)top->V_out << "\n";
-
-        // Negedge
-        top->clk = 0;
-        top->eval();
-    }
-
-    delete top;
-    return 0;
-}
+```text
+spikes: 19 largest potential: 253
 ```
 
-Build and run:
+Here `leak_k=16` takes away one sixteenth in each step.
 
-```bash
-verilator -Wall --cc hdl/sc_lif_neuron.v --exe tb_cosim.cpp --build
-./obj_dir/Vsc_lif_neuron
-```
+## 2. The hardware side
 
-## 4. Compare outputs
+The package holds the Verilog source. A testbench drives it with the same numbers and writes down what comes out:
 
 ```python
-import numpy as np
+from pathlib import Path
+from sc_neurocore.hdl.resources import baseline_primitive_text
 
-# Read RTL output
-rtl_spikes = []
-rtl_voltages = []
-with open("rtl_output.txt") as f:
-    for line in f:
-        parts = line.strip().split()
-        rtl_spikes.append(int(parts[0]))
-        rtl_voltages.append(int(parts[1]))
+Path("sc_lif_neuron.v").write_text(baseline_primitive_text("sc_lif_neuron.v"), encoding="utf-8")
+Path("tb_lif.v").write_text(r"""
+`timescale 1ns / 1ps
+module tb_lif;
+    parameter integer REFRACTORY = 2;
+    reg clk = 0, rst_n = 0;
+    reg signed [15:0] current = 0;
+    wire spike;
+    wire signed [15:0] potential;
+    integer stimulus, result, value;
 
-# Compare
-py_spikes_arr = np.array(py_spikes)
-rtl_spikes_arr = np.array(rtl_spikes[:len(py_spikes)])
-py_voltages_arr = np.array(py_voltages)
-rtl_voltages_arr = np.array(rtl_voltages[:len(py_voltages)])
+    sc_lif_neuron #(.REFRACTORY_PERIOD(REFRACTORY)) neuron (
+        .clk(clk), .rst_n(rst_n), .leak_k(16'sd16), .gain_k(16'sd256),
+        .I_t(current), .noise_in(16'sd0), .spike_out(spike), .v_out(potential)
+    );
+    always #5 clk = ~clk;
 
-spike_match = np.array_equal(py_spikes_arr, rtl_spikes_arr)
-voltage_match = np.array_equal(py_voltages_arr, rtl_voltages_arr)
-
-print(f"Spike trains match: {spike_match}")
-print(f"Voltage traces match: {voltage_match}")
-
-if not spike_match:
-    diffs = np.where(py_spikes_arr != rtl_spikes_arr)[0]
-    print(f"  First mismatch at step {diffs[0]}: "
-          f"Python={py_spikes_arr[diffs[0]]}, RTL={rtl_spikes_arr[diffs[0]]}")
-
-if not voltage_match:
-    diffs = np.where(py_voltages_arr != rtl_voltages_arr)[0]
-    print(f"  First voltage mismatch at step {diffs[0]}: "
-          f"Python={py_voltages_arr[diffs[0]]}, RTL={rtl_voltages_arr[diffs[0]]}")
-
-assert spike_match and voltage_match, "MISMATCH — do not deploy to hardware"
-print("Co-simulation PASSED — Python and RTL are bit-exact")
+    initial begin
+        stimulus = $fopen("stimulus.txt", "r");
+        result = $fopen("rtl_output.txt", "w");
+        repeat (2) @(negedge clk);
+        rst_n = 1;
+        while ($fscanf(stimulus, "%d", value) == 1) begin
+            current = value;
+            @(negedge clk);  // the neuron has computed at the rising edge in between
+            $fdisplay(result, "%0d %0d", spike, potential);
+        end
+        $fclose(result);
+        $finish;
+    end
+endmodule
+""", encoding="utf-8")
 ```
 
-## 5. Visualise the traces
+## 3. Compare
 
 ```python
-import matplotlib.pyplot as plt
+import subprocess
 
-fig, axes = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
 
-axes[0].plot(py_voltages_arr, label="Python", linewidth=0.8)
-axes[0].plot(rtl_voltages_arr, label="RTL", linewidth=0.8, linestyle="--")
-axes[0].set_ylabel("Membrane voltage (Q8)")
-axes[0].legend()
+def simulate(*options):
+    """Compile and run the testbench and return a row (spike, potential) for each step."""
+    subprocess.run(["iverilog", "-g2012", *options, "-o", "tb_lif", "tb_lif.v", "sc_lif_neuron.v"], check=True)
+    subprocess.run(["vvp", "tb_lif"], check=True, capture_output=True)
+    return np.loadtxt("rtl_output.txt", dtype=int)
 
-spike_times_py = np.where(py_spikes_arr == 1)[0]
-spike_times_rtl = np.where(rtl_spikes_arr == 1)[0]
-axes[1].eventplot([spike_times_py, spike_times_rtl],
-                  lineoffsets=[1.0, 0.5], linelengths=0.3,
-                  colors=["tab:blue", "tab:orange"])
-axes[1].set_yticks([0.5, 1.0])
-axes[1].set_yticklabels(["RTL", "Python"])
-axes[1].set_xlabel("Time step")
 
-plt.suptitle("Python ↔ Verilog Co-simulation")
-plt.tight_layout()
-plt.savefig("cosim_traces.png", dpi=150)
+verilog = simulate()
+print("steps:", len(verilog), "- all equal:", np.array_equal(python, verilog))
 ```
 
-## 6. LFSR co-simulation
+```text
+steps: 500 - all equal: True
+```
 
-The bitstream encoder uses a 16-bit LFSR. Verify it matches too:
+The comparison proves nothing about inputs that you have not tried. Choose them so that the neuron fires, rests,
+falls below zero and comes near the ends of the 16-bit range, if that can happen in your design.
+
+## 4. What a difference looks like
+
+The two sides have different defaults: the Python neuron rests for 2 steps after a spike, the Verilog module for 0.
+Leave the parameter out on one side, and they part at the first spike:
 
 ```python
-from sc_neurocore import FixedPointLFSR, FixedPointBitstreamEncoder
-
-lfsr_py = FixedPointLFSR(seed=0xACE1)
-py_vals = [lfsr_py.step() for _ in range(100)]
-
-# Compare against RTL LFSR output (from Verilator or logic analyser)
-# rtl_vals = read_rtl_lfsr_output("lfsr_output.txt")
-# assert py_vals == rtl_vals
-
-enc_py = FixedPointBitstreamEncoder(seed_init=0xACE1)
-bits = [enc_py.step(x_value=128) for _ in range(100)]
-print(f"Encoder: {sum(bits)} ones in 100 steps (expected ~50)")
+verilog = simulate("-Ptb_lif.REFRACTORY=0")
+first = np.flatnonzero((python != verilog).any(axis=1))[0]
+print("spike at step", np.flatnonzero(python[:, 0])[0], "- first difference at step", first)
+print("Python:", python[first], "Verilog:", verilog[first])
 ```
 
-## 7. Automated test in CI
-
-The test suite includes `tests/cosim/` tests that run when Verilator
-is available. The CI workflow detects Verilator and enables co-sim:
-
-```yaml
-# .github/workflows/ci.yml (excerpt)
-- name: Co-simulation tests
-  if: steps.verilator.outputs.available == 'true'
-  run: pytest tests/cosim/ -v
+```text
+spike at step 22 - first difference at step 23
+Python: [0 0] Verilog: [ 0 23]
 ```
 
-## What you learned
+Look at the first difference only. All later ones may follow from it.
 
-- `FixedPointLIFNeuron` is a bit-true Python model of the Verilog RTL
-- Co-simulation compares spike trains and voltage traces cycle-by-cycle
-- Any mismatch means the hardware will not reproduce the software results
-- The LFSR and encoder also have Python bit-true models for co-sim
-- Automate co-sim in CI to prevent regression
+## 5. The bitstream encoder
 
-## Next steps
+`FixedPointBitstreamEncoder` models `sc_bitstream_encoder.v` in the same way. Each step gives a one when a shift
+register with feedback holds a number below `x_value`, so the share of ones is close to `x_value / 65536`:
 
-- Run co-simulation on the full `sc_dense_layer_top.v` (multi-neuron)
-- Generate synthesis timing constraints from co-sim waveforms
-- Export trained weights as Verilog `$readmemh` files for FPGA
+```python
+from sc_neurocore import FixedPointBitstreamEncoder
+
+encoder = FixedPointBitstreamEncoder(seed_init=0xACE1)
+bits = [encoder.step(x_value=16_384) for _ in range(65_535)]
+print("ones:", sum(bits), "of", len(bits))
+print("the register is back at its start:", encoder.lfsr.reg == 0xACE1)
+```
+
+```text
+ones: 16383 of 65535
+the register is back at its start: True
+```
+
+After 65,535 steps the register has held every number except zero once, and the bits repeat.
+
+## Other models
+
+- A neuron that the [equation compiler](33_equation_to_verilog.md) has made comes with a testbench. The
+  [co-simulation guide](../guides/cosimulation_guide.md) lists the models that are compared in the tests, with the
+  number format and the allowed difference of each.
+- In a source checkout `scripts/cosim_gen_and_check.py --generate` writes stimuli for this neuron, and `--check`
+  compares a recording with the Python model.
+
+A simulation that agrees says nothing about timing. Whether the circuit reaches its clock on a device is what
+synthesis and place-and-route report.
+
+## Further reading
+
+- [Tutorial 13: Fixed-Point Design](13_fixed_point_design.md) chooses the number of bits.
+- [Tutorial 21: Formal Verification](21_formal_verification.md) proves properties for all inputs.
+- The [toolchain guide](../hardware/FPGA_TOOLCHAIN_GUIDE.md) says how to install the hardware tools.

@@ -1,200 +1,201 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Hyper-Dimensional Computing for Symbolic AI
+# Tutorial 04: Compute With Very Long Random Vectors
 
-HDC (Hyper-Dimensional Computing), also called Vector Symbolic Architecture
-(VSA), represents symbols as random vectors in a *d*-dimensional space
-(*d* = 10 000 typical). At this dimensionality, independently sampled binary
-vectors are nearly orthogonal with high probability: expected Hamming distance
-= *d*/2, standard deviation = *d*^(1/2)/2. Three algebraic operations --
-binding, bundling, permutation -- suffice for structured symbolic reasoning.
+Hyperdimensional computing writes a symbol as a random vector of, say, 10,000 bits. Two such vectors agree in
+about half of their bits; an agreement far from one half does not happen by chance. Three simple
+operations then suffice to build records, sets and sequences from symbols and to take them apart again.
 
-**References**: Kanerva, "Hyperdimensional Computing: An Introduction to
-Computing in Distributed Representation with High-Dimensional Random Vectors",
-*Cognitive Computation* 1(2), 2009. Neubert et al., "An Introduction to
-Hyperdimensional Computing for Robotics", *KI - Kunstliche Intelligenz* 33(4),
-2019.
+| Operation | On bits | What it is for |
+|-----------|---------|----------------|
+| bind | XOR | joins two vectors into a third that resembles neither; doing it again with one gives the other |
+| bundle | majority in each bit | makes one vector that resembles each of several |
+| permute | cyclic shift | marks a position; shifting back undoes it |
 
-**Prerequisites**: Python 3.14 or 3.15, `pip install sc-neurocore` (pure Python path;
-the optional Rust engine adds SIMD acceleration but is not required).
+The examples build on one another; run them in order. All need `sc_neurocore.hdc`, the last one also the
+Rust engine.
 
-## 1. The algebra
+## 1. Symbols
 
-| Operation | Binary impl. | Symbol | Property |
-|-----------|-------------|--------|----------|
-| **Bind** | XOR | `a ^ b` | Self-inverse: `(a ^ b) ^ b = a` |
-| **Bundle** | Majority vote | `[a, b, c] -> threshold(sum)` | Preserves similarity to constituents |
-| **Permute** | Cyclic shift | `roll(a, k)` | Produces quasi-orthogonal vector for each *k* |
-
-Binding associates two concepts (e.g. role-filler). Bundling superimposes
-multiple items into a set. Permutation encodes positional/sequential structure.
-
-## 2. Core API
-
-```python
-from sc_neurocore.hdc import HDCEncoder, AssociativeMemory
-
-enc = HDCEncoder(dim=10_000)
-```
-
-`HDCEncoder` operates on binary `{0, 1}` NumPy vectors (dtype `uint8`).
-
-```python
-a = enc.generate_random_vector()  # shape (10000,), dtype uint8
-b = enc.generate_random_vector()
-
-bound = enc.bind(a, b)            # XOR
-bundled = enc.bundle([a, b])      # majority vote
-shifted = enc.permute(a, shifts=1)  # cyclic left shift
-```
-
-`AssociativeMemory` stores labelled prototype vectors and retrieves the
-nearest match by Hamming distance:
-
-```python
-mem = AssociativeMemory()
-mem.store("cat", cat_vec)
-mem.store("dog", dog_vec)
-
-label = mem.query(noisy_cat_vec)  # -> "cat"
-```
-
-## 3. Symbolic key-value memory
-
-Encode country-capital pairs using the Multiply-Add-Permute (MAP) scheme:
-
-```text
-record = bind(role_country, country) XOR-bundled-with bind(role_capital, capital)
-```
+`HDCEncoder` draws the vectors. `item` returns the vector of a name and always the same one for the same name:
 
 ```python
 import numpy as np
-from sc_neurocore.hdc import HDCEncoder, AssociativeMemory
+from sc_neurocore.hdc import HDCEncoder
 
-D = 10_000
-enc = HDCEncoder(dim=D)
-rng = np.random.default_rng(42)
+encoder = HDCEncoder(dim=10_000, seed=1)
 
-def make_vec():
-    return rng.integers(0, 2, D, dtype=np.uint8)
 
-# Atomic symbols
-role_country, role_capital = make_vec(), make_vec()
-atoms = {
-    "France": make_vec(), "Germany": make_vec(), "Japan": make_vec(),
-    "Paris": make_vec(),  "Berlin": make_vec(),  "Tokyo": make_vec(),
+def similarity(a, b):
+    """Share of the bits in which two vectors agree."""
+    return 1 - np.mean(a ^ b)
+
+
+a, b, c = (encoder.item(name) for name in "abc")
+bound = encoder.bind(a, b)
+bundled = encoder.bundle([a, b, c])
+print(f"a and b:              {similarity(a, b):.2f}")
+print(f"a and a bound to b:   {similarity(a, bound):.2f}")
+print(f"b and bound, unbound: {similarity(b, encoder.bind(bound, a)):.2f}")
+print(f"a and the bundle:     {similarity(a, bundled):.2f}")
+print(f"a and a shifted:      {similarity(a, encoder.permute(a, 1)):.2f}")
+```
+
+```text
+a and b:              0.49
+a and a bound to b:   0.49
+b and bound, unbound: 1.00
+a and the bundle:     0.74
+a and a shifted:      0.50
+```
+
+With an even number of vectors a bundle has ties. By default a tied bit becomes 0;
+`HDCEncoder(tie_policy="random")` decides them by chance, which keeps ones and zeros in balance.
+
+## 2. Records
+
+A record binds each value to the name of its field and bundles the pairs. Unbinding a field gives a noisy copy of
+its value, and `AssociativeMemory` finds the vector it comes from:
+
+```python
+from sc_neurocore.hdc import AssociativeMemory
+
+countries = {
+    "France": ("Paris", "euro"), "Japan": ("Tokyo", "yen"), "Mexico": ("Mexico City", "peso"),
 }
+country, capital, money = (encoder.item(field) for field in ("country", "capital", "money"))
 
-# Encode records: record_i = bind(role_country, country_i) + bind(role_capital, capital_i)
-pairs = [("France", "Paris"), ("Germany", "Berlin"), ("Japan", "Tokyo")]
-records = []
-for country, capital in pairs:
-    bound_country = enc.bind(role_country, atoms[country])
-    bound_capital = enc.bind(role_capital, atoms[capital])
-    records.append(enc.bundle([bound_country, bound_capital]))
+names, records = AssociativeMemory(), AssociativeMemory()
+for name, (city, coin) in countries.items():
+    for word in (name, city, coin):
+        names.store(word, encoder.item(word))
+    records.store(name, encoder.bundle([
+        encoder.bind(country, encoder.item(name)),
+        encoder.bind(capital, encoder.item(city)),
+        encoder.bind(money, encoder.item(coin)),
+    ]))
 
-# Superimpose all records into a single memory vector
-memory = enc.bundle(records)
+found = records.query(encoder.bind(country, encoder.item("France")))
+print("record that has France as its country:", found)
+print("its capital:", names.query(encoder.bind(records.memory[found], capital)))
 ```
 
-## 4. Querying: "Capital of France?"
+```text
+record that has France as its country: France
+its capital: Paris
+```
 
-Unbinding reverses a bind. Since XOR is self-inverse, bind the query role
-and the known key, then XOR with memory:
+Two steps are needed: first find the record, then ask it. With all records bundled into one vector the
+question for the capital of France cannot be answered, because every capital is bound to the same field.
+
+Two records can also be compared as a whole. What is to Mexico as the yen is to Japan?
 
 ```python
-# Unbind France, then unbind role_capital
-probe = enc.bind(memory, atoms["France"])
-answer = enc.bind(probe, role_capital)
-
-# Find closest atom by Hamming distance
-codebook = AssociativeMemory()
-for name, vec in atoms.items():
-    codebook.store(name, vec)
-
-result = codebook.query(answer)
-print(f"Capital of France -> {result}")  # Paris
+between = encoder.bind(records.memory["Japan"], records.memory["Mexico"])
+print(names.query(encoder.bind(between, encoder.item("yen"))))
 ```
 
-The answer vector is noisy (bundling and multiple XOR operations degrade the
-signal), but at *d* = 10 000 the correct atom remains the nearest neighbour.
+```text
+peso
+```
 
-## 5. Similarity metric
+`query` always returns the nearest entry, even for a random vector. Look at the similarity as well when an answer
+may be missing.
 
-Hamming similarity = 1 - (Hamming distance / *d*). Random vectors score ~0.50.
-Bound or permuted vectors also score ~0.50 (quasi-orthogonal). A bundled
-vector scores > 0.50 against each constituent, with the excess depending on
-the number of items bundled.
+## 3. How much fits into one bundle?
+
+The more vectors a bundle holds, the less it resembles each of them. For an odd number `n` the agreement is `1/2 +
+C(n-1, (n-1)/2) / 2^n`, which is close to `1/2 + 0.4 / sqrt(n)`. Strangers agree in one half, give or take a few
+times `0.5 / sqrt(dim)`:
 
 ```python
-def hamming_similarity(a, b):
-    return 1.0 - np.count_nonzero(a ^ b) / len(a)
+import math
 
-a, b = make_vec(), make_vec()
-print(f"Random pair:    {hamming_similarity(a, b):.3f}")     # ~0.500
-print(f"Self:           {hamming_similarity(a, a):.3f}")     # 1.000
-print(f"Bound (a^b):    {hamming_similarity(a, enc.bind(a, b)):.3f}")  # ~0.500
-print(f"Permuted:       {hamming_similarity(a, enc.permute(a)):.3f}")  # ~0.500
-bundled = enc.bundle([a, b])
-print(f"Bundle vs a:    {hamming_similarity(a, bundled):.3f}")  # ~0.65-0.75
+symbols = np.stack([encoder.item(f"symbol {number}") for number in range(2000)])
+for n in (3, 11, 101, 301, 1001):
+    agreement = 1 - np.mean(symbols ^ encoder.bundle(list(symbols[:n])), axis=1)
+    formula = 0.5 + math.comb(n - 1, (n - 1) // 2) / 2**n
+    best = np.argsort(-agreement)[:n]
+    print(f"{n:4} vectors: agreement {agreement[:n].mean():.3f}, by the formula {formula:.3f}, "
+          f"{np.mean(best < n):.0%} of the best {n} belong to it")
 ```
 
-## 6. Capacity limits
+```text
+   3 vectors: agreement 0.751, by the formula 0.750, 100% of the best 3 belong to it
+  11 vectors: agreement 0.623, by the formula 0.623, 100% of the best 11 belong to it
+ 101 vectors: agreement 0.540, by the formula 0.540, 100% of the best 101 belong to it
+ 301 vectors: agreement 0.524, by the formula 0.523, 97% of the best 301 belong to it
+1001 vectors: agreement 0.513, by the formula 0.513, 90% of the best 1001 belong to it
+```
 
-Bundle capacity scales as *O*(*d* / log *d*) (Kanerva 2009, Section 4). For
-*d* = 10 000, retrieval degrades around 50-100 bundled items. Increasing *d*
-extends capacity proportionally.
+Up to a hundred vectors are told apart from the others without a mistake here. Beyond that errors come in
+slowly. Longer vectors hold more: the number grows in proportion to the length.
+
+## 4. Sequences
+
+Shift each vector by its position, bundle, and shift back to ask what stood there:
 
 ```python
-codebook = AssociativeMemory()
-vectors = [make_vec() for _ in range(200)]
-for i, v in enumerate(vectors):
-    codebook.store(str(i), v)
+words = ["the", "cat", "sat", "on", "it"]
+memory = AssociativeMemory()
+for word in words:
+    memory.store(word, encoder.item(word))
 
-for n in [5, 10, 25, 50, 100]:
-    bundled = enc.bundle(vectors[:n])
-    nearest = codebook.query(bundled)
-    is_constituent = int(nearest) < n
-    print(f"N={n:3d}: nearest is constituent = {is_constituent}")
+sentence = encoder.bundle(
+    [encoder.permute(encoder.item(word), position) for position, word in enumerate(words)]
+)
+print([memory.query(encoder.permute(sentence, -position)) for position in range(len(words))])
 ```
 
-## 7. Sequence encoding with permutation
+```text
+['the', 'cat', 'sat', 'on', 'it']
+```
 
-Permutation encodes order. For a sequence `[A, B, C]`:
+## 5. Numbers
+
+Random vectors know no order. `encode_level` gives a number one of several levels whose vectors change step by
+step, so that close numbers get similar vectors:
 
 ```python
-seq = enc.bundle([
-    enc.permute(atoms["France"], shifts=0),   # position 0
-    enc.permute(atoms["Germany"], shifts=1),   # position 1
-    enc.permute(atoms["Japan"], shifts=2),     # position 2
-])
-
-# Retrieve position 1: inverse-permute, then query codebook
-probe_pos1 = enc.permute(seq, shifts=-1)
-print(codebook.query(probe_pos1))  # Germany (highest similarity)
+levels = [encoder.encode_level(value, low=0.0, high=10.0, levels=11) for value in (2, 3, 6, 10)]
+print([f"{similarity(levels[0], level):.2f}" for level in levels])
 ```
 
-Shift by -*k* inverts shift by *k*; the result is closest to the item at
-position *k*.
+```text
+['1.00', '0.95', '0.80', '0.60']
+```
 
-## 8. Rust-accelerated path
+With such vectors `CentroidHDClassifier` learns classes from examples: one bundle for each class, and the nearest
+one wins.
 
-When the compiled engine is available (`maturin develop --release` in
-`engine/`), `sc_neurocore_engine.HDCVector` wraps the Rust `BitStreamTensor`
-with SIMD popcount, XOR, bundle, and rotation. The Python API mirrors the
-pure-NumPy version:
+## 6. With the Rust engine
+
+`HDCVector` in the package `sc_neurocore_engine` has the same operations on packed words of 64 bits. Its vectors
+are drawn by another generator, so they differ from those of the encoder:
 
 ```python
 from sc_neurocore_engine import HDCVector
 
-a = HDCVector(10_000, seed=42)
-b = HDCVector(10_000, seed=99)
-
-bound = a * b                    # XOR bind (operator overload)
-bundled = HDCVector.bundle([a, b])  # majority vote
-shifted = a.permute(1)           # cyclic rotation
-sim = a.similarity(b)            # 1.0 - normalised Hamming distance
+x, y, z = (HDCVector(10_000, seed=seed) for seed in (1, 2, 3))
+print(f"x and y:          {x.similarity(y):.2f}")
+print(f"y and unbound:    {y.similarity((x * y) * x):.2f}")
+print(f"x and the bundle: {x.similarity(HDCVector.bundle([x, y, z])):.2f}")
+print(f"shifted and back: {x.similarity(x.permute(3).permute(10_000 - 3)):.2f}")
 ```
 
-The Rust path works on packed 64-bit words. The repository holds no timing
-record that compares it with the NumPy path.
+```text
+x and y:          0.50
+y and unbound:    1.00
+x and the bundle: 0.75
+shifted and back: 1.00
+```
+
+The repository holds no record that compares its speed with that of NumPy.
+
+## Further reading
+
+- [Hyperdimensional computing](../api/hdc.md) lists the parameters, and the [contract](../api/hdc_contract.md) says
+  exactly how ties, shifts and seeds behave.
+- P. Kanerva: Hyperdimensional computing: an introduction to computing in distributed representation with
+  high-dimensional random vectors. Cognitive Computation 1, 139–159, 2009.
+- P. Kanerva: What we mean when we say "What's the dollar of Mexico?". AAAI Fall Symposium 2010.

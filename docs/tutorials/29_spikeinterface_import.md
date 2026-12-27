@@ -1,196 +1,171 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 29: Import Experimental Data via SpikeInterface
+# Tutorial 29: Use Recorded Spikes
 
-SC-NeuroCore includes a SpikeInterface adapter for importing real
-electrophysiology data into the SC simulation pipeline. Use recorded
-spike trains from Neuropixels, Utah arrays, or any spike-sorted data
-to drive SC networks or validate your models against biology.
+This tutorial turns the spike times of a sorted recording into bitstreams, currents and probabilities for a
+network. The adapter `sc_neurocore.adapters.spikeinterface` takes one list of times for each unit, and it reads
+them from an object of the package [SpikeInterface](https://spikeinterface.readthedocs.io/), which opens the
+files of most recording systems.
 
-## Overview
+| Function | Gives | For |
+|----------|-------|-----|
+| `spike_trains_to_bitstreams` | a 0 or 1 for each unit and time bin | bitstream arithmetic |
+| `spike_trains_to_population_input` | the same, turned round, as currents | the network engine |
+| `firing_rates_to_sc_probs` | one probability for each unit | layers that take probabilities |
+| `from_sorting` | bitstreams from a sorting of SpikeInterface | files |
 
-The adapter converts between three representations:
+The examples build on one another; run them in order. They do not need SpikeInterface.
 
-| Input format | Output format | Use case |
-|---|---|---|
-| Spike times (dict) | Binary bitstream matrix | Drive SC layers directly |
-| Spike times (dict) | Population current matrix | Drive Network engine |
-| Spike times (dict) | SC probabilities (firing rates) | Input to VectorizedSCLayer |
-| SpikeInterface SortingExtractor | Any of the above | Lab data import |
+## 1. Lists of spike times
 
-## 1. From Spike Times (No Dependencies)
-
-No SpikeInterface installation needed — just provide spike times as a dictionary:
+The times are in milliseconds, and the keys are the numbers of the units:
 
 ```python
 import numpy as np
 from sc_neurocore.adapters.spikeinterface import (
+    firing_rates_to_sc_probs,
     spike_trains_to_bitstreams,
     spike_trains_to_population_input,
-    firing_rates_to_sc_probs,
 )
 
-# Your spike data: unit_id → spike times (ms)
 spike_times = {
     0: np.array([10.0, 25.0, 40.0, 80.0, 120.0]),
     1: np.array([15.0, 50.0, 90.0]),
     2: np.array([5.0, 30.0, 60.0, 100.0, 140.0, 180.0]),
 }
-
-# Convert to binary bitstream matrix (n_units × n_bins)
 bitstreams = spike_trains_to_bitstreams(spike_times, duration_ms=200.0, dt=1.0)
-print(f"Bitstream matrix: {bitstreams.shape}")  # (3, 200)
-print(f"Unit 0 spike count: {bitstreams[0].sum()}")
-print(f"Unit 2 spike count: {bitstreams[2].sum()}")
-
-# Convert to Population input currents (n_timesteps × n_units)
-currents = spike_trains_to_population_input(spike_times, duration_ms=200.0)
-print(f"Current matrix: {currents.shape}")  # (200, 3)
-
-# Convert firing rates to SC probabilities
-probs = firing_rates_to_sc_probs(spike_times, duration_ms=200.0, max_rate_hz=50.0)
-print(f"SC probabilities: {probs}")  # [0.5, 0.3, 0.6] (rates normalized to [0,1])
+currents = spike_trains_to_population_input(spike_times, duration_ms=200.0, dt=1.0)
+probabilities = firing_rates_to_sc_probs(spike_times, duration_ms=200.0, max_rate_hz=50.0)
+print("bitstreams:", bitstreams.shape, "with", bitstreams.sum(axis=1), "ones")
+print("currents:", currents.shape)
+print("probabilities:", probabilities)
 ```
 
-The functions read the time from 0 to `duration_ms`. Spikes before and after it are left out.
-
-## 2. Feed Into SC Layer
-
-Use firing rates as input probabilities to an SC dense layer:
-
-```python
-from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
-
-layer = SCDenseLayer(
-    n_neurons=2,
-    x_inputs=probs.tolist(),
-    weight_values=[0.6, 0.4, 0.8],
-    x_min=0.0,
-    x_max=1.0,
-    w_min=0.0,
-    w_max=1.0,
-    length=256,
-    y_max=0.5,  # current at a dot product of 1
-)
-layer.run(200)
-print(f"SC layer spikes: {layer.get_spike_trains().sum(axis=1)}")
+```text
+bitstreams: (3, 200) with [5 3 6] ones
+currents: (200, 3)
+probabilities: [0.5 0.3 0.6]
 ```
 
-Or use a VectorizedSCLayer for higher performance:
+Look out for three things:
+
+- Two spikes of a unit in the same bin become one. Choose `dt` no longer than the shortest interval.
+- The functions read the time from 0 to `duration_ms`. Spikes before and after it are left out.
+- `max_rate_hz` is the rate that becomes probability 1. Higher rates become 1 as well.
+
+## 2. Into a layer
+
+`VectorizedSCLayer` takes one probability for each input and multiplies it with its weights as bitstreams:
 
 ```python
 from sc_neurocore import VectorizedSCLayer
 
-layer = VectorizedSCLayer(n_inputs=3, n_neurons=4, length=512)
-output = layer.forward(probs.tolist())
-print(f"Vectorized output: {output}")
+weights = np.array([[0.6, 0.4, 0.8], [0.1, 0.9, 0.1]])  # 3 inputs, 2 neurons
+layer = VectorizedSCLayer.from_exported_weights({"weight": weights}, length=4096, seed=1)
+print("layer:", layer.forward(probabilities).round(1), "exact:", (weights @ probabilities).round(1))
 ```
-
-## 3. Drive the Network Engine
-
-Feed experimental data as time-varying stimulus into a population:
-
-```python
-from sc_neurocore.network.population import Population
-from sc_neurocore.network.network import Network
-from sc_neurocore.network.stimulus import TimedArray
-from sc_neurocore.network.monitor import SpikeMonitor
-from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
-
-# Convert spike trains to current matrix
-currents = spike_trains_to_population_input(spike_times, duration_ms=200.0)
-
-# One neuron for each unit, because a TimedArray drives a whole population with one current
-net = Network()
-monitors = []
-for unit in range(currents.shape[1]):
-    neuron = Population(HodgkinHuxleyNeuron, n=1, label=f"unit{unit}")
-    stimulus = TimedArray(currents[:, unit] * 50.0, dt=0.001)
-    stimulus.target = neuron
-    monitors.append(SpikeMonitor(neuron))
-    for part in (neuron, stimulus, monitors[-1]):
-        net.add(part)
-
-net.run(duration=0.2, dt=0.001)
-print(f"Model spikes: {[monitor.count for monitor in monitors]}")
-```
-
-## 4. From SpikeInterface SortingExtractor
-
-If you have SpikeInterface installed (`pip install spikeinterface`):
-
-```python
-import spikeinterface as si
-from sc_neurocore.adapters.spikeinterface import from_sorting
-
-# Load spike sorting results
-sorting = si.read_sorting("path/to/sorting_results")
-
-# Convert to bitstream matrix
-bitstreams = from_sorting(sorting, dt=1.0)
-print(f"Units: {bitstreams.shape[0]}, Time bins: {bitstreams.shape[1]}")
-
-# Convert sorting to spike times dict, then to SC probabilities
-spike_dict = {uid: sorting.get_unit_spike_train(uid) / sorting.get_sampling_frequency() * 1000
-              for uid in sorting.get_unit_ids()}
-probs = firing_rates_to_sc_probs(spike_dict, duration_ms=1000.0, max_rate_hz=100.0)
-```
-
-### Supported formats
-
-SpikeInterface reads data from:
-
-- **Neuropixels** (SpikeGLX, Open Ephys)
-- **Utah arrays** (Blackrock NEV/NSx)
-- **Plexon** (PLX, PL2)
-- **Neuralynx** (NCS, NTT)
-- **Intan** (RHD, RHS)
-- **NWB** (Neurodata Without Borders)
-- **MDA** (MountainSort)
-
-Any format SpikeInterface can read, SC-NeuroCore can consume.
-
-## 5. Model Validation Against Biology
-
-Compare your SC model's output against recorded data:
-
-```python
-import numpy as np
-from sc_neurocore.analysis import cv_isi, firing_rate
-
-
-def binary(steps, length=200):
-    """Turn spike times in whole milliseconds into one value for each step."""
-    train = np.zeros(length, dtype=np.int8)
-    train[np.asarray(steps, dtype=int)] = 1
-    return train
-
-
-for unit, times in enumerate(spike_times.values()):
-    recorded = binary(times)
-    modelled = binary(monitors[unit].spike_times)
-    print(f"Unit {unit}: recorded {firing_rate(recorded, dt=0.001):.1f} Hz, "
-          f"model {firing_rate(modelled, dt=0.001):.1f} Hz, CV of the recording {cv_isi(recorded):.2f}")
-```
-
-## Workflow Summary
 
 ```text
-Lab Recording
-     │
-     ▼
-SpikeInterface SortingExtractor
-     │
-     ├──► spike_trains_to_bitstreams() ──► SCDenseLayer.forward()
-     │
-     ├──► spike_trains_to_population_input() ──► Network.run()
-     │
-     └──► firing_rates_to_sc_probs() ──► VectorizedSCLayer.forward()
+layer: [0.9 0.4] exact: [0.9 0.4]
 ```
 
-## Further Reading
+## 3. Into a network
 
+Each column of `currents` drives one neuron. A `TimedArray` with two dimensions gives every neuron of a population
+its own column:
+
+```python
+from sc_neurocore.network import Network, Population, SpikeMonitor, TimedArray
+
+cells = Population("SCLapicqueLIFNeuron", n=3)
+stimulus = TimedArray(30.0 * currents)  # a spike of the recording lifts the potential over the threshold
+stimulus.target = cells
+monitor = SpikeMonitor(cells)
+Network(cells, stimulus, monitor).run(duration=0.2, dt=0.001)
+print("recorded:", bitstreams.sum(axis=1), "model:", [len(monitor.spike_trains.get(unit, [])) for unit in range(3)])
+```
+
+```text
+recorded: [5 3 6] model: [5, 3, 6]
+```
+
+The step of the network has to be the bin of the recording, here 1 ms.
+
+## 4. Compare model and recording
+
+The functions of `sc_neurocore.analysis` take one value for each step. A second model gets a weaker current, so that
+one spike is not enough:
+
+```python
+from sc_neurocore.analysis import cv_isi, firing_rate
+
+weaker = Population("SCLapicqueLIFNeuron", n=3)
+stimulus = TimedArray(15.0 * currents)
+stimulus.target = weaker
+monitor = SpikeMonitor(weaker)
+Network(weaker, stimulus, monitor).run(duration=0.2, dt=0.001)
+
+for unit in range(3):
+    model = np.zeros(200, dtype=np.int8)
+    model[monitor.spike_trains.get(unit, [])] = 1  # a silent unit has no entry
+    print(f"unit {unit}: recorded {firing_rate(bitstreams[unit], dt=0.001):.0f} Hz with a variation of "
+          f"{cv_isi(bitstreams[unit]):.2f}, model {firing_rate(model, dt=0.001):.0f} Hz")
+```
+
+```text
+unit 0: recorded 25 Hz with a variation of 0.45, model 5 Hz
+unit 1: recorded 15 Hz with a variation of 0.07, model 0 Hz
+unit 2: recorded 30 Hz with a variation of 0.18, model 0 Hz
+```
+
+`sc_neurocore.analysis` is part of a source checkout and not of the installed package.
+
+## 5. From files
+
+`pip install spikeinterface` brings the readers. `from_sorting` asks the object that they return for the units, the
+sampling frequency, the number of samples and the spikes of each unit. Any object with these four methods will do,
+so you can write one for a format of your own:
+
+```python
+from sc_neurocore.adapters.spikeinterface import from_sorting
+
+
+class MySorting:
+    """Spikes as numbers of samples, at 30,000 samples per second."""
+
+    spikes = {0: np.array([300, 750, 1200]), 1: np.array([450, 1500])}
+
+    def get_unit_ids(self):
+        return list(self.spikes)
+
+    def get_sampling_frequency(self):
+        return 30_000.0
+
+    def get_total_samples(self):
+        return 6000
+
+    def get_unit_spike_train(self, unit):
+        return self.spikes[unit]
+
+
+matrix = from_sorting(MySorting(), dt=1.0)
+print(matrix.shape, [np.flatnonzero(row).tolist() for row in matrix])
+```
+
+```text
+(2, 200) [[10, 25, 40], [15, 50]]
+```
+
+A sorting of SpikeInterface must fulfil three conditions, which were checked with version 0.106.2:
+
+- It knows its recording. Call `sorting.register_recording(recording)` first; without it the length is unknown and
+  SpikeInterface refuses.
+- It has one segment. `spikeinterface.select_segment_sorting(sorting, 0)` takes one out; register the recording of
+  that segment afterwards.
+- The names of its units are whole numbers. `sorting.rename_units([0, 1, 2])` gives others new names.
+
+## Further reading
+
+- [Interfaces](../api/interfaces.md) lists the functions.
 - [Tutorial 23: Spike Train Analysis](23_spike_train_analysis.md) — 127 analysis functions
-- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md) — Population/Projection/Network
-- [API: Interfaces](../api/interfaces.md) — SpikeInterface adapter API
-- [SpikeInterface docs](https://spikeinterface.readthedocs.io/) — upstream documentation
+- [Tutorial 31: Build and Run a Network](31_network_simulation_engine.md) explains populations and monitors.

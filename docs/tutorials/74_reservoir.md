@@ -1,135 +1,148 @@
-# Tutorial 74: Auto-Critical Reservoir Computing
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Liquid State Machines (LSMs) and Echo State Networks use a fixed
-random recurrent network (reservoir) with only the readout layer
-trained. SC-NeuroCore's auto-critical reservoir self-tunes to the
-edge of chaos — the regime where computational capacity is maximised
-— using mean-field theory. Zero hyperparameter tuning needed.
+# Tutorial 74: Train Only the Last Layer
 
-## Why Reservoir Computing
+A reservoir is a network with random weights that stay as they are. An input stirs it, and a linear readout
+learns to find the answer in the spikes. Only the readout is trained, with one system of equations and no
+gradients. `AutoCriticalReservoir` builds such a network from leaky neurons and chooses the size of its
+recurrent weights from a formula.
 
-| Property | Backprop SNN | Reservoir SNN |
-|----------|-------------|---------------|
-| Training | All weights (slow) | Readout only (fast) |
-| Memory cost | O(W^2) gradients | O(W_readout) only |
-| Temporal processing | Learned | Emergent from dynamics |
-| Hardware deployment | Weight updates everywhere | Fixed reservoir, simple readout |
-| Biological plausibility | Low | High (cortical microcircuits) |
+The examples build on one another; run them in order.
 
-Reservoirs are ideal for temporal pattern recognition where the input
-structure contains the information and you just need a trained decoder.
-
-## AutoCriticalReservoir
+## 1. Build one and look at it
 
 ```python
 import numpy as np
 from sc_neurocore.reservoir import AutoCriticalReservoir
 
-# Create reservoir: 64 inputs, 1000 recurrent neurons, 10 outputs
-reservoir = AutoCriticalReservoir(
-    n_inputs=64,
-    n_neurons=1000,
-    n_outputs=10,
-)
-
-# Generate data
-rng = np.random.default_rng(42)
-train_x = rng.standard_normal((500, 64)).astype(np.float32)
-train_y = np.eye(10, dtype=np.float32)[rng.integers(0, 10, 500)]
-test_x = rng.standard_normal((100, 64)).astype(np.float32)
-
-# Train readout and predict (reservoir weights are fixed)
-predictions = reservoir.train_and_predict(train_x, train_y, test_x)
-print(f"Predictions shape: {predictions.shape}")  # (100, 10)
-
-# Check criticality metrics
-metrics = reservoir.metrics(test_x)
-print(metrics.summary())
-# Spectral radius: 0.98 (near 1.0 = edge of chaos)
-# Lyapunov exponent: -0.02 (slightly negative = stable chaos)
-# Memory capacity: 47.3 / 64 (74% of theoretical maximum)
-# Separation ratio: 0.89 (good input discrimination)
+rng = np.random.default_rng(0)
+reservoir = AutoCriticalReservoir(n_inputs=4, n_neurons=200)
+noise = rng.standard_normal((300, 4))
+for strength in (1, 5, 20, 100):
+    print(f"input times {strength:3}: {reservoir.metrics(strength * noise).summary()}")
 ```
-
-## How Auto-Criticality Works
-
-Standard reservoirs require manual tuning of:
-
-- **Spectral radius** — eigenvalue magnitude of recurrent weight matrix
-- **Input scaling** — how strongly inputs drive the reservoir
-- **Leak rate** — membrane decay time constant
-- **Sparsity** — fraction of non-zero recurrent connections
-
-The auto-critical reservoir uses mean-field theory to compute the
-optimal spectral radius analytically:
 
 ```text
-sigma_optimal = 1 / sqrt(p * N * <f'(x)^2>)
+input times   1: Reservoir: firing=0.001, criticality_err=0.4989, kernel_q=0.083, spectral_r=1.175
+input times   5: Reservoir: firing=0.066, criticality_err=0.4336, kernel_q=0.657, spectral_r=1.175
+input times  20: Reservoir: firing=0.244, criticality_err=0.2558, kernel_q=0.667, spectral_r=1.175
+input times 100: Reservoir: firing=0.428, criticality_err=0.0716, kernel_q=0.667, spectral_r=1.175
 ```
 
-Where p is connection probability, N is neuron count, and `<f'(x)^2>`
-is the mean squared derivative of the activation function, estimated
-from a short probe run.
+- `firing` is the share of neurons that fire in a step, and `criticality_err` its distance from 0.5.
+- `kernel_q` is the number of independent patterns in the states, divided by the number of steps. It cannot
+  exceed neurons divided by steps, here 0.67.
+- `spectral_r` is the largest absolute eigenvalue of the recurrent weights.
 
-This keeps the reservoir at the **edge of chaos** — the phase
-transition between ordered (too stable, no computation) and chaotic
-(too unstable, no memory) dynamics. Computational capacity is
-maximised at this critical point.
+The first line shows the most common mistake: with inputs around 1 the reservoir is almost silent and has
+nothing to say. Scale the inputs until a tenth to a half of the neurons fire.
 
-## Temporal Classification
+## 2. What "critical" means here
 
-For time-series classification (speech, gestures, EEG):
+The spread of the recurrent weights is `threshold / (2 * leak * n_neurons * connectivity)`. A mean-field
+argument gives this value for a network in which half of the neurons fire in each step. The constructor
+computes the formula and does not look at the activity. Whether the network gets there depends on the input,
+as section 1 shows, and the eigenvalue depends on the size:
 
 ```python
-# Temporal data: 500 samples, 100 timesteps, 64 features
-temporal_x = rng.standard_normal((500, 100, 64)).astype(np.float32)
-temporal_y = np.eye(5, dtype=np.float32)[rng.integers(0, 5, 500)]
-
-# The reservoir processes each timestep sequentially
-# Final reservoir state encodes the temporal pattern
-reservoir = AutoCriticalReservoir(n_inputs=64, n_neurons=500, n_outputs=5)
-predictions = reservoir.train_and_predict_temporal(temporal_x, temporal_y, test_temporal_x)
+for neurons in (100, 200, 400):
+    built = AutoCriticalReservoir(n_inputs=4, n_neurons=neurons)
+    print(f"{neurons} neurons: spread {built.w_critical:.3f}, eigenvalue {built.spectral_radius:.2f}")
 ```
 
-## FPGA Deployment
+```text
+100 neurons: spread 0.500, eigenvalue 1.68
+200 neurons: spread 0.250, eigenvalue 1.18
+400 neurons: spread 0.125, eigenvalue 0.81
+```
 
-Reservoirs are ideal for FPGA because:
+So the name does not free you from trying. Change `leak`, `connectivity`, the scale of the input and, when
+you want stronger recurrence, `reservoir.W_res` itself, and compare the result on data that you kept back.
 
-1. **Fixed weights** — no weight updates during inference → no write ports
-2. **Sparse connectivity** — CSR storage uses minimal BRAMs
-3. **Simple readout** — one dense layer, easily pipelined
+## 3. What do the spikes remember?
+
+Feed random numbers and ask a readout for the number that came some steps before. The correlation with the
+truth, on steps that the readout has not seen, tells how much is left. A second reservoir has no recurrent
+connections:
 
 ```python
-# Export for FPGA
-reservoir.export_weights("reservoir_ice40.npz")
+signal = rng.random(600)
 
-# In the Studio:
-# Import the reservoir as a network on the Canvas
-# The recurrent population has fixed weights (no plasticity)
-# Only the readout projection is configurable
-# Pipeline → ice40 for synthesis
+for name, recurrence in (("recurrent", 1.0), ("without recurrence", 0.0)):
+    reservoir = AutoCriticalReservoir(n_inputs=1, n_neurons=200)
+    reservoir.W_res *= recurrence
+    states = reservoir.run(5 * signal[:, None])
+    found = []
+    for delay in (0, 1, 2, 4):
+        target = np.roll(signal, delay)[:, None]
+        reservoir.fit_readout(states[20:400], target[20:400], ridge=1.0)
+        answer = reservoir.predict(states[400:])
+        found.append(np.corrcoef(answer[:, 0], target[400:, 0])[0, 1])
+    print(f"{name:19}", "  ".join(f"{delay} back: {r:.2f}" for delay, r in zip((0, 1, 2, 4), found)))
 ```
 
-## Comparison
+```text
+recurrent           0 back: 0.97  1 back: 0.56  2 back: 0.19  4 back: 0.10
+without recurrence  0 back: 0.98  1 back: 0.40  2 back: 0.08  4 back: 0.04
+```
 
-| Feature | SC-NeuroCore | Reservoirpy | NEST (LSM) | Brian2 |
-|---------|:-----------:|:-----------:|:----------:|:------:|
-| Auto-criticality | Yes | No | No | No |
-| Spiking dynamics | LIF | Rate | LIF | LIF |
-| FPGA deployment | Yes | No | No | No |
-| Memory capacity metric | Yes | Yes | No | No |
-| Zero tuning needed | Yes | No | No | No |
+The present input can be read well, the one before it in part, and older ones hardly. With these settings
+the recurrent connections add little: most of what is remembered sits in the membrane of the neurons. For a
+task that needs a long memory test this first.
 
-## References
+## 4. Classify waves
 
-- Maass et al. (2002). "Real-Time Computing Without Stable States: A
-  New Framework for Neural Computation Based on Perturbations." Neural
-  Computation 14(11):2531-2560.
-- Bertschinger & Natschläger (2004). "Real-Time Computation at the Edge
-  of Chaos in Recurrent Neural Networks." Neural Computation 16(7).
-- Lukoševičius & Jaeger (2009). "Reservoir computing approaches to
-  recurrent neural network training." Computer Science Review 3(3).
+Three classes of noisy waves differ in frequency, and each wave starts at a random phase. The mean rate of
+every neuron over a wave is its description, and the readout learns three outputs from 60 waves:
 
-## Interactive Notebook
+```python
+steps = np.arange(80)
+labels = np.arange(120) % 3
 
-Run the hands-on notebook: [`notebooks/17_reservoir_computing.ipynb`](https://github.com/anulum/sc-neurocore/blob/main/notebooks/17_reservoir_computing.ipynb)
+
+def wave(label):
+    frequency = (0.02, 0.05, 0.1)[label]  # periods in each step
+    clean = np.sin(2 * np.pi * (frequency * steps + rng.random()))
+    return 10 * (clean + 0.5 * rng.standard_normal(80))
+
+
+waves = np.stack([wave(label) for label in labels])
+reservoir = AutoCriticalReservoir(n_inputs=1, n_neurons=100, n_outputs=3)
+rates = np.stack([reservoir.run(one[:, None]).mean(axis=0) for one in waves])
+
+for name, description in (("rates of the reservoir", rates), ("the waves themselves", waves)):
+    readout = AutoCriticalReservoir(n_inputs=1, n_neurons=description.shape[1], n_outputs=3)
+    readout.fit_readout(description[:60], np.eye(3)[labels[:60]], ridge=0.01)
+    correct = np.mean(readout.predict(description[60:]).argmax(axis=1) == labels[60:])
+    print(f"{name:23} {correct:.0%} of the other 60 waves correct")
+```
+
+```text
+rates of the reservoir  83% of the other 60 waves correct
+the waves themselves    30% of the other 60 waves correct
+```
+
+A linear readout cannot tell the classes from the raw values, because the phase is random. The leaky neurons
+answer differently to slow and fast waves whatever the phase, and that is enough.
+
+`fit_readout` replaces the readout each time. `run` starts from silence, so every wave is described by itself;
+`train_and_predict` joins the three calls for one long training sequence.
+
+## 5. On an FPGA
+
+A reservoir suits a circuit, since the large part of its weights never changes and can be stored in a ROM. The
+package does not export it: `W_in`, `W_res` and `W_out` are NumPy arrays that you can write to a file and use in a
+design of your own.
+
+## Further reading
+
+- [Reservoir](../api/reservoir.md) lists the parameters.
+- [Tutorial 10: Reservoir Computing](10_reservoir_computing.md) builds a reservoir from the layers of the package.
+- W. Maass, T. Natschläger, H. Markram: Real-time computing without stable states. Neural Computation 14,
+  2531–2560, 2002.
+- N. Bertschinger, T. Natschläger: Real-time computation at the edge of chaos in recurrent neural networks.
+  Neural Computation 16, 1413–1436, 2004.
+- M. Lukoševičius, H. Jaeger: Reservoir computing approaches to recurrent neural network training. Computer
+  Science Review 3, 127–149, 2009.
+- [Notebook 17](https://github.com/anulum/sc-neurocore/blob/main/notebooks/17_reservoir_computing.ipynb) works with
+  reservoirs step by step.

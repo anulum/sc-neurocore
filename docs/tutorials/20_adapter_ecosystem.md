@@ -1,166 +1,184 @@
-# Tutorial 20: Holonomic Adapter Ecosystem
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-SC-NeuroCore provides 16 holonomic adapters that map between SCPN
-consciousness layers (L1–L16) and the stochastic computing substrate.
-Each adapter encodes domain-specific state into bitstreams, runs a
-JAX-compatible simulation step, and decodes the result back into
-domain quantities.
+# Tutorial 20: Adapters
 
-## Prerequisites
+An adapter runs a model from another field step by step and gives its state as bitstreams, so that stochastic
+layers can read it. All adapters have the same four methods:
 
-```bash
-pip install sc-neurocore[jax]  # JAX backend for step_jax()
-```
+| Method | What it does |
+|--------|--------------|
+| `encode(state)` | turns the state into bitstreams |
+| `step_jax(dt, inputs)` | advances the model by `dt` and returns the new bitstreams |
+| `decode(bitstreams)` | gives the observables of the model |
+| `get_metrics()` | gives a few numbers to follow |
 
-## Using the Factory
+SC-NeuroCore has sixteen of them, one for each layer of the SCPN framework, in `sc_neurocore.adapters.holonomic`.
+Each holds the equations of that framework for its layer. Their values, such as a coherence, are variables of the
+model and no measurements.
 
-The simplest way to get an adapter is via `create_adapter()`:
+The examples build on one another; run them in order. With JAX installed (`pip install "sc-neurocore[jax]"`) the
+adapters compute with it, otherwise with NumPy.
+
+## 1. The sixteen
+
+`create_adapter` makes the adapter of a layer from its number:
 
 ```python
+import numpy as np
 from sc_neurocore.adapters.holonomic import create_adapter
 
-# Create the L1 Quantum adapter
-adapter = create_adapter(1)
-
-# All 16 layers
-adapters = [create_adapter(i) for i in range(1, 17)]
+for layer in range(1, 17):
+    adapter = create_adapter(layer)
+    bits = np.asarray(adapter.step_jax(dt=0.01))
+    print(f"{type(adapter).__name__:28}{str(bits.shape):13}{', '.join(adapter.get_metrics())}")
 ```
 
-## Adapter Lifecycle
+```text
+L1_QuantumAdapter           (1000, 1024) r1_global_coherence, avg_metabolic_pumping
+L2_NeurochemicalAdapter     (4, 1024)    avg_field_potential, avg_field_velocity, system_coherence_r2
+L3_GenomicAdapter           (100, 1024)  avg_p_spin, avg_v_bio, chromatin_coherence_r3
+L4_CellularAdapter          (400, 1024)  order_parameter, avalanche_density
+L5_OrganismalAdapter        (100, 1024)  hrv_coherence_r5, self_soliton_magnitude, emotional_valence
+L6_PlanetaryAdapter         (100, 1024)  gaia_potential, percolation_index, schumann_phase
+L7_SymbolicAdapter          (13, 1024)   routing_coherence, metatron_stability
+L8_CosmicAdapter            (12, 1024)   clock_stability, pta_locking_index
+L9_MemoryAdapter            (1024,)      holographic_overlap, imprint_density
+L10_FirewallAdapter         (100, 1024)  avg_shielding_potential, topological_dissonance
+L11_NoosphericAdapter       (100, 1024)  avg_polarization, noospheric_entropy, info_saturation
+L12_GaianAdapter            (100, 1024)  eco_system_coherence, global_nutrient_flow, environmental_alignment
+L13_SourceAdapter           (256, 1024)  vacuum_potential, fisher_information_metric
+L14_TransdimensionalAdapter (11, 1024)   avg_brane_alignment, resonance_sharpness
+L15_ConsiliumAdapter        (16, 1024)   gci_index, metric_entropy, optimizer_error
+L16_MetaAdapter             (10, 1024)   director_will, system_entropy, veto_active
+```
 
-Every adapter follows a three-phase lifecycle:
+The bitstreams have one row for each node of the model and 1024 bits in a row; layer 9 returns a single row. The
+class docstring and the module of each layer name its equations.
+
+## 2. Drive one
+
+Layer 7 has 13 nodes with a phase each. The input turns the phases, a decay pulls them back to zero, and a node gives
+a one with the probability `(1 + cos(phase)) / 2`:
 
 ```python
-from sc_neurocore.adapters.holonomic import create_adapter
+adapter = create_adapter(7)
+silent = np.zeros((13, 1024), dtype=np.uint8)
+busy = np.ones((13, 1024), dtype=np.uint8)
 
-adapter = create_adapter(7)  # L7 Symbolic
-
-# 1. Encode domain state into JAX-compatible arrays
-state = adapter.encode(initial_state)
-
-# 2. Step the simulation (dt in seconds)
-new_state = adapter.step_jax(dt=0.001, inputs=external_input)
-
-# 3. Decode back to domain quantities
-result = adapter.decode(new_state)
-metrics = adapter.get_metrics()
+for inputs, steps in ((busy, 300), (silent, 300), (silent, 3000)):
+    for _ in range(steps):
+        bits = adapter.step_jax(dt=0.01, inputs=inputs)
+    print(f"mean cosine of the phases: {adapter.get_metrics()['metatron_stability']:.2f}, "
+          f"share of ones: {np.asarray(bits).mean():.1f}")
 ```
 
-## Layer Directory
+```text
+mean cosine of the phases: -0.85, share of ones: 0.1
+mean cosine of the phases: -0.34, share of ones: 0.3
+mean cosine of the phases: 1.00, share of ones: 1.0
+```
 
-| Layer | Adapter | Domain |
-|-------|---------|--------|
-| L1 | `L1_QuantumAdapter` | Quantum field dynamics |
-| L2 | `L2_NeurochemicalAdapter` | Neurotransmitter kinetics |
-| L3 | `L3_GenomicAdapter` | Gene regulatory networks |
-| L4 | `L4_CellularAdapter` | Cellular signalling |
-| L5 | `L5_OrganismalAdapter` | Autonomic nervous system |
-| L6 | `L6_PlanetaryAdapter` | Geophysical coupling |
-| L7 | `L7_SymbolicAdapter` | Symbolic/Vibrana resonance |
-| L8 | `L8_CosmicAdapter` | Cosmological phase fields |
-| L9 | `L9_MemoryAdapter` | Persistent memory traces |
-| L10 | `L10_FirewallAdapter` | Boundary/firewall dynamics |
-| L11 | `L11_NoosphericAdapter` | Collective intelligence |
-| L12 | `L12_GaianAdapter` | Earth-system feedback |
-| L13 | `L13_SourceAdapter` | Source field coupling |
-| L14 | `L14_TransdimensionalAdapter` | Cross-dimensional mapping |
-| L15 | `L15_ConsiliumAdapter` | Consilience integration |
-| L16 | `L16_MetaAdapter` | Meta-cognitive director |
+`inputs` are the bitstreams of a neighbouring layer. When the number of rows differs, layer 7 gives every node the
+mean of them; the others have rules of their own.
 
-## Registry Integration
-
-All 16 adapters are registered in the global `ComponentRegistry`
-at import time:
+The adapters keep their state themselves. `encode` reads that state and not its argument, and `decode` of most layers
+reads it too. To begin from other values, set the attributes of the adapter, here `node_phases`:
 
 ```python
-from sc_neurocore.utils.registry import registry
-
-# Triggers registration on first import
-import sc_neurocore.adapters.holonomic
-
-# List all registered adapters
-print(registry.list("adapter"))
-# ['L10_Firewall', 'L11_Noospheric', ..., 'L9_Memory', 'neuroml', ...]
-
-# Retrieve by name
-cls = registry.get("adapter", "L7_Symbolic")
-adapter = cls()
+adapter.node_phases = np.full(13, np.pi / 2)
+print("share of ones at a quarter turn:", np.asarray(adapter.encode(None)).mean().round(1))
 ```
 
-## Creating a Custom Adapter
+```text
+share of ones at a quarter turn: 0.5
+```
 
-Extend `BaseStochasticAdapter`:
+## 3. Write your own
 
 ```python
 from sc_neurocore.adapters.base import BaseStochasticAdapter
-import numpy as np
 
-class MyCustomAdapter(BaseStochasticAdapter):
+
+class DecayAdapter(BaseStochasticAdapter):
+    """A quantity that halves in every second, as a bitstream of 1000 bits."""
+
+    def __init__(self, amount=1.0, seed=0):
+        self.amount = amount
+        self.rng = np.random.default_rng(seed)
+
     def encode(self, state):
-        return np.array(state, dtype=float)
+        return (self.rng.random(1000) < state).astype(np.uint8)
 
     def step_jax(self, dt, inputs=None):
-        # Your dynamics here
-        return self.state * np.exp(-dt)
+        self.amount *= 0.5**dt
+        return self.encode(self.amount)
 
-    def decode(self, bitstream):
-        return float(bitstream.mean())
+    def decode(self, bitstreams):
+        return float(np.mean(bitstreams))
 
     def get_metrics(self):
-        return {"energy": 0.0}
+        return {"amount": self.amount}
+
+
+decay = DecayAdapter()
+for _ in range(2):
+    bits = decay.step_jax(dt=1.0)
+    print(f"amount {decay.get_metrics()['amount']}, read from the bits {decay.decode(bits):.2f}")
 ```
 
-Register it:
+```text
+amount 0.5, read from the bits 0.47
+amount 0.25, read from the bits 0.28
+```
+
+The name `step_jax` does not oblige you to use JAX.
+
+## 4. Find adapters by name
+
+The registry holds classes by name. Your own class gets a name with `register`:
 
 ```python
 from sc_neurocore.utils.registry import registry
 
-registry.register("adapter", "MyCustom")(MyCustomAdapter)
+registry.register("adapter", "Decay")(DecayAdapter)
+print(registry.get("adapter", "Decay") is DecayAdapter, registry.get("adapter", "L7_Symbolic").__name__)
+print([name for name in registry.list("adapter") if not name.startswith("L")])
 ```
 
-## Plugin Discovery
+```text
+True L7_SymbolicAdapter
+['Decay', 'holonomic_dna_storage', 'holonomic_grn', 'holonomic_neuromodulation', 'neuroml', 'sonata', 'spikeinterface']
+```
 
-First-party importer adapter classes are declared in SC-NeuroCore's
-`pyproject.toml` under the same entry-point group used by third-party plugins:
+The names in small letters are six further classes. `neuroml`, `sonata` and `spikeinterface` read files or
+recordings of other programs, and `holonomic_*` are three models outside the sixteen. None of these six has all four
+methods above.
+
+A package of yours can announce an adapter in its `pyproject.toml`:
+
+```toml
+[project.entry-points."sc_neurocore.adapters"]
+Decay = "my_package.adapters:DecayAdapter"
+```
+
+Once the package is installed, `discover_adapters` finds the class and registers it:
 
 ```python
 from sc_neurocore.utils.adapter_discovery import discover_adapters
 
-found = discover_adapters(include_entry_points=False)
-print(found["neuroml"])  # sc_neurocore.adapters.importers.NeuroMLImporter
+found = discover_adapters()
+print("neuroml" in found, len(found) >= 6)
 ```
 
-Third-party adapters can be discovered via Python entry points. Add to your
-package's `pyproject.toml`:
-
-```toml
-[project.entry-points."sc_neurocore.adapters"]
-MyAdapter = "my_package.adapters:MyCustomAdapter"
+```text
+True True
 ```
 
-Then discover at runtime:
+It can be called again without harm. A class that cannot be imported is left out without a message.
 
-```python
-found = discover_adapters()  # auto-registers into global registry
-```
+## Further reading
 
-Discovery is idempotent: repeated calls return the discovered classes and leave
-existing registry entries intact.
-
-## Benchmarking
-
-Run the built-in benchmark suite:
-
-```bash
-python benchmarks/adapter_benchmark.py
-```
-
-This measures per-adapter latency, peak memory, and throughput
-(steps/sec), outputting JSON and markdown reports to
-`benchmarks/results/`.
-
-## Next Steps
-
-- [Tutorial 05: Rust Engine Performance](05_rust_engine_performance.md) — SIMD acceleration
-- [Tutorial 15: Quantum-SC Hybrid](15_quantum_sc_hybrid.md) — quantum backend integration
-- [API Reference: Adapters](../api/adapters.md) — full class signatures
+- [Adapters](../api/adapters.md) lists the classes and the inputs that layers 6, 9 and 13 accept.
+- [Tutorial 29](29_spikeinterface_import.md) reads recorded spikes.
+- `python benchmarks/adapter_benchmark.py` in a source checkout measures the time and the memory of each layer on your
+  machine.

@@ -1,199 +1,219 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 32: Identity Substrate — Persistent Spiking Networks
+# Tutorial 32: Identity Substrate — a Spiking Network That Survives Its Session
 
-The identity substrate is a persistent spiking neural network that maintains
-state across sessions. It encodes experiences as spike patterns, stores them
-in STDP-modified synaptic weights, and can be saved, restored, and merged
-via the Lazarus checkpoint protocol. A cybernetic Director controller monitors
-and regulates network dynamics.
+The identity substrate is a spiking network whose state can be saved, restored and merged. It takes
+text as input: the text becomes spikes, the spikes drive the network, and spike-timing-dependent
+plasticity (STDP) changes the weights on the way. A controller, the Director, measures the activity
+and changes weights when it leaves its bounds.
 
-## Architecture
+The package is an experiment in keeping a network alive between sessions. It is not a text memory:
+section 7 measures how much of a text can be found again in the network.
 
-The substrate uses three biologically distinct neuron populations:
+## The network
 
-| Population | Model | Count | Role |
-|------------|-------|------:|------|
-| Cortical | Hodgkin-Huxley | 500 | Fast processing, pattern recognition |
-| Inhibitory | Wang-Buzsaki | 200 | Lateral inhibition, oscillation control |
-| Memory | Hindmarsh-Rose | 100 | Bursting dynamics, long-term trace storage |
+| Population | Model | Default size | Input from |
+|------------|-------|-------------:|------------|
+| cortical | Hodgkin-Huxley | 500 | outside, itself, inhibitory, memory |
+| inhibitory | Wang-Buzsáki | 200 | cortical, itself |
+| memory | Hindmarsh-Rose | 100 | cortical |
 
-Populations are connected with small-world topology and STDP-enabled projections.
+The cortical neurons are connected with each other as a small world, all other connections are
+random. STDP acts on the connections between cortical neurons only; the other weights change when the
+Director corrects them.
 
-## 1. Create and Run
+Every step integrates the ion channels of every neuron in Python. The examples therefore use a small
+network; the default size takes many times longer. They build on one another; run them in order.
+
+## 1. Create and run
 
 ```python
-from sc_neurocore.identity.substrate import IdentitySubstrate
+from sc_neurocore.identity import IdentitySubstrate
 
-# Create substrate with default parameters
-substrate = IdentitySubstrate(
-    n_cortical=500,
-    n_inhibitory=200,
-    n_memory=100,
-    seed=42,
-)
-
-# Run for 1 second of simulated time
-substrate.run(duration=1.0, dt=0.001)
-
-# Check health
-health = substrate.health_check()
-print(f"Mean rate: {health['mean_rate']:.1f} Hz")
-print(f"CV: {health['cv']:.2f}")
-print(f"Healthy: {health['is_healthy']}")
+substrate = IdentitySubstrate(n_cortical=20, n_inhibitory=8, n_memory=4, seed=42)
+spikes = substrate.run(duration=0.05)  # 50 steps of 1 ms
+print(spikes.shape, "cortical spikes:", spikes.sum())
 ```
 
-## 2. Inject Experiences
-
-Text is converted to spike patterns via locality-sensitive hashing (LSH):
-
-```python
-from sc_neurocore.identity.encoder import TraceEncoder
-
-encoder = TraceEncoder(n_neurons=500, hash_dims=64, seed=42)
-
-# Encode a reasoning trace as a spike pattern
-pattern = encoder.encode("The Euler method converges as O(dt)")
-print(f"Pattern shape: {pattern.shape}")  # (100, 500) — 100ms x 500 neurons
-
-# Inject into substrate — STDP modifies weights based on the pattern
-substrate.inject_experience("The Euler method converges as O(dt)")
-
-# Multiple experiences build up weight structure
-substrate.inject_experience("NIR bridge maps 18 primitives to SC nodes")
-substrate.inject_experience("Formal inventory lists 95 proof jobs")
+```text
+(50, 20) cortical spikes: 0
 ```
 
-## 3. Extract State
+Without input the network stays silent.
 
-The decoder extracts high-level structure from the substrate's spiking activity:
+## 2. From text to spikes
+
+`TraceEncoder` cuts the text into sentences and gives each its share of the time. The words of a
+sentence are counted in 64 bins, a fixed random projection turns the bins into one rate for each
+neuron, and spikes are drawn at these rates. The first and the last sentence, and sentences with many
+different words, get higher rates:
 
 ```python
-from sc_neurocore.identity.decoder import StateDecoder
+from sc_neurocore.identity import TraceEncoder
+
+encoder = TraceEncoder(n_neurons=20, hash_dims=64, seed=42)
+pattern = encoder.encode("The Euler method converges as O(dt)", duration_ms=200)
+print("neurons, steps:", pattern.shape, "spikes:", int(pattern.sum()))
+```
+
+```text
+neurons, steps: (20, 200) spikes: 18
+```
+
+The same text always gives the same pattern. The opposite does not hold: with 64 bins the bin of a
+word depends on its first character alone, so "method" and "model" are the same to the encoder.
+
+## 3. Give the network a text
+
+`inject_experience` encodes a text over 200 ms and drives the cortical neurons with it:
+
+```python
+import numpy as np
+
+before = substrate.ee_weights
+for text in (
+    "The Euler method converges as O(dt)",
+    "Formal inventory lists 95 proof jobs",
+):
+    earlier = len(substrate.spike_history)
+    substrate.inject_experience(text)
+    fired = np.sum(substrate.spike_history[earlier:])
+    change = np.abs(substrate.ee_weights - before).max()
+    print(f"{fired:3} spikes, largest change of a weight so far: {change:.4f} of {before.max()}")
+```
+
+```text
+ 16 spikes, largest change of a weight so far: 0.0030 of 0.5
+ 12 spikes, largest change of a weight so far: 0.0030 of 0.5
+```
+
+Two short texts move no weight by more than one percent.
+
+## 4. Read the state
+
+`StateDecoder` describes the last 1000 steps. The principal components and the connectivity use the
+first 50 and the first 30 cortical neurons; they need `sc_neurocore.analysis`, which only a source
+checkout contains.
+
+```python
+from sc_neurocore.identity import StateDecoder
 
 decoder = StateDecoder(substrate)
-
-# PCA on recent spike trains — dominant activity patterns
-patterns = decoder.extract_dominant_patterns(n_components=10)
-print(f"Dominant patterns: {patterns.shape}")
-
-# Attractor states — stable activity configurations
-attractors = decoder.extract_attractor_states(threshold=0.8)
-print(f"Found {len(attractors)} attractor states")
-
-# Connectivity signature — fingerprint of the weight matrix
-signature = decoder.extract_connectivity_signature()
-print(f"Connectivity signature: {signature.shape}")
-
-# Generate a text summary of the current state
-context = decoder.generate_priming_context()
-print(context)
+print("components, bins of 10 steps:", decoder.extract_dominant_patterns(n_components=5).shape)
+print("connectivity:", decoder.extract_connectivity_signature().shape)
+print("groups of neurons that fire together:", len(decoder.extract_attractor_states(threshold=0.8)))
+print(decoder.generate_priming_context())
 ```
 
-## 4. Checkpoint: Save, Restore, Merge
-
-The Lazarus protocol preserves complete network state in `.npz` files:
-
-```python
-from sc_neurocore.identity.checkpoint import Checkpoint
-
-# Save current state
-Checkpoint.save(substrate, "session_001.npz")
-
-# Continue working, inject more experiences...
-substrate.inject_experience("CubaLIF roundtrip preserves all 7 parameters")
-substrate.run(duration=2.0, dt=0.001)
-
-# Save again
-Checkpoint.save(substrate, "session_002.npz")
-
-# Restore from any checkpoint
-restored = Checkpoint.load("session_001.npz")
-
-# Merge multiple sessions — combines weight matrices
-merged = Checkpoint.merge(["session_001.npz", "session_002.npz"])
+```text
+components, bins of 10 steps: (5, 45)
+connectivity: (20, 20)
+groups of neurons that fire together: 0
+Substrate active: 450 steps. Dominant patterns: 5. Stable attractors: 0. Mean rate: 3.1 Hz, CV: 0.41. Health: OK. E-E weights: mean=0.4998, std=0.0006.
 ```
 
-## 5. Director Controller
+What the decoder calls an attractor state is a group of neurons whose spike trains correlate by at
+least `threshold`. It is found in the recording; nothing tests whether the network returns to it.
 
-The L16 cybernetic controller monitors substrate health and applies corrections:
+## 5. Save, restore, merge
+
+A checkpoint is one `.npz` file with the state variables of every neuron, all weights, the traces of
+the STDP, the spikes that are still on their way and the last 2000 steps of the history. A restored
+substrate goes on as the saved one does:
 
 ```python
-from sc_neurocore.identity.director import DirectorController
+from sc_neurocore.identity import Checkpoint
+
+Checkpoint.save(substrate, "first.npz")
+restored = Checkpoint.load("first.npz")
+
+current = np.full((20, 20), 12.0)  # 20 steps, 20 neurons
+going_on, again = (network.run(0.02, stimuli_sequence=current) for network in (substrate, restored))
+print("spikes:", going_on.sum(), "- the same after a restore:", np.array_equal(going_on, again))
+
+Checkpoint.save(substrate, "second.npz")
+merged = Checkpoint.merge(["first.npz", "second.npz"])
+middle = (Checkpoint.load("first.npz").ee_weights + substrate.ee_weights) / 2
+print("merged weights are the mean:", np.allclose(merged.ee_weights, middle))
+```
+
+```text
+spikes: 40 - the same after a restore: True
+merged weights are the mean: True
+```
+
+`merge` averages the weights and joins the histories; the neurons continue from the first file. All
+files must come from substrates with the same sizes and the same seed, otherwise the weights belong to
+different connections and `merge` refuses them.
+
+## 6. The Director
+
+`DirectorController` measures the last 500 steps, names what is out of bounds and changes weights:
+
+```python
+from sc_neurocore.identity import DirectorController
 
 director = DirectorController(substrate)
-
-# Monitor: get network metrics
-metrics = director.monitor()
-print(f"Metrics: {metrics}")
-
-# Diagnose: list any problems
-problems = director.diagnose()
-if problems:
-    for p in problems:
-        print(f"Issue: {p}")
-else:
-    print("No issues detected")
-
-# Correct: apply interventions (modifies substrate in-place)
+print("found:", director.diagnose())
+inhibition = substrate.proj_ie.data.copy()
 director.correct()
+print(f"inhibition of the cortical neurons times {np.mean(substrate.proj_ie.data / inhibition):.2f}")
+print(director.report())
 ```
 
-## 6. Full Lifecycle Example
+```text
+found: ['rate_too_high', 'connectivity_too_dense']
+inhibition of the cortical neurons times 1.10
+Rate: 68.1 Hz (target: 5.0-20.0)
+CV: 0.81 (target: 0.5-1.5)
+Fano: 0.75 (target: 0.5-2.0)
+Permutation entropy: 0.276
+Corrections applied: 1
+Diagnosis: rate_too_high, connectivity_too_dense
+```
+
+- The rate is the share of steps in which at least one cortical neuron fires, given per second. It
+  grows with the size of the network and is not the rate of one neuron.
+- A rate that is too high makes the inhibition 10 % stronger, one that is too low 10 % weaker.
+- `connectivity_too_dense` appears whenever more than 95 % of the existing cortical connections have a
+  weight other than zero, which is so in every new network. The correction sets weights below 0.01
+  to zero.
+
+One call makes one small step. Measure again before you call it once more.
+
+## 7. What the network remembers
+
+A memory would answer differently to the beginning of a text that it has seen. Restore the network
+twice, let one copy see a text twice, and give both the same first words:
 
 ```python
-from sc_neurocore.identity.substrate import IdentitySubstrate
-from sc_neurocore.identity.encoder import TraceEncoder
-from sc_neurocore.identity.decoder import StateDecoder
-from sc_neurocore.identity.checkpoint import Checkpoint
+seen, unseen = Checkpoint.load("first.npz"), Checkpoint.load("first.npz")
+for _ in range(2):
+    seen.inject_experience("Spikes travel along sparse connections to their targets")
+unseen.run(0.4)  # the same time without input
 
-# Session 1: create and learn
-substrate = IdentitySubstrate(seed=42)
-substrate.run(duration=0.5, dt=0.001)  # warm up
-
-# Inject experiences from a work session
-experiences = [
-    "sc-neurocore has 158 lazy-loaded Python model classes",
-    "The Rust engine achieves 113 Gbit/s on AVX-512",
-    "NIR bridge verified with Norse, snnTorch, SpikingJelly",
-]
-for exp in experiences:
-    substrate.inject_experience(exp)
-    substrate.run(duration=0.2, dt=0.001)
-
-# Save
-Checkpoint.save(substrate, "identity_v1.npz")
-
-# Session 2: restore and continue
-substrate = Checkpoint.load("identity_v1.npz")
-decoder = StateDecoder(substrate)
-print("Restored context:", decoder.generate_priming_context())
-
-# The weight structure from Session 1 persists
-# New experiences build on the existing patterns
-substrate.inject_experience("Equation compiler maps ODEs to Q8.8 Verilog")
-Checkpoint.save(substrate, "identity_v2.npz")
+answers = []
+for network in (seen, unseen):
+    earlier = len(network.spike_history)
+    network.inject_experience("Spikes travel along")
+    answers.append(np.array(network.spike_history[earlier:]))
+print("spikes of the answers:", [int(answer.sum()) for answer in answers])
+print("steps with a different answer:", int(np.any(answers[0] != answers[1], axis=1).sum()))
+print(f"largest difference of a weight: {np.abs(seen.ee_weights - unseen.ee_weights).max():.4f}")
 ```
 
-## How It Works
+```text
+spikes of the answers: [14, 14]
+steps with a different answer: 0
+largest difference of a weight: 0.0094
+```
 
-1. **Encoding**: LSH maps text tokens to neuron indices. Each token activates a
-   sparse subset of cortical neurons. Repeated tokens activate the same neurons.
+Both copies answer with the same spikes in the same steps. The weights differ, but by too little to
+move a single spike. What outlives a session is the state of the network; the texts cannot be read
+back from it, so keep them elsewhere when you need them.
 
-2. **Storage**: STDP modifies excitatory-excitatory weights based on spike timing.
-   Co-active neurons strengthen their connections. The weight matrix IS the memory.
+## Further reading
 
-3. **Retrieval**: Inject a partial pattern (a few tokens). The network's attractor
-   dynamics complete the pattern — neurons that were co-active during encoding
-   fire together again.
-
-4. **Persistence**: The `.npz` checkpoint stores all neuron states (voltages,
-   gating and recovery variables), all synaptic weights and the spikes that are
-   still to be delivered. A restored substrate gives the same spikes as the saved
-   one for the same input.
-
-## Further Reading
-
-- [API: Identity Substrate](../api/identity.md) — auto-generated API docs
-- [Tutorial 24: Biological Circuits](24_biological_circuits.md) — the neuron models used
-- [Tutorial 08: Online Learning](08_online_learning_stdp.md) — STDP mechanics
+- [Identity substrate](../api/identity.md) lists the classes and what an installed package lacks.
+- [Tutorial 24: Biological Circuits](24_biological_circuits.md) builds circuits from neuron models.
+- [Tutorial 08: Online Learning](08_online_learning_stdp.md) explains STDP.

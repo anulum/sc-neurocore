@@ -1,105 +1,167 @@
-# Tutorial 63: Hardware Fault Resilience Testing
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Test how your SNN degrades under hardware faults *before* deployment.
-The resilience suite injects stuck-at faults, bit flips, dead synapses,
-and stochastic computing biases, measures accuracy degradation per
-fault rate, and identifies the most vulnerable layer.
+# Tutorial 63: How Much Damage Does a Network Survive?
 
-## Why Resilience Testing
+This tutorial measures how the accuracy of a network falls when the weights that a chip stores are damaged, as
+by radiation, wear or defects of production. The `FaultResilienceSuite` damages copies of your weight matrices,
+asks your own test for the accuracy and shows how it falls with the share of damaged weights. It works on the
+matrices alone, so it needs no hardware and fits every network that you can test as a function of its weights.
 
-FPGA and ASIC hardware develops faults over time: radiation-induced
-bit flips (space, medical), wear-out (automotive), manufacturing
-defects. An SNN that drops from 97% to 50% accuracy with 1% stuck
-weights is not deployable. One that drops to 95% is.
+The examples build on one another; run them in order.
 
-## Quick Start
+## 1. A network to damage
+
+Any function will do that takes the list of weight matrices and returns the accuracy between 0 and 1.
+Here a layer of 40 leaky neurons with random weights turns noisy pictures of eight patterns into
+spike counts, and a second layer compares the counts with the mean of each class:
 
 ```python
 import numpy as np
+
+rng = np.random.default_rng(42)
+patterns = rng.random((8, 64)) < 0.3
+labels = np.arange(400) % 8
+pictures = 0.6 * patterns[labels] + 0.4 * rng.random((400, 64))
+
+
+def spike_counts(weights, inputs, steps=30):
+    """Spikes of leaky neurons that get the same input in every step."""
+    potential = np.zeros((len(inputs), len(weights)))
+    counts = np.zeros_like(potential)
+    for _ in range(steps):
+        potential = 0.9 * potential + inputs @ weights.T
+        fired = potential >= 1.0
+        counts += fired
+        potential[fired] = 0.0
+    return counts
+
+
+hidden = 0.2 * rng.standard_normal((40, 64))
+counts = spike_counts(hidden, pictures[:200])
+centre = counts.mean(axis=0)
+readout = np.stack([counts[labels[:200] == label].mean(axis=0) for label in range(8)]) - centre
+readout /= np.linalg.norm(readout, axis=1, keepdims=True)
+
+
+def accuracy(weights):
+    scores = (spike_counts(weights[0], pictures[200:]) - centre) @ weights[1].T
+    return float(np.mean(scores.argmax(axis=1) == labels[200:]))
+
+
+print(f"accuracy without damage: {accuracy([hidden, readout]):.0%}")
+```
+
+```text
+accuracy without damage: 100%
+```
+
+## 2. More and more weights at zero
+
+```python
 from sc_neurocore.resilience import FaultResilienceSuite
 from sc_neurocore.resilience.fault_suite import FaultType
 
-rng = np.random.default_rng(42)
-
-# Your evaluation function (returns accuracy)
-def my_eval(weights):
-    # Replace with actual inference + accuracy measurement
-    # Returns float in [0, 1]
-    return 0.95 - np.mean([np.abs(w).mean() for w in weights]) * 0.1
-
-model_weights = [
-    rng.standard_normal((128, 784)).astype(np.float32) * 0.05,
-    rng.standard_normal((10, 128)).astype(np.float32) * 0.1,
-]
-
-suite = FaultResilienceSuite(eval_fn=my_eval, weights=model_weights)
-
-# Sweep stuck-at-zero faults at increasing rates
-report = suite.sweep(FaultType.STUCK_AT_ZERO, rates=[0.01, 0.05, 0.1, 0.2])
-print(report.summary())
-# Fault: STUCK_AT_ZERO
-# Rate 0.01: accuracy 94.8% (Δ -0.2%)
-# Rate 0.05: accuracy 93.1% (Δ -1.9%)
-# Rate 0.10: accuracy 89.7% (Δ -5.3%)
-# Rate 0.20: accuracy 81.2% (Δ -13.8%)
-# Critical threshold: ~8% fault rate for >5% accuracy drop
+suite = FaultResilienceSuite(eval_fn=accuracy, weights=[hidden, readout])
+report = suite.sweep(FaultType.STUCK_AT_ZERO, rates=[0.1, 0.3, 0.5, 0.7, 0.9])
+for rate, lost in report.degradation_curve(FaultType.STUCK_AT_ZERO):
+    print(f"{rate:.0%} of the weights are 0: {lost:5.1%} of the accuracy lost")
 ```
 
-## Full Audit
+```text
+10% of the weights are 0:  3.5% of the accuracy lost
+30% of the weights are 0: 10.5% of the accuracy lost
+50% of the weights are 0: 34.5% of the accuracy lost
+70% of the weights are 0: 65.5% of the accuracy lost
+90% of the weights are 0: 98.0% of the accuracy lost
+```
 
-Test all fault types across all layers:
+The weights that fail are drawn with the `seed` of the experiment, and `sweep` uses 42 for all. One draw
+can be lucky. Repeat an important point with several seeds and look at the spread:
+
+```python
+from sc_neurocore.resilience import FaultModel
+
+lost = [
+    suite.run_single(FaultModel(FaultType.STUCK_AT_ZERO, rate=0.5, seed=seed)).degradation
+    for seed in range(20)
+]
+print(f"half of the weights at 0: {np.mean(lost):.0%} lost on average, {max(lost):.0%} at worst")
+```
+
+```text
+half of the weights at 0: 53% lost on average, 73% at worst
+```
+
+## 3. The kinds of damage
+
+| `FaultType` | What happens to a damaged weight |
+|-------------|----------------------------------|
+| `STUCK_AT_ZERO`, `DEAD_SYNAPSE` | it becomes 0; the two names do the same |
+| `STUCK_AT_ONE` | it becomes 1.0, whatever the size of the other weights |
+| `WEIGHT_BIT_FLIP` | it changes its sign; no other bit is flipped |
+| `NOISY_MEMBRANE` | it gets Gaussian noise of `rate` times the spread of the matrix |
+| `BITSTREAM_BIAS` | it moves the part `rate` of the way to 0.5 |
+
+`BITSTREAM_BIAS` stands for bitstreams that a fault makes more like a fair coin. It has a meaning only
+for weights that are probabilities between 0 and 1. All six act on the weights: a fault in the
+membrane or in the logic of a neuron needs a test of its own.
+
+## 4. All kinds, layer by layer
+
+`full_audit` applies every kind to one layer at a time, at 1, 5, 10 and 20 %:
 
 ```python
 full = suite.full_audit()
-print(f"Most vulnerable layer: {full.most_vulnerable_layer()}")
-print(f"Most damaging fault: {full.most_damaging_fault()}")
-print(f"Overall resilience score: {full.resilience_score()}/100")
-
-# Per-layer, per-fault breakdown
-for layer, faults in full.layer_results.items():
-    for fault_type, result in faults.items():
-        print(f"  {layer} × {fault_type}: Δ={result.accuracy_drop:.1%} at 5% rate")
+print(full.summary())
 ```
 
-## Fault Types
+```text
+Fault Resilience Report: 48 experiments
+  stuck_at_0: mean_deg=0.006, max_deg=0.030
+  stuck_at_1: mean_deg=0.388, max_deg=0.875
+  weight_bit_flip: mean_deg=0.112, max_deg=0.455
+  dead_synapse: mean_deg=0.006, max_deg=0.030
+  noisy_membrane: mean_deg=0.000, max_deg=0.000
+  bitstream_bias: mean_deg=0.009, max_deg=0.070
+  Most vulnerable layer: 0
+```
 
-| Type | Effect | SC-Specific? | Severity |
-|------|--------|:------------:|----------|
-| `STUCK_AT_ZERO` | Weights clamped to 0 | No | High (silences synapses) |
-| `STUCK_AT_ONE` | Weights clamped to 1 | No | High (saturates activity) |
-| `WEIGHT_BIT_FLIP` | Random bit flipped in Q8.8 | No | Medium (depends on bit position) |
-| `DEAD_SYNAPSE` | Entire connections zeroed | No | High (structural damage) |
-| `NOISY_MEMBRANE` | Gaussian noise on membrane | No | Low (SNNs are noise-tolerant) |
-| `BITSTREAM_BIAS` | SC probability bias toward 0.5 | **Yes** | Medium (degrades SC precision) |
+The mean over all rates hides much. Each experiment is in `full.results`:
 
-The `BITSTREAM_BIAS` fault exists only where numbers are bitstreams: it
-models correlated LFSR streams, whose probabilities drift toward 0.5.
+```python
+for result in full.results:
+    if result.fault_rate == 0.2:
+        print(f"layer {result.layer_index}, {result.fault_type.value:16}{result.degradation:6.1%} lost")
+```
 
-## Hardening Strategies
+```text
+layer 0, stuck_at_0        1.5% lost
+layer 1, stuck_at_0        0.0% lost
+layer 0, stuck_at_1       87.5% lost
+layer 1, stuck_at_1       37.5% lost
+layer 0, weight_bit_flip  45.5% lost
+layer 1, weight_bit_flip  17.5% lost
+layer 0, dead_synapse      1.5% lost
+layer 1, dead_synapse      0.0% lost
+layer 0, noisy_membrane    0.0% lost
+layer 1, noisy_membrane    0.0% lost
+layer 0, bitstream_bias    7.0% lost
+layer 1, bitstream_bias    0.0% lost
+```
 
-If resilience testing reveals vulnerability, SC-NeuroCore provides
-mitigation:
+## 5. What to do about it
 
-| Strategy | How | Accuracy Cost |
-|----------|-----|:------------:|
-| Mismatch-aware training (Tutorial 48) | Inject faults during training | <1% |
-| Weight redundancy | Duplicate critical synapses | 0% (more resources) |
-| Error-correcting codes | SECDED on weight BRAMs | 0% (adds parity bits) |
-| Threshold homeostasis (Tutorial 68) | Auto-regulate after faults | ~1% |
+- Limit the size of a weight. A weight that sticks at the largest value harms a network more than one
+  that disappears, so keep the range that the memory can hold close to the range you use.
+- Protect the layer that loses most first, for instance with an error-correcting code in its memory.
+- Train with the faults you expect: damage the weights in each step of the training with
+  `suite.inject_fault` or a function of your own.
 
-## Comparison
+Measure again after each change; none of them helps every network.
 
-| Feature | SC-NeuroCore | Lava | snnTorch |
-|---------|:-----------:|:----:|:--------:|
-| Fault injection | 6 types | No | No |
-| Per-layer vulnerability | Yes | No | No |
-| SC-specific faults | Yes | No | No |
-| Automated sweep | Yes | No | No |
-| Resilience scoring | Yes | No | No |
+## Further reading
 
-## References
-
-- Schuman et al. (2022). "Resilience and Robustness of Spiking Neural
-  Networks for Neuromorphic Systems." IJCNN 2022.
-- El-Sayed et al. (2018). "Spiking neural network robustness to
-  permanent hardware faults." Neural Computing and Applications.
+- [Resilience](../api/resilience.md) lists the classes.
+- [Tutorial 27: Fault Tolerance](27_fault_tolerance.md) damages bitstreams instead of weights.
+- [Tutorial 48: Digital Twin](48_digital_twin.md) varies the weights as a production process does.
+- C. D. Schuman et al.: Resilience and robustness of spiking neural networks for neuromorphic systems. IJCNN 2020.

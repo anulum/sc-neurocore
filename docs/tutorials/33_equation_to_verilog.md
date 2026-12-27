@@ -13,10 +13,8 @@ The registered emitter owns state and clocking. The folded emitter exposes
 state and selected parameters on ports so one processing element can be
 time-multiplexed across a population.
 
-The Python compiler is the maintained authority for this code-generation
-surface. Historical Go, Julia, Mojo, and Rust-safety files were unwired,
-non-executable generated stubs and have been removed; they were never valid
-compiler implementations or benchmark peers.
+The examples build on one another; run them in order. They write their files into
+the current folder.
 
 ## 1. Compile a registered neuron
 
@@ -33,12 +31,16 @@ neuron, verilog = equation_to_fpga(
     module_name="custom_lif",
 )
 
-for step in range(200):
-    if neuron.step(I=25.0):
-        print(f"spike at step {step}")
+print("spikes at steps", [step for step in range(200) if neuron.step(I=2.0)])
 
 with open("custom_lif.v", "w", encoding="utf-8") as stream:
     stream.write(verilog)
+print([line.strip() for line in verilog.splitlines() if "output" in line])
+```
+
+```text
+spikes at steps [138]
+['output reg spike_out,', 'output reg signed [15:0] v_out']
 ```
 
 The generated module has `clk`, active-low `rst_n`, fixed-point `I_t`,
@@ -59,7 +61,7 @@ choose the Equation IR profile with `function_lowering` set to `v2` or pass
 function in the model, including functions supported in both modes.
 
 ```python
-neuron, verilog = equation_to_fpga(
+trial, trial_verilog = equation_to_fpga(
     "dv/dt = exp(I) - v", dt=1.0, module_name="trial", function_lowering="v2"
 )
 ```
@@ -92,7 +94,7 @@ kernel or compiling the model to native IR.
 from sc_neurocore.compiler.equation_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
-neuron = EquationNeuron(
+fhn = EquationNeuron(
     equations={
         "v": "v - v * v * v / 3.0 - w + I",
         "w": "epsilon * (v + a - b * w)",
@@ -105,7 +107,13 @@ neuron = EquationNeuron(
     method="rk4",
 )
 
-verilog = compile_to_verilog(neuron, module_name="sc_fhn_rk4")
+fhn_verilog = compile_to_verilog(fhn, module_name="sc_fhn_rk4")
+print("spikes at steps", [step for step in range(1000) if fhn.step(I=0.8)])
+fhn.reset()
+```
+
+```text
+spikes at steps [18, 403, 769]
 ```
 
 Unsupported integration methods are rejected by `EquationNeuron` before
@@ -130,7 +138,6 @@ backward wrap with an upward threshold crossing:
 ```python
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
-period = 6.283185307179586
 candidate = (
     "theta_prev + dt * ((1.0 - cos(theta_prev)) + "
     "(1.0 + cos(theta_prev)) * gain * I)"
@@ -149,6 +156,11 @@ theta = EquationNeuron(
     dt=1.0,
     method="map",
 )
+print("spikes at steps", [step for step in range(200) if theta.step(I=0.5)])
+```
+
+```text
+spikes at steps [22, 66, 111, 155]
 ```
 
 A resetting model uses level-style commit logic even if its detection marker is
@@ -161,9 +173,15 @@ The default is signed Q8.8: 16 total bits, 8 fractional bits, range
 `[-128, 127.99609375]`, and resolution `1/256`.
 
 ```python
-verilog_q88 = compile_to_verilog(neuron, data_width=16, fraction=8)
-verilog_q412 = compile_to_verilog(neuron, data_width=16, fraction=12)
-verilog_q1616 = compile_to_verilog(neuron, data_width=32, fraction=16)
+for data_width, fraction in ((16, 8), (16, 12), (32, 16)):
+    source = compile_to_verilog(fhn, data_width=data_width, fraction=fraction)
+    print(next(line for line in source.splitlines() if "Fixed-point" in line))
+```
+
+```text
+// Fixed-point: Q8.8 (16-bit signed), function_lowering=lut-v1
+// Fixed-point: Q4.12 (16-bit signed), function_lowering=lut-v1
+// Fixed-point: Q16.16 (32-bit signed), function_lowering=lut-v1
 ```
 
 A non-zero `dt` that quantises to zero is rejected. Increase the fractional
@@ -248,9 +266,17 @@ format. Q16.16 retains a nonzero divisor.
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
 alpha = UniversalNeuron.from_schema("alpha")
-rtl = alpha.to_verilog(
+alpha_verilog = alpha.to_verilog(
     "alpha_filter", data_width=32, fraction=16, function_lowering="v2"
 )
+try:
+    alpha.to_verilog("alpha_filter")
+except ValueError as reason:
+    print(reason)
+```
+
+```text
+equation v: divisor '(1.0 / tau_v - 1.0 / tau_inh) * (1.0 / tau_v - 1.0 / tau_inh)' encodes zero in Q8.8; use a nonzero divisor or a format that preserves it
 ```
 
 Check the [equation compiler contract](../api/compiler.md#41-equation-compiler)
@@ -267,14 +293,12 @@ lowerer:
 | `log` | 256 | `[1/256, 8 + 1/256)` | `1/32` |
 | `sqrt` | 16 | `[0, 7.5]` | `1/2` |
 
-Each table returns the function's value at the sample point at or below the
-argument; there is no interpolation, and an argument outside the domain reads the
-nearest endpoint. The approximation error therefore depends on the argument
-range a model reaches. The bit-true co-simulation does not measure it, because
-the C/Rust kernel reads the same tables; `sc_neurocore.compiler.lut_accuracy`
-measures it against the Python model per function and format, the hardware
-numeric contract reports it for every table a neuron uses, and
-[the lut-v1 accuracy report](../validation/lut_accuracy_v1.md) lists it. Model-level co-simulation against the Python model defines the
+Each table returns the function's value at the sample point at or below the argument; there is no interpolation, and
+an argument outside the domain reads the nearest endpoint. The approximation error therefore depends on the argument
+range a model reaches. The bit-true co-simulation does not measure it, because the C/Rust kernel reads the same
+tables; `sc_neurocore.compiler.lut_accuracy` measures it against the Python model per function and format, the
+hardware numeric contract reports it for every table a neuron uses, and [the lut-v1 accuracy
+report](../validation/lut_accuracy_v1.md) lists it. Model-level co-simulation against the Python model defines the
 accepted state and event envelope.
 
 The index is `(x - lo) >> shift`, computed in a signed width that holds every
@@ -311,22 +335,18 @@ the tables with function units that reduce the argument and interpolate:
 | `round`, `heaviside(x, at_zero)` | exact ties-to-even rounding or sign selection with a dynamic zero value (v2 only) |
 | `floor`, `ceil`, `trunc`, `sign` | exact integer arithmetic, no table (also used by `lut-v1`) |
 
-Each unit is written once as a 64-bit integer program
-(`sc_neurocore.compiler.function_unit_programs`) and emitted as Verilog wires and
-as C or Rust statements, so the RTL and the bit-true kernel are identical; both
-equal the separately written integer reference `sc_neurocore.compiler.function_units`
-(checked by Icarus, gcc with undefined-behaviour checks, and rustc with overflow
-checks). The units accept words of at most 32 bits with
-`data_width + fraction <= 61`; other formats are refused. `sinh`, `tan`,
-`arctan`, `arcsin`, `arccos`, `exp2`, `log2`, `log10`, `expm1`, `log1p`, `softplus`, `atan2`, `erf`, `round` and `heaviside`
-exist only in `v2`; the exact `floor`, `ceil`, `trunc` and `sign` work in both
-lowerings. Most names are bound in the Python model to the NumPy functions of
-the same name (`erf` to `scipy.special.erf`). `softplus` uses
-`numpy.logaddexp(0, x)` for finite real inputs, and `atan2` canonicalises signed
-zeros. `log` of a non-positive input is the most negative code, `sqrt` of a negative
-input is 0, and `x ** (1/3)` of a negative input is `-(|x| ** (1/3))`; `log2`,
-`log10` and `log1p` follow `log`, and `arcsin`/`arccos` of `|x| > 1` take their
-values at `±1`. The Python model raises or returns NaN for these inputs.
+Each unit is written once as a 64-bit integer program (`sc_neurocore.compiler.function_unit_programs`) and emitted
+as Verilog wires and as C or Rust statements, so the RTL and the bit-true kernel are identical; both equal the
+separately written integer reference `sc_neurocore.compiler.function_units` (checked by Icarus, gcc with
+undefined-behaviour checks, and rustc with overflow checks). The units accept words of at most 32 bits with
+`data_width + fraction <= 61`; other formats are refused. `sinh`, `tan`, `arctan`, `arcsin`, `arccos`, `exp2`,
+`log2`, `log10`, `expm1`, `log1p`, `softplus`, `atan2`, `erf`, `round` and `heaviside` exist only in `v2`; the exact
+`floor`, `ceil`, `trunc` and `sign` work in both lowerings. Most names are bound in the Python model to the NumPy
+functions of the same name (`erf` to `scipy.special.erf`). `softplus` uses `numpy.logaddexp(0, x)` for finite real
+inputs, and `atan2` canonicalises signed zeros. `log` of a non-positive input is the most negative code, `sqrt` of a
+negative input is 0, and `x ** (1/3)` of a negative input is `-(|x| ** (1/3))`; `log2`, `log10` and `log1p` follow
+`log`, and `arcsin`/`arccos` of `|x| > 1` take their values at `±1`. The Python model raises or returns NaN for
+these inputs.
 
 At every code of the 16-bit formats every unit is correctly rounded (0.5 LSB),
 except `cosh` and `sinh` (0.63 LSB) and `tan` (0.52 LSB). Near a pole of `tan` the
@@ -363,7 +383,7 @@ expressions:
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
-neuron = EquationNeuron(
+noisy = EquationNeuron(
     equations={"v": "-v + I + 0.5*randn()"},
     state={"v": 0.0},
     dt=0.1,
@@ -372,8 +392,12 @@ neuron = EquationNeuron(
     rng_seed=2026,
     random_stream=3,
 )
-assert neuron.equations == {"v": "-v + I + 0.5*randn(0)"}
-verilog = compile_to_verilog(neuron, "noisy_lif", 16, 8)
+print(noisy.equations)
+noisy_verilog = compile_to_verilog(noisy, "noisy_lif", 16, 8)
+```
+
+```text
+{'v': '-v + I + 0.5*randn(0)'}
 ```
 
 Every call draws one Philox4x32-10 block at counter `(site, step, stream)` with
@@ -385,39 +409,30 @@ site; a literal written by hand is kept and may not repeat.
 `random_stream` separates instances that share a seed. A draw is a function of
 its counter only, so a site evaluated twice in one step returns the same number.
 
-In RTL the module gains parameters `P_RNG_SEED` and `P_RNG_STREAM` (defaults
-from the neuron) and a 64-bit `rng_step` register, cleared by reset and
-advanced on every step. The bit-true C and Rust kernels carry `rng_step` in
-their state and the constants `SC_RNG_SEED` and `SC_RNG_STREAM`. `rand()` is
-`floor(rand·2^fraction)` of the model's value exactly; `randn()` is an integer
-Box–Muller (`sqrt(-2 ln u1)·cos(2π u2)` with the v2 logarithm, square root and
-quarter-wave cosine; near `u1 = 1`, where the radius is steep, `-ln u1` is
-summed as a series), saturated to the word. Its code is within half an LSB plus
-the transform's own error, `NORMAL_TRANSFORM_ERROR = 2^-24` (measured, largest
-seen 3.1·10^-8), of the model's value clipped to the word, so at most
-`0.5 + 2^(fraction-24)` LSB: about 0.504 LSB at a 16-bit fraction, but up to
-32.5 LSB at Q3.29; a high fraction gains resolution, not accuracy. Where the
-full fraction matters, `random_precision="exact"` (on `compile_to_verilog`,
-`compile_to_datapath`, the bit-true kernels, `hardware_numeric_contract` and the
-CLI flag `--random-precision exact`) lowers `randn()` with 60-bit internals
-(`sc_neurocore.compiler.exact_normal`: 31-bit-limb products, a table-and-series
-logarithm, Newton inverse square root, a 32-bit-turn cosine) and rounds once,
-so every code is within `0.5 + 2^(fraction-45)` LSB of the exact transform
-(measured transform error 1.4·10^-14): 0.50002 LSB at Q3.29. It is an option, not
-the default — the unit is larger — and the standard RTL is unchanged. RTL, C
-and Rust equal the integer reference (`tests/test_exact_randn.py`). `poisson(lam)` inverts the distribution on word 0: the
-count is the number of thresholds `ceil(2^32·CDF(k))` at or below the word, so
-the model, the RTL and the kernel return the same count, the exact inversion of
-a 32-bit uniform. Its mean must be a constant in `[0, 100]` in compiled
-expressions (the thresholds, at most 168, are built with the unit); the Python
-model also accepts a variable mean for `poisson()`. A variable mean compiles as
-`poisson_grid(lam)`: the mean (any expression, evaluated as a word) is floored
-to a multiple of 1/16 and clamped to `[0, 16]`, and word 0 is compared with the
-exact thresholds of that grid mean, held in tables of 257 rows (47 thresholds,
-packed three to a row); the model applies the same grid, so the count is the
-exact inversion for the grid mean in the model, the RTL and both kernels. All of
-them are built from the same integer programs in either function lowering, and
-the RTL equals the kernel bit for bit.
+In RTL the module gains parameters `P_RNG_SEED` and `P_RNG_STREAM` (defaults from the neuron) and a 64-bit
+`rng_step` register, cleared by reset and advanced on every step. The bit-true C and Rust kernels carry `rng_step`
+in their state and the constants `SC_RNG_SEED` and `SC_RNG_STREAM`. `rand()` is `floor(rand·2^fraction)` of the
+model's value exactly; `randn()` is an integer Box–Muller (`sqrt(-2 ln u1)·cos(2π u2)` with the v2 logarithm, square
+root and quarter-wave cosine; near `u1 = 1`, where the radius is steep, `-ln u1` is summed as a series), saturated
+to the word. Its code is within half an LSB plus the transform's own error, `NORMAL_TRANSFORM_ERROR = 2^-24`
+(measured, largest seen 3.1·10^-8), of the model's value clipped to the word, so at most `0.5 + 2^(fraction-24)`
+LSB: about 0.504 LSB at a 16-bit fraction, but up to 32.5 LSB at Q3.29; a high fraction gains resolution, not
+accuracy. Where the full fraction matters, `random_precision="exact"` (on `compile_to_verilog`,
+`compile_to_datapath`, the bit-true kernels, `hardware_numeric_contract` and the CLI flag `--random-precision
+exact`) lowers `randn()` with 60-bit internals (`sc_neurocore.compiler.exact_normal`: 31-bit-limb products, a
+table-and-series logarithm, Newton inverse square root, a 32-bit-turn cosine) and rounds once, so every code is
+within `0.5 + 2^(fraction-45)` LSB of the exact transform (measured transform error 1.4·10^-14): 0.50002 LSB at
+Q3.29. It is an option, not the default — the unit is larger — and the standard RTL is unchanged. RTL, C and Rust
+equal the integer reference (`tests/test_exact_randn.py`). `poisson(lam)` inverts the distribution on word 0: the
+count is the number of thresholds `ceil(2^32·CDF(k))` at or below the word, so the model, the RTL and the kernel
+return the same count, the exact inversion of a 32-bit uniform. Its mean must be a constant in `[0, 100]` in
+compiled expressions (the thresholds, at most 168, are built with the unit); the Python model also accepts a
+variable mean for `poisson()`. A variable mean compiles as `poisson_grid(lam)`: the mean (any expression, evaluated
+as a word) is floored to a multiple of 1/16 and clamped to `[0, 16]`, and word 0 is compared with the exact
+thresholds of that grid mean, held in tables of 257 rows (47 thresholds, packed three to a row); the model applies
+the same grid, so the count is the exact inversion for the grid mean in the model, the RTL and both kernels. All of
+them are built from the same integer programs in either function lowering, and the RTL equals the kernel bit for
+bit.
 
 A folded processing element (`compile_to_datapath`) takes the step counter and
 stream on the inputs `rng_step` and `P_RNG_STREAM` (with the parameter
@@ -437,7 +452,7 @@ the `graded` processes of Lava do:
 ```python
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
-neuron = EquationNeuron(
+graded = EquationNeuron(
     equations={"v": "v + I"},
     state={"v": 0.0},
     dt=1.0,
@@ -446,6 +461,14 @@ neuron = EquationNeuron(
     reset={"v": "0.0"},
     spike_value="v",
 )
+for current in (0.25, 0.5, 0.125):
+    print(graded.step(I=current), graded.last_spike_value)
+```
+
+```text
+0 0.0
+1 0.75
+0 0.0
 ```
 
 On a spike the expression is evaluated where the reset rules are (the
@@ -477,10 +500,15 @@ registers. State arrives on `<state>_reg` ports and leaves on
 from sc_neurocore.compiler.equation_compiler import compile_to_datapath
 
 pe = compile_to_datapath(
-    neuron,
+    fhn,
     module_name="sc_fhn_pe",
     param_ports=("a", "b", "epsilon"),
 )
+print("clocked:", "posedge" in fhn_verilog, "posedge" in pe)
+```
+
+```text
+clocked: True False
 ```
 
 Named `param_ports` must exist in the model. Unlisted parameters remain module
@@ -513,16 +541,13 @@ its sample from the scheduler. Generated C and Rust own the same stream in
 again to replay a run. Each step advances the stream even when the encoded
 probability is zero or one.
 
-`EquationNeuron(..., threshold_rng="philox")` replaces the LFSR by the
-counter-based draws: a step fires when `rand()` of the reserved call site
-`STOCHASTIC_SITE = 2**31` is below the probability (`p`, or `1 - exp(-rate·dt)`
-for an escape rate), keyed by `rng_seed` and `random_stream`, so every neuron
-has its own stream and the trial resolves `p` to `2**-32`. The compiler
-(`compiler.philox_threshold`) lowers it as the level threshold `rand(S) < p`:
-the registered and folded RTL, the C kernel and the Rust kernel all compile it. In a format with `f` fraction bits the comparison
-is `floor(word0 / 2**(32 - f)) < P`, the model's decision whenever `p` is the
-code `P / 2**f` exactly (`tests/test_philox_threshold.py`). The LFSR stays the
-default.
+`EquationNeuron(..., threshold_rng="philox")` replaces the LFSR by the counter-based draws: a step fires when
+`rand()` of the reserved call site `STOCHASTIC_SITE = 2**31` is below the probability (`p`, or `1 - exp(-rate·dt)`
+for an escape rate), keyed by `rng_seed` and `random_stream`, so every neuron has its own stream and the trial
+resolves `p` to `2**-32`. The compiler (`compiler.philox_threshold`) lowers it as the level threshold `rand(S) < p`:
+the registered and folded RTL, the C kernel and the Rust kernel all compile it. In a format with `f` fraction bits
+the comparison is `floor(word0 / 2**(32 - f)) < P`, the model's decision whenever `p` is the code `P / 2**f` exactly
+(`tests/test_philox_threshold.py`). The LFSR stays the default.
 
 ## 8. Generate and compile a testbench
 
@@ -530,13 +555,14 @@ default.
 from sc_neurocore.compiler.equation_compiler import generate_testbench
 
 testbench = generate_testbench(
-    neuron,
+    fhn,
     module_name="sc_fhn_rk4",
     n_steps=200,
     input_current=0.8,
 )
-with open("tb_sc_fhn_rk4.v", "w", encoding="utf-8") as stream:
-    stream.write(testbench)
+for name, source in (("sc_fhn_rk4.v", fhn_verilog), ("tb_sc_fhn_rk4.v", testbench)):
+    with open(name, "w", encoding="utf-8") as stream:
+        stream.write(source)
 ```
 
 The first rising edge after reset starts step one. For pipelined RTL pass

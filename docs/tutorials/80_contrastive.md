@@ -1,158 +1,136 @@
-# Tutorial 80: Contrastive Self-Supervised Learning for SNNs
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Train SNN representations without labelled data. SC-NeuroCore provides
-two approaches: InfoNCE contrastive loss for spike-rate representations,
-and CSDP — a biologically plausible local learning rule that extends
-Hinton's Forward-Forward algorithm to spiking circuits.
+# Tutorial 80: Learn From Data Without Labels
 
-## Why Self-Supervised SNNs
+This tutorial shows two ways in which a spiking network can learn from data without labels. The first shows a
+network two changed copies of one sample and asks that their answers resemble each other more than those of
+different samples. The second shows it real and spoilt samples and asks that the real ones cause more activity.
+`sc_neurocore.contrastive` has the measure of the first and a learning rule for the second, both in NumPy.
 
-Labelled data is expensive. Self-supervised learning extracts useful
-representations from unlabelled spike data — then a small labelled set
-fine-tunes the readout. This is critical for neuromorphic sensors (DVS
-cameras, tactile arrays) where labelling is impractical.
+The examples build on one another; run them in order.
 
-| Approach | Labels Needed | Biological Plausibility | Hardware |
-|----------|:------------:|:-----------------------:|:--------:|
-| Supervised backprop | All | No | GPU |
-| Contrastive (InfoNCE) | None (pretraining) | No | GPU |
-| CSDP (Forward-Forward) | None (pretraining) | Yes | Neuromorphic/FPGA |
+## 1. Do two views of a sample belong together?
 
-## SpikeContrastiveLoss (InfoNCE)
-
-The contrastive loss pulls augmented views of the same input together
-and pushes different inputs apart in spike-rate representation space:
+`SpikeContrastiveLoss` takes two batches of spike rates, one row for each sample. Row `i` of both must come
+from the same sample. It compares the direction of each row of the first batch with all rows of the second,
+and is the smaller the more clearly the right one stands out:
 
 ```python
 import numpy as np
 from sc_neurocore.contrastive import SpikeContrastiveLoss
 
-loss_fn = SpikeContrastiveLoss(temperature=0.5)
+rng = np.random.default_rng(0)
+rates = rng.random((16, 64))
+changed = (rates + 0.1 * rng.standard_normal(rates.shape)).clip(0, 1)
+others = rng.random((16, 64))
 
-rng = np.random.RandomState(42)
-batch_size = 16
-embed_dim = 128
-
-# Two augmented views of the same 16 samples
-view_a = np.abs(rng.randn(batch_size, embed_dim)).astype(np.float32)
-view_b = view_a + rng.randn(batch_size, embed_dim).astype(np.float32) * 0.1
-
-loss = loss_fn.compute(view_a, view_b)
-print(f"Contrastive loss: {loss:.4f}")
-
-# Lower loss → views of same sample are closer than views of different samples
-# After training, the encoder produces representations where similar inputs
-# have similar spike patterns
+for temperature in (0.5, 0.1):
+    loss = SpikeContrastiveLoss(temperature=temperature)
+    print(f"temperature {temperature}: same samples {loss.compute(rates, changed):.2f}, "
+          f"other samples {loss.compute(rates, others):.2f}")
+print(f"guessing: {np.log(16):.2f}")
 ```
-
-### How It Works
-
-1. **Augment:** Each input gets two augmented versions (jitter, dropout,
-   temporal shift for spike trains)
-2. **Encode:** SNN encodes both views into spike-rate vectors
-3. **Contrast:** InfoNCE loss maximises similarity of same-input pairs,
-   minimises similarity of different-input pairs
-4. **Fine-tune:** Freeze encoder, train linear readout on small labelled set
-
-## CSDP: Biologically Plausible Contrastive Learning
-
-Contrastive Spike-Driven Plasticity extends the Forward-Forward
-algorithm (Hinton 2022) to spiking circuits. Each layer computes a
-"goodness" score from its spike pattern and learns locally — no
-backpropagation needed:
-
-```python
-import numpy as np
-from sc_neurocore.contrastive import CSDPRule
-
-csdp = CSDPRule(lr=0.01, decay=0.001)
-W = np.random.randn(64, 128).astype(np.float32) * 0.01
-
-# Positive phase: real data → Hebbian update (increase goodness)
-pos_pre = (rng.random(128) > 0.5).astype(np.float32)
-pos_post = (rng.random(64) > 0.5).astype(np.float32)
-
-# Negative phase: corrupted data → anti-Hebbian update (decrease goodness)
-neg_pre = rng.random(128).astype(np.float32)  # random noise
-neg_post = (rng.random(64) > 0.5).astype(np.float32)
-
-# One contrastive step
-W = csdp.contrastive_step(W, pos_pre, pos_post, neg_pre, neg_post)
-
-# Goodness score: real data should score higher than corrupted
-pos_goodness = csdp.goodness(pos_post)
-neg_goodness = csdp.goodness(neg_post)
-print(f"Positive goodness: {pos_goodness:.3f}")
-print(f"Negative goodness: {neg_goodness:.3f}")
-print(f"Margin: {pos_goodness - neg_goodness:.3f}")
-```
-
-### CSDP Learning Rule
-
-For each layer independently:
 
 ```text
-Positive phase: dW = lr * spike_post * spike_pre^T      (Hebbian)
-Negative phase: dW = -lr * spike_post * spike_pre^T     (anti-Hebbian)
+temperature 0.5: same samples 2.36, other samples 2.76
+temperature 0.1: same samples 0.99, other samples 2.73
+guessing: 2.77
 ```
 
-The layer learns to produce high "goodness" (sum of squared spike rates)
-for real data and low goodness for corrupted data. No error
-backpropagation between layers — each layer learns independently.
+The logarithm of the batch size is the loss of an encoder that cannot tell the samples apart. Compare with
+it, and only between batches of one size.
 
-### Why CSDP Matters for Hardware
-
-CSDP's local learning rule maps directly to on-chip STDP:
-
-- No global error signal needed
-- No backward pass through the network
-- Each synapse updates based on local pre/post spike timing
-- Runs on neuromorphic chips (Loihi, BrainScaleS) and FPGA
-
-## Training Recipe
+Spike rates are never negative, so all rows point into a similar direction and even the right pairs come out
+near the value of guessing. Two things help: a lower `temperature`, and taking the mean rate of each neuron
+away first:
 
 ```python
-# Phase 1: Self-supervised pretraining with CSDP (no labels)
-for epoch in range(100):
-    for x_batch in unlabelled_loader:
-        # Positive: real data
-        pos_spikes = encode(x_batch)
-        # Negative: corrupted data (random shuffle, noise, etc.)
-        neg_spikes = encode(corrupt(x_batch))
-
-        for layer_w, pos_pre, pos_post, neg_pre, neg_post in zip(
-            weights,
-            positive_presynaptic_rates,
-            positive_postsynaptic_rates,
-            negative_presynaptic_rates,
-            negative_postsynaptic_rates,
-        ):
-            layer_w = csdp.contrastive_step(
-                layer_w,
-                pos_pre=pos_pre,
-                pos_post=pos_post,
-                neg_pre=neg_pre,
-                neg_post=neg_post,
-            )
-
-# Phase 2: Fine-tune readout with small labelled set
-readout_weights = train_readout(frozen_encoder, labelled_data)
+loss = SpikeContrastiveLoss(temperature=0.5)
+print(f"rates as they are:  {loss.compute(rates, changed):.2f}")
+print(f"without their mean: {loss.compute(rates - rates.mean(axis=0), changed - changed.mean(axis=0)):.2f}")
 ```
 
-## Comparison
+```text
+rates as they are:  2.36
+without their mean: 1.12
+```
 
-| Surface | SC-NeuroCore contract |
-|---------|-----------------------|
-| InfoNCE for spikes | Finite 2-D spike-rate batches with deterministic NumPy implementation |
-| CSDP updates | Exact positive and negative local matrix updates with validation guards |
-| Polyglot mirrors | Rust, Julia, and Mojo validation sources tracked under `src/sc_neurocore/accel/` |
-| Benchmark evidence | `benchmarks/results/bench_contrastive_ssl.json` records local non-isolated regression evidence |
+`compute` returns a number and no gradient. It serves to judge an encoder. To train one, write the same formula
+in PyTorch: it is the cross entropy of the similarities divided by the temperature, with sample `i` as the right
+class of row `i`. [Tutorial 57](57_spike_augmentation.md) shows how to make the changed copies.
 
-## References
+## 2. More activity for real samples
 
-- Hinton (2022). "The Forward-Forward Algorithm: Some Preliminary
-  Investigations." arXiv:2212.13345.
-- Ororbia & Mali (2024). "Contrastive Spike-Driven Plasticity."
-  Science Advances.
-- Chen et al. (2020). "A Simple Framework for Contrastive Learning
-  of Visual Representations." ICML 2020.
+`CSDPRule` changes the weights of one layer from the activity before and behind it. A real sample strengthens
+the connections between active neurons, a spoilt one weakens them:
+
+```text
+real:    W += lr * post * pre^T - decay * W
+spoilt:  W -= lr * post * pre^T
+```
+
+`goodness` is the sum of the squared activities. Here the samples are four noisy patterns, and a spoilt sample is
+a real one with its pixels in random order:
+
+```python
+from sc_neurocore.contrastive import CSDPRule
+
+patterns = rng.random((4, 64)) < 0.3
+
+
+def real(number):
+    chosen = patterns[rng.integers(0, 4, number)]
+    return 0.9 * chosen + 0.1 * rng.random((number, 64))
+
+
+def spoilt(number):
+    return rng.permuted(real(number), axis=1)
+
+
+def answer(weights, sample):
+    return (weights @ sample).clip(0, 1)
+
+
+rule = CSDPRule(lr=0.01, decay=0.001)
+weights = 0.1 * rng.standard_normal((32, 64))
+for step in range(1001):
+    if step in (0, 100, 300, 1000):
+        good, bad = (
+            np.mean([rule.goodness(answer(weights, sample)) for sample in make(200)])
+            for make in (real, spoilt)
+        )
+        print(f"after {step:4} steps: real {good:4.1f}, spoilt {bad:4.1f}")
+    x, y = real(1)[0], spoilt(1)[0]
+    weights = rule.contrastive_step(
+        weights, pos_pre=x, pos_post=answer(weights, x), neg_pre=y, neg_post=answer(weights, y)
+    )
+```
+
+```text
+after    0 steps: real  3.0, spoilt  2.8
+after  100 steps: real 20.2, spoilt 14.3
+after  300 steps: real 23.0, spoilt 18.4
+after 1000 steps: real 23.0, spoilt 19.0
+```
+
+The rule needs only what the two ends of a connection know: no error comes back from later layers. But look at
+the numbers. Both values grow, because a real sample is always strengthened, however good its answer is
+already. The neurons run into their limit, and the difference does not go on growing. The method of Ororbia
+prevents this with a signal that fades when the goodness is on the right side of a threshold; the class has no
+such signal. Stop early, measure on samples that you kept back, or scale the steps yourself: `positive_update`
+and `negative_update` can be called one by one.
+
+## 3. From there to a classifier
+
+Labels come in at the end. Keep the weights, compute the answers for the few samples with labels, and train a
+readout on them, for instance with the least squares of [Tutorial 74](74_reservoir.md). Compare it with a readout on
+the same layer with random weights. That is the test that tells whether the training without labels was
+worth it.
+
+## Further reading
+
+- [Contrastive learning](../api/contrastive.md) lists the parameters.
+- T. Chen et al.: A simple framework for contrastive learning of visual representations. ICML 2020.
+- G. Hinton: The forward-forward algorithm: some preliminary investigations. arXiv:2212.13345, 2022.
+- A. G. Ororbia: Contrastive signal-dependent plasticity: self-supervised learning in spiking neural circuits.
+  Science Advances 10, 2024.

@@ -1,85 +1,110 @@
-# Tutorial 68: Homeostatic Network Regulation
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Self-stabilising SNNs that maintain healthy activity levels without
-manual tuning. Homeostasis adjusts thresholds and the learning rate to
-keep firing rates in a target range, even as inputs change or the network
-learns new tasks; a sleep phase keeps the weights in range.
+# Tutorial 68: Keep a Network Active, but Not Too Active
 
-The regulator provides bounded feedback for training or deployment loops.
+When the input or the weights of a spiking network change, it can fall silent or fire without pause. In
+both cases it computes nothing. Nerve cells counter this slowly: a neuron that fires too much becomes
+less excitable. `sc_neurocore.homeostasis` has two simple tools of this kind. `NetworkRegulator` moves
+the thresholds of a layer, and `SleepConsolidation` draws weights that grew too far back to a normal size.
 
-## Why Homeostasis
+The examples build on one another; run them in order.
 
-Without regulation, SNNs are fragile:
+## 1. One correction
 
-- Too much excitation → runaway activity → epileptic-like seizures
-- Too much inhibition → network goes silent → no computation
-- Training changes weights → activity drifts → performance degrades
-
-Biological neural circuits solve this with homeostatic plasticity:
-negative feedback loops that stabilise activity over hours to days.
-
-## Network Regulator
+The regulator compares the mean rate of a population with a target and moves all thresholds by one step
+when the rate has left the band around it:
 
 ```python
 import numpy as np
 from sc_neurocore.homeostasis import NetworkRegulator
 
-reg = NetworkRegulator(
-    target_rate=0.1,       # target: 10% of neurons active per timestep
-    rate_tolerance=0.5,    # acceptable population-rate band around target
-    threshold_step=0.01,   # how much to adjust thresholds per step
-    lr_scale_factor=0.95,  # high variance multiplies LR by this factor
+regulator = NetworkRegulator(
+    target_rate=0.1,      # spikes per neuron and step
+    rate_tolerance=0.5,   # the band is 0.05 to 0.15
+    threshold_step=0.02,
 )
 
-# Simulated network state
 rng = np.random.default_rng(42)
-n_neurons = 128
-firing_rates = rng.random(n_neurons).astype(np.float32) * 0.2 + 0.16
-thresholds = np.ones(n_neurons, dtype=np.float32)
-learning_rate = 0.001
-model_weights = [rng.standard_normal((64, 128)).astype(np.float32) * 0.1]
-
-# One regulation step
-new_thresholds, new_lr, metrics = reg.regulate(
-    firing_rates, thresholds, learning_rate, weights=model_weights,
+rates = rng.uniform(0.16, 0.36, 128)
+weights = [0.1 * rng.standard_normal((64, 128))]
+thresholds, learning_rate, metrics = regulator.regulate(
+    rates, thresholds=np.ones(128), learning_rate=0.001, weights=weights
 )
-
 print(metrics.summary())
-# Network Stability: UNSTABLE
-#   Mean firing rate: 0.2578
-#   Rate variance: 0.0030
-#   E/I ratio: 1.00
-#   Weight norm: 9.0837
-#   Adjustments: thresholds +0.010
+print("thresholds now", np.unique(thresholds))
 ```
 
-### How It Works
+```text
+Network Stability: UNSTABLE
+  Mean firing rate: 0.2578
+  Rate variance: 0.0030
+  E/I ratio: 0.98
+  Weight norm: 9.0837
+  Adjustments: thresholds +0.020
+thresholds now [1.02]
+```
 
-Three regulation mechanisms, matching biology:
+The weights are only measured: the ratio of the positive to the negative ones and their size. The regulator
+returns new thresholds and a new learning rate, and it is up to you to put them into the network.
 
-1. **Threshold homeostasis:** Populations above the target band get higher
-   thresholds. Populations below the target band get lower thresholds.
+## 2. A network that keeps its rate
 
-   ```text
-   thresholds += threshold_step        # overactive population
-   thresholds -= threshold_step        # quiet population
-   ```
+Here 200 leaky neurons get a random input that becomes three times as strong in the middle of the run.
+One copy has fixed thresholds, the other asks the regulator after every 20 steps:
 
-2. **Learning rate scaling:** If the network is unstable (high rate
-   variance), the learning rate is reduced to slow weight changes.
+```python
+def run(regulator, rounds=120, steps=20):
+    """Return the mean rate in every round."""
+    rng = np.random.default_rng(1)
+    potential, thresholds, history = np.zeros(200), np.ones(200), []
+    for number in range(rounds):
+        strength = 0.1 if number < rounds // 2 else 0.3
+        spikes = np.zeros(200)
+        for _ in range(steps):
+            potential = 0.9 * potential + strength * rng.random(200) * 2
+            fired = potential >= thresholds
+            spikes += fired
+            potential[fired] = 0.0
+        rates = spikes / steps
+        history.append(rates.mean())
+        if regulator is not None:
+            thresholds, _, _ = regulator.regulate(rates, thresholds, learning_rate=0.0)
+    return history
 
-3. **Weight monitoring:** Optional weight matrices are validated and summarised
-   as a mean norm in the returned metrics. Direct synaptic scaling lives in the
-   sleep-consolidation path below.
 
-## Sleep Consolidation
+fixed, regulated = run(None), run(regulator)
+for number in (0, 20, 59, 60, 80, 119):
+    print(f"round {number:3}: fixed {fixed[number]:.2f}, regulated {regulated[number]:.2f}")
+```
+
+```text
+round   0: fixed 0.01, regulated 0.01
+round  20: fixed 0.04, regulated 0.05
+round  59: fixed 0.04, regulated 0.06
+round  60: fixed 0.22, regulated 0.26
+round  80: fixed 0.22, regulated 0.17
+round 119: fixed 0.22, regulated 0.15
+```
+
+- The regulator stops at the edge of the band, not at the target. A smaller `rate_tolerance` brings the
+  rate closer, and too small a band lets the thresholds swing to and fro.
+- All thresholds move together. A neuron that is silent among busy ones stays silent.
+- Nothing limits the thresholds. A population without input gets lower ones in every call until they are
+  negative, and then it fires without input. Clip them if that can happen, for instance with
+  `np.maximum(thresholds, 0.1)`.
+
+When the variance of the rates exceeds twice the target rate, the regulator also multiplies the learning
+rate by `lr_scale_factor`. Rates between 0 and 1 have a variance of at most 0.25, so with a target above
+0.125 this never happens. With one of 0.1 it takes a population in which, for instance, a third of the
+neurons fire in every step and the others never.
+
+## 3. Sleep for the weights
 
 After a long phase of learning some weights are far too large. The synaptic homeostasis
 hypothesis (Tononi & Cirelli 2003) says that sleep scales them back. `SleepConsolidation` does it with
 the power law of Massey et al. (2026): every weight goes a part of the way to a target size.
 
 ```python
-import numpy as np
 from sc_neurocore.homeostasis import SleepConsolidation
 
 sleep = SleepConsolidation(
@@ -109,7 +134,7 @@ Large weights shrink, small ones grow, and their order and signs stay:
 w_new = sign(w) * target_weight * (|w| / target_weight)^decay_exponent + noise
 ```
 
-### Sleep Schedule
+### When to sleep
 
 `duration_fraction` sets how often the network sleeps, not how strongly:
 
@@ -121,65 +146,47 @@ With `duration_fraction=0.1` a sleep phase follows the epochs 10, 20, 30 and so 
 network also runs during the sleep, driven by noise alone, and may go on learning. That needs the
 network itself and is not part of `apply`.
 
-## Integration with Training
+## 4. In a training with PyTorch
+
+`SpikeMonitor` records the spikes of every layer, and each layer of `SpikingNet` has one threshold. The
+regulator takes one number for each neuron, so hand it the threshold once for every neuron and take any
+of the results:
 
 ```python
-from sc_neurocore.training import SpikingNet, train_epoch, auto_device
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+from sc_neurocore.training import SpikingNet, train_epoch
 from sc_neurocore.training.utils import SpikeMonitor
-from sc_neurocore.homeostasis import NetworkRegulator
 
-device = auto_device()
-model = SpikingNet(n_input=784, n_hidden=128, n_output=10).to(device)
+torch.manual_seed(0)
+labels = torch.arange(240) % 4
+images = (torch.rand(4, 64)[labels] + 0.1 * torch.randn(240, 64)).clamp(0, 1)
+loader = DataLoader(TensorDataset(images, labels), batch_size=20, shuffle=True)
+
+model = SpikingNet(n_input=64, n_hidden=32, n_output=4)
+optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 monitor = SpikeMonitor(model)
-reg = NetworkRegulator(target_rate=0.1)
 
-for epoch in range(50):
-    train_epoch(model, train_loader, optimizer, n_timesteps=25, device=device)
-
-    # Measure firing rates
-    rates = {}
-    for name in monitor.layer_names:
-        raster = monitor.get(name)
-        if raster is not None:
-            rates[name] = raster.float().mean(dim=(0, 1)).cpu().numpy()
+for epoch in range(3):
+    train_epoch(model, loader, optimizer, n_timesteps=25, device=torch.device("cpu"))
+    for name, cell in zip(monitor.layer_names[:-1], model.lifs):  # the last layer is the answer
+        rates = monitor.get(name).mean(dim=(0, 1)).double().numpy()
+        moved, _, metrics = regulator.regulate(
+            rates, np.full(rates.shape, float(cell.threshold)), learning_rate=0.01
+        )
+        cell.threshold.fill_(float(moved[0]))
+        print(f"epoch {epoch}, {name}: rate {metrics.mean_firing_rate:.2f}, threshold {moved[0]:.2f}")
     monitor.reset()
-
-    # Regulate thresholds based on measured rates
-    # (adjust model thresholds directly)
 ```
 
-## When to Use
+Compare the accuracy with and without the regulator. A layer in its band is not a goal of its own.
 
-| Scenario | Regulation Type |
-|----------|----------------|
-| Activity drift during training | Threshold homeostasis |
-| Continual learning (new tasks) | Threshold + LR scaling |
-| Post-deployment adaptation | Threshold homeostasis (on-chip) |
-| Long training runs (>100 epochs) | Sleep consolidation |
-| Network pruning aftermath | Synaptic scaling (restore activity) |
+## Further reading
 
-## FPGA Deployment
-
-Homeostatic regulation runs on-chip as a simple feedback loop:
-
-```text
-Per neuron, every N timesteps:
-  if firing_rate > target + margin:
-    threshold += step
-  elif firing_rate < target - margin:
-    threshold -= step
-```
-
-Cost: 1 counter + 1 comparator + 1 adder per neuron. On iCE40, this
-adds ~2 LUTs per neuron.
-
-## References
-
-- Turrigiano (2008). "The Self-Tuning Neuron: Synaptic Scaling of
-  Excitatory Synapses." Cell 135(3):422-435.
-- Tononi & Cirelli (2003). "Sleep and synaptic homeostasis: a
-  hypothesis." Brain Research Bulletin 62(2):143-150.
-- Massey, Hubin, Nichele & Sæbø (2026). "Sleep-Based Homeostatic Regularization for Stabilizing
-  Spike-Timing-Dependent Plasticity in Recurrent Spiking Neural Networks." arXiv:2601.08447.
-- Zenke & Gerstner (2017). "Continual Learning Through Synaptic
-  Intelligence." ICML 2017.
+- [Homeostasis](../api/homeostasis.md) lists the parameters.
+- [Tutorial 58: Continual Learning](58_continual_learning.md) protects what a network has learned.
+- G. G. Turrigiano: The self-tuning neuron: synaptic scaling of excitatory synapses. Cell 135, 422–435, 2008.
+- G. Tononi, C. Cirelli: Sleep and synaptic homeostasis: a hypothesis. Brain Research Bulletin 62, 143–150, 2003.
+- Massey, Hubin, Nichele, Sæbø: Sleep-based homeostatic regularization for stabilizing spike-timing-dependent
+  plasticity in recurrent spiking neural networks. arXiv:2601.08447, 2026.

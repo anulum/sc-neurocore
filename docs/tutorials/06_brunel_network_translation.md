@@ -1,223 +1,184 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Translating Brian2 Networks to Stochastic Computing
+# Tutorial 06: Translate a Brian2 Network
 
-The Brunel (2000) balanced random network is the standard SNN benchmark:
-N excitatory and N/4 inhibitory LIF neurons, 10% random connectivity,
-Poisson external drive, asynchronous irregular (AI) firing at ~30 Hz.
+Nicolas Brunel described in 2000 a random network of excitatory and inhibitory neurons that many simulators use as a
+common test. This page takes the parameters of a Brian2 version and finds the parameters of the same network for a
+neuron in floating point and for the neuron of the hardware. Both then run, and you see what the translation loses.
 
-This tutorial translates a Brian2 Brunel implementation into sc-neurocore,
-covering parameter mapping, the 20-variant translator, and performance
-tradeoffs.
+The programs are in the folder `benchmarks` of a source checkout; start Python in its root. The examples build on one
+another; run them in order. Brian2 is not needed for them.
 
-**Reference:** Brunel, N. (2000). Dynamics of Sparsely Connected Networks
-of Excitatory and Inhibitory Spiking Neurons. *J Comput Neurosci*, 8(3),
-183--208.
+## 1. The network
 
-**Prerequisites:** `pip install sc-neurocore numpy`. Brian2 optional.
-
-## 1. The Brian2 Brunel model
-
-```python
-eqs = "dv/dt = -v / (tau * ms) : 1"
-G = NeuronGroup(N, eqs, threshold="v > v_th", reset="v = v_reset",
-                method="euler", dt=0.1*ms)
-S_exc = Synapses(G[:N_E], G, on_pre="v_post += J")
-S_inh = Synapses(G[N_E:], G, on_pre="v_post -= g*J")
-PoissonInput(G, "v", N=C_E, rate=nu_ext*Hz, weight=J)
-```
-
-Parameters: `tau_mem=20 ms`, `v_threshold=20 mV`, `v_reset=10 mV`,
-`J=0.1 mV`, `g=5`, `conn_prob=0.1`.
-External rate: `nu_ext = eta * V_th / (J * C_E * tau_m)`, `eta=2`.
-
-## 2. BrunelParams dataclass
-
-`brunel_translator.py` captures the full Brian2 parameter set:
+`BrunelParams` holds the numbers. The defaults are those of a network of 1000 neurons; here it is smaller, so that a
+loop in Python is fast enough:
 
 ```python
 from benchmarks.brunel_translator import BrunelParams
 
-bp = BrunelParams(
-    n_exc=800, n_inh=200, conn_prob=0.1,
-    weight_exc=0.1, g_inh=5.0,
-    v_threshold=20.0, v_reset=10.0, v_rest=0.0,
-    tau_mem=20.0, dt=0.1,
-)
-# bp.n_total == 1000, bp.weight_inh == 0.5
+network = BrunelParams(n_exc=100, n_inh=25)
+print("inhibitory jump:", network.weight_inh, "mV")
 ```
 
-## 3. Three translation strategies
+```text
+inhibitory jump: 0.5 mV
+```
 
-### 3a. Voltage domain (V1) -- direct LIF mapping
+| Name | Value | Meaning |
+|------|-------|---------|
+| `tau_mem`, `dt` | 20 ms, 0.1 ms | time constant of the membrane, step |
+| `v_threshold`, `v_reset`, `v_rest` | 20, 10, 0 mV | the neuron fires at the first and goes to the second |
+| `weight_exc` | 0.1 mV | jump of the potential for each excitatory spike |
+| `g_inh` | 5 | an inhibitory spike is so many times stronger |
+| `conn_prob` | 0.1 | share of the pairs that are connected |
 
-`translate_v1_stochastic_lif` maps Brian2 parameters one-to-one onto
-`StochasticLIFNeuron`. Both use Euler-discretised LIF with delta-PSC
-voltage kicks (`v += w`):
+In Brian2 a spike changes the potential at once (`v_post += w`). `StochasticLIFNeuron.step(current)` multiplies its
+argument by the resistance and by `dt` instead. So a synaptic jump must be added to `v` directly. Passed as a current
+it would be ten times too small here.
+
+Every neuron also receives random spikes from outside, at twice the rate that would just reach the threshold.
+`benchmarks/snn_comparison.py` has the complete Brian2 model in `run_brian2_reference`.
+
+## 2. Floating point
 
 ```python
-from benchmarks.brunel_translator import translate_v1_stochastic_lif
+import numpy as np
 from sc_neurocore import StochasticLIFNeuron
+from benchmarks.brunel_translator import translate_v1_stochastic_lif
 
-params = translate_v1_stochastic_lif(bp)
-neuron = StochasticLIFNeuron(**params["neuron_kwargs"])
-# v_threshold=20.0, v_reset=10.0, tau_mem=20.0, dt=0.1, resistance=1.0
+outside = 2 * network.v_threshold / network.weight_exc * network.dt / network.tau_mem  # spikes per step
 
-spike = neuron.step(0.0)  # leak-only; synaptic input via n.v += dv
+
+def rate(neurons, advance, excitatory, inhibitory, steps=1000):
+    """Run the network and return the mean rate in spikes per second."""
+    rng = np.random.default_rng(network.seed)
+    count = len(neurons)
+    weights = np.where(rng.random((count, count)) < network.conn_prob, excitatory, 0)
+    weights[network.n_exc:] = np.where(weights[network.n_exc:] != 0, -inhibitory, 0)
+    np.fill_diagonal(weights, 0)
+    fired, total = np.zeros(count, dtype=bool), 0
+    for _ in range(steps):
+        jumps = weights[fired].sum(axis=0) + excitatory * rng.poisson(outside, count)
+        fired = np.array([advance(neuron, jump) for neuron, jump in zip(neurons, jumps)], dtype=bool)
+        total += fired.sum()
+    return total / count / (steps * network.dt / 1000)
+
+
+v1 = translate_v1_stochastic_lif(network)
+
+
+def jump_then_leak(neuron, jump):
+    neuron.v += jump
+    return neuron.step(0.0)
+
+
+neurons = [StochasticLIFNeuron(**v1["neuron_kwargs"]) for _ in range(network.n_total)]
+print(f"{rate(neurons, jump_then_leak, v1['weight_exc'], v1['weight_inh']):.0f} spikes per second")
 ```
 
-The benchmark loop (see `snn_comparison.py::run_v1_stochastic_lif`)
-builds a random connectivity matrix, applies Poisson external kicks
-per timestep, sums recurrent synaptic input from previous spikes, and
-calls `neuron.v += dv; neuron.step(0.0)` per neuron.
+```text
+108 spikes per second
+```
 
-### 3b. Probability domain (V2) -- bitstream SC
+## 3. The neuron of the hardware
 
-`translate_v2_rate_matched` converts weights to probabilities for
-`VectorizedSCLayer`. Synaptic transmission becomes AND-gate
-multiplication: `P(out=1) = P(spike=1) * P(weight=1)`.
+`FixedPointLIFNeuron` computes with integers as `sc_lif_neuron.v` does. The translator multiplies each value by 256
+and cuts off the rest:
+
+```python
+from sc_neurocore import FixedPointLIFNeuron
+from benchmarks.brunel_translator import translate_v3_fixed_point
+
+v3 = translate_v3_fixed_point(network)
+print("leak:", v3["leak_k"], "- time constant:", network.dt * 256 / v3["leak_k"], "ms instead of", network.tau_mem)
+print("jumps:", v3["j_exc_q"] / 256, "and", v3["j_inh_q"] / 256, "mV")
+
+
+def step_with_jump(neuron, jump):
+    return neuron.step(leak_k=v3["leak_k"], gain_k=v3["gain_k"], I_t=int(jump))[0]
+
+
+def fixed_point(**changes):
+    return [
+        FixedPointLIFNeuron(v_threshold=v3["v_threshold_q"], v_reset=v3["v_reset_q"], **changes)
+        for _ in range(network.n_total)
+    ]
+
+
+for rest in (v3["refractory_period"], 0):
+    neurons = fixed_point(refractory_period=rest)
+    print(f"{rest} steps of rest: {rate(neurons, step_with_jump, v3['j_exc_q'], v3['j_inh_q']):.0f} spikes per second")
+```
+
+```text
+leak: 1 - time constant: 25.6 ms instead of 20.0
+jumps: 0.09765625 and 0.5 mV
+2 steps of rest: 69 spikes per second
+0 steps of rest: 118 spikes per second
+```
+
+Three things differ from section 2:
+
+- **The leak.** `dt / tau_mem` is 1.28 of 256 and becomes 1.
+- **The jumps.** 0.1 mV is 25.6 of 256 and becomes 25.
+- **The rest after a spike.** The translator sets 2 steps. During them the hardware neuron holds the resting
+  potential, which is 0 mV and not the reset of 10 mV, so it has to climb the whole way again.
+
+`translate_v11_q16` does the same with 12 bits after the point in a word of 32 bits. Its leak is off by 2.3 % only.
+
+## 4. Probabilities
+
+`translate_v2_rate_matched` turns the numbers into probabilities for a `VectorizedSCLayer`, whose synapses are AND
+gates:
 
 ```python
 from benchmarks.brunel_translator import translate_v2_rate_matched
 
-params = translate_v2_rate_matched(bp)
-# weight_prob = J / V_th = 0.005, ext_prob = rate * dt / 1000
-# bitstream_length = 4096
+v2 = translate_v2_rate_matched(network)
+print("weight:", v2["weight_prob"], "input:", v2["ext_prob"])
 ```
 
-### 3c. Fixed-point hardware (V3) -- FPGA-targeted
-
-`translate_v3_fixed_point` maps to `FixedPointLIFNeuron`, a bit-true
-model of the Verilog `sc_lif_neuron`. All values are Q8.8 fixed-point:
-
-```python
-from benchmarks.brunel_translator import translate_v3_fixed_point
-from sc_neurocore import FixedPointLIFNeuron
-
-params = translate_v3_fixed_point(bp)
-# v_threshold_q = 5120 (20.0 * 256), leak_k = 1, j_exc_q = 25
-
-neuron = FixedPointLIFNeuron(
-    data_width=16, fraction=8,
-    v_threshold=params["v_threshold_q"],
-    v_reset=params["v_reset_q"],
-)
-spike, v_out = neuron.step(
-    leak_k=params["leak_k"], gain_k=params["gain_k"], I_t=current_q,
-)
+```text
+weight: 0.005 input: 0.002
 ```
 
-V11 extends to Q16.12 (32-bit) for higher dynamic range.
+This is no translation of the network. The layer has neither a membrane nor a threshold nor negative weights, so it
+gives the sums of the inputs and no spikes. A bitstream of 4096 bits holds about 20 ones for such a weight.
 
-## 4. The 20-variant taxonomy
+## 5. All variants
 
-| # | Backend | Domain | Target |
-|---|---------|--------|--------|
-| V1 | StochasticLIFNeuron | Voltage | CPU reference |
-| V2 | VectorizedSCLayer | Probability | SC analysis |
-| V3 | FixedPointLIF Q8.8 | Fixed-point | FPGA 16-bit |
-| V4 | BitstreamSynapse + LIF | Hybrid | SC + analog |
-| V5 | SCIzhikevichNeuron | Voltage | Burst dynamics |
-| V6 | HomeostaticLIFNeuron | Voltage | Rate homeostasis |
-| V7 | V1 + noise_std=1.0 | Voltage | Noise robustness |
-| V8 | V1 + refractory=5 | Voltage | Biological detail |
-| V9 | V1 + post-kick timing | Voltage | Brian2 timing match |
-| V10 | V1 + exact exp leak | Voltage | Precision study |
-| V11 | FixedPointLIF Q16.12 | Fixed-point | FPGA 32-bit |
-| V12 | V1 + StochasticSTDPSynapse | Voltage | Online learning |
-| V13 | BitstreamDotProduct | SC | Multi-channel sum |
-| V14 | V4 + Sobol encoding | Hybrid | Low-discrepancy |
-| V15 | JaxSCDenseLayer | Probability | GPU/TPU |
-| V16 | SCRecurrentLayer | Reservoir | Temporal tasks |
-| V17 | MemristiveDenseLayer | Probability | Device defects |
-| V18 | V1 + Numba JIT | Voltage | CPU fast path |
-| V19 | PyTorch CUDA | Voltage | GPU |
-| V20 | Vectorized NumPy | Voltage | CPU vectorized |
+| Function | What it prepares |
+|----------|------------------|
+| `translate_v1_stochastic_lif` | the neuron in floating point |
+| `translate_v7_noisy`, `_v8_refractory`, `_v9_post_kick`, `_v10_exact_leak` | the same with noise, with rest, with the jump after the step, with an exact leak |
+| `translate_v12_stdp` | the same with synapses that learn |
+| `translate_v15_jax`, `_v18_numba`, `_v19_pytorch_cuda`, `_v20_vectorized_numpy` | the same for JAX, Numba, a GPU and NumPy |
+| `translate_v3_fixed_point`, `_v11_q16` | the neuron of the hardware |
+| `translate_v4_hybrid`, `_v14_sobol`, `_v13_dot_product` | bitstream synapses in front of a neuron in floating point |
+| `translate_v5_izhikevich`, `_v6_homeostatic` | other neuron models |
+| `translate_v2_rate_matched`, `_v16_recurrent`, `_v17_memristive` | layers of probabilities without spiking neurons |
 
-V1/V7--V10/V18/V20 share the voltage-domain LIF and differ in integration
-method or acceleration. V2/V13/V15--V17 operate purely in probability
-domain. V3/V11 target RTL-faithful fixed-point. V4/V14 combine bitstream
-synapses with analog neurons.
-
-## 5. Running the benchmarks
+`benchmarks/snn_comparison.py` runs them, and Brian2 next to them when it is installed:
 
 ```bash
-# All 20 variants + Brian2 on 1K neurons
+python benchmarks/snn_comparison.py --variant v1 --sim-ms 100
 python benchmarks/snn_comparison.py --all --json results.json --markdown
-
-# Publishable Brian2 head-to-head at multiple scales
-python benchmarks/brian2_benchmark.py --scales 1000 10000 --repeats 3
-
-# Quick parameter check
-python -c "from benchmarks.brunel_translator import *; print(translate_v1_stochastic_lif(BrunelParams()))"
+python benchmarks/brian2_benchmark.py --scales 1000 --repeats 3
 ```
 
-`brian2_benchmark.py` compares Brian2, V1, V3, V18, V20 and reports
-mean +/- std wall time and peak memory across repeats.
+The first takes a minute or so. The second runs every variant with 1000 neurons for a second of the network and takes
+much longer. [Comparison with Brian2](../benchmarks/comparison.md) gives the recorded times and rates, and says
+where Brian2 is faster and where the rates differ.
 
-## 6. Where SC wins and where Brian2 wins
-
-**SC-NeuroCore advantages:**
-
-- N <= 1000: V18/V20 match or beat Brian2 (code-generation overhead
-  dominates at small scale).
-- FPGA deployment: V3/V11 map directly to Verilog RTL. Brian2 has no
-  hardware synthesis path.
-- Fault tolerance: V4/V14/V17 model stuck-at faults and device
-  variability. Brian2 treats synapses as ideal.
-- Pre-silicon verification: `FixedPointLIFNeuron` is bit-true against
-  the RTL without gate-level simulation.
-
-**Brian2 advantages:**
-
-- N > 1000: C++ code generation + sparse connectivity scale far better than
-  V1's Python loop, which steps every neuron on its own.
-- Biological detail: conductance-based synapses, dendritic compartments,
-  gap junctions. SC-NeuroCore models delta-PSC only.
-- Ecosystem: NeuroML, PyNN, and the computational neuroscience toolchain.
-
-**Honest framing:** SC-NeuroCore deploys spiking networks on digital
-hardware (FPGA, ASIC) where stochastic arithmetic provides area/power
-efficiency. Brian2 simulates biologically detailed neural circuits. The
-Brunel benchmark is the common ground for comparing both.
-
-## 7. Parameter mapping reference
-
-| Brian2 | V1 (float) | V3 (Q8.8) | V2 (probability) |
-|--------|-----------|-----------|-------------------|
-| `tau` ms | `tau_mem` | `leak_k = int(dt/tau * 256)` | -- |
-| `v_th` mV | `v_threshold` | `int(v_th * 256)` | -- |
-| `v_reset` mV | `v_reset` | `int(v_reset * 256)` | -- |
-| `J` mV | `weight_exc` (voltage kick) | `int(J * 256)` | `J / v_th` |
-| `g*J` mV | `weight_inh` | `int(g*J * 256)` | `g * J / v_th` |
-| `rate` Hz | `external_rate_hz` | Poisson lambda/step | `rate * dt / 1000` |
-
-For hybrid V4: `w_prob = clip(J / v_th, 0.001, 0.999)` passed to
-`BitstreamSynapse(w=w_prob, length=256)`, output scaled by
-`popcount_scale = v_th / bitstream_length`.
-
-## 8. Adding a custom variant
-
-Write a `translate_vNN` function returning a parameter dict from
-`BrunelParams`, then add a corresponding `run_vNN` in
-`benchmarks/snn_comparison.py`:
-
-```python
-def translate_v21_custom(bp: BrunelParams) -> dict:
-    return dict(
-        neuron_kwargs=dict(
-            v_threshold=bp.v_threshold, v_reset=bp.v_reset,
-            v_rest=bp.v_rest, tau_mem=bp.tau_mem, dt=bp.dt,
-            resistance=1.0, noise_std=0.0,
-        ),
-        weight_exc=bp.weight_exc, weight_inh=bp.weight_inh,
-        external_rate_hz=bp.external_rate_hz,
-        ext_weight=bp.weight_exc, delta_psc=True,
-    )
-```
+Use Brian2 when you need synapses with conductances, dendrites or gap junctions. The programs here know jumps of
+the potential only.
 
 ## Further reading
 
-- Tutorial 01: Stochastic Computing Fundamentals
-- `docs/hardware/FPGA_TOOLCHAIN_GUIDE.md`: synthesising `sc_lif_neuron`
-- `docs/benchmarks/BENCHMARK_REPORT.md`: full results across scales
+- [Tutorial 09: Compare the Python Model With the Hardware](09_hardware_cosimulation.md) checks the neuron of
+  section 3 against its Verilog source.
+- [Tutorial 31: Build and Run a Network](31_network_simulation_engine.md) builds networks from the parts of the
+  library.
+- N. Brunel: Dynamics of sparsely connected networks of excitatory and inhibitory spiking neurons. Journal of
+  Computational Neuroscience 8, 183–208, 2000.

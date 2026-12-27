@@ -1,188 +1,150 @@
-# Tutorial 65: Event-Driven Asynchronous Simulation
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Clock-driven simulation updates every neuron at every timestep — O(N)
-per step regardless of activity. At 1% firing rate, 99% of compute is
-wasted on idle neurons. Event-driven simulation updates only neurons
-that receive events, which saves most updates in a sparse network.
+# Tutorial 65: Simulate Only What Happens
 
-This maps directly to SC-NeuroCore's event-driven FPGA RTL: the same
-principle that makes software simulation fast also makes hardware
-implementation power-efficient.
+A simulation with a clock updates every neuron in every time step, also those that receive nothing.
+`EventDrivenSimulator` keeps a queue of the spikes that are on their way and updates a neuron only when
+one of them arrives. Between two arrivals the membrane potential decays along a known curve, so nothing
+is lost by not looking.
 
-## The Problem
+The examples build on one another; run them in order. Times are in milliseconds.
 
-| Scale | Activity | Clock-driven ops/step | Event-driven ops/step |
-|-------|----------|----------------------|----------------------|
-| 1K neurons | 50% | 1,000 | ~500 |
-| 10K neurons | 1% | 10,000 | ~100 |
-| 100K neurons | 0.1% | 100,000 | ~100 |
-| 1M neurons | 0.01% | 1,000,000 | ~100 |
+## 1. When does it pay?
 
-The table counts updates. In the last two rows an event-driven run makes 1,000
-and 10,000 times fewer of them. The running time shrinks less, because an event
-in a queue costs more than one element of a vectorised update.
-
-## Event-Driven Simulation
+A clock makes one update for each neuron and step. Events make one for each spike and each of its
+connections:
 
 ```python
-from sc_neurocore.event_driven import EventDrivenSimulator
-import numpy as np
-
-# Define connectivity: (source, target, weight, delay_ms)
-rng = np.random.default_rng(42)
-n_neurons = 10000
-n_synapses = 100000  # 10 connections per neuron average
-connections = [
-    (rng.integers(0, n_neurons), rng.integers(0, n_neurons),
-     rng.uniform(0.01, 0.1), rng.uniform(0.5, 5.0))
-    for _ in range(n_synapses)
-]
-
-sim = EventDrivenSimulator(
-    n_neurons=n_neurons,
-    connectivity=connections,
-    threshold=1.0,
-    tau_mem=20.0,  # membrane time constant (ms)
-)
-
-# Inject initial spikes to start activity
-sim.inject_spikes([(0.0, i) for i in range(100)])  # first 100 neurons fire at t=0
-
-# Simulate 1 second
-spikes, stats = sim.run(duration=1000.0)
-
-print(stats.summary())
-# EventDriven: 0 spikes, 1004 events, queue_peak=1004, est. speedup=9960.2x
+print("  neurons  spikes per neuron and step  connections   clock      events")
+for neurons, activity, connections in (
+    (1_000, 0.5, 100), (10_000, 0.01, 100), (100_000, 0.001, 100), (100_000, 0.001, 1000),
+    (1_000_000, 0.0001, 1000),
+):
+    events = neurons * activity * connections
+    print(f"{neurons:9,}{activity:22}{connections:19}{neurons:12,}{events:12,.0f}")
 ```
-
-With these weights (0.01–0.1 against a threshold of 1.0) each neuron reached
-by the first wave receives about one input, which leaks away before another
-arrives, so activity stops after the 1004 events of that wave. The estimate
-compares those events with one clock-driven update per neuron per millisecond.
-Larger weights or denser convergence keep the network active.
-
-## How It Works
-
-1. **Priority queue (min-heap):** All pending events sorted by delivery
-   time. Pop the earliest event each iteration.
-
-2. **Analytical decay:** Between events, membrane voltage relaxes
-   exponentially toward rest:
-   `v(t) = v_rest + (v(t0) - v_rest) * exp(-(t - t0) / tau_m)`, where
-   `t0` is that neuron's previous update, whether or not it has spiked.
-   No need to step through intermediate timesteps. Inputs arriving within
-   `refractory` ms of a spike are discarded, and events due after
-   `duration` wait for the next `run`.
-
-3. **Spike propagation:** When a neuron fires, new events are pushed
-   for all postsynaptic targets at `t_fire + delay`.
-
-4. **Idle neurons:** Never touched until they receive an event. A neuron
-   that receives no input for 100 ms costs zero compute.
 
 ```text
-Algorithm:
-  while event_queue not empty and t < duration:
-      (t, target, weight) = event_queue.pop_min()
-      if t - last_spike[target] < refractory:
-          continue
-      v[target] = v_rest + (v[target] - v_rest) * exp(-(t - last_update[target]) / tau_m) + weight
-      last_update[target] = t
-      if v[target] >= threshold:
-          last_spike[target] = t
-          v[target] = v_reset
-          for (post, w, d) in synapses[target]:
-              event_queue.push((t + d, post, w))
-          record_spike(target, t)
+  neurons  spikes per neuron and step  connections   clock      events
+    1,000                   0.5                100       1,000      50,000
+   10,000                  0.01                100      10,000      10,000
+  100,000                 0.001                100     100,000      10,000
+  100,000                 0.001               1000     100,000     100,000
+1,000,000                0.0001               1000   1,000,000     100,000
 ```
 
-## Injecting Input
+What counts is the activity times the connections of a neuron: below 1 there are fewer events than
+updates. The number of neurons does not matter for the comparison. Fewer updates are not the same as
+less time: one event passes through a queue in Python and costs far more than one element of an array.
+Measure both with your network before you choose.
+
+## 2. A neuron between two inputs
+
+A connection is a source, a target, a weight and a delay. Neuron 0 drives neuron 1, and two spikes are
+put in from outside:
 
 ```python
-# External spike train
-sim.inject_spikes([
-    (0.0, 0),    # neuron 0 at t=0
-    (5.0, 1),    # neuron 1 at t=5ms
-    (10.0, 2),   # neuron 2 at t=10ms
-])
-
-# Current pulses (converted to equivalent spike input)
-sim.inject_current([
-    (0.0, 0, 0.5),   # 0.5 nA to neuron 0 at t=0
-    (1.0, 0, 0.3),   # 0.3 nA to neuron 0 at t=1ms
-])
-```
-
-## FPGA: Event-Driven RTL
-
-SC-NeuroCore's FPGA modules implement the same event-driven principle
-in hardware:
-
-| Module | Function | Benefit |
-|--------|----------|---------|
-| `sc_aer_encoder.v` | Emits one lowest-index pending address per clock | Each captured pending bit is served once |
-| `sc_event_neuron.v` | Integrates input events and applies periodic leak | Event/leak-conditioned membrane arithmetic |
-| `sc_aer_router.v` | Routes AER packets to target neurons | Traffic follows routed activity |
-
-The encoder stores one coalesced pending bit per neuron. Clearing the served
-bit wins over a simultaneous spike on that bit, and the emitted timestamp
-records its service clock. Its outputs need a downstream queue that accepts
-one event per clock. Current [synthesis and cycle observations](../hardware/SYNTHESIS_RESULTS.md)
-cover the encoder correction.
-
-Historical reported switching reductions versus clock-driven RTL:
-
-| Activity Rate | Clock-Driven Toggles | Event-Driven Toggles | Reduction |
-|--------------|---------------------|---------------------|-----------|
-| 10% | baseline | 6.5× fewer | 85% |
-| 1% | baseline | 15× fewer | 93% |
-| 0.1% | baseline | 39× fewer | 97% |
-
-The retained figures need their source-bound stimulus and toggle-count receipts
-before qualifying a current implementation. The encoder observations above
-measure addresses, service cycles and generic resource counts; they do not
-measure power. Clocked leak counters and clock distribution remain active even
-when no input spike arrives.
-
-## When to Use Event-Driven vs Clock-Driven
-
-**Event-driven** is better when:
-
-- Network is large (>10K neurons)
-- Activity is sparse (<5% firing rate)
-- Delays are heterogeneous
-- Power efficiency matters (FPGA/ASIC deployment)
-
-**Clock-driven** is better when:
-
-- Network is small (<1K neurons)
-- Activity is dense (>20% firing rate)
-- You need exact timing alignment with external signals
-- Debugging (deterministic step-by-step execution)
-
-## Integration with Studio
-
-The Studio's E-I Network view uses clock-driven simulation (simpler
-for interactive parameter exploration). For large-scale deployment,
-switch to event-driven:
-
-```python
-# In the Studio, design your network on the Canvas
-# Export as NIR or project JSON
-# Then use event-driven simulation for production runs:
-
+import math
 from sc_neurocore.event_driven import EventDrivenSimulator
 
-sim = EventDrivenSimulator.from_nir("my_network.nir.json")
-spikes, stats = sim.run(duration=10000.0)  # 10 seconds, no memory issues
+sim = EventDrivenSimulator(
+    n_neurons=2, connectivity=[(0, 1, 0.6, 1.0)], threshold=1.0, tau_mem=20.0
+)
+sim.inject_spikes([(0.0, 0), (10.0, 0)])
+spikes, stats = sim.run(duration=10.5)
+print(f"after the first input, at 1 ms: {sim.membrane_potential[1]:.4f}")
+spikes, stats = sim.run(duration=20.0)
+print(f"after the second, at 11 ms:     {sim.membrane_potential[1]:.4f}")
+print(f"by hand:                        {0.6 * math.exp(-10 / 20) + 0.6:.4f}")
 ```
 
-## References
+```text
+after the first input, at 1 ms: 0.6000
+after the second, at 11 ms:     0.9639
+by hand:                        0.9639
+```
 
-- Brette et al. (2007). "Simulation of networks of spiking neurons: A
-  review of tools and strategies." J. Comp. Neurosci. 23(3):349-398.
-- Morrison et al. (2007). "Exact subthreshold integration with
-  continuous spike times in discrete-time neural network simulations."
-  Neural Computation 19(1):47-79.
-- Boahen (2000). "Point-to-point connectivity between neuromorphic
-  chips using address events." IEEE TCAS-II 47(5):416-434.
+The potential is that of the last update; it is not decayed to the end of the run. `run` counts time
+from 0 and goes on where the last call stopped, and events that are due later wait in the queue.
+
+An injected spike sends events along the connections of its neuron. It is not in the list of spikes that
+`run` returns, which holds only the spikes that the simulation produced. To drive a neuron itself, add
+to its potential:
+
+```python
+sim.reset()
+sim.inject_current([(0.0, 0, 0.7), (1.0, 0, 0.7)])
+spikes, stats = sim.run(duration=20.0)
+print(spikes)
+```
+
+```text
+[(1.0, 0)]
+```
+
+The neuron fires at the second push. Its spike reaches neuron 1 a millisecond later and is too weak to
+make it fire. `reset` was needed because an event cannot lie before the last one that was processed.
+
+## 3. A larger network
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+neurons, connections = 10_000, 100_000
+sources, targets = rng.integers(0, neurons, (2, connections)).tolist()
+delays = rng.uniform(0.5, 5.0, connections).tolist()
+
+for weight in (0.05, 0.6):
+    sim = EventDrivenSimulator(neurons, [
+        (source, target, weight, delay) for source, target, delay in zip(sources, targets, delays)
+    ])
+    sim.inject_spikes([(0.0, neuron) for neuron in range(100)])
+    spikes, stats = sim.run(duration=20.0)
+    print(f"weight {weight}: {len(spikes)} spikes, {stats.total_events_processed} events, "
+          f"{neurons * 20 / stats.total_events_processed:.1f} clocked updates for each event")
+```
+
+```text
+weight 0.05: 0 spikes, 1008 events, 198.4 clocked updates for each event
+weight 0.6: 11883 spikes, 43231 events, 4.6 clocked updates for each event
+```
+
+With small weights the first wave dies out: no neuron gets enough inputs at nearly the same time. With
+large weights the activity spreads through the network, and little is saved. `stats.summary()`
+gives the same ratio under the name `est. speedup`; it compares numbers of updates with a clock of 1 ms
+and says nothing about the running time.
+
+## 4. What happens for each event
+
+1. The earliest time is taken from the queue with everything that arrives at exactly that time. The
+   weights for one neuron are added up.
+2. A neuron that fired less than `refractory` ms ago ignores the input.
+3. The potential decays from its last update to now, and the input is added:
+   `v = v_rest + (v - v_rest) * exp(-(now - last_update) / tau_mem) + input`.
+4. A neuron at or above `threshold` fires, returns to `v_reset`, and its connections put new events into
+   the queue, each at its own delay.
+
+The result does not depend on a step size, because there is none.
+
+## 5. The same idea in hardware
+
+| Module in `hdl` | What it does |
+|-----------------|--------------|
+| `sc_aer_encoder.v` | sends the number of one waiting neuron in each clock, the lowest first |
+| `sc_aer_router.v` | looks up the targets and weights of a neuron and sends one of them after the other |
+| `sc_event_neuron.v` | adds a weight when an event arrives, and leaks at a fixed interval |
+
+The encoder keeps one bit for each neuron: a neuron that fires again before its number is sent is sent
+once. The leak counter and the comparison with the threshold run in every clock, also without events, so
+silence does not make the circuit free. [Synthesis results](../hardware/SYNTHESIS_RESULTS.md) lists the
+size of the modules; no power measurement of them exists.
+
+## Further reading
+
+- [Event-driven simulation](../api/event_driven.md) lists the parameters.
+- [Tutorial 50: AER Communication](50_aer_communication.md) sends spikes as addresses.
+- R. Brette et al.: Simulation of networks of spiking neurons: a review of tools and strategies.
+  Journal of Computational Neuroscience 23, 349–398, 2007.
+- K. A. Boahen: Point-to-point connectivity between neuromorphic chips using address events.
+  IEEE Transactions on Circuits and Systems II 47, 416–434, 2000.

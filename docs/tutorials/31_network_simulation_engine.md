@@ -1,190 +1,217 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 31: Network Simulation Engine
+# Tutorial 31: Build and Run a Network
 
-SC-NeuroCore's network engine provides a Population-Projection-Network architecture
-with three backends (Python/NumPy, Rust NetworkRunner, MPI distributed). Build networks
-from the Python model catalogue or the models that the Rust NetworkRunner
-supports, connect them with configurable topologies, inject stimuli, record spikes,
-and run with automatic backend selection.
+A network consists of populations of equal neurons, projections that connect them, inputs, and monitors that
+record. `sc_neurocore.network` puts them together and runs them step by step.
 
-## Core Concepts
+| Class | What it is |
+|-------|------------|
+| `Population` | a number of neurons of one model |
+| `Projection` | weighted connections from one population to another, or to itself |
+| `PoissonInput`, `StepCurrent`, `TimedArray` | a current from outside |
+| `SpikeMonitor`, `RateMonitor`, `StateMonitor` | a recording |
+| `Network` | all of them, with a clock |
 
-| Component | Class | Purpose |
-|-----------|-------|---------|
-| **Population** | `Population` | A group of identical neurons (e.g. 100 LIF neurons) |
-| **Projection** | `Projection` | Weighted connections between two populations |
-| **Network** | `Network` | Container that runs populations + projections together |
-| **SpikeMonitor** | `SpikeMonitor` | Records spike times from a population |
-| **Stimulus** | `PoissonInput`, `StepCurrent`, `TimedArray` | Drives input current into a population |
+The examples build on one another; run them in order.
 
-## 1. First Network: Two Populations
+## 1. Excitation and inhibition
+
+Every model of `sc_neurocore.neurons.models` can form a population. Here it is a simple leaky neuron, which
+integrates one step of 1 ms at a time:
 
 ```python
 import numpy as np
-from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
-from sc_neurocore.network.population import Population
-from sc_neurocore.network.projection import Projection
-from sc_neurocore.network.network import Network
-from sc_neurocore.network.monitor import SpikeMonitor
-from sc_neurocore.network.stimulus import PoissonInput
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
 
-# 80 excitatory HH neurons, 20 inhibitory HH neurons
-exc = Population(HodgkinHuxleyNeuron, n=80, label="exc")
-inh = Population(HodgkinHuxleyNeuron, n=20, label="inh")
 
-# Connect them
-exc_to_exc = Projection(exc, exc, weight=0.05, topology="random", probability=0.1)
-exc_to_inh = Projection(exc, inh, weight=0.1, topology="random", probability=0.3)
-inh_to_exc = Projection(inh, exc, weight=-0.15, topology="random", probability=0.3)
+def build(inhibition):
+    exc = Population("SCLapicqueLIFNeuron", n=80, label="excitatory")
+    inh = Population("SCLapicqueLIFNeuron", n=20, label="inhibitory")
+    drive = PoissonInput(n=80, rate_hz=200.0, weight=8.0, seed=1)
+    drive.target = exc
+    parts = [
+        exc, inh, drive,
+        Projection(exc, inh, weight=2.0, probability=0.3, seed=2),
+        Projection(inh, exc, weight=-inhibition, probability=0.3, seed=3),
+        SpikeMonitor(exc), SpikeMonitor(inh),
+    ]
+    return Network(*parts)
 
-# Drive excitatory neurons with Poisson input
-drive = PoissonInput(n=80, rate_hz=500.0, weight=20.0, dt=0.001)
-drive.target = exc
 
-# Record spikes
-mon_exc = SpikeMonitor(exc)
-mon_inh = SpikeMonitor(inh)
-
-# Build and run
-net = Network(exc, inh, exc_to_exc, exc_to_inh, inh_to_exc, drive, mon_exc, mon_inh)
-net.run(duration=0.5, dt=0.001)  # 500 ms
-
-print(f"Excitatory spikes: {mon_exc.count}")
-print(f"Inhibitory spikes: {mon_inh.count}")
+for inhibition in (0.0, 5.0):
+    network = build(inhibition)
+    network.run(duration=0.5, dt=0.001)
+    counts = [monitor.count for monitor in network.spike_monitors]
+    print(f"inhibition {inhibition}: excitatory {counts[0]} spikes, inhibitory {counts[1]}")
 ```
 
-## 2. Topology Generators
+```text
+inhibition 0.0: excitatory 2055 spikes, inhibitory 916
+inhibition 5.0: excitatory 946 spikes, inhibitory 285
+```
 
-Six built-in connectivity patterns:
+- A weight is a current that the target gets in the step after the spike, in the unit of its model. Whether 2.0
+  is much or little depends on the model.
+- An input needs a `target`. Without one it is ignored.
+- `run` can be called again and goes on where it stopped. A different `dt` is refused then.
+
+`dt` is the clock of the network: it sets the number of steps and the probability of an input spike. It is not
+handed to the neurons; each model integrates its own step, which you set with `params`.
+
+## 2. Who is connected with whom?
+
+`probability` connects each pair by chance, and `topology="all_to_all"` connects all. For other patterns build the
+connections first and hand them over:
 
 ```python
-from sc_neurocore.network.topology import (
-    random_connectivity,
-    small_world,
-    scale_free,
-    ring_topology,
-    grid_topology,
-    all_to_all,
+from sc_neurocore.network import (
+    grid_topology, random_connectivity, ring_topology, scale_free, small_world,
 )
 
-# Random (Erdos-Renyi) — works directly as string
-proj = Projection(exc, inh, weight=0.1, topology="random", probability=0.2)
+patterns = {
+    "random": random_connectivity(80, 80, p=0.05, weight=0.5),
+    "ring": ring_topology(n=80, k=2, weight=0.5),
+    "small world": small_world(n=80, k=4, p_rewire=0.1, weight=0.5, seed=42),
+    "scale free": scale_free(n=80, m=2, weight=0.5, seed=42),
+    "grid": grid_topology(rows_count=10, cols_count=8, radius=1, weight=0.5),
+}
+for name, (starts, targets, weights) in patterns.items():
+    degrees = np.diff(starts)
+    print(f"{name:12}{len(targets):4} connections, from {degrees.min()} to {degrees.max()} for each neuron")
 
-# All-to-all — works directly as string
-proj = Projection(exc, inh, weight=0.01, topology="all_to_all")
-
-# Small-world, scale-free, ring, grid — build CSR tuple first, then pass
-sw_csr = small_world(n=80, k=4, p_rewire=0.1, weight=0.05, seed=42)
-proj = Projection(exc, exc, weight=0.05, topology=sw_csr)
-
-sf_csr = scale_free(n=80, m=3, weight=0.05, seed=42)
-proj = Projection(exc, exc, weight=0.05, topology=sf_csr)
-
-ring_csr = ring_topology(n=80, k=4, weight=0.05)
-proj = Projection(exc, exc, weight=0.05, topology=ring_csr)
-
-grid_csr = grid_topology(rows_count=10, cols_count=8, radius=2, weight=0.05)
-proj = Projection(exc, exc, weight=0.05, topology=grid_csr)
+exc = network.populations[0]
+ring = Projection(exc, exc, weight=0.5, topology=patterns["ring"])
+print("synapses of the projection:", ring.n_synapses)
 ```
 
-## 3. Stimulus Types
+```text
+random       315 connections, from 0 to 11 for each neuron
+ring         320 connections, from 4 to 4 for each neuron
+small world  320 connections, from 3 to 6 for each neuron
+scale free   312 connections, from 1 to 17 for each neuron
+grid         536 connections, from 3 to 8 for each neuron
+synapses of the projection: 320
+```
 
-Three input sources drive current into populations:
+The three arrays are the usual compressed rows: the connections of neuron `i` are the entries from `starts[i]` to
+`starts[i + 1]`. The weights come from the arrays, and the argument `weight` of the projection is not used then. A
+random pattern of a population with itself may connect a neuron to itself.
+
+`delay` holds the spikes back for a number of steps, one for the projection or one for each connection.
+
+## 3. Inputs and recordings
 
 ```python
-from sc_neurocore.network.stimulus import PoissonInput, StepCurrent, TimedArray
+from sc_neurocore.network import RateMonitor, StateMonitor, StepCurrent, TimedArray
 
-# Poisson spike train input
-poisson = PoissonInput(n=80, rate_hz=50.0, weight=1.5, dt=0.001, seed=42)
+cells = Population("SCLapicqueLIFNeuron", n=2)
+step = StepCurrent(onset=20, offset=60, amplitude=2.0)  # numbers of steps, not seconds
+step.target = cells
+slope = TimedArray(np.linspace(0.0, 1.0, 80))
+slope.target = cells
+potential, spikes, rate = StateMonitor(cells, record=[0]), SpikeMonitor(cells), RateMonitor(cells, bin_ms=20)
 
-# Step current, on at 100 ms and off at 400 ms. onset and offset are step
-# indices, not seconds: at dt = 1 ms, 100 ms is step round(0.100 / 0.001) = 100.
-dt = 0.001
-step = StepCurrent(onset=round(0.100 / dt), offset=round(0.400 / dt), amplitude=5.0)
-
-# Arbitrary time-varying current
-values = np.sin(np.linspace(0, 4*np.pi, 500)) * 3.0
-timed = TimedArray(values, dt=0.001)
+Network(cells, step, slope, potential, spikes, rate).run(duration=0.08, dt=0.001)
+print("steps with a spike:", spikes.spike_trains[0])
+print("largest potential after a step:", potential.traces["v"].max().round(2))
+print("rate in bins of 20 ms:", rate.rate, "spikes per second")
 ```
 
-## 4. STDP Plasticity
+```text
+steps with a spike: [30 41 51]
+largest potential after a step: 0.97
+rate in bins of 20 ms: [  0.  50. 100.   0.] spikes per second
+```
 
-Projections can learn via spike-timing dependent plasticity:
+`TimedArray` keeps its last value when it is shorter than the run. With two dimensions it holds one row for each step
+and one column for each neuron.
+
+## 4. Weights that learn
+
+A projection with `plasticity="stdp"` changes its weights in every step. A spike before the one of the target makes
+the connection stronger, a spike after it makes it weaker, both less the longer the time between them:
 
 ```python
-# Run network
-net.run(duration=1.0, dt=0.001)
+def pair(first, second):
+    """Let two neurons fire once at the given steps and return the weight between them."""
+    a, b = Population("SCLapicqueLIFNeuron", n=1), Population("SCLapicqueLIFNeuron", n=1)
+    synapse = Projection(a, b, weight=0.5, topology="all_to_all", plasticity="stdp")
+    inputs = []
+    for population, when in ((a, first), (b, second)):
+        pulse = StepCurrent(onset=when, offset=when + 1, amplitude=30.0)
+        pulse.target = population
+        inputs.append(pulse)
+    Network(a, b, synapse, *inputs).run(duration=0.1, dt=0.001)
+    return synapse.data[0]
 
-# STDP is applied per-timestep during run() if projection has plasticity="stdp".
-# For manual STDP after simulation, pass binary spike arrays (one timestep):
-import numpy as np
-src_spikes = np.random.randint(0, 2, size=exc.n)  # example binary array
-tgt_spikes = np.random.randint(0, 2, size=exc.n)
-exc_to_exc.update_plasticity(
-    src_spikes=src_spikes,
-    tgt_spikes=tgt_spikes,
-    a_plus=0.01,
-    a_minus=0.012,
-    tau=20.0,
-)
+
+for distance in (5, 20, -5, -20):
+    print(f"target {distance:3} steps later: 0.5 -> {pair(40, 40 + distance):.4f}")
 ```
 
-## 5. Three Backends
+```text
+target   5 steps later: 0.5 -> 0.5078
+target  20 steps later: 0.5 -> 0.5037
+target  -5 steps later: 0.5 -> 0.4907
+target -20 steps later: 0.5 -> 0.4956
+```
 
-The `Network.run()` method auto-selects the fastest available backend:
+A weight cannot fall below 0, and nothing limits it from above. When a population is connected with itself, the two
+weights of a pair of neurons are averaged after each step, so such a projection does not learn who fired first.
+
+## 5. Python, Rust or several hosts
+
+`run` takes a `backend`:
+
+| `backend` | What it does |
+|-----------|--------------|
+| `"auto"` | uses the Rust engine when it is installed and gives the same result, else Python |
+| `"python"` | runs everything described here |
+| `"rust"` | uses the engine or says why it cannot |
+| `"mpi"` | spreads the populations over processes; see [Tutorial 36](36_mpi_distributed.md) |
 
 ```python
-# Auto-select (Rust if available, else Python)
-net.run(duration=0.5, dt=0.001, backend="auto")
-
-# Force Python/NumPy
-net.run(duration=0.5, dt=0.001, backend="python")
+try:
+    build(inhibition=5.0).run(duration=0.1, dt=0.001, backend="rust")
+except NotImplementedError as reason:
+    print(reason)
 ```
 
-`backend="rust"` forces the Rust engine. It raises `NotImplementedError` and names the reason when the
-engine cannot run the network exactly; the network above has a Poisson input, which the engine does not
-take. `backend="mpi"` distributes the populations; it needs `mpi4py` and a start with `mpirun`.
-
-| Backend | Scale | When to use |
-|---------|-------|-------------|
-| Python | < 1K neurons | Development, debugging, any neuron model |
-| Rust | 1K-100K neurons | Networks of models that the engine supports, without an input object |
-| MPI | more than one host holds | Populations spread over several hosts |
-
-## 6. Using the Model Zoo
-
-The model zoo builds ten complete networks after published ones, with populations, connections, input and monitors:
-
-```python
-from sc_neurocore.model_zoo import brunel_balanced_network
-
-net = brunel_balanced_network(n_exc=800, n_inh=200)
-net.run(duration=1.0, dt=0.001)
+```text
+Rust backend does not support embedded stimuli (PoissonInput); use backend='python' or backend='auto'
 ```
 
-The networks are not trained; [Tutorial 35](35_model_zoo.md) shows what each of them does.
+The engine takes no input objects, no neurons with parameters of their own and no models with more state than a
+potential. In this version that leaves only networks in which no neuron fires, so in practice `"auto"` means
+Python. For models of the engine without a network see [Tutorial 05](05_rust_engine_performance.md).
 
-## 7. Spike Analysis
+## 6. Measure the spikes
 
-After simulation, use the 127-function analysis toolkit:
+The functions of `sc_neurocore.analysis` take one value for each step, a monitor keeps the steps with a spike:
 
 ```python
 from sc_neurocore.analysis import cv_isi, firing_rate
 
-# The analysis functions take one value for each step; the monitor keeps the steps with a spike.
-steps = mon_exc.observed_steps
-trains = np.zeros((exc.n, steps), dtype=np.int8)
-for neuron, times in mon_exc.spike_trains.items():
+monitor = network.spike_monitors[0]
+trains = np.zeros((exc.n, monitor.observed_steps), dtype=np.int8)
+for neuron, times in monitor.spike_trains.items():
     trains[neuron, times] = 1
 
-print(f"Mean rate: {np.mean([firing_rate(train, dt=0.001) for train in trains]):.1f} Hz")
-print(f"Mean CV of the intervals: {np.nanmean([cv_isi(train, dt=0.001) for train in trains]):.2f}")
+print(f"mean rate: {np.mean([firing_rate(train, dt=0.001) for train in trains]):.1f} spikes per second")
+print(f"mean variation of the intervals: {np.nanmean([cv_isi(train, dt=0.001) for train in trains]):.2f}")
 ```
 
-## Further Reading
+```text
+mean rate: 23.6 spikes per second
+mean variation of the intervals: 0.68
+```
 
-- [Tutorial 06: Brunel Network](06_brunel_network_translation.md) — Brian2 comparison
-- [Tutorial 08: Online Learning (STDP)](08_online_learning_stdp.md) — plasticity
-- [Tutorial 23: Spike Train Analysis](23_spike_train_analysis.md) — full analysis toolkit
-- [API: Network](../api/models.md) — auto-generated API docs
+`sc_neurocore.analysis` is part of a source checkout and not of the installed package.
+
+## Further reading
+
+- [Network](../api/network.md) lists the parameters.
+- [Tutorial 35: Model Zoo](35_model_zoo.md) has networks from the literature, ready to run.
+- [Tutorial 08: Online Learning](08_online_learning_stdp.md) explains STDP, and
+  [Tutorial 23](23_spike_train_analysis.md) the analysis of spike trains.

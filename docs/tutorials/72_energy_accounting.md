@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Tutorial 72: Neural Energy Accounting
 
 `EnergyAccountant` turns spike counts into an energy estimate: it multiplies the number of

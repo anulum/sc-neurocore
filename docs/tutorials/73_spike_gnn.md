@@ -1,145 +1,135 @@
-# Tutorial 73: Spike-Native Graph Neural Networks
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Process graph-structured data with spike-based message passing. Unlike
-float-based GNNs where messages are continuous vectors, here messages
-are spike trains — enabling event-driven, power-proportional computation
-on neuromorphic hardware.
+# Tutorial 73: Spikes on a Graph
 
-## Why Spiking GNNs
+A graph network lets every node of a graph see the features of its neighbours: sensors that stand close to each
+other, atoms with a bond, roads that meet. `SpikeGraphConv` does this in one round and answers with spike
+counts, and `SpikeGNNLayer` puts several rounds behind one another.
 
-Standard GNNs (GCN, GAT, GraphSAGE) use dense matrix operations.
-Spiking GNNs replace these with spike-based message passing where
-computation scales with activity, not graph size:
+The examples build on one another; run them in order.
 
-| Property | Float GNN | Spiking GNN |
-|----------|-----------|-------------|
-| Message type | Dense vector | Spike train |
-| Compute per edge | O(d) multiply-adds | O(spikes) additions |
-| Power | Constant per step | Proportional to activity |
-| Hardware | GPU (dense) | Neuromorphic / FPGA (sparse) |
+## 1. One round
 
-For sparse, event-driven graphs (sensor networks, social media streams,
-molecular dynamics), spiking GNNs can be orders of magnitude more
-energy-efficient.
+For each node a round does three things:
 
-## SpikeGNNLayer
+1. It takes the mean of the features of all neighbours. The node's own features are not part of it.
+2. It multiplies the mean with the weight matrix and limits the result to 0 to 1.
+3. A leaky neuron for each node and output gets a spike with this probability in each of `T` steps. The
+   result is the number of times the neuron fires.
+
+The mean is computed with numbers; spikes begin in the third step. With one feature and a weight of 1 you
+can follow a signal along a chain of six nodes:
 
 ```python
 import numpy as np
-from sc_neurocore.spike_gnn import SpikeGNNLayer
+from sc_neurocore.spike_gnn import SpikeGraphConv
 
-# 20-node graph with random sparse connectivity
-rng = np.random.default_rng(42)
-adj = (rng.random((20, 20)) > 0.7).astype(float)
-np.fill_diagonal(adj, 0)
+chain = np.zeros((6, 6))
+for node in range(5):
+    chain[node, node + 1] = chain[node + 1, node] = 1
 
-# Node features: 16 dimensions per node
-features = rng.random((20, 16)).astype(np.float32)
-
-# GNN layer stack: 16 → 8 → 3 (node classification)
-gnn = SpikeGNNLayer(
-    layer_dims=[16, 8, 3],
-    T=8,              # simulation timesteps per message round
-    threshold=1.0,
-    tau_mem=20.0,     # membrane time constant
-)
-
-# Forward pass: spike-based message passing
-node_output = gnn.forward(features, adj)
-print(f"Input:  {features.shape}")    # (20, 16)
-print(f"Output: {node_output.shape}")  # (20, 3) — per-node class scores
-
-# Graph-level classification (global pooling over nodes)
-predicted_class = gnn.graph_classify(features, adj)
-print(f"Graph class: {predicted_class}")
+conv = SpikeGraphConv(in_features=1, out_features=1, threshold=0.3)
+conv.W[:] = 1.0
+signal = np.zeros((6, 1))
+signal[0] = 1.0  # only the first node has something to say
+for number in range(1, 4):
+    counts = conv.forward(signal, chain, T=100)
+    print(f"round {number}: {counts[:, 0].astype(int)}")
+    signal = counts / counts.max()
 ```
-
-## How Spike Message Passing Works
-
-Each message-passing round proceeds in four steps:
-
-1. **Encode:** Each node converts its feature vector to spike trains
-   via rate coding. Feature value 0.8 → 80% firing rate over T steps.
-
-2. **Propagate:** Spikes travel along edges (adjacency matrix). Each
-   edge has a learnable weight that scales the incoming spike.
-
-3. **Aggregate:** At each target node, incoming spikes from all
-   neighbours are summed into a membrane potential (LIF dynamics).
-
-4. **Decode:** Output spike counts per node form the next-layer input
-   or final prediction.
 
 ```text
-For each message round:
-  for each node v:
-    membrane[v] = 0
-    for each neighbour u of v:
-      membrane[v] += weight[u,v] * spikes[u]
-    if membrane[v] > threshold:
-      spikes[v] = 1
-      membrane[v] = reset
+round 1: [0 7 0 0 0 0]
+round 2: [26  0 10  0  0  0]
+round 3: [ 0 14  0  1  0  0]
 ```
 
-Computation is O(active_spikes × edges), not O(nodes × features).
-For sparse graphs with low firing rates, this yields massive speedups.
+After round `k` the signal has moved at most `k` nodes. It jumps to and fro, because a node hears its
+neighbours and not itself. Put ones on the diagonal of the matrix when a node should keep its own features.
 
-## Multi-Layer GNN
+## 2. The threshold
 
-Stack multiple message-passing rounds for deeper graph reasoning:
+The leaky neuron averages its input: `v = a * v + (1 - a) * input` with `a = exp(-1 / tau_mem)`. The input is
+0 or 1, so `v` stays below 1. With the default threshold of 1.0 no neuron ever fires. Always give a lower
+one:
 
 ```python
-# 3-layer GNN: 16 → 32 → 16 → 3
-gnn = SpikeGNNLayer(
-    layer_dims=[16, 32, 16, 3],
-    T=8,
-    threshold=1.0,
-)
-
-# Each layer performs one round of spike message passing
-# The receptive field grows with depth: layer k sees k-hop neighbours
-output = gnn.forward(features, adj)
+rng = np.random.default_rng(42)
+graph = (rng.random((20, 20)) < 0.3).astype(float)
+features = rng.random((20, 16))
+for threshold in (1.0, 0.5, 0.2, 0.1):
+    counts = SpikeGraphConv(16, 8, threshold=threshold).forward(features, graph, T=100)
+    print(f"threshold {threshold}: {counts.mean():5.1f} spikes for each neuron")
 ```
 
-## Applications
+```text
+threshold 1.0:   0.0 spikes for each neuron
+threshold 0.5:   0.8 spikes for each neuron
+threshold 0.2:   4.3 spikes for each neuron
+threshold 0.1:  10.0 spikes for each neuron
+```
 
-| Application | Graph Structure | Why Spiking |
-|-------------|----------------|-------------|
-| Sensor networks | Spatial proximity | Event-driven sensors + event-driven processing |
-| Molecular property prediction | Atom bonds | Low activity = low power on edge devices |
-| Social network analysis | Follower edges | Sparse updates, not every user active |
-| Traffic prediction | Road segments | Event-driven: process only changed segments |
-| Point cloud classification | k-NN graph | DVS camera output is already spike-based |
+## 3. Do the neighbours help?
 
-## FPGA Deployment
-
-The spike-based message passing maps naturally to AER (Address-Event
-Representation) routing on FPGA:
+Here 120 nodes belong to three groups. Nodes of one group are connected more often, and their 16 features
+are noisy copies of one pattern. The first half of the nodes is known; every other node is given to the group
+with the nearest mean:
 
 ```python
-# Export graph + weights for FPGA
-nir = gnn.to_nir(adj)  # NIR format with graph topology
+rng = np.random.default_rng(0)
+groups = np.arange(120) % 3
+same = groups[:, None] == groups
+graph = np.triu(rng.random((120, 120)) < np.where(same, 0.15, 0.01), 1)
+graph = (graph | graph.T).astype(float)
+features = rng.random((3, 16))[groups] + 0.8 * rng.standard_normal((120, 16))
+features = features.clip(0, 1)
 
-# In the Studio:
-# 1. Import NIR on the Network Canvas
-# 2. Populations = graph nodes, Projections = edges
-# 3. Pipeline → ice40 for synthesis
+
+def share_found(values):
+    means = np.stack([values[:60][groups[:60] == group].mean(axis=0) for group in range(3)])
+    distances = ((values[60:, None] - means) ** 2).sum(axis=2)
+    return np.mean(distances.argmin(axis=1) == groups[60:])
+
+
+conv = SpikeGraphConv(in_features=16, out_features=32, threshold=0.1, seed=1)
+print(f"features of the node:        {share_found(features):.0%}")
+print(f"spikes from its neighbours:  {share_found(conv.forward(features, graph, T=64)):.0%}")
+neighbours = graph @ features / graph.sum(axis=1, keepdims=True).clip(1)
+print(f"mean of the neighbours:      {share_found(neighbours):.0%}")
 ```
 
-## Comparison
+```text
+features of the node:        75%
+spikes from its neighbours:  90%
+mean of the neighbours:      98%
+```
 
-| Feature | SC-NeuroCore | DGL | PyG | SpikeGCL |
-|---------|:-----------:|:---:|:---:|:--------:|
-| Spike-based messages | Yes | No | No | Yes |
-| LIF neuron aggregation | Yes | No | No | Yes |
-| FPGA deployment | Yes | No | No | No |
-| Event-driven compute | Yes | No | No | Partial |
-| Temporal message passing | Yes | No | No | Yes |
+The neighbours help because they average the noise away. The spikes lose a part of that: they are few, and
+the weights are random. The plain mean is the measure that a graph network has to beat.
 
-## References
+## 4. Several rounds
 
-- Zhu et al. (2022). "Spiking Graph Convolutional Networks." IJCAI 2022.
-- Li et al. (2023). "SpikingGCN: Efficient and Accurate Spiking Graph
-  Convolutional Networks." Neural Networks 167:519-531.
-- Xu et al. (2021). "Exploiting Spiking Dynamics with Spatial-Temporal
-  Feature Normalization in Graph Learning." IJCAI 2021.
+```python
+from sc_neurocore.spike_gnn import SpikeGNNLayer
+
+network = SpikeGNNLayer(layer_dims=[16, 32, 3], threshold=0.1, T=64)
+output = network.forward(features, graph)
+print("rounds:", network.n_layers, "output:", output.shape, "largest:", output.max())
+```
+
+```text
+rounds: 2 output: (120, 3) largest: 1.0
+```
+
+After each round the counts are divided by the largest one, so the output lies between 0 and 1.
+`graph_classify` adds the output of all nodes and returns the number of the largest sum.
+
+The weights are drawn from `seed` and stay as they are: the package has no training for them. The
+matrices are in `network.convs[number].W`, one row for each output, so you can train them elsewhere and put
+them in. There is no export of a graph network to NIR or to an FPGA.
+
+## Further reading
+
+- [Spiking graph networks](../api/spike_gnn.md) lists the parameters.
+- [Tutorial 38: From ANN to SNN](38_ann_to_snn_conversion.md) carries trained weights over to spikes.
+- Z. Zhu et al.: Spiking graph convolutional networks. IJCAI 2022.
