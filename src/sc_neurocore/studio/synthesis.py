@@ -15,9 +15,11 @@ this module re-exports their public names as the same objects.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 import errno
+from functools import partial
 import hashlib
 from math import ceil
 from typing import Any
@@ -109,30 +111,41 @@ def _eda_process_limits_supported() -> bool:
     return os.name == "posix"
 
 
-def _build_limit_preexec(limits: EdaProcessLimits | None) -> Callable[[], None] | None:
-    """Build a POSIX pre-exec hook that applies configured EDA limits."""
+def _build_limit_preexec(limits: EdaProcessLimits | None) -> Callable[[], object] | None:
+    """Choose the limits of a tool and return the call that applies them in its process.
+
+    The limits are worked out here, in the server's process. Between the fork and
+    the start of the tool only ``setrlimit`` runs: the server has other threads,
+    and Python code in the forked copy could wait for a lock one of them holds.
+
+    Parameters
+    ----------
+    limits : EdaProcessLimits | None
+        The configured ceilings.
+
+    Returns
+    -------
+    Callable[[], object] | None
+        The call for the new process, or ``None`` when no limit is set or the
+        host has none. A hard ceiling of the host is never passed.
+    """
     if limits is None or not _eda_process_limits_supported():
         return None
-    if limits.cpu_seconds is None and limits.address_space_bytes is None:
+    import resource
+
+    wanted: dict[int, int] = {}
+    if limits.cpu_seconds is not None:
+        wanted[resource.RLIMIT_CPU] = max(1, ceil(limits.cpu_seconds))
+    if limits.address_space_bytes is not None and hasattr(resource, "RLIMIT_AS"):
+        wanted[resource.RLIMIT_AS] = int(limits.address_space_bytes)
+    if not wanted:
         return None
-
-    def apply_limits() -> None:
-        import resource
-
-        if limits.cpu_seconds is not None:
-            cpu_limit = max(1, ceil(limits.cpu_seconds))
-            _, hard = resource.getrlimit(resource.RLIMIT_CPU)
-            if hard != resource.RLIM_INFINITY:
-                cpu_limit = min(cpu_limit, hard)
-            resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
-        if limits.address_space_bytes is not None and hasattr(resource, "RLIMIT_AS"):
-            memory_limit = int(limits.address_space_bytes)
-            _, hard = resource.getrlimit(resource.RLIMIT_AS)
-            if hard != resource.RLIM_INFINITY:
-                memory_limit = min(memory_limit, hard)
-            resource.setrlimit(resource.RLIMIT_AS, (memory_limit, memory_limit))
-
-    return apply_limits
+    applied = []
+    for kind, limit in wanted.items():
+        _, hard = resource.getrlimit(kind)
+        limit = limit if hard == resource.RLIM_INFINITY else min(limit, hard)
+        applied.append((limit, limit))
+    return partial(deque, map(resource.setrlimit, wanted, applied), maxlen=0)
 
 
 def _run_eda_command(

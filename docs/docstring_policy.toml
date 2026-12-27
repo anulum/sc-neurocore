@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6492
+expected_file_count = 6493
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25739,6 +25739,10 @@ rationale = "The frequency of the slowest routed clock against the router's own 
 [[file]]
 path = "tests/test_studio_synthesis_tool_answers.py"
 rationale = "Answers of the Studio when a synthesis tool is absent or cannot start"
+
+[[file]]
+path = "tests/traced_interpreter.py"
+rationale = "A child interpreter whose chosen system calls fail or pause"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

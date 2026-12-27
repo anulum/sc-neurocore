@@ -1105,8 +1105,10 @@ jobs:
           # run the real route in whichever coverage shard they land; without
           # the router they take the not-installed path and the route code in
           # src/sc_neurocore/safety_cert stays unmeasured.
+          # strace: tests/traced_interpreter.py lets the kernel refuse one call of
+          # a real child process, or stops it there while a file changes.
           sudo apt-get install -y -qq cvc5=1.1.2-1build1 git iverilog=12.0-2build2 make verilator=5.020-1 \
-            libhdf5-dev pkg-config libreadline8t64 libtcl8.6 \
+            libhdf5-dev pkg-config libreadline8t64 libtcl8.6 strace \
             nextpnr-ice40=0.6-3build5 nextpnr-ice40-chipdb=0.6-3build5 \
             nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5
           nextpnr-ice40 --version

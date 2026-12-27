@@ -131,7 +131,20 @@ def test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing() -> N
 
 
 @pytest.mark.parametrize(
-    "damage", ["empty", "truncated", "absent_modules", "library", "symlink", "hardlink", "oversize"]
+    "damage",
+    [
+        "empty",
+        "truncated",
+        "absent_modules",
+        "library",
+        "top_level",
+        "module",
+        "cell",
+        "netnames",
+        "symlink",
+        "hardlink",
+        "oversize",
+    ],
 )
 def test_invalid_yosys_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str) -> None:
     """Reject damaged tool output before reporting resources or storing artefacts.
@@ -165,6 +178,10 @@ if [ "$1" = "-s" ]; then
         truncated) printf '{' > design.json ;;
         absent_modules) printf '{}' > design.json ;;
         library) printf '{"modules":{"lib":{"attributes":{"blackbox":1}}}}' > design.json ;;
+        top_level) printf '[]' > design.json ;;
+        module) printf '{"modules":{"top":[]}}' > design.json ;;
+        cell) printf '{"modules":{"top":{"cells":{"u0":[]}}}}' > design.json ;;
+        netnames) printf '{"modules":{"top":{"cells":{},"netnames":[]}}}' > design.json ;;
         symlink) mv design.json original; ln -s original design.json ;;
         hardlink) ln design.json original ;;
         oversize) printf '%*s' 16777216 '' >> design.json ;;

@@ -6,12 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Public synthesis profile discovery tests
 
-"""Read target definitions without invoking an EDA tool."""
+"""Read the target definitions the Studio registers."""
 
 from __future__ import annotations
 
 from sc_neurocore.studio.synthesis import (
     capacity_device_name,
+    check_tools,
     supported_targets,
     synthesis_target_profiles,
 )
@@ -34,3 +35,13 @@ def test_profiles_bind_the_exact_registered_commands_and_reference_devices() -> 
     )
     by_name["ice40"].capacity["luts"] = 0
     assert synthesis_target_profiles()[0].capacity["luts"] == 5280
+
+
+def test_every_profile_with_a_router_names_a_studio_tool_and_its_device() -> None:
+    """No registered target can ask for an unlisted program or route without a device."""
+    routed = [profile for profile in synthesis_target_profiles() if profile.routing_tool]
+    assert {profile.target for profile in routed} == {"ice40", "ecp5"}
+    studio_tools = {name.replace("_", "-") for name in check_tools()}
+    for profile in routed:
+        assert profile.routing_tool in studio_tools
+        assert profile.device_selector
