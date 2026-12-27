@@ -73892,6 +73892,13 @@ Public terminal report plus private implementation artifacts.
 ### Function `check_tools()`
 Detect which EDA tools are installed.
 
+Returns
+-------
+dict&#91;str, Any&#93;
+    For each tool whether it runs, and the first line of its version. A
+    file that cannot be started, such as one that is no program for this
+    host, is reported like an absent tool.
+
 ### Function `supported_targets()`
 Return synthesis targets accepted by the Studio EDA routes.
 

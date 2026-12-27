@@ -165,7 +165,15 @@ def _run_eda_command(
 
 
 def check_tools() -> dict[str, Any]:
-    """Detect which EDA tools are installed."""
+    """Detect which EDA tools are installed.
+
+    Returns
+    -------
+    dict[str, Any]
+        For each tool whether it runs, and the first line of its version. A
+        file that cannot be started, such as one that is no program for this
+        host, is reported like an absent tool.
+    """
     tools: dict[str, dict[str, bool | str | None]] = {}
     for name, cmd in [
         ("yosys", ["yosys", "--version"]),
@@ -182,7 +190,7 @@ def check_tools() -> dict[str, Any]:
             version_lines = (r.stdout + "\n" + r.stderr).strip().splitlines()
             version = version_lines[0] if r.returncode == 0 and version_lines else None
             tools[name] = {"available": r.returncode == 0, "version": version}
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired):
             tools[name] = {"available": False, "version": None}
     return tools
 
@@ -394,6 +402,16 @@ def _run_synthesis_in_directory(
             {
                 "success": False,
                 "error": "yosys not found",
+                "target": target,
+                "target_provenance": dict(target_provenance),
+            },
+            None,
+        )
+    except OSError:
+        return (
+            {
+                "success": False,
+                "error": "Synthesis command or output failed",
                 "target": target,
                 "target_provenance": dict(target_provenance),
             },

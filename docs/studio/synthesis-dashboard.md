@@ -236,7 +236,9 @@ existing wall-clock subprocess timeouts.
 
 ### GET /api/synth/tools-status
 
-Returns availability and version for each tool:
+Returns availability and version for each tool. A tool counts as available
+when it starts and answers with its version; a file that cannot be started is
+reported like an absent tool:
 
 ```json
 {
