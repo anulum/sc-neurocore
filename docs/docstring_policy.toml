@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6635
+expected_file_count = 6636
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26247,6 +26247,10 @@ rationale = "Time one Studio request may spend in its FPGA tools"
 [[file]]
 path = "tests/test_studio_tool_time.py"
 rationale = "Time limits of the Studio tools that really expire"
+
+[[file]]
+path = "src/sc_neurocore/edge/web_deploy.py"
+rationale = "The browser bundle of a model and the values its manifest can hold"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

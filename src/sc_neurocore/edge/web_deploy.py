@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,7 +22,19 @@ SUPPORTED_WEB_MODEL_SUFFIXES = frozenset({".nir", ".pt", ".pth", ".json"})
 
 @dataclass(frozen=True)
 class WebDeploymentConfig:
-    """Configuration for generating browser deployment artefacts."""
+    """Configuration for generating browser deployment artefacts.
+
+    Attributes
+    ----------
+    dt : float, default=1.0
+        Time step of the model, positive and finite.
+    bitstream_length : int, default=256
+        Number of bits of one stochastic stream, positive.
+    enable_webgpu : bool, default=True
+        Whether the browser looks for a WebGPU adapter.
+    enable_wasm_threads : bool, default=False
+        Whether the manifest allows WebAssembly threads.
+    """
 
     dt: float = 1.0
     bitstream_length: int = 256
@@ -29,15 +42,45 @@ class WebDeploymentConfig:
     enable_wasm_threads: bool = False
 
     def __post_init__(self) -> None:
-        if self.dt <= 0:
-            raise ValueError("dt must be positive")
+        """Refuse values that the manifest cannot hold.
+
+        Raises
+        ------
+        ValueError
+            If the time step or the length of a stream is no positive number.
+        """
+        # JSON has no infinity and no NaN, and a browser refuses a manifest that holds one.
+        if not (math.isfinite(self.dt) and self.dt > 0):
+            raise ValueError("dt must be positive and finite")
         if self.bitstream_length <= 0:
             raise ValueError("bitstream_length must be positive")
 
 
 @dataclass(frozen=True)
 class WebDeploymentManifest:
-    """Manifest consumed by the generated browser runtime."""
+    """Manifest consumed by the generated browser runtime.
+
+    Attributes
+    ----------
+    schema_version : str
+        Version of the manifest's layout.
+    target : str
+        Always ``web``.
+    model_name : str
+        File name of the model.
+    model_format : str
+        Suffix of the model file without its dot.
+    bitstream_length : int
+        Number of bits of one stochastic stream.
+    dt : float
+        Time step of the model.
+    artefacts : dict[str, str]
+        Path of each generated file below the output directory.
+    capabilities : dict[str, bool]
+        What the generated page may use of the browser.
+    runtime_contract : dict[str, Any]
+        How the page loads the model and reads its numbers.
+    """
 
     schema_version: str
     target: str
@@ -50,8 +93,13 @@ class WebDeploymentManifest:
     runtime_contract: dict[str, Any]
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serialisable manifest dictionary."""
+        """Return a JSON-serialisable manifest dictionary.
 
+        Returns
+        -------
+        dict[str, Any]
+            The fields by name, with copies of the nested mappings.
+        """
         return {
             "schema_version": self.schema_version,
             "target": self.target,
@@ -70,8 +118,29 @@ def build_web_deployment(
     output_dir: str | Path,
     config: WebDeploymentConfig | None = None,
 ) -> WebDeploymentManifest:
-    """Generate a static browser deployment scaffold for a model artefact."""
+    """Generate a static browser deployment scaffold for a model artefact.
 
+    Parameters
+    ----------
+    model_path : str | Path
+        A ``.nir``, ``.pt``, ``.pth`` or ``.json`` file. It is copied, not read.
+    output_dir : str | Path
+        Directory of the bundle; files of an earlier bundle there are replaced.
+    config : WebDeploymentConfig | None, default=None
+        Settings of the bundle, the defaults where ``None``.
+
+    Returns
+    -------
+    WebDeploymentManifest
+        The manifest as it stands in ``manifest.json``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If there is no model file at ``model_path``.
+    ValueError
+        If the suffix of the model file is none of the four.
+    """
     cfg = config or WebDeploymentConfig()
     model = Path(model_path)
     if not model.is_file():
