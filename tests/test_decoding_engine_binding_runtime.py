@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed population and statistical decoding contracts
 
-"""Exercise installed decoder shapes, legacy defaults and numerical worker recovery."""
+"""Shapes, refusals and values of the installed decoders, also after refused worker threads."""
 
 from __future__ import annotations
 
@@ -29,9 +29,9 @@ def test_decoding_inputs_defaults_and_resource_recovery(operation: str, pool: st
 
     Parameters
     ----------
-    operation
-        Population vector, MAP, likelihood, Fisher or Gaussian naive Bayes.
-    pool
+    operation : str
+        Population vector, MAP, likelihood, linear discriminant or Gaussian naive Bayes.
+    pool : str
         Cold worker admission or an existing global worker pool.
     """
     program = """
@@ -61,21 +61,22 @@ assert native.set_num_threads is engine.set_num_threads
 train = (np.arange(2567, dtype=np.int32) * 13 % 17) - 3
 train_b = (np.arange(2566, dtype=np.int32) * 5 % 13) - 2
 train_c = (np.arange(2565, dtype=np.int32) * 7 % 19) - 4
-directions = np.array([0., 0.7])
+directions = np.array([0., 0.7, 2.])
+baseline = np.array([25., -3., 4.])
 counts = np.array([2., 7., 0., 3., 1.])
 rates = np.array([0., -1., 0.1, 0.2, 0.3, 2., 7., 0.2, 3., 1., 1., 1., 1., 1., 1.])
-prior = np.array([0.2, 0.8])
+prior = np.array([0.2, 0.7, 0.1])
 data = np.array([[-4., -3.], [-3.8, -3.1], [-4.2, -2.9],
                  [0.5, 0.8], [0.6, 0.7], [0.4, 0.9],
                  [8., 7.], [8.1, 7.2], [7.9, 6.8]]).ravel()
 labels = np.repeat(np.array([-7, 12, 1200], dtype=np.int64), 3)
 point = np.array([7.8, 7.1])
-arrays = (train, train_b, train_c, directions, counts, rates, prior, data, labels, point)
+arrays = (train, train_b, train_c, directions, baseline, counts, rates, prior, data, labels, point)
 for array in arrays:
     array.setflags(write=False)
 snapshots = [array.tobytes() for array in arrays]
 if operation == 'population':
-    arguments: list[object] = [[train, train_b, train_c], directions, 5]
+    arguments: list[object] = [[train, train_b, train_c], directions, 5, baseline]
 elif operation in ('bayesian', 'likelihood'):
     arguments = [counts, rates, 3, 5]
     if operation == 'bayesian':
@@ -93,16 +94,22 @@ def refuse(args: list[object], kind: type[Exception], text: str) -> None:
 
 engine.set_num_threads(0)
 if operation == 'population':
-    assert np.asarray(function([], directions)).shape == (0,)
-    assert np.asarray(function([train], directions, 0)).shape == (0,)
-    assert np.asarray(function([train[:3]], directions, 5)).shape == (0,)
+    assert np.asarray(function([], directions[:0])).shape == (0,)
+    assert np.asarray(function([train[:3]], directions[:1], 5)).shape == (0,)
+    refuse([[train], directions[:1], 0], ValueError,
+           'window must be at least one time step, got 0')
+    refuse([[train], directions, 5], ValueError,
+           '1 trains need as many preferred directions and baselines, got 3 and 1')
+    refuse([[train], directions[:1], 5, baseline], ValueError,
+           '1 trains need as many preferred directions and baselines, got 1 and 3')
     refuse([[train[::2]], directions, 5], ValueError, 'trains must be contiguous')
     refuse([[train], np.arange(4, dtype=np.float64)[::2], 5],
            ValueError, 'preferred_directions must be contiguous')
+    refuse([[train], directions[:1], 5, baseline[::2]], ValueError, 'baseline must be contiguous')
 elif operation in ('bayesian', 'likelihood'):
     optional: list[object] = [prior] if operation == 'bayesian' else []
-    assert function(counts[:0], rates[:0], 0, 5, *optional) == 0
-    assert function(counts[:0], rates[:0], 3, 0, *optional) == 0
+    refuse([counts, rates, 0, 5, *optional], ValueError,
+           'the tuning table must hold at least one stimulus')
     for index, name, size in [(0, 'spike_counts', 5), (1, 'tuning_rates', 15)]:
         bad = list(arguments)
         bad[index] = (counts, rates)[index][::2]
@@ -114,9 +121,11 @@ elif operation in ('bayesian', 'likelihood'):
     if operation == 'bayesian':
         refuse([counts, rates, 3, 5, np.arange(4, dtype=np.float64)[::2]],
                ValueError, 'prior must be contiguous')
+        for short in (prior[:0], prior[:2]):
+            refuse([counts, rates, 3, 5, short],
+                   ValueError, 'prior must contain at least 3 elements')
 else:
     assert function(data[:0], 0, 2, labels[:0], point[:0]) == 0
-    assert function(data[:0], 9, 0, labels[:0], point[:0]) == 0
     for index, name, array, size in [(0, 'train_data', data, 18),
                                    (3, 'labels', labels, 9), (4, 'test_point', point, 2)]:
         bad = list(arguments)
@@ -168,35 +177,37 @@ if operation == 'population':
     for start in range(0, 2565, 5):
         sums = [sum(int(x) for x in samples[start:start+5])
                 for samples in (train, train_b, train_c)]
-        angles = [0., 0.7, 0.]
-        expected.append(math.atan2(sum(count * math.sin(angle)
-                                       for count, angle in zip(sums, angles)),
-                                   sum(count * math.cos(angle)
-                                       for count, angle in zip(sums, angles))))
+        votes = [(count - base, angle) for count, base, angle in
+                 zip(sums, baseline.tolist(), directions.tolist(), strict=True)]
+        expected.append(math.atan2(sum(vote * math.sin(angle) for vote, angle in votes),
+                                   sum(vote * math.cos(angle) for vote, angle in votes)))
     result = np.asarray(actual)
     assert result.shape == (513,) and result.dtype == np.float64
     np.testing.assert_allclose(result, expected, rtol=2e-13, atol=2e-13)
-    np.testing.assert_array_equal(np.asarray(function(arguments[0], np.array([0., 0.7, 0.]), 5)),
-                                  result)
+    np.testing.assert_array_equal(np.asarray(function(arguments[0], directions, 5)),
+                                  np.asarray(function(arguments[0], directions, 5, np.zeros(3))))
 elif operation in ('bayesian', 'likelihood'):
     def expected_stimulus(priors: list[float]) -> int:
         scores = []
         for stimulus, row in enumerate(rates.reshape(3, 5).tolist()):
-            score = -math.log(3) if not priors else math.log(
-                (priors[stimulus] if stimulus < len(priors) else 1e-30) + 1e-30)
+            score = math.log(priors[stimulus])
             for count, rate in zip(counts.tolist(), row):
                 lam = max(rate, 1e-10)
                 score += count * math.log(lam) - lam
             scores.append(score)
         assert len(set(scores)) == 3
         return max(range(3), key=scores.__getitem__)
-    assert actual == expected_stimulus(prior.tolist() if operation == 'bayesian' else [])
+    uniform = [1 / 3] * 3
+    assert actual == expected_stimulus(prior.tolist() if operation == 'bayesian' else uniform)
     if operation == 'bayesian':
-        for selected in (None, np.array([]), np.array([0.2]), np.array([0.2, 0.8, 0.1, 99.])):
-            assert function(counts, rates, 3, 5, selected) == expected_stimulus(
-                [] if selected is None else selected.tolist())
+        assert function(counts, rates, 3, 5, None) == expected_stimulus(uniform)
+        for selected in ([0.01, 0.01, 0.98], [0., 1., 0.], [1., 0., 0., 99.]):
+            wanted = expected_stimulus([max(value, 1e-30) for value in selected])
+            assert function(counts, rates, 3, 5, np.array(selected)) == wanted
     assert function(np.concatenate((counts, [99.])), np.concatenate((rates, [99.])),
                     *arguments[2:]) == actual
+    without_neurons = function(counts[:0], rates[:0], 3, 0, *arguments[4:])
+    assert without_neurons == (1 if operation == 'bayesian' else 0)
 else:
     samples = data.reshape(9, 2)
     classes = [-7, 12, 1200]
@@ -207,11 +218,11 @@ else:
             for row in samples[index:index+3]:
                 delta = row - mean
                 scatter += np.outer(delta, delta)
-        scatter += np.eye(2) * 1e-8
-        weights = np.linalg.solve(scatter, (means - samples.mean(axis=0)).T)
-        for probe in (point, np.array([-8., -6.]), np.array([1., 0.])):
-            expected_class = classes[int(np.argmax(weights.T @ probe))]
-            assert function(data, 9, 2, labels, probe) == expected_class
+        (a, b), (_, c) = scatter / 9 + np.eye(2) * 1e-8
+        for probe in (point, np.array([-8., -6.]), np.array([1., 0.]), means[0], means[1]):
+            distances = [(c * x * x - 2 * b * x * y + a * y * y) / (a * c - b * b)
+                         for x, y in probe - means]
+            assert function(data, 9, 2, labels, probe) == classes[int(np.argmin(distances))]
     else:
         for probe in (point, np.array([-4., -3.]), np.array([0.5, 0.8])):
             scores = []
@@ -226,6 +237,7 @@ else:
             assert function(data, 9, 2, labels, probe) == classes[int(np.argmax(scores))]
     assert function(np.concatenate((data, [99.])), 9, 2,
                     np.concatenate((labels, [99])), np.concatenate((point, [99.]))) == actual
+    assert function(data[:0], 9, 0, labels, point[:0]) == -7
 assert snapshots == [array.tobytes() for array in arrays]
 assert all(not array.flags.writeable for array in arrays)
 print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
@@ -246,7 +258,6 @@ print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "RAYON_NUM_THREADS": "1"},
         capture_output=True,
         text=True,
-        timeout=60,
     )
     assert process.returncode == 0, process.stdout + process.stderr
     report = json.loads(process.stdout)

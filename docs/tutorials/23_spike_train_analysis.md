@@ -205,11 +205,12 @@ from sc_neurocore.analysis import (
 
 # Population vector decoding
 preferred = np.array([0.0, np.pi / 2, np.pi])  # preferred directions
-decoded = population_vector_decode(trains, preferred, window=50)
+baseline = np.array([train.sum() / (train.size / 50) for train in trains])  # mean count per window
+decoded = population_vector_decode(trains, preferred, window=50, baseline=baseline)
 print(f"Decoded {decoded.size} time bins")
 
 # Bayesian decoding
-tuning = np.array([[10.0, 5.0, 2.0], [2.0, 8.0, 12.0]])  # 2 stimuli x 3 neurons
+tuning = np.array([[10.0, 5.0, 2.0], [2.0, 8.0, 12.0]])  # expected counts, 2 stimuli x 3 neurons
 counts = np.array([8, 6, 3])
 stim = bayesian_decode(counts, tuning)
 print(f"MAP stimulus: {stim}")

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6093
+    "test_files": 6098
   },
   "documentation": {
     "public_pages": [
@@ -4931,6 +4931,7 @@
       "tests/test_debug_toolkit_find_divergence.py",
       "tests/test_debug_toolkit_spike_diff.py",
       "tests/test_debug_toolkit_spike_tracer.py",
+      "tests/test_decoding_engine_binding.py",
       "tests/test_decoding_engine_binding_runtime.py",
       "tests/test_default_neuron_engine_binding.py",
       "tests/test_delta_codec_packet_parity.py",
@@ -6035,6 +6036,7 @@
       "tests/test_license.py",
       "tests/test_lif_defaults.py",
       "tests/test_lif_fi_curve.py",
+      "tests/test_linear_discriminant_decode.py",
       "tests/test_live_control_specs_invariants.py",
       "tests/test_live_parameter_bank_rtl.py",
       "tests/test_loihi_cuba_docs.py",
@@ -6940,6 +6942,7 @@
       "tests/test_multi_target.py",
       "tests/test_multihead_attention.py",
       "tests/test_nagumo_sato_map_backends.py",
+      "tests/test_naive_bayes_decode.py",
       "tests/test_narrow_exponential_ranges.py",
       "tests/test_nas/darts_sc_nas_support.py",
       "tests/test_nas/sc_nas_engine_support.py",
@@ -7391,6 +7394,7 @@
       "tests/test_platforms_weight_noise.py",
       "tests/test_poisson_backend_loading.py",
       "tests/test_poisson_backends.py",
+      "tests/test_poisson_count_decoders.py",
       "tests/test_poisson_engine_binding.py",
       "tests/test_poisson_grid.py",
       "tests/test_poisson_schema_dsl.py",
@@ -7398,6 +7402,7 @@
       "tests/test_population_model_lanes.py",
       "tests/test_population_model_wrappers.py",
       "tests/test_population_transfer.py",
+      "tests/test_population_vector_decode.py",
       "tests/test_power_accuracy.py",
       "tests/test_power_capture.py",
       "tests/test_power_estimator_power_estimator.py",

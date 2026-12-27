@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6603
+expected_file_count = 6608
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -597,6 +597,10 @@ path = "tests/test_dcls_synth_zu3eg.py"
 rationale = "Vivado-gated DCLS ZU3EG synthesis contract."
 
 [[file]]
+path = "tests/test_decoding_engine_binding.py"
+rationale = "Compare the decoders of the compiled engine with the Python functions."
+
+[[file]]
 path = "tests/test_docs/test_model_cards.py"
 rationale = "The tests that bind the model cards to the tracked weight files and training records are fully documented."
 
@@ -729,6 +733,14 @@ path = "tests/test_lif_defaults.py"
 rationale = "Check the constants ledger and both Python neurons against the engine vectors."
 
 [[file]]
+path = "tests/test_linear_discriminant_decode.py"
+rationale = "Check the boundaries of the linear discriminant against values worked out by hand."
+
+[[file]]
+path = "tests/test_naive_bayes_decode.py"
+rationale = "Check the boundaries of the Gaussian naive Bayes decoder by hand and with SciPy."
+
+[[file]]
 path = "tests/test_native_library_load_order.py"
 rationale = "HDF5 and Julia in one test process"
 
@@ -775,6 +787,14 @@ rationale = "New test file: the fixed-point learning rule as its documentation s
 [[file]]
 path = "tests/test_patterns_engine_binding.py"
 rationale = "Each case says which property of the published method it holds."
+
+[[file]]
+path = "tests/test_poisson_count_decoders.py"
+rationale = "Check both Poisson decoders against the probabilities of SciPy."
+
+[[file]]
+path = "tests/test_population_vector_decode.py"
+rationale = "Check the population vector for counts with known directions and baselines."
 
 [[file]]
 path = "tests/test_precision_envelope_guard_hdl.py"

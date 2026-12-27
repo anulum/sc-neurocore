@@ -258,10 +258,10 @@ Neural population decoding algorithms.
 
 | Function | Description |
 |----------|-------------|
-| `population_vector_decode(trains, directions, window)` | Georgopoulos population vector decoding |
-| `bayesian_decode(counts, tuning_rates, prior)` | Bayesian MAP decoder (Dayan & Abbott 2001) |
-| `maximum_likelihood_decode(counts, tuning_rates)` | Maximum likelihood Poisson decoder |
-| `linear_discriminant_decode(data, labels, test)` | Fisher LDA decoder (Fisher 1936) |
+| `population_vector_decode(trains, directions, window, baseline)` | Direction of the population vector in each window. A neuron votes with its count less its `baseline` (Dayan & Abbott 2001, eq. 3.24) |
+| `bayesian_decode(counts, tuning_rates, prior)` | Most probable stimulus for Poisson counts (Dayan & Abbott 2001). The table holds the counts expected in the window, not rates |
+| `maximum_likelihood_decode(counts, tuning_rates)` | The same with equal prior probabilities |
+| `linear_discriminant_decode(data, labels, test)` | Linear discriminant for normal classes with a common covariance; the sizes of the classes are their prior probabilities |
 | `naive_bayes_decode(data, labels, test)` | Gaussian naive Bayes decoder |
 
 ### Network (`spike_stats.network`)

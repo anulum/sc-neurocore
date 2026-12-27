@@ -224,6 +224,7 @@ fn bench_decoding(c: &mut Criterion) {
                 &refs,
                 &directions,
                 window,
+                None,
             ))
         })
     });
