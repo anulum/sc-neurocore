@@ -9,9 +9,9 @@
 //! Python binding for the RK4 neuron integrator ports.
 
 use numpy::{IntoPyArray, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyFloatingPointError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyDict, PyFloat};
 
 use super::{AdExRk4, HodgkinHuxleyRk4, IzhikevichRk4};
 
@@ -31,8 +31,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 ///
 /// # Errors
 ///
-/// `ValueError` for an unknown model, a `dt` that is not positive and finite, an empty trace
-/// or a non-finite current.
+/// `ValueError` for an unknown model, a `dt` that is not positive and finite, an empty trace,
+/// a non-finite current or a Hodgkin-Huxley `dt` whose sub-steps do not fit in 64 bits;
+/// `FloatingPointError` with the number of the sample at which the state stops being finite or,
+/// for Hodgkin-Huxley, leaves the bounds of the Python model.
 #[pyfunction]
 #[pyo3(signature = (model_name, current_trace, dt=None))]
 pub fn py_rk4_neuron_simulate<'py>(
@@ -49,6 +51,12 @@ pub fn py_rk4_neuron_simulate<'py>(
         }
         "hodgkinhuxley" | "hodgkinhuxleyneuron" => {
             let dt = validate_trace_dt(currents, dt.unwrap_or(0.01))?;
+            if !HodgkinHuxleyRk4::counts_substeps(dt) {
+                return Err(PyValueError::new_err(format!(
+                    "dt {} gives more sub-steps for one sample than 64 bits can count",
+                    PyFloat::new(py, dt).repr()?
+                )));
+            }
             simulate_hodgkin_huxley(py, currents, dt)
         }
         "adex" | "adexneuron" => {
@@ -83,13 +91,30 @@ fn normalise_model_name(name: &str) -> String {
         .collect()
 }
 
+/// Turn the refusal of a step into the error of the other backends of these simulators.
+fn at_sample(
+    py: Python<'_>,
+    label: &str,
+    idx: usize,
+    dt: f64,
+    step: Result<i32, &'static str>,
+) -> PyResult<bool> {
+    match step {
+        Ok(fired) => Ok(fired != 0),
+        Err(_) => Err(PyFloatingPointError::new_err(format!(
+            "the {label} state left its finite bounds at sample {idx} with dt {}",
+            PyFloat::new(py, dt).repr()?
+        ))),
+    }
+}
+
 fn simulate_izhikevich<'py>(py: Python<'py>, currents: &[f64], dt: f64) -> PyResult<Py<PyAny>> {
     let mut neuron = IzhikevichRk4::new(dt);
     let mut v = Vec::with_capacity(currents.len());
     let mut u = Vec::with_capacity(currents.len());
     let mut spikes = Vec::new();
     for (idx, &current) in currents.iter().enumerate() {
-        if neuron.step(current) != 0 {
+        if at_sample(py, "Izhikevich", idx, dt, neuron.try_step(current))? {
             spikes.push(idx as u64);
         }
         v.push(neuron.v);
@@ -109,7 +134,7 @@ fn simulate_adex<'py>(py: Python<'py>, currents: &[f64], dt: f64) -> PyResult<Py
     let mut w = Vec::with_capacity(currents.len());
     let mut spikes = Vec::new();
     for (idx, &current) in currents.iter().enumerate() {
-        if neuron.step(current) != 0 {
+        if at_sample(py, "AdEx", idx, dt, neuron.try_step(current))? {
             spikes.push(idx as u64);
         }
         v.push(neuron.v);
@@ -131,7 +156,7 @@ fn simulate_hodgkin_huxley<'py>(py: Python<'py>, currents: &[f64], dt: f64) -> P
     let mut n = Vec::with_capacity(currents.len());
     let mut spikes = Vec::new();
     for (idx, &current) in currents.iter().enumerate() {
-        if neuron.step(current) != 0 {
+        if at_sample(py, "Hodgkin-Huxley", idx, dt, neuron.try_step(current))? {
             spikes.push(idx as u64);
         }
         v.push(neuron.v);

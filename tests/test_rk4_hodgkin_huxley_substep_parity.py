@@ -14,8 +14,7 @@ at a dt where 1/dt is a half-integer, where rounding away from zero would run on
 more, and at a dt where truncation would run one fewer.
 
 One macro step is compared. At these large steps explicit RK4 leaves the physical bounds within
-one or two more steps, and the Python model then refuses the candidate while the engine
-continues unchecked, so later steps are not a parity observable.
+one or two more steps, and both then refuse the candidate.
 """
 
 from __future__ import annotations
@@ -38,6 +37,11 @@ def _python_trace(dt: float) -> tuple[np.ndarray, list[int]]:
     ----------
     dt : float
         The integration step, in ms.
+
+    Returns
+    -------
+    tuple[np.ndarray, list[int]]
+        One row of the four states for each step, and the indices of the steps that spiked.
     """
     neuron = HodgkinHuxleyNeuron(dt=dt, integrator="rk4")
     states = []

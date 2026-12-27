@@ -153,6 +153,14 @@ def test_rust_rk4_neuron_simulator_rejects_invalid_trace_or_dt(
         _engine.py_rk4_neuron_simulate("izhikevich", currents, dt)
 
 
+def test_rust_rk4_neuron_simulator_refuses_a_step_with_too_many_sub_steps() -> None:
+    """A step whose sub-steps of one sample do not fit in 64 bits is refused instead of started."""
+    reason = "^dt 1e-300 gives more sub-steps for one sample than 64 bits can count$"
+    with pytest.raises(ValueError, match=reason):
+        _engine.py_rk4_neuron_simulate("hodgkin_huxley", np.ones(1), 1e-300)
+    assert _engine.py_rk4_neuron_simulate("izhikevich", np.ones(1), 1e-300)["v"][0] == -65.0
+
+
 def test_rk4_neuron_simulator_is_reexported_when_available() -> None:
     """The engine package re-exports the RK4 simulator and lists it in __all__."""
     assert hasattr(_engine, "py_rk4_neuron_simulate")

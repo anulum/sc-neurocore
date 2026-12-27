@@ -8,8 +8,8 @@
 
 """The compiled RK4 neuron backends integrate as the Python neurons do, or refuse where those refuse.
 
-The libraries and the Julia are the real ones of this host. A lane that the host does not have is a skip here and a
-failure in the hosted run, which builds both libraries and starts Julia.
+The libraries, the engine and the Julia are the real ones of this host. A lane that the host does not have is a skip
+here and a failure in the hosted run, which builds all of them and starts Julia.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from sc_neurocore.neurons.models.adex import AdExNeuron
 from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
 from sc_neurocore.neurons.sc_izhikevich import SCIzhikevichNeuron
 from tests.bare_host import COMPILED_LANES, BareHost, bare_host
+from tests.engine_requirement import require_engine
 
 _REFERENCES: dict[str, Callable[[float], Any]] = {
     "izhikevich": lambda dt: SCIzhikevichNeuron(dt=dt, noise_std=0.0, integrator="rk4"),
@@ -37,11 +38,16 @@ _MODULES = {
     "mojo": "sc_neurocore.accel.mojo.rk4_neurons",
     "julia": "sc_neurocore.accel.julia.neurons.rk4_neurons",
 }
+#: The lanes with a wrapper of their own, and the engine, whose function takes the arrays itself.
+_LANES = (*_MODULES, "rust")
 _STATES = {"izhikevich": "vu", "hodgkin_huxley": "vmhn", "adex": "vw"}
 
 
 def _simulator(lane: str) -> Callable[..., dict[str, Any]]:
     """Return the entry point of ``lane``, or skip when the host lacks it and the run does not demand it."""
+    if lane == "rust":
+        engine = require_engine()
+        return lambda model, drive, dt: engine.py_rk4_neuron_simulate(model, np.array(drive), dt)
     module = importlib.import_module(_MODULES[lane])
     simulate: Callable[..., dict[str, Any]] = module.simulate_rk4_neuron
     try:
@@ -53,7 +59,7 @@ def _simulator(lane: str) -> Callable[..., dict[str, Any]]:
     return simulate
 
 
-@pytest.mark.parametrize("lane", _MODULES)
+@pytest.mark.parametrize("lane", _LANES)
 @pytest.mark.parametrize(
     ("model", "drive", "dt"),
     [
@@ -81,7 +87,7 @@ def test_a_trace_equals_the_steps_of_the_python_neuron(
         assert result[name][-1] == pytest.approx(getattr(neuron, name), rel=1e-9, abs=1e-12)
 
 
-@pytest.mark.parametrize("lane", _MODULES)
+@pytest.mark.parametrize("lane", _LANES)
 @pytest.mark.parametrize(
     ("model", "drive", "dt"),
     [

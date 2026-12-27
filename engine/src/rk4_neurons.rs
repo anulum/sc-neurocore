@@ -17,11 +17,20 @@ pub(crate) mod bindings;
 pub use bindings::py_rk4_neuron_simulate;
 
 const IZH_SPIKE_THRESHOLD: f64 = 30.0;
+/// Potentials that the Python Hodgkin-Huxley model takes for physical (mV).
+const HH_POTENTIALS: std::ops::RangeInclusive<f64> = -250.0..=250.0;
+/// Gate values that the Python Hodgkin-Huxley model takes for physical.
+const HH_GATES: std::ops::RangeInclusive<f64> = -0.05..=1.05;
+
+fn all_finite(values: &[f64]) -> bool {
+    values.iter().all(|value| value.is_finite())
+}
 
 /// Izhikevich (2003) neuron, integrated with one classical RK4 step of `dt` per call.
 ///
 /// `v' = 0.04 v^2 + 5 v + 140 - u + I` and `u' = a (b v - u)`, with the input held over the
-/// step; `v >= 30` after the step sets `v` to `c` and adds `d` to `u`. Nothing is validated.
+/// step; `v >= 30` after the step sets `v` to `c` and adds `d` to `u`. [`Self::step`] validates
+/// nothing; [`Self::try_step`] refuses a state that stopped being finite.
 #[derive(Clone, Debug)]
 pub struct IzhikevichRk4 {
     /// Membrane potential (mV).
@@ -63,8 +72,8 @@ impl IzhikevichRk4 {
         (dv, du)
     }
 
-    /// Advance one RK4 step with the input held over it; return 1 on a spike, else 0.
-    pub fn step(&mut self, current: f64) -> i32 {
+    /// The state after one RK4 step, before the reset.
+    fn candidate(&self, current: f64) -> (f64, f64) {
         let (k1_v, k1_u) = self.rhs(self.v, self.u, current);
         let (k2_v, k2_u) = self.rhs(
             self.v + 0.5 * self.dt * k1_v,
@@ -78,9 +87,18 @@ impl IzhikevichRk4 {
         );
         let (k4_v, k4_u) = self.rhs(self.v + self.dt * k3_v, self.u + self.dt * k3_u, current);
 
-        self.v += (self.dt / 6.0) * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v);
-        self.u += (self.dt / 6.0) * (k1_u + 2.0 * k2_u + 2.0 * k3_u + k4_u);
+        (
+            self.v + (self.dt / 6.0) * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v),
+            self.u + (self.dt / 6.0) * (k1_u + 2.0 * k2_u + 2.0 * k3_u + k4_u),
+        )
+    }
 
+    /// Advance one RK4 step with the input held over it; return 1 on a spike, else 0.
+    ///
+    /// Nothing is validated: a state that is no longer finite stays so, and an infinite
+    /// potential counts as a spike.
+    pub fn step(&mut self, current: f64) -> i32 {
+        (self.v, self.u) = self.candidate(current);
         if self.v >= IZH_SPIKE_THRESHOLD {
             self.v = self.c;
             self.u += self.d;
@@ -88,6 +106,30 @@ impl IzhikevichRk4 {
         } else {
             0
         }
+    }
+
+    /// Advance one RK4 step as [`Self::step`] does, and refuse what is not finite.
+    ///
+    /// # Errors
+    ///
+    /// The reason, if the state, a parameter or the input is not finite, `dt` is not positive or
+    /// the state after the step is not finite; the state is left unchanged.
+    pub fn try_step(&mut self, current: f64) -> Result<i32, &'static str> {
+        let own = [
+            self.v, self.u, self.a, self.b, self.c, self.d, self.dt, current,
+        ];
+        if !all_finite(&own) || self.dt <= 0.0 {
+            return Err("invalid Izhikevich runtime state, parameter or current");
+        }
+        let (v, u) = self.candidate(current);
+        let fired = v >= IZH_SPIKE_THRESHOLD;
+        let u_next = if fired { u + self.d } else { u };
+        if !all_finite(&[v, u, u_next]) {
+            return Err("Izhikevich candidate state became non-finite");
+        }
+        self.v = if fired { self.c } else { v };
+        self.u = u_next;
+        Ok(i32::from(fired))
     }
 }
 
@@ -263,7 +305,8 @@ impl Default for Izhikevich2007Rk4 {
 /// `v' = (-(v - v_rest) + delta_t exp((v - v_rh) / delta_t)) / tau + (-w + I) / c_m` and
 /// `w' = (a (v - v_rest) - w) / tau_w`, the exponent clamped to `[-20, 20]` and the input
 /// held over the step; `v >= v_threshold` after the step sets `v` to `v_reset` and adds `b`
-/// to the updated `w`. Nothing is validated.
+/// to the updated `w`. [`Self::step`] validates nothing; [`Self::try_step`] refuses a state that
+/// stopped being finite.
 #[derive(Clone, Debug)]
 pub struct AdExRk4 {
     /// Membrane potential (mV).
@@ -323,8 +366,30 @@ impl AdExRk4 {
         (dv, dw)
     }
 
-    /// Advance one RK4 step with the input held over it; return 1 on a spike, else 0.
-    pub fn step(&mut self, current: f64) -> i32 {
+    fn is_valid(&self) -> bool {
+        all_finite(&[
+            self.v,
+            self.w,
+            self.v_rest,
+            self.v_reset,
+            self.v_threshold,
+            self.v_rh,
+            self.delta_t,
+            self.tau,
+            self.tau_w,
+            self.a,
+            self.b,
+            self.c_m,
+            self.dt,
+        ]) && self.delta_t > 0.0
+            && self.tau > 0.0
+            && self.tau_w > 0.0
+            && self.c_m > 0.0
+            && self.dt > 0.0
+    }
+
+    /// The state after one RK4 step, before the reset.
+    fn candidate(&self, current: f64) -> (f64, f64) {
         let (k1_v, k1_w) = self.rhs(self.v, self.w, current);
         let (k2_v, k2_w) = self.rhs(
             self.v + 0.5 * self.dt * k1_v,
@@ -338,9 +403,18 @@ impl AdExRk4 {
         );
         let (k4_v, k4_w) = self.rhs(self.v + self.dt * k3_v, self.w + self.dt * k3_w, current);
 
-        self.v += (self.dt / 6.0) * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v);
-        self.w += (self.dt / 6.0) * (k1_w + 2.0 * k2_w + 2.0 * k3_w + k4_w);
+        (
+            self.v + (self.dt / 6.0) * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v),
+            self.w + (self.dt / 6.0) * (k1_w + 2.0 * k2_w + 2.0 * k3_w + k4_w),
+        )
+    }
 
+    /// Advance one RK4 step with the input held over it; return 1 on a spike, else 0.
+    ///
+    /// Nothing is validated: a state that is no longer finite stays so, and an infinite
+    /// potential counts as a spike.
+    pub fn step(&mut self, current: f64) -> i32 {
+        (self.v, self.w) = self.candidate(current);
         if self.v >= self.v_threshold {
             self.v = self.v_reset;
             self.w += self.b;
@@ -348,6 +422,28 @@ impl AdExRk4 {
         } else {
             0
         }
+    }
+
+    /// Advance one RK4 step as [`Self::step`] does, and refuse what is not finite.
+    ///
+    /// # Errors
+    ///
+    /// The reason, if the state, a parameter or the input is not finite, `delta_t`, a time
+    /// constant, `c_m` or `dt` is not positive or the state after the step is not finite; the
+    /// state is left unchanged.
+    pub fn try_step(&mut self, current: f64) -> Result<i32, &'static str> {
+        if !self.is_valid() || !current.is_finite() {
+            return Err("invalid AdEx runtime state, parameter or current");
+        }
+        let (v, w) = self.candidate(current);
+        let fired = v >= self.v_threshold;
+        let w_next = if fired { w + self.b } else { w };
+        if !all_finite(&[v, w, w_next]) {
+            return Err("AdEx candidate state became non-finite");
+        }
+        self.v = if fired { self.v_reset } else { v };
+        self.w = w_next;
+        Ok(i32::from(fired))
     }
 }
 
@@ -357,7 +453,8 @@ impl AdExRk4 {
 /// Each call takes `round(1 / dt)` RK4 sub-steps of `dt`, about 1 ms, with a half rounded to
 /// even as the Python model's `round` does; a `dt` of 2 or more gives no sub-step and leaves
 /// the state unchanged. A spike is an upward crossing of `v_threshold` between the start
-/// and the end of the call. Nothing is validated.
+/// and the end of the call. [`Self::step`] validates nothing; [`Self::try_step`] refuses a state
+/// outside the bounds of the Python model.
 #[derive(Clone, Debug)]
 pub struct HodgkinHuxleyRk4 {
     /// Membrane potential (mV).
@@ -463,10 +560,36 @@ impl HodgkinHuxleyRk4 {
         [dv, dm, dh, dn]
     }
 
-    /// Advance about 1 ms (`round(1 / dt)` sub-steps, a half rounded to even) with the input
-    /// held; return 1 on an upward crossing of `v_threshold`, else 0.
-    pub fn step(&mut self, current: f64) -> i32 {
-        let v_prev = self.v;
+    fn is_physical([v, m, h, n]: [f64; 4]) -> bool {
+        HH_POTENTIALS.contains(&v) && [m, h, n].iter().all(|gate| HH_GATES.contains(gate))
+    }
+
+    fn is_valid(&self) -> bool {
+        all_finite(&[
+            self.c_m,
+            self.g_na,
+            self.g_k,
+            self.g_l,
+            self.e_na,
+            self.e_k,
+            self.e_l,
+            self.dt,
+            self.v_threshold,
+        ]) && self.c_m > 0.0
+            && self.g_na >= 0.0
+            && self.g_k >= 0.0
+            && self.g_l >= 0.0
+            && Self::counts_substeps(self.dt)
+            && Self::is_physical([self.v, self.m, self.h, self.n])
+    }
+
+    /// Whether `dt` is positive and the sub-steps of one call fit in 64 bits.
+    pub(crate) fn counts_substeps(dt: f64) -> bool {
+        dt > 0.0 && 1.0 / dt < i64::MAX as f64
+    }
+
+    /// The state after the sub-steps of one call.
+    fn candidate(&self, current: f64) -> [f64; 4] {
         let mut state = [self.v, self.m, self.h, self.n];
         let substeps = (1.0 / self.dt).round_ties_even() as usize;
         for _ in 0..substeps {
@@ -478,16 +601,44 @@ impl HodgkinHuxleyRk4 {
                 state[idx] += (self.dt / 6.0) * (k1[idx] + 2.0 * k2[idx] + 2.0 * k3[idx] + k4[idx]);
             }
         }
-        self.v = state[0];
-        self.m = state[1];
-        self.h = state[2];
-        self.n = state[3];
+        state
+    }
 
-        if self.v >= self.v_threshold && v_prev < self.v_threshold {
-            1
-        } else {
-            0
+    /// Take over a state and return 1 on an upward crossing of `v_threshold`, else 0.
+    fn commit(&mut self, state: [f64; 4]) -> i32 {
+        let v_prev = self.v;
+        [self.v, self.m, self.h, self.n] = state;
+        i32::from(self.v >= self.v_threshold && v_prev < self.v_threshold)
+    }
+
+    /// Advance about 1 ms (`round(1 / dt)` sub-steps, a half rounded to even) with the input
+    /// held; return 1 on an upward crossing of `v_threshold`, else 0.
+    ///
+    /// Nothing is validated: a state outside the physical bounds is taken over as it is.
+    pub fn step(&mut self, current: f64) -> i32 {
+        let state = self.candidate(current);
+        self.commit(state)
+    }
+
+    /// Advance about 1 ms as [`Self::step`] does, and refuse a state that is not physical.
+    ///
+    /// The bounds are those of the Python model: potentials within 250 mV of zero and gates from
+    /// -0.05 to 1.05. They are looked at between the calls, not between the sub-steps.
+    ///
+    /// # Errors
+    ///
+    /// The reason, if a parameter or the input is not finite, `c_m` or `dt` is not positive, a
+    /// conductance is negative, the sub-steps of one call do not fit in 64 bits, or the state
+    /// lies outside the bounds before or after the call; the state is left unchanged.
+    pub fn try_step(&mut self, current: f64) -> Result<i32, &'static str> {
+        if !self.is_valid() || !current.is_finite() {
+            return Err("invalid Hodgkin-Huxley runtime state, parameter or current");
         }
+        let state = self.candidate(current);
+        if !Self::is_physical(state) {
+            return Err("Hodgkin-Huxley candidate left finite physical bounds");
+        }
+        Ok(self.commit(state))
     }
 }
 
