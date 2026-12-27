@@ -17,10 +17,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from sc_neurocore.studio.api import build_studio_routers
 from sc_neurocore.studio.api.common import (
+    http_error_handler,
     job_queue_full_handler,
     request_validation_error_handler,
 )
@@ -134,7 +136,7 @@ def create_app(runtime_settings: StudioRuntimeSettings | None = None) -> FastAPI
 
     Parameters
     ----------
-    runtime_settings:
+    runtime_settings : StudioRuntimeSettings | None, default=None
         Optional validated runtime settings. Environment-derived settings are
         used when omitted.
 
@@ -151,6 +153,7 @@ def create_app(runtime_settings: StudioRuntimeSettings | None = None) -> FastAPI
         lifespan=_close_job_manager_on_shutdown,
     )
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    application.add_exception_handler(StarletteHTTPException, http_error_handler)
     application.add_exception_handler(StudioJobQueueFull, job_queue_full_handler)
     context = build_studio_api_context(application, runtime_settings)
     settings = context.settings

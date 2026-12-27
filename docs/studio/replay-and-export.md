@@ -211,7 +211,9 @@ variable and its violated rule. FastAPI request-schema validation is retained.
 Its structured HTTP 422 field errors render non-finite numbers as text and
 unpaired Unicode surrogates as literal backslash escapes, including in nested
 inputs and object keys. Valid Unicode is preserved. Rejected requests therefore
-remain HTTP 422 even when their input cannot be encoded directly as JSON.
+remain HTTP 422 even when their input cannot be encoded directly as JSON. A
+refusal that a route words itself and that quotes the request is rendered in
+the same way, with its own status.
 Replay admission and unreadable JSON packs follow the same rule: generated
 exception text is never part of the public reason.
 

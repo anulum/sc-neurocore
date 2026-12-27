@@ -104,3 +104,12 @@ def test_nonfinite_validation_input_stays_json(client: TestClient, number: str) 
     assert response.status_code == 422
     errors = response.json()["detail"]
     assert any(error["loc"][-1] == "dt" and isinstance(error["input"], str) for error in errors)
+
+
+def test_refusals_of_the_router_keep_their_status_and_headers(client: TestClient) -> None:
+    """A path that does not exist and a method that is not offered are answered as FastAPI does."""
+    missing = client.get("/api/no-such-route")
+    assert (missing.status_code, missing.json()) == (404, {"detail": "Not Found"})
+    refused = client.put("/api/fits/replay", json={})
+    assert (refused.status_code, refused.json()) == (405, {"detail": "Method Not Allowed"})
+    assert refused.headers["allow"] == "POST"

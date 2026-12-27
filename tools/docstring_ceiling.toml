@@ -854,7 +854,6 @@
 "src/sc_neurocore/studio/api/host_jobs_schema.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/api/model_scan_jobs.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/api/training_weight_jobs.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/app.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/studio/benchmark_contribution.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/bit_true_execution.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/candidate_catalogue.py" = { DOC503 = 1 }
@@ -871,7 +870,6 @@
 "src/sc_neurocore/studio/candidate_units.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/catalogue_query.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/catalogue_readiness.py" = { DOC105 = 1, DOC203 = 2, DOC301 = 1 }
-"src/sc_neurocore/studio/compile_work_bound.py" = { DOC105 = 3 }
 "src/sc_neurocore/studio/constructor_buffer_budget.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/dcls.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/desktop/archive.py" = { DOC105 = 1 }

@@ -38,6 +38,12 @@ from tests.studio_code_observer import code_starts
 from tests.test_studio_ode_compile_refusals import VALID, post_compile, studio_client
 
 
+#: What a request is told whose text holds half of a surrogate pair.
+NO_CHARACTER = (
+    "the equations, threshold and reset hold half of a surrogate pair, which is no character"
+)
+
+
 def calls(count: int) -> str:
     """Return an ODE whose right side calls ``tanh`` ``count`` times.
 
@@ -127,9 +133,9 @@ def test_calls_are_counted_over_every_expression_the_compile_parses(
     ----------
     equations : list[str]
         The request's equations.
-    threshold : str or None
+    threshold : str | None
         The request's threshold.
-    reset : str or None
+    reset : str | None
         The request's reset.
     """
     assert measure_compile_work(equations, threshold, reset).function_calls == 129
@@ -164,7 +170,7 @@ def _catalogue_sources() -> Iterator[tuple[str, list[str], str | None, str | Non
 
     Yields
     ------
-    tuple[str, list[str], str or None, str or None]
+    tuple[str, list[str], str | None, str | None]
         The model's name, its equations, its threshold condition and its reset rules.
     """
     from sc_neurocore.neurons.models import _CLASS_TO_MODULE
@@ -193,7 +199,7 @@ def _studio_sources() -> Iterator[tuple[str, list[str], str | None, str | None]]
 
     Yields
     ------
-    tuple[str, list[str], str or None, str or None]
+    tuple[str, list[str], str | None, str | None]
         The source's name, its equations, its threshold and its reset.
     """
     from sc_neurocore.studio.presets import PRESETS
@@ -275,7 +281,7 @@ def test_the_compile_route_answers_422_with_the_bound_and_runs_no_job(tmp_path: 
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Test-owned jobs and audit location.
     """
     with studio_client(tmp_path) as client:
@@ -291,7 +297,7 @@ def test_the_direct_emit_route_answers_422(tmp_path: Path) -> None:
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Test-owned jobs and audit location.
     """
     with studio_client(tmp_path) as client:
@@ -302,3 +308,46 @@ def test_the_direct_emit_route_answers_422(tmp_path: Path) -> None:
         )
         assert response.status_code == 422, response.text
         assert response.json() == {"detail": calls_refusal(MAX_FUNCTION_CALLS + 1)}
+
+
+@pytest.mark.parametrize("route", ["/api/compile", "/api/ir/emit-sv-direct"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"equations": ["dv/dt = -v # \ud800"]},
+        {"equations": ["dv/dt = -v", "\udfff"]},
+        {"threshold": "v > 1 # \udbff"},
+        {"reset": "v = \udc00"},
+    ],
+    ids=["equation", "second-equation", "threshold", "reset"],
+)
+def test_text_that_has_no_bytes_is_refused_before_a_job(
+    tmp_path: Path, route: str, change: dict[str, Any]
+) -> None:
+    """JSON carries half of a surrogate pair; both compile routes name it, and no job runs.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Test-owned jobs and audit location.
+    route : str
+        The route that compiles the equations.
+    change : dict[str, Any]
+        The field that holds the half.
+    """
+    with studio_client(tmp_path) as client:
+        before = client.get("/api/studio/jobs").json()
+        response = client.post(
+            route,
+            content=json.dumps({**VALID, **change}),
+            headers={"Origin": "http://127.0.0.1:5173", "Content-Type": "application/json"},
+        )
+        assert (response.status_code, response.json()) == (422, {"detail": NO_CHARACTER})
+        assert client.get("/api/studio/jobs").json() == before
+
+
+def test_a_character_outside_the_first_plane_is_text() -> None:
+    """A whole pair in JSON is one character, so it reaches the parser, which judges it."""
+    equation = json.loads('"dv/dt = -v # \\ud83e\\udde0"')
+    assert equation.endswith("\N{BRAIN}")
+    refuse_compile_work_over_bound([equation], None, None)

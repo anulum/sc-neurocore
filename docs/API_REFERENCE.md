@@ -59203,7 +59203,7 @@ Create and configure the Visual SNN Studio FastAPI application.
 
 Parameters
 ----------
-runtime_settings:
+runtime_settings : StudioRuntimeSettings | None, default=None
     Optional validated runtime settings. Environment-derived settings are
     used when omitted.
 
@@ -60377,7 +60377,7 @@ AuthoredRefusal
 ## Module `studio.compile_work_bound`
 
 ### Class `CompileWorkRefused`
-An equation compile over the bound on its work, refused with text for the caller.
+An equation compile whose work is over the bound or cannot be measured, refused with text for the caller.
 
 
 ### Class `CompileWork`
@@ -60398,9 +60398,9 @@ Parameters
 ----------
 equations : Sequence&#91;str&#93;
     The request's equations.
-threshold : str or None
+threshold : str | None
     The request's threshold.
-reset : str or None
+reset : str | None
     The request's reset.
 
 Returns
@@ -60412,22 +60412,24 @@ CompileWork
 Refuse an equation compile whose work is over the bound, before anything parses it.
 
 The characters are counted first, so an oversized request is refused without
-being parsed.
+being parsed. Text with half of a surrogate pair is refused as well: JSON can
+carry it, but it has no bytes, and the parser takes no text without bytes.
 
 Parameters
 ----------
 equations : Sequence&#91;str&#93;
     The request's equations.
-threshold : str or None
+threshold : str | None
     The request's threshold.
-reset : str or None
+reset : str | None
     The request's reset.
 
 Raises
 ------
 CompileWorkRefused
-    Over :data:`MAX_EXPRESSION_CHARACTERS` characters, or over
-    :data:`MAX_FUNCTION_CALLS` function calls.
+    Over :data:`MAX_EXPRESSION_CHARACTERS` characters, over
+    :data:`MAX_FUNCTION_CALLS` function calls, or half of a surrogate pair in
+    one of the texts.
 
 ---
 

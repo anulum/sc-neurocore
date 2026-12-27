@@ -17,7 +17,9 @@ from typing import Any, cast
 
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -135,24 +137,55 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=500, detail="Internal error") from None
 
 
-def _json_safe(value: Any) -> Any:
-    """Render invalid numbers and Unicode safely while redacting nested credential fields."""
+def _json_safe(value: Any, *, redact: bool) -> Any:
+    """Render invalid numbers and Unicode safely, and redact nested credential fields on request."""
     if isinstance(value, str):
         return value.encode("utf-8", errors="backslashreplace").decode("utf-8")
     if isinstance(value, float) and not math.isfinite(value):
         return repr(value)
     if isinstance(value, dict):
         return {
-            _json_safe(str(key)): (
+            _json_safe(str(key), redact=redact): (
                 "[REDACTED_SECRET]"
-                if any(word in str(key).lower() for word in ("password", "token", "secret"))
-                else _json_safe(item)
+                if redact
+                and any(word in str(key).lower() for word in ("password", "token", "secret"))
+                else _json_safe(item, redact=redact)
             )
             for key, item in value.items()
         }
     if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
+        return [_json_safe(item, redact=redact) for item in value]
     return value
+
+
+async def http_error_handler(request: Request, exc: Exception) -> Response:
+    """Return an HTTP error with its status even when its detail quotes text that has no bytes.
+
+    A refusal may name what the caller sent, such as an unknown parameter. JSON can
+    carry half of a surrogate pair, and Python keeps it as text, but it cannot be
+    written into a response: the refused request would end in HTTP 500. The detail is
+    rendered as in :func:`request_validation_error_handler`, without redaction, since
+    the routes write it themselves.
+
+    Parameters
+    ----------
+    request : Request
+        The request that was refused.
+    exc : Exception
+        The HTTP error that a route or the router raised.
+
+    Returns
+    -------
+    Response
+        The answer of FastAPI's own handler, with a detail that can be encoded.
+    """
+    error = cast(StarletteHTTPException, exc)
+    printable = StarletteHTTPException(
+        status_code=error.status_code,
+        detail=_json_safe(error.detail, redact=False),
+        headers=error.headers,
+    )
+    return await http_exception_handler(request, printable)
 
 
 async def job_queue_full_handler(_request: Request, exc: Exception) -> Response:
@@ -195,5 +228,5 @@ async def request_validation_error_handler(request: Request, exc: Exception) -> 
             safe_error.pop("input", None)
             safe_error.pop("ctx", None)
         errors.append(safe_error)
-    detail = _json_safe(jsonable_encoder(errors))
+    detail = _json_safe(jsonable_encoder(errors), redact=True)
     return JSONResponse(status_code=422, content={"detail": detail})

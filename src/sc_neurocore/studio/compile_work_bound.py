@@ -36,12 +36,15 @@ MAX_FUNCTION_CALLS = 128
 #: The most characters one compile's equations, threshold and reset may hold together.
 MAX_EXPRESSION_CHARACTERS = 16_384
 
+#: A code point of the range that UTF-16 uses in pairs; in Python text it always stands alone.
+_HALF_OF_A_PAIR = re.compile("[\ud800-\udfff]")
+
 #: An ``=`` that assigns, not one of ``==``, ``<=``, ``>=`` or ``!=``.
 _ASSIGNMENT = re.compile(r"(?<![=!<>])=(?!=)")
 
 
 class CompileWorkRefused(AuthoredRefusal):
-    """An equation compile over the bound on its work, refused with text for the caller."""
+    """An equation compile whose work is over the bound or cannot be measured, refused with text for the caller."""
 
 
 @dataclass(frozen=True)
@@ -67,9 +70,9 @@ def _texts(equations: Sequence[str], threshold: str | None, reset: str | None) -
     ----------
     equations : Sequence[str]
         The request's equations.
-    threshold : str or None
+    threshold : str | None
         The request's threshold.
-    reset : str or None
+    reset : str | None
         The request's reset.
 
     Returns
@@ -137,9 +140,9 @@ def measure_compile_work(
     ----------
     equations : Sequence[str]
         The request's equations.
-    threshold : str or None
+    threshold : str | None
         The request's threshold.
-    reset : str or None
+    reset : str | None
         The request's reset.
 
     Returns
@@ -160,28 +163,35 @@ def refuse_compile_work_over_bound(
     """Refuse an equation compile whose work is over the bound, before anything parses it.
 
     The characters are counted first, so an oversized request is refused without
-    being parsed.
+    being parsed. Text with half of a surrogate pair is refused as well: JSON can
+    carry it, but it has no bytes, and the parser takes no text without bytes.
 
     Parameters
     ----------
     equations : Sequence[str]
         The request's equations.
-    threshold : str or None
+    threshold : str | None
         The request's threshold.
-    reset : str or None
+    reset : str | None
         The request's reset.
 
     Raises
     ------
     CompileWorkRefused
-        Over :data:`MAX_EXPRESSION_CHARACTERS` characters, or over
-        :data:`MAX_FUNCTION_CALLS` function calls.
+        Over :data:`MAX_EXPRESSION_CHARACTERS` characters, over
+        :data:`MAX_FUNCTION_CALLS` function calls, or half of a surrogate pair in
+        one of the texts.
     """
-    characters = sum(len(text) for text in _texts(equations, threshold, reset))
+    texts = _texts(equations, threshold, reset)
+    characters = sum(len(text) for text in texts)
     if characters > MAX_EXPRESSION_CHARACTERS:
         raise CompileWorkRefused(
             f"the equations, threshold and reset hold {characters} characters; "
             f"one compile may hold at most {MAX_EXPRESSION_CHARACTERS}"
+        )
+    if any(_HALF_OF_A_PAIR.search(text) for text in texts):
+        raise CompileWorkRefused(
+            "the equations, threshold and reset hold half of a surrogate pair, which is no character"
         )
     work = measure_compile_work(equations, threshold, reset)
     if work.function_calls > MAX_FUNCTION_CALLS:

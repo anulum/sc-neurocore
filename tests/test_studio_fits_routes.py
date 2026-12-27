@@ -106,6 +106,27 @@ def test_a_fit_too_large_for_a_request_is_refused_with_its_estimate(client: Test
     assert detail["estimated_steps"] > MAX_SYNC_FIT_STEPS
 
 
+@pytest.mark.parametrize("route", ["/api/fits", "/api/fits/jobs"])
+@pytest.mark.parametrize("place", ["domain", "fixed"])
+def test_a_refusal_that_quotes_text_without_bytes_reaches_the_caller(
+    client: TestClient, route: str, place: str
+) -> None:
+    """JSON carries half of a surrogate pair; the refusal shows it as its escape, and no job runs."""
+    name = "gain\ud800"
+    change: dict[str, Any] = (
+        {"domains": [{"name": name, "low": 0.0, "high": 1.0}]}
+        if place == "domain"
+        else {"fixed": {name: 1.0}}
+    )
+    before = client.get("/api/studio/jobs").json()
+    response = client.post(
+        route, content=json.dumps(_body(**change)), headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["message"] == ("gain\\ud800 is not a parameter of the model")
+    assert client.get("/api/studio/jobs").json() == before
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
