@@ -57,13 +57,36 @@ def waveform_recovery_slope(waveform: np.ndarray[Any, Any], dt: float = 1.0 / 30
 
 
 def waveform_halfwidth(waveform: np.ndarray[Any, Any], dt: float = 1.0 / 30000) -> float:
-    """Half-width: duration at half-minimum amplitude. Bartho et al. 2004."""
-    trough_val = np.min(waveform)
-    half_val = trough_val / 2.0
-    below = np.where(waveform < half_val)[0]
-    if below.size < 2:
+    """Return how long the trough of a spike is deeper than half of its depth.
+
+    The width at half amplitude, one of the two durations by which extracellular spikes are told
+    apart (Bartho et al. 2004, doi:10.1152/jn.01170.2003). The baseline is zero. Between two samples
+    the waveform is taken as a straight line, so the width is not bound to whole samples.
+
+    Parameters
+    ----------
+    waveform : np.ndarray[Any, Any]
+        Voltage of one spike, one value per sample.
+    dt : float, default=1.0 / 30000
+        Time between two samples in seconds.
+
+    Returns
+    -------
+    float
+        Time in seconds between the crossings of half of the depth next to the trough. NaN when the
+        waveform does not go below zero or does not cross half of the depth on both sides.
+    """
+    voltage = np.asarray(waveform, dtype=np.float64)
+    trough = int(np.argmin(voltage))
+    half = voltage[trough] / 2.0
+    above = np.flatnonzero(voltage >= half)
+    before, after = above[above < trough], above[above > trough]
+    if voltage[trough] >= 0 or before.size == 0 or after.size == 0:
         return float("nan")
-    return float((below[-1] - below[0]) * dt)
+    left, right = before[-1], after[0]
+    start = left + (voltage[left] - half) / (voltage[left] - voltage[left + 1])
+    end = right - (voltage[right] - half) / (voltage[right] - voltage[right - 1])
+    return float((end - start) * dt)
 
 
 def waveform_pt_ratio(waveform: np.ndarray[Any, Any]) -> float:

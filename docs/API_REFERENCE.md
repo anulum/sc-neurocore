@@ -7988,7 +7988,24 @@ Repolarization slope: max dV/dt after trough. Bean 2007.
 Recovery slope: dV/dt during return to baseline after peak. Bean 2007.
 
 ### Function `waveform_halfwidth(waveform, dt)`
-Half-width: duration at half-minimum amplitude. Bartho et al. 2004.
+Return how long the trough of a spike is deeper than half of its depth.
+
+The width at half amplitude, one of the two durations by which extracellular spikes are told
+apart (Bartho et al. 2004, doi:10.1152/jn.01170.2003). The baseline is zero. Between two samples
+the waveform is taken as a straight line, so the width is not bound to whole samples.
+
+Parameters
+----------
+waveform : np.ndarray&#91;Any, Any&#93;
+    Voltage of one spike, one value per sample.
+dt : float, default=1.0 / 30000
+    Time between two samples in seconds.
+
+Returns
+-------
+float
+    Time in seconds between the crossings of half of the depth next to the trough. NaN when the
+    waveform does not go below zero or does not cross half of the depth on both sides.
 
 ### Function `waveform_pt_ratio(waveform)`
 Peak-to-trough ratio. Bartho et al. 2004.

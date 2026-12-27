@@ -335,7 +335,7 @@ Spike waveform shape analysis.
 | `waveform_amplitude(waveform)` | Peak-to-trough amplitude |
 | `waveform_repolarization_slope(waveform, dt)` | Max dV/dt after trough (Bean 2007) |
 | `waveform_recovery_slope(waveform, dt)` | dV/dt during return to baseline (Bean 2007) |
-| `waveform_halfwidth(waveform, dt)` | Duration at half-minimum amplitude (Bartho et al. 2004) |
+| `waveform_halfwidth(waveform, dt)` | Time between the crossings of half of the depth of the trough (Bartho et al. 2004) |
 | `waveform_pt_ratio(waveform)` | Peak-to-trough ratio (Bartho et al. 2004) |
 
 ### Statistics (`spike_stats.statistics`)
