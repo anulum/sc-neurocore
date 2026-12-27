@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6151
+expected_file_count = 6152
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -723,6 +723,10 @@ rationale = "A revision file is taken only for the project and the number that i
 [[file]]
 path = "tests/test_tensor_archive.py"
 rationale = "Read the released weights, verify migration and exercise malformed archives."
+
+[[file]]
+path = "tests/test_tools/test_advisory_exception_page.py"
+rationale = "Holds the audit page to the table of accepted Conda findings."
 
 [[file]]
 path = "tests/test_tools/test_benchmark_evidence_crate.py"

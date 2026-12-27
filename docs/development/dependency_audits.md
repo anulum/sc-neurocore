@@ -240,10 +240,10 @@ the origin behind it fails or does not answer in time. Any other status
 fails at once, and the last failure stops the audit; a partial body is never
 compared or parsed.
 
-The current table holds seven records, all for conda-forge Python 3.15.3 in the
+The current table holds eight records, all for conda-forge Python 3.15.3 in the
 Mojo lock.
 
-One record has the reason `vendor_fix_unreleased`:
+Two records have the reason `vendor_fix_unreleased`:
 
 - CVE-2026-19552 (Negligible, CVSS 4.0 base score 0): `ssl.get_server_certificate()`
   did not check the host name when `ca_certs` was given (gh-161503). CPython
@@ -251,6 +251,9 @@ One record has the reason `vendor_fix_unreleased`:
   and 3.15.3 releases. The installed `ssl.py` equals the CPython 3.15.3 release
   file, conda-forge lists nothing newer than 3.15.3, and the Mojo environment
   fetches no server certificate.
+- CVE-2026-147483 (Medium): `http.client` accepted conflicting `Content-Length`
+  headers. The 3.15 branch carries the repair, but no release does yet. The Mojo
+  build and its kernels make no HTTP request.
 
 Six records have the reason `backported_fix_present`. CPython 3.15.3 carries
 each fix as a backport, but the advisory database still lists only 3.16.0 as
