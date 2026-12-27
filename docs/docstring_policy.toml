@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6133
+expected_file_count = 6134
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -367,6 +367,10 @@ rationale = "Verify that recording writers only publish metadata their readers a
 [[file]]
 path = "tests/test_compiler_report_estimates.py"
 rationale = "Test equation costs and scenario labels at the public reporting interfaces."
+
+[[file]]
+path = "tests/test_datasets_encoders.py"
+rationale = "Check that each input encoder does what its declaration says and is rebuilt from it."
 
 [[file]]
 path = "tests/test_docs/test_model_cards.py"

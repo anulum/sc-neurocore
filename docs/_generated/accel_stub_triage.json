@@ -2475,7 +2475,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 7,
+        "operators": 6,
         "basis": "a"
       },
       "stubs": [

@@ -72,6 +72,27 @@ def test_spikes_after_the_window_are_dropped_instead_of_piled_up(tmp_path: Path)
     assert events(sample) == [(1, 10), (3, 11)]
 
 
+@pytest.mark.parametrize("late", [9.3e15, 3e38])
+def test_a_spike_later_than_any_step_number_is_dropped(tmp_path: Path, late: float) -> None:
+    """The step of 9.3e15 s is above the largest 64-bit integer and after the window, like 125 ms."""
+    write_split(tmp_path / "shd_train.h5", [([0.0625, 0.125, late], [10, 11, 12])], [4])
+
+    (sample,), _ = load_shd(root=tmp_path, train=True, dt_ms=1.0, T=125)
+
+    assert sample.shape == (125, 700)
+    assert events(sample) == [(62, 10)]
+
+
+@pytest.mark.filterwarnings("ignore:overflow encountered in divide:RuntimeWarning")
+def test_a_spike_without_a_finite_step_is_refused(tmp_path: Path) -> None:
+    """A step so short that the quotient overflows leaves the spike no place in a raster."""
+    write_split(tmp_path / "shd_train.h5", [([0.001, 3e38], [10, 11])], [4])
+    with pytest.raises(
+        ValueError, match="has a spike time that is negative or not finite in steps of dt_ms"
+    ):
+        load_shd(root=tmp_path, dt_ms=1e-300, T=5)
+
+
 @pytest.mark.parametrize(
     ("recording", "fault"),
     [

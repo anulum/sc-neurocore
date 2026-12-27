@@ -152,12 +152,12 @@ class EventBinning:
             raise DatasetRefusal("polarity must be 0 or 1")
         if np.any(time_ms < 0):
             raise DatasetRefusal("an event has a negative time")
-        step = np.floor(time_ms / self.dt_ms).astype(np.int64)
+        step = np.floor(time_ms / self.dt_ms)
         inside = step < self.n_steps
         channel = y.astype(np.int64) * self.width + x.astype(np.int64)
         if self.polarity == "separate":
             channel = channel + polarity.astype(np.int64) * self.width * self.height
-        spikes[step[inside], channel[inside]] = True
+        spikes[step[inside].astype(np.int64), channel[inside]] = True
         return spikes
 
 

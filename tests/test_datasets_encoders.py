@@ -33,6 +33,7 @@ UNKNOWN: Any = "both"
 
 
 def test_events_land_in_the_declared_step_and_channel() -> None:
+    """A step holds the events from its start up to its end, and an ON event lies after all OFF channels."""
     binning = EventBinning(dt_ms=1.0, n_steps=5, width=4, height=3)
     events = [
         [0, 0, 0, 0.0],  # step 0, OFF channel 0
@@ -45,7 +46,16 @@ def test_events_land_in_the_declared_step_and_channel() -> None:
     assert sorted(zip(*np.nonzero(spikes), strict=True)) == [(0, 0), (2, 23), (4, 5)]
 
 
+@pytest.mark.parametrize("late_ms", [9.3e18, 1.7e308])
+def test_an_event_later_than_any_step_number_is_dropped(late_ms: float) -> None:
+    """The step of 9.3e18 ms is above the largest 64-bit integer; it lies after the window too."""
+    binning = EventBinning(dt_ms=1.0, n_steps=5, width=4, height=3)
+    spikes = binning.encode(np.array([[3, 2, 1, 2.0], [1, 1, 0, late_ms]]))
+    assert sorted(zip(*np.nonzero(spikes), strict=True)) == [(2, 23)]
+
+
 def test_merged_polarities_share_a_channel() -> None:
+    """With merged polarities each place of the sensor has one channel."""
     binning = EventBinning(dt_ms=2.0, n_steps=2, width=2, height=2, polarity="merge")
     spikes = binning.encode(np.array([[1, 1, 0, 0.5], [1, 1, 1, 1.0], [0, 1, 1, 3.9]]))
     assert binning.channels == 4
@@ -53,6 +63,7 @@ def test_merged_polarities_share_a_channel() -> None:
 
 
 def test_real_nmnist_events_bin_on_the_34_by_34_sensor(tmp_path: Path) -> None:
+    """Events read from a file of the N-MNIST format reach the channels of its sensor."""
     folder = tmp_path / "Train" / "5"
     folder.mkdir(parents=True)
     (folder / "00000.bin").write_bytes(
@@ -64,6 +75,7 @@ def test_real_nmnist_events_bin_on_the_34_by_34_sensor(tmp_path: Path) -> None:
 
 
 def test_an_empty_recording_gives_an_empty_tensor() -> None:
+    """A recording without events has the full shape and no spike."""
     spikes = EventBinning(dt_ms=1.0, n_steps=3, width=2, height=2).encode(np.zeros((0, 4)))
     assert spikes.shape == (3, 8) and not spikes.any()
 
@@ -83,6 +95,7 @@ def test_an_empty_recording_gives_an_empty_tensor() -> None:
 def test_events_the_sensor_cannot_have_produced_are_refused(
     events: np.ndarray[Any, Any], message: str
 ) -> None:
+    """The error says which column of the events is wrong."""
     with pytest.raises(ValueError, match=message):
         EventBinning(dt_ms=1.0, n_steps=5, width=4, height=3).encode(events)
 
@@ -103,6 +116,7 @@ def test_events_the_sensor_cannot_have_produced_are_refused(
     ],
 )
 def test_an_encoder_that_cannot_be_declared_is_refused(build: Any, message: str) -> None:
+    """The error names the setting that has no meaning."""
     with pytest.raises(ValueError, match=message):
         build()
 
@@ -117,6 +131,7 @@ ENCODERS: list[InputEncoder] = [
 
 @pytest.mark.parametrize("encoder", ENCODERS, ids=lambda encoder: type(encoder).__name__)
 def test_a_declaration_rebuilds_the_identical_encoder(encoder: InputEncoder) -> None:
+    """A declaration that went through JSON gives an equal encoder with the same digest."""
     declaration = json.loads(json.dumps(encoder.declaration()))
     rebuilt = encoder_from_declaration(declaration)
     assert rebuilt == encoder
@@ -125,6 +140,7 @@ def test_a_declaration_rebuilds_the_identical_encoder(encoder: InputEncoder) -> 
 
 
 def test_a_rebuilt_rate_encoder_draws_the_same_spikes() -> None:
+    """The seed is part of the declaration, so both encoders draw the same spikes."""
     rates = np.linspace(0.0, 1.0, 16)
     encoder = PoissonRates(n_steps=50, dt_ms=0.5, seed=7)
     rebuilt = encoder_from_declaration(encoder.declaration())
@@ -134,6 +150,7 @@ def test_a_rebuilt_rate_encoder_draws_the_same_spikes() -> None:
 
 
 def test_latency_puts_larger_values_earlier_and_refuses_values_outside_the_unit_interval() -> None:
+    """The largest value fires in the first step, and a value above one is refused."""
     encoder = FirstSpikeLatency(n_steps=10, tau=4.0)
     spikes = encoder.encode(np.array([1.0, 0.5, 0.0]))
     assert np.argmax(spikes, axis=0).tolist() == [0, 2, 4]
@@ -152,6 +169,7 @@ def test_latency_puts_larger_values_earlier_and_refuses_values_outside_the_unit_
 def test_a_declaration_this_version_cannot_honour_is_refused(
     edit: dict[str, str], message: str
 ) -> None:
+    """An unknown schema, encoder or rule is named and nothing is built."""
     declaration = EventBinning(dt_ms=1.0, n_steps=2, width=2, height=2).declaration()
     declaration.update(edit)
     with pytest.raises(ValueError, match=message):

@@ -230,7 +230,8 @@ def load_shd(
         The directory or the file of the split is missing.
     ValueError
         A recording cannot be placed in a raster: its times and units differ in number,
-        a time is negative or not finite, or a unit is outside the 700 channels.
+        a time is negative or not finite in steps of ``dt_ms``, or a unit is outside the
+        700 channels.
 
     Notes
     -----
@@ -255,34 +256,33 @@ def load_shd(
         spike_units = hdf5_dataset(f, "spikes/units")
         raw_labels = hdf5_dataset(f, "labels")[:]
         for i in range(len(raw_labels)):
-            times = np.asarray(spike_times[i], dtype=np.float64) * 1000.0
+            steps = np.asarray(spike_times[i], dtype=np.float64) * 1000.0 / dt_ms
             units = np.asarray(spike_units[i])
-            fault = _recording_fault(times, units)
+            fault = _recording_fault(steps, units)
             if fault is not None:
                 raise ValueError(f"{h5_path}: recording {i} has {fault}")
-            if len(times) > 0:
-                n_bins = min(int(np.ceil(times.max() / dt_ms)) + 1, T)
+            if len(steps) > 0:
+                n_bins = min(int(np.ceil(steps.max())) + 1, T)
             else:
                 n_bins = T
             train_arr = np.zeros((n_bins, _SHD_CHANNELS), dtype=bool)
-            if len(times) > 0:
-                bin_idx = (times / dt_ms).astype(int)
-                unit_idx = units.astype(int)
+            if len(steps) > 0:
                 # A spike after the T-step window is dropped: merging it into the
                 # last bin would invent a burst at the end of every long sample.
-                inside = bin_idx < n_bins
-                train_arr[bin_idx[inside], unit_idx[inside]] = True
+                # A step above the largest integer has no index, so compare first.
+                inside = steps < n_bins
+                train_arr[steps[inside].astype(int), units[inside].astype(int)] = True
             samples.append(train_arr)
 
     return samples, raw_labels.astype(np.int64)
 
 
-def _recording_fault(times: np.ndarray[Any, Any], units: np.ndarray[Any, Any]) -> str | None:
+def _recording_fault(steps: np.ndarray[Any, Any], units: np.ndarray[Any, Any]) -> str | None:
     """Return what keeps a recording of SHD out of a raster, or None."""
-    if times.shape != units.shape:
-        return f"{times.size} spike times for {units.size} units"
-    if not (np.isfinite(times) & (times >= 0)).all():
-        return "a spike time that is negative or not finite"
+    if steps.shape != units.shape:
+        return f"{steps.size} spike times for {units.size} units"
+    if not (np.isfinite(steps) & (steps >= 0)).all():
+        return "a spike time that is negative or not finite in steps of dt_ms"
     if not ((units >= 0) & (units < _SHD_CHANNELS)).all():
         return f"a unit outside 0 to {_SHD_CHANNELS - 1}"
     return None

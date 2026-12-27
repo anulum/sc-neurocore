@@ -22639,7 +22639,8 @@ FileNotFoundError
     The directory or the file of the split is missing.
 ValueError
     A recording cannot be placed in a raster: its times and units differ in number,
-    a time is negative or not finite, or a unit is outside the 700 channels.
+    a time is negative or not finite in steps of ``dt_ms``, or a unit is outside the
+    700 channels.
 
 Notes
 -----
