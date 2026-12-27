@@ -234,7 +234,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
         )
         completed = studio_job_manager.wait(
             submitted.job_id,
-            timeout_seconds=settings.job_default_timeout_seconds + 1.0,
+            timeout_seconds=settings.job_wait_seconds,
         )
         return completed_job_response(completed)
 
@@ -289,7 +289,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
         )
         completed = studio_job_manager.wait(
             submitted.job_id,
-            timeout_seconds=settings.job_default_timeout_seconds + 1.0,
+            timeout_seconds=settings.job_wait_seconds,
         )
         return completed_job_response(completed)
 
@@ -362,7 +362,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(500, "studio_job_failed") from exc
         completed = studio_job_manager.wait(
             submitted.job_id,
-            timeout_seconds=settings.job_default_timeout_seconds + 1.0,
+            timeout_seconds=settings.job_wait_seconds,
         )
         return completed_job_response(completed)
 

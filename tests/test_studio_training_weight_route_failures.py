@@ -59,6 +59,7 @@ from sc_neurocore.studio.platform import (
     write_training_weight_checkpoint,
 )
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME
+from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_END_SECONDS
 from tools.host_limits import time_limit
 
 _CONFIG: dict[str, JsonValue] = {"dataset": "synthetic", "epochs": 2}
@@ -66,12 +67,20 @@ _CONFIG: dict[str, JsonValue] = {"dataset": "synthetic", "epochs": 2}
 Checkpoint = Callable[[StudioJobContext], dict[str, JsonValue] | None]
 
 
-def _client(tmp_path: Path, *, job_timeout_seconds: float = 10.0) -> TestClient:
+def _client(
+    tmp_path: Path,
+    *,
+    job_timeout_seconds: float | None = None,
+    job_end_seconds: float = DEFAULT_STUDIO_JOB_END_SECONDS,
+) -> TestClient:
     """Return a Studio client whose jobs and audit log stay in this test's directory."""
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=job_timeout_seconds,
+        job_default_timeout_seconds=(
+            time_limit(60.0) if job_timeout_seconds is None else job_timeout_seconds
+        ),
+        job_end_seconds=job_end_seconds,
     )
     return TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
@@ -223,7 +232,8 @@ def test_a_restore_that_outlives_its_job_timeout_times_out(tmp_path: Path) -> No
     The worker is a separate process that imports torch before it reads the
     checkpoint, which takes far longer than a quarter of a second.
     """
-    client = _client(tmp_path, job_timeout_seconds=0.25)
+    seconds = 0.25  # expires: the worker needs longer to start
+    client = _client(tmp_path, job_timeout_seconds=seconds)
     source = _training_job(_manager(client), _published)
 
     status, body = _restore(client, source)
@@ -234,7 +244,7 @@ def test_a_restore_that_outlives_its_job_timeout_times_out(tmp_path: Path) -> No
 
 def _worker_group(root: Path) -> int:
     """Return the process group of the one registered worker, once there is one."""
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(30.0)
     uri = f"file:{root / 'jobs' / LEDGER_FILENAME}?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as ledger:
         while True:
@@ -250,20 +260,21 @@ def test_a_suspended_restore_worker_is_reported_as_still_running(tmp_path: Path)
     """Answer 503 when the wait ends before the worker could be stopped, and stop it afterwards.
 
     A suspended process does not act on the request to stop, so it lives on through the two
-    seconds that a worker is given to end by itself. The route waits one second.
+    seconds that a worker is given to end by itself. The route is set to wait one second.
     """
-    client = _client(tmp_path, job_timeout_seconds=2.0)
+    seconds = 2.0  # expires: the worker is suspended
+    client = _client(tmp_path, job_timeout_seconds=seconds, job_end_seconds=1.0)
     manager = _manager(client)
     source = _training_job(manager, _published)
     with ThreadPoolExecutor(max_workers=1) as caller:
         answer = caller.submit(_restore, client, source)
         os.killpg(_worker_group(tmp_path), signal.SIGSTOP)
-        status, body = answer.result(timeout=60.0)
+        status, body = answer.result(timeout=time_limit(60.0))
 
     assert status == 503
     assert '"detail":"studio_job_wait_exceeded"' in body
     [restore] = [record for record in manager.list_records() if record.job_id != source]
-    assert manager.wait(restore.job_id, timeout_seconds=30.0).status == "timed_out"
+    assert manager.wait(restore.job_id, timeout_seconds=time_limit(30.0)).status == "timed_out"
     assert manager.unreaped_workers == ()
 
 

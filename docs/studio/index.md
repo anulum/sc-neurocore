@@ -671,7 +671,9 @@ runtime features:
 - `/api/studio/jobs/status` reports path-free local worker health for operator
   dashboards. Deployments can set `SC_NEUROCORE_STUDIO_JOB_ROOT` for persistent
   per-job working directories and `SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS` for
-  the default cooperative timeout. Set
+  the default cooperative timeout. `SC_NEUROCORE_STUDIO_JOB_END_SECONDS` (27 by
+  default) is what a waiting request allows for stopping the worker and
+  recording the end of the job. Set
   `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each worker artifact.
   External EDA child processes also receive host-supported CPU and memory
   ceilings from `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and

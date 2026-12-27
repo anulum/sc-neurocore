@@ -24,12 +24,15 @@ def test_studio_runtime_settings_parses_job_root_and_timeout() -> None:
         env={
             "SC_NEUROCORE_STUDIO_JOB_ROOT": "/var/lib/sc-neurocore/studio-jobs",
             "SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS": "42.5",
+            "SC_NEUROCORE_STUDIO_JOB_END_SECONDS": "60",
             "SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES": "4096",
         }
     )
 
     assert settings.job_root_path == "/var/lib/sc-neurocore/studio-jobs"
     assert settings.job_default_timeout_seconds == 42.5
+    assert settings.job_end_seconds == 60.0
+    assert settings.job_wait_seconds == 102.5
     assert settings.job_max_artifact_bytes == 4096
 
 
@@ -40,12 +43,26 @@ def test_studio_runtime_settings_default_job_artifact_limit_is_bounded() -> None
     assert settings.job_max_artifact_bytes == DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
 
 
+def test_a_request_waits_by_default_for_all_that_ends_a_job() -> None:
+    """Both graces of the worker and two waits for the writer lock of the ledger fit into it."""
+    blank = build_default_studio_runtime_settings(env={"SC_NEUROCORE_STUDIO_JOB_END_SECONDS": " "})
+
+    assert blank.job_end_seconds == StudioRuntimeSettings().job_end_seconds == 27.0
+    assert blank.job_wait_seconds == blank.job_default_timeout_seconds + 27.0
+
+
 def test_studio_runtime_settings_rejects_invalid_job_settings() -> None:
     """Invalid job root, timeout or artefact limit is rejected with ValueError."""
     with pytest.raises(ValueError, match="job root path"):
         StudioRuntimeSettings(job_root_path="")
     with pytest.raises(ValueError, match="job timeout"):
         StudioRuntimeSettings(job_default_timeout_seconds=0)
+    with pytest.raises(ValueError, match="job end time"):
+        StudioRuntimeSettings(job_end_seconds=0)
+    with pytest.raises(ValueError, match="job end time"):
+        build_default_studio_runtime_settings(
+            env={"SC_NEUROCORE_STUDIO_JOB_END_SECONDS": "not-a-number"}
+        )
     with pytest.raises(ValueError, match="artifact size"):
         StudioRuntimeSettings(job_max_artifact_bytes=0)
     with pytest.raises(ValueError, match="job timeout"):

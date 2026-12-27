@@ -415,6 +415,7 @@ def _resource_limits_check(
         "eda_process_limits_enforceable": enforceable,
         "eda_process_memory_bytes": memory_bytes,
         "job_default_timeout_seconds": settings.job_default_timeout_seconds,
+        "job_end_seconds": settings.job_end_seconds,
         "job_max_artifact_bytes": settings.job_max_artifact_bytes,
     }
     # Named invariant (owner ruling 2026-12-18): the settings are built from an environment, and

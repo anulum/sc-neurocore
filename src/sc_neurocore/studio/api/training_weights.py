@@ -150,7 +150,7 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
         )
         completed = studio_job_manager.wait(
             submitted.job_id,
-            timeout_seconds=settings.job_default_timeout_seconds + 1.0,
+            timeout_seconds=settings.job_wait_seconds,
         )
         return completed_job_response(completed)
 

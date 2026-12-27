@@ -25,6 +25,7 @@ from sc_neurocore.studio.platform import (
     StudioJobManager,
     StudioRuntimeSettings,
 )
+from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_END_SECONDS
 
 
 @pytest.fixture(scope="module")
@@ -229,6 +230,7 @@ def test_audit_export_worker_records_real_failure(
         audit_log_path=str(tmp_path / "audit.jsonl"),
         job_root_path=str(tmp_path / "jobs"),
         job_default_timeout_seconds=2.0 if delayed else (0.01 if deadline else 15.0),
+        job_end_seconds=1.0 if delayed else DEFAULT_STUDIO_JOB_END_SECONDS,
         job_max_artifact_bytes=1 if failure == "artifact_limit" else 1024 * 1024,
     )
     app = create_app(settings)

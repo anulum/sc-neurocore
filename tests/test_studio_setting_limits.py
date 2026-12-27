@@ -27,6 +27,7 @@ from tests.test_studio_browser_sessions import _write_identity_file
 _PREFIX = "SC_NEUROCORE_STUDIO_"
 _DURATIONS = {
     "JOB_TIMEOUT_SECONDS": "Studio job timeout",
+    "JOB_END_SECONDS": "Studio job end time",
     "EDA_PROCESS_CPU_SECONDS": "Studio EDA process CPU limit",
     "BROWSER_SESSION_TTL_SECONDS": "Studio browser session TTL",
     "BROWSER_LOGIN_FAILURE_WINDOW_SECONDS": "Studio browser login failure window",

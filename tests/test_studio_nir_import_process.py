@@ -210,7 +210,8 @@ def test_an_import_that_has_not_ended_is_no_fault_of_the_file(
     """The caller may try again; "ended without a graph" would blame the file."""
     before = _children()
     path = files.write_graph(tmp_path / "graph.nir")
-    with _studio(tmp_path, job_default_timeout_seconds=3.0) as client:
+    seconds = 3.0  # expires: the thread that supervises the job is held
+    with _studio(tmp_path, job_default_timeout_seconds=seconds, job_end_seconds=1.0) as client:
         with ThreadPoolExecutor(1) as caller, _supervisor_held_in(held_in.__code__) as held:
             answer = caller.submit(_import, client, path)
             assert held.wait(time_limit(60.0))

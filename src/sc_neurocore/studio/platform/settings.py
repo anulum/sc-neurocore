@@ -34,6 +34,11 @@ from sc_neurocore.studio.platform.evidence_limits import (
 from sc_neurocore.studio.platform.jobs import (
     DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES as DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES,
 )
+from sc_neurocore.studio.platform.jobs_ledger_connections import DEFAULT_BUSY_TIMEOUT_MS
+from sc_neurocore.studio.platform.jobs_reaper import (
+    DEFAULT_KILL_GRACE_SECONDS,
+    DEFAULT_TERMINATE_GRACE_SECONDS,
+)
 from sc_neurocore.studio.platform.recording_limits import (
     RecordingLimits,
     recording_limits_from_environment,
@@ -70,6 +75,14 @@ DEFAULT_STUDIO_AUDIT_RETAINED_FILES = 5
 DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS = 300.0
 # What an open request gets when the Studio stops. A live event stream does not end by itself.
 STUDIO_SHUTDOWN_GRACE_SECONDS = 5
+#: How long a request goes on waiting for a job beyond the job's own limit: the two graces in
+#: which its worker is stopped, and one wait for the writer lock of the ledger before the job
+#: is recorded as running and one before it is recorded as ended.
+DEFAULT_STUDIO_JOB_END_SECONDS = (
+    DEFAULT_TERMINATE_GRACE_SECONDS
+    + DEFAULT_KILL_GRACE_SECONDS
+    + 2 * DEFAULT_BUSY_TIMEOUT_MS / 1000.0
+)
 DEFAULT_STUDIO_EDA_PROCESS_CPU_SECONDS = 120.0
 DEFAULT_STUDIO_EDA_PROCESS_MEMORY_BYTES = 2 * 1024 * 1024 * 1024
 DEFAULT_STUDIO_BROWSER_SESSION_TTL_SECONDS = 12 * 60 * 60.0
@@ -142,6 +155,7 @@ class StudioRuntimeSettings:
     storage_mode: StudioStorageMode = "embedded"
     storage_boundary: StorageBoundaryConfiguration | None = None
     storage_launcher: LauncherClientSettings | None = None
+    job_end_seconds: float = DEFAULT_STUDIO_JOB_END_SECONDS
 
     def __post_init__(self) -> None:
         """Validate settings that affect Studio security boundaries."""
@@ -199,6 +213,7 @@ class StudioRuntimeSettings:
         if self.job_root_path is not None and not self.job_root_path.strip():
             raise ValueError("Studio job root path must not be empty.")
         require_duration(self.job_default_timeout_seconds, "Studio job timeout")
+        require_duration(self.job_end_seconds, "Studio job end time")
         if self.job_max_artifact_bytes <= 0:
             raise ValueError("Studio job artifact size limit must be positive.")
         validate_evidence_input_limit(self.evidence_max_input_bytes)
@@ -236,6 +251,17 @@ class StudioRuntimeSettings:
             raise ValueError("Studio retained audit file count must be positive.")
         if self.deployment_profile == "production":
             self._validate_production_profile()
+
+    @property
+    def job_wait_seconds(self) -> float:
+        """Return how long a request waits for a job before it answers without a result.
+
+        Returns
+        -------
+        float
+            The limit of the job and the time that its end may take, in seconds.
+        """
+        return self.job_default_timeout_seconds + self.job_end_seconds
 
     def _validate_production_profile(self) -> None:
         """Validate fail-closed settings required for production deployments."""
@@ -288,7 +314,6 @@ def build_default_studio_runtime_settings(
     raw_identity_file_path = source.get("SC_NEUROCORE_STUDIO_IDENTITY_FILE")
     raw_allow_header_principal = source.get("SC_NEUROCORE_STUDIO_ALLOW_HEADER_PRINCIPAL")
     raw_job_root_path = source.get("SC_NEUROCORE_STUDIO_JOB_ROOT")
-    raw_job_default_timeout_seconds = source.get("SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS")
     raw_job_max_artifact_bytes = source.get("SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES")
     raw_eda_process_cpu_seconds = source.get("SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS")
     raw_eda_process_memory_bytes = source.get("SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES")
@@ -356,15 +381,16 @@ def build_default_studio_runtime_settings(
         if raw_job_root_path is None or not raw_job_root_path.strip()
         else raw_job_root_path.strip()
     )
-    try:
-        job_default_timeout_seconds = (
-            DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
-            if raw_job_default_timeout_seconds is None
-            or not raw_job_default_timeout_seconds.strip()
-            else float(raw_job_default_timeout_seconds)
-        )
-    except ValueError as exc:
-        raise ValueError("Studio job timeout must be numeric.") from exc
+    job_default_timeout_seconds = _parse_seconds_env(
+        source.get("SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS"),
+        default=DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS,
+        error_message="Studio job timeout must be numeric.",
+    )
+    job_end_seconds = _parse_seconds_env(
+        source.get("SC_NEUROCORE_STUDIO_JOB_END_SECONDS"),
+        default=DEFAULT_STUDIO_JOB_END_SECONDS,
+        error_message="Studio job end time must be numeric.",
+    )
     try:
         job_max_artifact_bytes = (
             DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
@@ -503,6 +529,7 @@ def build_default_studio_runtime_settings(
         allow_header_principal=allow_header_principal,
         job_root_path=job_root_path,
         job_default_timeout_seconds=job_default_timeout_seconds,
+        job_end_seconds=job_end_seconds,
         job_max_artifact_bytes=job_max_artifact_bytes,
         recording_limits=recording_limits_from_environment(env),
         eda_process_cpu_seconds=eda_process_cpu_seconds,
@@ -541,6 +568,21 @@ def _parse_int_env(
         return default
     try:
         return int(raw_value)
+    except ValueError as exc:
+        raise ValueError(error_message) from exc
+
+
+def _parse_seconds_env(
+    raw_value: str | None,
+    *,
+    default: float,
+    error_message: str,
+) -> float:
+    """Return the number of seconds an environment variable states, or the default."""
+    if raw_value is None or not raw_value.strip():
+        return default
+    try:
+        return float(raw_value)
     except ValueError as exc:
         raise ValueError(error_message) from exc
 

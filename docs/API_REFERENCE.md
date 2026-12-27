@@ -71551,6 +71551,8 @@ Runtime settings consumed by the Studio FastAPI application.
 
 - **__post_init__**()
   - Validate settings that affect Studio security boundaries.
+- **job_wait_seconds**()
+  - Return how long a request waits for a job before it answers without a result.
 - **validate_bind_host**(host)
   - Refuse a non-loopback listener without production identity settings.
 

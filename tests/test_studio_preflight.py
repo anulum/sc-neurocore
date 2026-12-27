@@ -447,6 +447,7 @@ def test_studio_preflight_surfaces_bounded_resource_limits(tmp_path: Path) -> No
     env["SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS"] = "90"
     env["SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES"] = "1073741824"
     env["SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES"] = "16777216"
+    env["SC_NEUROCORE_STUDIO_JOB_END_SECONDS"] = "45"
 
     report = run_studio_preflight(env)
     resource_check = _check_by_id(report.checks, "resource_limits")
@@ -458,6 +459,7 @@ def test_studio_preflight_surfaces_bounded_resource_limits(tmp_path: Path) -> No
     assert resource_check.evidence["eda_process_cpu_seconds"] == 90.0
     assert resource_check.evidence["eda_process_memory_bytes"] == 1073741824
     assert resource_check.evidence["job_max_artifact_bytes"] == 16777216
+    assert resource_check.evidence["job_end_seconds"] == 45.0
     assert resource_check.evidence["eda_process_limits_enforceable"] is True
 
 

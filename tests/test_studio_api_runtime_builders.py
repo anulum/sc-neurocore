@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import ast
+import sqlite3
+import threading
 from collections.abc import Iterator
 from dataclasses import fields, replace
 from pathlib import Path
@@ -34,6 +36,7 @@ from sc_neurocore.studio.platform import (
     build_default_studio_runtime_settings,
 )
 from sc_neurocore.studio.platform.jobs_failures import authored_job_error
+from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME
 from sc_neurocore.studio.platform.jobs_models import StudioJobStatus
 
 EXPECTED_RUNTIME_HELPERS = frozenset(
@@ -306,6 +309,51 @@ def test_worker_deadline_is_distinct_from_api_wait(tmp_path: Path) -> None:
         manager.close()
 
 
+def test_a_job_whose_end_is_recorded_late_is_still_a_timed_out_job(tmp_path: Path) -> None:
+    """The answer waits for the record of the end, which another writer can hold up.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Fresh job root, whose ledger a second connection locks for three seconds.
+    """
+    settings = replace(
+        build_default_studio_runtime_settings(),
+        job_root_path=str(tmp_path),
+        job_default_timeout_seconds=0.5,  # expires: the job sleeps for a minute
+    )
+    context = build_studio_api_context(FastAPI(), settings)
+    manager = _job_manager(context)
+    finished = threading.Event()
+
+    def hold_the_ledger() -> None:
+        """Take the writer lock once the job runs, and give it back past its limit."""
+        while not finished.wait(0.01):  # expires: asks again whether the job runs
+            if [record.status for record in manager.list_records()] == ["running"]:
+                with sqlite3.connect(tmp_path / LEDGER_FILENAME, isolation_level=None) as other:
+                    other.execute("BEGIN IMMEDIATE")
+                    finished.wait(3.0)  # expires: the job is past its half second by then
+                    other.execute("ROLLBACK")
+                other.close()
+                return
+
+    writer = threading.Thread(target=hold_the_ledger)
+    writer.start()
+    try:
+        with pytest.raises(HTTPException) as raised:
+            context.run_studio_process_job_sync(
+                kind="synthesis",
+                owner="runtime-test",
+                task_path="tests.studio_job_tasks:process_sleep_task",
+                payload={"seconds": 60},
+            )
+        assert (raised.value.status_code, raised.value.detail) == (504, "studio_job_timed_out")
+    finally:
+        finished.set()
+        writer.join()
+        manager.close()
+
+
 def test_short_api_wait_leaves_a_cancellable_job(configured_context: StudioApiContext) -> None:
     """An impatient caller must not mark the longer-running worker as timed out.
 
@@ -316,7 +364,11 @@ def test_short_api_wait_leaves_a_cancellable_job(configured_context: StudioApiCo
     """
     caller = replace(
         configured_context,
-        settings=replace(configured_context.settings, job_default_timeout_seconds=0.5),
+        settings=replace(
+            configured_context.settings,
+            job_default_timeout_seconds=0.5,  # expires: the job sleeps for a minute
+            job_end_seconds=1.0,
+        ),
     )
     manager = configured_context.studio_job_manager
     try:

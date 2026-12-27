@@ -1617,7 +1617,11 @@ username, revokes active browser sessions for the user's principal, and records
 The same Admin surface displays local worker health from
 `/api/studio/jobs/status`. Configure `SC_NEUROCORE_STUDIO_JOB_ROOT` to keep
 per-job working directories on an operator-selected disk, and tune
-`SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS` for cooperative worker timeouts. Use
+`SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS` for cooperative worker timeouts. A
+request that waits for a job goes on waiting for
+`SC_NEUROCORE_STUDIO_JOB_END_SECONDS` beyond that limit, 27 seconds by default,
+because the worker still has to be stopped and its end recorded; after that it
+answers `503 studio_job_wait_exceeded` and the job goes on. Use
 `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each declared artefact
 written by a worker. Use `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
 `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES` to apply host-supported CPU and

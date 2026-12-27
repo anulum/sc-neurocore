@@ -118,7 +118,7 @@ class StudioApiContext:
         )
         ended = self.studio_job_manager.wait(
             submitted.job_id,
-            timeout_seconds=self.settings.job_default_timeout_seconds + 1.0,
+            timeout_seconds=self.settings.job_wait_seconds,
         )
         if ended.status in {"pending", "running", "cancelling"} or _host_was_too_busy(ended):
             _refuse_incomplete_job(ended)
