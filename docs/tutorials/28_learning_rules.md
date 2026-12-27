@@ -60,8 +60,8 @@ for period in (200, 20):
 ```
 
 ```text
-ten pairs at 5 Hz: 0.515
-ten pairs at 50 Hz: 0.677
+ten pairs at 5 Hz: 0.510
+ten pairs at 50 Hz: 0.589
 ```
 
 ## 3. Voltage-based STDP

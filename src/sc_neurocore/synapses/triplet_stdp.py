@@ -34,36 +34,42 @@ import math
 class TripletSTDP:
     """Triplet STDP synapse (Pfister-Gerstner 2006).
 
-    Parameters
+    The defaults are the paper's fit to the visual cortex: Table 3, all-to-all interactions, full
+    model. With them a single pair hardly potentiates; potentiation needs an earlier postsynaptic
+    spike, so it grows with the rate of the pairs.
+
+    Attributes
     ----------
-    tau_plus : float
-        Pre-synaptic trace decay (ms). Default: 16.8 (visual cortex fit).
-    tau_minus : float
-        Post-synaptic trace decay (ms). Default: 33.7.
-    tau_x : float
-        Slow pre-synaptic trace decay (ms). Default: 101.
-    tau_y : float
-        Slow post-synaptic trace decay (ms). Default: 125.
-    a2_plus : float
-        Pair LTP amplitude. Default: 7.5e-10.
-    a3_plus : float
-        Triplet LTP amplitude. Default: 9.3e-3.
-    a2_minus : float
-        Pair LTD amplitude. Default: 7.0e-3.
-    a3_minus : float
-        Triplet LTD amplitude. Default: 2.3e-4.
-    w_min : float
-        Minimum weight. Default: 0.0.
-    w_max : float
-        Maximum weight. Default: 1.0.
+    tau_plus : float, default=16.8
+        Time constant of the fast presynaptic trace (ms).
+    tau_minus : float, default=33.7
+        Time constant of the fast postsynaptic trace (ms).
+    tau_x : float, default=101.0
+        Time constant of the slow presynaptic trace (ms).
+    tau_y : float, default=125.0
+        Time constant of the slow postsynaptic trace (ms).
+    a2_plus : float, default=5e-10
+        Amplitude of the potentiation by a pair.
+    a3_plus : float, default=6.2e-3
+        Amplitude of the potentiation by a triplet.
+    a2_minus : float, default=7.0e-3
+        Amplitude of the depression by a pair.
+    a3_minus : float, default=2.3e-4
+        Amplitude of the depression by a triplet.
+    w_min : float, default=0.0
+        Smallest weight.
+    w_max : float, default=1.0
+        Largest weight.
+    weight : float, default=0.5
+        Weight of the synapse.
     """
 
     tau_plus: float = 16.8
     tau_minus: float = 33.7
     tau_x: float = 101.0
     tau_y: float = 125.0
-    a2_plus: float = 7.5e-10
-    a3_plus: float = 9.3e-3
+    a2_plus: float = 5e-10
+    a3_plus: float = 6.2e-3
     a2_minus: float = 7.0e-3
     a3_minus: float = 2.3e-4
     w_min: float = 0.0
@@ -71,6 +77,7 @@ class TripletSTDP:
     weight: float = 0.5
 
     def __post_init__(self) -> None:
+        """Check the parameters and start without earlier spikes."""
         for name in ("tau_plus", "tau_minus", "tau_x", "tau_y"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0.0:
@@ -96,9 +103,28 @@ class TripletSTDP:
         self.o2 = 0.0  # slow post-synaptic trace
 
     def step(self, pre_spike: bool, post_spike: bool, dt: float = 1.0) -> float:
-        """Advance one timestep.
+        """Advance one time step.
 
-        Returns the current weight after update.
+        Parameters
+        ----------
+        pre_spike : bool
+            Whether the presynaptic neuron spikes at the end of the step.
+        post_spike : bool
+            Whether the postsynaptic neuron spikes at the end of the step.
+        dt : float, default=1.0
+            Time step (ms).
+
+        Returns
+        -------
+        float
+            Updated weight.
+
+        Raises
+        ------
+        TypeError
+            If a spike is not a ``bool``.
+        ValueError
+            If the time step is not finite and positive.
         """
         if type(pre_spike) is not bool or type(post_spike) is not bool:
             raise TypeError("pre_spike and post_spike must be bool")
@@ -133,4 +159,5 @@ class TripletSTDP:
         return self.weight
 
     def reset(self) -> None:
+        """Forget the earlier spikes; keep the weight."""
         self.r1 = self.r2 = self.o1 = self.o2 = 0.0
