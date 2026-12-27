@@ -954,9 +954,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 27,
+        "operators": 38,
         "basis": "a"
       },
       "stubs": [
@@ -964,7 +965,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/distance.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "159/256",
+          "verbatim_line_share": "83/256",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -973,7 +974,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/distance.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "177/319",
+          "verbatim_line_share": "98/319",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

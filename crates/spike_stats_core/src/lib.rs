@@ -23,47 +23,32 @@
 // so the forbid applies to every build without them.
 #![cfg_attr(not(feature = "pyo3_bindings"), forbid(unsafe_code))]
 
+mod synchrony;
+
+pub use synchrony::{hunter_milton_similarity, isi_distance, spike_distance, spike_sync};
+
 // ---------------------------------------------------------------------------
 // Distance metrics
 // ---------------------------------------------------------------------------
 
-/// Van Rossum (2001) exponential-kernel spike train distance.
+/// Van Rossum (2001) distance of two trains filtered with an exponential.
 ///
-/// Convolves each binary spike train with a decaying exponential kernel
-/// and computes the L2 distance between the filtered signals.
+/// The root of the integral of the squared difference over all time, divided by the time constant:
+/// one spike more or less gives `sqrt(1/2)`. NaN without a positive time constant.
 pub fn van_rossum_distance(train_a: &[f64], train_b: &[f64], dt: f64, tau_ms: f64) -> f64 {
     let tau = tau_ms / 1000.0;
-    let n = train_a.len().min(train_b.len());
-    if n == 0 || tau <= 0.0 {
-        return 0.0;
+    if tau <= 0.0 {
+        return f64::NAN;
     }
-
-    let mut decay = vec![0.0f64; n];
-    for (i, slot) in decay.iter_mut().enumerate().take(n) {
-        *slot = (-(i as f64) * dt / tau).exp();
+    let decay = (-dt / tau).exp();
+    let (mut difference, mut squares) = (0.0_f64, 0.0_f64);
+    for (a, b) in train_a.iter().zip(train_b) {
+        difference = decay * difference + a - b;
+        squares += difference * difference;
     }
-
-    let mut fa = vec![0.0f64; n];
-    let mut fb = vec![0.0f64; n];
-
-    for i in 0..n {
-        let mut sum_a = 0.0;
-        let mut sum_b = 0.0;
-        let limit = i + 1;
-        for k in 0..limit {
-            sum_a += train_a[k] * decay[i - k];
-            sum_b += train_b[k] * decay[i - k];
-        }
-        fa[i] = sum_a;
-        fb[i] = sum_b;
-    }
-
-    let mut acc = 0.0;
-    for i in 0..n {
-        let d = fa[i] - fb[i];
-        acc += d * d;
-    }
-    (acc * dt / tau).sqrt()
+    // Between two steps the difference decays; after the last one it does so for ever.
+    let integral = (1.0 - decay * decay) * squares + (decay * difference).powi(2);
+    (integral / 2.0).sqrt()
 }
 
 /// Victor-Purpura (1996) edit distance between spike time arrays.
@@ -117,235 +102,6 @@ pub fn multi_neuron_victor_purpura(spike_times_list: &[Vec<f64>], cost_per_s: f6
         }
     }
     mat
-}
-
-/// ISI-distance (Kreuz et al. 2007) from binary spike trains.
-///
-/// Computes element-wise inter-spike-interval ratios.
-pub fn isi_distance(train_a: &[f64], train_b: &[f64], dt: f64) -> f64 {
-    let n = train_a.len().min(train_b.len());
-    if n < 2 {
-        return f64::NAN;
-    }
-
-    let isi_a = compute_isi(train_a, dt);
-    let isi_b = compute_isi(train_b, dt);
-    let m = isi_a.len().min(isi_b.len());
-    if m == 0 {
-        return f64::NAN;
-    }
-
-    let mut sum = 0.0;
-    for i in 0..m {
-        let a = isi_a[i];
-        let b = isi_b[i];
-        let ratio = if a == 0.0 && b == 0.0 {
-            0.0
-        } else if a <= b {
-            if b > 0.0 {
-                a / b - 1.0
-            } else {
-                0.0
-            }
-        } else if a > 0.0 {
-            -(b / a - 1.0)
-        } else {
-            0.0
-        };
-        sum += ratio.abs();
-    }
-    sum / m as f64
-}
-
-fn compute_isi(train: &[f64], dt: f64) -> Vec<f64> {
-    let mut intervals = Vec::new();
-    let mut last_spike: Option<usize> = None;
-    for (i, &v) in train.iter().enumerate() {
-        if v > 0.5 {
-            if let Some(prev) = last_spike {
-                intervals.push((i - prev) as f64 * dt);
-            }
-            last_spike = Some(i);
-        }
-    }
-    intervals
-}
-
-/// SPIKE-distance (Kreuz et al. 2013) between spike time arrays.
-pub fn spike_distance(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) -> f64 {
-    if !t_start.is_finite()
-        || !t_end.is_finite()
-        || t_end < t_start
-        || !times_a.iter().all(|t| t.is_finite())
-        || !times_b.iter().all(|t| t.is_finite())
-    {
-        return f64::NAN;
-    }
-    let mut ta: Vec<f64> = times_a
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    let mut tb: Vec<f64> = times_b
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    ta.sort_unstable_by(f64::total_cmp);
-    tb.sort_unstable_by(f64::total_cmp);
-
-    if ta.is_empty() && tb.is_empty() {
-        return 0.0;
-    }
-    if ta.is_empty() || tb.is_empty() {
-        return 1.0;
-    }
-
-    let n_eval = 100;
-    let step = (t_end - t_start) / (n_eval - 1) as f64;
-    let mut sum = 0.0;
-
-    for k in 0..n_eval {
-        let t = t_start + k as f64 * step;
-        let idx_a = ta.partition_point(|&x| x < t);
-        let idx_b = tb.partition_point(|&x| x < t);
-
-        let prev_a = if idx_a > 0 { ta[idx_a - 1] } else { t_start };
-        let next_a = if idx_a < ta.len() { ta[idx_a] } else { t_end };
-        let prev_b = if idx_b > 0 { tb[idx_b - 1] } else { t_start };
-        let next_b = if idx_b < tb.len() { tb[idx_b] } else { t_end };
-
-        let isi_a = (next_a - prev_a).max(1e-30);
-        let isi_b = (next_b - prev_b).max(1e-30);
-
-        let da = (t - prev_a).abs().min((t - next_a).abs());
-        let db = (t - prev_b).abs().min((t - next_b).abs());
-
-        sum += (da / isi_a - db / isi_b).abs();
-    }
-    sum / n_eval as f64
-}
-
-fn local_isi(times: &[f64], idx: usize) -> f64 {
-    if times.len() < 2 {
-        return 1.0;
-    }
-    if idx == 0 {
-        return times[1] - times[0];
-    }
-    if idx >= times.len() - 1 {
-        return times[times.len() - 1] - times[times.len() - 2];
-    }
-    (times[idx] - times[idx - 1]).min(times[idx + 1] - times[idx])
-}
-
-/// SPIKE-synchronization (Kreuz et al. 2015).
-pub fn spike_sync(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) -> f64 {
-    if !t_start.is_finite()
-        || !t_end.is_finite()
-        || t_end < t_start
-        || !times_a.iter().all(|t| t.is_finite())
-        || !times_b.iter().all(|t| t.is_finite())
-    {
-        return f64::NAN;
-    }
-    let mut ta: Vec<f64> = times_a
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    let mut tb: Vec<f64> = times_b
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    ta.sort_unstable_by(f64::total_cmp);
-    tb.sort_unstable_by(f64::total_cmp);
-
-    if ta.is_empty() || tb.is_empty() {
-        return 0.0;
-    }
-
-    let total_possible = ta.len() + tb.len();
-    let mut coincidences = 0usize;
-
-    for i in 0..ta.len() {
-        let mut min_diff = f64::MAX;
-        let mut best_j = 0;
-        for (j, &t) in tb.iter().enumerate() {
-            let d = (t - ta[i]).abs();
-            if d < min_diff {
-                min_diff = d;
-                best_j = j;
-            }
-        }
-        let isi_a = local_isi(&ta, i);
-        let isi_b = local_isi(&tb, best_j);
-        let tau = isi_a.min(isi_b) / 2.0;
-        if tau > 0.0 && min_diff < tau {
-            coincidences += 1;
-        }
-    }
-
-    for j in 0..tb.len() {
-        let mut min_diff = f64::MAX;
-        let mut best_i = 0;
-        for (i, &t) in ta.iter().enumerate() {
-            let d = (t - tb[j]).abs();
-            if d < min_diff {
-                min_diff = d;
-                best_i = i;
-            }
-        }
-        let isi_a = local_isi(&ta, best_i);
-        let isi_b = local_isi(&tb, j);
-        let tau = isi_a.min(isi_b) / 2.0;
-        if tau > 0.0 && min_diff < tau {
-            coincidences += 1;
-        }
-    }
-
-    if total_possible == 0 {
-        0.0
-    } else {
-        coincidences as f64 / total_possible as f64
-    }
-}
-
-/// Hunter-Milton (2003) coincidence similarity.
-pub fn hunter_milton_similarity(times_a: &[f64], times_b: &[f64], dt_max: f64) -> f64 {
-    if times_a.is_empty() || times_b.is_empty() {
-        return 0.0;
-    }
-    let total = times_a.len() + times_b.len();
-    let mut count = 0usize;
-
-    for &t in times_a {
-        let mut min_d = f64::MAX;
-        for &s in times_b {
-            let d = (t - s).abs();
-            if d < min_d {
-                min_d = d;
-            }
-        }
-        if min_d < dt_max {
-            count += 1;
-        }
-    }
-    for &t in times_b {
-        let mut min_d = f64::MAX;
-        for &s in times_a {
-            let d = (t - s).abs();
-            if d < min_d {
-                min_d = d;
-            }
-        }
-        if min_d < dt_max {
-            count += 1;
-        }
-    }
-
-    count as f64 / total as f64
 }
 
 /// Earth mover's distance between spike time distributions.
@@ -833,64 +589,28 @@ mod tests {
         );
     }
 
-    // ── Spike distance ──────────────────────────────────────────────
+    // ── Van Rossum ──────────────────────────────────────────────────
 
+    /// The part after the last step counts, so it does not matter when the spike comes.
     #[test]
-    fn spike_dist_identical() {
-        let times = vec![0.2, 0.5, 0.8];
-        let d = spike_distance(&times, &times, 0.0, 1.0);
-        assert!(
-            d < 0.1,
-            "identical trains: SPIKE-dist should be ~0, got {d}"
-        );
+    fn van_rossum_distance_of_one_spike_more() {
+        for step in [0, 150, 299] {
+            let mut train = vec![0.0; 300];
+            train[step] = 1.0;
+            let d = van_rossum_distance(&train, &[0.0; 300], 0.001, 10.0);
+            assert!((d - 0.5_f64.sqrt()).abs() < 1e-12, "spike at {step}: {d}");
+        }
     }
 
+    /// Two spikes 5 ms apart: the square is `1 - exp(-5/10)`.
     #[test]
-    fn spike_dist_empty_both() {
-        let d = spike_distance(&[], &[], 0.0, 1.0);
-        assert!(d < EPS);
-    }
-
-    #[test]
-    fn spike_dist_one_empty() {
-        let d = spike_distance(&[0.5], &[], 0.0, 1.0);
-        assert!((d - 1.0).abs() < EPS);
-    }
-
-    // ── Spike sync ──────────────────────────────────────────────────
-
-    #[test]
-    fn spike_sync_identical() {
-        let times = vec![0.2, 0.4, 0.6, 0.8];
-        let s = spike_sync(&times, &times, 0.0, 1.0);
-        assert!(
-            (s - 1.0).abs() < 0.01,
-            "identical trains sync should be ~1.0, got {s}"
-        );
-    }
-
-    #[test]
-    fn spike_sync_empty() {
-        let s = spike_sync(&[], &[0.5], 0.0, 1.0);
-        assert!(s < EPS);
-    }
-
-    // ── Hunter-Milton ───────────────────────────────────────────────
-
-    #[test]
-    fn hunter_milton_identical() {
-        let times = vec![0.1, 0.3, 0.5, 0.7];
-        let s = hunter_milton_similarity(&times, &times, 0.01);
-        assert!(
-            (s - 1.0).abs() < EPS,
-            "identical: HM should be 1.0, got {s}"
-        );
-    }
-
-    #[test]
-    fn hunter_milton_empty() {
-        let s = hunter_milton_similarity(&[], &[0.5], 0.01);
-        assert!(s < EPS);
+    fn van_rossum_distance_of_a_shift() {
+        let (mut a, mut b) = (vec![0.0; 300], vec![0.0; 300]);
+        (a[100], b[105]) = (1.0, 1.0);
+        let d = van_rossum_distance(&a, &b, 0.001, 10.0);
+        assert!((d * d - (1.0 - (-0.5_f64).exp())).abs() < 1e-12, "{d}");
+        assert!(van_rossum_distance(&a, &b, 0.001, 0.0).is_nan());
+        assert!(van_rossum_distance(&[], &[], 0.001, 10.0) < 1e-12);
     }
 
     // ── Earth mover's ───────────────────────────────────────────────
@@ -1086,14 +806,10 @@ mod tests {
     }
 
     #[test]
-    fn spike_train_entropy_and_spike_metrics_reject_invalid_bounds_and_nan() {
+    fn spike_train_entropy_rejects_invalid_word_lengths() {
         let bits = [1u8, 0, 1, 1, 0, 1];
         assert!(spike_train_entropy(&bits, 0).is_nan());
         assert!(spike_train_entropy(&bits, 65).is_nan());
-        assert!(spike_distance(&[0.1, f64::NAN], &[0.2], 0.0, 1.0).is_nan());
-        assert!(spike_distance(&[0.1], &[0.2], 2.0, 1.0).is_nan());
-        assert!(spike_sync(&[0.1, f64::NAN], &[0.2], 0.0, 1.0).is_nan());
-        assert!(spike_sync(&[0.1], &[0.2], 2.0, 1.0).is_nan());
     }
 }
 
@@ -1192,12 +908,12 @@ mod python {
     fn py_hunter_milton<'py>(
         times_a: PyReadonlyArray1<'py, f64>,
         times_b: PyReadonlyArray1<'py, f64>,
-        dt_max: f64,
+        tau: f64,
     ) -> PyResult<f64> {
         Ok(hunter_milton_similarity(
             times_a.as_slice()?,
             times_b.as_slice()?,
-            dt_max,
+            tau,
         ))
     }
 

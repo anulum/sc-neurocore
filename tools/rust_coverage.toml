@@ -18,7 +18,7 @@
 "crates/core_engine" = [819, 839]
 "crates/neuro_symbolic" = [469, 505]
 "crates/evo_substrate_core" = [801, 956]
-"crates/spike_stats_core" = [669, 946]
+"crates/spike_stats_core" = [736, 943]
 # Keep separate profiles for C symbols compiled under different test configurations.
 "crates/stochastic_doctor_core:lib" = [664, 813]
 "crates/stochastic_doctor_core:statistical_boundaries" = [176, 475]

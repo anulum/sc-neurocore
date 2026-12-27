@@ -10,12 +10,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from importlib import import_module
 import os as _os
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
+from scipy.signal import lfilter
 
-from .basic import isi
 from .rate import instantaneous_rate
 
 # ---------------------------------------------------------------------------
@@ -23,12 +25,11 @@ from .rate import instantaneous_rate
 # ---------------------------------------------------------------------------
 
 _HAS_RUST = False
-_ssc = None
+_ssc: Any = None
 
 if not _os.environ.get("SC_NEUROCORE_NO_RUST"):
     try:
-        from sc_neurocore.analysis.spike_stats import spike_stats_core as _ssc  # type: ignore[attr-defined,no-redef]
-
+        _ssc = import_module("sc_neurocore.analysis.spike_stats.spike_stats_core")
         _HAS_RUST = True
     except ImportError:
         pass
@@ -40,20 +41,40 @@ def van_rossum_distance(
     dt: float = 0.001,
     tau_ms: float = 10.0,
 ) -> float:
-    """Van Rossum 2001 -- exponential-kernel spike train distance."""
-    a = np.ascontiguousarray(train_a, dtype=np.float64)
-    b = np.ascontiguousarray(train_b, dtype=np.float64)
-    if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_van_rossum_distance(a, b, dt, tau_ms))
+    """Compute the distance of two trains filtered with an exponential (van Rossum, 2001).
+
+    Parameters
+    ----------
+    train_a : np.ndarray[Any, Any]
+        First train, one value per step, above 0 for a spike.
+    train_b : np.ndarray[Any, Any]
+        Second train.
+    dt : float, default=0.001
+        Length of a step (s).
+    tau_ms : float, default=10.0
+        Time constant of the exponential (ms).
+
+    Returns
+    -------
+    float
+        Root of the integral of the squared difference divided by the time constant, with the part
+        after the last step. One spike more or less gives ``sqrt(1/2)``. NaN without a positive time
+        constant.
+    """
     tau = tau_ms / 1000.0
     if tau <= 0.0:
         return float("nan")
-    n = min(a.size, b.size)
-    t = np.arange(n) * dt
-    decay = np.exp(-t / tau)
-    fa = np.convolve(a[:n], decay[:n], mode="full")[:n]
-    fb = np.convolve(b[:n], decay[:n], mode="full")[:n]
-    return float(np.sqrt(np.sum((fa - fb) ** 2) * dt / tau))
+    n = min(np.size(train_a), np.size(train_b))
+    if n == 0:
+        return 0.0
+    a, b = (np.ascontiguousarray(train[:n], dtype=np.float64) for train in (train_a, train_b))
+    if _HAS_RUST and _ssc is not None:
+        return float(_ssc.py_van_rossum_distance(a, b, dt, tau_ms))
+    decay = np.exp(-dt / tau)
+    difference = np.asarray(lfilter([1.0], [1.0, -decay], a - b), dtype=np.float64)
+    # Between two steps the difference decays; after the last one it does so for ever.
+    integral = (1.0 - decay**2) * np.sum(difference**2) + (decay * difference[-1]) ** 2
+    return float(np.sqrt(integral / 2.0))
 
 
 def victor_purpura_distance(
@@ -81,25 +102,152 @@ def victor_purpura_distance(
     return float(d[na, nb])
 
 
+def _finite(times: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return the spike times as numbers."""
+    times = np.asarray(times, dtype=np.float64)
+    if not np.isfinite(times).all():
+        raise ValueError("spike times must be finite")
+    return times
+
+
+def _in_window(times: np.ndarray[Any, Any], t_start: float, t_end: float) -> np.ndarray[Any, Any]:
+    """Return the sorted spike times inside the recording."""
+    if not t_end > t_start:
+        raise ValueError("t_end must be later than t_start")
+    times = _finite(times)
+    kept: np.ndarray[Any, Any] = np.sort(times[(times >= t_start) & (times <= t_end)])
+    return kept
+
+
+def _pair(
+    times_a: np.ndarray[Any, Any], times_b: np.ndarray[Any, Any], t_start: float, t_end: float
+) -> list[np.ndarray[Any, Any]]:
+    """Return both trains; one without a spike gets a spike at both ends of the recording."""
+    trains = [_in_window(times, t_start, t_end) for times in (times_a, times_b)]
+    return [train if train.size else np.array([t_start, t_end]) for train in trains]
+
+
+def _train_times(
+    train_a: np.ndarray[Any, Any], train_b: np.ndarray[Any, Any], dt: float
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], float, float]:
+    """Return the spike times of two binary trains and the times of the first and last step."""
+    n = min(np.size(train_a), np.size(train_b))
+    a, b = (np.flatnonzero(np.asarray(train[:n]) > 0) * dt for train in (train_a, train_b))
+    return a, b, 0.0, (n - 1) * dt
+
+
+def _intervals(spikes: np.ndarray[Any, Any], t_start: float, t_end: float) -> np.ndarray[Any, Any]:
+    """Return the interval before each spike and the one after the last.
+
+    The two intervals that reach over an end of the recording are not known. They count as long as
+    the part that was seen, or as the neighbouring interval if that is longer.
+    """
+    inner = np.diff(spikes)
+    ends = [spikes[0] - t_start, *inner[:1]], [t_end - spikes[-1], *inner[-1:]]
+    return np.array([max(ends[0]), *inner, max(ends[1])])
+
+
+def _gaps(spikes: np.ndarray[Any, Any], other: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return how far each spike is from the nearest one of the other, sorted train."""
+    after = np.minimum(np.searchsorted(other, spikes), other.size - 1)
+    before = np.maximum(after - 1, 0)
+    gaps: np.ndarray[Any, Any] = np.minimum(
+        np.abs(spikes - other[before]), np.abs(other[after] - spikes)
+    )
+    return gaps
+
+
+def _pieces(
+    trains: list[np.ndarray[Any, Any]], t_start: float, t_end: float
+) -> tuple[np.ndarray[Any, Any], list[np.ndarray[Any, Any]]]:
+    """Cut the recording at every spike; return the cuts and how many spikes each train has had."""
+    cuts = np.unique(np.concatenate([[t_start, t_end], *trains]))
+    return cuts, [np.searchsorted(train, cuts[:-1], side="right") for train in trains]
+
+
+def _isi_curve(
+    trains: list[np.ndarray[Any, Any]], t_start: float, t_end: float
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return the cuts and the ISI-distance at the start and the end of every piece."""
+    cuts, seen = _pieces(trains, t_start, t_end)
+    x, y = (_intervals(s, t_start, t_end)[k] for s, k in zip(trains, seen, strict=True))
+    ratio = np.abs(x - y) / np.maximum(x, y)
+    return cuts, ratio, ratio
+
+
+def _spike_curve(
+    trains: list[np.ndarray[Any, Any]], t_start: float, t_end: float, threshold: float = 0.0
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return the cuts and the SPIKE-distance at the start and the end of every piece."""
+    cuts, seen = _pieces(trains, t_start, t_end)
+    intervals, starts, ends = [], [], []
+    for own, other, k in zip(trains, reversed(trains), seen, strict=True):
+        # The other train gets a spike at each end of the recording or one interval further out.
+        step = np.diff(other)
+        first = min([t_start, *(other[0] - step[:1])])
+        last = max([t_end, *(other[-1] + step[-1:])])
+        gap = _gaps(own, np.concatenate([[first], other, [last]]))
+        # Before the first and after the last spike the gap of that spike holds.
+        gap = np.concatenate([gap[:1], gap, gap[-1:]])
+        length = _intervals(own, t_start, t_end)
+        previous = np.concatenate([own[:1] - length[0], own])[k]
+        slope = (gap[k + 1] - gap[k]) / length[k]
+        intervals.append(length[k])
+        starts.append(gap[k] + slope * (cuts[:-1] - previous))
+        ends.append(gap[k] + slope * (cuts[1:] - previous))
+    x, y = intervals
+    mean = (x + y) / 2.0
+    scale = 2.0 * mean * np.maximum(mean, threshold)
+    return cuts, (starts[0] * y + starts[1] * x) / scale, (ends[0] * y + ends[1] * x) / scale
+
+
+def _bin_means(
+    curve: tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]], n_bins: int
+) -> np.ndarray[Any, Any]:
+    """Average a curve that is linear between its cuts over bins of equal width."""
+    if n_bins < 1:
+        raise ValueError("n_bins must be at least 1")
+    cuts, start, end = curve
+    edges = np.linspace(cuts[0], cuts[-1], n_bins + 1)
+    points = np.union1d(cuts, edges)
+    piece = np.searchsorted(cuts, points[:-1], side="right") - 1
+    along = ((points[:-1] + points[1:]) / 2.0 - cuts[piece]) / np.diff(cuts)[piece]
+    area = (start[piece] + (end - start)[piece] * along) * np.diff(points)
+    bins = np.searchsorted(edges, points[:-1], side="right") - 1
+    means: np.ndarray[Any, Any] = np.bincount(bins, area, minlength=n_bins) / np.diff(edges)
+    return means
+
+
 def isi_distance(
     train_a: np.ndarray[Any, Any], train_b: np.ndarray[Any, Any], dt: float = 0.001
 ) -> float:
-    """ISI-distance (Kreuz et al. 2007) -- ratio-based ISI comparison."""
-    isi_a = isi(train_a, dt)
-    isi_b = isi(train_b, dt)
-    n = min(isi_a.size, isi_b.size)
-    if n == 0:
-        return float("nan")
-    ratios = np.zeros(n)
-    for i in range(n):
-        a, b = isi_a[i], isi_b[i]
-        if a == 0 and b == 0:
-            ratios[i] = 0.0
-        elif a <= b:
-            ratios[i] = a / b - 1.0 if b > 0 else 0.0
-        else:
-            ratios[i] = -(b / a - 1.0) if a > 0 else 0.0
-    return float(np.abs(ratios).mean())
+    """Compute the ISI-distance of two trains (Kreuz et al., 2007).
+
+    At every time the interval of the first train around it is compared with that of the second one.
+    What counts at the ends of the recording follows the authors' PySpike.
+
+    Parameters
+    ----------
+    train_a : np.ndarray[Any, Any]
+        First train, one value per step, above 0 for a spike.
+    train_b : np.ndarray[Any, Any]
+        Second train.
+    dt : float, default=0.001
+        Length of a step (s).
+
+    Returns
+    -------
+    float
+        Mean over time of ``|x - y| / max(x, y)``, between 0 and 1.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start or a spike time is not finite.
+    """
+    a, b, t_start, t_end = _train_times(train_a, train_b, dt)
+    curve = _isi_curve(_pair(a, b, t_start, t_end), t_start, t_end)
+    return float(_bin_means(curve, 1)[0])
 
 
 def spike_distance(
@@ -108,46 +256,68 @@ def spike_distance(
     t_start: float = 0.0,
     t_end: float = 1.0,
 ) -> float:
-    """SPIKE-distance. Kreuz et al. 2013."""
-    a = np.ascontiguousarray(
-        np.sort(times_a[(times_a >= t_start) & (times_a <= t_end)]), dtype=np.float64
-    )
-    b = np.ascontiguousarray(
-        np.sort(times_b[(times_b >= t_start) & (times_b <= t_end)]), dtype=np.float64
-    )
+    """Compute the SPIKE-distance of two trains (Kreuz et al., 2013).
+
+    At every time it weighs how far the spikes around it are from the nearest spikes of the other
+    train, relative to the intervals. What counts at the ends of the recording follows the authors'
+    PySpike.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+
+    Returns
+    -------
+    float
+        Mean over time, between 0 and 1.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start or a spike time is not finite.
+    """
+    trains = _pair(times_a, times_b, t_start, t_end)
     if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_spike_distance(a, b, t_start, t_end))
-    if a.size == 0 and b.size == 0:
-        return 0.0
-    if a.size == 0 or b.size == 0:
-        return 1.0
-    n_eval = 100
-    eval_times = np.linspace(t_start, t_end, n_eval)
-    s_vals = np.zeros(n_eval)
-    for k, t in enumerate(eval_times):
-        idx_a = int(np.searchsorted(a, t, side="right"))
-        idx_b = int(np.searchsorted(b, t, side="right"))
-        prev_a = a[max(0, idx_a - 1)] if a.size > 0 else t_start
-        next_a = a[min(idx_a, a.size - 1)] if a.size > 0 else t_end
-        prev_b = b[max(0, idx_b - 1)] if b.size > 0 else t_start
-        next_b = b[min(idx_b, b.size - 1)] if b.size > 0 else t_end
-        isi_a = max(next_a - prev_a, 1e-30)
-        isi_b = max(next_b - prev_b, 1e-30)
-        da = min(abs(t - prev_a), abs(t - next_a))
-        db = min(abs(t - prev_b), abs(t - next_b))
-        s_vals[k] = abs(da / isi_a - db / isi_b)
-    return float(s_vals.mean())
+        return float(_ssc.py_spike_distance(*trains, t_start, t_end))
+    return float(_bin_means(_spike_curve(trains, t_start, t_end), 1)[0])
 
 
-def _local_isi(times: np.ndarray[Any, Any], idx: int) -> float:
-    """Nearest-neighbour ISI at index idx."""
-    if times.size < 2:
-        return 1.0
-    if idx == 0:
-        return float(times[1] - times[0])
-    if idx >= times.size - 1:
-        return float(times[-1] - times[-2])
-    return float(min(times[idx] - times[idx - 1], times[idx + 1] - times[idx]))
+def _coincident(
+    spikes: np.ndarray[Any, Any], other: np.ndarray[Any, Any], length: float
+) -> np.ndarray[Any, Any]:
+    """Tell for each spike whether one of the other train lies within half of all four intervals."""
+    if other.size == 0:
+        return np.zeros(spikes.size, dtype=bool)
+
+    def shortest(train: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        steps = np.concatenate([[length], np.diff(train), [length]])
+        nearest_two: np.ndarray[Any, Any] = np.minimum(steps[:-1], steps[1:])
+        return nearest_two
+
+    right = np.clip(np.searchsorted(other, spikes), 1, max(other.size - 1, 1))
+    left = right - 1
+    right = np.minimum(right, other.size - 1)
+    nearest = np.where(spikes - other[left] <= other[right] - spikes, left, right)
+    window = np.minimum(shortest(spikes), shortest(other)[nearest]) / 2.0
+    hit: np.ndarray[Any, Any] = np.abs(spikes - other[nearest]) < window
+    return hit
+
+
+def _all_coincidences(
+    times_a: np.ndarray[Any, Any], times_b: np.ndarray[Any, Any], t_start: float, t_end: float
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return the times of all spikes and whether each has a partner."""
+    a, b = (_in_window(times, t_start, t_end) for times in (times_a, times_b))
+    length = t_end - t_start
+    hits = np.concatenate([_coincident(a, b, length), _coincident(b, a, length)])
+    return np.concatenate([a, b]), hits
 
 
 def spike_sync(
@@ -156,36 +326,36 @@ def spike_sync(
     t_start: float = 0.0,
     t_end: float = 1.0,
 ) -> float:
-    """SPIKE-synchronization. Kreuz et al. 2015."""
-    a = np.ascontiguousarray(
-        np.sort(times_a[(times_a >= t_start) & (times_a <= t_end)]), dtype=np.float64
-    )
-    b = np.ascontiguousarray(
-        np.sort(times_b[(times_b >= t_start) & (times_b <= t_end)]), dtype=np.float64
-    )
+    """Compute the SPIKE-synchronisation of two trains (Kreuz et al., 2015).
+
+    Two spikes coincide when they are closer than half of the shortest interval next to them.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+
+    Returns
+    -------
+    float
+        Share of the spikes with a partner in the other train; 1 when no train has a spike.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start or a spike time is not finite.
+    """
     if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_spike_sync(a, b, t_start, t_end))
-    if a.size == 0 or b.size == 0:
-        return 0.0
-    total_coincidences = 0
-    total_possible = a.size + b.size
-    for i in range(a.size):
-        diffs = np.abs(b - a[i])
-        j = int(np.argmin(diffs))
-        isi_a = _local_isi(a, i)
-        isi_b = _local_isi(b, j)
-        tau = min(isi_a, isi_b) / 2.0
-        if tau > 0 and diffs[j] < tau:
-            total_coincidences += 1
-    for j in range(b.size):
-        diffs = np.abs(a - b[j])
-        i = int(np.argmin(diffs))
-        isi_a = _local_isi(a, i)
-        isi_b = _local_isi(b, j)
-        tau = min(isi_a, isi_b) / 2.0
-        if tau > 0 and diffs[i] < tau:
-            total_coincidences += 1
-    return float(total_coincidences / total_possible)
+        trains = [_in_window(times, t_start, t_end) for times in (times_a, times_b)]
+        return float(_ssc.py_spike_sync(*trains, t_start, t_end))
+    _, hits = _all_coincidences(times_a, times_b, t_start, t_end)
+    return float(hits.mean()) if hits.size else 1.0
 
 
 def spike_sync_profile(
@@ -195,17 +365,40 @@ def spike_sync_profile(
     t_start: float = 0.0,
     t_end: float = 1.0,
 ) -> np.ndarray[Any, Any]:
-    """Binned SPIKE-synchronization profile. Kreuz et al. 2015."""
-    edges = np.linspace(t_start, t_end, n_bins + 1)
-    profile = np.zeros(n_bins)
-    for k in range(n_bins):
-        mask_a = (times_a >= edges[k]) & (times_a < edges[k + 1])
-        mask_b = (times_b >= edges[k]) & (times_b < edges[k + 1])
-        sub_a = times_a[mask_a]
-        sub_b = times_b[mask_b]
-        if sub_a.size + sub_b.size > 0:
-            profile[k] = spike_sync(sub_a, sub_b, edges[k], edges[k + 1])
-    return profile
+    """Compute the SPIKE-synchronisation over time.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    n_bins : int, default=50
+        Number of bins of equal width.
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Share of the spikes of each bin that have a partner anywhere in the other train; NaN in a bin
+        without a spike.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start or a spike time is not finite.
+    """
+    times, hits = _all_coincidences(times_a, times_b, t_start, t_end)
+    window = (t_start, t_end)
+    count = np.histogram(times, n_bins, window)[0]
+    shared = np.histogram(times[hits], n_bins, window)[0]
+    share: np.ndarray[Any, Any] = np.divide(
+        shared, count, out=np.full(n_bins, np.nan), where=count > 0
+    )
+    return share
 
 
 def spike_profile(
@@ -215,16 +408,33 @@ def spike_profile(
     t_start: float = 0.0,
     t_end: float = 1.0,
 ) -> np.ndarray[Any, Any]:
-    """Binned SPIKE-distance profile. Kreuz et al. 2013."""
-    edges = np.linspace(t_start, t_end, n_bins + 1)
-    profile = np.zeros(n_bins)
-    for k in range(n_bins):
-        mask_a = (times_a >= edges[k]) & (times_a < edges[k + 1])
-        mask_b = (times_b >= edges[k]) & (times_b < edges[k + 1])
-        sub_a = times_a[mask_a]
-        sub_b = times_b[mask_b]
-        profile[k] = spike_distance(sub_a, sub_b, edges[k], edges[k + 1])
-    return profile
+    """Compute the SPIKE-distance over time.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    n_bins : int, default=50
+        Number of bins of equal width.
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Mean of the distance in each bin; the mean of all bins is `spike_distance`.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start, a spike time is not finite or there is no bin.
+    """
+    trains = _pair(times_a, times_b, t_start, t_end)
+    return _bin_means(_spike_curve(trains, t_start, t_end), n_bins)
 
 
 def isi_profile(
@@ -233,17 +443,31 @@ def isi_profile(
     dt: float = 0.001,
     n_bins: int = 50,
 ) -> np.ndarray[Any, Any]:
-    """Binned ISI-distance profile. Kreuz et al. 2007."""
-    n = min(binary_train_a.size, binary_train_b.size)
-    bin_size = max(1, n // n_bins)
-    profile = np.zeros(n_bins)
-    for k in range(n_bins):
-        start = k * bin_size
-        end = min(start + bin_size, n)
-        if start >= n:
-            break
-        profile[k] = isi_distance(binary_train_a[start:end], binary_train_b[start:end], dt)
-    return profile
+    """Compute the ISI-distance over time.
+
+    Parameters
+    ----------
+    binary_train_a : np.ndarray[Any, Any]
+        First train, one value per step, above 0 for a spike.
+    binary_train_b : np.ndarray[Any, Any]
+        Second train.
+    dt : float, default=0.001
+        Length of a step (s).
+    n_bins : int, default=50
+        Number of bins of equal width.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Mean of the distance in each bin; the mean of all bins is `isi_distance`.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start, a spike time is not finite or there is no bin.
+    """
+    a, b, t_start, t_end = _train_times(binary_train_a, binary_train_b, dt)
+    return _bin_means(_isi_curve(_pair(a, b, t_start, t_end), t_start, t_end), n_bins)
 
 
 def adaptive_spike_distance(
@@ -251,21 +475,42 @@ def adaptive_spike_distance(
     times_b: np.ndarray[Any, Any],
     t_start: float = 0.0,
     t_end: float = 1.0,
-    cost: float = 0.0,
+    threshold: float | None = None,
 ) -> float:
-    """Adaptive SPIKE-distance with cost parameter interpolating ISI and SPIKE. Kreuz et al. 2013.
+    """Compute the adaptive SPIKE-distance (Satuvuori et al., 2017).
 
-    cost=0: pure SPIKE-distance. cost=1: ISI-like weighting.
+    Where both trains fire faster than the threshold, small shifts count less than in
+    `spike_distance`, so the differences inside a burst do not hide those between bursts.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+    threshold : float | None, default=None
+        Mean interval (s) below which shifts count less. None takes the root mean square of all
+        intervals of both trains.
+
+    Returns
+    -------
+    float
+        Mean over time, never above `spike_distance`.
+
+    Raises
+    ------
+    ValueError
+        If the recording does not end after its start or a spike time is not finite.
     """
-    sd = spike_distance(times_a, times_b, t_start, t_end)
-    ta = times_a[(times_a >= t_start) & (times_a <= t_end)]
-    tb = times_b[(times_b >= t_start) & (times_b <= t_end)]
-    isi_a = np.diff(np.sort(ta)) if ta.size > 1 else np.array([t_end - t_start])
-    isi_b = np.diff(np.sort(tb)) if tb.size > 1 else np.array([t_end - t_start])
-    mean_a = isi_a.mean() if isi_a.size > 0 else 1.0
-    mean_b = isi_b.mean() if isi_b.size > 0 else 1.0
-    ratio = abs(mean_a - mean_b) / max(mean_a + mean_b, 1e-30)
-    return float((1.0 - cost) * sd + cost * ratio)
+    trains = _pair(times_a, times_b, t_start, t_end)
+    if threshold is None:
+        pool = np.concatenate([_intervals(train, t_start, t_end) for train in trains])
+        threshold = float(np.sqrt(np.mean(pool**2)))
+    return float(_bin_means(_spike_curve(trains, t_start, t_end, threshold), 1)[0])
 
 
 def schreiber_similarity(
@@ -274,41 +519,64 @@ def schreiber_similarity(
     dt: float = 0.001,
     sigma_ms: float = 5.0,
 ) -> float:
-    """Schreiber et al. 2003 -- spike train similarity via smoothed correlation.
+    """Compute the similarity of two trains filtered with a Gaussian (Schreiber et al., 2003).
 
-    Convolves each train with Gaussian kernel, returns Pearson correlation.
+    Parameters
+    ----------
+    train_a : np.ndarray[Any, Any]
+        First train, one value per step, above 0 for a spike.
+    train_b : np.ndarray[Any, Any]
+        Second train.
+    dt : float, default=0.001
+        Length of a step (s).
+    sigma_ms : float, default=5.0
+        Standard deviation of the Gaussian (ms).
+
+    Returns
+    -------
+    float
+        Inner product of the filtered trains divided by their norms, between 0 and 1; 0 when a train
+        has no spike.
     """
     ra = instantaneous_rate(train_a, dt, "gaussian", sigma_ms)
     rb = instantaneous_rate(train_b, dt, "gaussian", sigma_ms)
     n = min(ra.size, rb.size)
-    ra, rb = ra[:n], rb[:n]
-    ra -= ra.mean()
-    rb -= rb.mean()
-    denom = np.sqrt(np.sum(ra**2) * np.sum(rb**2))
-    if denom == 0:
-        return 0.0
-    return float(np.sum(ra * rb) / denom)
+    norms = np.linalg.norm(ra[:n]) * np.linalg.norm(rb[:n])
+    return float(ra[:n] @ rb[:n] / norms) if norms > 0.0 else 0.0
 
 
 def hunter_milton_similarity(
-    times_a: np.ndarray[Any, Any], times_b: np.ndarray[Any, Any], dt_max: float = 0.01
+    times_a: np.ndarray[Any, Any], times_b: np.ndarray[Any, Any], tau: float = 0.01
 ) -> float:
-    """Hunter-Milton 2003 similarity."""
-    a = np.ascontiguousarray(times_a, dtype=np.float64)
-    b = np.ascontiguousarray(times_b, dtype=np.float64)
-    if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_hunter_milton(a, b, dt_max))
+    """Compute the similarity by the nearest spikes (Hunter and Milton, 2003).
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    tau : float, default=0.01
+        Distance (s) at which a pair of spikes counts ``1 / e``.
+
+    Returns
+    -------
+    float
+        ``exp(-distance / tau)`` to the nearest spike of the other train, averaged over the spikes of
+        each train and then over both trains; 0 when a train has no spike.
+
+    Raises
+    ------
+    ValueError
+        If a spike time is not finite.
+    """
+    a, b = (np.sort(_finite(times)) for times in (times_a, times_b))
     if a.size == 0 or b.size == 0:
         return 0.0
-    count = 0
-    total = a.size + b.size
-    for t in a:
-        if np.min(np.abs(b - t)) < dt_max:
-            count += 1
-    for t in b:
-        if np.min(np.abs(a - t)) < dt_max:
-            count += 1
-    return float(count / total)
+    if _HAS_RUST and _ssc is not None:
+        return float(_ssc.py_hunter_milton(a, b, tau))
+    means = [np.exp(-_gaps(own, other) / tau).mean() for own, other in ((a, b), (b, a))]
+    return float(np.mean(means))
 
 
 def earth_movers_distance(
@@ -387,20 +655,39 @@ def spike_distance_matrix(
     t_start: float = 0.0,
     t_end: float = 1.0,
 ) -> np.ndarray[Any, Any]:
-    """All-pairs spike train distance matrix.
+    """Compute the distances between all pairs of trains.
 
-    metric: 'spike_distance', 'spike_sync', 'victor_purpura'.
+    Parameters
+    ----------
+    spike_times_list : list[np.ndarray[Any, Any]]
+        Spike times of each train (s).
+    metric : str, default='spike_distance'
+        ``spike_distance``, ``spike_sync`` (1 minus the synchronisation) or ``victor_purpura``.
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Symmetric matrix with zeros on the diagonal.
+
+    Raises
+    ------
+    ValueError
+        If the metric is not known, or the recording does not end after its start.
     """
     funcs: dict[str, Callable[[np.ndarray[Any, Any], np.ndarray[Any, Any]], float]] = {
         "spike_distance": lambda a, b: spike_distance(a, b, t_start, t_end),
         "spike_sync": lambda a, b: 1.0 - spike_sync(a, b, t_start, t_end),
         "victor_purpura": lambda a, b: victor_purpura_distance(a, b),
     }
-    f = funcs.get(metric, funcs["spike_distance"])
+    if metric not in funcs:
+        raise ValueError(f"metric must be one of {sorted(funcs)}, not {metric!r}")
     n = len(spike_times_list)
     mat = np.zeros((n, n))
     for i in range(n):
         for j in range(i + 1, n):
-            d = f(spike_times_list[i], spike_times_list[j])
-            mat[i, j] = mat[j, i] = d
+            mat[i, j] = mat[j, i] = funcs[metric](spike_times_list[i], spike_times_list[j])
     return mat

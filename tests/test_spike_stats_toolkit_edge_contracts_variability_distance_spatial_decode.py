@@ -6,14 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (distance_spatial_decode) from former test_spike_stats_toolkit_edge_contracts_variability.py
 
-"""Edge contracts of the ISI distance, spike directionality, the cubic statistic, spatial information and the LDA and population-vector decoders."""
+"""Edge contracts of spike directionality, the cubic statistic, spatial information and the LDA and population-vector decoders."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.distance import (
-    isi_distance,
-)
 from sc_neurocore.analysis.spike_stats.patterns import (
     cubic_higher_order,
     spike_directionality,
@@ -21,16 +18,6 @@ from sc_neurocore.analysis.spike_stats.patterns import (
 from sc_neurocore.analysis.spike_stats.stimulus import (
     spatial_information,
 )
-
-
-def test_isi_distance_zero_timestep_collapses_intervals() -> None:
-    """With a zero time step the ISI distance collapses to zero."""
-    # distance.py:97 — a zero timestep maps every spike to t=0, so both ISI
-    # sequences are all-zero and the matched ratio is exactly 0.0.
-    train_a = np.array([1, 0, 1, 0, 1], dtype=np.int8)
-    train_b = np.array([1, 1, 0, 1, 0], dtype=np.int8)
-    r = isi_distance(train_a, train_b, dt=0.0)
-    assert r == 0.0
 
 
 def test_spike_directionality_one_sided_neighbours() -> None:

@@ -6443,41 +6443,257 @@ tuple of numpy.ndarray
 ## Module `analysis.spike_stats.distance`
 
 ### Function `van_rossum_distance(train_a, train_b, dt, tau_ms)`
-Van Rossum 2001 -- exponential-kernel spike train distance.
+Compute the distance of two trains filtered with an exponential (van Rossum, 2001).
+
+Parameters
+----------
+train_a : np.ndarray&#91;Any, Any&#93;
+    First train, one value per step, above 0 for a spike.
+train_b : np.ndarray&#91;Any, Any&#93;
+    Second train.
+dt : float, default=0.001
+    Length of a step (s).
+tau_ms : float, default=10.0
+    Time constant of the exponential (ms).
+
+Returns
+-------
+float
+    Root of the integral of the squared difference divided by the time constant, with the part
+    after the last step. One spike more or less gives ``sqrt(1/2)``. NaN without a positive time
+    constant.
 
 ### Function `victor_purpura_distance(times_a, times_b, cost_per_s)`
 Victor-Purpura 1996 -- edit distance between spike time arrays.
 
 ### Function `isi_distance(train_a, train_b, dt)`
-ISI-distance (Kreuz et al. 2007) -- ratio-based ISI comparison.
+Compute the ISI-distance of two trains (Kreuz et al., 2007).
+
+At every time the interval of the first train around it is compared with that of the second one.
+What counts at the ends of the recording follows the authors' PySpike.
+
+Parameters
+----------
+train_a : np.ndarray&#91;Any, Any&#93;
+    First train, one value per step, above 0 for a spike.
+train_b : np.ndarray&#91;Any, Any&#93;
+    Second train.
+dt : float, default=0.001
+    Length of a step (s).
+
+Returns
+-------
+float
+    Mean over time of ``|x - y| / max(x, y)``, between 0 and 1.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `spike_distance(times_a, times_b, t_start, t_end)`
-SPIKE-distance. Kreuz et al. 2013.
+Compute the SPIKE-distance of two trains (Kreuz et al., 2013).
+
+At every time it weighs how far the spikes around it are from the nearest spikes of the other
+train, relative to the intervals. What counts at the ends of the recording follows the authors'
+PySpike.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+float
+    Mean over time, between 0 and 1.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `spike_sync(times_a, times_b, t_start, t_end)`
-SPIKE-synchronization. Kreuz et al. 2015.
+Compute the SPIKE-synchronisation of two trains (Kreuz et al., 2015).
+
+Two spikes coincide when they are closer than half of the shortest interval next to them.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+float
+    Share of the spikes with a partner in the other train; 1 when no train has a spike.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `spike_sync_profile(times_a, times_b, n_bins, t_start, t_end)`
-Binned SPIKE-synchronization profile. Kreuz et al. 2015.
+Compute the SPIKE-synchronisation over time.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+n_bins : int, default=50
+    Number of bins of equal width.
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Share of the spikes of each bin that have a partner anywhere in the other train; NaN in a bin
+    without a spike.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `spike_profile(times_a, times_b, n_bins, t_start, t_end)`
-Binned SPIKE-distance profile. Kreuz et al. 2013.
+Compute the SPIKE-distance over time.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+n_bins : int, default=50
+    Number of bins of equal width.
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Mean of the distance in each bin; the mean of all bins is `spike_distance`.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start, a spike time is not finite or there is no bin.
 
 ### Function `isi_profile(binary_train_a, binary_train_b, dt, n_bins)`
-Binned ISI-distance profile. Kreuz et al. 2007.
+Compute the ISI-distance over time.
 
-### Function `adaptive_spike_distance(times_a, times_b, t_start, t_end, cost)`
-Adaptive SPIKE-distance with cost parameter interpolating ISI and SPIKE. Kreuz et al. 2013.
+Parameters
+----------
+binary_train_a : np.ndarray&#91;Any, Any&#93;
+    First train, one value per step, above 0 for a spike.
+binary_train_b : np.ndarray&#91;Any, Any&#93;
+    Second train.
+dt : float, default=0.001
+    Length of a step (s).
+n_bins : int, default=50
+    Number of bins of equal width.
 
-cost=0: pure SPIKE-distance. cost=1: ISI-like weighting.
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Mean of the distance in each bin; the mean of all bins is `isi_distance`.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start, a spike time is not finite or there is no bin.
+
+### Function `adaptive_spike_distance(times_a, times_b, t_start, t_end, threshold)`
+Compute the adaptive SPIKE-distance (Satuvuori et al., 2017).
+
+Where both trains fire faster than the threshold, small shifts count less than in
+`spike_distance`, so the differences inside a burst do not hide those between bursts.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+threshold : float | None, default=None
+    Mean interval (s) below which shifts count less. None takes the root mean square of all
+    intervals of both trains.
+
+Returns
+-------
+float
+    Mean over time, never above `spike_distance`.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `schreiber_similarity(train_a, train_b, dt, sigma_ms)`
-Schreiber et al. 2003 -- spike train similarity via smoothed correlation.
+Compute the similarity of two trains filtered with a Gaussian (Schreiber et al., 2003).
 
-Convolves each train with Gaussian kernel, returns Pearson correlation.
+Parameters
+----------
+train_a : np.ndarray&#91;Any, Any&#93;
+    First train, one value per step, above 0 for a spike.
+train_b : np.ndarray&#91;Any, Any&#93;
+    Second train.
+dt : float, default=0.001
+    Length of a step (s).
+sigma_ms : float, default=5.0
+    Standard deviation of the Gaussian (ms).
 
-### Function `hunter_milton_similarity(times_a, times_b, dt_max)`
-Hunter-Milton 2003 similarity.
+Returns
+-------
+float
+    Inner product of the filtered trains divided by their norms, between 0 and 1; 0 when a train
+    has no spike.
+
+### Function `hunter_milton_similarity(times_a, times_b, tau)`
+Compute the similarity by the nearest spikes (Hunter and Milton, 2003).
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+tau : float, default=0.01
+    Distance (s) at which a pair of spikes counts ``1 / e``.
+
+Returns
+-------
+float
+    ``exp(-distance / tau)`` to the nearest spike of the other train, averaged over the spikes of
+    each train and then over both trains; 0 when a train has no spike.
+
+Raises
+------
+ValueError
+    If a spike time is not finite.
 
 ### Function `earth_movers_distance(times_a, times_b, t_start, t_end, n_bins)`
 Earth mover's distance between spike time distributions. Rubner et al. 1998.
@@ -6492,9 +6708,28 @@ cost_func(dt) returns the cost of shifting a spike by dt seconds.
 Default: linear cost q*|dt| with q=1000.
 
 ### Function `spike_distance_matrix(spike_times_list, metric, t_start, t_end)`
-All-pairs spike train distance matrix.
+Compute the distances between all pairs of trains.
 
-metric: 'spike_distance', 'spike_sync', 'victor_purpura'.
+Parameters
+----------
+spike_times_list : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Spike times of each train (s).
+metric : str, default='spike_distance'
+    ``spike_distance``, ``spike_sync`` (1 minus the synchronisation) or ``victor_purpura``.
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with zeros on the diagonal.
+
+Raises
+------
+ValueError
+    If the metric is not known, or the recording does not end after its start.
 
 ---
 

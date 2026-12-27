@@ -89,21 +89,21 @@ Spike train distance and similarity measures.
 
 | Function | Description |
 |----------|-------------|
-| `van_rossum_distance(a, b, dt, tau_ms)` | Van Rossum 2001 exponential-kernel distance |
+| `van_rossum_distance(a, b, dt, tau_ms)` | Distance of the trains filtered with an exponential (van Rossum 2001). One spike more or less gives `sqrt(1/2)` |
 | `victor_purpura_distance(times_a, times_b, cost_per_s)` | Victor-Purpura 1996 edit distance |
-| `isi_distance(a, b, dt)` | ISI-distance ratio comparison (Kreuz et al. 2007) |
-| `spike_distance(times_a, times_b, t_start, t_end)` | SPIKE-distance (Kreuz et al. 2013) |
-| `spike_sync(times_a, times_b, t_start, t_end)` | SPIKE-synchronization, normalised to [0,1] (Kreuz et al. 2015) |
-| `spike_sync_profile(times_a, times_b, n_bins, ...)` | Binned SPIKE-synchronization profile |
-| `spike_profile(times_a, times_b, n_bins, ...)` | Binned SPIKE-distance profile |
-| `isi_profile(a, b, dt, n_bins)` | Binned ISI-distance profile |
-| `adaptive_spike_distance(times_a, times_b, ...)` | Adaptive SPIKE-distance with cost interpolation (Kreuz et al. 2013) |
-| `schreiber_similarity(a, b, dt, sigma_ms)` | Smoothed Pearson correlation similarity (Schreiber et al. 2003) |
-| `hunter_milton_similarity(times_a, times_b, dt_max)` | Nearest-neighbour coincidence fraction (Hunter-Milton 2003) |
+| `isi_distance(a, b, dt)` | ISI-distance: the intervals of both trains around the same time, compared over the recording (Kreuz et al. 2007) |
+| `spike_distance(times_a, times_b, t_start, t_end)` | SPIKE-distance: how far the spikes around every time are from the other train, relative to the intervals (Kreuz et al. 2013) |
+| `spike_sync(times_a, times_b, t_start, t_end)` | SPIKE-synchronisation: the share of the spikes with a partner in the other train; 1 for two silent trains (Kreuz et al. 2015) |
+| `spike_sync_profile(times_a, times_b, n_bins, ...)` | Share of the spikes of each bin that have a partner; NaN in a bin without a spike |
+| `spike_profile(times_a, times_b, n_bins, ...)` | Mean SPIKE-distance in each bin; the bins average to `spike_distance` |
+| `isi_profile(a, b, dt, n_bins)` | Mean ISI-distance in each bin; the bins average to `isi_distance` |
+| `adaptive_spike_distance(times_a, times_b, ..., threshold)` | SPIKE-distance in which shifts between intervals shorter than the threshold count less (Satuvuori et al. 2017) |
+| `schreiber_similarity(a, b, dt, sigma_ms)` | Normalised inner product of the trains filtered with a Gaussian (Schreiber et al. 2003) |
+| `hunter_milton_similarity(times_a, times_b, tau)` | Mean of `exp(-distance / tau)` to the nearest spike of the other train (Hunter and Milton 2003) |
 | `earth_movers_distance(times_a, times_b, ...)` | EMD between spike time distributions (Rubner et al. 1998) |
 | `multi_neuron_victor_purpura(times_list, cost)` | All-pairs Victor-Purpura distance matrix |
 | `generalized_victor_purpura(times_a, times_b, cost_func)` | Victor-Purpura with arbitrary cost function |
-| `spike_distance_matrix(times_list, metric, ...)` | All-pairs distance matrix (spike_distance/spike_sync/victor_purpura) |
+| `spike_distance_matrix(times_list, metric, ...)` | All-pairs distance matrix (`spike_distance`, `spike_sync` or `victor_purpura`); another name is refused |
 
 ### Correlation (`spike_stats.correlation`)
 
