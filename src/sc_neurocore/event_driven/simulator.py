@@ -12,11 +12,10 @@ Clock-driven simulation updates ALL neurons every timestep: O(N) per step.
 Event-driven simulation only updates neurons with pending input events:
 O(K log N) per spike where K is average fan-out.
 
-For sparse networks (1% active per step), this is 100x faster.
-SparseProp (NeurIPS 2023) showed 10,000x speedup on 1M-neuron networks.
-
-This implementation adds SC bitstream-aware event propagation:
-spike events carry bitstream fragments instead of float currents.
+How much work this saves depends on the activity: `EventStats` compares the
+events of a run with one update per neuron and millisecond. That is a count of
+updates, not a measured running time; handling one event costs more than one
+step of a vectorised clock-driven update.
 """
 
 from __future__ import annotations

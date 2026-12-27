@@ -15,8 +15,7 @@ networks and where stochastic computing offers unique advantages.
 | Activation | ReLU, sigmoid, etc. | LIF spike (threshold) |
 | Training | Backprop (autograd) | Surrogate gradient or rate-level pseudo-gradient |
 | Inference | GPU batch | CPU/FPGA bitstream |
-| Power (inference) | 50-300 W (GPU) | 0.01-1 W (FPGA) |
-| Precision | 32/16/8 bit | ~log₂(L) effective bits |
+| Precision | 32/16/8 bit | ½·log₂(L) + 1 bits (standard deviation at most 1/(2√L)) |
 
 ## Mapping DNN concepts to SC
 
@@ -156,34 +155,40 @@ See Tutorial 08 for STDP details.
 
 ## Performance comparison
 
-### MNIST (50 PCA features, 128 hidden, 10 output)
+### Digits of 8 x 8 pixels (16 PCA features, 10 outputs)
 
-| Method | Test accuracy | Training time | Inference power |
-|--------|-------------|---------------|----------------|
-| PyTorch MLP (float32, GPU) | 97.5% | 5 s | ~100 W |
-| SC-NeuroCore (L=512, CPU) | ~88% | ~60 s | ~50 W |
-| SC-NeuroCore (L=512, Rust) | ~88% | ~6 s | ~15 W |
-| SC-NeuroCore (L=256, FPGA) | ~85% | — (fixed weights) | ~0.05 W |
+`examples/mnist_fpga/demo.py` trains one linear classifier on the digits that come
+with scikit-learn and computes it in three ways. The recorded run
+(`benchmarks/results/mnist_fpga_demo.json`) gives:
 
-SC trades ~10% accuracy for 2000× lower inference power. For
-always-on edge applications (keyword spotting, gesture recognition,
-anomaly detection), this trade-off is often worthwhile.
+| Computation | Accuracy | Test images |
+|-------------|----------|-------------|
+| Floating point | 94.2% | 360 |
+| Fixed point Q8.8 | 94.2% | 360 |
+| Bitstreams, L=1024 | 94.0% | the first 100 of them |
+
+[Tutorial 07](../tutorials/07_mnist_sc_classification.md) measures the same digits for
+stream lengths from 64 to 4,096 bits. The results of a spiking network on MNIST stand
+in [Training](../benchmarks/training.md). No power was measured, neither on a processor
+nor on an FPGA.
+
+*Corrected 2026-12-27:* until release 4.3.0 this section named accuracies of 85 to 88%
+and a power of 0.05 W on an FPGA. No record of such a run exists.
 
 ### Where SC wins
 
-1. **Ultra-low-power inference**: 50 mW vs 100 W (FPGA vs GPU)
-2. **Fault tolerance**: Random bit flips in SC cause graceful degradation,
+1. **Fault tolerance**: Random bit flips in SC cause graceful degradation,
    not catastrophic failure. A stuck-at-0 fault in one AND gate
    slightly reduces one weight — the network still works.
-3. **Hardware cost**: SC multiplier = 1 gate. An edge device can
-   fit thousands of SC neurons in the LUT budget of a single
-   conventional multiplier.
-4. **Noise robustness**: SC inherently operates on noisy signals.
+2. **Hardware cost**: an SC multiplier is one gate. The encoders and the
+   neuron cost far more than that; measured figures stand in
+   [the guide for hardware engineers](SC_FOR_HARDWARE_ENGINEERS.md).
+3. **Noise robustness**: SC inherently operates on noisy signals.
    Sensor noise is just more randomness in the bitstream.
 
 ### Where SC loses
 
-1. **Precision**: ~8 effective bits at L=256 vs 16-32 bits float
+1. **Precision**: about 5 bits at L=256 vs 16-32 bits float
 2. **Training speed**: Bitstream simulation is slow in software
 3. **Correlation sensitivity**: Reusing random numbers breaks SC
    arithmetic (must use independent LFSRs)

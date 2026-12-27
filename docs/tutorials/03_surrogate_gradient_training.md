@@ -269,7 +269,8 @@ print(f"SC firing rates: {layer.summary()['avg_firing_rate_hz']:.1f} Hz")
 
 The SC simulation uses bitstream arithmetic (XNOR + popcount) for the
 dot-product and `StochasticLIFNeuron` for integration. Bitstream length controls
-the precision/latency tradeoff: 2048 bits ≈ 11-bit effective precision.
+the precision/latency tradeoff: at 2048 bits a stream has a standard deviation of at most
+0.011, which is 6 to 7 bits.
 
 Full end-to-end SC inference across all layers requires composing multiple
 `SCDenseLayer` instances and routing output spike trains as input bitstreams to

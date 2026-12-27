@@ -23,7 +23,9 @@ stream (for example a delayed copy), which costs at least one flip-flop.
 
 The trade-off: SC requires L clock cycles per operation (L = bitstream
 length). For L=256, an SC multiplier is 256 cycles × 1 LUT vs 1 cycle
-× 256 LUTs. Same throughput, but SC uses 256× less area and power.
+× 256 LUTs. The SC multiplier takes 256 times less area and 256 times as many
+cycles, so area multiplied by time is the same. SC pays off where area is the
+limit and time is not. The table leaves out the encoders that make the streams.
 
 ## SC-NeuroCore HDL modules
 
@@ -298,15 +300,18 @@ For iCE40 at 100 MHz, 1.2V:
   P ≈ 8.1 mW
 ```
 
-Compare to a conventional 16-bit neural network on the same FPGA:
-~50-100 mW. SC saves 6-12× on dynamic power.
+This is an estimate of the switching in the logic only, with an assumed capacitance.
+It leaves out routing, clock tree, memory and leakage. No power was measured on a
+device, and no fixed-point network was estimated in the same way, so the figure
+does not say how much SC saves.
 
 ## Design rules for SC hardware
 
 1. **One LFSR per encoder** — shared LFSRs create correlation
-2. **Minimum L=64 for meaningful computation** — below this, quantisation
-   noise dominates (effective precision < 4 bits)
-3. **L=256 is the sweet spot** — 8-bit effective precision, reasonable latency
+2. **Minimum L=64 for meaningful computation** — the standard deviation of a
+   stream is at most 1/(2√L), which is 0.063 or 4 bits at L=64
+3. **L=256 is a common compromise** — 0.031 or 5 bits; each further bit of
+   precision needs four times the length
 4. **Clock gating on idle neurons** — neurons that haven't spiked recently
    can be clock-gated to save power
 5. **Weight memory**: store Q8.8 weights in BRAM, not LUT-based registers,

@@ -170,8 +170,8 @@ mean +/- std wall time and peak memory across repeats.
 
 **Brian2 advantages:**
 
-- N > 1000: C++ code generation + sparse connectivity scale far better.
-  At 10K neurons, Brian2 is 10--100x faster than V1's Python loop.
+- N > 1000: C++ code generation + sparse connectivity scale far better than
+  V1's Python loop, which steps every neuron on its own.
 - Biological detail: conductance-based synapses, dendritic compartments,
   gap junctions. SC-NeuroCore models delta-PSC only.
 - Ecosystem: NeuroML, PyNN, and the computational neuroscience toolchain.

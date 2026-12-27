@@ -224,7 +224,7 @@
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/api/spikformer/): Spike-driven attention, state-space models, and CPG positional encoding.
 - [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/api/nas/): NSGA-II evolutionary search over SNN architectures under FPGA resource budgets.
 - [DVS Pipeline](https://anulum.github.io/sc-neurocore/api/sensors/): Event camera (DVS) data loading, preprocessing, spike encoding, and bit-true ADC-to-spike window encoding.
-- [AER-over-UDP](https://anulum.github.io/sc-neurocore/api/comm/): Open protocol for inter-FPGA spike routing.
+- [AER-over-UDP](https://anulum.github.io/sc-neurocore/api/comm/): Spike routing between FPGAs with address events in UDP packets.
 - [NIR Bridge](https://anulum.github.io/sc-neurocore/api/nir_bridge/): ::: sc_neurocore.nir_bridge options: show_root_heading: true members_order: source
 - [SC-NIR Metadata](https://anulum.github.io/sc-neurocore/api/scnir/): SC-NIR is the SC-NeuroCore metadata layer for stochastic-computing semantics that plain NIR does not encode.
 - [Adapters](https://anulum.github.io/sc-neurocore/api/adapters/): Domain-specific adapter layer.

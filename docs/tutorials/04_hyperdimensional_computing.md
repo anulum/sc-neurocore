@@ -196,5 +196,5 @@ shifted = a.permute(1)           # cyclic rotation
 sim = a.similarity(b)            # 1.0 - normalised Hamming distance
 ```
 
-The Rust path is 10-50x faster for *d* >= 10 000, relevant for large
-codebooks or real-time inference on neuromorphic hardware pipelines.
+The Rust path works on packed 64-bit words. The repository holds no timing
+record that compares it with the NumPy path.

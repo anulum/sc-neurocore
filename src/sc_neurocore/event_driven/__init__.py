@@ -6,8 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Event-driven asynchronous SNN simulation
 
-"""Event-driven simulation: only update neurons with pending events.
-10,000x speedup for sparse networks vs clock-driven simulation."""
+"""Event-driven simulation: only neurons with pending events are updated."""
 
 from .simulator import EventDrivenSimulator, SpikeEvent, EventStats
 

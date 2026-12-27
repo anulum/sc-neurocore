@@ -3,7 +3,7 @@
 Clock-driven simulation updates every neuron at every timestep — O(N)
 per step regardless of activity. At 1% firing rate, 99% of compute is
 wasted on idle neurons. Event-driven simulation updates only neurons
-that receive events, achieving massive speedups for sparse networks.
+that receive events, which saves most updates in a sparse network.
 
 This maps directly to SC-NeuroCore's event-driven FPGA RTL: the same
 principle that makes software simulation fast also makes hardware
@@ -18,8 +18,9 @@ implementation power-efficient.
 | 100K neurons | 0.1% | 100,000 | ~100 |
 | 1M neurons | 0.01% | 1,000,000 | ~100 |
 
-For large, sparse networks (the biologically realistic regime), event-
-driven simulation is 1000-10000× more efficient.
+The table counts updates. In the last two rows an event-driven run makes 1,000
+and 10,000 times fewer of them. The running time shrinks less, because an event
+in a queue costs more than one element of a vectorised update.
 
 ## Event-Driven Simulation
 

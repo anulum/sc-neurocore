@@ -150,8 +150,8 @@ this when SymbiYosys is installed.
 | Co-simulation | Python ↔ Verilog | No | No | No |
 | RTL generation | Yes | No | No | No |
 
-SC-NeuroCore is the only SNN framework with formal hardware
-verification.
+The columns for the other simulators say what their own packages ship; none of
+them generates a hardware description that could be proved.
 
 ## References
 

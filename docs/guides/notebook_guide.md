@@ -58,14 +58,14 @@ evidence.
 
 ## Frontier Research (21–28)
 
-These notebooks demonstrate capabilities unique to SC-NeuroCore — features not available in any other SNN framework.
+These notebooks show the research parts of SC-NeuroCore.
 
-| # | Notebook | What you learn | Uniqueness |
+| # | Notebook | What you learn | Subject |
 |---|----------|---------------|------------|
-| 21 | `21_spike_alu` | Turing-complete spike-based ALU: logic gates, register, adder, sort | First spike ALU in an SNN framework |
-| 22 | `22_ir_type_safety` | IR signal type checker: Bitstream/Rate/Spike/Fixed compatibility | First SNN→FPGA type system |
-| 23 | `23_topological_observables` | Winding number, Ricci curvature, sheaf defect on coupling graphs | First topological observables on SNN |
-| 24 | `24_identity_lazarus` | Lazarus checkpoint save/load/merge, TraceEncoder, DirectorController | First persistent AI identity substrate |
+| 21 | `21_spike_alu` | Turing-complete spike-based ALU: logic gates, register, adder, sort | Computing with spikes |
+| 22 | `22_ir_type_safety` | IR signal type checker: Bitstream/Rate/Spike/Fixed compatibility | Types in the intermediate representation |
+| 23 | `23_topological_observables` | Winding number, Ricci curvature, sheaf defect on coupling graphs | Geometry of coupled oscillators |
+| 24 | `24_identity_lazarus` | Lazarus checkpoint save/load/merge, TraceEncoder, DirectorController | Saving and restoring a network |
 | 25 | `25_cortical_column_dynamics` | 5-population canonical microcircuit, feedforward latency | Biophysically grounded column model |
 | 26 | `26_spike_codec_benchmark` | Compare five raster codecs on four spike patterns and nine densities. Check exact recovery and packet size against one bit per bin. | [Tutorial 70](../tutorials/70_spike_codec.md) |
 | 27 | `27_python_to_proven_silicon` | Complete ODE→sim→type check→Verilog→testbench→formal→resource | End-to-end verified hardware pipeline |

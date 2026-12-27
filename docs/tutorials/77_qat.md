@@ -353,9 +353,6 @@ In the Visual SNN Studio:
 | FPGA-aware | Yes | No | No | Partial |
 | SNN-specific | Yes | — | — | No (ANN only) |
 
-SC-NeuroCore is the only framework providing quantisation-aware training
-specifically for spiking neural networks with direct FPGA deployment.
-
 ## References
 
 - Hubara et al. (2016). "Binarized Neural Networks." NeurIPS 2016.

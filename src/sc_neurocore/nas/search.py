@@ -12,9 +12,8 @@ Searches {neuron model, layer width, bitstream length, delay range} jointly,
 evaluating each candidate for accuracy (simulated) and hardware cost (via
 the energy estimator). Returns a Pareto front of non-dominated architectures.
 
-No equivalent exists: SpikeNAS searches only software architectures.
-This is the first NAS that searches hardware parameters (L, delays, LUTs)
-alongside network topology.
+The topology and the parameters that decide the hardware, bitstream length and
+delays, are searched together, because each changes the cost of the other.
 """
 
 from __future__ import annotations

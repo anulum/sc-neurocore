@@ -91,26 +91,30 @@ and maps to ~10 logic gates in hardware.
 
 ### Brunel balanced network
 
-The standard benchmark: 10,000 excitatory + 2,500 inhibitory neurons,
-random connectivity, producing asynchronous irregular (AI) firing.
+The network of excitatory and inhibitory neurons with random connections of
+Brunel (2000), simulated for one second with eight seeds in Brian2 and with the
+NumPy network of SC-NeuroCore, in the asynchronous irregular regime:
 
-| Property | Brian2 | SC-NeuroCore |
-|----------|--------|-------------|
-| Neuron model | LIF (float64) | LIF (bitstream, L=256) |
-| Mean rate | 24.6 Hz | 23.8 Hz |
-| CV(ISI) | 0.89 | 0.85 |
-| Simulation speed | 12.8 s (10K neurons, 1s) | 3.2 s (Rust engine) |
-| Correlation coefficient (vs Brian2) | — | 0.97 |
+| Neurons | Mean rate, Brian2 | Mean rate, SC-NeuroCore (NumPy) |
+|---------|-------------------|---------------------------------|
+| 1,000 | 98.6 Hz (std 1.0) | 100.1 Hz (std 2.3) |
+| 5,000 | 61.8 Hz (std 2.6) | 61.6 Hz (std 2.5) |
 
-The SC network reproduces the AI regime with high fidelity. The Rust
-engine is 4x faster than Brian2 for this benchmark; FPGA deployment
-would be orders of magnitude faster.
+The rates stand in `benchmarks/results/brunel_parity_rerun_2026-10-12.json`. Both
+simulators computed in floating point; the bitstream network was not part of this
+comparison, and only mean rates were compared. How long the two take is described in the
+[FAQ](faq.md#do-i-need-the-rust-engine): the NumPy network was faster than Brian2 at
+1,000 and 5,000 neurons and slower at 10,000. Nothing was measured on an FPGA.
+
+*Corrected 2026-12-27:* until release 4.3.0 this section named a run with 12,500
+neurons, a CV of the intervals, a correlation of 0.97 and a fourfold speed-up. No
+record of that run exists.
 
 ### Where SC diverges from traditional simulators
 
 1. **Precision**: SC has inherent stochastic noise (std ∝ 1/√L).
-   L=256 gives ~6-bit effective precision. This is usually sufficient
-   for spiking network dynamics but may matter for detailed biophysics.
+   For L=256 the standard deviation is at most 0.031, about 5 bits. Whether
+   that is enough depends on the model; compare with a run in floating point.
 
 2. **Temporal resolution**: Each "step" processes L bits. The effective
    time resolution is L × clock_period. At 100 MHz with L=256, one

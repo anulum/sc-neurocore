@@ -72,9 +72,8 @@ for layer, faults in full.layer_results.items():
 | `NOISY_MEMBRANE` | Gaussian noise on membrane | No | Low (SNNs are noise-tolerant) |
 | `BITSTREAM_BIAS` | SC probability bias toward 0.5 | **Yes** | Medium (degrades SC precision) |
 
-The `BITSTREAM_BIAS` fault is unique to stochastic computing — it
-models LFSR correlation that causes bitstream probabilities to drift
-toward 0.5. No other framework tests for this.
+The `BITSTREAM_BIAS` fault exists only where numbers are bitstreams: it
+models correlated LFSR streams, whose probabilities drift toward 0.5.
 
 ## Hardening Strategies
 

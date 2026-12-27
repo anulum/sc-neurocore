@@ -1,6 +1,6 @@
 # AER-over-UDP Communication
 
-Open protocol for inter-FPGA spike routing. No equivalent open standard exists.
+Spike routing between FPGAs with address events in UDP packets.
 
 - `AERSender` — Pack AER events into UDP packets. Max 180 events per 1500-byte MTU.
 - `AERReceiver` — Receive and decode. `receive_as_vector()` returns binary spike vectors.
