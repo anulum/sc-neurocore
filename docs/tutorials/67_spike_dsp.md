@@ -3,7 +3,7 @@
 # Tutorial 67: Filter Spike Trains and Find Their Rhythm
 
 `sc_neurocore.spike_dsp` holds small tools for spike trains: two filters that take spikes and return
-spikes, a spectrum of the firing rate, and marks of activity at several time scales. A spike train is an
+spikes, a spectrum of the firing rate, and two ways to look at several time scales. A spike train is an
 array of zeros and ones with one row for each time step; a second axis holds several trains.
 
 The examples build on one another; run them in order. This line prints a train:
@@ -39,8 +39,7 @@ Every spike of the output stands where a spike has another one three steps befor
 of 0.5 would fire for either of them.
 
 - The output is a decision, not a filtered value: how far the sum exceeds the threshold is lost.
-- The filter waits until it has seen as many steps as it has weights; that many steps at the start stay
-  silent.
+- The time before the first step counts as silent.
 - A weight may be negative. Then a spike of that age keeps the filter from firing.
 
 ## 2. A filter that leaks
@@ -87,8 +86,7 @@ for rate in (0.05, 0.1, 0.2, 0.4, 0.8):
 ## 3. The rhythm of a train
 
 `spike_fft` turns the train into a rate, the mean over the last `window_size` steps, and takes the Fourier
-transform of it. `spike_power_spectrum` returns the squares of the same sizes. They are not divided by
-the length of the recording, so compare heights only between trains of equal length.
+transform of it. Its sizes grow with the length of the recording.
 
 Two trains fire at random, one with a rhythm of 8 Hz and one of 40 Hz:
 
@@ -116,7 +114,49 @@ The window of 50 ms holds two whole periods of 40 Hz, and their mean is constant
 before the transform sees it. Take a window that is much shorter than the period you look for. The steps
 between the frequencies are one divided by the length of the recording, here 0.25 Hz.
 
+`spike_power_spectrum` returns the power spectral density, whose height does not depend on the length. A
+window of one step leaves the train as it is. Spikes that do not depend on one another then have twice their
+rate at every frequency, less the share of steps with a spike; here 2 × 50 Hz × 0.95 = 95 Hz:
+
+```python
+from sc_neurocore.spike_dsp import spike_power_spectrum
+
+for steps in (10_000, 100_000):
+    train = (rng.random(steps) < 0.05).astype(np.int8)
+    frequencies, density = spike_power_spectrum(train, dt=0.001, window_size=1)
+    print(f"{steps:7,} steps: mean density of {density[1:].mean():.0f} Hz")
+```
+
+```text
+ 10,000 steps: mean density of 95 Hz
+100,000 steps: mean density of 93 Hz
+```
+
 ## 4. Several time scales
+
+`spike_haar_transform` divides a train into parts that add up to it. The first part compares each step with
+the one before it, the second the last two steps with the two before them, then four with four and so on.
+The last part is the mean that is left, here over 16 steps:
+
+```python
+from sc_neurocore.spike_dsp import spike_haar_transform
+
+parts = spike_haar_transform(bursts, n_scales=4)
+print("the sum is the train:", np.allclose(sum(parts), bursts))
+for step in (21, 35, 54):
+    print(f"step {step}:", " ".join(f"{part[step]:+.3f}" for part in parts))
+```
+
+```text
+the sum is the train: True
+step 21: +0.500 +0.250 +0.125 +0.000 +0.125
+step 35: +0.000 +0.000 +0.250 +0.312 +0.438
+step 54: +0.000 +0.000 +0.000 +0.375 +0.625
+```
+
+Step 21 holds a single spike, so the short parts are large. Step 35 ends a burst of six spikes and step 54
+one of ten: there the long parts are. No value depends on a later step, so the transform can follow a train
+while it is recorded.
 
 `spike_wavelet_decompose` marks where a train is active. Scale 0 is the mean over 4 steps; each further
 scale is the difference between the means over one window and over the double one. A step is marked when
@@ -154,7 +194,7 @@ print(kept.shape, f"{channels.mean():.1%} -> {kept.mean():.1%}")
 ```
 
 ```text
-(500, 64) 10.1% -> 8.0%
+(500, 64) 9.9% -> 7.8%
 ```
 
 The filters run as loops in Python over the steps and the weights. They show what a circuit would do; for

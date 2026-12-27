@@ -166,8 +166,8 @@ Alaghi & Hayes 2013, Diehl et al. 2015).
 
 `spike_codec/` covers ISI+varint, predictive, delta, streaming, AER and
 [WFC2 waveform containers](../benchmarks/BENCHMARKS.md#whole-waveform-containers).
-`spike_dsp/` provides FIR/IIR filters for spike trains. `spike_norm/` provides
-five SNN normalisers citing 2021–2024 venues.
+`spike_dsp/` provides FIR/IIR filters, spectra and a Haar transform for spike
+trains. `spike_norm/` provides five SNN normalisers citing 2021–2024 venues.
 
 ### Network-level models
 

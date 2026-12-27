@@ -4,19 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Spike-domain spectral analysis
+# SC-NeuroCore — Spectra of the firing rate of spike trains
 
-"""Spike-domain FFT and power spectrum via time-coded spiking Fourier transform.
+"""Fourier transform and power spectral density of the firing rate of spike trains.
 
-Converts spike train to instantaneous firing rate, computes FFT, returns
-frequency components as spike-rate amplitudes. The firing-rate conversion
-uses a sliding window (kernel-based) that stays in the integer domain.
+The rate is the mean over the last steps divided by the length of a step. That mean takes away fast
+rhythms: a window of 50 steps of 1 ms halves the power at 8.9 Hz and leaves nothing at 20 Hz and its
+multiples. A window of one step gives the spectrum of the train itself.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
+
 import numpy as np
+
+from ._trains import as_channels, trailing_mean
 
 
 def spike_fft(
@@ -24,41 +28,42 @@ def spike_fft(
     dt: float = 0.001,
     window_size: int = 50,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Compute FFT of a spike train.
+    """Return the size of the Fourier transform of the firing rate.
+
+    The sum over the steps is not divided by their number, so the values grow with the length of
+    the recording. :func:`spike_power_spectrum` gives values that can be compared.
 
     Parameters
     ----------
-    spikes : ndarray of shape (T,) or (T, N)
-        Binary spike train(s).
-    dt : float
-        Timestep in seconds.
-    window_size : int
-        Sliding window for instantaneous rate estimation.
+    spikes : np.ndarray[Any, Any]
+        Trains of the shape (steps,) or (steps, channels).
+    dt : float, default=0.001
+        Length of a step in seconds.
+    window_size : int, default=50
+        Steps of the mean that makes the rate.
 
     Returns
     -------
-    (frequencies, magnitudes) tuple
-        frequencies: ndarray of shape (F,)
-        magnitudes: ndarray of shape (F,) or (F, N)
+    frequencies : np.ndarray[Any, Any]
+        Frequencies from 0 to half of the steps per second, in Hz.
+    magnitudes : np.ndarray[Any, Any]
+        Size at each frequency in Hz, of the shape (frequencies,) or (frequencies, channels). The
+        first one is the sum of the rate.
+
+    Raises
+    ------
+    ValueError
+        If the step is not positive and finite or the window is shorter than one step.
     """
-    if spikes.ndim == 1:
-        spikes = spikes[:, np.newaxis]
-    T, N = spikes.shape
-
-    # Compute instantaneous firing rate via sliding window
-    rates = np.zeros((T, N), dtype=np.float64)
-    for t in range(T):
-        start = max(0, t - window_size + 1)
-        rates[t] = spikes[start : t + 1].mean(axis=0) / dt
-
-    # FFT
-    fft_result = np.fft.rfft(rates, axis=0)
-    magnitudes = np.abs(fft_result)
-    frequencies = np.fft.rfftfreq(T, d=dt)
-
-    if N == 1:
-        magnitudes = magnitudes[:, 0]
-    return frequencies, magnitudes
+    if not (dt > 0.0 and math.isfinite(dt)):
+        raise ValueError(f"dt must be positive and finite, got {dt}")
+    if window_size < 1:
+        raise ValueError(f"window_size must be at least 1, got {window_size}")
+    trains = as_channels(spikes)
+    rates = trailing_mean(trains, window_size) / dt
+    magnitudes = np.abs(np.fft.rfft(rates, axis=0))
+    frequencies = np.fft.rfftfreq(len(trains), d=dt)
+    return frequencies, magnitudes.reshape(len(frequencies), *np.shape(spikes)[1:])
 
 
 def spike_power_spectrum(
@@ -66,12 +71,32 @@ def spike_power_spectrum(
     dt: float = 0.001,
     window_size: int = 50,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Compute power spectral density of a spike train.
+    """Return the one-sided power spectral density of the firing rate.
+
+    It is the periodogram without a taper: its sum times the distance of the frequencies is the
+    mean of the squared rate. Its expected height does not depend on the length of the recording.
+    With a window of one step a train of independent spikes has twice its rate at every frequency
+    above 0, a little less when many steps hold a spike.
+
+    Parameters
+    ----------
+    spikes : np.ndarray[Any, Any]
+        Trains of the shape (steps,) or (steps, channels).
+    dt : float, default=0.001
+        Length of a step in seconds.
+    window_size : int, default=50
+        Steps of the mean that makes the rate.
 
     Returns
     -------
-    (frequencies, psd) tuple
+    frequencies : np.ndarray[Any, Any]
+        Frequencies from 0 to half of the steps per second, in Hz.
+    density : np.ndarray[Any, Any]
+        Squared rate for each hertz, in Hz, of the shape (frequencies,) or (frequencies,
+        channels). The first one holds the mean rate.
     """
-    freqs, mags = spike_fft(spikes, dt, window_size)
-    psd = mags**2
-    return freqs, psd
+    frequencies, magnitudes = spike_fft(spikes, dt, window_size)
+    steps = len(spikes)
+    density = magnitudes**2 * (dt / steps)
+    density[1 : (steps + 1) // 2] *= 2.0  # stands for the negative frequency too
+    return frequencies, density

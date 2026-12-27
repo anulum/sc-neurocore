@@ -59060,107 +59060,189 @@ TypeError
 
 ---
 
+## Module `spike_dsp._trains`
+
+### Function `as_channels(spikes)`
+Return the trains as steps times channels, or refuse what is no train.
+
+### Function `trailing_mean(trains, window)`
+Return the mean over the last ``window`` steps, at the start over the steps there are.
+
+---
+
 ## Module `spike_dsp.filters`
 
 ### Class `SpikeFIR`
-Finite Impulse Response filter in spike domain.
+Fire where the weighted sum of the last spikes reaches a threshold.
 
-Computes weighted sum of delayed input spike trains.
-Output at time t = sum(coefficients&#91;k&#93; * input&#91;t-k&#93;) > threshold.
+The output at step ``t`` is 1 when the sum of ``coefficients&#91;k&#93; * spikes&#91;t - k&#93;`` is at least
+the threshold. Steps before the start of the train count as silent.
 
-Parameters
+Attributes
 ----------
-coefficients : ndarray
-    FIR tap weights.
-threshold : float
-    Output spike threshold (on weighted sum).
+coefficients : np.ndarray&#91;Any, Any&#93;
+    Weights of a spike by its age in steps, from 0.
+threshold : float, default=0.5
+    Least sum that fires.
 
 - **filter**(spikes)
-  - Apply FIR filter to spike train.
+  - Return the trains after the filter.
 
 ### Class `SpikeIIR`
-Infinite Impulse Response filter using leaky integration.
+Fire like a leaky integrator that a spike drives and that starts again at 0.
 
-Membrane-like dynamics: state = decay * state + input_spike.
-Fires when state exceeds threshold. Natural IIR in spike domain.
+In each step the state is multiplied by ``decay`` and grows by ``gain`` for a spike. Where it
+reaches the threshold the output is 1 and the state returns to 0. The reset makes the filter a
+leaky integrate-and-fire neuron and no linear filter.
 
-Parameters
+Attributes
 ----------
-decay : float
-    Decay factor per timestep (0-1).
-threshold : float
-gain : float
-    Input spike gain.
+decay : float, default=0.9
+    Part of the state that is left after a step, from 0 to 1.
+threshold : float, default=1.0
+    Least state that fires, above 0.
+gain : float, default=0.5
+    What a spike adds.
 
 - **filter**(spikes)
-  - Apply IIR filter to spike train.
+  - Return the trains after the filter.
 
 ### Function `spike_convolve(spikes, kernel, threshold)`
-Convolve a spike train with a kernel in spike domain.
+Convolve trains with a kernel and fire where the result reaches a threshold.
 
 Parameters
 ----------
-spikes : ndarray of shape (T,)
-kernel : ndarray of shape (K,)
-threshold : float
+spikes : np.ndarray&#91;Any, Any&#93;
+    Trains of the shape (steps,) or (steps, channels).
+kernel : np.ndarray&#91;Any, Any&#93;
+    Weights of a spike by its age in steps, from 0.
+threshold : float, default=0.5
+    Least value that fires.
 
 Returns
 -------
-ndarray of shape (T,), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of the shape of the trains. The end of the convolution, after the last
+    step, is left out.
 
 ---
 
 ## Module `spike_dsp.spectral`
 
 ### Function `spike_fft(spikes, dt, window_size)`
-Compute FFT of a spike train.
+Return the size of the Fourier transform of the firing rate.
+
+The sum over the steps is not divided by their number, so the values grow with the length of
+the recording. :func:`spike_power_spectrum` gives values that can be compared.
 
 Parameters
 ----------
-spikes : ndarray of shape (T,) or (T, N)
-    Binary spike train(s).
-dt : float
-    Timestep in seconds.
-window_size : int
-    Sliding window for instantaneous rate estimation.
+spikes : np.ndarray&#91;Any, Any&#93;
+    Trains of the shape (steps,) or (steps, channels).
+dt : float, default=0.001
+    Length of a step in seconds.
+window_size : int, default=50
+    Steps of the mean that makes the rate.
 
 Returns
 -------
-(frequencies, magnitudes) tuple
-    frequencies: ndarray of shape (F,)
-    magnitudes: ndarray of shape (F,) or (F, N)
+frequencies : np.ndarray&#91;Any, Any&#93;
+    Frequencies from 0 to half of the steps per second, in Hz.
+magnitudes : np.ndarray&#91;Any, Any&#93;
+    Size at each frequency in Hz, of the shape (frequencies,) or (frequencies, channels). The
+    first one is the sum of the rate.
+
+Raises
+------
+ValueError
+    If the step is not positive and finite or the window is shorter than one step.
 
 ### Function `spike_power_spectrum(spikes, dt, window_size)`
-Compute power spectral density of a spike train.
+Return the one-sided power spectral density of the firing rate.
+
+It is the periodogram without a taper: its sum times the distance of the frequencies is the
+mean of the squared rate. Its expected height does not depend on the length of the recording.
+With a window of one step a train of independent spikes has twice its rate at every frequency
+above 0, a little less when many steps hold a spike.
+
+Parameters
+----------
+spikes : np.ndarray&#91;Any, Any&#93;
+    Trains of the shape (steps,) or (steps, channels).
+dt : float, default=0.001
+    Length of a step in seconds.
+window_size : int, default=50
+    Steps of the mean that makes the rate.
 
 Returns
 -------
-(frequencies, psd) tuple
+frequencies : np.ndarray&#91;Any, Any&#93;
+    Frequencies from 0 to half of the steps per second, in Hz.
+density : np.ndarray&#91;Any, Any&#93;
+    Squared rate for each hertz, in Hz, of the shape (frequencies,) or (frequencies,
+    channels). The first one holds the mean rate.
 
 ---
 
 ## Module `spike_dsp.wavelets`
 
-### Function `spike_wavelet_decompose(spikes, n_scales, base_window)`
-Decompose spike train into frequency bands via multi-scale filtering.
+### Function `spike_haar_transform(spikes, n_scales)`
+Return the redundant ("à trous") Haar wavelet transform of spike trains.
 
-Uses cascaded moving-average filters at doubling window sizes:
-scale 0: window=base_window, scale 1: window=2*base_window, etc.
-Each scale captures a different frequency band.
+With ``m&#91;j&#93;`` for the mean over the last ``2**j`` steps, the detail of scale ``j`` is
+``m&#91;j&#93; - m&#91;j + 1&#93;``: half the difference between the means over the last ``2**j`` steps and
+the ``2**j`` steps before them. No value depends on later steps, and the sum of all arrays
+is the train. At the start of a train a mean is taken over the steps there are.
 
 Parameters
 ----------
-spikes : ndarray of shape (T,) or (T, N)
-n_scales : int
-    Number of wavelet scales.
-base_window : int
-    Window size for finest scale.
+spikes : np.ndarray&#91;Any, Any&#93;
+    Trains of the shape (steps,) or (steps, channels).
+n_scales : int, default=4
+    Number of details.
 
 Returns
 -------
-list of ndarray
-    One array per scale, shape (T,) or (T, N). Binary spike representation
-    of activity at each frequency band.
+list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    The details from the shortest scale to the longest, then the mean over the last
+    ``2**n_scales`` steps, each of the shape of the trains.
+
+Raises
+------
+ValueError
+    If the number of scales is negative.
+
+References
+----------
+F. Murtagh, J.-L. Starck, O. Renaud, "On neuro-wavelet modeling", Decision Support Systems 37
+(2004) 475–484.
+
+### Function `spike_wavelet_decompose(spikes, n_scales, base_window)`
+Mark where spike trains are active at several time scales.
+
+Scale 0 is the mean over the last ``base_window`` steps. Each further scale is the size of the
+difference between the means over one window and over the double one. A step is marked when the
+value exceeds half of its mean over all steps and channels. The marks are no wavelet transform
+and do not give the train back; :func:`spike_haar_transform` does.
+
+Parameters
+----------
+spikes : np.ndarray&#91;Any, Any&#93;
+    Trains of the shape (steps,) or (steps, channels).
+n_scales : int, default=4
+    Number of scales.
+base_window : int, default=4
+    Steps of the shortest mean.
+
+Returns
+-------
+list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    For each scale zeros and ones of the shape of the trains.
+
+Raises
+------
+ValueError
+    If the number of scales is negative or the window is shorter than one step.
 
 ---
 

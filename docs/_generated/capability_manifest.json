@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6107
+    "test_files": 6105
   },
   "documentation": {
     "public_pages": [
@@ -8058,11 +8058,9 @@
       "tests/test_spike_codec_spike_codec_huffman.py",
       "tests/test_spike_codec_spike_codec_module_exports.py",
       "tests/test_spike_codecs_without_the_engine.py",
-      "tests/test_spike_dsp_spike_convolve.py",
-      "tests/test_spike_dsp_spike_fft.py",
-      "tests/test_spike_dsp_spike_fir.py",
-      "tests/test_spike_dsp_spike_iir.py",
-      "tests/test_spike_dsp_spike_wavelet.py",
+      "tests/test_spike_dsp_filters.py",
+      "tests/test_spike_dsp_spectral.py",
+      "tests/test_spike_dsp_wavelets.py",
       "tests/test_spike_events.py",
       "tests/test_spike_gnn_spike_gnn_layer.py",
       "tests/test_spike_gnn_spike_graph_conv.py",

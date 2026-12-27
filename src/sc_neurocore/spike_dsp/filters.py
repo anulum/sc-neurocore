@@ -4,82 +4,90 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Spike-domain FIR/IIR filters
+# SC-NeuroCore — Filters that take spikes and return spikes
 
-"""Spike-domain filtering: process spike trains without converting to float.
+"""Filters that take spike trains and return spike trains.
 
-FIR: weighted sum of delayed spike trains via coincidence counting.
-IIR: recursive filtering with leaky integrator (LIF-based).
-
-All operations stay in spike/binary domain for hardware deployment.
+Both compute a sum of weighted spikes and fire where it reaches a threshold. The weights and the sum
+are floating-point numbers. An input is 0 or 1, so a circuit needs adders and no multipliers for the
+weights; the package has no such circuit.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-
 from typing import Any
+
 import numpy as np
+
+from ._trains import as_channels
 
 
 @dataclass
 class SpikeFIR:
-    """Finite Impulse Response filter in spike domain.
+    """Fire where the weighted sum of the last spikes reaches a threshold.
 
-    Computes weighted sum of delayed input spike trains.
-    Output at time t = sum(coefficients[k] * input[t-k]) > threshold.
+    The output at step ``t`` is 1 when the sum of ``coefficients[k] * spikes[t - k]`` is at least
+    the threshold. Steps before the start of the train count as silent.
 
-    Parameters
+    Attributes
     ----------
-    coefficients : ndarray
-        FIR tap weights.
-    threshold : float
-        Output spike threshold (on weighted sum).
+    coefficients : np.ndarray[Any, Any]
+        Weights of a spike by its age in steps, from 0.
+    threshold : float, default=0.5
+        Least sum that fires.
     """
 
     coefficients: np.ndarray[Any, Any]
     threshold: float = 0.5
 
     def filter(self, spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Apply FIR filter to spike train.
+        """Return the trains after the filter.
 
         Parameters
         ----------
-        spikes : ndarray of shape (T,) or (T, N)
+        spikes : np.ndarray[Any, Any]
+            Trains of the shape (steps,) or (steps, channels).
 
         Returns
         -------
-        ndarray of same shape, binary
+        np.ndarray[Any, Any]
+            Zeros and ones of the same shape.
+
+        Raises
+        ------
+        ValueError
+            If the weights are no finite, non-empty row or the threshold is not a number.
         """
-        if spikes.ndim == 1:
-            spikes = spikes[:, np.newaxis]
-        T, N = spikes.shape
-        K = len(self.coefficients)
-        output = np.zeros_like(spikes, dtype=np.int8)
-
-        for t in range(K, T):
-            weighted = np.zeros(N, dtype=np.float64)
-            for k, c in enumerate(self.coefficients):
-                weighted += c * spikes[t - k].astype(np.float64)
-            output[t] = (weighted >= self.threshold).astype(np.int8)
-
-        return output if output.shape[1] > 1 else output[:, 0]
+        weights = np.asarray(self.coefficients, dtype=np.float64)
+        if weights.ndim != 1 or not weights.size or not np.isfinite(weights).all():
+            raise ValueError("coefficients must be a row of at least one finite number")
+        if math.isnan(self.threshold):
+            raise ValueError("threshold must be a number")
+        trains = as_channels(spikes)
+        sums = np.zeros_like(trains)
+        for age, weight in enumerate(weights[: len(trains)]):
+            sums[age:] += weight * trains[: len(trains) - age]
+        return (sums >= self.threshold).astype(np.int8).reshape(np.shape(spikes))
 
 
 @dataclass
 class SpikeIIR:
-    """Infinite Impulse Response filter using leaky integration.
+    """Fire like a leaky integrator that a spike drives and that starts again at 0.
 
-    Membrane-like dynamics: state = decay * state + input_spike.
-    Fires when state exceeds threshold. Natural IIR in spike domain.
+    In each step the state is multiplied by ``decay`` and grows by ``gain`` for a spike. Where it
+    reaches the threshold the output is 1 and the state returns to 0. The reset makes the filter a
+    leaky integrate-and-fire neuron and no linear filter.
 
-    Parameters
+    Attributes
     ----------
-    decay : float
-        Decay factor per timestep (0-1).
-    threshold : float
-    gain : float
-        Input spike gain.
+    decay : float, default=0.9
+        Part of the state that is left after a step, from 0 to 1.
+    threshold : float, default=1.0
+        Least state that fires, above 0.
+    gain : float, default=0.5
+        What a spike adds.
     """
 
     decay: float = 0.9
@@ -87,36 +95,56 @@ class SpikeIIR:
     gain: float = 0.5
 
     def filter(self, spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Apply IIR filter to spike train."""
-        if spikes.ndim == 1:
-            spikes = spikes[:, np.newaxis]
-        T, N = spikes.shape
-        state = np.zeros(N, dtype=np.float64)
-        output = np.zeros_like(spikes, dtype=np.int8)
+        """Return the trains after the filter.
 
-        for t in range(T):
-            state = self.decay * state + self.gain * spikes[t].astype(np.float64)
-            fire = state >= self.threshold
-            output[t] = fire.astype(np.int8)
-            state[fire] = 0.0
+        Parameters
+        ----------
+        spikes : np.ndarray[Any, Any]
+            Trains of the shape (steps,) or (steps, channels).
 
-        return output if output.shape[1] > 1 else output[:, 0]
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Zeros and ones of the same shape.
+
+        Raises
+        ------
+        ValueError
+            If the decay is outside 0 to 1, the threshold not above 0 or the gain not finite.
+        """
+        if not 0.0 <= self.decay <= 1.0:
+            raise ValueError(f"decay must lie from 0 to 1, got {self.decay}")
+        if not self.threshold > 0.0 or not math.isfinite(self.gain):
+            raise ValueError("threshold must be above 0 and gain finite")
+        trains = as_channels(spikes)
+        state = np.zeros(trains.shape[1])
+        output = np.zeros(trains.shape, dtype=np.int8)
+        for step, arriving in enumerate(trains):
+            state = self.decay * state + self.gain * arriving
+            fires = state >= self.threshold
+            output[step] = fires
+            state[fires] = 0.0
+        return output.reshape(np.shape(spikes))
 
 
 def spike_convolve(
     spikes: np.ndarray[Any, Any], kernel: np.ndarray[Any, Any], threshold: float = 0.5
 ) -> np.ndarray[Any, Any]:
-    """Convolve a spike train with a kernel in spike domain.
+    """Convolve trains with a kernel and fire where the result reaches a threshold.
 
     Parameters
     ----------
-    spikes : ndarray of shape (T,)
-    kernel : ndarray of shape (K,)
-    threshold : float
+    spikes : np.ndarray[Any, Any]
+        Trains of the shape (steps,) or (steps, channels).
+    kernel : np.ndarray[Any, Any]
+        Weights of a spike by its age in steps, from 0.
+    threshold : float, default=0.5
+        Least value that fires.
 
     Returns
     -------
-    ndarray of shape (T,), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of the shape of the trains. The end of the convolution, after the last
+        step, is left out.
     """
-    fir = SpikeFIR(coefficients=kernel, threshold=threshold)
-    return fir.filter(spikes)
+    return SpikeFIR(coefficients=kernel, threshold=threshold).filter(spikes)

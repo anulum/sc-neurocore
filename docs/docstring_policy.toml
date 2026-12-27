@@ -397,6 +397,14 @@ path = "src/sc_neurocore/spike_codec/waveform_compression.py"
 rationale = "Waveform section writer choice and bounded zlib and Zstandard readers."
 
 [[file]]
+path = "src/sc_neurocore/spike_dsp/__init__.py"
+rationale = "The public names of the filters, spectra and time scales."
+
+[[file]]
+path = "src/sc_neurocore/spike_dsp/_trains.py"
+rationale = "Shapes and moving means that filters, spectra and time scales share."
+
+[[file]]
 path = "src/sc_neurocore/spike_norm/normalizers.py"
 rationale = "Public batch normalisations for spiking networks and their running values."
 
@@ -959,6 +967,18 @@ rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, wit
 [[file]]
 path = "tests/test_spade_engine_binding.py"
 rationale = "Compare the spike patterns that the engine finds with Python and with planted patterns."
+
+[[file]]
+path = "tests/test_spike_dsp_filters.py"
+rationale = "The spike filters against linear filters and hand-made sums."
+
+[[file]]
+path = "tests/test_spike_dsp_spectral.py"
+rationale = "The spectra of spike trains against known ones."
+
+[[file]]
+path = "tests/test_spike_dsp_wavelets.py"
+rationale = "The Haar transform and the marks of activity."
 
 [[file]]
 path = "tests/test_spike_log_intervals.py"
@@ -3154,11 +3174,11 @@ rationale = "Public spike-train digital filters."
 
 [[file]]
 path = "src/sc_neurocore/spike_dsp/spectral.py"
-rationale = "Public spike-train spectral analysis."
+rationale = "Fourier transform and power spectral density of the firing rate."
 
 [[file]]
 path = "src/sc_neurocore/spike_dsp/wavelets.py"
-rationale = "Public spike-train wavelet transforms."
+rationale = "The Haar transform of spike trains and marks of activity."
 
 [[file]]
 path = "src/sc_neurocore/federated/federated_sc.py"
@@ -19535,26 +19555,6 @@ rationale = "Exercise SC-NeuroCore: spike codec spike codec huffman."
 [[file]]
 path = "tests/test_spike_codec_spike_codec_module_exports.py"
 rationale = "Exercise SC-NeuroCore: spike codec spike codec module exports."
-
-[[file]]
-path = "tests/test_spike_dsp_spike_convolve.py"
-rationale = "Exercise SC-NeuroCore: spike dsp spike convolve."
-
-[[file]]
-path = "tests/test_spike_dsp_spike_fft.py"
-rationale = "Exercise SC-NeuroCore: spike dsp spike fft."
-
-[[file]]
-path = "tests/test_spike_dsp_spike_fir.py"
-rationale = "Exercise SC-NeuroCore: spike dsp spike fir."
-
-[[file]]
-path = "tests/test_spike_dsp_spike_iir.py"
-rationale = "Exercise SC-NeuroCore: spike dsp spike iir."
-
-[[file]]
-path = "tests/test_spike_dsp_spike_wavelet.py"
-rationale = "Exercise SC-NeuroCore: spike dsp spike wavelet."
 
 [[file]]
 path = "tests/test_spike_gnn_spike_gnn_layer.py"

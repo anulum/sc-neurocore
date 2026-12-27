@@ -81,7 +81,7 @@
 - [Encoding Optimiser](https://anulum.github.io/sc-neurocore/tutorials/64_encoding_optimizer/): A spiking network needs spikes at its input, and sc_neurocore.encoding has seven ways to turn numbers into them.
 - [Event-Driven Simulation](https://anulum.github.io/sc-neurocore/tutorials/65_event_driven/): A simulation with a clock updates every neuron in every time step, also those that receive nothing.
 - [SNN Optimiser](https://anulum.github.io/sc-neurocore/tutorials/66_snn_optimizer/): A trained network can hold neurons that do no work.
-- [Spike-Domain DSP](https://anulum.github.io/sc-neurocore/tutorials/67_spike_dsp/): sc_neurocore.spike_dsp holds small tools for spike trains: two filters that take spikes and return spikes, a spectrum of the firing rate, and marks of activity at several time scales.
+- [Spike-Domain DSP](https://anulum.github.io/sc-neurocore/tutorials/67_spike_dsp/): sc_neurocore.spike_dsp holds small tools for spike trains: two filters that take spikes and return spikes, a spectrum of the firing rate, and two ways to look at several time scales.
 - [Homeostasis](https://anulum.github.io/sc-neurocore/tutorials/68_homeostasis/): When the input or the weights of a spiking network change, it can fall silent or fire without pause.
 - [Multi-Timescale](https://anulum.github.io/sc-neurocore/tutorials/69_multi_timescale/): Different layers of a biological brain operate at different temporal resolutions: fast sensory processing (~1ms), medium cognitive integration (~10ms), slow decision-making (~100ms).
 - [Spike Codec](https://anulum.github.io/sc-neurocore/tutorials/70_spike_codec/): Compress spike trains for BCI telemetry, neural probes, neuromorphic routing, and independent streaming frames.
@@ -198,7 +198,7 @@
 - [Encoding Zoo + Optimiser](https://anulum.github.io/sc-neurocore/api/encoding_zoo/): 7 encoding schemes + automatic selection based on data characteristics.
 - [Event-Driven](https://anulum.github.io/sc-neurocore/api/event_driven/): Event-driven simulation: only update neurons with pending events.
 - [SNN Optimiser](https://anulum.github.io/sc-neurocore/api/snn_optimizer/): Passes that remove neurons and layers without work from a spiking network: neurons that never fire, neurons that repeat another one, and linear layers that can be multiplied into the next one.
-- [Spike DSP](https://anulum.github.io/sc-neurocore/api/spike_dsp/): FIR/IIR filters, FFT, wavelet decomposition — all in spike domain.
+- [Spike DSP](https://anulum.github.io/sc-neurocore/api/spike_dsp/): spike_dsp holds two filters that take spike trains and return spike trains, the spectrum of the firing rate, and two ways to look at several time scales: a Haar wavelet transform and marks of…
 - [Spike Codec](https://anulum.github.io/sc-neurocore/api/spike_codec/): The catalogue covers eight families and 18 variants for binary spike rasters, numeric electrode waveforms, stateful lossless streams and detected events with band power.
 - [Spike Codec Wire Formats](https://anulum.github.io/sc-neurocore/reference/spike_codec_wire_formats/): This reference describes the current Python formats and the real Rust components used by those interfaces.
 - [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Each node of a graph sends spikes to its neighbours, and its neurons fire for what they hear.

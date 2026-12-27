@@ -1,6 +1,8 @@
 # Spike-Domain DSP
 
-FIR/IIR filters, FFT, wavelet decomposition — all in spike domain.
+`spike_dsp` holds two filters that take spike trains and return spike trains, the spectrum of the firing rate, and
+two ways to look at several time scales: a Haar wavelet transform and marks of activity. The computation uses
+floating-point numbers. [Tutorial 67](../tutorials/67_spike_dsp.md) shows each function.
 
 ## Filters
 
@@ -18,7 +20,7 @@ FIR/IIR filters, FFT, wavelet decomposition — all in spike domain.
     options:
       show_root_heading: true
 
-## Wavelets
+## Time Scales
 
 ::: sc_neurocore.spike_dsp.wavelets
     options:

@@ -6,17 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-domain digital signal processing
 
-"""Spike-domain DSP: FIR/IIR filters, FFT, wavelet decomposition in spike domain."""
+"""Filters, spectra of the firing rate and time scales of spike trains."""
 
 from .filters import SpikeFIR, SpikeIIR, spike_convolve
 from .spectral import spike_fft, spike_power_spectrum
-from .wavelets import spike_wavelet_decompose
+from .wavelets import spike_haar_transform, spike_wavelet_decompose
 
 __all__ = [
     "SpikeFIR",
     "SpikeIIR",
     "spike_convolve",
     "spike_fft",
+    "spike_haar_transform",
     "spike_power_spectrum",
     "spike_wavelet_decompose",
 ]
