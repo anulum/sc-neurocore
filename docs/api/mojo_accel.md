@@ -183,10 +183,10 @@ Mojo-level SC primitives.
 
 | Feature                                            | Detail                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------- |
-| SC bit primitives (and/or/xor/not/sub/mux)         | Scalar + packed `List[UInt32]` + SIMD variants                          |
-| Packing utilities (pack_bits / unpack_bits)        | Dense boolean ↔ `List[UInt32]`, bit-exact                               |
-| Popcount (`popcount_u32`, `popcount_slice`)        | Folded-add over `UInt32`; lowers to `llvm.ctpop.i32`                    |
-| SC metric (`scc_numerator`)                        | Unnormalised SC cross-correlation; used by stochastic doctor            |
+| SC bit primitives (and/or/xor/not/sub/mux)         | Scalar on `UInt32`; packed `List[UInt32]` for and/or/xor/mux            |
+| Packing utilities (pack_bits / unpack_bits)        | One bit per `UInt32` ↔ 32 bits per `UInt32`, lowest bit first           |
+| Popcount (`popcount_u32`, `popcount_slice`)        | Folded-add over `UInt32`; one `popcnt` on x86-64-v3 with Mojo 1.0.0     |
+| SC metric (`scc_numerator`)                        | Unnormalised SC cross-correlation                                       |
 | Vector MAC (`vec_mac`)                             | Matrix × packed-bitstream input; returns integer accumulators            |
 | STDP / R-STDP / eligibility trace kernels          | Packed bit masks for coincidence, depression and reward                                |
 | HDC primitive (`hdc_bind`)                         | Packed XOR binding                                                      |
