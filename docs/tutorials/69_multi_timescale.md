@@ -92,6 +92,7 @@ net = MultiClockSNN(
 # Sensory layer updates every tick
 # Cognitive layer updates every 5 ticks
 # Decision layer updates every 10 ticks
+# Spikes that arrive between two updates are added up and not lost
 
 rng = np.random.default_rng(42)
 inputs = rng.standard_normal((200, 64)).astype(np.float32)
@@ -113,9 +114,9 @@ Multi-clock scheduling reduces total compute:
 | Decision | 10× | 20 | 4 | 80 |
 | **Total** | | | | **7,120** |
 
-Uniform 1× clock would cost: 200 × (32+16+4) = 10,400 ops.
-Multi-clock saves **32%** compute with no accuracy loss on tasks
-where decision timing is >10ms.
+Uniform 1× clock would cost: 200 × (32+16+4) = 10,400 ops, so the
+slower clocks save 32 % of the updates. What that costs in accuracy
+depends on the task and has to be measured on it.
 
 ## Applications
 

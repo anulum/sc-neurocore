@@ -23,15 +23,16 @@ import numpy as np
 
 @dataclass
 class ClockDomain:
-    """One clock domain in a multi-clock SNN.
+    """Description of a group of layers that run on the same clock.
 
-    Parameters
+    Attributes
     ----------
     name : str
-    tick_interval : int
-        Steps between updates (1 = every step, 10 = every 10th step).
-    layers : list of str
-        Layer names assigned to this clock domain.
+        Name of the domain.
+    tick_interval : int, default=1
+        Steps between two updates of its layers.
+    layers : list[str], default=field(default_factory=list)
+        Names of its layers.
     """
 
     name: str
@@ -151,14 +152,24 @@ class HetSynLayer:
 
 
 class MultiClockSNN:
-    """Multi-clock SNN with different temporal resolutions per layer.
+    """Chain of layers that each run on a clock of their own.
+
+    A layer updates at every multiple of its interval. What arrives in between is added up and handed
+    over at its next update, so no spike is lost, and an output counts once for the next layer.
 
     Parameters
     ----------
-    layers : list of HetSynLayer
-        Network layers.
-    clock_domains : list of ClockDomain
-        Clock domain assignments.
+    layers : list[HetSynLayer]
+        Layers from the input to the output.
+    layer_names : list[str]
+        One name per layer.
+    clock_intervals : list[int] | None, default=None
+        Steps between two updates of each layer. None updates all of them at every step.
+
+    Raises
+    ------
+    ValueError
+        If there is no layer, or not one name and one interval of at least 1 per layer.
     """
 
     def __init__(
@@ -167,60 +178,73 @@ class MultiClockSNN:
         layer_names: list[str],
         clock_intervals: list[int] | None = None,
     ):
-        self.layers = layers
-        self.layer_names = layer_names
         if clock_intervals is None:
             clock_intervals = [1] * len(layers)
+        if not layers or not len(layers) == len(layer_names) == len(clock_intervals):
+            raise ValueError("every layer needs a name and a clock interval, and there must be one")
+        if min(clock_intervals) < 1:
+            raise ValueError("clock intervals must be at least 1")
+        self.layers = layers
+        self.layer_names = layer_names
         self.clock_intervals = clock_intervals
-        self._step_count = 0
-        self._last_outputs: list[np.ndarray[Any, Any]] = [np.zeros(l.n_neurons) for l in layers]
+        self._step_count: int
+        self._waiting: list[np.ndarray[Any, Any]]
+        self._output: np.ndarray[Any, Any]
+        self.reset()
 
     def step(self, x: np.ndarray[Any, Any], dt: float = 1.0) -> np.ndarray[Any, Any]:
-        """Process one global timestep.
-
-        Layers only update when their clock ticks.
-        Between ticks, they hold their last output.
+        """Process one step of the network.
 
         Parameters
         ----------
-        x : ndarray of shape (n_input,)
+        x : np.ndarray[Any, Any]
+            Input of the first layer.
+        dt : float, default=1.0
+            Length of the step (ms). A layer that updates every ``n`` steps sees steps of ``n * dt``.
 
         Returns
         -------
-        ndarray of shape (n_output,), final layer spikes
+        np.ndarray[Any, Any]
+            Output of the last layer at its latest update.
         """
         self._step_count += 1
-        h = x.astype(np.float64)
-
-        for i, (layer, interval) in enumerate(zip(self.layers, self.clock_intervals)):
+        arriving: np.ndarray[Any, Any] | None = x
+        for i, (layer, interval) in enumerate(zip(self.layers, self.clock_intervals, strict=True)):
+            if arriving is not None:
+                self._waiting[i] += arriving
+            arriving = None
             if self._step_count % interval == 0:
-                spikes = layer.step(h, dt=dt * interval)
-                self._last_outputs[i] = spikes
-            h = self._last_outputs[i]
-
-        return h
+                arriving = layer.step(self._waiting[i], dt=dt * interval)
+                self._waiting[i] = np.zeros(layer.n_inputs)
+        if arriving is not None:
+            self._output = arriving
+        return self._output.copy()
 
     def run(self, inputs: np.ndarray[Any, Any], dt: float = 1.0) -> np.ndarray[Any, Any]:
-        """Run full sequence.
+        """Reset the network and run it over a whole sequence.
 
         Parameters
         ----------
-        inputs : ndarray of shape (T, n_input)
+        inputs : np.ndarray[Any, Any]
+            One row of input per step.
+        dt : float, default=1.0
+            Length of a step (ms).
 
         Returns
         -------
-        ndarray of shape (T, n_output)
+        np.ndarray[Any, Any]
+            Output of the last layer after every step, one row per step.
         """
         self.reset()
-        T = inputs.shape[0]
-        n_out = self.layers[-1].n_neurons
-        outputs = np.zeros((T, n_out))
-        for t in range(T):
-            outputs[t] = self.step(inputs[t], dt)
+        outputs = np.zeros((inputs.shape[0], self.layers[-1].n_neurons))
+        for t, x in enumerate(inputs):
+            outputs[t] = self.step(x, dt)
         return outputs
 
     def reset(self) -> None:
+        """Set the clock to 0 and forget all that waits and all states of the layers."""
         self._step_count = 0
-        for i, layer in enumerate(self.layers):
+        self._waiting = [np.zeros(layer.n_inputs) for layer in self.layers]
+        self._output = np.zeros(self.layers[-1].n_neurons)
+        for layer in self.layers:
             layer.reset()
-            self._last_outputs[i] = np.zeros(layer.n_neurons)

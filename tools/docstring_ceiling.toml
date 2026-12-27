@@ -1042,7 +1042,6 @@
 "src/sc_neurocore/synapses/r_stdp.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/sc_synapse.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/stochastic_stdp.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/temporal_hierarchy/multi_clock.py" = { D102 = 1, DOC101 = 3, DOC103 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/topology/analyzer.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/training/_sc_streams.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/training/_stochastic_product_hdl.py" = { DOC105 = 1, DOC605 = 1 }

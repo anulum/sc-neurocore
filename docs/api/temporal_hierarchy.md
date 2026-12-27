@@ -27,7 +27,7 @@ The `tau_stats` property returns `{mean, std, min, max, median}` of the tau dist
 
 ## MultiClockSNN — Multi-Clock Scheduling
 
-Different layers run at different temporal resolutions. Fast sensory layers tick every step, slow cognitive layers tick every N steps. Between ticks, layers hold their last output (clock-domain crossing buffer).
+Each layer updates every so many steps, and its currents then decay over all of them. What arrives between two updates is added up and handed over at the next one, so no spike is lost; an output goes to the next layer once. `step` and `run` return the output of the last layer at its latest update.
 
 | Parameter | Meaning |
 |-----------|---------|

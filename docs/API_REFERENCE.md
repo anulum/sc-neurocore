@@ -77380,15 +77380,16 @@ weight : float, default=0.5
 ## Module `temporal_hierarchy.multi_clock`
 
 ### Class `ClockDomain`
-One clock domain in a multi-clock SNN.
+Description of a group of layers that run on the same clock.
 
-Parameters
+Attributes
 ----------
 name : str
-tick_interval : int
-    Steps between updates (1 = every step, 10 = every 10th step).
-layers : list of str
-    Layer names assigned to this clock domain.
+    Name of the domain.
+tick_interval : int, default=1
+    Steps between two updates of its layers.
+layers : list&#91;str&#93;, default=field(default_factory=list)
+    Names of its layers.
 
 
 ### Class `HetSynLayer`
@@ -77435,21 +77436,32 @@ last step.
   - Mean, standard deviation, smallest, largest and middle time constant (ms).
 
 ### Class `MultiClockSNN`
-Multi-clock SNN with different temporal resolutions per layer.
+Chain of layers that each run on a clock of their own.
+
+A layer updates at every multiple of its interval. What arrives in between is added up and handed
+over at its next update, so no spike is lost, and an output counts once for the next layer.
 
 Parameters
 ----------
-layers : list of HetSynLayer
-    Network layers.
-clock_domains : list of ClockDomain
-    Clock domain assignments.
+layers : list&#91;HetSynLayer&#93;
+    Layers from the input to the output.
+layer_names : list&#91;str&#93;
+    One name per layer.
+clock_intervals : list&#91;int&#93; | None, default=None
+    Steps between two updates of each layer. None updates all of them at every step.
+
+Raises
+------
+ValueError
+    If there is no layer, or not one name and one interval of at least 1 per layer.
 
 - **__init__**(layers, layer_names, clock_intervals)
 - **step**(x, dt)
-  - Process one global timestep.
+  - Process one step of the network.
 - **run**(inputs, dt)
-  - Run full sequence.
+  - Reset the network and run it over a whole sequence.
 - **reset**()
+  - Set the clock to 0 and forget all that waits and all states of the layers.
 
 ---
 
