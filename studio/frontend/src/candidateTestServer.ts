@@ -8,7 +8,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -86,6 +86,44 @@ export async function jobReaches(read: () => Promise<JobReading>, wanted: string
 }
 
 /**
+ * Wait until something is so.
+ *
+ * @param so - Looks whether it is.
+ * @param otherwise - What to say when it never comes about; the limit only ends such a wait.
+ */
+async function until(so: () => boolean, otherwise: string): Promise<void> {
+  const deadline = Date.now() + hostTime(30_000);
+  while (!so()) {
+    if (Date.now() >= deadline) throw new Error(otherwise);
+    await delay(50);
+  }
+}
+
+/**
+ * Read which workers a service has recorded.
+ *
+ * @param root - The files of its server.
+ * @returns The status of each worker's job, and the worker's process id, which is also that of the group it leads.
+ */
+function recordedWorkers(root: string): { status: string; id: number }[] {
+  const ledger = new DatabaseSync(join(root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+  try {
+    return ledger.prepare("SELECT status, group_id FROM job_workers JOIN jobs USING (job_id)").all()
+      .map(({ status, group_id }) => ({ status: String(status), id: Number(group_id) }));
+  } finally { ledger.close(); }
+}
+
+/**
+ * Whether a process of a worker's group is left. The group ends with its last process.
+ *
+ * @param id - The process id of the worker.
+ * @returns Whether a signal could still reach one.
+ */
+function groupIsLeft(id: number): boolean {
+  try { return process.kill(-id, 0); } catch { return false; }
+}
+
+/**
  * End a server and the workers of its jobs as a loss of power would, and leave its files.
  *
  * The next server started on the files finds the jobs unfinished. One of them it finds as if
@@ -95,13 +133,11 @@ export async function jobReaches(read: () => Promise<JobReading>, wanted: string
  * @param elsewhere - The job that another machine worked on.
  */
 export async function loseServer(server: CandidateTestServer, elsewhere: string): Promise<void> {
-  const threads = `/proc/${String(server.pid)}/task`;
-  const lists = await Promise.all((await readdir(threads))
-    .map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
-  const workers = lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
-  if (workers.length < 2) throw new Error("The server has no jobs at work.");
+  // The service calls a job running before it has started and recorded the worker.
+  const workers = () => recordedWorkers(server.root).filter(({ status }) => status === "running").map(({ id }) => id);
+  await until(() => workers().length >= 2, "The server has no jobs at work.");
   // The server goes first, so that it cannot record the loss of its workers.
-  for (const id of [server.pid, ...workers]) process.kill(id, "SIGKILL");
+  for (const id of [server.pid, ...workers()]) process.kill(id, "SIGKILL");
   // A process that is still ending can hold the ledger for a moment.
   const ledger = new DatabaseSync(join(server.root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
   try {
@@ -210,7 +246,12 @@ export async function startCandidateTestServer(
     await waitReady(origin);
     const { pid } = child;
     if (pid === undefined) throw new Error("The candidate server has no process id.");
-    return { origin, root, pid, stop: async () => { await stopChild(child); await rm(root, { recursive: true }); } };
+    return { origin, root, pid, stop: async () => {
+      await stopChild(child);
+      // The workers of a killed server go on for a moment, and write into the folder until they end.
+      await until(() => !recordedWorkers(root).some(({ id }) => groupIsLeft(id)), "A worker has outlived its server.");
+      await rm(root, { recursive: true });
+    } };
   } catch (error) {
     await stopChild(child);
     await rm(root, { recursive: true });
