@@ -89,14 +89,14 @@ round 119: fixed 0.22, regulated 0.15
 - The regulator stops at the edge of the band, not at the target. A smaller `rate_tolerance` brings the
   rate closer, and too small a band lets the thresholds swing to and fro.
 - All thresholds move together. A neuron that is silent among busy ones stays silent.
-- Nothing limits the thresholds. A population without input gets lower ones in every call until they are
-  negative, and then it fires without input. Clip them if that can happen, for instance with
-  `np.maximum(thresholds, 0.1)`.
+- A population without input gets lower thresholds in every call until they reach `min_threshold`, 0.01
+  unless you choose another one. At 0 a neuron at rest would fire without input. Thresholds in millivolts
+  are negative; give the lowest one your neurons may have.
 
-When the variance of the rates exceeds twice the target rate, the regulator also multiplies the learning
-rate by `lr_scale_factor`. Rates between 0 and 1 have a variance of at most 0.25, so with a target above
-0.125 this never happens. With one of 0.1 it takes a population in which, for instance, a third of the
-neurons fire in every step and the others never.
+The regulator also multiplies the learning rate by `lr_scale_factor` when the rates of the neurons lie far
+apart: when their standard deviation exceeds `max_spread` times their mean, 2 unless you choose another
+number. That happens when fewer than a fifth of the neurons fire all the spikes. Count the spikes over
+enough steps: with less than one spike for every four neurons, chance alone spreads the rates that far.
 
 ## 3. Sleep for the weights
 

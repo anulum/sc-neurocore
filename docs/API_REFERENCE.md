@@ -35391,8 +35391,9 @@ adjustments_made : list&#91;str&#93;, default=field(default_factory=list)
 ### Class `NetworkRegulator`
 Network-wide homeostatic regulator.
 
-Compares the mean firing rate with its target and moves all thresholds by one step; lowers the
-learning rate when the rates of the neurons lie far apart. Weights are measured, not changed.
+Compares the mean firing rate with its target and moves all thresholds by one step, but none
+below a lowest value; lowers the learning rate when the rates of the neurons lie far apart.
+Weights are measured, not changed.
 
 Parameters
 ----------
@@ -35404,8 +35405,16 @@ threshold_step : float, default=0.01
     Per-step threshold adjustment magnitude.
 lr_scale_factor : float, default=0.95
     Multiplicative LR adjustment factor.
+min_threshold : float, default=0.01
+    Lowest value to which a threshold is moved. A threshold of 0 would let a neuron at rest
+    fire without input. Give a value of your own where thresholds are not counted from rest,
+    for instance in millivolts.
+max_spread : float, default=2.0
+    Largest standard deviation of the rates over the neurons, in units of their mean, that
+    leaves the learning rate as it is. Neurons that are either silent or equally busy exceed 2
+    when fewer than a fifth of them fire.
 
-- **__init__**(target_rate, rate_tolerance, threshold_step, lr_scale_factor)
+- **__init__**(target_rate, rate_tolerance, threshold_step, lr_scale_factor, min_threshold, max_spread)
 - **regulate**(firing_rates, thresholds, learning_rate, weights)
   - Apply homeostatic regulation.
 

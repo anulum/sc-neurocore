@@ -4,9 +4,9 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestNetworkRegulator from former test_homeostasis.py
+# SC-NeuroCore — Tests for the regulation of thresholds and learning rate
 
-"""Focused suite: TestNetworkRegulator from former test_homeostasis.py."""
+"""Thresholds and a learning rate that follow the firing rates of a population."""
 
 from __future__ import annotations
 
@@ -37,6 +37,10 @@ class TestNetworkRegulator:
             ("lr_scale_factor", 1.1),
             ("lr_scale_factor", float("inf")),
             ("lr_scale_factor", True),
+            ("min_threshold", float("nan")),
+            ("min_threshold", True),
+            ("max_spread", -0.1),
+            ("max_spread", float("inf")),
         ],
     )
     def test_invalid_regulator_parameters_fail_closed(self, field: str, value: float) -> None:
@@ -77,13 +81,56 @@ class TestNetworkRegulator:
         new_th, _, m = reg.regulate(rates, thresholds, 0.01)
         assert (new_th < thresholds).all()
 
-    def test_high_variance_reduces_lr(self) -> None:
-        """High variance lowers the learning rate."""
-        reg = NetworkRegulator(target_rate=0.1)
-        rates = np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0])
-        thresholds = np.ones(10)
-        _, new_lr, m = reg.regulate(rates, thresholds, 0.01)
-        assert new_lr < 0.01
+    @pytest.mark.parametrize("target", [0.02, 0.1, 0.3, 0.5])
+    @pytest.mark.parametrize(("busy", "scaled"), [(19, True), (21, False), (100, False)])
+    def test_the_learning_rate_falls_when_few_neurons_do_all_the_work(
+        self, target: float, busy: int, scaled: bool
+    ) -> None:
+        """Below a fifth of busy neurons the deviation exceeds twice the mean, for every target."""
+        rates = np.zeros(100)
+        rates[:busy] = target * 100 / busy
+        _, rate, metrics = NetworkRegulator(target_rate=target).regulate(rates, np.ones(100), 0.01)
+        assert rate == pytest.approx(0.0095 if scaled else 0.01)
+        assert metrics.is_stable
+        assert metrics.adjustments_made == (["lr *0.95"] if scaled else [])
+
+    def test_the_spread_that_is_allowed_can_be_chosen(self) -> None:
+        """Rates of 0.1 and 0.3 deviate by half of their mean."""
+        rates = np.array([0.1, 0.3])
+        for spread, expected in ((0.6, 1.0), (0.4, 0.5)):
+            regulator = NetworkRegulator(0.2, lr_scale_factor=0.5, max_spread=spread)
+            assert regulator.regulate(rates, np.ones(2), 1.0)[1] == expected
+
+    def test_a_silent_population_has_no_spread(self) -> None:
+        """Nobody fires, so nobody fires more than the others."""
+        assert NetworkRegulator().regulate(np.zeros(5), np.ones(5), 0.01)[1] == 0.01
+
+    def test_thresholds_of_a_silent_population_stop_above_zero(self) -> None:
+        """They fall by a step in each call and stay at the lowest value from then on."""
+        regulator = NetworkRegulator(threshold_step=0.3)
+        thresholds, silent = np.array([1.0, 0.5]), np.zeros(2)
+        for expected in ([0.7, 0.2], [0.4, 0.01], [0.1, 0.01], [0.01, 0.01]):
+            thresholds, _, metrics = regulator.regulate(silent, thresholds, 0.0)
+            np.testing.assert_allclose(thresholds, expected)
+            assert metrics.adjustments_made == ["thresholds -0.300"]
+        thresholds, _, metrics = regulator.regulate(silent, thresholds, 0.0)
+        np.testing.assert_allclose(thresholds, [0.01, 0.01])
+        assert metrics.adjustments_made == ["thresholds at their lowest"]
+        assert not metrics.is_stable
+
+    def test_thresholds_in_millivolts_need_a_lowest_value(self) -> None:
+        """The default would lift -50 mV to 0; the message names the parameter to set."""
+        thresholds, silent = np.full(3, -50.0), np.zeros(3)
+        with pytest.raises(ValueError, match="go down to -50, below min_threshold 0.01"):
+            NetworkRegulator(threshold_step=0.5).regulate(silent, thresholds, 0.0)
+        regulator = NetworkRegulator(threshold_step=0.5, min_threshold=-60.0)
+        lowered, _, _ = regulator.regulate(silent, thresholds, 0.0)
+        np.testing.assert_array_equal(lowered, [-50.5] * 3)
+
+    def test_thresholds_of_whole_numbers_can_be_moved(self) -> None:
+        """The step is a fraction, so the new thresholds are floating-point numbers."""
+        raised, _, _ = NetworkRegulator().regulate(np.full(2, 0.9), np.ones(2, dtype=int), 0.0)
+        np.testing.assert_allclose(raised, [1.01, 1.01])
 
     def test_with_weights(self) -> None:
         """Weights give a positive weight norm."""

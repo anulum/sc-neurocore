@@ -145,8 +145,9 @@ class StabilityMetrics:
 class NetworkRegulator:
     """Network-wide homeostatic regulator.
 
-    Compares the mean firing rate with its target and moves all thresholds by one step; lowers the
-    learning rate when the rates of the neurons lie far apart. Weights are measured, not changed.
+    Compares the mean firing rate with its target and moves all thresholds by one step, but none
+    below a lowest value; lowers the learning rate when the rates of the neurons lie far apart.
+    Weights are measured, not changed.
 
     Parameters
     ----------
@@ -158,6 +159,14 @@ class NetworkRegulator:
         Per-step threshold adjustment magnitude.
     lr_scale_factor : float, default=0.95
         Multiplicative LR adjustment factor.
+    min_threshold : float, default=0.01
+        Lowest value to which a threshold is moved. A threshold of 0 would let a neuron at rest
+        fire without input. Give a value of your own where thresholds are not counted from rest,
+        for instance in millivolts.
+    max_spread : float, default=2.0
+        Largest standard deviation of the rates over the neurons, in units of their mean, that
+        leaves the learning rate as it is. Neurons that are either silent or equally busy exceed 2
+        when fewer than a fifth of them fire.
     """
 
     def __init__(
@@ -166,6 +175,8 @@ class NetworkRegulator:
         rate_tolerance: float = 0.5,
         threshold_step: float = 0.01,
         lr_scale_factor: float = 0.95,
+        min_threshold: float = 0.01,
+        max_spread: float = 2.0,
     ) -> None:
         self.target_rate = _validate_real_scalar("target_rate", target_rate, minimum=0.0)
         self.rate_tolerance = _validate_real_scalar(
@@ -186,6 +197,8 @@ class NetworkRegulator:
             maximum=1.0,
             lower_open=True,
         )
+        self.min_threshold = _validate_real_scalar("min_threshold", min_threshold)
+        self.max_spread = _validate_real_scalar("max_spread", max_spread, minimum=0.0)
 
     def regulate(
         self,
@@ -201,7 +214,7 @@ class NetworkRegulator:
         firing_rates : np.ndarray[Any, Any]
             Current per-neuron firing rates.
         thresholds : np.ndarray[Any, Any]
-            Current per-neuron thresholds.
+            Current per-neuron thresholds, none below ``min_threshold``.
         learning_rate : float
             Current learning rate.
         weights : list[np.ndarray[Any, Any]] | None, default=None
@@ -210,8 +223,19 @@ class NetworkRegulator:
         Returns
         -------
         tuple[np.ndarray[Any, Any], float, StabilityMetrics]
+            New thresholds, new learning rate and what was measured and changed.
+
+        Raises
+        ------
+        ValueError
+            If a threshold lies below ``min_threshold`` or an argument is malformed.
         """
         self._validate_regulate_inputs(firing_rates, thresholds, learning_rate, weights)
+        if bool(np.any(thresholds < self.min_threshold)):
+            raise ValueError(
+                f"regulate thresholds go down to {float(thresholds.min()):g}, below min_threshold "
+                f"{self.min_threshold:g}; set min_threshold to the lowest one your neurons may have"
+            )
 
         mean_rate = float(firing_rates.mean())
         rate_var = float(firing_rates.var())
@@ -225,7 +249,7 @@ class NetworkRegulator:
             metrics.weight_norm = float(np.mean(norms))
             metrics.ei_ratio = _ei_ratio(weights)
 
-        new_thresholds = thresholds.copy()
+        new_thresholds = thresholds.astype(np.float64)
         new_lr = learning_rate
 
         lo = self.target_rate * (1 - self.rate_tolerance)
@@ -239,12 +263,17 @@ class NetworkRegulator:
 
         # Too quiet → lower thresholds
         elif mean_rate < lo:
-            new_thresholds -= self.threshold_step
-            metrics.adjustments_made.append(f"thresholds -{self.threshold_step:.3f}")
+            new_thresholds = np.maximum(new_thresholds - self.threshold_step, self.min_threshold)
+            lowered = bool(np.any(new_thresholds < thresholds))
+            metrics.adjustments_made.append(
+                f"thresholds -{self.threshold_step:.3f}"
+                if lowered
+                else "thresholds at their lowest"
+            )
             metrics.is_stable = False
 
-        # High variance → reduce LR
-        if rate_var > self.target_rate * 2:
+        # Rates far apart → reduce LR
+        if math.sqrt(rate_var) > self.max_spread * mean_rate:
             new_lr *= self.lr_scale_factor
             metrics.adjustments_made.append(f"lr *{self.lr_scale_factor}")
 
