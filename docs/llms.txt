@@ -204,7 +204,7 @@
 - [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Each node of a graph sends spikes to its neighbours, and its neurons fire for what they hear.
 - [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/api/symbolic/): Turing-complete symbolic computation using only spiking neurons.
 - [Energy Accounting](https://anulum.github.io/sc-neurocore/api/energy_accounting/): EnergyAccountant estimates the energy of a run from its spike counts.
-- [Auto-Critical](https://anulum.github.io/sc-neurocore/api/reservoir/): Liquid State Machine with mean-field auto-criticality tuning.
+- [Auto-Critical](https://anulum.github.io/sc-neurocore/api/reservoir/): A reservoir is a network whose random weights stay as they are.
 - [Spike Normalisation](https://anulum.github.io/sc-neurocore/api/spike_norm/): Five batch normalisations for spiking networks, as forward computations in NumPy without gradients.
 - [Knowledge Distillation](https://anulum.github.io/sc-neurocore/api/distillation/): SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.
 - [QAT](https://anulum.github.io/sc-neurocore/api/qat/): Train SNNs through quantisation using straight-through estimators (STE).

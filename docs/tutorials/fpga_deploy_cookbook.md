@@ -121,15 +121,20 @@ synthesis tool is installed.
 
 ## 3. Inspect the scaffold
 
-The deploy command writes a self-contained project directory:
+The deploy command writes a project directory:
 
 ```text
 build/fpga_scaffold/
-  sc_deploy_lif.sv
-  hdl/
-  Makefile        # ice40/ecp5 targets
+  sc_deploy_lif.sv           # the neuron template that the build synthesises
+  hdl/                       # Verilog library for a design of your own
+  Makefile                   # ice40 and ecp5 targets
   README.md
+  power_thermal_model.json   # an estimate, not a measurement
 ```
+
+The build needs `sc_deploy_lif.sv` and the Makefile, and none of the modules in `hdl/`. A checkpoint adds the
+converted network, `converted_network.npz` with `converted_network.json`. Where Yosys is installed, the command
+starts the synthesis at once and its results lie here too.
 
 For Xilinx targets it writes `project.tcl` instead of a Makefile:
 

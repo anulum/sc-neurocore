@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6088
+    "test_files": 6085
   },
   "documentation": {
     "public_pages": [
@@ -7632,10 +7632,6 @@
       "tests/test_reload_identity_guard.py",
       "tests/test_removed_engine_loader_shims.py",
       "tests/test_requirements_files_mirror_pyproject.py",
-      "tests/test_reservoir_metrics.py",
-      "tests/test_reservoir_readout.py",
-      "tests/test_reservoir_reservoir_construction.py",
-      "tests/test_reservoir_reservoir_dynamics.py",
       "tests/test_residual_deep_snn_stack.py",
       "tests/test_residual_membrane_shortcut_block.py",
       "tests/test_residual_sew_block.py",
@@ -8183,6 +8179,7 @@
       "tests/test_spikformer_cpg_positional_encoding.py",
       "tests/test_spikformer_spike_driven_attention.py",
       "tests/test_spikformer_spiky_state_space.py",
+      "tests/test_spiking_reservoir.py",
       "tests/test_spinnaker_lif_rust_python_parity.py",
       "tests/test_spintronic/test_spintronic_mapper_aging_model.py",
       "tests/test_spintronic/test_spintronic_mapper_defect_map.py",

@@ -30201,18 +30201,19 @@ Parameters
 ----------
 n_neurons : int
     Total neurons; a positive integer.
-connectivity : list of (source, target, weight, delay)
-    Synaptic connections. Source and target are neuron ids, the weight is
-    finite and the delay (ms) is finite and zero or more.
-threshold : float
+connectivity : list&#91;tuple&#91;int, int, float, float&#93;&#93;
+    Synaptic connections as (source, target, weight, delay). Source and
+    target are neuron ids, the weight is finite and the delay (ms) is
+    finite and zero or more.
+threshold : float, default=1.0
     Spike threshold; finite.
-tau_mem : float
+tau_mem : float, default=20.0
     Membrane time constant (ms); finite and positive.
-v_rest : float
+v_rest : float, default=0.0
     Resting potential; finite.
-v_reset : float
+v_reset : float, default=0.0
     Reset potential after a spike; finite.
-refractory : float
+refractory : float, default=2.0
     Refractory period (ms); finite and zero or more. With a zero period, a
     cycle made only of zero-delay connections is refused: it could fire
     again at the same instant without end.
@@ -54092,46 +54093,76 @@ their own domain subclass and use a fixed message for every other fault.
 ## Module `reservoir.auto_reservoir`
 
 ### Class `ReservoirMetrics`
-Reservoir quality metrics.
+What a run says about a reservoir.
+
+Attributes
+----------
+firing_fraction : float
+    Share of the neurons that fire in a step, averaged over the run.
+criticality_error : float
+    Distance of `branching_ratio` from 1.
+kernel_quality : float
+    Rank of the states over the number of steps. It cannot exceed neurons over steps.
+spectral_radius : float
+    Largest absolute eigenvalue of the recurrent weights.
+branching_ratio : float
+    Neurons whose next spike appears or vanishes when the spike of one neuron does, averaged
+    over the neurons and over up to 100 steps of the run.
 
 - **summary**()
-  - Return the four numbers in one line of text.
+  - Return the five numbers in one line of text.
 
 ### Class `AutoCriticalReservoir`
-Spiking Liquid State Machine with automatic criticality tuning.
+Spiking reservoir with recurrent weights near the critical value and a linear readout.
+
+The weights are normally distributed with the mean ``relative_weight * w_critical`` and half
+of ``w_critical`` as standard deviation. The input decides whether the network is active at
+all, because a neuron fires only when its input exceeds the threshold. Call `metrics` with your
+input to see how near to the critical state it comes.
 
 Parameters
 ----------
 n_inputs : int
-n_neurons : int
-    Reservoir size.
-n_outputs : int
-    Readout dimension.
-threshold : float
-    LIF spike threshold.
-leak : float
-    Membrane leak factor (0-1). Higher = faster decay.
-connectivity : float
-    Fraction of possible synapses that exist (sparsity).
-seed : int
+    Number of input channels.
+n_neurons : int, default=1000
+    Size of the reservoir.
+n_outputs : int, default=10
+    Number of values that the readout gives.
+threshold : float, default=1.0
+    Membrane value from which a neuron fires; it is taken off the membrane at a spike.
+leak : float, default=0.1
+    Share of the membrane that is replaced by the input in a step, above 0 and at most 1.
+connectivity : float, default=0.1
+    Probability of a connection from one neuron to another, above 0 and at most 1.
+seed : int, default=42
+    Seed of all weights.
+relative_weight : float, default=0.9
+    Mean recurrent weight as a share of the critical one. 0 gives weights around zero, which
+    is the network of the versions up to 4.3.0.
 
-- **__init__**(n_inputs, n_neurons, n_outputs, threshold, leak, connectivity, seed)
+Raises
+------
+ValueError
+    If a size is below 1, `threshold` is not a finite number above 0, `leak` or `connectivity`
+    lies outside its range, or `relative_weight` is negative or not finite.
+
+- **__init__**(n_inputs, n_neurons, n_outputs, threshold, leak, connectivity, seed, relative_weight)
 - **spectral_radius**()
   - Largest absolute eigenvalue of the recurrent weights, computed at every access.
 - **reset**()
   - Clear the membranes and the spikes; all weights stay.
 - **step**(x)
-  - Process one timestep, return reservoir state (spikes).
+  - Advance the network by one step.
 - **run**(inputs)
-  - Run input sequence through reservoir, return state matrix.
+  - Run the network from rest and return its spikes.
 - **fit_readout**(states, targets, ridge)
-  - Train readout via ridge regression.
+  - Train the readout with ridge regression.
 - **predict**(states)
-  - Predict from reservoir states.
+  - Apply the readout to states.
 - **train_and_predict**(train_inputs, train_targets, test_inputs)
-  - Full pipeline: run train, fit readout, run test, predict.
+  - Train the readout on one run and predict from a second one, both from rest.
 - **metrics**(inputs)
-  - Compute reservoir quality metrics.
+  - Run the network from rest and measure its activity.
 
 ---
 

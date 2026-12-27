@@ -8,9 +8,10 @@
 
 """Event-driven SNN simulation using priority queue scheduling.
 
-Clock-driven simulation updates ALL neurons every timestep: O(N) per step.
-Event-driven simulation only updates neurons with pending input events:
-O(K log N) per spike where K is average fan-out.
+Clock-driven simulation updates every neuron at every time step. Event-driven
+simulation updates a neuron when an input reaches it: a spike puts one event
+into the queue for each connection of its neuron, and each push and pop costs
+the logarithm of the queue's length.
 
 How much work this saves depends on the activity: `EventStats` compares the
 events of a run with one update per neuron and millisecond. That is a count of
@@ -133,18 +134,19 @@ class EventDrivenSimulator:
     ----------
     n_neurons : int
         Total neurons; a positive integer.
-    connectivity : list of (source, target, weight, delay)
-        Synaptic connections. Source and target are neuron ids, the weight is
-        finite and the delay (ms) is finite and zero or more.
-    threshold : float
+    connectivity : list[tuple[int, int, float, float]]
+        Synaptic connections as (source, target, weight, delay). Source and
+        target are neuron ids, the weight is finite and the delay (ms) is
+        finite and zero or more.
+    threshold : float, default=1.0
         Spike threshold; finite.
-    tau_mem : float
+    tau_mem : float, default=20.0
         Membrane time constant (ms); finite and positive.
-    v_rest : float
+    v_rest : float, default=0.0
         Resting potential; finite.
-    v_reset : float
+    v_reset : float, default=0.0
         Reset potential after a spike; finite.
-    refractory : float
+    refractory : float, default=2.0
         Refractory period (ms); finite and zero or more. With a zero period, a
         cycle made only of zero-delay connections is refused: it could fire
         again at the same instant without end.
@@ -212,8 +214,8 @@ class EventDrivenSimulator:
 
         Returns
         -------
-        numpy.ndarray
-            One float64 per neuron; writing into it does not change the simulator.
+        NDArray[np.float64]
+            One value per neuron; writing into it does not change the simulator.
         """
         return self._v.copy()
 
@@ -231,8 +233,8 @@ class EventDrivenSimulator:
 
         Parameters
         ----------
-        events : list of (time, neuron_id)
-            Each spike propagates through the neuron's outgoing connections.
+        events : list[tuple[float, int]]
+            Spikes as (time, neuron_id). Each one propagates through the neuron's outgoing connections.
 
         Raises
         ------
@@ -255,8 +257,9 @@ class EventDrivenSimulator:
 
         Parameters
         ----------
-        events : list of (time, neuron_id, current)
-            Each pulse is one event with ``current`` as its weight.
+        events : list[tuple[float, int, float]]
+            Pulses as (time, neuron_id, current). Each one is an event with
+            ``current`` as its weight.
 
         Raises
         ------
@@ -293,10 +296,11 @@ class EventDrivenSimulator:
 
         Returns
         -------
-        (spike_log, stats)
-            spike_log: list of (time, neuron_id) spikes generated in this call.
-            stats: EventStats, whose clock-driven estimate counts one update per
-            neuron per started millisecond of ``duration``.
+        spike_log : list[tuple[float, int]]
+            Spikes generated in this call, as (time, neuron_id).
+        stats : EventStats
+            Its clock-driven estimate counts one update per neuron per started
+            millisecond of ``duration``.
 
         Raises
         ------

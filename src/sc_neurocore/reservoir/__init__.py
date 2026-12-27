@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Auto-critical spiking reservoir computing
+# SC-NeuroCore — Spiking reservoir near its critical weight
 
-"""Liquid State Machine with mean-field auto-criticality tuning."""
+"""Spiking reservoir (liquid state machine) with recurrent weights near their critical value."""
 
 from .auto_reservoir import AutoCriticalReservoir, ReservoirMetrics
 

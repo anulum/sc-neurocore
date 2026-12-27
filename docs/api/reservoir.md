@@ -1,64 +1,79 @@
-# Reservoir Computing — Auto-Critical LSM
+# Reservoir Computing: Spiking Reservoir Near Its Critical Weight
 
-Liquid State Machine with mean-field auto-criticality tuning. Zero hyperparameter tuning: the critical weight `W_c = θ / (2βNp)` is computed analytically from threshold (θ), leak (β), neuron count (N), and connectivity (p).
+A reservoir is a network whose random weights stay as they are. An input stirs it, and a linear
+readout learns to find the answer in the spikes. `AutoCriticalReservoir` builds one from leaky
+integrate-and-fire neurons, sets its recurrent weights near a critical value and trains the readout
+with ridge regression.
 
-## Theory
+## The critical weight
 
-At the critical regime, exactly half the neurons fire in each refractory period, maximizing the reservoir's computational capacity (kernel quality). The reservoir projects inputs into a high-dimensional nonlinear state space; only the readout layer (ridge regression) is trained.
+Freddi, Cicala, Marzetti and Basti derive a critical mean weight from a mean-field equation
+([Scientific Reports 15, 34709, 2025](https://doi.org/10.1038/s41598-025-18004-y)). Without a
+refractory period it is the threshold divided by the number of connections that a neuron receives.
+A neuron of this class adds `leak` times its input to the membrane, so its critical mean weight is
 
-The critical weight formula derives from mean-field analysis: the expected number of post-synaptic spikes per pre-synaptic spike equals 1.0 at criticality, producing a branching ratio of exactly 1.
+`w_critical = threshold / (leak * n_neurons * connectivity)`
 
-## Components
+When the membranes are spread evenly between 0 and the threshold, a spike causes one more on
+average at this weight. Below it a disturbance dies out. Above it most neurons fire at every step as
+soon as the input makes some of them fire, and the spikes say little about the input any more.
 
-- **`AutoCriticalReservoir`** — Full LSM pipeline with auto-criticality tuning.
+The weights are normally distributed with the mean `relative_weight * w_critical` and the standard
+deviation `w_critical / 2`. The formula does not know your input. `metrics` measures how near to the
+critical state a run comes.
+
+## `AutoCriticalReservoir`
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
-| `n_inputs` | (required) | Input dimension |
-| `n_neurons` | 1000 | Reservoir size |
-| `n_outputs` | 10 | Readout dimension |
-| `threshold` | 1.0 | LIF spike threshold |
-| `leak` | 0.1 | Membrane leak factor (0-1) |
-| `connectivity` | 0.1 | Synapse existence probability |
-| `seed` | 42 | RNG seed |
+| `n_inputs` | (required) | Input channels |
+| `n_neurons` | 1000 | Neurons |
+| `n_outputs` | 10 | Values that the readout gives |
+| `threshold` | 1.0 | Membrane value from which a neuron fires |
+| `leak` | 0.1 | Share of the membrane that is replaced by the input in a step |
+| `connectivity` | 0.1 | Probability of a connection |
+| `seed` | 42 | Seed of all weights |
+| `relative_weight` | 0.9 | Mean recurrent weight as a share of the critical one |
 
-**Key methods:**
+- `step(x)`: advance by one step and return the spikes
+- `run(inputs)`: run a sequence of shape (steps, n_inputs) from rest and return the spikes of shape (steps, n_neurons)
+- `fit_readout(states, targets, ridge)`: train the readout
+- `predict(states)`: apply the readout
+- `train_and_predict(train_inputs, train_targets, test_inputs)`: the three calls in one
+- `metrics(inputs)`: run a sequence and return `ReservoirMetrics`
 
-- `step(x)` — Process one timestep, return spike vector
-- `run(inputs)` — Run full input sequence (T, n_inputs) → state matrix (T, n_neurons)
-- `fit_readout(states, targets, ridge)` — Train readout via ridge regression
-- `predict(states)` — Predict from reservoir states
-- `train_and_predict(train_in, train_tgt, test_in)` — Full pipeline
-- `metrics(inputs)` → `ReservoirMetrics` — firing fraction, criticality error, kernel quality, spectral radius
+`relative_weight=0` gives weights around zero, which is the network of the versions up to 4.3.0.
 
-- **`ReservoirMetrics`** — Quality metrics dataclass with `summary()` method.
+## `ReservoirMetrics`
+
+| Field | Meaning |
+|-------|---------|
+| `firing_fraction` | Share of the neurons that fire in a step |
+| `branching_ratio` | Spikes of the next step that appear or vanish when the spike of one neuron does |
+| `criticality_error` | Distance of the branching ratio from 1 |
+| `kernel_quality` | Rank of the states over the number of steps |
+| `spectral_radius` | Largest absolute eigenvalue of the recurrent weights |
 
 ## Usage
 
 ```python
+import numpy as np
 from sc_neurocore.reservoir import AutoCriticalReservoir
 
-# Zero-config reservoir
-res = AutoCriticalReservoir(n_inputs=2, n_neurons=500)
-print(f"Spectral radius: {res.spectral_radius:.3f}")
-print(f"Critical weight: {res.w_critical:.6f}")
+rng = np.random.default_rng(0)
+signal = 5 * rng.random((800, 1))
+previous = np.roll(signal, 1, axis=0)
 
-# Run and train
-import numpy as np
-train_in = np.random.randn(200, 2)
-train_tgt = np.sin(np.arange(200)).reshape(-1, 1)
-test_in = np.random.randn(50, 2)
+reservoir = AutoCriticalReservoir(n_inputs=1, n_neurons=200, n_outputs=1)
+print(reservoir.metrics(signal[:300]).summary())
 
-preds = res.train_and_predict(train_in, train_tgt, test_in)
-
-# Quality assessment
-metrics = res.metrics(train_in)
-print(metrics.summary())
+states = reservoir.run(signal)
+reservoir.fit_readout(states[20:600], previous[20:600], ridge=1.0)
+answer = reservoir.predict(states[600:])
+print(f"{np.corrcoef(answer[:, 0], previous[600:, 0])[0, 1]:.2f}")
 ```
 
-**Reference:** Scientific Reports 2025 — mean-field analytical framework for configuring spiking reservoirs at the critical regime.
-
-See [Tutorial 74: Reservoir Computing](../tutorials/74_reservoir.md).
+[Tutorial 74](../tutorials/74_reservoir.md) shows what the input, the weights and the size do.
 
 ::: sc_neurocore.reservoir
     options:

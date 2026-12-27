@@ -23,41 +23,49 @@ for strength in (1, 5, 20, 100):
 ```
 
 ```text
-input times   1: Reservoir: firing=0.001, criticality_err=0.4989, kernel_q=0.083, spectral_r=1.175
-input times   5: Reservoir: firing=0.066, criticality_err=0.4336, kernel_q=0.657, spectral_r=1.175
-input times  20: Reservoir: firing=0.244, criticality_err=0.2558, kernel_q=0.667, spectral_r=1.175
-input times 100: Reservoir: firing=0.428, criticality_err=0.0716, kernel_q=0.667, spectral_r=1.175
+input times   1: Reservoir: firing=0.001, branching=0.01, criticality_err=0.99, kernel_q=0.087, spectral_r=9.009
+input times   5: Reservoir: firing=0.147, branching=0.29, criticality_err=0.71, kernel_q=0.667, spectral_r=9.009
+input times  20: Reservoir: firing=0.416, branching=0.10, criticality_err=0.90, kernel_q=0.667, spectral_r=9.009
+input times 100: Reservoir: firing=0.490, branching=0.01, criticality_err=0.99, kernel_q=0.667, spectral_r=9.009
 ```
 
-- `firing` is the share of neurons that fire in a step, and `criticality_err` its distance from 0.5.
+- `firing` is the share of neurons that fire in a step.
+- `branching` tells how many spikes of the next step appear or vanish when the spike of one neuron does, and
+  `criticality_err` is its distance from 1.
 - `kernel_q` is the number of independent patterns in the states, divided by the number of steps. It cannot
   exceed neurons divided by steps, here 0.67.
 - `spectral_r` is the largest absolute eigenvalue of the recurrent weights.
 
 The first line shows the most common mistake: with inputs around 1 the reservoir is almost silent and has
-nothing to say. Scale the inputs until a tenth to a half of the neurons fire.
+nothing to say. The last line shows the opposite one: a strong input alone decides who fires, and the
+recurrent connections change nothing. Look for the scale between them where `branching` is largest.
 
 ## 2. What "critical" means here
 
-The spread of the recurrent weights is `threshold / (2 * leak * n_neurons * connectivity)`. A mean-field
-argument gives this value for a network in which half of the neurons fire in each step. The constructor
-computes the formula and does not look at the activity. Whether the network gets there depends on the input,
-as section 1 shows, and the eigenvalue depends on the size:
+With `threshold / (leak * n_neurons * connectivity)` as mean of the recurrent weights, one spike causes one
+more on average when the membranes are spread evenly below the threshold. This value is `w_critical`, and the
+constructor takes nine tenths of it. Above it the activity runs away:
 
 ```python
-for neurons in (100, 200, 400):
-    built = AutoCriticalReservoir(n_inputs=4, n_neurons=neurons)
-    print(f"{neurons} neurons: spread {built.w_critical:.3f}, eigenvalue {built.spectral_radius:.2f}")
+drive = 5 * rng.random((300, 1))
+for share in (0, 0.5, 0.9, 1.3):
+    built = AutoCriticalReservoir(n_inputs=1, n_neurons=200, relative_weight=share)
+    measured = built.metrics(drive)
+    rate, branching = measured.firing_fraction, measured.branching_ratio
+    print(f"{share:3} of the critical weight: firing {rate:.2f}, branching {branching:.2f}")
 ```
 
 ```text
-100 neurons: spread 0.500, eigenvalue 1.68
-200 neurons: spread 0.250, eigenvalue 1.18
-400 neurons: spread 0.125, eigenvalue 0.81
+  0 of the critical weight: firing 0.10, branching 0.13
+0.5 of the critical weight: firing 0.13, branching 0.23
+0.9 of the critical weight: firing 0.17, branching 0.43
+1.3 of the critical weight: firing 0.78, branching 0.50
 ```
 
-So the name does not free you from trying. Change `leak`, `connectivity`, the scale of the input and, when
-you want stronger recurrence, `reservoir.W_res` itself, and compare the result on data that you kept back.
+Up to nine tenths the branching grows and the activity stays low. The measured branching is below 1 because this
+input pushes half of the neurons away from the threshold. So the formula gives a good start and does not free
+you from trying: change `relative_weight`, `leak`, `connectivity` and the scale of the input, and compare the
+results on data that you kept back.
 
 ## 3. What do the spikes remember?
 
@@ -73,22 +81,22 @@ for name, recurrence in (("recurrent", 1.0), ("without recurrence", 0.0)):
     reservoir.W_res *= recurrence
     states = reservoir.run(5 * signal[:, None])
     found = []
-    for delay in (0, 1, 2, 4):
+    for delay in (0, 1, 2, 3):
         target = np.roll(signal, delay)[:, None]
         reservoir.fit_readout(states[20:400], target[20:400], ridge=1.0)
         answer = reservoir.predict(states[400:])
         found.append(np.corrcoef(answer[:, 0], target[400:, 0])[0, 1])
-    print(f"{name:19}", "  ".join(f"{delay} back: {r:.2f}" for delay, r in zip((0, 1, 2, 4), found)))
+    print(f"{name:19}", "  ".join(f"{delay} back: {r:.2f}" for delay, r in zip((0, 1, 2, 3), found)))
 ```
 
 ```text
-recurrent           0 back: 0.97  1 back: 0.56  2 back: 0.19  4 back: 0.10
-without recurrence  0 back: 0.98  1 back: 0.40  2 back: 0.08  4 back: 0.04
+recurrent           0 back: 0.94  1 back: 0.62  2 back: 0.17  3 back: 0.07
+without recurrence  0 back: 0.97  1 back: 0.50  2 back: 0.03  3 back: -0.04
 ```
 
-The present input can be read well, the one before it in part, and older ones hardly. With these settings
-the recurrent connections add little: most of what is remembered sits in the membrane of the neurons. For a
-task that needs a long memory test this first.
+The present input can be read well, the one before it in part, and older ones hardly. The recurrent
+connections lengthen the memory a little; the rest of it sits in the membranes of the neurons. For a task that
+needs a long memory test this first.
 
 ## 4. Classify waves
 
@@ -118,8 +126,8 @@ for name, description in (("rates of the reservoir", rates), ("the waves themsel
 ```
 
 ```text
-rates of the reservoir  83% of the other 60 waves correct
-the waves themselves    30% of the other 60 waves correct
+rates of the reservoir  92% of the other 60 waves correct
+the waves themselves    47% of the other 60 waves correct
 ```
 
 A linear readout cannot tell the classes from the raw values, because the phase is random. The leaky neurons

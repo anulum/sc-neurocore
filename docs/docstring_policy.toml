@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6613
+expected_file_count = 6610
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -382,7 +382,7 @@ rationale = "Run the GOTM self-learning brain with optional local language-model
 
 [[file]]
 path = "src/sc_neurocore/reservoir/auto_reservoir.py"
-rationale = "Liquid state machine that is tuned to its critical weight by a mean-field rule."
+rationale = "Spiking reservoir whose recurrent weights sit near their critical mean value."
 
 [[file]]
 path = "src/sc_neurocore/security/commitment.py"
@@ -1071,6 +1071,10 @@ rationale = "The noise and signal correlations are checked against examples work
 [[file]]
 path = "tests/test_spikeinterface_adapter.py"
 rationale = "Recorded spike times as bitstreams, currents and probabilities."
+
+[[file]]
+path = "tests/test_spiking_reservoir.py"
+rationale = "The spiking reservoir against its critical weight, hand-made runs and direct solutions."
 
 [[file]]
 path = "tests/test_stimulus_engine_binding.py"
@@ -15579,22 +15583,6 @@ rationale = "Exercise SC-NeuroCore: quasirandom emitter quasi random emitter."
 [[file]]
 path = "tests/test_quasirandom_emitter_sobol16_emitter.py"
 rationale = "Exercise SC-NeuroCore: quasirandom emitter sobol16 emitter."
-
-[[file]]
-path = "tests/test_reservoir_metrics.py"
-rationale = "Exercise SC-NeuroCore: reservoir metrics."
-
-[[file]]
-path = "tests/test_reservoir_readout.py"
-rationale = "Exercise SC-NeuroCore: reservoir readout."
-
-[[file]]
-path = "tests/test_reservoir_reservoir_construction.py"
-rationale = "Exercise SC-NeuroCore: reservoir reservoir construction."
-
-[[file]]
-path = "tests/test_reservoir_reservoir_dynamics.py"
-rationale = "Exercise SC-NeuroCore: reservoir reservoir dynamics."
 
 [[file]]
 path = "tests/test_residual_deep_snn_stack.py"
