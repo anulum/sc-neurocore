@@ -1280,6 +1280,18 @@ jobs:
           assert pkg is not None
           "
 
+      # The spike statistics compute in Python without this helper. The coverage shards run them
+      # without it, this leg with it, so both ways are tested.
+      - name: Build spike_stats_core PyO3 extension
+        if: ${{ !matrix.coverage }}
+        shell: bash
+        run: |
+          cargo build --release --locked --manifest-path crates/spike_stats_core/Cargo.toml
+          EXT_SUFFIX="$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+          cp crates/spike_stats_core/target/release/libspike_stats_core.so \
+             "src/sc_neurocore/analysis/spike_stats/spike_stats_core${EXT_SUFFIX}"
+          python -c "from sc_neurocore.analysis.spike_stats import spike_stats_core"
+
       # Compile each neuron's Go c-shared and Mojo shared library into the path
       # its ctypes loader opens (beside the source). These lib*.so are gitignored
       # build artefacts, so without this step every compiled-backend and
