@@ -15,88 +15,159 @@ single-user profile may act as the local administrator without a principal.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from sc_neurocore.studio.api.design import _project_access
+from sc_neurocore.studio.api.design import build_design_router
 from sc_neurocore.studio.api.project_datasets import build_project_dataset_router
 from sc_neurocore.studio.api.runtime import build_studio_api_context
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from sc_neurocore.studio.project import list_projects, save_project
 
 
-def _request(principal: Any, settings: Any) -> Any:
-    """Build the two attributes the helper reads from a request.
+@pytest.fixture
+def workspaces(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Keep the projects of a test in its own folder, with one of another owner.
 
     Parameters
     ----------
-    principal : object or None
-        The authenticated principal, or None.
-    settings : object or None
-        The runtime settings on the application state, or None when absent.
+    monkeypatch : pytest.MonkeyPatch
+        Sets the folder of the projects for this test.
+    tmp_path : Path
+        The test's own folder.
 
     Returns
     -------
-    object
-        A stand-in with ``state.studio_principal`` and ``app.state``.
+    Path
+        The folder that holds the projects.
     """
-    app_state = SimpleNamespace()
-    if settings is not None:
-        app_state.studio_runtime_settings = settings
-    return SimpleNamespace(
-        state=SimpleNamespace(studio_principal=principal), app=SimpleNamespace(state=app_state)
-    )
+    root = tmp_path / "projects"
+    monkeypatch.setenv("SC_NEUROCORE_STUDIO_PROJECT_ROOT", str(root))
+    saved = save_project("Theirs", {}, owner="operator-b", actor="operator-b", is_admin=False)
+    assert "error" not in saved, saved
+    return root
 
 
-def test_the_local_profile_acts_as_the_local_administrator() -> None:
+def _without_the_gateway(settings: StudioRuntimeSettings) -> FastAPI:
+    """Return an application whose project routes have no gateway before them."""
+    app = FastAPI()
+    app.include_router(build_design_router(build_studio_api_context(app, settings)))
+    return app
+
+
+def _names(client: TestClient) -> set[str]:
+    """Return the names of the workspaces that the caller of a client sees."""
+    answer = client.get("/api/project/list")
+    assert answer.status_code == 200, answer.text
+    return {workspace["name"] for workspace in answer.json()}
+
+
+def _seen_by(actor: str) -> set[str]:
+    """Return the names of the workspaces that an actor without the admin role sees."""
+    return {workspace["name"] for workspace in list_projects(actor=actor, is_admin=False)}
+
+
+def test_the_local_profile_acts_as_the_local_administrator(workspaces: Path) -> None:
     """Without route policies, the single local user administers every workspace."""
-    request = _request(None, SimpleNamespace(enforce_route_policies=False))
-    assert _project_access(request) == ("local", True)
+    with TestClient(_without_the_gateway(StudioRuntimeSettings())) as client:
+        saved = client.post("/api/project/save", json={"name": "Mine", "state": {}})
+        assert saved.status_code == 200, saved.text
+        assert _names(client) == {"Mine", "Theirs"}
+    assert _seen_by("operator-b") == {"Theirs"}
+
+
+def _enforced(app: FastAPI) -> None:
+    """Keep the settings that enforce the route policies."""
+
+
+def _enforcement_lost(app: FastAPI) -> None:
+    """Take the enforcement off the settings of the production profile after their check."""
+    settings = app.state.studio_runtime_settings
+    object.__setattr__(settings, "deployment_profile", "production")
+    object.__setattr__(settings, "enforce_route_policies", False)
+
+
+def _settings_absent(app: FastAPI) -> None:
+    """Take the settings off the application."""
+    del app.state.studio_runtime_settings
 
 
 @pytest.mark.parametrize(
-    "settings",
-    [
-        SimpleNamespace(enforce_route_policies=True),
-        SimpleNamespace(enforce_route_policies=False, deployment_profile="production"),
-        None,
-    ],
+    "change",
+    [_enforced, _enforcement_lost, _settings_absent],
     ids=["enforced", "production-without-enforcement", "no-settings"],
 )
-def test_a_missing_principal_is_refused_where_policies_hold(settings: Any) -> None:
+def test_a_missing_principal_is_refused_where_policies_hold(
+    change: Callable[[FastAPI], None], workspaces: Path
+) -> None:
     """Enforced policies, the production profile or absent settings refuse a missing principal.
 
     Parameters
     ----------
-    settings : object or None
-        The runtime settings, or None.
+    change : Callable[[FastAPI], None]
+        What happens to the settings of the running application.
+    workspaces : Path
+        The folder that holds the projects.
     """
-    with pytest.raises(HTTPException) as refused:
-        _project_access(_request(None, settings))
-    assert (refused.value.status_code, refused.value.detail) == (401, "missing_principal")
+    app = _without_the_gateway(StudioRuntimeSettings(enforce_route_policies=True))
+    change(app)
+    with TestClient(app) as client:
+        answers = [
+            client.get("/api/project/list"),
+            client.get("/api/project/load/Theirs"),
+            client.post("/api/project/save", json={"name": "Mine", "state": {}}),
+        ]
+    for answer in answers:
+        assert (answer.status_code, answer.json()) == (401, {"detail": "missing_principal"})
+
+
+def test_the_production_profile_is_not_accepted_without_enforcement() -> None:
+    """The settings refuse the state that the project routes guard against on their own."""
+    with pytest.raises(ValueError, match="production profile requires route policy enforcement"):
+        StudioRuntimeSettings(deployment_profile="production", enforce_route_policies=False)
 
 
 @pytest.mark.parametrize(
-    ("roles", "admin"), [(frozenset(), False), (frozenset({"studio.admin"}), True)]
+    ("roles", "seen"),
+    [("studio.editor", {"Mine"}), ("studio.admin", {"Mine", "Theirs"})],
+    ids=["editor", "administrator"],
 )
-def test_an_authenticated_principal_acts_as_itself(roles: frozenset[str], admin: bool) -> None:
+def test_an_authenticated_principal_acts_as_itself(
+    roles: str, seen: set[str], workspaces: Path, tmp_path: Path
+) -> None:
     """A principal is its own actor; only the admin role administers every workspace.
 
     Parameters
     ----------
-    roles : frozenset of str
+    roles : str
         The principal's roles.
-    admin : bool
-        Whether the principal administers every workspace.
+    seen : set[str]
+        The workspaces that the principal sees.
+    workspaces : Path
+        The folder that holds the projects.
+    tmp_path : Path
+        Folder of the jobs and the audit log.
     """
-    principal = SimpleNamespace(principal_id="operator-a", roles=roles)
-    request = _request(principal, SimpleNamespace(enforce_route_policies=True))
-    assert _project_access(request) == ("operator-a", admin)
+    settings = StudioRuntimeSettings(
+        enforce_route_policies=True,
+        job_root_path=str(tmp_path / "jobs"),
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+    )
+    headers = {
+        "sec-fetch-site": "none",
+        "x-studio-principal": "operator-a",
+        "x-studio-roles": roles,
+    }
+    with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=headers) as client:
+        saved = client.post("/api/project/save", json={"name": "Mine", "state": {}})
+        assert saved.status_code == 200, saved.text
+        assert _names(client) == seen
+    assert _seen_by("operator-a") == {"Mine"}
 
 
 def test_project_dataset_routes_refuse_missing_principal(
@@ -108,7 +179,7 @@ def test_project_dataset_routes_refuse_missing_principal(
     ----------
     monkeypatch : pytest.MonkeyPatch
         Restricts the live context's project storage to this test.
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Discardable project directory for the real API context.
     """
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_PROJECT_ROOT", str(tmp_path / "projects"))

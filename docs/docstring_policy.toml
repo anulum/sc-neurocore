@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6520
+expected_file_count = 6521
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25851,6 +25851,10 @@ rationale = "What the rate programs refuse and record without lanes"
 [[file]]
 path = "tests/test_benchmark_program_refusals.py"
 rationale = "Libraries and answers a benchmark program does not accept"
+
+[[file]]
+path = "tests/test_cli_scnir.py"
+rationale = "The SC-NIR command is held to real evidence folders, handoffs and model files."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

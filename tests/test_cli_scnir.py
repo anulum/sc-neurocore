@@ -10,12 +10,16 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
+from sc_neurocore.ir import build_scnir_compatibility_audit
 from tests.cli_test_support import run_cli
+from tests.scnir_handoff_audit_support import write_mixed_handoff
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_scnir_without_action_prints_complete_usage(
@@ -28,60 +32,32 @@ def test_scnir_without_action_prints_complete_usage(
         assert action in output
 
 
-def test_scnir_compatibility_defaults_to_working_directory(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize(
+    ("action", "verdict"),
+    [("compatibility", "compatibility matrix"), ("closure-audit", "closure audit")],
+)
+def test_the_evidence_is_looked_for_in_the_working_directory(
+    action: str, verdict: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Compatibility auditing accepts the current directory as its evidence root."""
-    import sc_neurocore.ir as ir
+    """Without a path the working directory is the evidence root.
 
-    observed: list[Path] = []
-    monkeypatch.setattr(
-        ir,
-        "validate_scnir_compatibility_matrix",
-        lambda *, evidence_root: observed.append(evidence_root),
-    )
-
-    assert run_cli("scnir", "compatibility") == 0
-    assert observed == [Path.cwd()]
-    assert "SC-NIR compatibility matrix valid" in capsys.readouterr().out
+    This checkout holds the evidence, an empty folder holds none.
+    """
+    with contextlib.chdir(REPO_ROOT):
+        assert run_cli("scnir", action) == 0
+    assert f"SC-NIR {verdict} valid: {REPO_ROOT}" in capsys.readouterr().out
+    with contextlib.chdir(tmp_path):
+        assert run_cli("scnir", action) == 1
+    assert f"SC-NIR {verdict} invalid: " in capsys.readouterr().out
+    assert not any(tmp_path.iterdir())
 
 
-def test_scnir_closure_audit_defaults_to_working_directory(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Closure auditing reports a path-free summary without requiring an output file."""
-    import sc_neurocore.ir as ir
-
-    observed: list[Path] = []
-
-    def build_report(*, evidence_root: Path) -> dict[str, int]:
-        observed.append(evidence_root)
-        return {"primitive_count": 3, "audit_evidence_file_count": 7}
-
-    monkeypatch.setattr(ir, "build_scnir_compatibility_audit", build_report)
-
-    assert run_cli("scnir", "closure-audit") == 0
-    assert observed == [Path.cwd()]
-    assert "3 primitive(s), 7 evidence file(s)" in capsys.readouterr().out
-
-
-def test_scnir_closure_audit_reports_invalid_evidence(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Closure-audit validation failures return status one."""
-    import sc_neurocore.ir as ir
-
-    def fail_audit(*, evidence_root: Path) -> object:
-        del evidence_root
-        raise ValueError("invalid closure evidence")
-
-    monkeypatch.setattr(ir, "build_scnir_compatibility_audit", fail_audit)
-
-    assert run_cli("scnir", "closure-audit") == 1
-    assert "invalid closure evidence" in capsys.readouterr().out
+def test_scnir_closure_audit_counts_what_it_read(capsys: pytest.CaptureFixture[str]) -> None:
+    """The printed summary names the counts of the report, without an output file."""
+    report = build_scnir_compatibility_audit(evidence_root=REPO_ROOT)
+    assert run_cli("scnir", "closure-audit", str(REPO_ROOT)) == 0
+    primitives, files = report["primitive_count"], report["audit_evidence_file_count"]
+    assert f"({primitives} primitive(s), {files} evidence file(s))\n" in capsys.readouterr().out
 
 
 def test_scnir_upgrade_requires_explicit_output(
@@ -109,18 +85,15 @@ def test_scnir_upgrade_rejects_non_object_json(
 
 
 def test_scnir_audit_hdl_can_report_without_writing_file(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A valid HDL handoff can be audited as a console-only operation."""
-    import sc_neurocore.ir as ir
+    handoff = write_mixed_handoff(tmp_path / "handoff")
+    before = sorted(tmp_path.rglob("*"))
 
-    report = SimpleNamespace(stream_count=2, source_module_count=3)
-    monkeypatch.setattr(ir, "audit_scnir_hdl_handoff", lambda _path: report)
-
-    assert run_cli("scnir", "audit-hdl", str(tmp_path)) == 0
-    assert "2 stream(s), 3 source module(s)" in capsys.readouterr().out
+    assert run_cli("scnir", "audit-hdl", str(handoff)) == 0
+    assert "3 stream(s), 3 source module(s))\n" in capsys.readouterr().out
+    assert sorted(tmp_path.rglob("*")) == before
 
 
 def test_scnir_export_requires_explicit_output(
@@ -133,26 +106,12 @@ def test_scnir_export_requires_explicit_output(
 
 
 def test_scnir_export_reports_conversion_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Conversion errors cross the command boundary as a non-zero status."""
-    import sc_neurocore.ir as ir
+    """A model file that is none ends with status one and leaves no document."""
+    source, document = tmp_path / "model.nir", tmp_path / "model.scnir.json"
+    source.write_text("no HDF5 file", encoding="utf-8")
 
-    def fail_export(*_args: object, **_kwargs: object) -> object:
-        raise ValueError("invalid conversion fixture")
-
-    monkeypatch.setattr(ir, "export_scnir_from_nir", fail_export)
-
-    assert (
-        run_cli(
-            "scnir",
-            "export",
-            str(tmp_path / "model.nir"),
-            "--output",
-            str(tmp_path / "model.scnir.json"),
-        )
-        == 1
-    )
-    assert "invalid conversion fixture" in capsys.readouterr().out
+    assert run_cli("scnir", "export", str(source), "--output", str(document)) == 1
+    assert "SC-NIR export failed: " in capsys.readouterr().out
+    assert not document.exists()

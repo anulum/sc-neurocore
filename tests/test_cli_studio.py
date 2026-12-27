@@ -6,226 +6,206 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — cli studio tests
 
-"""Exercise cli studio behaviour through the public CLI."""
+"""Exercise the Studio commands with real settings, files, processes and servers."""
 
 from __future__ import annotations
 
-import io
-import signal
+import argparse
+import json
+import os
+import socket
+import subprocess
 import sys
-from collections.abc import Callable, Iterator
 from pathlib import Path
-from types import FrameType
-from unittest import mock
 
 import pytest
 
+from sc_neurocore.cli.commands.studio import run_studio_deployment_profile
 from tests.cli_test_support import run_cli
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
+from tools.host_limits import time_limit
+
+ROOT = Path(__file__).resolve().parents[1]
+
+#: A process that has a SIGTERM handler of its own and runs the Studio inside it. A
+#: thread asks for the entry page and then sends the signal, as a service manager does.
+_HOST = """
+import json, os, signal, sys, threading, time, urllib.error, urllib.request
+from sc_neurocore.cli import main
+
+port, stop, calls = sys.argv[1], sys.argv[2] == "stop", []
+
+def host_handler(number, frame):
+    calls.append(number)
+
+def stop_when_served():
+    while True:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health"):
+                break
+        except urllib.error.HTTPError:
+            break
+        except OSError:
+            time.sleep(0.05)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+signal.signal(signal.SIGTERM, host_handler)
+if stop:
+    threading.Thread(target=stop_when_served, daemon=True).start()
+try:
+    ended = main(["studio", "--port", port])
+except SystemExit as exit_:
+    ended = f"exit {exit_.code}"
+report = {
+    "ended": ended,
+    "calls while serving": list(calls),
+    "handler is back": signal.getsignal(signal.SIGTERM) is host_handler,
+}
+os.kill(os.getpid(), signal.SIGTERM)
+report["calls afterwards"] = [number == signal.SIGTERM for number in calls]
+print("REPORT" + json.dumps(report), flush=True)
+"""
 
 
-def _expected_entry(origin: str) -> tuple[str, tuple[str, ...]]:
-    """Resolve the real Studio entry page from this checkout's available frontend."""
-    pytest.importorskip("fastapi")
-    from sc_neurocore.studio import app as studio_app
-    from sc_neurocore.studio.api.frontend import (
-        studio_entry,
-        studio_frontend_candidates,
-        studio_frontend_dir,
+def _environment(tmp_path: Path) -> dict[str, str]:
+    """Return an environment whose Studio keeps every file below the test's folder."""
+    kept = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("SC_NEUROCORE_STUDIO_")
+    }
+    return {
+        **kept,
+        "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), str(ROOT))),
+        "BROWSER": "true",
+        "SC_NEUROCORE_STUDIO_PROJECT_ROOT": str(tmp_path / "projects"),
+        "SC_NEUROCORE_STUDIO_JOB_ROOT": str(tmp_path / "jobs"),
+        "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(tmp_path / "audit.jsonl"),
+        "SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK": str(tmp_path / "benchmark.jsonl"),
+    }
+
+
+def _studio_inside_a_host(tmp_path: Path, port: int, end: str) -> tuple[dict[str, object], str]:
+    """Run the Studio inside a process with a SIGTERM handler of its own.
+
+    Returns the report of that process and everything that it printed.
+    """
+    completed = subprocess.run(
+        [sys.executable, "-c", _HOST, str(port), end],
+        cwd=ROOT,
+        env=_environment(tmp_path),
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
+        check=False,
     )
-
-    return studio_entry(
-        origin, studio_frontend_dir(studio_frontend_candidates(studio_app.__file__))
-    )
-
-
-def test_studio_launches_uvicorn(capsys: pytest.CaptureFixture[str]) -> None:
-    """Configure one application without opening a browser before serving."""
-    _, announcement = _expected_entry("http://127.0.0.1:8001")
-    with (
-        mock.patch("uvicorn.Server.run", autospec=True) as m_uvicorn,
-        mock.patch("webbrowser.open") as m_browser,
-    ):
-        rc = run_cli("studio")
-    assert rc == 0
-    m_uvicorn.assert_called_once()
-    server = m_uvicorn.call_args.args[0]
-    assert server.config.app.state.studio_runtime_settings.enforce_route_policies is False
-    m_browser.assert_not_called()
-    output = capsys.readouterr().out
-    assert "UNPROTECTED local development" in output
-    assert output.splitlines()[-len(announcement) :] == list(announcement)
+    printed = completed.stdout
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(printed.rsplit("REPORT", 1)[1]), printed
 
 
-def test_studio_missing_fastapi(capsys: pytest.CaptureFixture[str]) -> None:
-    """Report the required Studio extras when the server dependency is unavailable."""
-    with mock.patch.dict("sys.modules", {"uvicorn": None}):
-        rc = run_cli("studio")
-    assert rc == 1
-    assert "pip install" in capsys.readouterr().out
+def test_the_studio_gives_back_the_sigterm_handler_that_it_found(tmp_path: Path) -> None:
+    """The Studio holds the signal only while it serves inside a longer-lived process.
 
-
-def test_studio_command_routes_custom_port() -> None:
-    """Pass the selected port to the server and announce its matching entry URL."""
-    with (
-        mock.patch("uvicorn.Server.run", autospec=True) as run_server,
-        mock.patch("webbrowser.open") as open_browser,
-    ):
-        rc = run_cli("studio", "--port", "9000")
-    assert rc == 0
-    open_browser.assert_not_called()
-    assert run_server.call_args.args[0].config.port == 9000
-
-
-@pytest.fixture
-def host_sigterm_handler() -> Iterator[Callable[[int, FrameType | None], None]]:
-    """Install a stand-in for the SIGTERM handler of a process that runs the Studio.
-
-    The original handler is put back after the test.
-
-    Yields
-    ------
-    callable
-        The stand-in handler, which only the test could have installed.
+    SIGTERM ends the server and the command returns, without a call of the host's
+    handler; the next signal reaches that handler again.
     """
-
-    def host_handler(_number: int, _frame: FrameType | None) -> None:
-        """Stand in for the host process's own SIGTERM handling."""
-
-    original = signal.signal(signal.SIGTERM, host_handler)
-    try:
-        yield host_handler
-    finally:
-        signal.signal(signal.SIGTERM, signal.SIG_DFL if original is None else original)
-
-
-def test_studio_restores_the_sigterm_handler_it_found(
-    host_sigterm_handler: Callable[[int, FrameType | None], None],
-) -> None:
-    """Hold the Studio's SIGTERM handler only while serving, then give back the one found before.
-
-    A Studio run inside a longer-lived process, such as this test run, must not leave its
-    handler behind, or a later SIGTERM would only ask a finished server to stop.
-
-    Parameters
-    ----------
-    host_sigterm_handler : callable
-        The handler the host process had installed before the Studio ran.
-    """
-    while_serving: list[object] = []
-    with (
-        mock.patch(
-            "uvicorn.Server.run",
-            autospec=True,
-            side_effect=lambda _server: while_serving.append(signal.getsignal(signal.SIGTERM)),
-        ),
-        mock.patch("webbrowser.open"),
-    ):
-        assert run_cli("studio") == 0
-    assert len(while_serving) == 1
-    assert while_serving[0] is not host_sigterm_handler
-    assert signal.getsignal(signal.SIGTERM) is host_sigterm_handler
+    with socket.socket() as chosen:
+        chosen.bind(("127.0.0.1", 0))
+        port = chosen.getsockname()[1]
+    report, printed = _studio_inside_a_host(tmp_path, port, "stop")
+    assert report == {
+        "ended": 0,
+        "calls while serving": [],
+        "handler is back": True,
+        "calls afterwards": [True],
+    }
+    assert "UNPROTECTED local development" in printed
+    assert f"http://127.0.0.1:{port}" in printed
 
 
-def test_studio_restores_the_sigterm_handler_when_serving_fails(
-    host_sigterm_handler: Callable[[int, FrameType | None], None],
-) -> None:
-    """Give back the SIGTERM handler found before when the server raises.
+def test_a_studio_that_cannot_serve_gives_the_handler_back_as_well(tmp_path: Path) -> None:
+    """A taken port ends the server with an exit, and the host's handler is in place again."""
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen(1)
+        report, _ = _studio_inside_a_host(tmp_path, taken.getsockname()[1], "wait")
+    assert report.pop("ended") not in (0, "exit 0", "exit None")
+    assert report == {
+        "calls while serving": [],
+        "handler is back": True,
+        "calls afterwards": [True],
+    }
 
-    Parameters
-    ----------
-    host_sigterm_handler : callable
-        The handler the host process had installed before the Studio ran.
-    """
-    with (
-        mock.patch("uvicorn.Server.run", autospec=True, side_effect=OSError("address in use")),
-        mock.patch("webbrowser.open"),
-        pytest.raises(OSError, match="address in use"),
-    ):
-        run_cli("studio")
-    assert signal.getsignal(signal.SIGTERM) is host_sigterm_handler
+
+def test_studio_without_its_extra_names_the_installation(tmp_path: Path) -> None:
+    """Where Uvicorn is not installed the command says what to install."""
+    python = reduced_interpreter(tmp_path / "python", withheld=["uvicorn"])
+    script = """
+import contextlib, io, json
+from sc_neurocore.cli import main
+with contextlib.redirect_stdout(io.StringIO()) as printed:
+    status = main(["studio"])
+print(json.dumps({"status": status, "printed": printed.getvalue().splitlines()}))
+"""
+    assert run_in_reduced_interpreter(python, script) == {
+        "status": 1,
+        "printed": [
+            "Error: Studio requires FastAPI + Uvicorn.",
+            "Install with: uv pip install sc-neurocore[studio]",
+        ],
+    }
 
 
 def test_studio_backup_plan_reports_invalid_configuration(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Backup-plan validation failures return status one."""
-    import sc_neurocore.studio.platform as platform
-
-    monkeypatch.setattr(
-        platform,
-        "build_studio_backup_plan",
-        mock.Mock(side_effect=ValueError("invalid durable target")),
-    )
+    """A setting that the Studio refuses ends the plan with status one and its reason."""
+    monkeypatch.setenv("SC_NEUROCORE_STUDIO_DEPLOYMENT_PROFILE", "staging")
     assert run_cli("studio-backup-plan") == 1
-    assert "invalid durable target" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert printed.startswith("Error: ") and "deployment profile" in printed.lower()
 
 
 def test_studio_bootstrap_reports_identity_write_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A folder that cannot be made does not leak past the command."""
+    (tmp_path / "file").write_text("no folder", encoding="utf-8")
+    target = tmp_path / "file" / "identities" / "studio.json"
+    assert run_cli("studio-bootstrap-admin", "--identity-file", str(target)) == 1
+    printed = capsys.readouterr().out
+    assert printed.startswith("Error: ") and "bearer_token" not in printed
+
+
+def test_studio_deployment_profile_reports_an_unknown_profile(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Bootstrap I/O failures do not leak past the CLI boundary."""
-    import sc_neurocore.studio.platform as platform
+    """A caller from Python that names no known profile gets status one and the reason."""
+    arguments = argparse.Namespace(studio_profile="cluster", format="json", output=None)
+    assert run_studio_deployment_profile(arguments) == 1
+    assert "must be local, lab, or server" in capsys.readouterr().out
 
-    monkeypatch.setattr(
-        platform,
-        "bootstrap_studio_admin_identity",
-        mock.Mock(side_effect=OSError("identity write failed")),
+
+def test_studio_add_browser_user_reports_store_failure(tmp_path: Path) -> None:
+    """An identity file that is none refuses the user, and stays as it was."""
+    identities = tmp_path / "identities.json"
+    identities.write_text("[]", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            *(sys.executable, "-m", "sc_neurocore.cli", "studio-add-browser-user"),
+            *("--identity-file", str(identities), "--username", "operator"),
+            *("--role", "studio.viewer", "--password-stdin"),
+        ],
+        input="correct horse battery staple\n",
+        cwd=ROOT,
+        env=_environment(tmp_path),
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
+        check=False,
     )
-    assert (
-        run_cli(
-            "studio-bootstrap-admin",
-            "--identity-file",
-            str(tmp_path / "identities.json"),
-        )
-        == 1
-    )
-    assert "identity write failed" in capsys.readouterr().out
-
-
-def test_studio_deployment_profile_reports_builder_failure(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Profile builder validation errors return status one."""
-    import sc_neurocore.studio.platform as platform
-
-    monkeypatch.setattr(
-        platform,
-        "build_studio_deployment_profile_package",
-        mock.Mock(side_effect=ValueError("invalid profile fixture")),
-    )
-    assert run_cli("studio-deployment-profile") == 1
-    assert "invalid profile fixture" in capsys.readouterr().out
-
-
-def test_studio_add_browser_user_reports_store_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Browser-user store failures remain a controlled command error."""
-    import sc_neurocore.studio.platform as platform
-
-    monkeypatch.setattr(sys, "stdin", io.StringIO("correct horse battery staple\n"))
-    monkeypatch.setattr(
-        platform,
-        "add_studio_browser_user_record",
-        mock.Mock(side_effect=ValueError("identity store rejected user")),
-    )
-    assert (
-        run_cli(
-            "studio-add-browser-user",
-            "--identity-file",
-            str(tmp_path / "identities.json"),
-            "--username",
-            "operator",
-            "--role",
-            "admin",
-            "--password-stdin",
-        )
-        == 1
-    )
-    assert "identity store rejected user" in capsys.readouterr().out
+    assert completed.returncode == 1, completed.stderr
+    assert "Error: " in completed.stdout
+    assert "correct horse" not in completed.stdout + completed.stderr
+    assert identities.read_text(encoding="utf-8") == "[]"
