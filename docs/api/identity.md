@@ -14,7 +14,8 @@ Three-population network with STDP-driven small-world connectivity:
 | inhibitory | WangBuzsaki | 200 | Fast-spiking balance/stability |
 | memory | HindmarshRose | 100 | Bursting pattern storage via attractors |
 
-Six projections: E->E (small-world STDP), E->I, I->E, E->M, M->E, I->I.
+Six projections: E->E (small-world STDP), E->I, I->E, E->M, M->E, I->I. `step` runs the substrate's `Network` for one
+timestep, so every projection delivers the spikes of one timestep in the next.
 
 ## Installed wheel and source checkout
 
@@ -68,8 +69,13 @@ attractors = decoder.extract_attractor_states(threshold=0.8)
 
 ### Checkpoint (Lazarus Protocol)
 
-Save/restore/merge complete network state: voltages, CSR weights,
-STDP traces, spike history, metadata. Stored as `.npz`.
+Save/restore/merge complete network state: the state variables of every neuron, CSR weights,
+STDP traces, the network clock and its undelivered spikes, spike history, metadata. Stored as `.npz`.
+A restored substrate gives the same spikes for the same input as the saved one. Its spike monitors
+start empty, and its spike history holds the last 2000 steps.
+
+Files of earlier versions hold the voltages but not the other state variables. `load` restores their weights,
+traces and history, starts the neurons from rest, and warns about it.
 
 ```python
 from sc_neurocore.identity import Checkpoint

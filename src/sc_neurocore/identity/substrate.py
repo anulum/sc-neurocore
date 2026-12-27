@@ -25,6 +25,7 @@ from sc_neurocore.network import (
     Projection,
     Network,
     SpikeMonitor,
+    TimedArray,
 )
 from sc_neurocore._source_checkout import require_source_checkout_package
 from sc_neurocore.network.topology import small_world
@@ -41,7 +42,8 @@ class IdentitySubstrate:
     - inhibitory: WangBuzsaki fast-spiking (balance/stability)
     - memory: HindmarshRose bursting (pattern storage via attractors)
 
-    Connectivity: small-world E->E with STDP, random E->I, I->E, E->M, M->E.
+    Connectivity: small-world E->E with STDP, random E->I, I->E, E->M, M->E, I->I.
+    Every projection delivers the spikes of one timestep in the next, as in :class:`Network`.
     """
 
     def __init__(
@@ -58,6 +60,8 @@ class IdentitySubstrate:
 
         self._build_projections(seed)
         self._build_monitors()
+        self._input = TimedArray(np.zeros((1, n_cortical)))
+        self._input.target = self.cortical
         self._build_network()
 
         self._spike_history: list[np.ndarray[Any, Any]] = []
@@ -148,34 +152,46 @@ class IdentitySubstrate:
             self.mon_cortical,
             self.mon_inhibitory,
             self.mon_memory,
+            self._input,
             seed=self.seed,
         )
 
     def step(self, stimuli: Any = None, dt: float = 0.001) -> np.ndarray[Any, Any]:
-        """Advance one timestep. Inject external current into cortical neurons."""
+        """Advance the network by one timestep with external current into the cortical neurons.
+
+        The neurons integrate with the step sizes of their models. *dt* is the network's time
+        index, and it cannot change once the substrate has run.
+
+        Parameters
+        ----------
+        stimuli : Any, default=None
+            An array with a current for the first neurons of the cortical population; the others get
+            none, and without an array all of them.
+        dt : float, default=0.001
+            Timestep of the network in seconds.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The cortical spikes of this timestep.
+
+        Raises
+        ------
+        ValueError
+            There are more currents than cortical neurons, or *dt* differs from the earlier steps.
+        """
+        currents = self._input.values[0]
+        currents[:] = 0.0
         if stimuli is not None:
-            currents = np.asarray(stimuli, dtype=np.float64)
-            if currents.shape[0] < self.n_cortical:
-                padded = np.zeros(self.n_cortical, dtype=np.float64)
-                padded[: currents.shape[0]] = currents
-                currents = padded
-        else:
-            currents = np.zeros(self.n_cortical, dtype=np.float64)
-
-        spikes_c = self.cortical.step_all(currents)
-        i_from_c = self.proj_ei.propagate(spikes_c)
-        i_from_i_to_e = self.proj_ie.propagate(np.zeros(self.n_inhibitory, dtype=np.int8))
-        spikes_i = self.inhibitory.step_all(i_from_c)
-
-        i_feedback = self.proj_ie.propagate(spikes_i)
-        i_from_m = self.proj_me.propagate(np.zeros(self.n_memory, dtype=np.int8))
-        i_to_m = self.proj_em.propagate(spikes_c)
-        spikes_m = self.memory.step_all(i_to_m)
-
-        self.proj_ee.update_plasticity(spikes_c, spikes_c)
-        self._spike_history.append(spikes_c.copy())
+            given = np.asarray(stimuli, dtype=np.float64)
+            if given.shape[0] > self.n_cortical:
+                raise ValueError(f"{given.shape[0]} currents for {self.n_cortical} neurons")
+            currents[: given.shape[0]] = given
+        self.network.run(dt, dt, backend="python")
+        spikes = self.network.last_spikes(self.cortical)
+        self._spike_history.append(spikes)
         self._total_steps += 1
-        return spikes_c
+        return spikes
 
     def run(
         self,

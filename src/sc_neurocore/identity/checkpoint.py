@@ -8,31 +8,52 @@
 
 """Lazarus protocol: save/restore complete spiking network state.
 
-Stores membrane potentials, synaptic weights, spike history,
-plasticity traces, and metadata in .npz for compact storage.
+Stores the state of every neuron, the synaptic weights, the plasticity traces, the spikes still
+to deliver, the spike history, and metadata in .npz for compact storage.
 """
 
 from __future__ import annotations
 
 import time
-from typing import Any
+import warnings
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+if TYPE_CHECKING:
+    from .substrate import IdentitySubstrate
+
+#: The state variables of each population's neuron model; everything else is a parameter.
+_STATE = {
+    "cortical": ("v", "m", "h", "n"),
+    "inhibitory": ("v", "h", "n"),
+    "memory": ("x", "y", "z"),
+}
+
 
 class Checkpoint:
-    """Save and restore complete IdentitySubstrate state."""
+    """Save and restore complete IdentitySubstrate state.
+
+    A restored substrate continues as the saved one would have: the same input gives the same
+    spikes. Its spike monitors start empty, and its spike history holds the last 2000 steps.
+    """
 
     @staticmethod
     def save(substrate: Any, path: str) -> None:
         """Save complete state to .npz file.
 
-        Captures: population voltages, projection CSR arrays,
-        STDP traces, spike history, and metadata.
+        Captures: the state variables of every neuron, projection CSR arrays,
+        STDP traces, the clock and the last spikes of the network, spike history,
+        and metadata.
         """
-        cortical_v = substrate.cortical.voltages.copy()
-        inhibitory_v = substrate.inhibitory.voltages.copy()
-        memory_v = substrate.memory.voltages.copy()
+        network = substrate.network
+        state: dict[str, Any] = {}
+        for name, variables in _STATE.items():
+            population = getattr(substrate, name)
+            values = population.get_states()
+            state |= {f"{name}_{variable}": values[variable] for variable in variables}
+            state[f"{name}_last_spikes"] = network.last_spikes(population)
+        clock_dt = 0.0 if network.clock_dt is None else network.clock_dt
 
         ee_indptr = substrate.proj_ee.indptr.copy()
         ee_indices = substrate.proj_ee.indices.copy()
@@ -67,9 +88,8 @@ class Checkpoint:
 
         np.savez_compressed(
             path,
-            cortical_v=cortical_v,
-            inhibitory_v=inhibitory_v,
-            memory_v=memory_v,
+            **state,
+            clock=np.array([network.elapsed_steps, clock_dt], dtype=np.float64),
             ee_indptr=ee_indptr,
             ee_indices=ee_indices,
             ee_data=ee_data,
@@ -85,8 +105,23 @@ class Checkpoint:
         )
 
     @staticmethod
-    def load(path: str) -> Any:
-        """Restore substrate from checkpoint."""
+    def load(path: str) -> IdentitySubstrate:
+        """Restore substrate from checkpoint.
+
+        A file of an earlier version holds the voltages but neither the other state variables nor the
+        last spikes. Its weights, traces and history are restored, the neurons start from rest, and a
+        ``UserWarning`` says so.
+
+        Parameters
+        ----------
+        path : str
+            A file that :meth:`save` wrote.
+
+        Returns
+        -------
+        IdentitySubstrate
+            The substrate, ready to continue.
+        """
         from .substrate import IdentitySubstrate
 
         data = np.load(path, allow_pickle=False)
@@ -101,9 +136,23 @@ class Checkpoint:
 
         substrate = IdentitySubstrate(n_cortical, n_inhibitory, n_memory, seed)
 
-        _restore_voltages(substrate.cortical, data["cortical_v"])
-        _restore_voltages(substrate.inhibitory, data["inhibitory_v"])
-        _restore_voltages(substrate.memory, data["memory_v"])
+        if "clock" in data:
+            for name, variables in _STATE.items():
+                values = {variable: data[f"{name}_{variable}"] for variable in variables}
+                _restore_states(getattr(substrate, name), values)
+            elapsed_steps, clock_dt = data["clock"]
+            if elapsed_steps:
+                substrate.network.continue_from(
+                    int(elapsed_steps),
+                    float(clock_dt),
+                    {getattr(substrate, name): data[f"{name}_last_spikes"] for name in _STATE},
+                )
+        else:
+            warnings.warn(
+                f"{path} was written by an earlier version without the complete neuron states; "
+                "the neurons start from rest",
+                stacklevel=2,
+            )
 
         substrate.proj_ee.indptr[:] = data["ee_indptr"]
         substrate.proj_ee.indices[:] = data["ee_indices"]
@@ -169,11 +218,9 @@ class Checkpoint:
         return base
 
 
-def _restore_voltages(population: Any, voltages: np.ndarray[Any, Any]) -> None:
-    """Write voltage array back into individual neuron objects."""
+def _restore_states(population: Any, states: dict[str, np.ndarray[Any, Any]]) -> None:
+    """Write arrays of state variables back into the neurons of a population."""
     for i, neuron in enumerate(population.neurons):
-        if hasattr(neuron, "v"):
-            neuron.v = float(voltages[i])
-        elif hasattr(neuron, "x"):
-            neuron.x = float(voltages[i])
+        for variable, values in states.items():
+            setattr(neuron, variable, float(values[i]))
     population._sync_voltages()

@@ -61,7 +61,7 @@ falls back to `'python'`.
 | `SpikeMonitor` | `monitor.py` | Records (neuron_id, timestep) pairs |
 | `StateMonitor` | `monitor.py` | Records state-variable traces |
 | `RateMonitor` | `monitor.py` | Population firing rate per bin |
-| `TimedArray` | `stimulus.py` | Time-varying scalar stimulus |
+| `TimedArray` | `stimulus.py` | Time-varying current, one for all neurons or one for each |
 | `PoissonInput` | `stimulus.py` | Random Poisson spike trains |
 | `StepCurrent` | `stimulus.py` | Rectangular step current |
 | `random_connectivity` | `topology.py` | Erdős–Rényi |
@@ -370,7 +370,7 @@ adequately for typical sizes.
 
 | Class | Returns from `get_current` | Notes |
 |-------|----------------------------|-------|
-| `TimedArray(values, dt)` | scalar `float` at `min(t_step, len-1)` | clamps past the end |
+| `TimedArray(values, dt)` | scalar `float` at `min(t_step, len-1)`, or `np.ndarray[n]` when `values` has a row for each step | clamps past the end |
 | `PoissonInput(n, rate_hz, weight, dt, seed)` | `np.ndarray[n]` | `(rng.random < rate_hz·dt)·weight` |
 | `StepCurrent(onset, offset, amplitude)` | scalar `float` if `onset ≤ t < offset` else `0.0` | rectangular |
 
@@ -434,6 +434,13 @@ their targets through the projections on the next step, as in one longer run.
 Continuing at another `dt` is refused. A network with spikes or delayed
 current still in flight is not dispatched to the native runner, which starts
 empty.
+
+`elapsed_steps`, `clock_dt` and `last_spikes(population)` say where a network
+stands. A new network of the same populations takes that over with
+`continue_from(elapsed_steps, dt, last_spikes)`; the caller restores the states
+of the neurons and the synapses. This is how
+[`Checkpoint`](identity.md#checkpoint-lazarus-protocol) resumes a saved
+substrate.
 
 ---
 

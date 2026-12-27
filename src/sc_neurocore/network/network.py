@@ -102,6 +102,75 @@ class Network:
         else:
             raise TypeError(f"Unknown object type: {type(obj).__name__}")
 
+    @property
+    def elapsed_steps(self) -> int:
+        """Number of timesteps the network has run."""
+        return self._elapsed_steps
+
+    @property
+    def clock_dt(self) -> float | None:
+        """Timestep the network runs at, in seconds; ``None`` before its first run."""
+        return self._clock_dt
+
+    def last_spikes(self, population: Population) -> np.ndarray[Any, Any]:
+        """Return the spikes of a population's last timestep, which the next one delivers.
+
+        Parameters
+        ----------
+        population : Population
+            A population of this network.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            A copy with one 0 or 1 for each neuron; all 0 before the first run.
+
+        Raises
+        ------
+        ValueError
+            The population is not in this network.
+        """
+        if not any(known is population for known in self.populations):
+            raise ValueError(f"population {population.label!r} is not in this network")
+        spikes = self._last_spikes.get(id(population))
+        return np.zeros(population.n, dtype=np.int8) if spikes is None else spikes.copy()
+
+    def continue_from(
+        self, elapsed_steps: int, dt: float, last_spikes: dict[Population, np.ndarray[Any, Any]]
+    ) -> None:
+        """Take over the clock and the undelivered spikes of a network that ran earlier.
+
+        The states of the neurons and the synapses are not part of this; the caller restores them.
+        Monitors keep what they have, which in a new network is nothing.
+
+        Parameters
+        ----------
+        elapsed_steps : int
+            Timesteps the earlier network ran; at least one.
+        dt : float
+            Its timestep in seconds.
+        last_spikes : dict[Population, np.ndarray[Any, Any]]
+            What :meth:`last_spikes` returned for each population.
+
+        Raises
+        ------
+        ValueError
+            This network has run already, there was no step, or the spikes do not match the
+            populations.
+        """
+        if self._elapsed_steps:
+            raise ValueError(f"this network has run {self._elapsed_steps} steps of its own")
+        if elapsed_steps < 1 or not dt > 0.0:
+            raise ValueError(f"no run to continue: {elapsed_steps} steps at dt={dt}")
+        if {id(pop) for pop in last_spikes} != {id(pop) for pop in self.populations}:
+            raise ValueError("last_spikes needs exactly the populations of this network")
+        for pop, spikes in last_spikes.items():
+            if spikes.shape != (pop.n,) or not np.isin(spikes, (0, 1)).all():
+                raise ValueError(f"population {pop.label!r} needs {pop.n} spikes of 0 or 1")
+        self._last_spikes = {id(pop): s.astype(np.int8) for pop, s in last_spikes.items()}
+        self._elapsed_steps = elapsed_steps
+        self._clock_dt = dt
+
     def _can_use_rust(self) -> bool:
         """Return whether this network can preserve semantics on the Rust backend."""
         if self._rust_incompatibilities():

@@ -52,7 +52,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | Where | Input without an effect | State |
 | --- | --- | --- |
 | `security/zkp.py` | `ZKPVerifier.verify` accepted every opening | Repaired |
-| `identity/substrate.py` | `IdentitySubstrate.step` computes the inhibitory and the memory feedback and never adds them to the cortical input | Open, first in line |
+| `identity/substrate.py` | `IdentitySubstrate.step` computes the inhibitory and the memory feedback and never adds them to the cortical input | Repaired |
 | `bridges/dna_simulation.py` | `NoiseModel(temperature_std_c)`; only the concentrations vary | Open |
 | `compiler/intelligence/optical_encoding.py` | `encode_mzi_weights(mesh_type)` | Open |
 | `compiler/intelligence/ucie_partitioning.py` | `advise_ucie_partition(connectivity, ucie_lane_gbps)` | Open |

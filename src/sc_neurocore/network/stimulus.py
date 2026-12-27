@@ -19,16 +19,38 @@ if TYPE_CHECKING:
 
 
 class TimedArray:
-    """Time-varying current from a pre-computed array."""
+    """Time-varying current from a pre-computed array.
+
+    Parameters
+    ----------
+    values : np.ndarray[Any, Any] | list[float]
+        One current for each timestep, given to every neuron of the target, or one row for each
+        timestep with a current for each neuron.
+    dt : float, default=0.001
+        Timestep the values were computed for, in seconds.
+    """
 
     def __init__(self, values: np.ndarray[Any, Any] | list[float], dt: float = 0.001) -> None:
         self.values = np.asarray(values, dtype=np.float64)
         self.dt = dt
         self.target: Population | None = None
 
-    def get_current(self, t_step: int) -> float:
-        """Return the value at timestep t_step (clamps to last value)."""
+    def get_current(self, t_step: int) -> float | np.ndarray[Any, Any]:
+        """Return the current of a timestep.
+
+        Parameters
+        ----------
+        t_step : int
+            The timestep; after the last value, the last value stays.
+
+        Returns
+        -------
+        float | np.ndarray[Any, Any]
+            One current for the whole target, or one for each of its neurons.
+        """
         idx = min(t_step, len(self.values) - 1)
+        if self.values.ndim == 2:
+            return np.array(self.values[idx])
         return float(self.values[idx])
 
 

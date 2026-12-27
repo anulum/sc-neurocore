@@ -188,8 +188,9 @@ Checkpoint.save(substrate, "identity_v2.npz")
    fire together again.
 
 4. **Persistence**: The `.npz` checkpoint stores all neuron states (voltages,
-   recovery variables) and all synaptic weights. Restoring a checkpoint resumes
-   the exact dynamical state.
+   gating and recovery variables), all synaptic weights and the spikes that are
+   still to be delivered. A restored substrate gives the same spikes as the saved
+   one for the same input.
 
 ## Further Reading
 
