@@ -359,11 +359,13 @@ Spike directionality, ordering, and higher-order patterns.
 
 ### SPADE (`spike_stats.spade`)
 
-Spike Pattern Detection and Evaluation (Torre et al. 2013).
+Spike Pattern Detection and Evaluation (Torre et al. 2013; with lags Quaglio et al. 2017). The search takes
+all lags up to `max_lag` bins and is repeated on every surrogate. It refuses fewer surrogates than any
+pattern would need to be significant.
 
 | Function | Description |
 |----------|-------------|
-| `spade_detect(trains, bin_ms, dt, min_support, ...)` | Detect significant spatiotemporal spike patterns via frequent itemset mining + surrogate testing |
+| `spade_detect(trains, bin_ms, dt, min_support, ...)` | Patterns with fixed lags that repeat more often than in surrogates with moved spikes |
 
 ### GPFA (`spike_stats.gpfa`)
 

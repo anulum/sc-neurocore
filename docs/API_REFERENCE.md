@@ -7973,8 +7973,62 @@ ValueError
 
 ## Module `analysis.spike_stats.spade`
 
-### Function `spade_detect(trains, bin_ms, dt, min_support, max_pattern_size, n_surrogates, alpha, seed)`
-Detect repeated spatiotemporal spike patterns with significance testing.
+### Function `spade_detect(trains, bin_ms, dt, min_support, max_pattern_size, n_surrogates, alpha, seed, max_lag)`
+Find patterns of spikes with fixed lags that repeat more often than by chance.
+
+1. Each train is binned to 0 or 1. A pattern is a set of neurons, each with a lag in bins
+   behind the first spike; each neuron fires once in it. All patterns with at least
+   ``min_support`` occurrences are searched, except those that a larger pattern explains
+   because it occurs just as often.
+2. The search runs again on ``n_surrogates`` copies of the data in which every spike has moved
+   by a random time of up to five bins. The p-value of ``z`` spikes with ``c`` occurrences is
+   the share of copies, the data counted as one of them, with a pattern of at least ``z``
+   spikes and ``c`` occurrences.
+3. A pattern is significant with a p-value of at most ``alpha`` divided by the number of
+   pattern sizes. The surrogates give the largest count of each size, so the counts need no
+   further correction; Torre et al. divide by the number of pairs ``(z, c)`` in the data.
+4. Of a pattern and a part of it, one goes if the other explains it: the part must be
+   significant with the occurrences it has in excess, the whole with the spikes it has in
+   excess. If neither is, the one with more spikes in all its occurrences stays.
+   Patterns that share only some of their spikes do not compete.
+
+The time grows with the number of frequent patterns. Raise ``min_support`` or lower
+``max_lag`` for many neurons, high rates or long recordings.
+
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Binary spike trains; a shorter one is silent after its end.
+bin_ms : float, default=5.0
+    Width of a bin (ms), at least one step.
+dt : float, default=0.001
+    Time step (s).
+min_support : int, default=3
+    Fewest occurrences of a pattern, at least 2.
+max_pattern_size : int, default=5
+    Most spikes in a pattern, at least 2. Of a larger group its parts of this size are found.
+n_surrogates : int, default=100
+    Number of surrogates.
+alpha : float, default=0.05
+    Probability that independent neurons give any pattern, between 0 and 1.
+seed : int, default=42
+    Seed of the surrogates.
+max_lag : int, default=10
+    Longest lag between the first and the last spike of a pattern, in bins; 0 finds only
+    synchronous patterns.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    One entry for each pattern, those with the most spikes in all their occurrences first:
+    ``neurons`` in ascending order, their ``lags`` in bins behind the first spike, the
+    ``count`` of occurrences and the ``p_value`` before the correction.
+
+Raises
+------
+ValueError
+    If a limit of the search is too small, ``alpha`` does not lie between 0 and 1, or there
+    are too few surrogates for any pattern to be significant.
 
 ---
 

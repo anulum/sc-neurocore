@@ -230,7 +230,7 @@ t3 = np.clip(train_regular + np.roll(shared, 6), 0, 1)
 patterns = spade_detect(
     [t1, t2, t3],
     bin_ms=5.0, min_support=3, max_pattern_size=3,
-    n_surrogates=50, alpha=0.05,
+    n_surrogates=50, alpha=0.05, max_lag=2,
 )
 print(f"Detected {len(patterns)} significant patterns")
 for p in patterns[:3]:
