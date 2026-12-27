@@ -6,18 +6,21 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Model zoo: ready spiking networks after published ones
 
-"""Pre-configured SNN architectures with published parameter values.
+"""Ready spiking networks after published ones.
 
-Each function returns a fully wired :class:`~sc_neurocore.network.Network`
-ready for ``net.run(duration)``.  No trained weight files are shipped;
-architectures use biologically-plausible parameters from the cited papers.
+Each function returns a :class:`~sc_neurocore.network.Network` with its
+populations, projections, inputs and monitors. Run it with a step of 1 ms:
+``network.run(1.0)`` is one second.
+
+The structure follows the cited work. The sizes, weights and inputs are chosen
+here, so that every population fires and none fires in every step; the rates are
+not those of the source. No network is trained.
 """
 
 from __future__ import annotations
 
 from itertools import count
-
-import numpy as np
+from typing import Any
 
 from sc_neurocore.neurons import StochasticLIFNeuron
 from sc_neurocore.neurons.models import (
@@ -36,16 +39,54 @@ from sc_neurocore.network import (
     PoissonInput,
     ring_topology,
 )
+from sc_neurocore.network.cortical_column import BG_RATE, K_BG
 
 
-def mnist_classifier(n_hidden: int = 128) -> Network:
-    """784-128-10 feedforward SNN for MNIST-like digit classification.
+def _drive_weight(drive: float, connections: float, rate_hz: float, tau_ms: float) -> float:
+    """Return the weight that gives a leaky neuron a mean voltage of `drive` thresholds.
 
-    Architecture follows Zenke & Ganguli 2018 (SuperSpike), Table 1:
-    input Poisson layer -> hidden LIF -> output LIF.  Weights are
-    Xavier-uniform initialised (not trained).
+    `connections` inputs, each at `rate_hz`, bring a mean current of
+    ``weight * connections * rate_hz / 1000`` in a step of 1 ms, and a neuron
+    with the time constant `tau_ms` settles at `tau_ms` times that current.
+    """
+    return 1000.0 * drive / (connections * rate_hz * tau_ms)
 
-    Reference: Zenke & Ganguli, Neural Computation 30(6), 2018.
+
+_SUBSTEPS: dict[type[Any], int] = {
+    CompteWMNeuron: 10,
+    GolombFSNeuron: 10,
+    PospischilNeuron: 10,
+    WangBuzsakiNeuron: 2,
+}
+"""Steps of a model that make 1 ms, the step the networks are run at.
+
+A step of the Hodgkin-Huxley and of the leaky integrate-and-fire neuron is 1 ms
+already. The Hindmarsh-Rose model has no unit of time.
+"""
+
+
+def mnist_classifier(n_hidden: int = 128, input_rate_hz: float = 100.0) -> Network:
+    """Build a feedforward network with 784 inputs and 10 outputs for images of digits.
+
+    A layer of `n_hidden` neurons stands between the two. All inputs fire at the
+    same rate; replace the input to show an image. All connections between two
+    layers have the same weight, with which their mean current holds the next
+    layer 20 % above its threshold when the inputs fire at 100 Hz.
+
+    Learning in networks of this kind: Zenke & Ganguli, Neural Computation 30(6), 2018.
+
+    Parameters
+    ----------
+    n_hidden : int, default=128
+        Neurons of the layer in the middle.
+    input_rate_hz : float, default=100.0
+        Rate of each input, in spikes per second. The weights do not follow it.
+
+    Returns
+    -------
+    Network
+        Three populations with two projections, an input and spike monitors for
+        the output and the middle layer.
     """
     seeds = count(43)
     lif_params = {
@@ -59,12 +100,12 @@ def mnist_classifier(n_hidden: int = 128) -> Network:
     hid = Population(StochasticLIFNeuron, n_hidden, label="hidden", params=lif_params)
     out = Population(StochasticLIFNeuron, 10, label="output", params=lif_params)
 
-    scale_ih = np.sqrt(2.0 / 784)
-    scale_ho = np.sqrt(2.0 / n_hidden)
-    p_ih = Projection(inp, hid, weight=scale_ih * 20.0, probability=0.3, seed=next(seeds))
-    p_ho = Projection(hid, out, weight=scale_ho * 20.0, probability=0.5, seed=next(seeds))
+    w_ih = _drive_weight(1.2, 784 * 0.3, rate_hz=100.0, tau_ms=10.0)
+    w_ho = _drive_weight(1.2, n_hidden * 0.5, rate_hz=50.0, tau_ms=10.0)
+    p_ih = Projection(inp, hid, weight=w_ih, probability=0.3, seed=next(seeds))
+    p_ho = Projection(hid, out, weight=w_ho, probability=0.5, seed=next(seeds))
 
-    stim = PoissonInput(784, rate_hz=500.0, weight=2.0, seed=next(seeds))
+    stim = PoissonInput(784, rate_hz=input_rate_hz, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon_out = SpikeMonitor(out, label="output_spikes")
     mon_hid = SpikeMonitor(hid, label="hidden_spikes")
@@ -72,13 +113,29 @@ def mnist_classifier(n_hidden: int = 128) -> Network:
     return Network(inp, hid, out, p_ih, p_ho, stim, mon_out, mon_hid, seed=42)
 
 
-def dvs_gesture_classifier(n_classes: int = 11) -> Network:
-    """Event-camera gesture recognition SNN (Amir et al. 2017 / IBM DVS128).
+def dvs_gesture_classifier(n_classes: int = 11, input_rate_hz: float = 100.0) -> Network:
+    """Build a feedforward network with 256 inputs for the events of a camera.
 
-    2-layer feedforward: 256 input -> 256 hidden -> n_classes output.
-    Poisson input simulates DVS event stream at 500 Hz.
+    256 inputs stand for 16 x 16 fields of the sensor, 256 neurons lie between
+    them and the output, one neuron for each gesture. All connections between
+    two layers have the same weight, with which their mean current holds the next
+    layer 20 % above its threshold when the inputs fire at 100 Hz.
 
-    Reference: Amir et al., CVPR 2017.
+    The gestures are those of Amir et al., CVPR 2017, who classify them with a
+    convolutional network; this one is not theirs.
+
+    Parameters
+    ----------
+    n_classes : int, default=11
+        Neurons of the output, one for each gesture.
+    input_rate_hz : float, default=100.0
+        Rate of each input, in spikes per second. The weights do not follow it.
+
+    Returns
+    -------
+    Network
+        Three populations with two projections, an input and a spike monitor for
+        the output.
     """
     seeds = count(43)
     lif_params = {
@@ -93,24 +150,38 @@ def dvs_gesture_classifier(n_classes: int = 11) -> Network:
     hid = Population(StochasticLIFNeuron, 256, label="dvs_hidden", params=lif_params)
     out = Population(StochasticLIFNeuron, n_classes, label="dvs_output", params=lif_params)
 
-    p_ih = Projection(inp, hid, weight=0.5, probability=0.2, seed=next(seeds))
-    p_ho = Projection(hid, out, weight=0.8, probability=0.4, seed=next(seeds))
+    w_ih = _drive_weight(1.2, n_input * 0.2, rate_hz=100.0, tau_ms=10.0)
+    w_ho = _drive_weight(1.2, 256 * 0.4, rate_hz=50.0, tau_ms=10.0)
+    p_ih = Projection(inp, hid, weight=w_ih, probability=0.2, seed=next(seeds))
+    p_ho = Projection(hid, out, weight=w_ho, probability=0.4, seed=next(seeds))
 
-    stim = PoissonInput(n_input, rate_hz=800.0, weight=2.0, seed=next(seeds))
+    stim = PoissonInput(n_input, rate_hz=input_rate_hz, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon = SpikeMonitor(out, label="gesture_spikes")
 
     return Network(inp, hid, out, p_ih, p_ho, stim, mon, seed=42)
 
 
-def shd_speech_classifier() -> Network:
-    """Spiking Heidelberg Digits (SHD) recurrent architecture.
+def shd_speech_classifier(input_rate_hz: float = 50.0) -> Network:
+    """Build a network with a recurrent layer for spoken digits.
 
-    Recurrent hidden layer with sparse recurrent connectivity,
-    projecting to 20-class readout.  Topology matches
-    Cramer et al. 2020, Table 2: 700 input -> 256 recurrent -> 20 out.
+    700 inputs, 256 recurrent neurons and 20 outputs, the numbers of channels and
+    classes of the Spiking Heidelberg Digits. With inputs of 50 Hz the recurrent
+    layer gets its threshold from them and about a fifth of it from itself; the
+    output is held 20 % above its threshold.
 
     Reference: Cramer et al., IEEE TNNLS 33(7), 2022.
+
+    Parameters
+    ----------
+    input_rate_hz : float, default=50.0
+        Rate of each input, in spikes per second. The weights do not follow it.
+
+    Returns
+    -------
+    Network
+        Three populations with three projections, an input and spike monitors for
+        the output and the recurrent layer.
     """
     seeds = count(43)
     lif_params = {
@@ -131,11 +202,14 @@ def shd_speech_classifier() -> Network:
     rec = Population(StochasticLIFNeuron, 256, label="shd_recurrent", params=rec_params)
     out = Population(StochasticLIFNeuron, 20, label="shd_output", params=rec_params)
 
-    p_ir = Projection(inp, rec, weight=0.3, probability=0.15, seed=next(seeds))
-    p_rr = Projection(rec, rec, weight=0.15, probability=0.1, seed=next(seeds))
-    p_ro = Projection(rec, out, weight=0.6, probability=0.3, seed=next(seeds))
+    w_ir = _drive_weight(1.0, 700 * 0.15, rate_hz=50.0, tau_ms=20.0)
+    w_rr = _drive_weight(0.2, 256 * 0.1, rate_hz=30.0, tau_ms=20.0)
+    w_ro = _drive_weight(1.2, 256 * 0.3, rate_hz=30.0, tau_ms=20.0)
+    p_ir = Projection(inp, rec, weight=w_ir, probability=0.15, seed=next(seeds))
+    p_rr = Projection(rec, rec, weight=w_rr, probability=0.1, seed=next(seeds))
+    p_ro = Projection(rec, out, weight=w_ro, probability=0.3, seed=next(seeds))
 
-    stim = PoissonInput(700, rate_hz=500.0, weight=2.0, seed=next(seeds))
+    stim = PoissonInput(700, rate_hz=input_rate_hz, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon = SpikeMonitor(out, label="shd_output_spikes")
     mon_rec = SpikeMonitor(rec, label="shd_recurrent_spikes")
@@ -217,13 +291,29 @@ def brunel_balanced_network(
 
 
 def cortical_column(n_layers: int = 6) -> Network:
-    """Potjans-Diesmann 2014 cortical microcircuit (scaled down).
+    """Build a small column of four layers after Potjans and Diesmann (2014).
 
-    4-layer column (L2/3, L4, L5, L6) with E and I populations per
-    layer, using Pospischil RS neurons (excitatory) and Golomb FS
-    neurons (inhibitory).  Sizes scaled to ~5% of the original model.
+    Every layer (L2/3, L4, L5, L6) has 50 regular-spiking excitatory and 10 or 15
+    fast-spiking inhibitory neurons. As in the paper each neuron has 1,500 to
+    2,900 background sources of 8 Hz. Their weight is chosen here: it gives a mean
+    current of 2 to an excitatory and of 3 to an inhibitory neuron, in the unit
+    of the models.
+
+    The neurons, sizes and connections are not those of the paper.
+    :class:`~sc_neurocore.network.cortical_column.CorticalColumn` has its
+    connection probabilities, neurons and synapses, at any scale.
 
     Reference: Potjans & Diesmann, Cerebral Cortex 24(3), 2014.
+
+    Parameters
+    ----------
+    n_layers : int, default=6
+        Layers to build, counted from the surface; at least one and at most four.
+
+    Returns
+    -------
+    Network
+        Two populations for each layer, each with an input and a spike monitor.
     """
     seeds = count(43)
     layer_names = ["L23", "L4", "L5", "L6"]
@@ -239,8 +329,16 @@ def cortical_column(n_layers: int = 6) -> Network:
     projections = []
 
     for i, name in enumerate(layer_names):
-        e = Population(PospischilNeuron, exc_sizes[i], label=f"{name}_E", params={"g_m": 0.07})
-        inh_pop = Population(GolombFSNeuron, inh_sizes[i], label=f"{name}_I")
+        e = Population(
+            PospischilNeuron,
+            exc_sizes[i],
+            label=f"{name}_E",
+            params={"g_m": 0.07},
+            substeps=_SUBSTEPS[PospischilNeuron],
+        )
+        inh_pop = Population(
+            GolombFSNeuron, inh_sizes[i], label=f"{name}_I", substeps=_SUBSTEPS[GolombFSNeuron]
+        )
         populations.extend([e, inh_pop])
         monitors.append(SpikeMonitor(e, label=f"{name}_E_spikes"))
         monitors.append(SpikeMonitor(inh_pop, label=f"{name}_I_spikes"))
@@ -267,25 +365,46 @@ def cortical_column(n_layers: int = 6) -> Network:
                 )
             )
 
-    # Thalamic Poisson drive into L4 E
-    l4_e = populations[2]
-    stim = PoissonInput(l4_e.n, rate_hz=800.0, weight=8.0, seed=next(seeds))
-    stim.target = l4_e
+    # Background: the sources of the paper at its rate, with the mean current that lets each kind of cell fire.
+    stimuli = []
+    for population in populations:
+        layer, kind = population.label.split("_")
+        sources = K_BG[f"{layer}{kind.lower()}"]
+        mean_current = 2.0 if kind == "E" else 3.0
+        weight = mean_current / (sources * BG_RATE / 1000.0)
+        stim = PoissonInput(
+            population.n, rate_hz=BG_RATE, weight=weight, seed=next(seeds), sources=sources
+        )
+        stim.target = population
+        stimuli.append(stim)
 
     net = Network(seed=42)
-    for obj in populations + projections + monitors + [stim]:
+    for obj in populations + projections + monitors + stimuli:
         net.add(obj)
     return net
 
 
 def central_pattern_generator(n_oscillators: int = 4) -> Network:
-    """Half-centre CPG for quadruped locomotion.
+    """Build pairs of half-centres that inhibit each other, as in models of walking.
 
-    Pairs of mutually inhibiting HindmarshRose oscillators produce
-    alternating burst patterns.  Adjacent pairs are coupled with
-    phase lag ~pi/2 (walk gait).
+    Each oscillator has a flexor and an extensor of five bursting Hindmarsh-Rose
+    neurons with mutual inhibition; the flexors excite each other in a ring. The
+    phases between them follow from the weights and are not set.
 
-    Reference: Ijspeert, Neural Networks 21(4), 2008, Sec. 3.
+    The model has no unit of time: a step of the network is 0.1 of its time.
+
+    Review of such generators: Ijspeert, Neural Networks 21(4), 2008.
+
+    Parameters
+    ----------
+    n_oscillators : int, default=4
+        Pairs of flexor and extensor.
+
+    Returns
+    -------
+    Network
+        Two populations for each oscillator, each with an input and a spike
+        monitor.
     """
     seeds = count(43)
     pops = []
@@ -326,13 +445,27 @@ def central_pattern_generator(n_oscillators: int = 4) -> Network:
 
 
 def decision_making_circuit(n_per_pool: int = 240) -> Network:
-    """Wang 2002 / Wong & Wang 2006 spiking attractor decision circuit.
+    """Build two excitatory pools that compete through common inhibition.
 
-    Two selective excitatory pools compete via a shared inhibitory
-    population.  Uses HH neurons for excitatory pools and WangBuzsaki
-    for inhibitory interneurons.
+    The plan of the circuit is that of Wang (2002): two selective pools with
+    strong connections within, a nonselective one, and inhibitory neurons that
+    all of them excite. The neurons are Hodgkin-Huxley and Wang-Buzsaki neurons
+    and the synapses act for one step. The slow excitation that holds a decision
+    in the paper is missing, so both pools keep firing at similar rates.
 
-    Reference: Wang, Neuron 36(5), 2002, Fig. 1.
+    Reference: Wang, Neuron 36(5), 2002.
+
+    Parameters
+    ----------
+    n_per_pool : int, default=240
+        Neurons of each selective pool. The nonselective one has a sixth of them
+        and at least 10, the inhibitory one a fourth and at least 15.
+
+    Returns
+    -------
+    Network
+        Four populations with nine projections, an input for each excitatory
+        population and spike monitors for the two pools.
     """
     seeds = count(43)
     pool_a = Population(HodgkinHuxleyNeuron, n_per_pool, label="pool_A")
@@ -340,14 +473,16 @@ def decision_making_circuit(n_per_pool: int = 240) -> Network:
     n_nonsel = max(10, n_per_pool // 6)
     nonsel = Population(HodgkinHuxleyNeuron, n_nonsel, label="nonselective")
     n_inh = max(15, n_per_pool // 4)
-    inh = Population(WangBuzsakiNeuron, n_inh, label="inhibitory")
+    inh = Population(
+        WangBuzsakiNeuron, n_inh, label="inhibitory", substeps=_SUBSTEPS[WangBuzsakiNeuron]
+    )
 
     # Wang 2002: potentiated recurrent within pool, cross-inhibition via I pool
     projs = [
         Projection(pool_a, pool_a, weight=3.0, probability=0.15, seed=next(seeds)),
         Projection(pool_b, pool_b, weight=3.0, probability=0.15, seed=next(seeds)),
-        Projection(pool_a, inh, weight=2.0, probability=0.2, seed=next(seeds)),
-        Projection(pool_b, inh, weight=2.0, probability=0.2, seed=next(seeds)),
+        Projection(pool_a, inh, weight=0.2, probability=0.2, seed=next(seeds)),
+        Projection(pool_b, inh, weight=0.2, probability=0.2, seed=next(seeds)),
         Projection(inh, pool_a, weight=-4.0, probability=0.3, seed=next(seeds)),
         Projection(inh, pool_b, weight=-4.0, probability=0.3, seed=next(seeds)),
         Projection(nonsel, pool_a, weight=1.0, probability=0.1, seed=next(seeds)),
@@ -355,11 +490,11 @@ def decision_making_circuit(n_per_pool: int = 240) -> Network:
         Projection(nonsel, inh, weight=1.0, probability=0.1, seed=next(seeds)),
     ]
 
-    stim_a = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0, seed=next(seeds))
+    stim_a = PoissonInput(n_per_pool, rate_hz=800.0, weight=5.0, seed=next(seeds))
     stim_a.target = pool_a
-    stim_b = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0, seed=next(seeds))
+    stim_b = PoissonInput(n_per_pool, rate_hz=800.0, weight=5.0, seed=next(seeds))
     stim_b.target = pool_b
-    stim_ns = PoissonInput(n_nonsel, rate_hz=600.0, weight=10.0, seed=next(seeds))
+    stim_ns = PoissonInput(n_nonsel, rate_hz=800.0, weight=5.0, seed=next(seeds))
     stim_ns.target = nonsel
 
     mon_a = SpikeMonitor(pool_a, label="pool_A_spikes")
@@ -371,15 +506,23 @@ def decision_making_circuit(n_per_pool: int = 240) -> Network:
 
 
 def working_memory_circuit(n_neurons: int = 500) -> Network:
-    """Build the legacy SC project-derived working-memory approximation.
+    """Build a ring of excitatory neurons with inhibition, after models of memory.
 
-    Ring of NMDA-based excitatory neurons with distance-dependent
-    connectivity and uniform inhibition.  Transient cue creates a
-    persistent activity bump encoding a remembered location.
+    Excitatory neurons are connected with their neighbours on a ring and with
+    inhibitory ones at random. Every excitatory neuron has the same input: there
+    is no cue and no bump of activity. This network does not reproduce that of
+    Compte et al. (2000), which :mod:`sc_neurocore.network.sc_compte_wm`
+    approaches with 2,560 neurons.
 
-    This 500-cell convenience network is inspired by spatial working-memory
-    attractors but does not reproduce the Compte et al. 2000 2,560-cell
-    network and therefore carries no source-equivalence claim.
+    Parameters
+    ----------
+    n_neurons : int, default=500
+        Neurons, four fifths of them excitatory.
+
+    Returns
+    -------
+    Network
+        Two populations with four projections, an input and two spike monitors.
     """
     seeds = count(43)
     n_exc = int(0.8 * n_neurons)
@@ -389,17 +532,20 @@ def working_memory_circuit(n_neurons: int = 500) -> Network:
         CompteWMNeuron,
         n_exc,
         label="wm_exc",
-        params={"g_nmda": 0.165, "g_ampa": 0.005, "tau_nmda": 100.0, "mg": 1.0},
+        params={"g_nmda": 0.165, "g_ampa": 0.005, "tau_nmda": 100.0, "mg": 1.0, "dt": 0.1},
+        substeps=_SUBSTEPS[CompteWMNeuron],
     )
-    inh = Population(WangBuzsakiNeuron, n_inh, label="wm_inh")
+    inh = Population(
+        WangBuzsakiNeuron, n_inh, label="wm_inh", substeps=_SUBSTEPS[WangBuzsakiNeuron]
+    )
 
-    exc_conn = ring_topology(n_exc, k=min(20, n_exc // 4), weight=0.5)
-    p_ee = Projection(exc, exc, weight=0.5, topology=exc_conn)
-    p_ei = Projection(exc, inh, weight=2.0, probability=0.3, seed=next(seeds))
-    p_ie = Projection(inh, exc, weight=-3.0, probability=0.3, seed=next(seeds))
+    exc_conn = ring_topology(n_exc, k=min(20, n_exc // 4), weight=0.2)
+    p_ee = Projection(exc, exc, weight=0.2, topology=exc_conn)
+    p_ei = Projection(exc, inh, weight=0.4, probability=0.3, seed=next(seeds))
+    p_ie = Projection(inh, exc, weight=-0.1, probability=0.3, seed=next(seeds))
     p_ii = Projection(inh, inh, weight=-2.0, probability=0.2, seed=next(seeds))
 
-    stim = PoissonInput(n_exc, rate_hz=800.0, weight=10.0, seed=next(seeds))
+    stim = PoissonInput(n_exc, rate_hz=800.0, weight=0.6, seed=next(seeds))
     stim.target = exc
 
     mon_e = SpikeMonitor(exc, label="wm_exc_spikes")
@@ -409,24 +555,35 @@ def working_memory_circuit(n_neurons: int = 500) -> Network:
 
 
 def auditory_processing(n_channels: int = 32) -> Network:
-    """Cochlear filterbank -> SNN spectro-temporal processing.
+    """Build a chain of three populations after the first stages of hearing.
 
-    Tonotopic input layer (one population per frequency channel) ->
-    lateral inhibition (onset detection) -> integration layer.
-    HodgkinHuxley neurons model auditory nerve fibre dynamics.
+    Neurons that stand for frequency channels excite a population that inhibits
+    itself, and this one excites a population that integrates. The connections
+    are random and do not follow the order of the channels.
 
-    Reference: Goodman & Brette, Front. Neurosci. 4, 2010.
+    Parameters
+    ----------
+    n_channels : int, default=32
+        Neurons of the first and of the second population; the third has half.
+
+    Returns
+    -------
+    Network
+        Three populations with three projections, an input and spike monitors for
+        the first and the last population.
     """
     seeds = count(43)
     cochlear = Population(HodgkinHuxleyNeuron, n_channels, label="cochlear")
-    onset = Population(WangBuzsakiNeuron, n_channels, label="onset")
+    onset = Population(
+        WangBuzsakiNeuron, n_channels, label="onset", substeps=_SUBSTEPS[WangBuzsakiNeuron]
+    )
     integr = Population(HodgkinHuxleyNeuron, max(1, n_channels // 2), label="integration")
 
     p_co = Projection(cochlear, onset, weight=3.0, probability=0.4, seed=next(seeds))
     p_oo = Projection(onset, onset, weight=-2.0, probability=0.2, seed=next(seeds))
     p_oi = Projection(onset, integr, weight=3.0, probability=0.3, seed=next(seeds))
 
-    stim = PoissonInput(n_channels, rate_hz=800.0, weight=15.0, seed=next(seeds))
+    stim = PoissonInput(n_channels, rate_hz=800.0, weight=6.0, seed=next(seeds))
     stim.target = cochlear
 
     mon_c = SpikeMonitor(cochlear, label="cochlear_spikes")
@@ -436,14 +593,28 @@ def auditory_processing(n_channels: int = 32) -> Network:
 
 
 def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Network:
-    """Simple/complex cell model of primary visual cortex.
+    """Build populations of simple and complex cells, one pair for each orientation.
 
-    Orientation-tuned simple cells (HodgkinHuxley) feed into complex
-    cells (WangBuzsaki) that pool over phase.  Cross-orientation
-    inhibition sharpens selectivity.
+    The simple cells of an orientation excite its complex cells and inhibit the
+    simple cells of the others, the closer in angle the stronger. Every
+    orientation gets an input of the same rate: give them different rates to
+    show an edge.
 
-    Reference: Hubel & Wiesel, J. Physiol. 160, 1962;
-               Carandini & Heeger, Nat. Rev. Neurosci. 13, 2012.
+    References: Hubel & Wiesel, J. Physiol. 160, 1962; Carandini & Heeger,
+    Nat. Rev. Neurosci. 13, 2012.
+
+    Parameters
+    ----------
+    n_orientation : int, default=8
+        Orientations between 0 and 180 degrees.
+    n_per_orientation : int, default=50
+        Simple cells of an orientation; it has half as many complex cells.
+
+    Returns
+    -------
+    Network
+        Two populations for each orientation with their spike monitors, and an
+        input for each population of simple cells.
     """
     seeds = count(43)
     simple_pops = []
@@ -455,12 +626,17 @@ def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Net
     for i in range(n_orientation):
         deg = i * 180 // n_orientation
         s = Population(HodgkinHuxleyNeuron, n_per_orientation, label=f"simple_{deg}deg")
-        c = Population(WangBuzsakiNeuron, n_complex, label=f"complex_{deg}deg")
+        c = Population(
+            WangBuzsakiNeuron,
+            n_complex,
+            label=f"complex_{deg}deg",
+            substeps=_SUBSTEPS[WangBuzsakiNeuron],
+        )
         simple_pops.append(s)
         complex_pops.append(c)
         mons.append(SpikeMonitor(s, label=f"simple_{i}_spikes"))
         mons.append(SpikeMonitor(c, label=f"complex_{i}_spikes"))
-        projs.append(Projection(s, c, weight=3.0, probability=0.5, seed=next(seeds)))
+        projs.append(Projection(s, c, weight=1.0, probability=0.5, seed=next(seeds)))
 
     for i in range(n_orientation):
         for j in range(n_orientation):
@@ -476,7 +652,7 @@ def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Net
 
     stims = []
     for s in simple_pops:
-        stim = PoissonInput(n_per_orientation, rate_hz=800.0, weight=15.0, seed=next(seeds))
+        stim = PoissonInput(n_per_orientation, rate_hz=800.0, weight=6.0, seed=next(seeds))
         stim.target = s
         stims.append(stim)
 

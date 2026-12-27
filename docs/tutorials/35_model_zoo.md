@@ -49,9 +49,9 @@ inh_spikes 111
 Each builder sets the seed, so two runs of the same network give the same spikes. The parameter `eta` sets the external
 input of this network and `g` the strength of its inhibition; the rate rises with the first and falls with the second.
 
-The inputs of other networks do not fit as well. The outputs of the three classifiers fire in almost every step, at
-about 980 spikes per second. In `cortical_column` the opposite holds: only one of its eight populations fires in the first
-tenth of a second. Set the inputs yourself before you compare a network with its source.
+The inputs and weights of all ten networks are chosen so that every population fires and none fires in every step. The
+[API page](../api/model_zoo.md) lists the rates. They are not those of the sources, whose neurons, sizes and synapses
+differ.
 
 ## 2. Look Inside
 

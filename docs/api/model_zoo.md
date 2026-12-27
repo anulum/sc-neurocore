@@ -9,32 +9,48 @@
 # Model Zoo
 
 **Module:** `sc_neurocore.model_zoo`
-**Sub-modules:** `configs` (10 architecture builders), `pretrained` (loader of fixed initial weights)
-**Family:** Pre-configured network-level SNN architectures
-**Purpose:** One-call construction of complete, runnable spiking neural networks
 
----
-
-## Overview
-
-The Model Zoo provides factory functions that return fully wired
-`Network` objects — populations, projections, stimuli, and monitors —
-ready for `net.run(duration)`. Each architecture is parameterised from
-a published neuroscience reference and uses biologically plausible
-parameter values from the cited papers.
-
-No network of the zoo is trained. The builders use random initial
-weights (Xavier/Glorot or uniform). The separate function
-`load_pretrained()` loads fixed initial weights, also random, from
-`.npz` files for the three classifier architectures.
+Ten functions build ready spiking networks: each returns a `Network` with its populations, projections, inputs and
+monitors, ready for `network.run`. The structure follows a published network or circuit at a smaller size. The sizes,
+weights and inputs are chosen here, so that every population fires and none fires in every step. The rates are not those
+of the source, and no network is trained.
 
 ```python
 from sc_neurocore.model_zoo import brunel_balanced_network
 
 net = brunel_balanced_network(n_exc=800, n_inh=200)
-net.run(1.0)  # 1 second simulation
+net.run(1.0)  # one second
 print(net.spike_monitors[0].count)
 ```
+
+**One step is 1 ms.** Run the networks with the default `dt=0.001`. The neuron models have steps of different lengths,
+so a population takes as many of them as make 1 ms: ten of `PospischilNeuron`, `GolombFSNeuron` and, with the step of
+0.1 ms set here, `CompteWMNeuron`, two of `WangBuzsakiNeuron`, one of `HodgkinHuxleyNeuron` and `StochasticLIFNeuron`.
+`HindmarshRoseNeuron` has no unit of time; its step is 0.1 of its own time.
+
+**A synapse acts for one step.** A spike adds the weight of the connection to the input current of the target for one
+step. There are no slow synaptic currents, so circuits whose source needs them do not show its behaviour.
+
+## Rates
+
+Spikes per second and neuron in the first 200 ms of each network with its default parameters, backend `python`.
+
+| Network | Population | Rate |
+|---|---|---:|
+| `mnist_classifier` | input, hidden, output | 99, 53, 72 |
+| `dvs_gesture_classifier` | input, hidden, output | 99, 53, 61 |
+| `shd_speech_classifier` | input, recurrent, output | 50, 25, 25 |
+| `brunel_balanced_network` | excitatory, inhibitory | 61, 57 |
+| `cortical_column` | excitatory of L2/3, L4, L5, L6 | 6, 5, 7, 7 |
+| | inhibitory of L2/3, L4, L5, L6 | 34, 34, 34, 35 |
+| `central_pattern_generator` | flexors, extensors | 17 to 19, 17 to 20 |
+| `decision_making_circuit` | pool A, pool B | 56, 60 |
+| | nonselective, inhibitory | 36, 67 |
+| `working_memory_circuit` | excitatory, inhibitory | 38, 38 |
+| `auditory_processing` | cochlear, onset, integration | 43, 52, 37 |
+| `visual_cortex_v1` | simple, complex cells | 42 to 46, 56 to 63 |
+
+`tests/test_model_zoo_rates.py` holds every rate between 2 and 150.
 
 ---
 
@@ -42,78 +58,46 @@ print(net.spike_monitors[0].count)
 
 ### 1. mnist_classifier
 
-**Reference:** Zenke & Ganguli, Neural Computation 30(6), 2018 (SuperSpike)
-**Topology:** 784 → n_hidden → 10 feedforward
-**Neuron model:** StochasticLIFNeuron (all layers)
+**Structure:** 784 → `n_hidden` → 10, no connections within a layer
+**Neurons:** `StochasticLIFNeuron` with a time constant of 10 ms and a threshold of 1, without noise
+**Learning in networks of this kind:** Zenke & Ganguli, Neural Computation 30(6), 2018
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 3 | input (784), hidden (configurable), output (10) |
-| Projections | 2 | input→hidden, hidden→output |
-| Stimuli | 1 | PoissonInput(784, rate=500Hz, weight=2.0) |
-| Monitors | 2 | output_spikes, hidden_spikes |
+- `n_hidden` (int, default=128): neurons of the layer in the middle
+- `input_rate_hz` (float, default=100.0): rate of every input
+- Connection probability: 0.3 (input → hidden), 0.5 (hidden → output)
+- All connections between two layers have the same weight. With inputs of 100 Hz, or a hidden layer of 50 Hz, their mean
+  current holds the next layer 20 % above its threshold: `w = 1000 · 1.2 / (connections · rate · 10 ms)`
 
-**Parameters:**
-
-- `n_hidden` (int, default=128): Hidden layer size
-- LIF params: τ_mem=10ms, v_threshold=1.0, v_rest=0.0, v_reset=0.0, noise_std=0.0
-- Weight scaling: Xavier-uniform — w_ih = √(2/784) × 20, w_ho = √(2/n_hidden) × 20
-- Connection probability: 0.3 (input→hidden), 0.5 (hidden→output)
-
-**Intended use:** Feedforward classification of rate-coded MNIST digits.
-The Poisson input layer encodes pixel intensities as spike rates. The
-hidden layer performs nonlinear feature extraction. The output layer
-provides a winner-take-all readout (highest firing neuron = predicted digit).
+Every input fires at the same rate, so the network shows no image. To show one, replace the input by one with a rate for
+each pixel, and train the weights before you read a digit from the output.
 
 ---
 
 ### 2. dvs_gesture_classifier
 
-**Reference:** Amir et al., CVPR 2017 (IBM DVS128 gesture recognition)
-**Topology:** 256 → 256 → n_classes feedforward
-**Neuron model:** StochasticLIFNeuron (all layers)
+**Structure:** 256 → 256 → `n_classes`
+**Neurons:** as in the network for digits
+**Data the sizes are meant for:** the gestures of Amir et al., CVPR 2017, seen through 16 × 16 fields of the camera
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 3 | input (256), hidden (256), output (n_classes) |
-| Projections | 2 | input→hidden, hidden→output |
-| Stimuli | 1 | PoissonInput(256, rate=800Hz, weight=2.0) |
-| Monitors | 1 | gesture_spikes (output only) |
+- `n_classes` (int, default=11): neurons of the output, one for each gesture
+- `input_rate_hz` (float, default=100.0): rate of every input
+- Connection probability: 0.2 (input → hidden), 0.4 (hidden → output)
+- Weights by the same rule as above
 
-**Parameters:**
-
-- `n_classes` (int, default=11): Number of gesture classes (DVS128 has 11)
-- Weight: w_ih=0.5, w_ho=0.8 (uniform, not Xavier)
-- Connection probability: 0.2 (input→hidden), 0.4 (hidden→output)
-
-**Intended use:** Event-camera gesture classification. The 256-neuron input
-layer represents 16×16 spatial pixels of a DVS128 event stream. Poisson
-input at 800 Hz simulates realistic event rates from dynamic gestures.
+Amir et al. classify the gestures with a convolutional network. This one is not theirs.
 
 ---
 
 ### 3. shd_speech_classifier
 
-**Reference:** Cramer et al., IEEE TNNLS 33(7), 2022 (Spiking Heidelberg Digits)
-**Topology:** 700 → 256 (recurrent) → 20
-**Neuron model:** StochasticLIFNeuron (all layers)
+**Structure:** 700 → 256 with recurrent connections → 20, the channels and classes of the Spiking Heidelberg Digits
+**Neurons:** `StochasticLIFNeuron`; the recurrent and the output layer have a time constant of 20 ms
+**Data the sizes are meant for:** Cramer et al., IEEE TNNLS 33(7), 2022
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 3 | input (700), recurrent (256), output (20) |
-| Projections | 3 | input→rec, rec→rec (recurrent), rec→output |
-| Stimuli | 1 | PoissonInput(700, rate=500Hz, weight=2.0) |
-| Monitors | 2 | shd_output_spikes, shd_recurrent_spikes |
-
-**Key design features:**
-
-- **Recurrent connectivity:** The rec→rec projection (weight=0.15, p=0.1)
-  creates temporal memory — the recurrent layer integrates information
-  across time, critical for speech recognition.
-- **Longer time constant:** Recurrent layer uses τ_mem=20ms (vs input τ_mem=10ms),
-  allowing slower integration dynamics that match speech timescales.
-- **20-class output:** Corresponds to the 20 spoken digits in the SHD dataset
-  (0–9 in German and English).
+- `input_rate_hz` (float, default=50.0): rate of every input
+- Connection probability: 0.15 (input → recurrent), 0.1 (recurrent → recurrent), 0.3 (recurrent → output)
+- With inputs of 50 Hz their mean current brings the recurrent layer to its threshold; at 30 Hz the layer adds a fifth of
+  the threshold to itself and holds the output 20 % above its own
 
 ---
 
@@ -163,233 +147,101 @@ The global oscillations of the paper need its size, its weak connections and a s
 
 ### 5. cortical_column
 
-**Reference:** Potjans & Diesmann, Cerebral Cortex 24(3), 2014
-**Topology:** 4-layer column (L2/3, L4, L5, L6) with E+I per layer
-**Neuron models:** PospischilNeuron (excitatory RS), GolombFSNeuron (inhibitory FS)
+**After:** Potjans & Diesmann, Cerebral Cortex 24(3), 2014
+**Structure:** four layers (L2/3, L4, L5, L6), each with an excitatory and an inhibitory population
+**Neurons:** `PospischilNeuron` (excitatory, regular spiking), `GolombFSNeuron` (inhibitory, fast spiking)
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 8 | 4 layers × 2 (E+I) |
-| Projections | 15 | 12 intra-layer (3 per layer) + 3 inter-layer feedforward |
-| Stimuli | 1 | PoissonInput(L4_E, rate=800Hz, weight=8.0) thalamic drive |
-| Monitors | 8 | one per population |
+- `n_layers` (int, default=6): layers to build, counted from the surface; at most four are there
+- 50 excitatory neurons in each layer; 15 inhibitory ones in L2/3 and L4, 10 in L5 and L6
+- Within a layer: E→I weight 2 with probability 0.2, I→E weight −3 with 0.2, E→E weight 1 with 0.1
+- Between layers: L4→L2/3, L2/3→L5 and L5→L6, excitatory, weight 1.5 with probability 0.1
+- Background: 1,500 to 2,900 sources of 8 Hz for each neuron, the numbers of the paper. Their weight is chosen here: the
+  mean current is 2 for an excitatory and 3 for an inhibitory neuron, in the unit of the models
 
-**Layer sizes (scaled to ~5% of original):**
-
-| Layer | E neurons | I neurons |
-|-------|-----------|-----------|
-| L2/3 | 50 | 15 |
-| L4 | 50 | 15 |
-| L5 | 50 | 10 |
-| L6 | 50 | 10 |
-
-**Intra-layer connectivity (per layer):**
-
-- E→I: weight=2.0, probability=0.2
-- I→E: weight=−3.0, probability=0.2
-- E→E: weight=1.0, probability=0.1
-
-**Feedforward (inter-layer):**
-
-- L4_E → L23_E (thalamocortical relay)
-- L23_E → L5_E (corticofugal output)
-- L5_E → L6_E (deep layer feedback)
-- All: weight=1.5, probability=0.1
-
-**Key design:** Thalamic drive enters L4 (the granular layer), propagates
-upward to L2/3 (superficial), downward to L5 (output) and L6 (feedback).
-This matches the canonical cortical microcircuit.
-
-**Parameters:**
-
-- `n_layers` (int, default=6, effective max=4): Number of layers to include
-- PospischilNeuron params: g_m=0.07 (slow M-type current for regular spiking)
+The neurons, the sizes and the connections are not those of the paper. [`CorticalColumn`](cortical_column.md) has its
+connection probabilities, neurons and synapses, at any scale.
 
 ---
 
 ### 6. central_pattern_generator
 
-**Reference:** Ijspeert, Neural Networks 21(4), 2008, Sec. 3
-**Topology:** Half-centre oscillator pairs with inter-pair phase coupling
-**Neuron model:** HindmarshRoseNeuron (bursting)
+**After:** models of walking with half-centres; review by Ijspeert, Neural Networks 21(4), 2008
+**Structure:** pairs of a flexor and an extensor that inhibit each other; the flexors excite each other in a ring
+**Neurons:** `HindmarshRoseNeuron` with b = 3, r = 0.005 and s = 4, five in each population
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 2 × n_oscillators | flexor + extensor per oscillator, 5 neurons each |
-| Projections | 3 × n_oscillators | 2 mutual inh + 1 inter-oscillator coupling |
-| Stimuli | 2 × n_oscillators | PoissonInput per half-centre (800Hz, weight=5.0) |
-| Monitors | 2 × n_oscillators | one per half-centre |
+- `n_oscillators` (int, default=4): pairs of flexor and extensor
+- Within a pair: weight −2 with probability 0.8, both ways
+- Along the ring: weight 1 with probability 0.5
+- Input of every population: 800 Hz, weight 5
 
-**Parameters:**
-
-- `n_oscillators` (int, default=4): Number of oscillator pairs (4 = quadruped)
-- HindmarshRose params: b=3.0, r=0.005, s=4.0 (bursting regime)
-- Mutual inhibition: weight=−2.0, probability=0.8 (within pair)
-- Inter-oscillator coupling: weight=1.0, probability=0.5 (excitatory, circular)
-
-**How it works:**
-
-1. Each oscillator pair consists of a flexor and extensor half-centre
-2. Mutual inhibition (−2.0) ensures alternation: when flexor bursts,
-   extensor is suppressed, and vice versa
-3. Inter-oscillator coupling (flex[i] → flex[i+1]) creates phase lag
-   between adjacent pairs, producing walk/trot/gallop gaits
-4. Circular topology: last oscillator couples back to first
-
-**Locomotion gaits** (set by coupling weight and phase lag):
-
-- Walk: π/2 phase lag between adjacent limbs
-- Trot: π phase lag between diagonal limbs
-- Gallop: near-synchronous fore/hind
+The phases between the pairs follow from the weights. No gait is set, and none was looked for in the activity.
 
 ---
 
 ### 7. decision_making_circuit
 
-**Reference:** Wang, Neuron 36(5), 2002, Fig. 1
-**Topology:** Two competing excitatory pools + shared inhibition (attractor)
-**Neuron models:** HodgkinHuxleyNeuron (excitatory), WangBuzsakiNeuron (inhibitory)
+**After:** Wang, Neuron 36(5), 2002
+**Structure:** two selective pools with strong connections within, a nonselective pool, common inhibitory neurons
+**Neurons:** `HodgkinHuxleyNeuron` (excitatory), `WangBuzsakiNeuron` (inhibitory)
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 4 | pool_A, pool_B, nonselective, inhibitory |
-| Projections | 9 | A→A, B→B, A→I, B→I, I→A, I→B, NS→A, NS→B, NS→I |
-| Stimuli | 3 | PoissonInput for A, B, nonselective |
-| Monitors | 2 | pool_A_spikes, pool_B_spikes |
+- `n_per_pool` (int, default=240): neurons of each selective pool. The nonselective pool has a sixth of them and at least
+  10, the inhibitory population a fourth and at least 15
+- Within a pool weight 3, pool → inhibitory 0.2, inhibitory → pool −4, nonselective → all others 1
+- Input of the three excitatory populations: 800 Hz, weight 5
 
-**Parameters:**
-
-- `n_per_pool` (int, default=240): Neurons per selective pool
-- Pool A/B drive: 800Hz, weight=15.0
-- Nonselective drive: 600Hz, weight=10.0
-- n_nonsel = max(10, n_per_pool // 6)
-- n_inh = max(15, n_per_pool // 4)
-
-**Connectivity weights:**
-
-- Within-pool recurrent: 3.0 (potentiated NMDA-like)
-- Pool→Inhibitory: 2.0
-- Inhibitory→Pool: −4.0 (cross-inhibition via shared I pool)
-- Nonselective→All: 1.0
-
-**Attractor dynamics:** Potentiated recurrent excitation within each pool
-creates bistable attractors. When one pool "wins" (receives slightly more
-input), its firing rate increases, which drives the shared inhibitory pool,
-which suppresses the competing pool — positive feedback leading to a
-categorical decision. This is the neural basis of perceptual decision-making
-as modelled by Wang 2002 and Wong & Wang 2006.
+In the paper slow excitation through NMDA receptors lets one pool win and stay active. The synapses here act for one step,
+so both pools keep firing at similar rates and no decision is made. Give the pools different inputs to see the inhibition
+between them at work.
 
 ---
 
 ### 8. working_memory_circuit
 
-**Identity:** Legacy SC project-derived working-memory approximation; not the
-Compte et al. (2000) 2,560-cell network
-**Topology:** Ring attractor with NMDA-based persistent activity
-**Neuron models:** CompteWMNeuron (excitatory), WangBuzsakiNeuron (inhibitory)
+**After:** ring models of spatial memory; this network is the project's own and not the one of Compte et al. (2000)
+**Structure:** excitatory neurons connected with their neighbours on a ring, inhibitory neurons connected at random
+**Neurons:** `CompteWMNeuron` (excitatory), `WangBuzsakiNeuron` (inhibitory)
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 2 | excitatory (80%), inhibitory (20%) |
-| Projections | 4 | E→E (ring), E→I, I→E, I→I |
-| Stimuli | 1 | PoissonInput(n_exc, rate=800Hz, weight=5.0) |
-| Monitors | 2 | wm_exc_spikes, wm_inh_spikes |
+- `n_neurons` (int, default=500): four fifths of them excitatory
+- On the ring: up to 20 neighbours on each side, weight 0.2
+- E→I weight 0.4 with probability 0.3, I→E −0.1 with 0.3, I→I −2 with 0.2
+- Input of the excitatory neurons: 800 Hz, weight 0.6. The model refuses voltages outside its range, which stronger
+  inputs reach
 
-**Parameters:**
-
-- `n_neurons` (int, default=500): Total neurons (80% E, 20% I)
-- CompteWMNeuron params: g_nmda=0.165, g_ampa=0.005, τ_nmda=100ms, Mg²⁺=1.0
-- E→E: ring_topology with k nearest neighbours, weight=0.5
-- E→I: weight=2.0, probability=0.3
-- I→E: weight=−3.0, probability=0.3
-- I→I: weight=−2.0, probability=0.2
-
-**Ring topology:** The E→E projection uses distance-dependent connectivity
-via `ring_topology(n_exc, k, weight)`. Each neuron connects to its k
-nearest neighbours in both directions on the ring. This creates a bump
-attractor: a localised pattern of activity that persists after a transient
-cue, encoding a remembered spatial location.
-
-**NMDA kinetics:** The slow τ_nmda=100ms time constant is critical for
-persistent activity — it provides temporal integration long enough to
-sustain the bump without external drive. The Mg²⁺ block voltage-dependence
-creates the nonlinearity needed for bistability.
+Every excitatory neuron has the same input: there is no cue, and no bump of activity that would remember one. The page
+[SC Compte Working Memory Network](sc_compte_wm_network.md) describes the approach to the published network.
 
 ---
 
 ### 9. auditory_processing
 
-**Reference:** Goodman & Brette, Front. Neurosci. 4, 2010
-**Topology:** Cochlear → onset detection → integration
-**Neuron models:** HodgkinHuxleyNeuron (cochlear, integration), WangBuzsakiNeuron (onset)
+**After:** the first stages of hearing, in outline
+**Structure:** cochlear → onset → integration; the onset population inhibits itself
+**Neurons:** `HodgkinHuxleyNeuron` (cochlear, integration), `WangBuzsakiNeuron` (onset)
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 3 | cochlear (n_channels), onset (n_channels), integration (n_channels//2) |
-| Projections | 3 | cochlear→onset, onset→onset (lateral inh), onset→integration |
-| Stimuli | 1 | PoissonInput(n_channels, rate=800Hz, weight=15.0) targets cochlear |
-| Monitors | 2 | cochlear_spikes, integration_spikes |
+- `n_channels` (int, default=32): neurons of the first and of the second population; the third has half
+- Cochlear → onset weight 3 with probability 0.4, within onset −2 with 0.2, onset → integration 3 with 0.3
+- Input of the cochlear population: 800 Hz, weight 6
 
-**Parameters:**
-
-- `n_channels` (int, default=32): Tonotopic frequency channels
-- cochlear→onset: weight=3.0, probability=0.4
-- onset→onset: weight=−2.0, probability=0.2 (lateral inhibition)
-- onset→integration: weight=3.0, probability=0.3
-
-**Processing pipeline:**
-
-1. **Cochlear layer:** HH neurons model auditory nerve fibre dynamics.
-   Each neuron represents one frequency channel of a gammatone filterbank.
-2. **Onset layer:** WangBuzsaki fast-spiking neurons with lateral inhibition
-   (−2.0) detect sound onsets — only transient changes pass through.
-3. **Integration layer:** HH neurons pool across onset channels, creating
-   a spectro-temporal representation for downstream decoding.
-
-**Lateral inhibition:** The onset→onset inhibitory connectivity sharpens
-frequency selectivity and implements a temporal derivative: constant tones
-are suppressed, onsets/offsets are amplified. This matches the function of
-bushy cells in the cochlear nucleus.
+The connections are random and do not follow the order of the channels, so the network has no frequency selectivity. The
+names of the populations say what they stand for in the pathway, not what was measured here.
 
 ---
 
 ### 10. visual_cortex_v1
 
-**Reference:** Hubel & Wiesel, J. Physiol. 160, 1962; Carandini & Heeger, Nat. Rev. Neurosci. 13, 2012
-**Topology:** Orientation-tuned simple cells → complex cells + cross-orientation inhibition
-**Neuron models:** HodgkinHuxleyNeuron (simple), WangBuzsakiNeuron (complex)
+**After:** Hubel & Wiesel, J. Physiol. 160, 1962; Carandini & Heeger, Nat. Rev. Neurosci. 13, 2012
+**Structure:** for each orientation simple cells that excite complex cells; simple cells of different orientations
+inhibit each other
+**Neurons:** `HodgkinHuxleyNeuron` (simple), `WangBuzsakiNeuron` (complex)
 
-| Component | Count | Notes |
-|-----------|-------|-------|
-| Populations | 2 × n_orientation | n_orient simple + n_orient complex |
-| Projections | n_orient + n_orient×(n_orient−1) | feedforward + cross-orientation |
-| Stimuli | n_orientation | PoissonInput per simple cell population |
-| Monitors | 2 × n_orientation | one per population |
+- `n_orientation` (int, default=8): orientations between 0 and 180 degrees
+- `n_per_orientation` (int, default=50): simple cells of an orientation; it has half as many complex cells
+- Simple → complex: weight 1 with probability 0.5
+- Between orientations: weight −1/(1 + d) with probability 0.1, d being the distance on the circle of orientations:
+  −1/2 for neighbours, −1/5 for the farthest of eight
+- Input of every population of simple cells: 800 Hz, weight 6
 
-**Parameters:**
-
-- `n_orientation` (int, default=8): Number of orientation channels
-- `n_per_orientation` (int, default=50): Neurons per simple cell population
-- n_complex = max(1, n_per_orientation // 2)
-- Simple→complex: weight=3.0, probability=0.5 (feedforward)
-- Cross-orientation: weight = −1/(1+dist), probability=0.1
-
-**Cross-orientation inhibition:**
-Weight decreases with orientation distance:
-
-- Adjacent (dist=1): w = −1/2 = −0.500
-- Two apart (dist=2): w = −1/3 = −0.333
-- Three apart (dist=3): w = −1/4 = −0.250
-- Furthest (dist=4, for 8 orientations): w = −1/5 = −0.200
-
-This implements the normalization model of Carandini & Heeger (2012):
-each orientation suppresses non-preferred orientations proportional to
-their similarity, sharpening tuning curves and creating contrast invariance.
-
-**Simple→complex cell transformation:** Simple cells are orientation-tuned
-and phase-sensitive. Complex cells pool over phase (via the feedforward
-projection) to achieve phase invariance — they respond to their preferred
-orientation regardless of the bar's position within their receptive field.
+All orientations get the same input, so no population prefers one. Give them different rates to show an edge.
 
 ---
 
@@ -443,6 +295,9 @@ net = load_pretrained("mnist")
 net.run(0.1)
 print(net.spike_monitors[0].count)
 ```
+
+About half of the weights are negative and their currents nearly cancel. The function therefore sets faster inputs than the
+builders do, 500 Hz for `"mnist"` and `"shd"` and 800 Hz for `"dvs_gesture"`, so that the output fires.
 
 **Error handling:**
 
@@ -518,41 +373,6 @@ model_zoo.configs.<builder>()
 6. Update plasticity (if any)
 7. Apply FIM feedback (if fim_lambda > 0)
 
-**Seed determinism:** All builders use `seed=42`. Two identical calls
-produce identical spike counts and spike trains.
-
----
-
-## Performance
-
-Measured on Intel Xeon E5-2620v4 (ML350 Gen8), Python 3.12, backend="python".
-
-| Architecture | Neurons | Throughput (neuron-steps/s) | Duration tested |
-|-------------|---------|---------------------------|-----------------|
-| mnist (n_hidden=16) | 810 | ~75K | 50ms |
-| dvs (n_classes=4) | 516 | ~70K | 50ms |
-| shd | 976 | ~55K | 50ms |
-| brunel (50/12) | 62 | ~120K | 50ms |
-| cortical (2 layers) | 130 | ~15K | 50ms |
-| cpg (2 oscillators) | 20 | ~18K | 50ms |
-| decision (n_per_pool=10) | 37 | ~20K | 50ms |
-| wm (n_neurons=50) | 50 | ~12K | 50ms |
-| auditory (n_ch=8) | 20 | ~25K | 50ms |
-| v1 (n_orient=2, n_per=5) | 15 | ~30K | 50ms |
-
-**Bottleneck analysis:**
-
-- Feedforward LIF networks (mnist, dvs, shd) are fastest — simple
-  neuron model, no recurrence overhead
-- Biophysical models (cortical, cpg, decision, wm) are 3–5× slower due to
-  multi-compartment HH/HR dynamics with sub-stepping
-- Network size scales linearly: projections dominate at large N
-
-**Rust backend:** Currently not available for model_zoo configs because all
-configs use PoissonInput stimuli, and the Rust engine (`_can_use_rust()`)
-returns False when stimuli are present. This is a design limitation —
-PoissonInput generation happens in Python and cannot be dispatched to Rust.
-
 ---
 
 ## Neuron Model Summary
@@ -572,65 +392,13 @@ PoissonInput generation happens in Python and cannot be dispatched to Rust.
 
 ---
 
-## Test Coverage
+## Good to Know
 
-| Category | Tests | What is verified |
-|----------|------:|-----------------|
-| Construction | 10 | Each builder returns Network |
-| Topology | 30 | Population counts, projection wiring, monitor counts, stimulus attachment |
-| Neuron types | 12 | Correct model class per population (PospischilNeuron, GolombFSNeuron, etc.) |
-| Analytical | 15 | Xavier weight scaling, inhibition ratio |J_I|=g·J_E, NMDA params, bursting params, cross-orientation weights |
-| Dynamics | 10 | Every config produces spikes under Poisson drive |
-| Scaling | 20 | Parameter sweeps (n_hidden, n_classes, n_layers, g, n_oscillators, n_per_pool, n_neurons, n_channels, n_orientation) |
-| Performance | 10 | Network throughput > threshold for all configs |
-| Weight files | 8 | Load mnist/shd/dvs, weights differ from default, all produce spikes, unknown name raises ValueError |
-| Cross-cutting | 70 | All 10 configs × 7 properties: populations≥2, projections≥1, monitors≥1, stimuli≥1, seed determinism, spike_count analysis, per-neuron ISI |
-| **Total** | **201** | |
-
-See `tests/test_model_zoo*.py`.
-
----
-
-## Findings
-
-1. **All 10 configs produce spikes** under default Poisson drive within
-   100 ms, but not at the rates of their sources. The outputs of the three
-   classifiers fire in almost every step, and seven of the eight populations
-   of `cortical_column` stay silent in that time. Set the inputs yourself
-   before you compare a network with its source.
-
-2. **The seeds are fixed, and each random part has its own.** Two calls of a
-   builder give the same spikes. Within one network no input repeats
-   another, and no two connections between populations of the same sizes
-   join the same pairs. When you add a `PoissonInput` or a `Projection`,
-   pass a `seed` of its own: without one, both classes draw with seed 42.
-
-3. **Xavier scaling verified analytically.** The mnist_classifier uses
-   w = √(2/fan_in) × 20 for both projections. This matches Zenke &
-   Ganguli 2018 Table 1 (with the ×20 scaling factor for spiking networks).
-
-4. **Brunel inhibition ratio exact.** |J_I| = g × J_E to machine
-   precision for all tested g values (3.0, 5.0, 8.0).
-
-5. **Cross-orientation inhibition distance-dependent.** Measured weights
-   confirm w = −1/(1+d) formula: closer orientations receive stronger
-   suppression, matching the normalisation model.
-
-6. **Recurrent tau differentiation in SHD.** The recurrent layer uses
-   τ_mem=20ms vs input τ_mem=10ms, verified by comparing neuron
-   parameters. This longer time constant provides the temporal integration
-   necessary for speech processing.
-
-7. **Working memory ring is self-recurrent.** The E→E projection source
-   and target are the same population, confirming ring attractor topology.
-
-8. **CPG mutual inhibition verified.** Flexor→extensor and extensor→flexor
-   both carry weight=−2.0, ensuring alternating burst dynamics.
-
-9. **The loaded weights differ from the default ones.** The loader replaces
-   the sparse initial weights of the builder by the dense ones of the file.
-   Both are random; neither is trained.
-
-10. **Rust backend unavailable for all configs.** Every config uses
-    PoissonInput, which disables the Rust backend. This is a known
-    limitation — the Rust engine does not support stimulus injection.
+- **The seeds are fixed, and each random part has its own.** Two calls of a builder give the same spikes. Within one
+  network no input repeats another, and no two connections between populations of the same sizes join the same pairs. When
+  you add a `PoissonInput` or a `Projection`, pass a `seed` of its own: without one, both classes draw with seed 42.
+- **The networks run in Python.** Each has a `PoissonInput`, which the Rust runner of networks does not support.
+  `backend="rust"` raises `NotImplementedError`, and `backend="auto"` runs the network in Python.
+- **The conductance models take time.** A step of a Hodgkin-Huxley neuron costs far more than one of a leaky
+  integrate-and-fire neuron. Start with a tenth of a second and few neurons.
+- **Tests:** `tests/test_model_zoo_*.py` check the structure, the weights, the clocks and the rates of every network.

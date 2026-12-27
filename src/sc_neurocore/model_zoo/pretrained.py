@@ -16,6 +16,7 @@ not trained, although the names in this module say "pretrained".
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -33,9 +34,9 @@ _ProjectionSpec = tuple[str, tuple[int, int]]
 _WeightSpec = tuple[_ProjectionSpec, ...]
 
 _REGISTRY: dict[str, tuple[_PretrainedBuilder, str]] = {
-    "mnist": (mnist_classifier, "mnist_784_128_10.npz"),
-    "shd": (shd_speech_classifier, "shd_700_256_20.npz"),
-    "dvs_gesture": (dvs_gesture_classifier, "dvs_256_256_11.npz"),
+    "mnist": (partial(mnist_classifier, input_rate_hz=500.0), "mnist_784_128_10.npz"),
+    "shd": (partial(shd_speech_classifier, input_rate_hz=500.0), "shd_700_256_20.npz"),
+    "dvs_gesture": (partial(dvs_gesture_classifier, input_rate_hz=800.0), "dvs_256_256_11.npz"),
 }
 
 _WEIGHT_SPECS: dict[str, _WeightSpec] = {
@@ -156,7 +157,9 @@ def load_pretrained(name: str) -> Network:
     """Build a classifier of the model zoo and set its weights from the shipped file.
 
     The weights are random initial weights, the same in every call. They are not
-    trained, so the network does not classify anything.
+    trained, so the network does not classify anything. About half of them are
+    negative and their currents nearly cancel, so the inputs fire at 500 Hz, for
+    the gestures at 800 Hz, and not at the rate of the builder.
 
     Parameters
     ----------

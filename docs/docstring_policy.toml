@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6614
+expected_file_count = 6615
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -843,6 +843,10 @@ rationale = "Check the boundaries of the linear discriminant against values work
 [[file]]
 path = "tests/test_model_zoo_independent_draws.py"
 rationale = "Two inputs or connections with one seed are the same draw, so the file says what must differ."
+
+[[file]]
+path = "tests/test_model_zoo_rates.py"
+rationale = "Holds the rates and the clocks of the ready networks."
 
 [[file]]
 path = "tests/test_naive_bayes_decode.py"

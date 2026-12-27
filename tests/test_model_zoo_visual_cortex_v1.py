@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestVisualCortexV1 from former test_model_zoo.py
+# SC-NeuroCore — Test of the ready network of oriented cells
 
-"""Focused suite: TestVisualCortexV1 from former test_model_zoo.py."""
+"""Simple and complex cells of several orientations: structure, weights and spikes."""
 
 from __future__ import annotations
 
@@ -45,20 +45,20 @@ class TestVisualCortexV1:
         """Simple cells use HH."""
         net = visual_cortex_v1(n_orientation=4, n_per_orientation=10)
         for i in range(4):
-            assert net.populations[i]._model_cls is HodgkinHuxleyNeuron
+            assert type(net.populations[i].neurons[0]) is HodgkinHuxleyNeuron
 
     def test_complex_cells_use_wang_buzsaki(self) -> None:
         """Complex cells use wang buzsaki."""
         net = visual_cortex_v1(n_orientation=4, n_per_orientation=10)
         for i in range(4, 8):
-            assert net.populations[i]._model_cls is WangBuzsakiNeuron
+            assert type(net.populations[i].neurons[0]) is WangBuzsakiNeuron
 
     def test_simple_to_complex_feedforward(self) -> None:
-        """Each simple→complex pair has a projection (weight=3.0)."""
+        """Each simple→complex pair has a projection (weight=1.0)."""
         net = visual_cortex_v1(n_orientation=4, n_per_orientation=10)
         # First n_orient projections are simple→complex
         for i in range(4):
-            assert net.projections[i].weight == 3.0
+            assert net.projections[i].weight == 1.0
 
     def test_cross_orientation_inhibition(self) -> None:
         """Cross-orientation projections have negative weights w = -1/(1+dist)."""

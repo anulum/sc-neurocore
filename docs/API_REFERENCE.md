@@ -38298,31 +38298,73 @@ n_random : int
 
 ## Module `model_zoo.configs`
 
-### Function `mnist_classifier(n_hidden)`
-784-128-10 feedforward SNN for MNIST-like digit classification.
+### Function `mnist_classifier(n_hidden, input_rate_hz)`
+Build a feedforward network with 784 inputs and 10 outputs for images of digits.
 
-Architecture follows Zenke & Ganguli 2018 (SuperSpike), Table 1:
-input Poisson layer -> hidden LIF -> output LIF.  Weights are
-Xavier-uniform initialised (not trained).
+A layer of `n_hidden` neurons stands between the two. All inputs fire at the
+same rate; replace the input to show an image. All connections between two
+layers have the same weight, with which their mean current holds the next
+layer 20 % above its threshold when the inputs fire at 100 Hz.
 
-Reference: Zenke & Ganguli, Neural Computation 30(6), 2018.
+Learning in networks of this kind: Zenke & Ganguli, Neural Computation 30(6), 2018.
 
-### Function `dvs_gesture_classifier(n_classes)`
-Event-camera gesture recognition SNN (Amir et al. 2017 / IBM DVS128).
+Parameters
+----------
+n_hidden : int, default=128
+    Neurons of the layer in the middle.
+input_rate_hz : float, default=100.0
+    Rate of each input, in spikes per second. The weights do not follow it.
 
-2-layer feedforward: 256 input -> 256 hidden -> n_classes output.
-Poisson input simulates DVS event stream at 500 Hz.
+Returns
+-------
+Network
+    Three populations with two projections, an input and spike monitors for
+    the output and the middle layer.
 
-Reference: Amir et al., CVPR 2017.
+### Function `dvs_gesture_classifier(n_classes, input_rate_hz)`
+Build a feedforward network with 256 inputs for the events of a camera.
 
-### Function `shd_speech_classifier()`
-Spiking Heidelberg Digits (SHD) recurrent architecture.
+256 inputs stand for 16 x 16 fields of the sensor, 256 neurons lie between
+them and the output, one neuron for each gesture. All connections between
+two layers have the same weight, with which their mean current holds the next
+layer 20 % above its threshold when the inputs fire at 100 Hz.
 
-Recurrent hidden layer with sparse recurrent connectivity,
-projecting to 20-class readout.  Topology matches
-Cramer et al. 2020, Table 2: 700 input -> 256 recurrent -> 20 out.
+The gestures are those of Amir et al., CVPR 2017, who classify them with a
+convolutional network; this one is not theirs.
+
+Parameters
+----------
+n_classes : int, default=11
+    Neurons of the output, one for each gesture.
+input_rate_hz : float, default=100.0
+    Rate of each input, in spikes per second. The weights do not follow it.
+
+Returns
+-------
+Network
+    Three populations with two projections, an input and a spike monitor for
+    the output.
+
+### Function `shd_speech_classifier(input_rate_hz)`
+Build a network with a recurrent layer for spoken digits.
+
+700 inputs, 256 recurrent neurons and 20 outputs, the numbers of channels and
+classes of the Spiking Heidelberg Digits. With inputs of 50 Hz the recurrent
+layer gets its threshold from them and about a fifth of it from itself; the
+output is held 20 % above its threshold.
 
 Reference: Cramer et al., IEEE TNNLS 33(7), 2022.
+
+Parameters
+----------
+input_rate_hz : float, default=50.0
+    Rate of each input, in spikes per second. The weights do not follow it.
+
+Returns
+-------
+Network
+    Three populations with three projections, an input and spike monitors for
+    the output and the recurrent layer.
 
 ### Function `brunel_balanced_network(n_exc, n_inh, g, eta)`
 Build the sparse network of excitation and inhibition after Brunel (2000).
@@ -38357,61 +38399,135 @@ Network
     monitor for each population. Run it with a step of 1 ms.
 
 ### Function `cortical_column(n_layers)`
-Potjans-Diesmann 2014 cortical microcircuit (scaled down).
+Build a small column of four layers after Potjans and Diesmann (2014).
 
-4-layer column (L2/3, L4, L5, L6) with E and I populations per
-layer, using Pospischil RS neurons (excitatory) and Golomb FS
-neurons (inhibitory).  Sizes scaled to ~5% of the original model.
+Every layer (L2/3, L4, L5, L6) has 50 regular-spiking excitatory and 10 or 15
+fast-spiking inhibitory neurons. As in the paper each neuron has 1,500 to
+2,900 background sources of 8 Hz. Their weight is chosen here: it gives a mean
+current of 2 to an excitatory and of 3 to an inhibitory neuron, in the unit
+of the models.
+
+The neurons, sizes and connections are not those of the paper.
+:class:`~sc_neurocore.network.cortical_column.CorticalColumn` has its
+connection probabilities, neurons and synapses, at any scale.
 
 Reference: Potjans & Diesmann, Cerebral Cortex 24(3), 2014.
 
+Parameters
+----------
+n_layers : int, default=6
+    Layers to build, counted from the surface; at least one and at most four.
+
+Returns
+-------
+Network
+    Two populations for each layer, each with an input and a spike monitor.
+
 ### Function `central_pattern_generator(n_oscillators)`
-Half-centre CPG for quadruped locomotion.
+Build pairs of half-centres that inhibit each other, as in models of walking.
 
-Pairs of mutually inhibiting HindmarshRose oscillators produce
-alternating burst patterns.  Adjacent pairs are coupled with
-phase lag ~pi/2 (walk gait).
+Each oscillator has a flexor and an extensor of five bursting Hindmarsh-Rose
+neurons with mutual inhibition; the flexors excite each other in a ring. The
+phases between them follow from the weights and are not set.
 
-Reference: Ijspeert, Neural Networks 21(4), 2008, Sec. 3.
+The model has no unit of time: a step of the network is 0.1 of its time.
+
+Review of such generators: Ijspeert, Neural Networks 21(4), 2008.
+
+Parameters
+----------
+n_oscillators : int, default=4
+    Pairs of flexor and extensor.
+
+Returns
+-------
+Network
+    Two populations for each oscillator, each with an input and a spike
+    monitor.
 
 ### Function `decision_making_circuit(n_per_pool)`
-Wang 2002 / Wong & Wang 2006 spiking attractor decision circuit.
+Build two excitatory pools that compete through common inhibition.
 
-Two selective excitatory pools compete via a shared inhibitory
-population.  Uses HH neurons for excitatory pools and WangBuzsaki
-for inhibitory interneurons.
+The plan of the circuit is that of Wang (2002): two selective pools with
+strong connections within, a nonselective one, and inhibitory neurons that
+all of them excite. The neurons are Hodgkin-Huxley and Wang-Buzsaki neurons
+and the synapses act for one step. The slow excitation that holds a decision
+in the paper is missing, so both pools keep firing at similar rates.
 
-Reference: Wang, Neuron 36(5), 2002, Fig. 1.
+Reference: Wang, Neuron 36(5), 2002.
+
+Parameters
+----------
+n_per_pool : int, default=240
+    Neurons of each selective pool. The nonselective one has a sixth of them
+    and at least 10, the inhibitory one a fourth and at least 15.
+
+Returns
+-------
+Network
+    Four populations with nine projections, an input for each excitatory
+    population and spike monitors for the two pools.
 
 ### Function `working_memory_circuit(n_neurons)`
-Build the legacy SC project-derived working-memory approximation.
+Build a ring of excitatory neurons with inhibition, after models of memory.
 
-Ring of NMDA-based excitatory neurons with distance-dependent
-connectivity and uniform inhibition.  Transient cue creates a
-persistent activity bump encoding a remembered location.
+Excitatory neurons are connected with their neighbours on a ring and with
+inhibitory ones at random. Every excitatory neuron has the same input: there
+is no cue and no bump of activity. This network does not reproduce that of
+Compte et al. (2000), which :mod:`sc_neurocore.network.sc_compte_wm`
+approaches with 2,560 neurons.
 
-This 500-cell convenience network is inspired by spatial working-memory
-attractors but does not reproduce the Compte et al. 2000 2,560-cell
-network and therefore carries no source-equivalence claim.
+Parameters
+----------
+n_neurons : int, default=500
+    Neurons, four fifths of them excitatory.
+
+Returns
+-------
+Network
+    Two populations with four projections, an input and two spike monitors.
 
 ### Function `auditory_processing(n_channels)`
-Cochlear filterbank -> SNN spectro-temporal processing.
+Build a chain of three populations after the first stages of hearing.
 
-Tonotopic input layer (one population per frequency channel) ->
-lateral inhibition (onset detection) -> integration layer.
-HodgkinHuxley neurons model auditory nerve fibre dynamics.
+Neurons that stand for frequency channels excite a population that inhibits
+itself, and this one excites a population that integrates. The connections
+are random and do not follow the order of the channels.
 
-Reference: Goodman & Brette, Front. Neurosci. 4, 2010.
+Parameters
+----------
+n_channels : int, default=32
+    Neurons of the first and of the second population; the third has half.
+
+Returns
+-------
+Network
+    Three populations with three projections, an input and spike monitors for
+    the first and the last population.
 
 ### Function `visual_cortex_v1(n_orientation, n_per_orientation)`
-Simple/complex cell model of primary visual cortex.
+Build populations of simple and complex cells, one pair for each orientation.
 
-Orientation-tuned simple cells (HodgkinHuxley) feed into complex
-cells (WangBuzsaki) that pool over phase.  Cross-orientation
-inhibition sharpens selectivity.
+The simple cells of an orientation excite its complex cells and inhibit the
+simple cells of the others, the closer in angle the stronger. Every
+orientation gets an input of the same rate: give them different rates to
+show an edge.
 
-Reference: Hubel & Wiesel, J. Physiol. 160, 1962;
-           Carandini & Heeger, Nat. Rev. Neurosci. 13, 2012.
+References: Hubel & Wiesel, J. Physiol. 160, 1962; Carandini & Heeger,
+Nat. Rev. Neurosci. 13, 2012.
+
+Parameters
+----------
+n_orientation : int, default=8
+    Orientations between 0 and 180 degrees.
+n_per_orientation : int, default=50
+    Simple cells of an orientation; it has half as many complex cells.
+
+Returns
+-------
+Network
+    Two populations for each orientation with their spike monitors, and an
+    input for each population of simple cells.
 
 ---
 
@@ -38617,7 +38733,9 @@ scales : Mapping&#91;str, float&#93;, default=field(default_factory=dict)
 Build a classifier of the model zoo and set its weights from the shipped file.
 
 The weights are random initial weights, the same in every call. They are not
-trained, so the network does not classify anything.
+trained, so the network does not classify anything. About half of them are
+negative and their currents nearly cancel, so the inputs fire at 500 Hz, for
+the gestures at 800 Hz, and not at the rate of the builder.
 
 Parameters
 ----------

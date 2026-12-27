@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestCorticalColumn from former test_model_zoo.py
+# SC-NeuroCore — Test of the ready column of four layers
 
-"""Focused suite: TestCorticalColumn from former test_model_zoo.py."""
+"""The small cortical column: its layers, connections, background and spikes."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ import time
 from sc_neurocore.model_zoo import (
     cortical_column,
 )
+from sc_neurocore.network import PoissonInput
+from sc_neurocore.network.cortical_column import K_BG
 from sc_neurocore.network.network import (
     Network,
 )
@@ -45,13 +47,13 @@ class TestCorticalColumn:
         """E populations use PospischilNeuron (RS type)."""
         net = cortical_column(n_layers=4)
         for i in range(0, 8, 2):
-            assert net.populations[i]._model_cls is PospischilNeuron
+            assert type(net.populations[i].neurons[0]) is PospischilNeuron
 
     def test_inhibitory_uses_golomb_fs(self) -> None:
         """I populations use GolombFSNeuron (FS type)."""
         net = cortical_column(n_layers=4)
         for i in range(1, 8, 2):
-            assert net.populations[i]._model_cls is GolombFSNeuron
+            assert type(net.populations[i].neurons[0]) is GolombFSNeuron
 
     def test_intra_layer_wiring(self) -> None:
         """Each layer has E→I, I→E, E→E (3 per layer = 12 intra)."""
@@ -67,11 +69,24 @@ class TestCorticalColumn:
         ff_projs = net.projections[12:]  # last 3 are inter-layer
         assert len(ff_projs) == 3
 
-    def test_thalamic_drive_targets_l4(self) -> None:
-        """PoissonInput targets L4_E (populations[2])."""
-        net = cortical_column(n_layers=4)
-        assert len(net.stimuli) == 1
-        assert net.stimuli[0].target is net.populations[2]
+    def test_every_population_has_the_background_of_the_paper(self) -> None:
+        """Each neuron has the published number of sources, each of them at 8 Hz."""
+        net = cortical_column()
+        assert [stimulus.target for stimulus in net.stimuli] == net.populations
+        for stimulus in net.stimuli:
+            assert isinstance(stimulus, PoissonInput)
+            assert stimulus.target is not None
+            layer, kind = stimulus.target.label.split("_")
+            assert stimulus.sources == K_BG[layer + kind.lower()]
+            assert stimulus.rate_hz == 8.0
+            mean_current = stimulus.sources * stimulus.rate_hz / 1000.0 * stimulus.weight
+            assert mean_current == pytest.approx(2.0 if kind == "E" else 3.0)
+
+    def test_one_layer_is_enough(self) -> None:
+        """A column of one layer has its two populations, both with an input."""
+        net = cortical_column(n_layers=1)
+        assert [population.label for population in net.populations] == ["L23_E", "L23_I"]
+        assert len(net.stimuli) == 2
 
     def test_eight_monitors(self) -> None:
         """Four layers give eight spike monitors."""

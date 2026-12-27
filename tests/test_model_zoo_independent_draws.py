@@ -51,15 +51,18 @@ BUILDERS: list[Callable[[], Network]] = [
 
 @pytest.mark.parametrize("build", BUILDERS, ids=lambda build: build.__name__)
 def test_no_input_repeats_another(build: Callable[[], Network]) -> None:
-    """The first twenty steps of any two inputs differ in the neurons that both have."""
+    """The first twenty steps of any two inputs differ in the neurons that both have.
+
+    Inputs of different weights are compared by their numbers of spikes.
+    """
     trains = [
-        np.array([stimulus.get_current(step, 0.001) for step in range(20)]) != 0
+        np.array([stimulus.get_current(step, 0.001) for step in range(20)]) / stimulus.weight
         for stimulus in build().stimuli
         if isinstance(stimulus, PoissonInput)
     ]
     for first, second in combinations(trains, 2):
         shared = min(first.shape[1], second.shape[1])
-        assert (first[:, :shared] != second[:, :shared]).any()
+        assert not np.allclose(first[:, :shared], second[:, :shared])
 
 
 @pytest.mark.parametrize("build", BUILDERS, ids=lambda build: build.__name__)

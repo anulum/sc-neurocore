@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestMNISTClassifier from former test_model_zoo.py
+# SC-NeuroCore — Test of the ready network for digits
 
-"""Focused suite: TestMNISTClassifier from former test_model_zoo.py."""
+"""The feedforward network for digits: its structure, weights, input and spikes."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from sc_neurocore.analysis.spike_stats.basic import (
 from sc_neurocore.model_zoo import (
     mnist_classifier,
 )
+from sc_neurocore.network import PoissonInput
 from sc_neurocore.network.network import (
     Network,
 )
@@ -67,15 +68,27 @@ class TestMNISTClassifier:
         """The model uses stochastic LIF."""
         net = mnist_classifier(n_hidden=32)
         for pop in net.populations:
-            assert pop._model_cls is StochasticLIFNeuron
+            assert all(type(neuron) is StochasticLIFNeuron for neuron in pop.neurons)
 
-    def test_xavier_weight_scaling(self) -> None:
-        """Weight ∝ sqrt(2/fan_in) — Xavier initialisation."""
+    def test_weights_hold_the_next_layer_above_its_threshold(self) -> None:
+        """The mean input of a neuron, times its time constant, is 1.2 thresholds."""
         net = mnist_classifier(n_hidden=128)
-        expected_ih = np.sqrt(2.0 / 784) * 20.0
-        assert abs(net.projections[0].weight - expected_ih) < 1e-10
-        expected_ho = np.sqrt(2.0 / 128) * 20.0
-        assert abs(net.projections[1].weight - expected_ho) < 1e-10
+        for projection, probability, rate_hz in zip(
+            net.projections, (0.3, 0.5), (100.0, 50.0), strict=True
+        ):
+            spikes_per_ms = projection.source.n * probability * rate_hz / 1000.0
+            assert spikes_per_ms * projection.weight * 10.0 == pytest.approx(1.2)
+
+    def test_the_rate_of_the_input_is_a_parameter(self) -> None:
+        """The rate reaches the input and leaves the weights as they are."""
+        usual, fast = mnist_classifier(), mnist_classifier(input_rate_hz=250.0)
+        rates = [
+            stimulus.rate_hz
+            for stimulus in usual.stimuli + fast.stimuli
+            if isinstance(stimulus, PoissonInput)
+        ]
+        assert rates == [100.0, 250.0]
+        assert fast.projections[0].weight == usual.projections[0].weight
 
     def test_stimulus_attached(self) -> None:
         """The single stimulus drives the input population."""
