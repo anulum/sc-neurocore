@@ -38766,12 +38766,16 @@ depth : int, default=30
 run : bool, default=False
     If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
     If False, nothing runs and the status is ``"NOT_RUN"``.
-data_width, fraction : int
-    Fixed-point width and fraction bits passed to both modules.
+data_width : int, default=16
+    Fixed-point width passed to both modules.
+fraction : int, default=8
+    Number of fraction bits passed to both modules.
 timeout_s : int, default=300
     Time limit SymbiYosys enforces on the proof; at least 1.
-dut_dir, ref_dir : Path, optional
-    Directories holding the DUT and reference sources.
+dut_dir : Path | None, default=None
+    Directory of the DUT source, or None for ``hdl/``.
+ref_dir : Path | None, default=None
+    Directory of the reference source, or None for ``hdl/equiv/``.
 
 Returns
 -------

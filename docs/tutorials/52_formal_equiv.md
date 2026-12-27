@@ -8,8 +8,9 @@
 
 # Tutorial 52: Formal Equivalence Verification
 
-Prove that your generated Verilog produces identical outputs to the
-Python simulation for ALL inputs — not just test vectors.
+Two circuits get the same inputs, and a solver looks for any inputs that make their outputs differ. This page
+does it for the LIF neuron of the library and a short reference model, and shows how to set it up for a pair of
+your own.
 
 ## What You'll Learn
 
@@ -18,11 +19,11 @@ Python simulation for ALL inputs — not just test vectors.
 - How to run a SymbiYosys proof
 - How to generate custom equivalence proofs
 
-## Why Formal Verification?
+## Why formal verification?
 
-Co-simulation tests N input vectors. Formal verification proves
-correctness for ALL 2^(16*4) = 2^64 input combinations per cycle,
-across 30 clock cycles. One proof replaces billions of test vectors.
+A co-simulation compares two models on the inputs that you chose. The neuron takes four words of 16 bits in every
+clock cycle, so there are 2^64 inputs for one cycle alone. A bounded proof covers all of them, for every sequence
+of inputs up to a number of cycles that you set. It says nothing about longer sequences.
 
 ## Pre-Built Proof: LIF Neuron
 
@@ -34,9 +35,9 @@ cd hdl/equiv
 sby -f equiv_lif.sby
 ```
 
-If the proof passes, SymbiYosys prints `PASS` — the DUT (`sc_lif_neuron`)
-and reference (`sc_lif_reference`) are functionally identical for all
-input sequences up to 30 clock cycles.
+If the proof passes, SymbiYosys prints `PASS`: the design under test, `sc_lif_neuron`, and the reference,
+`sc_lif_reference`, give the same spikes and the same potential for every sequence of inputs up to 30 clock
+cycles, the first of which are the reset.
 
 ## From Python
 
@@ -45,11 +46,16 @@ from sc_neurocore.nas.equiv import check_equivalence
 
 # Without run=True nothing is checked: the status is NOT_RUN
 result = check_equivalence(run=False)
-print(result.status, result.passed)  # NOT_RUN False
+print(result.status, result.passed)
 
 # Run the proof (requires sby, yosys and z3 on PATH)
 result = check_equivalence(run=True, depth=30)
 print(result.summary())
+```
+
+```text
+NOT_RUN False
+Equivalence [sc_lif_neuron]: PROVED (BMC depth=30, engine=smtbmc z3)
 ```
 
 A run copies the two Verilog sources into a temporary directory with a
@@ -65,11 +71,11 @@ shorter check would end before the two models are compared once.
 
 ## How It Works
 
-1. **Reference model**: Minimal Verilog implementing the exact same
-   math as the Python FixedPointLIFNeuron (Q8.8 fixed-point).
+1. **Reference model**: a short Verilog model written by hand after the
+   equations of the Python class `FixedPointLIFNeuron` (Q8.8 fixed-point).
 
 2. **Miter circuit**: Drives both DUT and reference with identical
-   symbolic inputs (SymbiYosys explores ALL values):
+   symbolic inputs, which stand for every value:
 
    ```text
    [symbolic inputs] → DUT     → spike_dut, v_dut
@@ -79,9 +85,9 @@ shorter check would end before the two models are compared once.
    assert(v_dut == v_ref)
    ```
 
-3. **Bounded model checking**: Z3 SMT solver searches for ANY input
-   sequence that violates the assertions. If none found up to depth N,
-   equivalence is proved.
+3. **Bounded model checking**: the solver Z3 looks for a sequence of
+   inputs that violates an assertion. When there is none up to the chosen
+   depth, the two circuits are equal up to that depth.
 
 ## Generating Custom Proofs
 
@@ -114,32 +120,33 @@ The current LIF equivalence proof covers:
 - Reset after spike
 - Q8.8 fixed-point arithmetic
 
-Not covered (future work):
+Not covered:
 
-- Refractory period (set to 0 for equivalence)
-- Multi-neuron layer interactions
-- Synapse weight multiplication
+- The Python class itself: the proof compares two Verilog modules. That Python and Verilog agree is tested on
+  chosen inputs, as in [Tutorial 9](09_hardware_cosimulation.md).
+- Verilog that the equation compiler generates: a generated neuron needs a reference and a proof of its own
+- The refractory period, which is 0 in the proof
+- Several neurons and their connections
+- The multiplication by synaptic weights
 
-## Co-simulation vs Formal Verification
+## Co-simulation and formal verification
 
-| Property | Co-simulation | Formal Equivalence |
-|----------|:------------:|:-----------------:|
-| Input coverage | N test vectors | ALL possible inputs |
-| Time to run | Seconds | Minutes to hours |
-| Bug detection | Probabilistic | Guaranteed (within depth) |
-| Tools needed | Python only | SymbiYosys + Z3 |
-| Debugging | Easy (print values) | Counterexample trace |
+| Property | Co-simulation | Equivalence proof |
+|----------|---------------|-------------------|
+| Inputs | Those that you chose | Every sequence up to the depth |
+| Finds a difference | When a chosen input shows it | When it appears within the depth |
+| Result of a failure | The values that differ | A counterexample as a waveform |
+| Tools | Icarus Verilog or Verilator | SymbiYosys, Yosys and Z3 |
 
-Use co-simulation for quick sanity checks during development.
-Use formal verification before FPGA deployment for safety-critical
-applications.
+The time of a proof grows with the depth and with the circuit, above all with its multipliers. Co-simulate while
+you develop, and prove the finished circuit.
 
-## Integration with Studio
+## In the Studio
 
-The Studio's Compiler Inspector provides co-simulation (float vs Q8.8)
-as a first pass. For formal proof, export the generated SystemVerilog
-and run SymbiYosys offline. The `check_equivalence()` API automates
-this when SymbiYosys is installed.
+The Studio compares a compiled model with simulated Verilog ([Compiler Inspector](../studio/compiler-inspector.md),
+[Studio guide](../guides/studio.md)). It runs no proof. `check_equivalence` takes two modules with the ports of
+`sc_lif_neuron`; for a circuit with other ports write the miter yourself, after the one that `generate_miter`
+gives.
 
 ## Comparison
 
@@ -155,6 +162,6 @@ them generates a hardware description that could be proved.
 
 ## References
 
-- Clarke et al. (2018). "Handbook of Model Checking." Springer.
-- Wolf et al. (2019). "SymbiYosys: A Formal Verification Framework
-  for Yosys." Workshop on Open-Source EDA.
+- E. M. Clarke, T. A. Henzinger, H. Veith and R. Bloem (eds.), *Handbook of Model Checking*, Springer, 2018,
+  [doi:10.1007/978-3-319-10575-8](https://doi.org/10.1007/978-3-319-10575-8)
+- [Documentation of SymbiYosys](https://yosyshq.readthedocs.io/projects/sby/en/latest/)

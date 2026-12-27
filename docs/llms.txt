@@ -66,7 +66,7 @@
 - [Join Several Sensors](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): A camera, a microphone and a motion sensor on one robot record with different time steps and different numbers of channels.
 - [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): When few neurons fire, it is shorter to send who fired and when than one bit for every neuron and step.
 - [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/tutorials/51_nas/): An architecture search tries many widths of the layers and lengths of the bitstreams and returns the combinations that no other one beats in both accuracy and energy.
-- [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Prove that your generated Verilog produces identical outputs to the Python simulation for ALL inputs — not just test vectors.
+- [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Two circuits get the same inputs, and a solver looks for any inputs that make their outputs differ.
 - [Find Out Why a Network Does Not Learn](https://anulum.github.io/sc-neurocore/tutorials/53_spike_profiler/): When a spiking network does not learn, the loss alone rarely says why.
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/tutorials/54_spikformer/): Transformers dominate sequence modelling, but their quadratic attention mechanism is expensive on hardware.
 - [Learn While the Sequence Runs](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): The usual way to train a spiking network stores the state of every time step and walks back through them at the end.

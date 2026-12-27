@@ -6,15 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal equivalence checker
 
-"""Generate and run formal equivalence proofs between Python and Verilog models.
+"""Generate and run formal equivalence proofs between two Verilog neurons.
 
-Uses SymbiYosys (sby) for bounded model checking. The miter circuit
-drives both the DUT and a reference Verilog model with symbolic inputs.
-If outputs match for ALL input sequences up to depth N, equivalence is proved.
+Uses SymbiYosys (sby) for bounded model checking. The miter circuit drives the
+design under test and a reference model with the same symbolic inputs. When the
+outputs agree for every sequence of inputs up to depth N, the two are equal up to
+that depth; longer sequences and the Python class behind the reference are not
+part of the proof.
 
-A pre-built proof lives in hdl/equiv/. This module generates proofs for
-arbitrary neuron configurations and, on request, runs them in a temporary
-directory, so a run writes nothing into the source tree.
+A pre-built proof lives in hdl/equiv/. This module generates the miter for two
+modules with the ports of ``sc_lif_neuron`` and, on request, runs the proof in a
+temporary directory, so a run writes nothing into the source tree.
 """
 
 from __future__ import annotations
@@ -230,12 +232,16 @@ def check_equivalence(
     run : bool, default=False
         If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
         If False, nothing runs and the status is ``"NOT_RUN"``.
-    data_width, fraction : int
-        Fixed-point width and fraction bits passed to both modules.
+    data_width : int, default=16
+        Fixed-point width passed to both modules.
+    fraction : int, default=8
+        Number of fraction bits passed to both modules.
     timeout_s : int, default=300
         Time limit SymbiYosys enforces on the proof; at least 1.
-    dut_dir, ref_dir : Path, optional
-        Directories holding the DUT and reference sources.
+    dut_dir : Path | None, default=None
+        Directory of the DUT source, or None for ``hdl/``.
+    ref_dir : Path | None, default=None
+        Directory of the reference source, or None for ``hdl/equiv/``.
 
     Returns
     -------
