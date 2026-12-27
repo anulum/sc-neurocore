@@ -17726,12 +17726,11 @@ FileNotFoundError
 ## Module `compiler.guard_bits`
 
 ### Function `compute_guard_bits(expr_str)`
-Compute the number of guard bits needed for safe accumulation.
+Compute the guard bits of a sum whose terms each fit the word.
 
-When summing N values, the accumulator needs ``ceil(log2(N+1))``
-extra MSBs to guarantee no intermediate overflow. For a single
-addition (a + b), 1 guard bit suffices. For ``a + b + c + d``,
-2 guard bits are needed.
+An expression with N additions or subtractions has at most N + 1 terms, and
+``ceil(log2(N + 1))`` extra bits hold every sum of so many words. The count
+says nothing about a product or a quotient that leaves the word by itself.
 
 Parameters
 ----------
@@ -17741,7 +17740,7 @@ expr_str : str
 Returns
 -------
 int
-    Minimum number of guard bits needed (0 if no additions).
+    Guard bits that suffice for the sums (0 if there is no addition).
 
 Examples
 --------
@@ -17753,17 +17752,17 @@ Examples
 0
 
 ### Function `compute_guard_bits_multi(equations)`
-Compute guard bits for every state variable in a multi-ODE system.
+Compute the guard bits of every equation of a system.
 
 Parameters
 ----------
-equations : dict
+equations : dict&#91;str, str&#93;
     Mapping from variable name to RHS expression string.
 
 Returns
 -------
-dict
-    Mapping from variable name to required guard bits.
+dict&#91;str, int&#93;
+    Mapping from variable name to the guard bits of its sums.
 
 ---
 

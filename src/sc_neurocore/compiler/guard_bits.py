@@ -8,8 +8,9 @@
 
 """Guard-bit auto-computation utilities.
 
-Determines how many extra MSBs are needed in intermediate accumulators
-to prevent silent overflow.
+Counts the extra bits with which a sum of terms that each fit the word cannot
+overflow. Products, quotients and constants outside the word are not looked at;
+``prove_no_overflow`` follows them with the bounds of the variables.
 """
 
 from __future__ import annotations
@@ -40,12 +41,11 @@ def _count_additions(expr_str: str) -> int:
 
 
 def compute_guard_bits(expr_str: str) -> int:
-    """Compute the number of guard bits needed for safe accumulation.
+    """Compute the guard bits of a sum whose terms each fit the word.
 
-    When summing N values, the accumulator needs ``ceil(log2(N+1))``
-    extra MSBs to guarantee no intermediate overflow. For a single
-    addition (a + b), 1 guard bit suffices. For ``a + b + c + d``,
-    2 guard bits are needed.
+    An expression with N additions or subtractions has at most N + 1 terms, and
+    ``ceil(log2(N + 1))`` extra bits hold every sum of so many words. The count
+    says nothing about a product or a quotient that leaves the word by itself.
 
     Parameters
     ----------
@@ -55,7 +55,7 @@ def compute_guard_bits(expr_str: str) -> int:
     Returns
     -------
     int
-        Minimum number of guard bits needed (0 if no additions).
+        Guard bits that suffice for the sums (0 if there is no addition).
 
     Examples
     --------
@@ -74,16 +74,16 @@ def compute_guard_bits(expr_str: str) -> int:
 
 
 def compute_guard_bits_multi(equations: dict[str, str]) -> dict[str, int]:
-    """Compute guard bits for every state variable in a multi-ODE system.
+    """Compute the guard bits of every equation of a system.
 
     Parameters
     ----------
-    equations : dict
+    equations : dict[str, str]
         Mapping from variable name to RHS expression string.
 
     Returns
     -------
-    dict
-        Mapping from variable name to required guard bits.
+    dict[str, int]
+        Mapping from variable name to the guard bits of its sums.
     """
     return {var: compute_guard_bits(expr) for var, expr in equations.items()}

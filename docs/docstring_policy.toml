@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6620
+expected_file_count = 6621
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -211,6 +211,10 @@ rationale = "Flat-buffer encoding and dispatch for maintained KL-refinement kern
 [[file]]
 path = "src/sc_neurocore/compiler/block_floating_quantization.py"
 rationale = "Block floating-point quantisation of weights with one shared exponent for every block."
+
+[[file]]
+path = "src/sc_neurocore/compiler/guard_bits.py"
+rationale = "Counts the extra bits that hold a sum of words."
 
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/bram_array.py"

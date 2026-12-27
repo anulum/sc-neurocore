@@ -250,7 +250,6 @@
 "src/sc_neurocore/compiler/function_unit_programs.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/compiler/function_units.py" = { DOC101 = 30, DOC103 = 30 }
 "src/sc_neurocore/compiler/guarantee_summary.py" = { DOC105 = 3, DOC203 = 7, DOC605 = 3 }
-"src/sc_neurocore/compiler/guard_bits.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/compiler/host_driver_gen.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/approximate_computing.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/auto_quantization.py" = { DOC105 = 1 }

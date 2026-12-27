@@ -10,13 +10,13 @@
 
 SC-NeuroCore provides compile-time static analysis for guard bits, overflow
 proofs, Q-format envelope proofs, formal assertions, pipeline depth, and power
-estimation. These tools operate before deployment so unsafe fixed-point
-contracts can fail closed without relying on simulation luck.
+estimation. All of them work on the equations or on the generated Verilog, before
+synthesis.
 
 ## 1. Guard-Bit Auto-Computation
 
-When summing multiple values in fixed-point arithmetic, intermediate
-accumulators can overflow silently. Guard bits prevent this.
+A sum of several words can leave the word although each term fits. Guard bits
+are the extra bits that hold every such sum.
 
 ### Theory
 
@@ -54,7 +54,10 @@ print(f"u needs {guard['u']} guard bits")
 ### How It Works
 
 The function parses the expression into a Python AST and counts `Add` and
-`Sub` nodes. The formula `⌈log₂(count + 1)⌉` gives the minimum guard bits.
+`Sub` nodes. `⌈log₂(count + 1)⌉` bits suffice for sums of terms that each fit the
+word. A product or a quotient that leaves the word by itself is not counted:
+`a * b` needs 0 guard bits here and can still overflow. Section 2 follows such
+values with the bounds of the variables.
 
 ---
 

@@ -8,13 +8,13 @@
 
 """Static analysis utilities for the equation compiler.
 
-Provides five capabilities that no other neuromorphic compiler offers:
+Joins the tools that work on the equations or on the generated Verilog:
 
-1. **Guard-bit auto-computation** — determine how many extra MSBs are needed
-   in intermediate accumulators to prevent silent overflow.
+1. **Guard bits** — count the extra bits that hold a sum of terms which each fit
+   the word.
 
-2. **Formal overflow proof** — use interval arithmetic on the ODE AST to
-   statically prove that no overflow occurs at a given precision.
+2. **Overflow proof** — follow every value of the generated datapath with the
+   bounds of the variables.
 
 3. **Checks for formal tools** — write assertions, reachability statements and
    input assumptions for a compiled neuron.
