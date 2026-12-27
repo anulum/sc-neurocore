@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6428
+expected_file_count = 6429
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25483,6 +25483,10 @@ rationale = "Compares the backends of the chaotic map and what they refuse."
 [[file]]
 path = "tests/test_fidelity_accel_coverage_closure.py"
 rationale = "Exercises the refusals shared by the backends of the source-exact models."
+
+[[file]]
+path = "tests/test_ermentrout_kopell_pop_backends.py"
+rationale = "Contract and refusals of every backend of the population model."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

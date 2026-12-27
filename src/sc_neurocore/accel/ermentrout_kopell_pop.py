@@ -273,13 +273,21 @@ def simulate_python(
     -------
     ErmentroutKopellPopulationResult
         Complete post-update state traces and final-state receipts.
+
+    Raises
+    ------
+    FloatingPointError
+        If a term of a step leaves the range of floating-point numbers.
     """
     unit = _unit(r, v, tau, delta, eta_bar, coupling, dt)
     drive = _input(ext_input)
     r_trace = np.empty(drive.size, dtype=np.float64)
     v_trace = np.empty(drive.size, dtype=np.float64)
     for index, value in enumerate(drive):
-        unit.step(float(value))
+        try:
+            unit.step(float(value))
+        except (OverflowError, ZeroDivisionError) as error:
+            raise FloatingPointError("MPR candidate state must remain finite") from error
         r_trace[index] = unit.r
         v_trace[index] = unit.v
     result: dict[str, object] = {

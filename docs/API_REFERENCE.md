@@ -1405,6 +1405,11 @@ Returns
 ErmentroutKopellPopulationResult
     Complete post-update state traces and final-state receipts.
 
+Raises
+------
+FloatingPointError
+    If a term of a step leaves the range of floating-point numbers.
+
 ### Function `simulate_ermentrout_kopell_pop(r, v, tau, delta, eta_bar, coupling, dt, ext_input, *, backend)`
 Run one complete MPR Euler batch on a selected execution lane.
 

@@ -22,6 +22,7 @@ from sc_neurocore.accel import ermentrout_kopell_pop as backends
 from sc_neurocore.neurons.models.ermentrout_kopell_pop import (
     ErmentroutKopellPopulation,
 )
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -65,6 +66,7 @@ def _assert_result_close(
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_complete_configured_contract_matches_python(backend: str) -> None:
+    """Every lane follows the Python model for a configuration without a default value."""
     expected = ErmentroutKopellPopulation(**_CONFIG).simulate(_drive(128), backend="python")
     actual = ErmentroutKopellPopulation(**_CONFIG).simulate(_drive(128), backend=backend)
     _assert_result_close(actual, expected, backends.PARITY_ATOL[backend])
@@ -72,6 +74,7 @@ def test_complete_configured_contract_matches_python(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_empty_batch_preserves_both_dynamic_states(backend: str) -> None:
+    """No step keeps the state."""
     unit = ErmentroutKopellPopulation(**_CONFIG)
     result = unit.simulate([], backend=backend)
     assert all(cast(npt.NDArray[np.float64], result[key]).shape == (0,) for key in _STATE_KEYS)
@@ -81,6 +84,7 @@ def test_empty_batch_preserves_both_dynamic_states(backend: str) -> None:
 
 
 def test_auto_executes_a_maintained_lane() -> None:
+    """The automatic choice runs the batch and the unit takes over its final state."""
     unit = ErmentroutKopellPopulation()
     result = unit.simulate(_drive(4))
     assert cast(npt.NDArray[np.float64], result["r"]).shape == (4,)
@@ -89,6 +93,7 @@ def test_auto_executes_a_maintained_lane() -> None:
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_candidate_failure_raises_floating_point_error_atomically(backend: str) -> None:
+    """A rate that becomes negative ends the batch and leaves the unit as it was."""
     unit = ErmentroutKopellPopulation(**_CANDIDATE_FAILURE_CONFIG)
     before = (unit.r, unit.v)
     with pytest.raises(FloatingPointError):
@@ -96,7 +101,21 @@ def test_candidate_failure_raises_floating_point_error_atomically(backend: str) 
     assert (unit.r, unit.v) == before
 
 
+@pytest.mark.parametrize("extreme", ({"r": 1e200}, {"v": 1e200}, {"tau": 1e-200}), ids=str)
+@pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
+def test_a_term_beyond_the_range_is_a_floating_point_error_on_every_lane(
+    backend: str, extreme: dict[str, float]
+) -> None:
+    """A square or a quotient that no number can hold is refused as every other lost state is."""
+    unit = ErmentroutKopellPopulation(**{**_CONFIG, **extreme})
+    before = (unit.r, unit.v)
+    with pytest.raises(FloatingPointError):
+        unit.simulate([0.0], backend=backend)
+    assert (unit.r, unit.v) == before
+
+
 def test_standalone_rust_safety_matches_python_trace(tmp_path: Path) -> None:
+    """The stand-alone Rust kernel steps as the Python model does."""
     source = _REPOSITORY / "src/sc_neurocore/accel/rust/safety/ermentrout_kopell_pop.rs"
     program = tmp_path / "ermentrout_kopell_pop_trace.rs"
     binary = tmp_path / "ermentrout_kopell_pop_trace"
@@ -119,10 +138,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     actual = np.asarray(
         [[float(value) for value in line.split()] for line in completed.stdout.splitlines()]
