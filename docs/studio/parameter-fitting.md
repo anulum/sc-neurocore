@@ -199,7 +199,8 @@ legacy ungrouped, unconstrained `sc-neurocore.fit.v1` exports remain readable.
 The **Experiment cohorts** section imports `sc-neurocore.cohort.v1` JSON,
 submits `POST /api/cohorts/jobs`, displays every declared trial and exports the
 complete result. `POST /api/cohorts/replay` re-executes the full admitted
-cohort and checks its digest. It uses the same owner-bound job status and
+cohort and checks its digest; as for a fit, a missing or malformed
+`result_sha256` is refused before anything runs. It uses the same owner-bound job status and
 cancellation routes as fitting. The result names the cohort it was run from, and
 export, replay and comparison keep to that run after another file has been
 imported. The verdict of a replay and a comparison of

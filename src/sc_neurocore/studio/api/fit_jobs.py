@@ -32,6 +32,7 @@ from sc_neurocore.studio.api.fits import (
     refusal_message,
 )
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.evidence_receipt import is_sha256_hex
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRecord, StudioJobRejected
@@ -74,6 +75,15 @@ def _bounded(document: Mapping[str, Any]) -> None:
         raise LaboratoryRefusal("laboratory document exceeds the submission byte budget")
 
 
+def _refuse_incomparable(result: Mapping[str, Any]) -> None:
+    """Refuse a cohort export whose replay could not be compared, before any trial runs."""
+    cohort_from_dict(result["cohort"])
+    if not is_sha256_hex(result.get("result_sha256")):
+        raise LaboratoryRefusal(
+            "cohort replay requires the exported result_sha256 as a lowercase SHA-256 digest"
+        )
+
+
 def execute_laboratory_task(
     context: StudioJobContext, payload: Mapping[str, object]
 ) -> dict[str, object]:
@@ -81,15 +91,20 @@ def execute_laboratory_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Existing confined process-worker context.
-    payload:
+    payload : Mapping[str, object]
         Validated operation and complete exported scientific problem.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Replayable fit, cohort or replay result; no local filesystem paths.
+
+    Raises
+    ------
+    LaboratoryRefusal
+        The payload names an operation that no laboratory route submits.
     """
     operation = payload["operation"]
     document = cast(dict[str, Any], payload["document"])
@@ -205,6 +220,7 @@ def build_fit_jobs_router(context: StudioApiContext) -> APIRouter:
         """Replay the full bounded cohort, including rejected and failed trials."""
         try:
             _bounded(body.result)
+            _refuse_incomparable(body.result)
             return replay_cohort(body.result)
         except LABORATORY_REQUEST_ERRORS as exc:
             raise _error(exc) from exc

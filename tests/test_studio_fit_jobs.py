@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
+import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
@@ -231,7 +233,6 @@ def test_malformed_lab_documents_are_refused_without_exception_text() -> None:
         ("/api/cohorts/jobs", {"cohort": {**document, "samples": 5}}),
         ("/api/cohorts/replay", {"result": {}}),
         ("/api/cohorts/replay", {"result": {"cohort": 5}}),
-        ("/api/cohorts/replay", {"result": {"cohort": document}}),
     ]
     app = create_app()
     with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
@@ -247,6 +248,35 @@ def test_malformed_lab_documents_are_refused_without_exception_text() -> None:
                 assert leaked not in response.text, (route, leaked)
         after = app.state.studio_job_manager.status().to_public_dict()
         assert after == before
+
+
+@pytest.mark.parametrize(
+    "digest",
+    [{}, {"result_sha256": 123}, {"result_sha256": "F" * 64}, {"result_sha256": "\ud800" * 64}],
+    ids=["absent", "number", "upper-case", "no-bytes"],
+)
+def test_a_cohort_replay_without_a_comparable_digest_is_refused(digest: dict[str, Any]) -> None:
+    """The sweep is not computed again for a result that nothing can be compared with."""
+    from tests.test_fitting_cohorts import cohort
+
+    result = {"cohort": cohort().to_public_dict(), **digest}
+    with TestClient(
+        create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
+    ) as client:
+        response = client.post(
+            "/api/cohorts/replay",
+            content=json.dumps({"result": result}),
+            headers={"Content-Type": "application/json"},
+        )
+    assert (response.status_code, response.json()["detail"]) == (
+        422,
+        {
+            "reason": "invalid_laboratory_request",
+            "message": (
+                "cohort replay requires the exported result_sha256 as a lowercase SHA-256 digest"
+            ),
+        },
+    )
 
 
 def test_cohort_refusals_keep_authored_text_and_hide_structural_faults() -> None:

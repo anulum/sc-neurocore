@@ -58393,15 +58393,20 @@ Run an admitted scientific task with cancellation and durable artifacts.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Existing confined process-worker context.
-payload:
+payload : Mapping&#91;str, object&#93;
     Validated operation and complete exported scientific problem.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     Replayable fit, cohort or replay result; no local filesystem paths.
+
+Raises
+------
+LaboratoryRefusal
+    The payload names an operation that no laboratory route submits.
 
 ### Function `build_fit_jobs_router(context)`
 Register scientific jobs with the existing bounded process manager.
