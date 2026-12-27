@@ -8,13 +8,17 @@
 """Explicit five-runtime dispatch for source-faithful Fardet-Levina eLIF."""
 
 from __future__ import annotations
+
 import importlib
 from collections.abc import Mapping
 from typing import Any, Protocol, cast
+
 import numpy as np
 import numpy.typing as npt
+
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 KERNEL = "energy_lif_rk4_batch"
 PARITY_ATOL = {"python": 0.0, "rust": 2e-12, "julia": 2e-12, "go": 2e-12, "mojo": 2e-12}
@@ -40,6 +44,8 @@ _NAMES = (
 
 
 class _Runner(Protocol):
+    """Batch function of the engine and of the Go and Mojo wrappers."""
+
     def __call__(self, *args: object) -> Mapping[str, object]: ...
 
 
@@ -55,6 +61,18 @@ def _native_module(backend: str) -> Any:
 
 
 def backend_available(backend: str) -> bool:
+    """Return whether one named EnergyLIF lane is ready on this host.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+    Returns
+    -------
+    bool
+        ``True`` when the runtime and the compiled artefact of the lane are there.
+    """
     if backend == "python":
         return True
     if backend == "rust":
@@ -63,7 +81,7 @@ def backend_available(backend: str) -> bool:
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_energy_lif_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -76,6 +94,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the first available lane in measured latency order, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane.
+    """
     return next(
         (b for b in select_backend_order(KERNEL, static=_AUTO_BACKENDS) if backend_available(b)),
         "python",
@@ -127,6 +152,31 @@ def _normalise(
     return out
 
 
+def _run(
+    backend: str, config: tuple[float, ...], drive: npt.NDArray[np.float64]
+) -> Mapping[str, object]:
+    """Run the batch on one lane, or refuse a lane that this host does not have.
+
+    The caller has checked the configuration and the drive. What Python and the engine refuse here
+    is therefore a computed state, as it is for the other lanes.
+    """
+    if backend == "python":
+        with state_refusals():
+            return _python(config, drive)
+    if backend == "rust":
+        module = _rust_module()
+        if module is not None and hasattr(module, "py_energy_lif_simulate"):
+            with state_refusals():
+                return cast(_Runner, module.py_energy_lif_simulate)(*config, drive)
+    elif backend_available(backend):
+        if backend == "julia":
+            julia = importlib.import_module("sc_neurocore.accel.julia.neurons")
+            named = dict(zip(_NAMES, config, strict=True))
+            return cast(Mapping[str, object], julia.simulate_energy_lif(drive, **named))
+        return cast(_Runner, _native_module(backend).simulate_energy_lif)(*config, drive)
+    raise RuntimeError(f"{backend} EnergyLIF backend is unavailable")
+
+
 def simulate_energy_lif(
     currents: npt.ArrayLike,
     *,
@@ -148,6 +198,60 @@ def simulate_energy_lif(
     dt: float = 0.1,
     backend: str = "auto",
 ) -> dict[str, object]:
+    """Run the Fardet-Levina eLIF batch on one execution lane.
+
+    A :class:`FloatingPointError` says, on every lane alike, that a computed state left its range
+    or that a lane returned traces that contradict each other.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current in pA, one value per step.
+    v : float, default=-61.0
+        Initial membrane potential in mV.
+    epsilon : float, default=0.32
+        Initial available energy, normalised.
+    capacitance : float, default=100.0
+        Membrane capacitance in pF.
+    g_leak : float, default=9.0
+        Leak conductance in nS.
+    e_0 : float, default=-62.5
+        Leak reversal potential in mV at the energy ``epsilon_0``.
+    e_u : float, default=-58.5
+        Leak reversal potential in mV without any energy.
+    e_d : float, default=-40.0
+        Potential in mV at which the voltage-dependent energy cost is one.
+    e_f : float, default=-62.0
+        Potential in mV at which the voltage-dependent energy cost is zero.
+    v_threshold : float, default=-59.0
+        Potential in mV above which the neuron spikes.
+    v_reset : float, default=-62.0
+        Potential in mV after a spike.
+    alpha : float, default=1.0
+        Energetic health.
+    epsilon_0 : float, default=0.5
+        Energy scale of the leak reversal potential and of the production.
+    epsilon_c : float, default=0.18
+        Energy above which the neuron can spike.
+    delta : float, default=0.01
+        Energy cost of a spike.
+    tau_e : float, default=200.0
+        Time constant of the energy in ms.
+    dt : float, default=0.1
+        Time step in ms.
+    backend : str, default="auto"
+        Name of the lane, or ``"auto"`` for the fastest measured one that this host has.
+
+    Returns
+    -------
+    dict[str, object]
+        ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
+
+    Raises
+    ------
+    ValueError
+        If the current, the initial state or a parameter is refused, or the lane is unknown.
+    """
     config = tuple(
         float(x)
         for x in (
@@ -176,21 +280,7 @@ def simulate_energy_lif(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown EnergyLIF backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} EnergyLIF backend is unavailable")
-    if selected == "python":
-        result = _python(config, drive)
-    elif selected == "rust":
-        module = _rust_module()
-        if module is None:
-            raise RuntimeError("rust EnergyLIF backend is unavailable")
-        result = cast(_Runner, module.py_energy_lif_simulate)(*config, drive)
-    elif selected == "julia":
-        result = importlib.import_module("sc_neurocore.accel.julia.neurons").simulate_energy_lif(
-            drive, **dict(zip(_NAMES, config, strict=True))
-        )
-    else:
-        result = cast(_Runner, _native_module(selected).simulate_energy_lif)(*config, drive)
+    result = _run(selected, config, drive)
     return _normalise(result, drive.size, (config[0], config[1]))
 
 

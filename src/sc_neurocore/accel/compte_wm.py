@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import importlib
+import math
 from collections.abc import Mapping
 from typing import Any, Protocol, TypeAlias, cast
 
@@ -19,6 +20,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 IntArray: TypeAlias = npt.NDArray[np.int64]
@@ -69,7 +71,7 @@ def backend_available(backend: str) -> bool:
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_compte_wm_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -94,10 +96,11 @@ def _inputs(
     inhibitory_events: npt.ArrayLike,
 ) -> tuple[FloatArray, IntArray, IntArray, IntArray]:
     drive = np.ascontiguousarray(currents, dtype=np.float64)
-    recurrent = np.ascontiguousarray(recurrent_events, dtype=np.int64)
-    external = np.ascontiguousarray(external_events, dtype=np.int64)
-    inhibitory = np.ascontiguousarray(inhibitory_events, dtype=np.int64)
-    events = (recurrent, external, inhibitory)
+    # An integer type would cut a fraction off before the check below could see it.
+    events = [
+        np.ascontiguousarray(values, dtype=np.float64)
+        for values in (recurrent_events, external_events, inhibitory_events)
+    ]
     arrays = (drive, *events)
     lengths = {value.size for value in arrays}
     if any(value.ndim != 1 for value in arrays) or len(lengths) != 1:
@@ -106,7 +109,8 @@ def _inputs(
         raise ValueError("Compte current input must be finite")
     if any(not np.isin(value, (0, 1)).all() for value in events):
         raise ValueError("Compte presynaptic events must contain only zero or one")
-    return drive, events[0], events[1], events[2]
+    recurrent, external, inhibitory = (values.astype(np.int64) for values in events)
+    return drive, recurrent, external, inhibitory
 
 
 def _normalise(
@@ -170,6 +174,8 @@ def _python_runner(
         tau_ref=config[22],
         dt=config[23],
     )
+    if not (math.isfinite(config[5]) and config[5] >= 0.0):
+        raise ValueError("ref_remaining must be finite and non-negative")
     state.ref_remaining = config[5]
     steps = inputs[0].size
     traces = {key: np.empty(steps, dtype=np.float64) for key in _TRACE_KEYS}
@@ -206,7 +212,7 @@ def _rust_runner(
 ) -> Mapping[str, object]:
     engine = _engine_class()
     if engine is None:
-        raise RuntimeError("Rust Compte backend is unavailable")
+        raise RuntimeError("rust Compte backend is unavailable")
     state = engine(
         v=config[0],
         s_ampa=config[1],
@@ -255,6 +261,25 @@ def _rust_runner(
         "events": output_events,
         **dict(zip(_FINAL_KEYS, final_values, strict=True)),
     }
+
+
+def _run(
+    backend: str, config: tuple[float, ...], inputs: tuple[FloatArray, IntArray, IntArray, IntArray]
+) -> Mapping[str, object]:
+    """Run the batch on one lane, or refuse a lane that this host does not have.
+
+    The caller has checked the configuration and the inputs. What Python and the engine refuse here
+    is therefore a computed state, as it is for the other lanes.
+    """
+    if backend in {"python", "rust"}:
+        with state_refusals():
+            return (_python_runner if backend == "python" else _rust_runner)(config, inputs)
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend} Compte backend is unavailable")
+    if backend == "julia":
+        julia = importlib.import_module("sc_neurocore.accel.julia.neurons")
+        return cast(Mapping[str, object], julia.simulate_compte_wm(*config, *inputs))
+    return cast(_NativeRunner, _native_module(backend).simulate_compte_wm)(*config, *inputs)
 
 
 def simulate_compte_wm(
@@ -330,20 +355,7 @@ def simulate_compte_wm(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown Compte backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} Compte backend is unavailable")
-    if selected == "python":
-        result = _python_runner(config, input_arrays)
-    elif selected == "rust":
-        result = _rust_runner(config, input_arrays)
-    elif selected == "julia":
-        result = importlib.import_module("sc_neurocore.accel.julia.neurons").simulate_compte_wm(
-            *config, *input_arrays
-        )
-    else:
-        result = cast(_NativeRunner, _native_module(selected).simulate_compte_wm)(
-            *config, *input_arrays
-        )
+    result = _run(selected, config, input_arrays)
     return _normalise(result, input_arrays[0].size, config[:6])
 
 

@@ -10,6 +10,24 @@
 module SCNormalizedEnergyLifAccel
 
 export SCNormalizedEnergyLIFNeuronState, candidate, simulate, step!, valid
+export SCNormalizedEnergyLIFCandidateError, SCNormalizedEnergyLIFConfigurationError
+export is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or current."""
+struct SCNormalizedEnergyLIFConfigurationError <: Exception
+    message::String
+end
+
+"""A computed state that left the range of the model."""
+struct SCNormalizedEnergyLIFCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::SCNormalizedEnergyLIFConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::SCNormalizedEnergyLIFCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa SCNormalizedEnergyLIFConfigurationError
+is_candidate_error(error)::Bool = error isa SCNormalizedEnergyLIFCandidateError
 
 """Complete retained SC state and configuration."""
 mutable struct SCNormalizedEnergyLIFNeuronState
@@ -50,16 +68,31 @@ function step!(s::SCNormalizedEnergyLIFNeuronState, current::Float64=0.0)
     s.v, s.epsilon = v, epsilon; return 0
 end
 
-"""Simulate a complete current trace from an explicitly supplied state."""
-function simulate(currents::AbstractVector{<:Real}; state::SCNormalizedEnergyLIFNeuronState=SCNormalizedEnergyLIFNeuronState())
-    valid(state) || throw(ArgumentError("invalid SC normalized EnergyLIF"))
+"""Simulate a current trace from `state`, which holds the final state afterwards.
+
+A refused state, configuration or current throws `SCNormalizedEnergyLIFConfigurationError` before the first step,
+also for an empty trace. A transition out of the envelope throws `SCNormalizedEnergyLIFCandidateError`; it leaves
+its pre-step state intact, and earlier successful steps remain committed.
+"""
+function simulate(currents::AbstractVector{<:Real}, state::SCNormalizedEnergyLIFNeuronState)
+    valid(state) || throw(SCNormalizedEnergyLIFConfigurationError("invalid SC normalized EnergyLIF"))
+    all(isfinite, currents) ||
+        throw(SCNormalizedEnergyLIFConfigurationError("SC normalized EnergyLIF currents must be finite"))
     voltages = zeros(length(currents)); epsilon = zeros(length(currents)); events = zeros(Int, length(currents))
     for i in eachindex(currents)
         events[i] = step!(state, Float64(currents[i]))
+        events[i] >= 0 ||
+            throw(SCNormalizedEnergyLIFCandidateError("SC normalized EnergyLIF transition outside safety envelope"))
         voltages[i] = state.v
         epsilon[i] = state.epsilon
     end
     return (; voltages, epsilon, events, state)
 end
+
+"""Simulate a current trace from a keyword state, by default the retained project profile."""
+simulate(
+    currents::AbstractVector{<:Real};
+    state::SCNormalizedEnergyLIFNeuronState=SCNormalizedEnergyLIFNeuronState(),
+) = simulate(currents, state)
 
 end

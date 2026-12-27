@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -49,6 +49,33 @@ if hasattr(dispatcher, "simulate_rust"):
 print(json.dumps(report))
 """
 
+_BATCH_REPORT = """
+import importlib, json, sys
+name, arguments = sys.argv[1], json.loads(sys.argv[2])
+dispatcher = importlib.import_module("sc_neurocore.accel." + name)
+report = {"chosen": dispatcher.auto_backend(), "available": []}
+report |= {"results": {}, "refusals": {}, "needs": {}}
+for lane in ("python", "rust", "julia", "go", "mojo"):
+    if dispatcher.backend_available(lane):
+        report["available"].append(lane)
+    try:
+        result = getattr(dispatcher, "simulate_" + name)(**arguments, backend=lane)
+    except (RuntimeError, FloatingPointError) as error:
+        report["refusals"][lane] = f"{type(error).__name__}: {error}"
+    else:
+        report["results"][lane] = {
+            key: value if isinstance(value, float) else value.tolist()
+            for key, value in result.items()
+        }
+for lane in ("go", "mojo"):
+    wrapper = importlib.import_module(f"sc_neurocore.accel.{lane}.{name}")
+    try:
+        getattr(wrapper, "simulate_" + name)(*arguments.values())
+    except ImportError as error:
+        report["needs"][lane] = str(error)
+print(json.dumps(report))
+"""
+
 
 def lane_report(
     host: BareHost,
@@ -80,6 +107,25 @@ def lane_report(
     """
     request = json.dumps([unit, inputs, parameters, traces])
     return host.run(_REPORT, host.kernel, request)
+
+
+def batch_report(host: BareHost, arguments: Mapping[str, object]) -> dict[str, Any]:
+    """Ask every lane of the host's model for the same batch through its public function.
+
+    Parameters
+    ----------
+    host : BareHost
+        The host; its kernel is the name of the model.
+    arguments : Mapping[str, object]
+        Arguments of the function by name, in the order of the native wrappers.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``available`` and ``chosen`` lanes, the ``results`` and the ``refusals`` of the lanes that
+        were asked for by name and what the wrappers say that they ``need``.
+    """
+    return host.run(_BATCH_REPORT, host.kernel, json.dumps(dict(arguments)))
 
 
 def library_folder(host: BareHost, lane: str) -> Path:
@@ -156,4 +202,10 @@ def other_source(host: BareHost, lane: str, written: str, instead: str) -> Itera
         source.symlink_to(original)
 
 
-__all__ = ["lane_report", "library_folder", "other_source", "without_library_afterwards"]
+__all__ = [
+    "batch_report",
+    "lane_report",
+    "library_folder",
+    "other_source",
+    "without_library_afterwards",
+]

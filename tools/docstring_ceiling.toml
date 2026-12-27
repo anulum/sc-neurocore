@@ -20,7 +20,6 @@
 "src/sc_neurocore/accel/contrastive_ssl.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/dvs_native.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/accel/dvs_recordings.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/accel/energy_lif.py" = { D103 = 3 }
 "src/sc_neurocore/accel/event_recordings.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/go/sc_stochastic_rate_adaptation/__init__.py" = { D103 = 1 }
 "src/sc_neurocore/accel/go/services/adaptive_loop/__init__.py" = { D104 = 1 }
@@ -124,11 +123,7 @@
 "src/sc_neurocore/accel/julia/model_zoo/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/nas/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/network/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/julia/neurons/amari_field.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/benda_herz.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/brunel_wang.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/compte_wm.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/energy_lif.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/mat.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/mckean.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py" = { D100 = 1 }
@@ -157,7 +152,6 @@
 "src/sc_neurocore/accel/rust/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/rust/safety/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/sc_inference.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/accel/sc_normalized_energy_lif.py" = { D103 = 3 }
 "src/sc_neurocore/accel/sc_sigma_delta_accumulator.py" = { D103 = 2 }
 "src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py" = { D103 = 3 }
 "src/sc_neurocore/accel/sigma_delta.py" = { D103 = 2 }

@@ -84,6 +84,11 @@ Python, the modular Rust/PyO3 engine, Julia, Go C-shared, and Mojo shared-librar
 lanes. Native failure does not silently fall back to Python. The independent
 Rust safety mirror is compiled and tested separately.
 
+On every lane of the dispatcher a refused argument is a `ValueError` and a computed
+state that is not finite a `FloatingPointError`. A Go or Mojo wrapper that is called
+directly checks the shapes and reads a drive of any memory layout row by row; without
+its library it raises an `ImportError` with the command that builds it.
+
 Public native surfaces carry their language-native documentation:
 
 - Rust engine and safety types use Rustdoc;

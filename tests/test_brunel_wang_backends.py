@@ -10,11 +10,10 @@
 
 from __future__ import annotations
 
-import ctypes
 import math
 from pathlib import Path
 import subprocess
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -22,6 +21,7 @@ import pytest
 
 from sc_neurocore.accel import brunel_wang as backends
 from sc_neurocore.neurons.models.brunel_wang import BrunelWangNeuron
+from tests.fidelity_model_batches import model_kernel
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _LANES = ("python", "rust", "julia", "go", "mojo")
@@ -77,44 +77,33 @@ def test_empty_batch_preserves_dynamic_state(backend: str) -> None:
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_rejects_invalid_gate_before_writing(backend: str) -> None:
     """Reject NaN input without exposing partially written output buffers."""
-    module: Any = __import__(f"sc_neurocore.accel.{backend}.brunel_wang", fromlist=["x"])
-    library: Any = module._lib
+    kernel = model_kernel(backend, "brunel_wang", addresses=9)
     gates = [np.array([math.nan], dtype=np.float64)] + [np.zeros(1) for _ in range(3)]
     voltages = np.full(1, -999.0)
     refractory = np.full(1, -999.0)
     events = np.full(1, -999, dtype=np.int64)
     finals = [np.full(1, -999.0), np.full(1, -999.0)]
-    address = ctypes.c_void_p if backend == "go" else ctypes.c_ssize_t
-    status = library.brunel_wang_simulate_c(
-        1,
-        *(
-            ctypes.c_double(value)
-            for value in (
-                -70.0,
-                0.0,
-                -70.0,
-                -55.0,
-                -50.0,
-                20.0,
-                2.0,
-                2.08,
-                0.104,
-                0.327,
-                1.25,
-                0.0,
-                0.0,
-                -70.0,
-                0.5,
-                1.0,
-                0.1,
-            )
-        ),
-        *(address(array.ctypes.data) for array in gates),
-        address(voltages.ctypes.data),
-        address(refractory.ctypes.data),
-        address(events.ctypes.data),
-        *(address(array.ctypes.data) for array in finals),
+    config = (
+        -70.0,
+        0.0,
+        -70.0,
+        -55.0,
+        -50.0,
+        20.0,
+        2.0,
+        2.08,
+        0.104,
+        0.327,
+        1.25,
+        0.0,
+        0.0,
+        -70.0,
+        0.5,
+        1.0,
+        0.1,
     )
+    buffers = (*gates, voltages, refractory, events, *finals)
+    status = kernel(1, *config, *(array.ctypes.data for array in buffers))
     assert status == 3
     assert (voltages[0], refractory[0], events[0], finals[0][0], finals[1][0]) == (
         -999.0,

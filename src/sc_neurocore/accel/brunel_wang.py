@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import importlib
+import math
 from collections.abc import Mapping
 from typing import Any, Protocol, TypeAlias, cast
 
@@ -19,6 +20,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 BrunelWangResult: TypeAlias = dict[str, FloatArray | npt.NDArray[np.int64] | float]
@@ -53,7 +55,7 @@ def backend_available(backend: str) -> bool:
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_brunel_wang_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -132,6 +134,8 @@ def _python_runner(
         mg_conc=config[15],
         dt=config[16],
     )
+    if not (math.isfinite(config[1]) and config[1] >= 0.0):
+        raise ValueError("ref_remaining must be finite and non-negative")
     state.ref_remaining = config[1]
     steps = gates[0].size
     voltages = np.empty(steps, dtype=np.float64)
@@ -153,7 +157,7 @@ def _python_runner(
 def _rust_runner(config: tuple[float, ...], gates: tuple[FloatArray, ...]) -> Mapping[str, object]:
     engine = _engine_class()
     if engine is None:
-        raise RuntimeError("Rust Brunel-Wang backend is unavailable")
+        raise RuntimeError("rust Brunel-Wang backend is unavailable")
     state = engine(
         v=config[0],
         v_rest=config[2],
@@ -188,6 +192,25 @@ def _rust_runner(config: tuple[float, ...], gates: tuple[FloatArray, ...]) -> Ma
         "v_final": v_final,
         "ref_final": ref_final,
     }
+
+
+def _run(
+    backend: str, config: tuple[float, ...], gates: tuple[FloatArray, ...]
+) -> Mapping[str, object]:
+    """Run the batch on one lane, or refuse a lane that this host does not have.
+
+    The caller has checked the configuration and the gates. What Python and the engine refuse here
+    is therefore a computed state, as it is for the other lanes.
+    """
+    if backend in {"python", "rust"}:
+        with state_refusals():
+            return (_python_runner if backend == "python" else _rust_runner)(config, gates)
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend} Brunel-Wang backend is unavailable")
+    if backend == "julia":
+        julia = importlib.import_module("sc_neurocore.accel.julia.neurons")
+        return cast(Mapping[str, object], julia.simulate_brunel_wang(*config, *gates))
+    return cast(_NativeRunner, _native_module(backend).simulate_brunel_wang)(*config, *gates)
 
 
 def simulate_brunel_wang(
@@ -244,18 +267,7 @@ def simulate_brunel_wang(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown Brunel-Wang backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} Brunel-Wang backend is unavailable")
-    if selected == "python":
-        result = _python_runner(config, gates)
-    elif selected == "rust":
-        result = _rust_runner(config, gates)
-    elif selected == "julia":
-        result = importlib.import_module("sc_neurocore.accel.julia.neurons").simulate_brunel_wang(
-            *config, *gates
-        )
-    else:
-        result = cast(_NativeRunner, _native_module(selected).simulate_brunel_wang)(*config, *gates)
+    result = _run(selected, config, gates)
     return _normalise(result, gates[0].size, (v, ref_remaining))
 
 

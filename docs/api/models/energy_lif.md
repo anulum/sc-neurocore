@@ -28,9 +28,15 @@ empty. Python and native reset restore `(E_0, alpha * epsilon_0)` only after
 validating that target; a refused reset leaves the pre-reset state unchanged.
 Python reset can recover invalid dynamic state when the configuration is valid.
 Rust exposes `try_reset` for explicit refusal; its existing `reset` method
-retains state on refusal. A Julia batch throws `ArgumentError` for a refused
-transition, preserving the state preceding that sample and any earlier
-successful samples.
+retains state on refusal. A Julia batch throws `EnergyLIFCandidateError` for a
+refused transition, preserving the state preceding that sample and any earlier
+successful samples, and `EnergyLIFConfigurationError` for a refused argument.
+
+On every lane of the dispatcher a refused argument is a `ValueError` and a computed
+state out of its range a `FloatingPointError`. The Go and Mojo kernels answer both
+with status 2, so that their wrappers, called directly, raise a `FloatingPointError`
+for both. Without its library such a wrapper raises an `ImportError` with the command
+that builds it.
 
 Python, the Rust engine and safety lane, Julia, Go shared library, and Mojo shared library expose the same complete state/configuration contract. The 512-step mixed-current receipt records eight events and SHA-256 `fc0aa0c…23d3`; native traces remain within `2e-12` of Python. Paired TOML/JSON schemas, a signed-Q32.32 pinned-profile RTL co-simulation, Yosys synthesis, and a bounded reset proof close the declared H1 evidence rung. These do not claim transition-property formal proof, universal binary64 equivalence, timing, PPA, or device validation.
 

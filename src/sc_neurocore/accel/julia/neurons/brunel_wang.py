@@ -4,33 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — dedicated Julia neuron facade
+# SC-NeuroCore — Julia facade of the Brunel-Wang pyramidal-cell batch
+
+"""Python entry point of the Julia kernel of the Brunel-Wang pyramidal-cell batch."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.batch_inputs import gate_vector, require_equal_lengths
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_BRUNEL_WANG_LOADED = False
-
-
-def _ensure_brunel_wang_loaded() -> Any:
-    """Include ``brunel_wang.jl`` into Julia Main on first use."""
-    global _BRUNEL_WANG_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _BRUNEL_WANG_LOADED:
-        jl_path = _KERNEL_DIR / "brunel_wang.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"brunel_wang.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _BRUNEL_WANG_LOADED = True
-    return _jl.BrunelWangAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "brunel_wang.jl", "BrunelWangAccel")
+_ensure_brunel_wang_loaded = _KERNEL.require
+_TRACE_KEYS = ("voltages", "refractory")
+_FINAL_KEYS = ("v_final", "ref_final")
 
 
 def simulate_brunel_wang(
@@ -51,18 +41,79 @@ def simulate_brunel_wang(
     c_m: float,
     mg_conc: float,
     dt: float,
-    ext: npt.NDArray[np.float64],
-    ampa: npt.NDArray[np.float64],
-    nmda: npt.NDArray[np.float64],
-    gaba: npt.NDArray[np.float64],
+    ext: npt.ArrayLike,
+    ampa: npt.ArrayLike,
+    nmda: npt.ArrayLike,
+    gaba: npt.ArrayLike,
 ) -> dict[str, object]:
-    """Run complete voltage, refractory, and event traces in Julia."""
-    steps = ext.size
-    voltages = np.empty(steps, dtype=np.float64)
-    refractory = np.empty(steps, dtype=np.float64)
+    """Run the Brunel-Wang pyramidal-cell batch through the Julia kernel.
+
+    A :class:`ValueError` says that a gate trace is no row of finite, non-negative values or not as
+    long as the others, or that the kernel refused the configuration, a :class:`FloatingPointError`
+    that a computed state left its range. An :class:`ImportError` says that the host has no working
+    Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    v : float
+        Initial membrane potential in mV.
+    ref_remaining : float
+        Refractory time that is left at the start in ms.
+    v_rest : float
+        Leak reversal potential in mV.
+    v_reset : float
+        Potential in mV after a spike and during the refractory time.
+    v_threshold : float
+        Potential in mV from which the cell spikes.
+    tau_m : float
+        Time constant of the membrane in ms.
+    tau_ref : float
+        Refractory time after a spike in ms.
+    g_ampa_ext : float
+        Conductance of the external AMPA channels, in µS for ``c_m`` in nF.
+    g_ampa_rec : float
+        Conductance of the recurrent AMPA channels, in the same unit.
+    g_nmda : float
+        Conductance of the NMDA channels, in the same unit.
+    g_gaba : float
+        Conductance of the GABA channels, in the same unit.
+    v_ampa : float
+        Reversal potential of the AMPA channels in mV.
+    v_nmda : float
+        Reversal potential of the NMDA channels in mV.
+    v_gaba : float
+        Reversal potential of the GABA channels in mV.
+    c_m : float
+        Membrane capacitance.
+    mg_conc : float
+        Extracellular magnesium concentration in mM.
+    dt : float
+        Time step in ms.
+    ext : npt.ArrayLike
+        Summed gates of the external AMPA channels, one value per step.
+    ampa : npt.ArrayLike
+        Summed gates of the recurrent AMPA channels, one value per step.
+    nmda : npt.ArrayLike
+        Summed gates of the NMDA channels, one value per step.
+    gaba : npt.ArrayLike
+        Summed gates of the GABA channels, one value per step.
+
+    Returns
+    -------
+    dict[str, object]
+        ``voltages``, ``refractory`` and ``events`` after each step, ``v_final`` and ``ref_final``.
+    """
+    inputs = {
+        "ext": gate_vector(ext, "ext"),
+        "ampa": gate_vector(ampa, "ampa"),
+        "nmda": gate_vector(nmda, "nmda"),
+        "gaba": gate_vector(gaba, "gaba"),
+    }
+    steps = require_equal_lengths(inputs)
+    traces = {key: np.empty(steps, dtype=np.float64) for key in _TRACE_KEYS}
     events = np.empty(steps, dtype=np.int64)
-    module = _ensure_brunel_wang_loaded()
-    finals = module.simulate_brunel_wang_b(
+    finals = _KERNEL.run(
+        "simulate_brunel_wang_b",
         v,
         ref_remaining,
         v_rest,
@@ -80,18 +131,15 @@ def simulate_brunel_wang(
         c_m,
         mg_conc,
         dt,
-        ext,
-        ampa,
-        nmda,
-        gaba,
-        voltages,
-        refractory,
+        *inputs.values(),
+        *traces.values(),
         events,
     )
     return {
-        "voltages": voltages,
-        "refractory": refractory,
+        **traces,
         "events": events,
-        "v_final": float(finals[0]),
-        "ref_final": float(finals[1]),
+        **{key: float(value) for key, value in zip(_FINAL_KEYS, finals, strict=True)},
     }
+
+
+__all__ = ["simulate_brunel_wang"]

@@ -10,6 +10,23 @@
 module AmariFieldAccel
 
 export simulate_amari_field!, validate_amari_field
+export AmariFieldCandidateError, AmariFieldConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter, input or buffer."""
+struct AmariFieldConfigurationError <: Exception
+    message::String
+end
+
+"""A computed state that left the range of the model."""
+struct AmariFieldCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::AmariFieldConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::AmariFieldCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa AmariFieldConfigurationError
+is_candidate_error(error)::Bool = error isa AmariFieldCandidateError
 
 """Return whether a complete Amari numerical configuration is in domain."""
 function validate_amari_field(
@@ -27,8 +44,9 @@ Advance a caller-owned drive matrix through the Amari field.
 
 Rows of ``currents`` are simultaneous spatial stimuli. ``states_out`` has the
 same shape and ``rates_out`` receives active-site fractions. The returned
-vector is the final state. Validation and candidate failures throw before a
-partial candidate is committed.
+vector is the final state. A refused argument throws `AmariFieldConfigurationError`
+before the first step, a candidate that is not finite `AmariFieldCandidateError`
+before any of it is committed.
 """
 function simulate_amari_field!(
     u_init::AbstractVector{<:Real}, tau::Real, a_exc::Real, a_width::Real,
@@ -37,12 +55,12 @@ function simulate_amari_field!(
     rates_out::AbstractVector{<:Real},
 )
     validate_amari_field(u_init, tau, a_exc, a_width, b_inh, b_width, dx, dt) ||
-        throw(ArgumentError("invalid Amari field configuration"))
+        throw(AmariFieldConfigurationError("invalid Amari field configuration"))
     steps, n = size(currents)
-    length(u_init) == n || throw(ArgumentError("Amari state/input width mismatch"))
-    size(states_out) == (steps, n) || throw(ArgumentError("Amari states_out shape mismatch"))
-    length(rates_out) == steps || throw(ArgumentError("Amari rates_out length mismatch"))
-    all(isfinite, currents) || throw(ArgumentError("Amari inputs must be finite"))
+    length(u_init) == n || throw(AmariFieldConfigurationError("Amari state/input width mismatch"))
+    size(states_out) == (steps, n) || throw(AmariFieldConfigurationError("Amari states_out shape mismatch"))
+    length(rates_out) == steps || throw(AmariFieldConfigurationError("Amari rates_out length mismatch"))
+    all(isfinite, currents) || throw(AmariFieldConfigurationError("Amari inputs must be finite"))
     u = Float64.(u_init)
     kernel = Vector{Float64}(undef, n)
     for offset in 0:n-1
@@ -51,7 +69,7 @@ function simulate_amari_field!(
             Float64(b_inh) * exp(-Float64(b_width) * distance)
     end
     kernel[1] > 0 && kernel[div(n, 2) + 1] < 0 ||
-        throw(ArgumentError("Amari kernel is not lateral inhibitory"))
+        throw(AmariFieldConfigurationError("Amari kernel is not lateral inhibitory"))
     candidate = similar(u)
     scale = Float64(dt) / Float64(tau)
     @inbounds for step in 1:steps
@@ -65,7 +83,7 @@ function simulate_amari_field!(
             end
             candidate[i] = u[i] + (-u[i] + convolution * Float64(dx) + Float64(currents[step, i])) * scale
         end
-        all(isfinite, candidate) || throw(ArgumentError("invalid Amari candidate state"))
+        all(isfinite, candidate) || throw(AmariFieldCandidateError("invalid Amari candidate state"))
         u .= candidate
         states_out[step, :] .= u
         rates_out[step] = count(>(0.0), u) / n

@@ -74,15 +74,16 @@ def test_direct_runtime_refuses_invalid_configuration(
     elif backend == "julia":
         from sc_neurocore.accel.julia.neurons.energy_lif import simulate_energy_lif as julia
 
-        with pytest.raises(Exception, match="invalid EnergyLIF state or configuration"):
+        with pytest.raises(ValueError, match="invalid EnergyLIF state or configuration"):
             julia(drive, **parameters)
     else:
         if backend == "go":
             from sc_neurocore.accel.go.energy_lif import simulate_energy_lif as batch_native
         else:
             from sc_neurocore.accel.mojo.energy_lif import simulate_energy_lif as batch_native
+        native: Callable[..., dict[str, object]] = batch_native
         with pytest.raises(FloatingPointError, match="batch failed with status 2$"):
-            batch_native(*configuration_values(parameters), drive)
+            native(*configuration_values(parameters), drive)
     np.testing.assert_array_equal(drive, np.full(count, 80.0))
 
 

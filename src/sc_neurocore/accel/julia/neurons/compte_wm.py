@@ -4,66 +4,161 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — dedicated Julia neuron facade
+# SC-NeuroCore — Julia facade of the Compte pyramidal-cell batch
+
+"""Python entry point of the Julia kernel of the Compte pyramidal-cell batch."""
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.batch_inputs import event_vector, require_equal_lengths
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_COMPTE_WM_LOADED = False
-
-
-def _ensure_compte_wm_loaded() -> Any:
-    """Include the native Compte module into Julia Main on first use."""
-    global _COMPTE_WM_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the julia extra")
-    if not _COMPTE_WM_LOADED:
-        jl_path = _KERNEL_DIR / "compte_wm.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"compte_wm.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _COMPTE_WM_LOADED = True
-    return _jl.CompteWmAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "compte_wm.jl", "CompteWmAccel")
+_ensure_compte_wm_loaded = _KERNEL.require
+_TRACE_KEYS = ("voltages", "s_ampa", "s_nmda", "x_nmda", "s_gaba", "refractory")
+_FINAL_KEYS = (
+    "v_final",
+    "s_ampa_final",
+    "s_nmda_final",
+    "x_nmda_final",
+    "s_gaba_final",
+    "ref_final",
+)
 
 
-def simulate_compte_wm(*args: object) -> dict[str, object]:
-    """Run complete Compte membrane, channel, refractory, and event traces."""
-    config = tuple(float(cast(float, value)) for value in args[:24])
-    inputs = (
-        np.ascontiguousarray(cast(npt.ArrayLike, args[24]), dtype=np.float64),
-        *(
-            np.ascontiguousarray(cast(npt.ArrayLike, value), dtype=np.int64)
-            for value in args[25:28]
-        ),
-    )
-    steps = inputs[0].size
-    keys = ("voltages", "s_ampa", "s_nmda", "x_nmda", "s_gaba", "refractory")
-    final_keys = (
-        "v_final",
-        "s_ampa_final",
-        "s_nmda_final",
-        "x_nmda_final",
-        "s_gaba_final",
-        "ref_final",
-    )
-    traces = {key: np.empty(steps, dtype=np.float64) for key in keys}
+def simulate_compte_wm(*args: Any) -> dict[str, object]:
+    """Run the Compte pyramidal-cell batch through the Julia kernel.
+
+    A :class:`ValueError` says that a trace is no finite row, is not as long as the others or has
+    events other than zero and one, or that the kernel refused the configuration, a
+    :class:`FloatingPointError` that a computed state left its range. An :class:`ImportError` says
+    that the host has no working Julia, a :class:`FileNotFoundError` that the source of the kernel
+    is missing.
+
+    Parameters
+    ----------
+    *args : Any
+        The arguments by position, in this order:
+
+        - ``v``: initial membrane potential in mV.
+        - ``s_ampa``: initial gate of the external AMPA channels.
+        - ``s_nmda``: initial open fraction of the recurrent NMDA channels.
+        - ``x_nmda``: initial precursor of the NMDA channels.
+        - ``s_gaba``: initial gate of the incoming GABAA channels.
+        - ``ref_remaining``: refractory time that is left at the start in ms.
+        - ``g_l``: leak conductance in µS.
+        - ``g_ampa``: conductance of the external AMPA channels in µS.
+        - ``g_nmda``: conductance of the recurrent NMDA channels in µS.
+        - ``g_gaba``: conductance of the incoming GABAA channels in µS.
+        - ``e_l``: leak reversal potential in mV.
+        - ``e_exc``: reversal potential of the AMPA and NMDA channels in mV.
+        - ``e_inh``: reversal potential of the GABAA channels in mV.
+        - ``c_m``: membrane capacitance in nF.
+        - ``mg``: extracellular magnesium concentration in mM.
+        - ``tau_ampa``: decay time of the AMPA gate in ms.
+        - ``tau_nmda``: decay time of the NMDA open fraction in ms.
+        - ``tau_x``: decay time of the NMDA precursor in ms.
+        - ``tau_gaba``: decay time of the GABAA gate in ms.
+        - ``alpha_nmda``: saturation rate of the NMDA channels per ms.
+        - ``v_threshold``: potential in mV from which the cell spikes.
+        - ``v_reset``: potential in mV after a spike and during the refractory time.
+        - ``tau_ref``: refractory time after a spike in ms.
+        - ``dt``: time step in ms.
+        - ``currents``: direct somatic current in nA, one value per step.
+        - ``recurrent_events``: recurrent excitatory events, zero or one for each step.
+        - ``external_events``: external excitatory events, zero or one for each step.
+        - ``inhibitory_events``: inhibitory events, zero or one for each step.
+
+    Returns
+    -------
+    dict[str, object]
+        Six state traces and ``events`` after each step, and the six final states.
+    """
+    return _simulate_compte_wm(*args)
+
+
+def _simulate_compte_wm(
+    v: float,
+    s_ampa: float,
+    s_nmda: float,
+    x_nmda: float,
+    s_gaba: float,
+    ref_remaining: float,
+    g_l: float,
+    g_ampa: float,
+    g_nmda: float,
+    g_gaba: float,
+    e_l: float,
+    e_exc: float,
+    e_inh: float,
+    c_m: float,
+    mg: float,
+    tau_ampa: float,
+    tau_nmda: float,
+    tau_x: float,
+    tau_gaba: float,
+    alpha_nmda: float,
+    v_threshold: float,
+    v_reset: float,
+    tau_ref: float,
+    dt: float,
+    currents: npt.ArrayLike,
+    recurrent_events: npt.ArrayLike,
+    external_events: npt.ArrayLike,
+    inhibitory_events: npt.ArrayLike,
+) -> dict[str, object]:
+    """Check the arguments of :func:`simulate_compte_wm` and run the kernel."""
+    inputs = {
+        "currents": finite_vector(currents, "currents"),
+        "recurrent_events": event_vector(recurrent_events, "recurrent_events"),
+        "external_events": event_vector(external_events, "external_events"),
+        "inhibitory_events": event_vector(inhibitory_events, "inhibitory_events"),
+    }
+    steps = require_equal_lengths(inputs)
+    traces = {key: np.empty(steps, dtype=np.float64) for key in _TRACE_KEYS}
     events = np.empty(steps, dtype=np.int64)
-    module = _ensure_compte_wm_loaded()
-    finals = module.simulate_compte_wm_b(
-        *config,
-        *inputs,
-        *(traces[key] for key in keys),
+    finals = _KERNEL.run(
+        "simulate_compte_wm_b",
+        v,
+        s_ampa,
+        s_nmda,
+        x_nmda,
+        s_gaba,
+        ref_remaining,
+        g_l,
+        g_ampa,
+        g_nmda,
+        g_gaba,
+        e_l,
+        e_exc,
+        e_inh,
+        c_m,
+        mg,
+        tau_ampa,
+        tau_nmda,
+        tau_x,
+        tau_gaba,
+        alpha_nmda,
+        v_threshold,
+        v_reset,
+        tau_ref,
+        dt,
+        *inputs.values(),
+        *traces.values(),
         events,
     )
     return {
         **traces,
         "events": events,
-        **{key: float(finals[index]) for index, key in enumerate(final_keys)},
+        **{key: float(value) for key, value in zip(_FINAL_KEYS, finals, strict=True)},
     }
+
+
+__all__ = ["simulate_compte_wm"]

@@ -6,7 +6,7 @@
     "translated_stub": 308,
     "implementation_fn": 35,
     "implementation_def": 135,
-    "built_by_builder": 58,
+    "built_by_builder": 63,
     "implementation_fn_built_by_builder": 0,
     "translated_stub_declared_mirror": 308,
     "transcription_rule_header_source_of_truth": 0,
@@ -16,7 +16,7 @@
     "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
-    "library_literals_attributed_to_mojo": 58,
+    "library_literals_attributed_to_mojo": 63,
     "models": 177,
     "models_selector": 23,
     "models_fixed_order": 10,
@@ -81,8 +81,10 @@
       "path": "src/sc_neurocore/accel/mojo/amari_field/amari_field.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/amari_field/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -105,8 +107,10 @@
       "path": "src/sc_neurocore/accel/mojo/brunel_wang/brunel_wang.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/brunel_wang/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -116,8 +120,10 @@
       "path": "src/sc_neurocore/accel/mojo/compte_wm/compte_wm.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/compte_wm/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -153,8 +159,10 @@
       "path": "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/energy_lif/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5358,8 +5366,10 @@
       "path": "src/sc_neurocore/accel/mojo/sc_normalized_energy_lif/sc_normalized_energy_lif_abi.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/sc_normalized_energy_lif/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5662,7 +5672,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/amari_field/__init__.py",
       "library": "libamari_field.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/amari_field/amari_field.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/benda_herz/__init__.py",
@@ -5672,12 +5682,12 @@
     {
       "python": "src/sc_neurocore/accel/mojo/brunel_wang/__init__.py",
       "library": "libbrunel_wang.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/brunel_wang/brunel_wang.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/compte_wm/__init__.py",
       "library": "libcompte_wm.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/compte_wm/compte_wm.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/contrastive_ssl/__init__.py",
@@ -5692,7 +5702,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/energy_lif/__init__.py",
       "library": "libenergy_lif.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/energy_lif/energy_lif_abi.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py",
@@ -5762,7 +5772,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/sc_normalized_energy_lif/__init__.py",
       "library": "libsc_normalized_energy_lif.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/sc_normalized_energy_lif/sc_normalized_energy_lif_abi.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/sc_resetting_mat/__init__.py",

@@ -3616,7 +3616,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/amari_field.jl",
-      "sha256": "3706fc4d6af33ebb123c9d24814ad4b7fe87bc2658d16e27ffb463f19b9ca0bd",
+      "sha256": "10e273d718046c2ba80cf3c4446f1ffdd3dbb39f03b8c1a42740825eb46ae192",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -3804,7 +3804,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl",
-      "sha256": "29e8f3fc9f619af5a83a5ab04af417422b5964ffc18aa835e550d998daf7cb07",
+      "sha256": "474d761b73b9beb8fd8319000606388e95d998abbe399979da477ca8d7417072",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -3983,7 +3983,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/compte_wm.jl",
-      "sha256": "ca18e541d650e4cdbd5974f1c58bff5391823440d22d07284c9493e42f854e2f",
+      "sha256": "52a933df5a74ae8e6185b49f72265f106d9fc6d01d1c79f64956b3ea02ff32c3",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -4179,7 +4179,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/energy_lif.jl",
-      "sha256": "e83c610692206b833e9e575b7b967b44466bf9773d4e93b681c761760af531f1",
+      "sha256": "0f1f0a8dab33f765f81c9749131447c6195c80a75bdaffe3ed071830eee21d30",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5477,7 +5477,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_normalized_energy_lif.jl",
-      "sha256": "7426483205898dbc76a8ea39b723880a38866be094f91c41f24d974be1089bab",
+      "sha256": "3b117fa8cc916eea4b5c18da822bc95ba0f81fb81b176da2a0b86338615f5a6a",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -7820,7 +7820,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/tests/sc_normalized_energy_lif_contracts.jl",
-      "sha256": "40d0ec8217fd1ef1edcbd77ee6b3602eff47b3f276c13a460eaa32de30d1282b",
+      "sha256": "43a3dbb69037be612c547213c29e464624a971c81a2b48b141e75c7b464624c7",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -9200,7 +9200,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/amari_field.py",
-      "line": 28,
+      "line": 21,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/amari_field.jl"
     },
@@ -9218,25 +9218,25 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/brunel_wang.py",
-      "line": 28,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/brunel_wang.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/compte_wm.py",
-      "line": 28,
+      "line": 23,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/compte_wm.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/energy_lif.py",
-      "line": 29,
+      "line": 22,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/energy_lif.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/energy_lif.py",
-      "line": 96,
+      "line": 25,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_normalized_energy_lif.jl"
     },

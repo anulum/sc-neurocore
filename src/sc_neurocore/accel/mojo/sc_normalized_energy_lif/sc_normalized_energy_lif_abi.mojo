@@ -5,6 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Mojo retained normalized energy-LIF C ABI
+# Build: mojo build -I ../kernels --emit shared-lib --target-cpu x86-64-v3 -o libsc_normalized_energy_lif.so sc_normalized_energy_lif_abi.mojo
 
 from std.memory import UnsafePointer
 from sc_normalized_energy_lif import sc_normalized_energy_lif_next_epsilon, sc_normalized_energy_lif_next_v, sc_normalized_energy_lif_step_spike, sc_normalized_energy_lif_valid

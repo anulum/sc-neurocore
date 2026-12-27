@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6434
+expected_file_count = 6455
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25507,6 +25507,90 @@ rationale = "Lays out hosts for the lane tests of the three rate units."
 [[file]]
 path = "tests/crosstalk_without_the_engine.py"
 rationale = "Runs the crosstalk analysis in a process without the engine."
+
+[[file]]
+path = "src/sc_neurocore/accel/brunel_wang.py"
+rationale = "Chooses the backend of one model and checks its batch."
+
+[[file]]
+path = "src/sc_neurocore/accel/compte_wm.py"
+rationale = "Chooses the backend of one model and checks its batch."
+
+[[file]]
+path = "src/sc_neurocore/accel/energy_lif.py"
+rationale = "Chooses the backend of one model and checks its batch."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_normalized_energy_lif.py"
+rationale = "Chooses the backend of one model and checks its batch."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/amari_field/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/brunel_wang/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/compte_wm/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/energy_lif/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_normalized_energy_lif/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/amari_field.py"
+rationale = "Python entry points of the Julia kernels of one family."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/brunel_wang.py"
+rationale = "Python entry points of the Julia kernels of one family."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/compte_wm.py"
+rationale = "Python entry points of the Julia kernels of one family."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/energy_lif.py"
+rationale = "Python entry points of the Julia kernels of one family."
+
+[[file]]
+path = "src/sc_neurocore/accel/batch_inputs.py"
+rationale = "Checks of the traces and tables that the native wrappers share."
+
+[[file]]
+path = "tests/test_brunel_wang_backends.py"
+rationale = "Parity and refusals of the Brunel-Wang batch on every backend."
+
+[[file]]
+path = "tests/test_compte_wm_backends.py"
+rationale = "Parity and refusals of the Compte working-memory batch on every backend."
+
+[[file]]
+path = "tests/fidelity_model_batches.py"
+rationale = "Batches of five models for their tests."
+
+[[file]]
+path = "tests/test_fidelity_model_lanes.py"
+rationale = "Runs five models on a host without accelerators and with one library at a time."
+
+[[file]]
+path = "tests/test_fidelity_model_refusals.py"
+rationale = "What every backend of five models refuses alike."
+
+[[file]]
+path = "tests/test_fidelity_model_wrappers.py"
+rationale = "What the native wrappers of five models refuse."
+
+[[file]]
+path = "tests/test_sc_normalized_energy_lif_julia_contracts.py"
+rationale = "Runs the Julia test sets of the normalised energy model."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

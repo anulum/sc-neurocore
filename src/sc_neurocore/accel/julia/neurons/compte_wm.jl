@@ -10,6 +10,23 @@
 module CompteWmAccel
 
 export CompteWMNeuronState, get_state, reset!, simulate, simulate_compte_wm!, step!, validate
+export CompteWMCandidateError, CompteWMConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter, input or buffer."""
+struct CompteWMConfigurationError <: Exception
+    message::String
+end
+
+"""A computed state that left the range of the model."""
+struct CompteWMCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::CompteWMConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::CompteWMCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa CompteWMConfigurationError
+is_candidate_error(error)::Bool = error isa CompteWMCandidateError
 
 const GATE_MAX = 1.0e6
 
@@ -143,11 +160,21 @@ function reset!(s::CompteWMNeuronState)
     return nothing
 end
 
-"""Run complete state and event traces over four equal-length input arrays."""
-function simulate(state::CompteWMNeuronState, currents, recurrent, external, inhibitory)
+"""Refuse a state, a configuration or inputs outside the contract before the first step of a batch."""
+function require_batch(state::CompteWMNeuronState, currents, recurrent, external, inhibitory)
+    validate(state) || throw(CompteWMConfigurationError("invalid Compte state or configuration"))
     steps = length(currents)
     all(length(values) == steps for values in (recurrent, external, inhibitory)) ||
-        throw(ArgumentError("Compte input lengths must match"))
+        throw(CompteWMConfigurationError("Compte input lengths must match"))
+    all(isfinite, currents) || throw(CompteWMConfigurationError("Compte currents must be finite"))
+    all(events -> all(event -> event == 0 || event == 1, events), (recurrent, external, inhibitory)) ||
+        throw(CompteWMConfigurationError("Compte events must be zero or one"))
+    return steps
+end
+
+"""Run complete state and event traces over four equal-length input arrays."""
+function simulate(state::CompteWMNeuronState, currents, recurrent, external, inhibitory)
+    steps = require_batch(state, currents, recurrent, external, inhibitory)
     traces = ntuple(_ -> Vector{Float64}(undef, steps), 6)
     events = Vector{Int64}(undef, steps)
     for index in 1:steps
@@ -158,7 +185,7 @@ function simulate(state::CompteWMNeuronState, currents, recurrent, external, inh
             external_event=external[index] != 0,
             inhibitory_event=inhibitory[index] != 0,
         )
-        event >= 0 || throw(ArgumentError("invalid Compte batch"))
+        event >= 0 || throw(CompteWMCandidateError("Compte state left its safety envelope"))
         dynamic = get_state(state)
         for output in 1:6
             traces[output][index] = dynamic[output]
@@ -186,12 +213,10 @@ function simulate_compte_wm!(
         Float64(alpha_nmda), Float64(v_threshold), Float64(v_reset),
         Float64(tau_ref), Float64(dt),
     )
-    validate(state) || throw(ArgumentError("invalid Compte configuration"))
-    steps = length(currents)
+    steps = require_batch(state, currents, recurrent, external, inhibitory)
     all(length(values) == steps for values in (
-        recurrent, external, inhibitory, voltages, s_ampa_out, s_nmda_out,
-        x_nmda_out, s_gaba_out, refractory, events,
-    )) || throw(ArgumentError("Compte input/output lengths must match"))
+        voltages, s_ampa_out, s_nmda_out, x_nmda_out, s_gaba_out, refractory, events,
+    )) || throw(CompteWMConfigurationError("Compte output lengths must match"))
     outputs = (voltages, s_ampa_out, s_nmda_out, x_nmda_out, s_gaba_out, refractory)
     for index in 1:steps
         event = step!(
@@ -201,7 +226,7 @@ function simulate_compte_wm!(
             external_event=external[index] != 0,
             inhibitory_event=inhibitory[index] != 0,
         )
-        event >= 0 || throw(ArgumentError("invalid Compte batch"))
+        event >= 0 || throw(CompteWMCandidateError("Compte state left its safety envelope"))
         dynamic = get_state(state)
         for output in 1:6
             outputs[output][index] = dynamic[output]

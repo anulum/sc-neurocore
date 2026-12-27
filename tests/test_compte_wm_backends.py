@@ -10,11 +10,10 @@
 
 from __future__ import annotations
 
-import ctypes
 import math
 from pathlib import Path
 import subprocess
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -22,6 +21,7 @@ import pytest
 
 from sc_neurocore.accel import compte_wm as backends
 from sc_neurocore.neurons.models.compte_wm import CompteWMNeuron
+from tests.fidelity_model_batches import model_kernel
 
 _ROOT = Path(__file__).resolve().parents[1]
 _LANES = ("python", "rust", "julia", "go", "mojo")
@@ -67,6 +67,7 @@ def test_complete_configured_contract_matches_python(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", _LANES)
 def test_empty_batch_preserves_complete_dynamic_state(backend: str) -> None:
+    """A batch without steps returns empty traces and keeps all six state values."""
     neuron = CompteWMNeuron(v=-63.0, s_ampa=0.2, s_nmda=0.1, x_nmda=0.3, s_gaba=0.4)
     neuron.ref_remaining = 0.7
     before = neuron.get_state()
@@ -78,8 +79,7 @@ def test_empty_batch_preserves_complete_dynamic_state(backend: str) -> None:
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_rejects_invalid_input_before_writing(backend: str) -> None:
     """Prove the native boundary validates every input before output writes."""
-    module: Any = __import__(f"sc_neurocore.accel.{backend}.compte_wm", fromlist=["x"])
-    library: Any = module._lib
+    kernel = model_kernel(backend, "compte_wm", addresses=17)
     inputs = (
         np.array([math.nan], dtype=np.float64),
         np.zeros(1, dtype=np.int64),
@@ -89,7 +89,6 @@ def test_c_abi_rejects_invalid_input_before_writing(backend: str) -> None:
     traces = [np.full(1, -999.0) for _ in range(6)]
     events = np.full(1, -999, dtype=np.int64)
     finals = [np.full(1, -999.0) for _ in range(6)]
-    address = ctypes.c_void_p if backend == "go" else ctypes.c_ssize_t
     config = (
         -70.0,
         0.0,
@@ -116,14 +115,8 @@ def test_c_abi_rejects_invalid_input_before_writing(backend: str) -> None:
         2.0,
         0.02,
     )
-    status = library.compte_wm_simulate_c(
-        1,
-        *(ctypes.c_double(value) for value in config),
-        *(address(value.ctypes.data) for value in inputs),
-        *(address(value.ctypes.data) for value in traces),
-        address(events.ctypes.data),
-        *(address(value.ctypes.data) for value in finals),
-    )
+    buffers = (*inputs, *traces, events, *finals)
+    status = kernel(1, *config, *(array.ctypes.data for array in buffers))
     assert status == 3
     assert [value[0] for value in (*traces, events, *finals)] == [-999.0] * 13
 

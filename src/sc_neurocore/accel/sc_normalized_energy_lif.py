@@ -8,13 +8,17 @@
 """Explicit five-runtime dispatch for retained normalized-energy SC LIF."""
 
 from __future__ import annotations
+
 import importlib
 from collections.abc import Mapping
 from typing import Any, Protocol, cast
+
 import numpy as np
 import numpy.typing as npt
+
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 KERNEL = "sc_normalized_energy_lif_batch"
 PARITY_ATOL = {"python": 0.0, "rust": 2e-12, "julia": 2e-12, "go": 2e-12, "mojo": 2e-12}
@@ -35,6 +39,8 @@ _NAMES = (
 
 
 class _Runner(Protocol):
+    """Batch function of the engine and of the Go and Mojo wrappers."""
+
     def __call__(self, *args: object) -> Mapping[str, object]: ...
 
 
@@ -50,6 +56,18 @@ def _native_module(backend: str) -> Any:
 
 
 def backend_available(backend: str) -> bool:
+    """Return whether one named SC normalized EnergyLIF lane is ready on this host.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+    Returns
+    -------
+    bool
+        ``True`` when the runtime and the compiled artefact of the lane are there.
+    """
     if backend == "python":
         return True
     if backend == "rust":
@@ -60,7 +78,7 @@ def backend_available(backend: str) -> bool:
             importlib.import_module(
                 "sc_neurocore.accel.julia.neurons"
             )._ensure_sc_normalized_energy_lif_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -73,6 +91,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the first available lane in measured latency order, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane.
+    """
     return next(
         (b for b in select_backend_order(KERNEL, static=_AUTO_BACKENDS) if backend_available(b)),
         "python",
@@ -124,6 +149,35 @@ def _normalise(
     return out
 
 
+def _run(
+    backend: str, config: tuple[float, ...], drive: npt.NDArray[np.float64]
+) -> Mapping[str, object]:
+    """Run the batch on one lane, or refuse a lane that this host does not have.
+
+    The caller has checked the configuration and the drive. What Python and the engine refuse here
+    is therefore a computed state, as it is for the other lanes.
+    """
+    if backend == "python":
+        with state_refusals():
+            return _python(config, drive)
+    if backend == "rust":
+        module = _rust_module()
+        if module is not None and hasattr(module, "py_sc_normalized_energy_lif_simulate"):
+            with state_refusals():
+                return cast(_Runner, module.py_sc_normalized_energy_lif_simulate)(*config, drive)
+    elif backend_available(backend):
+        if backend == "julia":
+            julia = importlib.import_module("sc_neurocore.accel.julia.neurons")
+            named = dict(zip(_NAMES, config, strict=True))
+            return cast(
+                Mapping[str, object], julia.simulate_sc_normalized_energy_lif(drive, **named)
+            )
+        return cast(_Runner, _native_module(backend).simulate_sc_normalized_energy_lif)(
+            *config, drive
+        )
+    raise RuntimeError(f"{backend} SC normalized EnergyLIF backend is unavailable")
+
+
 def simulate_sc_normalized_energy_lif(
     currents: npt.ArrayLike,
     *,
@@ -140,6 +194,50 @@ def simulate_sc_normalized_energy_lif(
     dt: float = 1.0,
     backend: str = "auto",
 ) -> dict[str, object]:
+    """Run the normalised energy-gated LIF batch on one execution lane.
+
+    A :class:`FloatingPointError` says, on every lane alike, that a computed state left its range
+    or that a lane returned traces that contradict each other.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=-70.0
+        Initial membrane potential in mV.
+    epsilon : float, default=1.0
+        Initial available energy, between zero and ``epsilon_0``.
+    v_rest : float, default=-70.0
+        Resting potential in mV.
+    v_reset : float, default=-70.0
+        Potential in mV after a spike.
+    v_threshold : float, default=-50.0
+        Potential in mV from which the neuron spikes.
+    tau_m : float, default=10.0
+        Time constant of the membrane in ms.
+    tau_e : float, default=500.0
+        Time constant of the energy in ms.
+    alpha : float, default=0.1
+        Energy cost of a spike.
+    epsilon_0 : float, default=1.0
+        Energy to which the neuron recovers.
+    resistance : float, default=1.0
+        Input resistance.
+    dt : float, default=1.0
+        Time step in ms.
+    backend : str, default="auto"
+        Name of the lane, or ``"auto"`` for the fastest measured one that this host has.
+
+    Returns
+    -------
+    dict[str, object]
+        ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
+
+    Raises
+    ------
+    ValueError
+        If the current, the initial state or a parameter is refused, or the lane is unknown.
+    """
     config = tuple(
         float(x)
         for x in (
@@ -163,23 +261,7 @@ def simulate_sc_normalized_energy_lif(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown SC normalized EnergyLIF backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} SC normalized EnergyLIF backend is unavailable")
-    if selected == "python":
-        result = _python(config, drive)
-    elif selected == "rust":
-        module = _rust_module()
-        if module is None:
-            raise RuntimeError("rust SC normalized EnergyLIF backend is unavailable")
-        result = cast(_Runner, module.py_sc_normalized_energy_lif_simulate)(*config, drive)
-    elif selected == "julia":
-        result = importlib.import_module(
-            "sc_neurocore.accel.julia.neurons"
-        ).simulate_sc_normalized_energy_lif(drive, **dict(zip(_NAMES, config, strict=True)))
-    else:
-        result = cast(_Runner, _native_module(selected).simulate_sc_normalized_energy_lif)(
-            *config, drive
-        )
+    result = _run(selected, config, drive)
     return _normalise(result, drive.size, (config[0], config[1]))
 
 

@@ -20,9 +20,11 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 AmariResult: TypeAlias = dict[str, FloatArray]
+_Batch: TypeAlias = tuple[FloatArray, float, float, float, float, float, float, float, FloatArray]
 KERNEL = "amari_field_euler_batch"
 PARITY_ATOL = {"python": 0.0, "rust": 2.0e-12, "julia": 2.0e-12, "go": 2.0e-12, "mojo": 2.0e-10}
 _AUTO_BACKENDS = with_floor("python")
@@ -67,7 +69,7 @@ def backend_available(backend: str) -> bool:
         try:
             module = importlib.import_module("sc_neurocore.accel.julia.neurons")
             module._ensure_amari_field_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -165,7 +167,7 @@ def _simulate_rust(
 ) -> AmariResult:
     engine_class = _engine_class()
     if engine_class is None:
-        raise RuntimeError("Rust Amari field backend is unavailable")
+        raise RuntimeError("rust Amari field backend is unavailable")
     signature = str(getattr(engine_class, "__text_signature__", ""))
     if "tau" not in signature:
         module = sys.modules.get(engine_class.__module__)
@@ -189,6 +191,23 @@ def _simulate_rust(
         states[index] = np.asarray(field.get_state(), dtype=np.float64)
     final = state.copy() if drive.shape[0] == 0 else states[-1].copy()
     return {"states": states, "mean_rates": rates, "final_state": final}
+
+
+def _run(backend: str, arguments: _Batch) -> Mapping[str, object]:
+    """Run the batch on one lane, or refuse a lane that this host does not have.
+
+    The caller has checked every argument. What Python and the engine refuse here is therefore a
+    computed state, as it is for the other lanes.
+    """
+    if backend in {"python", "rust"}:
+        with state_refusals():
+            return (_simulate_python if backend == "python" else _simulate_rust)(*arguments)
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend} Amari field backend is unavailable")
+    if backend == "julia":
+        julia = importlib.import_module("sc_neurocore.accel.julia.neurons")
+        return cast(Mapping[str, object], julia.simulate_amari_field(*arguments))
+    return cast(_NativeRunner, _native_module(backend).simulate_amari_field)(*arguments)
 
 
 def simulate_amari_field(
@@ -223,20 +242,7 @@ def simulate_amari_field(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown Amari field backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} Amari field backend is unavailable")
-    arguments = (state, tau, a_exc, a_width, b_inh, b_width, dx, dt, drive)
-    result: Mapping[str, object]
-    if selected == "python":
-        result = _simulate_python(*arguments)
-    elif selected == "rust":
-        result = _simulate_rust(*arguments)
-    elif selected == "julia":
-        module = importlib.import_module("sc_neurocore.accel.julia.neurons")
-        result = cast(Mapping[str, object], module.simulate_amari_field(*arguments))
-    else:
-        runner = cast(_NativeRunner, _native_module(selected).simulate_amari_field)
-        result = runner(*arguments)
+    result = _run(selected, (state, tau, a_exc, a_width, b_inh, b_width, dx, dt, drive))
     return _normalise(result, drive.shape[0], state.size, state)
 
 

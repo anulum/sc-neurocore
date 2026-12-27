@@ -1304,7 +1304,7 @@ jobs:
             cp "$out/$lib" "$dir/$lib"
             rm -rf "$out"
           }
-          REQUIRED=theta,dpi_neuron,quadratic_if,perfect_integrator,lapicque,expif,adex,sigmoid_rate,mcculloch_pitts,iqif,coba_lif,poisson,escape_rate,lgssm,ermentrout_kopell_pop,ermentrout_kopell_map,izhikevich2007,resonate_and_fire,adaptive_threshold_if,alpha,aihara_map,sc_chaotic_map,nagumo_sato_map,sc_adaptive_threshold_map,mat,sc_resetting_mat,benda_herz,sc_stochastic_rate_adaptation,rulkov_map,sc_upward_crossing_rulkov_map,wilson_cowan,wong_wang,jansen_rit,rk4_neurons,adc_to_spike,mixed_dense,dcls_tent
+          REQUIRED=theta,dpi_neuron,quadratic_if,perfect_integrator,lapicque,expif,adex,sigmoid_rate,mcculloch_pitts,iqif,coba_lif,poisson,escape_rate,lgssm,ermentrout_kopell_pop,ermentrout_kopell_map,izhikevich2007,resonate_and_fire,adaptive_threshold_if,alpha,aihara_map,sc_chaotic_map,nagumo_sato_map,sc_adaptive_threshold_map,mat,sc_resetting_mat,benda_herz,sc_stochastic_rate_adaptation,rulkov_map,sc_upward_crossing_rulkov_map,wilson_cowan,wong_wang,jansen_rit,rk4_neurons,adc_to_spike,mixed_dense,dcls_tent,amari_field,brunel_wang,compte_wm,energy_lif,sc_normalized_energy_lif
           python tools/build_accel_backends.py --language go --require "$REQUIRED"
           python tools/build_accel_backends.py --language mojo --require "$REQUIRED" --mojo-command "$MOJO_BIN"
           MOJO_BIN="$MOJO_BIN" python -m pytest -q --no-cov tests/test_accel/mojo_bundle_parity.py
@@ -1317,8 +1317,8 @@ jobs:
           # partition is built too: without libpartition.so the chiplet Go/Mojo KL-refine
           # load paths never execute and the "Chiplet hierarchical partitioner exact
           # coverage" step (--fail-under=100 on chiplet/hierarchical*.py) drops to 94%.
-          for model in amari_field brunel_wang compte_wm non_resetting_lif \
-            sc_non_resetting_adaptive_lif sigma_delta sc_sigma_delta_accumulator partition; do
+          for model in non_resetting_lif sc_non_resetting_adaptive_lif sigma_delta \
+            sc_sigma_delta_accumulator partition; do
             go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" .
             # --target-cpu x86-64-v3 keeps this explicit build within the same portable ISA
             # baseline as tools/build_accel_backends.py, so it cannot emit AVX-512 that SIGILLs
@@ -1326,7 +1326,7 @@ jobs:
             ( cd "src/sc_neurocore/accel/mojo/${model}" \
                 && "$MOJO_BIN" build --emit shared-lib --target-cpu x86-64-v3 -o "lib${model}.so" "${model}.mojo" )
           done
-          for model in energy_lif sc_normalized_energy_lif mckean; do
+          for model in mckean; do
             go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" "${model}.go"
             "$MOJO_BIN" build -I "$GITHUB_WORKSPACE/src/sc_neurocore/accel/mojo/kernels" \
               --emit shared-lib --target-cpu x86-64-v3 \

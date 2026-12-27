@@ -60,7 +60,25 @@ _PARAMETERS = {
     "nagumo_sato_map": [0.1, 0.6, 1.0, 0.2],
     "sc_adaptive_threshold_map": [0.0, 0.0, 1.5, 0.95, 0.3, 0.8, 0.8],
     "sc_chaotic_map": [0.0, 0.0, 0.7, 0.95, 2.0, 0.05, 0.5],
+    "energy_lif": [],
+    "sc_normalized_energy_lif": [],
+    "brunel_wang": [-70.0, 0.0, -70.0, -55.0, -50.0, 20.0, 2.0, 2.08, 0.104, 0.327, 1.25]
+    + [0.0, 0.0, -70.0, 0.5, 1.0, 0.1],
+    "compte_wm": [-70.0]
+    + [0.0] * 5
+    + [0.025, 0.0031, 0.000381, 0.001336, -70.0, 0.0, -70.0]
+    + [0.5, 1.0, 2.0, 100.0, 2.0, 10.0, 0.5, -50.0, -60.0, 2.0, 0.02],
+    "amari_field": [[0.0, 0.0], 10.0, 1.5, 2.0, 0.75, 1.0, 0.5, 0.5],
 }
+#: Input traces of an empty batch for the models that do not take exactly one row.
+_TRACES = {
+    "alpha": [[], []],
+    "wong_wang": [[], [], []],
+    "brunel_wang": [[], [], [], []],
+    "compte_wm": [[], [], [], []],
+    "amari_field": [[[0.0, 0.0]]],
+}
+_REQUEST = json.dumps([_PARAMETERS, _TRACES])
 #: Models whose source is not called like them.
 _SOURCES = {
     name: f"{name}_neuron"
@@ -69,13 +87,14 @@ _SOURCES = {
 _REFUSALS = """
 import importlib, json, sys
 from sc_neurocore.accel.julia import neurons
-parameters = json.loads(sys.argv[1])
+parameters, traces = json.loads(sys.argv[1])
 refusals = {}
 for name, values in parameters.items():
-    traces = [[]] * {"wong_wang": 3, "alpha": 2}.get(name, 1)
-    wrapper = importlib.import_module("sc_neurocore.accel.julia.neurons." + name)
+    wrapper = neurons
+    if name.endswith("_map"):  # the package itself does not export the maps
+        wrapper = importlib.import_module("sc_neurocore.accel.julia.neurons." + name)
     try:
-        getattr(wrapper, "simulate_" + name)(*values, *traces)
+        getattr(wrapper, "simulate_" + name)(*values, *traces.get(name, [[]]))
     except (ImportError, FileNotFoundError) as error:
         refusals[name] = f"{type(error).__name__}: {error}"
 try:
@@ -94,7 +113,7 @@ def test_every_model_names_the_missing_package(tmp_path: Path) -> None:
     """No model has a Julia lane without the bridge, and each says what to install."""
     python = reduced_interpreter(tmp_path / "plain", withheld=["juliacall"])
     source = linked_installation(tmp_path / "installed", real_files=[f"{_PACKAGE}/_runtime.py"])
-    answer = run_in_installation(source, _REFUSALS, json.dumps(_PARAMETERS), interpreter=python)
+    answer = run_in_installation(source, _REFUSALS, _REQUEST, interpreter=python)
     reason = (
         "ImportError: The Julia backend needs juliacall with a started Julia; "
         "install the `julia` extra"
@@ -164,7 +183,7 @@ def test_a_julia_that_does_not_start_is_an_absent_lane(tmp_path: Path) -> None:
     )
     assert selections == dict.fromkeys(_DISPATCHERS, [False, "python"])
     answer = run_in_installation(
-        source, _REFUSALS, json.dumps(_PARAMETERS), environment=broken, interpreter=python
+        source, _REFUSALS, _REQUEST, environment=broken, interpreter=python
     )
     reason = "ImportError: Julia did not start. Check the PYTHON_JULIACALL settings"
     assert answer == {
@@ -181,7 +200,7 @@ def test_a_package_without_the_julia_sources_names_the_missing_file(tmp_path: Pa
         real_files=[f"{_PACKAGE}/_runtime.py"],
         withheld=[f"{_PACKAGE}/{source}.jl" for source in names.values()],
     )
-    answer = run_in_installation(source, _REFUSALS, json.dumps(_PARAMETERS))
+    answer = run_in_installation(source, _REFUSALS, _REQUEST)
     folder = source / "sc_neurocore" / _PACKAGE
     assert answer == {
         "refusals": {

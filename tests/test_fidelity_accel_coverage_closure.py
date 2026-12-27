@@ -20,12 +20,10 @@ import pytest
 
 SOURCE_MODULE_NAMES = (
     "benda_herz",
-    "energy_lif",
     "mat",
     "mckean",
     "non_resetting_lif",
     "sc_non_resetting_adaptive_lif",
-    "sc_normalized_energy_lif",
     "sc_resetting_mat",
     "sc_sigma_delta_accumulator",
     "sc_stochastic_rate_adaptation",
@@ -119,13 +117,6 @@ def test_fidelity_dispatch_rechecks_rust_handle_atomically(
 
 NORMALISER_CASES = (
     (
-        "energy_lif",
-        {"voltages": [0.0], "epsilon": [1.0], "events": [0], "v_final": 0.0, "epsilon_final": 1.0},
-        (0.0, 1.0),
-        "voltages",
-        "v_final",
-    ),
-    (
         "mat",
         {
             "voltages": [0.0],
@@ -168,13 +159,6 @@ NORMALISER_CASES = (
         "sc_non_resetting_adaptive_lif",
         {"voltages": [0.0], "theta": [0.0], "events": [0], "v_final": 0.0, "theta_final": 0.0},
         (0.0, 0.0),
-        "voltages",
-        "v_final",
-    ),
-    (
-        "sc_normalized_energy_lif",
-        {"voltages": [0.0], "epsilon": [1.0], "events": [0], "v_final": 0.0, "epsilon_final": 1.0},
-        (0.0, 1.0),
         "voltages",
         "v_final",
     ),
@@ -286,11 +270,9 @@ SIMPLE_NATIVE_CASES = tuple(
     (language, model, current_index)
     for language in ("go", "mojo")
     for model, current_index in (
-        ("energy_lif", 16),
         ("mat", 13),
         ("non_resetting_lif", 10),
         ("sc_non_resetting_adaptive_lif", 9),
-        ("sc_normalized_energy_lif", 11),
         ("sc_resetting_mat", 13),
         ("sc_sigma_delta_accumulator", 2),
         ("sigma_delta", 5),
@@ -322,51 +304,17 @@ def test_simple_c_abi_facades_reject_unavailable_bad_shape_and_status(
         function(*arguments)
 
 
-COMPLEX_NATIVE_CASES = tuple(
-    (language, model)
-    for language in ("go", "mojo")
-    for model in ("amari_field", "brunel_wang", "compte_wm")
-)
-
-
-@pytest.mark.parametrize(("language", "model"), COMPLEX_NATIVE_CASES)
-def test_vector_c_abi_facades_reject_unavailable_and_nonzero_status(
-    monkeypatch: pytest.MonkeyPatch, language: str, model: str
-) -> None:
-    """Vector C facades fail closed before returning any partially written trace."""
-    module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
-    function = getattr(module, f"simulate_{model}")
-    state_name = "_FUNCTION" if model == "amari_field" else "_function"
-    if model == "amari_field":
-        arguments: list[Any] = [np.zeros(2), *([1.0] * 7), np.empty((0, 2))]
-    elif model == "brunel_wang":
-        arguments = [0.0] * 17 + [[]] * 4
-    else:
-        arguments = [0.0] * 24 + [[]] * 4
-    monkeypatch.setattr(module, state_name, None)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        function(*arguments)
-    monkeypatch.setattr(module, state_name, lambda *_args: 1)
-    with pytest.raises(FloatingPointError, match="status"):
-        function(*arguments)
-
-
 @pytest.mark.parametrize(
     ("language", "model"),
     tuple(
         (language, model)
         for language in ("go", "mojo")
         for model in (
-            "amari_field",
             "benda_herz",
-            "brunel_wang",
-            "compte_wm",
-            "energy_lif",
             "mat",
             "mckean",
             "non_resetting_lif",
             "sc_non_resetting_adaptive_lif",
-            "sc_normalized_energy_lif",
             "sc_resetting_mat",
             "sc_sigma_delta_accumulator",
             "sc_stochastic_rate_adaptation",
@@ -425,20 +373,11 @@ class _MissingJuliaPath:
 
 
 JULIA_LOADER_CASES = (
-    ("amari_field", "_ensure_amari_field_loaded", "_AMARI_FIELD_LOADED"),
     ("benda_herz", "_ensure_benda_herz_loaded", "_BENDA_HERZ_LOADED"),
     (
         "benda_herz",
         "_ensure_sc_stochastic_rate_adaptation_loaded",
         "_SC_STOCHASTIC_RATE_ADAPTATION_LOADED",
-    ),
-    ("brunel_wang", "_ensure_brunel_wang_loaded", "_BRUNEL_WANG_LOADED"),
-    ("compte_wm", "_ensure_compte_wm_loaded", "_COMPTE_WM_LOADED"),
-    ("energy_lif", "_ensure_energy_lif_loaded", "_ENERGY_LIF_LOADED"),
-    (
-        "energy_lif",
-        "_ensure_sc_normalized_energy_lif_loaded",
-        "_SC_NORMALIZED_ENERGY_LIF_LOADED",
     ),
     ("mat", "_ensure_mat_loaded", "_MAT_LOADED"),
     ("mat", "_ensure_sc_resetting_mat_loaded", "_SC_RESETTING_MAT_LOADED"),
@@ -483,8 +422,6 @@ def test_fidelity_julia_loaders_require_runtime_and_kernel_source(
 @pytest.mark.parametrize(
     ("module_name", "function_name"),
     (
-        ("energy_lif", "simulate_energy_lif"),
-        ("energy_lif", "simulate_sc_normalized_energy_lif"),
         ("mat", "simulate_mat"),
         ("mat", "simulate_sc_resetting_mat"),
         ("mckean", "simulate_mckean"),
@@ -504,230 +441,6 @@ def test_fidelity_julia_facades_reject_nonfinite_or_ranked_drive(
         function([np.nan])
     with pytest.raises(ValueError, match="one-dimensional"):
         function([[0.0]])
-
-
-def test_julia_amari_facade_rejects_shape_and_finiteness() -> None:
-    """Amari's Julia facade validates both field state and two-dimensional drive."""
-    module = importlib.import_module("sc_neurocore.accel.julia.neurons.amari_field")
-    with pytest.raises(ValueError, match="shape"):
-        module.simulate_amari_field(np.zeros(2), *([1.0] * 7), np.zeros(2))
-    with pytest.raises(ValueError, match="finite"):
-        module.simulate_amari_field(np.asarray([0.0, np.nan]), *([1.0] * 7), np.empty((0, 2)))
-
-
-FIELD_MODULE_NAMES = ("amari_field", "brunel_wang", "compte_wm")
-FIELD_MODULES = tuple(
-    importlib.import_module(f"sc_neurocore.accel.{name}") for name in FIELD_MODULE_NAMES
-)
-
-
-@pytest.mark.parametrize("module", FIELD_MODULES)
-def test_field_dispatch_availability_and_auto_floor(
-    monkeypatch: pytest.MonkeyPatch, module: ModuleType
-) -> None:
-    """Field-model dispatch fails closed across engine, Julia, and native discovery."""
-    monkeypatch.setattr(
-        module.importlib, "import_module", lambda _name: (_ for _ in ()).throw(ImportError())
-    )
-    assert module._engine_class() is None
-    assert module.backend_available("rust") is False
-    assert module.backend_available("julia") is False
-    assert module.backend_available("go") is False
-    assert module.backend_available("unknown") is False
-    monkeypatch.setattr(module, "select_backend_order", lambda *_args, **_kwargs: ("missing",))
-    monkeypatch.setattr(module, "backend_available", lambda _backend: False)
-    assert module.auto_backend() == "python"
-
-
-def test_amari_input_receipt_and_rust_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Amari validates vector geometry, receipt identity, and Rust extension freshness."""
-    module = importlib.import_module("sc_neurocore.accel.amari_field")
-    with pytest.raises(ValueError, match="at least two"):
-        module._inputs([0.0], [])
-    with pytest.raises(ValueError, match="shape"):
-        module._inputs([0.0, 0.0], np.empty((0, 3)))
-    with pytest.raises(ValueError, match="finite"):
-        module._inputs([0.0, 0.0], [[np.nan, 0.0]])
-
-    valid = {"states": [[0.0, 0.0]], "mean_rates": [0.5], "final_state": [0.0, 0.0]}
-    invalid = dict(valid)
-    invalid.pop("states")
-    with pytest.raises(FloatingPointError, match="invalid states"):
-        module._normalise(invalid, 1, 2, np.zeros(2))
-    malformed = dict(valid)
-    malformed["states"] = [[np.nan, 0.0]]
-    with pytest.raises(FloatingPointError, match="malformed"):
-        module._normalise(malformed, 1, 2, np.zeros(2))
-    bad_rate = dict(valid)
-    bad_rate["mean_rates"] = [2.0]
-    with pytest.raises(FloatingPointError, match=r"\[0, 1\]"):
-        module._normalise(bad_rate, 1, 2, np.zeros(2))
-    wrong_final = dict(valid)
-    wrong_final["final_state"] = [1.0, 0.0]
-    with pytest.raises(FloatingPointError, match="disagrees"):
-        module._normalise(wrong_final, 1, 2, np.zeros(2))
-
-    arguments = (np.zeros(2), *([1.0] * 7), np.empty((0, 2)))
-    monkeypatch.setattr(module, "_engine_class", lambda: None)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module._simulate_rust(*arguments)
-
-    class StaleEngine:
-        __text_signature__ = "(n)"
-
-    monkeypatch.setattr(module, "_engine_class", lambda: StaleEngine)
-    with pytest.raises(RuntimeError, match="stale"):
-        module._simulate_rust(*arguments)
-
-    public_state = np.linspace(-0.2, 0.2, 8)
-    with pytest.raises(ValueError, match="unknown"):
-        module.simulate_amari_field(public_state, currents=[], backend="undeclared")
-    monkeypatch.setattr(module, "backend_available", lambda _backend: False)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module.simulate_amari_field(public_state, currents=[], backend="go")
-
-
-BRUNEL_CONFIG = (
-    -70.0,
-    0.0,
-    -70.0,
-    -55.0,
-    -50.0,
-    20.0,
-    2.0,
-    2.08,
-    0.104,
-    0.327,
-    1.25,
-    0.0,
-    0.0,
-    -70.0,
-    0.5,
-    1.0,
-    0.1,
-)
-COMPTE_CONFIG = (
-    -70.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.025,
-    0.0031,
-    0.000381,
-    0.001336,
-    -70.0,
-    0.0,
-    -70.0,
-    0.5,
-    1.0,
-    2.0,
-    100.0,
-    2.0,
-    10.0,
-    0.5,
-    -50.0,
-    -60.0,
-    2.0,
-    0.02,
-)
-
-
-def test_brunel_wang_input_receipt_and_selection_boundaries(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Brunel-Wang validates four gates, state receipts, and selected runtime."""
-    module = importlib.import_module("sc_neurocore.accel.brunel_wang")
-    with pytest.raises(ValueError, match="equal-length"):
-        module._inputs([], [], [], [0.0])
-    with pytest.raises(ValueError, match="non-negative"):
-        module._inputs([-1.0], [0.0], [0.0], [0.0])
-    valid = {
-        "voltages": [0.0],
-        "refractory": [0.0],
-        "events": [0],
-        "v_final": 0.0,
-        "ref_final": 0.0,
-    }
-    malformed = dict(valid)
-    malformed["voltages"] = [0.0, 0.0]
-    with pytest.raises(FloatingPointError, match="malformed"):
-        module._normalise(malformed, 1, (0.0, 0.0))
-    bad_events = dict(valid)
-    bad_events["events"] = [2]
-    with pytest.raises(FloatingPointError, match="events"):
-        module._normalise(bad_events, 1, (0.0, 0.0))
-    bad_final = dict(valid)
-    bad_final["v_final"] = np.nan
-    with pytest.raises(FloatingPointError, match="invalid"):
-        module._normalise(bad_final, 1, (0.0, 0.0))
-    wrong_final = dict(valid)
-    wrong_final["v_final"] = 1.0
-    with pytest.raises(FloatingPointError, match="disagrees"):
-        module._normalise(wrong_final, 1, (0.0, 0.0))
-    negative_ref = dict(valid)
-    negative_ref["refractory"] = [-1.0]
-    negative_ref["ref_final"] = -1.0
-    with pytest.raises(FloatingPointError, match="negative"):
-        module._normalise(negative_ref, 1, (0.0, 0.0))
-    monkeypatch.setattr(module, "_engine_class", lambda: None)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module._rust_runner(BRUNEL_CONFIG, (np.empty(0),) * 4)
-    arguments: tuple[Any, ...] = (*BRUNEL_CONFIG, [], [], [], [])
-    with pytest.raises(ValueError, match="unknown"):
-        module.simulate_brunel_wang(*arguments, backend="undeclared")
-    monkeypatch.setattr(module, "backend_available", lambda _backend: False)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module.simulate_brunel_wang(*arguments, backend="go")
-
-
-def test_compte_input_receipt_and_selection_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Compte validates event inputs, gated state receipts, and selected runtime."""
-    module = importlib.import_module("sc_neurocore.accel.compte_wm")
-    with pytest.raises(ValueError, match="equal-length"):
-        module._inputs([], [], [], [0])
-    with pytest.raises(ValueError, match="finite"):
-        module._inputs([np.nan], [0], [0], [0])
-    with pytest.raises(ValueError, match="zero or one"):
-        module._inputs([0.0], [2], [0], [0])
-    traces = {key: [0.0] for key in module._TRACE_KEYS}
-    valid = {**traces, "events": [0], **{key: 0.0 for key in module._FINAL_KEYS}}
-    malformed = dict(valid)
-    malformed[module._TRACE_KEYS[0]] = [0.0, 0.0]
-    with pytest.raises(FloatingPointError, match="malformed"):
-        module._normalise(malformed, 1, (0.0,) * 6)
-    bad_events = dict(valid)
-    bad_events["events"] = [2]
-    with pytest.raises(FloatingPointError, match="events"):
-        module._normalise(bad_events, 1, (0.0,) * 6)
-    bad_final = dict(valid)
-    bad_final[module._FINAL_KEYS[0]] = np.nan
-    with pytest.raises(FloatingPointError, match="invalid"):
-        module._normalise(bad_final, 1, (0.0,) * 6)
-    wrong_final = dict(valid)
-    wrong_final[module._FINAL_KEYS[0]] = 1.0
-    with pytest.raises(FloatingPointError, match="disagrees"):
-        module._normalise(wrong_final, 1, (0.0,) * 6)
-    invalid_nmda = dict(valid)
-    invalid_nmda["s_nmda"] = [2.0]
-    invalid_nmda["s_nmda_final"] = 2.0
-    with pytest.raises(FloatingPointError, match="unit interval"):
-        module._normalise(invalid_nmda, 1, (0.0,) * 6)
-    negative_ref = dict(valid)
-    negative_ref["refractory"] = [-1.0]
-    negative_ref["ref_final"] = -1.0
-    with pytest.raises(FloatingPointError, match="negative"):
-        module._normalise(negative_ref, 1, (0.0,) * 6)
-    monkeypatch.setattr(module, "_engine_class", lambda: None)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module._rust_runner(COMPTE_CONFIG, (np.empty(0),) * 4)
-    arguments: tuple[Any, ...] = (*COMPTE_CONFIG, [], [], [], [])
-    with pytest.raises(ValueError, match="unknown"):
-        module.simulate_compte_wm(*arguments, backend="undeclared")
-    monkeypatch.setattr(module, "backend_available", lambda _backend: False)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        module.simulate_compte_wm(*arguments, backend="go")
 
 
 def test_benda_herz_receipts_reject_shape_events_and_final(

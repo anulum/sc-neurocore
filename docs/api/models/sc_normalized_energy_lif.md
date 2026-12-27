@@ -34,6 +34,12 @@ and `1 + expm1(-dt/tau)` for decay over the validated `0 < dt/tau <= 1` range.
 This preserves the existing `2e-12` envelope near equal time constants and at
 the maximum permitted timestep.
 
+On every lane of the dispatcher a refused argument is a `ValueError` and a computed
+state out of its range a `FloatingPointError`; no lane returns a trace with a refused
+transition in it. The Go and Mojo kernels answer both with status 2, so that their
+wrappers, called directly, raise a `FloatingPointError` for both. Without its library
+such a wrapper raises an `ImportError` with the command that builds it.
+
 Dedicated configured tests cover positional/keyword construction, empty finals,
 all trace samples, error atomicity, reset continuation, and five real runtimes.
 Linux allocation-pressure proof covers each output and layout-before-allocation;

@@ -10,6 +10,23 @@
 module EnergyLifAccel
 
 export EnergyLIFNeuronState, candidate, simulate, step!, valid
+export EnergyLIFCandidateError, EnergyLIFConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or current."""
+struct EnergyLIFConfigurationError <: Exception
+    message::String
+end
+
+"""A computed state that left the range of the model."""
+struct EnergyLIFCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::EnergyLIFConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::EnergyLIFCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa EnergyLIFConfigurationError
+is_candidate_error(error)::Bool = error isa EnergyLIFCandidateError
 
 """Complete source eLIF state and configuration."""
 mutable struct EnergyLIFNeuronState
@@ -66,21 +83,26 @@ function step!(s::EnergyLIFNeuronState, current::Float64=0.0)
     return 0
 end
 
-"""Simulate a current trace, throwing ArgumentError on invalid configuration or transition.
+"""Simulate a current trace from `state`, which holds the final state afterwards.
 
-Configuration is validated even for an empty trace. Each refused transition
-leaves its pre-step state intact; earlier successful steps remain committed.
+A refused state, configuration or current throws `EnergyLIFConfigurationError` before the first step, also for
+an empty trace. A transition out of the envelope throws `EnergyLIFCandidateError`; it leaves its pre-step state
+intact, and earlier successful steps remain committed.
 """
-function simulate(currents::AbstractVector{<:Real}; state::EnergyLIFNeuronState=EnergyLIFNeuronState())
-    valid(state) || throw(ArgumentError("invalid EnergyLIF state or configuration"))
+function simulate(currents::AbstractVector{<:Real}, state::EnergyLIFNeuronState)
+    valid(state) || throw(EnergyLIFConfigurationError("invalid EnergyLIF state or configuration"))
+    all(isfinite, currents) || throw(EnergyLIFConfigurationError("EnergyLIF currents must be finite"))
     voltages = zeros(length(currents)); epsilon = zeros(length(currents)); events = zeros(Int, length(currents))
     for i in eachindex(currents)
         events[i] = step!(state, Float64(currents[i]))
-        events[i] >= 0 || throw(ArgumentError("EnergyLIF transition outside safety envelope"))
+        events[i] >= 0 || throw(EnergyLIFCandidateError("EnergyLIF transition outside safety envelope"))
         voltages[i] = state.v
         epsilon[i] = state.epsilon
     end
     return (; voltages, epsilon, events, state)
 end
+
+"""Simulate a current trace from a keyword state, by default the pinned source profile."""
+simulate(currents::AbstractVector{<:Real}; state::EnergyLIFNeuronState=EnergyLIFNeuronState()) = simulate(currents, state)
 
 end

@@ -97,6 +97,10 @@ integrate presynaptic spike trains or channel states.
 Python, the modular Rust/PyO3 engine, independent Rust safety mirror, Julia, Go
 C-shared, and Mojo shared-library implementations expose the same configurable
 four-gate batch contract. Native failure never silently substitutes Python.
+On every lane a refused argument is a `ValueError`, also in a batch without steps, and
+a computed state out of its range a `FloatingPointError`. A Go or Mojo wrapper that is
+called directly without its library raises an `ImportError` with the command that
+builds it.
 
 Public native surfaces carry language-native documentation: Rustdoc on engine
 and safety types; GoDoc on service/C ABI; Julia docstrings; Mojo module and ABI

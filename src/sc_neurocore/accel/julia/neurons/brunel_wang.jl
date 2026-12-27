@@ -9,6 +9,23 @@
 module BrunelWangAccel
 
 export BrunelWangNeuronState, step!, simulate, simulate_brunel_wang!, validate, get_state
+export BrunelWangCandidateError, BrunelWangConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter, gate or buffer."""
+struct BrunelWangConfigurationError <: Exception
+    message::String
+end
+
+"""A computed state that left the range of the model."""
+struct BrunelWangCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::BrunelWangConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::BrunelWangCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa BrunelWangConfigurationError
+is_candidate_error(error)::Bool = error isa BrunelWangCandidateError
 
 """Complete membrane/configuration state for the Brunel-Wang pyramidal cell."""
 mutable struct BrunelWangNeuronState
@@ -90,17 +107,26 @@ function step!(s::BrunelWangNeuronState, ext::Float64, ampa::Float64, nmda::Floa
     return 0
 end
 
-"""Run complete four-gate traces and final state without surrogate fallback."""
-function simulate(s::BrunelWangNeuronState, ext, ampa, nmda, gaba)
+"""Refuse a state, a configuration or gates outside the contract before the first step of a batch."""
+function require_batch(s::BrunelWangNeuronState, ext, ampa, nmda, gaba)
+    validate(s) || throw(BrunelWangConfigurationError("invalid Brunel-Wang state or configuration"))
     n = length(ext)
     length(ampa) == n && length(nmda) == n && length(gaba) == n ||
-        throw(ArgumentError("Brunel-Wang input lengths must match"))
+        throw(BrunelWangConfigurationError("Brunel-Wang input lengths must match"))
+    all(gates -> all(gate -> nonnegative(Float64(gate)), gates), (ext, ampa, nmda, gaba)) ||
+        throw(BrunelWangConfigurationError("Brunel-Wang gates must be finite and non-negative"))
+    return n
+end
+
+"""Run complete four-gate traces and final state without surrogate fallback."""
+function simulate(s::BrunelWangNeuronState, ext, ampa, nmda, gaba)
+    n = require_batch(s, ext, ampa, nmda, gaba)
     voltages = Vector{Float64}(undef, n)
     refractory = Vector{Float64}(undef, n)
     events = Vector{Int64}(undef, n)
     for index in 1:n
         event = step!(s, Float64(ext[index]), Float64(ampa[index]), Float64(nmda[index]), Float64(gaba[index]))
-        event >= 0 || throw(ArgumentError("invalid Brunel-Wang batch"))
+        event >= 0 || throw(BrunelWangCandidateError("Brunel-Wang membrane state became non-finite"))
         voltages[index] = s.v
         refractory[index] = s.ref_remaining
         events[index] = event
@@ -127,14 +153,12 @@ function simulate_brunel_wang!(
         Float64(v_gaba), Float64(C_m), Float64(mg_conc), Float64(dt),
         Float64(ref_remaining),
     )
-    n = length(ext)
-    length(ampa) == n && length(nmda) == n && length(gaba) == n ||
-        throw(ArgumentError("Brunel-Wang input lengths must match"))
+    n = require_batch(state, ext, ampa, nmda, gaba)
     length(voltages) == n && length(refractory) == n && length(events) == n ||
-        throw(ArgumentError("Brunel-Wang output lengths must match"))
+        throw(BrunelWangConfigurationError("Brunel-Wang output lengths must match"))
     @inbounds for index in 1:n
         event = step!(state, Float64(ext[index]), Float64(ampa[index]), Float64(nmda[index]), Float64(gaba[index]))
-        event >= 0 || throw(ArgumentError("invalid Brunel-Wang batch"))
+        event >= 0 || throw(BrunelWangCandidateError("Brunel-Wang membrane state became non-finite"))
         voltages[index] = state.v
         refractory[index] = state.ref_remaining
         events[index] = event

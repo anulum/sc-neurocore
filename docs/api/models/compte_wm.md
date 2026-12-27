@@ -134,7 +134,8 @@ result = cell.simulate(
 )
 ```
 
-Each event array contains only zero or one. The result contains six complete
+Each event array contains only zero or one; a fraction is refused and not cut off to an
+integer. The result contains six complete
 state traces, the sampled output-event vector, and all six final-state values.
 
 ## Executed backends
@@ -145,6 +146,11 @@ events in every lane. Python, Rust, Julia, and Go are binary64-identical for
 the complete receipt; Mojo remains within 3.6e-14, below the declared 2e-10
 tolerance. These are local loaded-host regression measurements, not
 exclusive-core production-speed claims.
+
+On every lane a refused argument is a `ValueError`, also in a batch without steps, and
+a computed state out of its range a `FloatingPointError`. A Go or Mojo wrapper that is
+called directly without its library raises an `ImportError` with the command that
+builds it.
 
 Native API documentation lives with each declaration:
 

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6040
+    "test_files": 6045
   },
   "documentation": {
     "public_pages": [
@@ -3528,6 +3528,7 @@
       "tests/extended_neurons_support.py",
       "tests/facet_receipt_budget_support.py",
       "tests/fault_injection_support.py",
+      "tests/fidelity_model_batches.py",
       "tests/fim_symmetry_dynamics_support.py",
       "tests/fitzhugh_nagumo_backends_support.py",
       "tests/fixtures/advanced_plasticity.py",
@@ -5435,6 +5436,9 @@
       "tests/test_federation/test_studio_remote_bundle.py",
       "tests/test_few_shot.py",
       "tests/test_fidelity_accel_coverage_closure.py",
+      "tests/test_fidelity_model_lanes.py",
+      "tests/test_fidelity_model_refusals.py",
+      "tests/test_fidelity_model_wrappers.py",
       "tests/test_fim_symmetry_dynamics_fim_feedback.py",
       "tests/test_fim_symmetry_dynamics_k_symmetry_enforcement.py",
       "tests/test_fim_symmetry_dynamics_lazarus_phase_gap.py",
@@ -7778,6 +7782,7 @@
       "tests/test_sc_normalized_energy_lif_engine_binding_configuration.py",
       "tests/test_sc_normalized_energy_lif_engine_binding_inputs.py",
       "tests/test_sc_normalized_energy_lif_engine_binding_serialization.py",
+      "tests/test_sc_normalized_energy_lif_julia_contracts.py",
       "tests/test_sc_normalized_energy_lif_schema_parity.py",
       "tests/test_sc_primitives_bipolar_encoding.py",
       "tests/test_sc_primitives_vec_and.py",

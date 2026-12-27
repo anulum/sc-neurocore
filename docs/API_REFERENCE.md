@@ -894,6 +894,103 @@ tuple of str
 
 ---
 
+## Module `accel.batch_inputs`
+
+### Function `gate_vector(values, name, longest)`
+Return the trace of a synaptic gate as one contiguous row.
+
+A :class:`ValueError` also says that the trace is no row, is too long or holds a value that is
+not finite.
+
+Parameters
+----------
+values : npt.ArrayLike
+    The trace as the caller gave it; a single number is a trace of one sample.
+name : str
+    Name of the argument, for the refusal.
+longest : int | None, default=None
+    The largest number of samples that the kernel can count.
+
+Returns
+-------
+npt.NDArray&#91;np.float64&#93;
+    The trace, a copy when the given array is not contiguous or of another type.
+
+Raises
+------
+ValueError
+    If the trace holds a negative value.
+
+### Function `event_vector(values, name, longest)`
+Return a trace of events as one contiguous row of zeros and ones.
+
+A :class:`ValueError` also says that the trace is no row, is too long or holds a value that is
+not finite.
+
+Parameters
+----------
+values : npt.ArrayLike
+    The trace as the caller gave it, of numbers or of truth values.
+name : str
+    Name of the argument, for the refusal.
+longest : int | None, default=None
+    The largest number of samples that the kernel can count.
+
+Returns
+-------
+npt.NDArray&#91;np.int64&#93;
+    The trace as integers.
+
+Raises
+------
+ValueError
+    If the trace holds another value than zero or one; it is not rounded.
+
+### Function `finite_table(values, name, columns, longest)`
+Return a table with one row for each step as contiguous finite 64-bit numbers.
+
+Parameters
+----------
+values : npt.ArrayLike
+    The table as the caller gave it.
+name : str
+    Name of the argument, for the refusal.
+columns : int
+    Number of values in a row.
+longest : int | None, default=None
+    The largest number of rows that the kernel can count. A longer table is refused before it
+    is copied.
+
+Returns
+-------
+npt.NDArray&#91;np.float64&#93;
+    The table row by row, a copy when the given array is laid out otherwise or of another type.
+
+Raises
+------
+ValueError
+    If the array has another shape, too many rows or a value that is not finite.
+
+### Function `require_equal_lengths(traces)`
+Return the number of steps that all traces of a batch have.
+
+Parameters
+----------
+traces : Mapping&#91;str, npt.NDArray&#91;Any&#93;&#93;
+    The checked traces by the names of their arguments; at least one.
+
+Returns
+-------
+int
+    The common length.
+
+Raises
+------
+ValueError
+    If a trace is shorter or longer than the first one.
+
+---
+
 ## Module `accel.batch_status`
 
 ### Function `check_batch_status(kernel, status, *, candidate, traces)`
@@ -1325,8 +1422,81 @@ reads the recording directly; no native refusal falls back to NumPy.
 ## Module `accel.energy_lif`
 
 ### Function `backend_available(backend)`
+Return whether one named EnergyLIF lane is ready on this host.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+Returns
+-------
+bool
+    ``True`` when the runtime and the compiled artefact of the lane are there.
+
 ### Function `auto_backend()`
+Return the first available lane in measured latency order, with Python as floor.
+
+Returns
+-------
+str
+    Name of the lane.
+
 ### Function `simulate_energy_lif(currents, *, v, epsilon, capacitance, g_leak, e_0, e_u, e_d, e_f, v_threshold, v_reset, alpha, epsilon_0, epsilon_c, delta, tau_e, dt, backend)`
+Run the Fardet-Levina eLIF batch on one execution lane.
+
+A :class:`FloatingPointError` says, on every lane alike, that a computed state left its range
+or that a lane returned traces that contradict each other.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current in pA, one value per step.
+v : float, default=-61.0
+    Initial membrane potential in mV.
+epsilon : float, default=0.32
+    Initial available energy, normalised.
+capacitance : float, default=100.0
+    Membrane capacitance in pF.
+g_leak : float, default=9.0
+    Leak conductance in nS.
+e_0 : float, default=-62.5
+    Leak reversal potential in mV at the energy ``epsilon_0``.
+e_u : float, default=-58.5
+    Leak reversal potential in mV without any energy.
+e_d : float, default=-40.0
+    Potential in mV at which the voltage-dependent energy cost is one.
+e_f : float, default=-62.0
+    Potential in mV at which the voltage-dependent energy cost is zero.
+v_threshold : float, default=-59.0
+    Potential in mV above which the neuron spikes.
+v_reset : float, default=-62.0
+    Potential in mV after a spike.
+alpha : float, default=1.0
+    Energetic health.
+epsilon_0 : float, default=0.5
+    Energy scale of the leak reversal potential and of the production.
+epsilon_c : float, default=0.18
+    Energy above which the neuron can spike.
+delta : float, default=0.01
+    Energy cost of a spike.
+tau_e : float, default=200.0
+    Time constant of the energy in ms.
+dt : float, default=0.1
+    Time step in ms.
+backend : str, default="auto"
+    Name of the lane, or ``"auto"`` for the fastest measured one that this host has.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
+
+Raises
+------
+ValueError
+    If the current, the initial state or a parameter is refused, or the lane is unknown.
+
 ---
 
 ## Module `accel.ermentrout_kopell_pop`
@@ -2000,7 +2170,40 @@ Run the Julia exact-flow recurrence with typed failure translation.
 ## Module `accel.julia.neurons.amari_field`
 
 ### Function `simulate_amari_field(u_init, tau, a_exc, a_width, b_inh, b_width, dx, dt, currents)`
-Run the complete vector batch through the native Julia module.
+Run the Amari neural-field batch through the Julia kernel.
+
+A :class:`ValueError` says that the state is not one row of finite values, that the input is
+not a finite table with one column for each site, or that the kernel refused a parameter, a
+:class:`FloatingPointError` that a computed state is not finite. An :class:`ImportError` says
+that the host has no working Julia, a :class:`FileNotFoundError` that the source of the kernel
+is missing.
+
+Parameters
+----------
+u_init : npt.ArrayLike
+    Initial state of the field, one value for each site of the ring.
+tau : float
+    Time constant of the field.
+a_exc : float
+    Amplitude of the local excitation.
+a_width : float
+    Inverse width of the local excitation.
+b_inh : float
+    Amplitude of the distal inhibition.
+b_width : float
+    Inverse width of the distal inhibition.
+dx : float
+    Distance between two sites.
+dt : float
+    Time step.
+currents : npt.ArrayLike
+    Input of shape ``(steps, sites)``.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``states`` of all sites and the fraction ``mean_rates`` of active sites after each step, and
+    ``final_state``.
 
 ---
 
@@ -2017,24 +2220,208 @@ Run the retained SC recurrence with controlled uniforms in Julia.
 ## Module `accel.julia.neurons.brunel_wang`
 
 ### Function `simulate_brunel_wang(v, ref_remaining, v_rest, v_reset, v_threshold, tau_m, tau_ref, g_ampa_ext, g_ampa_rec, g_nmda, g_gaba, v_ampa, v_nmda, v_gaba, c_m, mg_conc, dt, ext, ampa, nmda, gaba)`
-Run complete voltage, refractory, and event traces in Julia.
+Run the Brunel-Wang pyramidal-cell batch through the Julia kernel.
+
+A :class:`ValueError` says that a gate trace is no row of finite, non-negative values or not as
+long as the others, or that the kernel refused the configuration, a :class:`FloatingPointError`
+that a computed state left its range. An :class:`ImportError` says that the host has no working
+Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+v : float
+    Initial membrane potential in mV.
+ref_remaining : float
+    Refractory time that is left at the start in ms.
+v_rest : float
+    Leak reversal potential in mV.
+v_reset : float
+    Potential in mV after a spike and during the refractory time.
+v_threshold : float
+    Potential in mV from which the cell spikes.
+tau_m : float
+    Time constant of the membrane in ms.
+tau_ref : float
+    Refractory time after a spike in ms.
+g_ampa_ext : float
+    Conductance of the external AMPA channels, in µS for ``c_m`` in nF.
+g_ampa_rec : float
+    Conductance of the recurrent AMPA channels, in the same unit.
+g_nmda : float
+    Conductance of the NMDA channels, in the same unit.
+g_gaba : float
+    Conductance of the GABA channels, in the same unit.
+v_ampa : float
+    Reversal potential of the AMPA channels in mV.
+v_nmda : float
+    Reversal potential of the NMDA channels in mV.
+v_gaba : float
+    Reversal potential of the GABA channels in mV.
+c_m : float
+    Membrane capacitance.
+mg_conc : float
+    Extracellular magnesium concentration in mM.
+dt : float
+    Time step in ms.
+ext : npt.ArrayLike
+    Summed gates of the external AMPA channels, one value per step.
+ampa : npt.ArrayLike
+    Summed gates of the recurrent AMPA channels, one value per step.
+nmda : npt.ArrayLike
+    Summed gates of the NMDA channels, one value per step.
+gaba : npt.ArrayLike
+    Summed gates of the GABA channels, one value per step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``refractory`` and ``events`` after each step, ``v_final`` and ``ref_final``.
 
 ---
 
 ## Module `accel.julia.neurons.compte_wm`
 
 ### Function `simulate_compte_wm(*args)`
-Run complete Compte membrane, channel, refractory, and event traces.
+Run the Compte pyramidal-cell batch through the Julia kernel.
+
+A :class:`ValueError` says that a trace is no finite row, is not as long as the others or has
+events other than zero and one, or that the kernel refused the configuration, a
+:class:`FloatingPointError` that a computed state left its range. An :class:`ImportError` says
+that the host has no working Julia, a :class:`FileNotFoundError` that the source of the kernel
+is missing.
+
+Parameters
+----------
+*args : Any
+    The arguments by position, in this order:
+
+    - ``v``: initial membrane potential in mV.
+    - ``s_ampa``: initial gate of the external AMPA channels.
+    - ``s_nmda``: initial open fraction of the recurrent NMDA channels.
+    - ``x_nmda``: initial precursor of the NMDA channels.
+    - ``s_gaba``: initial gate of the incoming GABAA channels.
+    - ``ref_remaining``: refractory time that is left at the start in ms.
+    - ``g_l``: leak conductance in µS.
+    - ``g_ampa``: conductance of the external AMPA channels in µS.
+    - ``g_nmda``: conductance of the recurrent NMDA channels in µS.
+    - ``g_gaba``: conductance of the incoming GABAA channels in µS.
+    - ``e_l``: leak reversal potential in mV.
+    - ``e_exc``: reversal potential of the AMPA and NMDA channels in mV.
+    - ``e_inh``: reversal potential of the GABAA channels in mV.
+    - ``c_m``: membrane capacitance in nF.
+    - ``mg``: extracellular magnesium concentration in mM.
+    - ``tau_ampa``: decay time of the AMPA gate in ms.
+    - ``tau_nmda``: decay time of the NMDA open fraction in ms.
+    - ``tau_x``: decay time of the NMDA precursor in ms.
+    - ``tau_gaba``: decay time of the GABAA gate in ms.
+    - ``alpha_nmda``: saturation rate of the NMDA channels per ms.
+    - ``v_threshold``: potential in mV from which the cell spikes.
+    - ``v_reset``: potential in mV after a spike and during the refractory time.
+    - ``tau_ref``: refractory time after a spike in ms.
+    - ``dt``: time step in ms.
+    - ``currents``: direct somatic current in nA, one value per step.
+    - ``recurrent_events``: recurrent excitatory events, zero or one for each step.
+    - ``external_events``: external excitatory events, zero or one for each step.
+    - ``inhibitory_events``: inhibitory events, zero or one for each step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    Six state traces and ``events`` after each step, and the six final states.
 
 ---
 
 ## Module `accel.julia.neurons.energy_lif`
 
 ### Function `simulate_energy_lif(currents, *, v, epsilon, capacitance, g_leak, e_0, e_u, e_d, e_f, v_threshold, v_reset, alpha, epsilon_0, epsilon_c, delta, tau_e, dt)`
-Run the complete source-faithful eLIF trace in Julia.
+Run the Fardet-Levina eLIF batch through the Julia kernel.
+
+A :class:`ValueError` says that the current is not one row of finite values or that the kernel
+refused the configuration, a :class:`FloatingPointError` that a computed state left its range.
+An :class:`ImportError` says that the host has no working Julia, a :class:`FileNotFoundError`
+that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current in pA, one value per step.
+v : float, default=-61.0
+    Initial membrane potential in mV.
+epsilon : float, default=0.32
+    Initial available energy, normalised.
+capacitance : float, default=100.0
+    Membrane capacitance in pF.
+g_leak : float, default=9.0
+    Leak conductance in nS.
+e_0 : float, default=-62.5
+    Leak reversal potential in mV at the energy ``epsilon_0``.
+e_u : float, default=-58.5
+    Leak reversal potential in mV without any energy.
+e_d : float, default=-40.0
+    Potential in mV at which the voltage-dependent energy cost is one.
+e_f : float, default=-62.0
+    Potential in mV at which the voltage-dependent energy cost is zero.
+v_threshold : float, default=-59.0
+    Potential in mV above which the neuron spikes.
+v_reset : float, default=-62.0
+    Potential in mV after a spike.
+alpha : float, default=1.0
+    Energetic health.
+epsilon_0 : float, default=0.5
+    Energy scale of the leak reversal potential and of the production.
+epsilon_c : float, default=0.18
+    Energy above which the neuron can spike.
+delta : float, default=0.01
+    Energy cost of a spike.
+tau_e : float, default=200.0
+    Time constant of the energy in ms.
+dt : float, default=0.1
+    Time step in ms.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
 
 ### Function `simulate_sc_normalized_energy_lif(currents, *, v, epsilon, v_rest, v_reset, v_threshold, tau_m, tau_e, alpha, epsilon_0, resistance, dt)`
-Run the complete retained normalized-energy SC trace in Julia.
+Run the normalised energy-gated LIF batch through the Julia kernel.
+
+A :class:`ValueError` says that the current is not one row of finite values or that the kernel
+refused the configuration, a :class:`FloatingPointError` that a computed state left its range.
+An :class:`ImportError` says that the host has no working Julia, a :class:`FileNotFoundError`
+that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-70.0
+    Initial membrane potential in mV.
+epsilon : float, default=1.0
+    Initial available energy, between zero and ``epsilon_0``.
+v_rest : float, default=-70.0
+    Resting potential in mV.
+v_reset : float, default=-70.0
+    Potential in mV after a spike.
+v_threshold : float, default=-50.0
+    Potential in mV from which the neuron spikes.
+tau_m : float, default=10.0
+    Time constant of the membrane in ms.
+tau_e : float, default=500.0
+    Time constant of the energy in ms.
+alpha : float, default=0.1
+    Energy cost of a spike.
+epsilon_0 : float, default=1.0
+    Energy to which the neuron recovers.
+resistance : float, default=1.0
+    Input resistance.
+dt : float, default=1.0
+    Time step in ms.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
 
 ---
 
@@ -3300,8 +3687,71 @@ Run the complete retained-project contract on one real backend.
 ## Module `accel.sc_normalized_energy_lif`
 
 ### Function `backend_available(backend)`
+Return whether one named SC normalized EnergyLIF lane is ready on this host.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+Returns
+-------
+bool
+    ``True`` when the runtime and the compiled artefact of the lane are there.
+
 ### Function `auto_backend()`
+Return the first available lane in measured latency order, with Python as floor.
+
+Returns
+-------
+str
+    Name of the lane.
+
 ### Function `simulate_sc_normalized_energy_lif(currents, *, v, epsilon, v_rest, v_reset, v_threshold, tau_m, tau_e, alpha, epsilon_0, resistance, dt, backend)`
+Run the normalised energy-gated LIF batch on one execution lane.
+
+A :class:`FloatingPointError` says, on every lane alike, that a computed state left its range
+or that a lane returned traces that contradict each other.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-70.0
+    Initial membrane potential in mV.
+epsilon : float, default=1.0
+    Initial available energy, between zero and ``epsilon_0``.
+v_rest : float, default=-70.0
+    Resting potential in mV.
+v_reset : float, default=-70.0
+    Potential in mV after a spike.
+v_threshold : float, default=-50.0
+    Potential in mV from which the neuron spikes.
+tau_m : float, default=10.0
+    Time constant of the membrane in ms.
+tau_e : float, default=500.0
+    Time constant of the energy in ms.
+alpha : float, default=0.1
+    Energy cost of a spike.
+epsilon_0 : float, default=1.0
+    Energy to which the neuron recovers.
+resistance : float, default=1.0
+    Input resistance.
+dt : float, default=1.0
+    Time step in ms.
+backend : str, default="auto"
+    Name of the lane, or ``"auto"`` for the fastest measured one that this host has.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    ``voltages``, ``epsilon`` and ``events`` after each step, ``v_final`` and ``epsilon_final``.
+
+Raises
+------
+ValueError
+    If the current, the initial state or a parameter is refused, or the lane is unknown.
+
 ---
 
 ## Module `accel.sc_resetting_mat`
