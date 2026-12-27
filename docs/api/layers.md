@@ -101,6 +101,14 @@ It also accepts direct current vectors shaped `(n_neurons,)` or
 validate dimensions, finite values, dense weight shape, known neuron parameter
 keys, and JAX PRNG seed range before backend execution.
 
+A step is one Euler step of `dt_ms` milliseconds of the same neuron as
+`StochasticLIFNeuron`: `v += (v_rest - v) * dt_ms / tau_mem + resistance * I *
+dt_ms`, plus noise of the standard deviation `noise_std * sqrt(dt_ms)`.
+
+*Correction, 27 December 2026.* Up to release 4.3.0 only the leak followed `dt_ms`;
+the input and the noise were the ones of a step of 1 ms. Runs with the default step of
+1 ms are not affected.
+
 The class is exported through the lazy package facades as
 `sc_neurocore.JaxSCDenseLayer` and `sc_neurocore.layers.JaxSCDenseLayer`.
 Importing the symbol does not construct backend state; constructing the class

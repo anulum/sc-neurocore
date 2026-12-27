@@ -15,6 +15,7 @@ pytest.importorskip("jax")
 
 from sc_neurocore.accel.jax_backend import to_jax, to_host
 from sc_neurocore.layers.jax_dense_layer import JaxSCDenseLayer
+from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 
 
 def test_jax_dense_layer_init():
@@ -132,6 +133,36 @@ def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
 
     with pytest.raises(ValueError, match=match):
         layer.step(current)
+
+
+@pytest.mark.parametrize("dt_ms", [0.1, 0.5, 1.0, 2.0])
+def test_jax_dense_layer_takes_the_steps_of_the_reference_neuron(dt_ms):
+    """Leak, input and reset follow the time of a step as in the single neuron."""
+    params = {"v_rest": 0.1, "v_reset": -0.2, "v_threshold": 0.9, "tau_mem": 8.0}
+    params |= {"resistance": 1.5, "noise_std": 0.0}
+    layer = JaxSCDenseLayer(3, 2, dt_ms=dt_ms, neuron_params=params, seed=1)
+    neurons = [StochasticLIFNeuron(dt=dt_ms, **params) for _ in range(3)]
+    fired = 0
+    for currents in np.random.default_rng(5).uniform(-0.1, 0.8, (120, 3)):
+        spikes = to_host(layer.step(currents))
+        assert spikes.tolist() == [
+            neuron.step(float(current)) for neuron, current in zip(neurons, currents, strict=True)
+        ]
+        np.testing.assert_allclose(to_host(layer.v), [neuron.v for neuron in neurons], atol=1e-12)
+        fired += int(spikes.sum())
+    assert fired > 0
+
+
+def test_jax_dense_layer_noise_grows_with_the_root_of_the_time_of_a_step():
+    """From rest and without input the first step is the noise alone."""
+    whole, quarter = (
+        JaxSCDenseLayer(50, 2, dt_ms=dt_ms, neuron_params={"noise_std": 0.02}, seed=3)
+        for dt_ms in (1.0, 0.25)
+    )
+    for layer in (whole, quarter):
+        layer.step(np.zeros(50))
+    assert np.std(to_host(whole.v)) > 0.01
+    np.testing.assert_allclose(to_host(quarter.v), 0.5 * to_host(whole.v), rtol=1e-12)
 
 
 def test_jax_dense_layer_reset_returns_every_neuron_to_rest():

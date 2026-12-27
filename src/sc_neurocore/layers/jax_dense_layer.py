@@ -211,6 +211,10 @@ class JaxSCDenseLayer:
     def step(self, I_t: jax.Array) -> jax.Array:
         """Advance the entire layer by one time step.
 
+        One Euler step of ``dt_ms`` for the neuron of
+        :class:`~sc_neurocore.neurons.stochastic_lif.StochasticLIFNeuron`: the leak and the
+        input grow with ``dt_ms``, the noise with its square root.
+
         Parameters
         ----------
         I_t : jax.Array
@@ -225,11 +229,15 @@ class JaxSCDenseLayer:
         """
         current = self._current_from_step_input(I_t)
         self.rng_key, subkey = jax.random.split(self.rng_key)
-        noise = jax.random.normal(subkey, (self.n_neurons,)) * self.noise_std
+        # Both as in StochasticLIFNeuron: the input grows with the time of the step, the
+        # noise with its square root.
+        noise = jax.random.normal(subkey, (self.n_neurons,)) * (
+            self.noise_std * math.sqrt(self.dt_ms)
+        )
 
         self.v, spikes = jax_lif_step(
             self.v,
-            current,
+            current * self.dt_ms,
             self.v_rest,
             self.v_reset,
             self.v_threshold,
