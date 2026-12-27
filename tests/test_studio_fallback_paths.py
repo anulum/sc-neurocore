@@ -24,10 +24,11 @@ that is possible:
 * a request with a parameter the model does not have, whose budget still
   charges the model's declared sub-steps.
 
-Two fallbacks are reached through substitutes. Each is justified under
-CEO_DIRECTIVES §8 next to its test, with the real tests of the nearest path:
-a state layout that cannot be read after the run inputs resolved, and a
-directory that refuses to be synced. An engine older than the decimal-clock
+A directory that refuses to be synced is one whose sync the kernel refuses to a
+real child process, through ``strace``. One fallback is reached through a
+substitute, justified under CEO_DIRECTIVES §8 in its test with the real tests of
+the nearest path: a state layout that cannot be read after the run inputs
+resolved. An engine older than the decimal-clock
 declaration is not substituted here: the hosted Studio network step installs
 the released engine 4.1.0 and runs the public network on a decimal grid with it
 (``tests/test_studio_ei_network_model.py``).
@@ -49,12 +50,13 @@ from typing import Any
 
 import pytest
 
-from sc_neurocore.studio import state_layout, workspace_schema
+from sc_neurocore.studio import state_layout
 from sc_neurocore.studio.platform import analysis_limits
 from sc_neurocore.studio.platform.analysis_limits import (
     ModelCostFactors,
     resolve_model_cost_factors,
 )
+from tests.traced_interpreter import NO_TRACER, TRACER, run_with_a_refused_call
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKAGE = REPOSITORY / "src" / "sc_neurocore"
@@ -67,6 +69,18 @@ _MEASURED = (
     "    import coverage\n"
     "    coverage.process_startup()\n"
 )
+
+_WRITE = """
+import json, sys
+from pathlib import Path
+from sc_neurocore.studio.workspace_schema import write_atomic
+failure = None
+try:
+    write_atomic(Path(sys.argv[1]) / "workspace.json", "{}\\n")
+except OSError as error:
+    failure = error.errno
+print(json.dumps({"failure": failure}))
+"""
 
 
 def _child(source: str, path: list[Path], *, without_site: bool) -> dict[str, Any]:
@@ -358,60 +372,30 @@ def test_a_state_layout_that_cannot_be_read_is_charged_as_one_state(
     assert (factors.dt, factors.substeps, factors.state_count) == (1.0, 100, 1)
 
 
-@pytest.mark.parametrize("code", [errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP])
+@pytest.mark.skipif(TRACER is None, reason=NO_TRACER)
+@pytest.mark.parametrize("error", ["EINVAL", "ENOSYS", "EOPNOTSUPP"])
 def test_a_directory_that_cannot_be_synced_keeps_the_written_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+    tmp_path: Path, error: str
 ) -> None:
-    """Filesystems without directory sync still receive the complete file.
-
-    Substitute justified under CEO_DIRECTIVES §8. A filesystem that refuses to
-    sync a directory (FUSE and several network filesystems answer EINVAL,
-    ENOSYS or EOPNOTSUPP) cannot be mounted without root privileges, and an
-    error returned from a held system call would be injected rather than real.
-    ``os.fsync`` is replaced for directory descriptors only; the file's own sync
-    and every other system call are real. The real tests of the nearest path
-    are the atomic writes of every workspace save in
-    ``tests/test_studio_workspace_revisions.py``, whose directory sync succeeds.
-    """
-    target = tmp_path / "workspace.json"
-    real_fsync = os.fsync
-    directories: list[int] = []
-
-    def fsync(descriptor: int) -> None:
-        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            directories.append(descriptor)
-            raise OSError(code, os.strerror(code))
-        real_fsync(descriptor)
-
-    monkeypatch.setattr(os, "fsync", fsync)
-    workspace_schema.write_atomic(target, "{}\n")
-    assert target.read_text(encoding="utf-8") == "{}\n"
-    assert len(directories) == 1
-    assert [path.name for path in tmp_path.iterdir()] == ["workspace.json"]
+    """Filesystems without directory sync, as FUSE and network ones, receive the complete file."""
+    folder = tmp_path / "stored"
+    folder.mkdir()
+    done = run_with_a_refused_call(
+        tmp_path, _WRITE, str(folder), calls="fsync", path=str(folder), error=error
+    )
+    assert json.loads(done.stdout) == {"failure": None}
+    assert done.trace.count("fsync(") == 1
+    assert [path.name for path in folder.iterdir()] == ["workspace.json"]
+    assert (folder / "workspace.json").read_text(encoding="utf-8") == "{}\n"
 
 
-def test_another_directory_sync_failure_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An input/output error while syncing the directory reaches the caller.
-
-    Substitute justified under CEO_DIRECTIVES §8. A device that fails a
-    directory sync with EIO cannot be produced without root privileges to
-    attach a failing block device, and an error returned from a held system
-    call would be injected rather than real. ``os.fsync`` is replaced for
-    directory descriptors only. The real tests of the nearest path are the
-    atomic writes of every workspace save in
-    ``tests/test_studio_workspace_revisions.py``, whose directory sync succeeds.
-    """
-    target = tmp_path / "workspace.json"
-    real_fsync = os.fsync
-
-    def fsync(descriptor: int) -> None:
-        if stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            raise OSError(errno.EIO, os.strerror(errno.EIO))
-        real_fsync(descriptor)
-
-    monkeypatch.setattr(os, "fsync", fsync)
-    with pytest.raises(OSError, match=os.strerror(errno.EIO)):
-        workspace_schema.write_atomic(target, "{}\n")
-    assert target.read_text(encoding="utf-8") == "{}\n"
+@pytest.mark.skipif(TRACER is None, reason=NO_TRACER)
+def test_another_directory_sync_failure_is_reported(tmp_path: Path) -> None:
+    """An input/output error while syncing the directory reaches the caller."""
+    folder = tmp_path / "stored"
+    folder.mkdir()
+    done = run_with_a_refused_call(
+        tmp_path, _WRITE, str(folder), calls="fsync", path=str(folder), error="EIO"
+    )
+    assert json.loads(done.stdout) == {"failure": errno.EIO}
+    assert (folder / "workspace.json").read_text(encoding="utf-8") == "{}\n"

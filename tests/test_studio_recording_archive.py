@@ -8,7 +8,10 @@
 
 """Exercise real ZIP output and its independent decoded and download limits."""
 
-import os
+import errno
+import json
+import subprocess
+import sys
 from pathlib import Path
 from random import Random
 from zipfile import ZipFile
@@ -16,6 +19,7 @@ from zipfile import ZipFile
 import pytest
 
 from sc_neurocore.studio.platform.recording_archive import archive_recording
+from tools.host_limits import time_limit
 
 
 def test_recording_archive_preserves_the_selected_package(tmp_path: Path) -> None:
@@ -108,47 +112,59 @@ def test_recording_archive_refuses_links(tmp_path: Path, linked: str) -> None:
         archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
 
 
-def test_a_member_replaced_by_a_link_after_the_check_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+_REPLACE_BEFORE_OPENING = """
+import json, os, sys
+from pathlib import Path
+from sc_neurocore.studio.platform.recording_archive import archive_recording
+
+work, kind = Path(sys.argv[1]), sys.argv[2]
+member = work / "native" / "recording.slog"
+opened = []
+
+
+def replace(event, arguments):
+    # The interpreter tells of an opening right before it asks the kernel for it.
+    if event == "open" and not opened and str(arguments[0]) == str(member):
+        opened.append(kind)
+        if kind != "nothing":
+            member.unlink()
+        if kind == "link":
+            member.symlink_to(work.parent / "outside")
+        elif kind == "fifo":
+            os.mkfifo(member)
+
+
+sys.addaudithook(replace)
+answer = "archived"
+try:
+    archive_recording(work, work.parent / "out.zip", 4096, lambda: None, roots=("native",))
+except (OSError, ValueError) as error:
+    answer = getattr(error, "errno", None) or str(error)
+print(json.dumps({"answer": answer, "replaced": len(opened)}))
+"""
+
+
+@pytest.mark.parametrize(
+    ("kind", "answer"),
+    [
+        ("nothing", "archived"),
+        ("link", errno.ELOOP),
+        ("fifo", "Event import output is not an ordinary file"),
+    ],
+)
+def test_a_member_replaced_after_the_check_is_refused(
+    tmp_path: Path, kind: str, answer: str | int
 ) -> None:
-    """The member is opened without following a link, so a late replacement cannot be read."""
-    outside = tmp_path / "outside"
-    outside.write_bytes(b"not part of the package")
+    """The member changes between its check and its opening, which follows and waits for nothing."""
+    (tmp_path / "outside").write_bytes(b"not part of the package")
     work = tmp_path / "work"
     (work / "native").mkdir(parents=True)
-    member = work / "native" / "recording.slog"
-    member.symlink_to(outside)
-    real_is_symlink = Path.is_symlink
-    real_is_file = Path.is_file
-
-    def checked_before_replacement(path: Path) -> bool:
-        """Report the member as the ordinary file it was when it was checked."""
-        return False if path == member else real_is_symlink(path)
-
-    def ordinary_before_replacement(path: Path) -> bool:
-        """Report the member as an ordinary file at check time."""
-        return True if path == member else real_is_file(path)
-
-    monkeypatch.setattr(Path, "is_symlink", checked_before_replacement)
-    monkeypatch.setattr(Path, "is_file", ordinary_before_replacement)
-    with pytest.raises(OSError):
-        archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
-
-
-def test_a_member_replaced_by_a_fifo_after_the_check_is_refused_without_waiting(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A FIFO swapped in after the check is opened without blocking and refused."""
-    work = tmp_path / "work"
-    (work / "native").mkdir(parents=True)
-    member = work / "native" / "recording.slog"
-    os.mkfifo(member)
-    real_is_file = Path.is_file
-
-    def ordinary_before_replacement(path: Path) -> bool:
-        """Report the member as the ordinary file it was when it was checked."""
-        return True if path == member else real_is_file(path)
-
-    monkeypatch.setattr(Path, "is_file", ordinary_before_replacement)
-    with pytest.raises(ValueError, match="not an ordinary file"):
-        archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
+    (work / "native" / "recording.slog").write_bytes(b"exact native sample")
+    child = subprocess.run(
+        [sys.executable, "-B", "-c", _REPLACE_BEFORE_OPENING, str(work), kind],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120.0),
+        check=True,
+    )
+    assert json.loads(child.stdout) == {"answer": answer, "replaced": 1}
