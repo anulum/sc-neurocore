@@ -4,17 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Foundation-model neural population decoders
+# SC-NeuroCore — Small NumPy models after four neural population decoders
 
-"""Foundation-model neural population decoders.
+"""Small NumPy models that share an idea with four published neural population decoders.
 
-Publication-exact implementations of four state-of-the-art neural
-population decoding algorithms:
+None of them is the model of its paper, and none reaches the accuracy that a paper reports. The
+three decoders have fixed random weights and no training, so their output is a random feature map of
+the spikes and says nothing about behaviour until a readout is fitted to it. The encoder is trained.
 
-- **POYODecoder** — Azabou et al. (2023), NeurIPS. arXiv:2310.16046
-- **POSSMDecoder** — Ryoo et al. (2025), ICLR. arXiv:2506.05320
-- **NDT3Decoder** — Ye & Pandarinath (2025). bioRxiv:2025.02.02.634313
-- **CEBRAEncoder** — Schneider, Lee & Mathis (2023), Nature 604. arXiv:2204.00673
+- ``POYODecoder``: spikes as tokens and cross-attention, after Azabou et al. (2023),
+  arXiv:2310.16046.
+- ``POSSMDecoder``: a recurrent state-space model, after Ryoo et al. (2025), arXiv:2506.05320.
+- ``NDT3Decoder``: causal attention over time bins, after Ye et al. (2025),
+  doi:10.1101/2025.02.02.634313.
+- ``CEBRAEncoder``: a contrastive embedding, after Schneider et al. (2023),
+  doi:10.1038/s41586-023-06031-6.
+
+Each class says which parts of the paper it has and which it lacks.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from scipy.special import logsumexp, softmax
 
 from sc_neurocore.utils.steps import steps_within
 
@@ -36,19 +43,21 @@ def tokenise_spikes(
     spike_trains: list[np.ndarray[Any, Any]],
     dt: float = 1.0,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Convert binary spike trains to sorted (unit_id, timestamp) tokens.
+    """Turn spike trains into one token of unit and time per spike.
 
-    Used by POYO+ and POSSM (Azabou et al. 2023; Ryoo et al. 2025).
+    This is the token of POYO (Azabou et al. 2023, section 2.1), which POSSM shares.
 
     Parameters
     ----------
-    spike_trains : list of 1-D binary arrays (one per neuron).
-    dt : timestep in ms.
+    spike_trains : list[np.ndarray[Any, Any]]
+        One train per unit; a sample other than 0 is a spike.
+    dt : float, default=1.0
+        Time step (ms).
 
     Returns
     -------
-    unit_ids : int64 array [n_tokens].
-    timestamps : float64 array [n_tokens] in ms.
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        Unit and time (ms) of each spike, in order of time and then of unit.
     """
     uids: list[int] = []
     times: list[float] = []
@@ -67,10 +76,21 @@ def sinusoidal_position_encode(
     timestamps: np.ndarray[Any, Any],
     d_model: int,
 ) -> np.ndarray[Any, Any]:
-    """Sinusoidal position encoding. Vaswani et al. (2017).
+    """Encode times as sines and cosines (Vaswani et al. 2017, arXiv:1706.03762).
 
-    PE(t, 2i)   = sin(t / 10000^{2i/d})
-    PE(t, 2i+1) = cos(t / 10000^{2i/d})
+    ``PE(t, 2i) = sin(t / 10000^(2i/d))`` and ``PE(t, 2i+1) = cos(t / 10000^(2i/d))``.
+
+    Parameters
+    ----------
+    timestamps : np.ndarray[Any, Any]
+        Times or positions.
+    d_model : int
+        Length ``d`` of each code.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        One row of length ``d_model`` per time.
     """
     n = len(timestamps)
     pe = np.zeros((n, d_model), dtype=np.float64)
@@ -88,9 +108,21 @@ def scaled_dot_product_attention(
     keys: np.ndarray[Any, Any],
     values: np.ndarray[Any, Any],
 ) -> np.ndarray[Any, Any]:
-    """Scaled dot-product attention.
+    """Average values with the weights ``softmax(Q K^T / sqrt(d_k))`` (Vaswani et al. 2017).
 
-    Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V
+    Parameters
+    ----------
+    queries : np.ndarray[Any, Any]
+        Queries, shape ``(n_queries, d_k)``.
+    keys : np.ndarray[Any, Any]
+        One or more keys, shape ``(n_keys, d_k)``.
+    values : np.ndarray[Any, Any]
+        One value per key, shape ``(n_keys, d_v)``.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        One row of length ``d_v`` per query.
     """
     d_k = keys.shape[-1]
     scores = queries @ keys.T / np.sqrt(d_k)
@@ -102,21 +134,39 @@ def scaled_dot_product_attention(
 
 
 # ---------------------------------------------------------------------------
-# POYO+ — Azabou et al. (2023), NeurIPS. arXiv:2310.16046
+# After POYO — Azabou et al. (2023), NeurIPS. arXiv:2310.16046
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class POYODecoder:
-    """Population decoder via spike tokenisation and cross-attention.
+    """Read a population through cross-attention over spike tokens, with fixed random weights.
 
-    Azabou et al. "A Unified, Scalable Framework for Neural Population
-    Decoding." NeurIPS 2023. arXiv:2310.16046.
+    A spike of unit ``u`` at time ``t`` is the vector ``e = U[u] + PE(t)`` with a random row
+    ``U[u]`` and the code of :func:`sinusoidal_position_encode`. The latent vectors are
+    ``softmax(L E^T / sqrt(d)) E`` for random latent queries ``L``, and a second attention reads
+    them with the queries of the caller. A single spike therefore gives ``e`` in every latent row.
 
-    Architecture: individual spikes are tokenised with learned unit
-    embeddings + sinusoidal temporal encoding. Learnable latent queries
-    attend to the spike tokens via cross-attention (PerceiverIO backbone).
-    Output queries decode from the latent representation.
+    Parts of POYO (Azabou et al. 2023) that are here: one token per spike, one embedding per unit,
+    and the two cross-attentions in and out of a small set of latents (equations 1 and 3). Parts
+    that are not: learnt weights; the projections of queries, keys and values; the self-attention
+    layers between the latents (equation 2); feed-forward blocks and normalisation; rotary time
+    codes, which turn queries and keys and leave the time out of the values; times of the latents;
+    session embeddings; and the final network that gives the behaviour.
+
+    Attributes
+    ----------
+    d_model : int, default=64
+        Length of tokens and latents.
+    n_latents : int, default=32
+        Number of latent queries.
+    seed : int, default=42
+        Seed of the random weights.
+
+    References
+    ----------
+    Azabou M. et al., "A unified, scalable framework for neural population decoding", NeurIPS 2023,
+    arXiv:2310.16046.
     """
 
     d_model: int = 64
@@ -124,7 +174,7 @@ class POYODecoder:
     seed: int = 42
 
     def __post_init__(self) -> None:
-        """Initialise the POYO decoder weights from the seed."""
+        """Draw the latent queries from the seed."""
         rng = np.random.default_rng(self.seed)
         self._latent_queries = rng.normal(0.0, 0.02, (self.n_latents, self.d_model))
         self._unit_embeddings: dict[int, np.ndarray[Any, Any]] = {}
@@ -140,9 +190,19 @@ class POYODecoder:
         spike_trains: list[np.ndarray[Any, Any]],
         dt: float = 1.0,
     ) -> np.ndarray[Any, Any]:
-        """Encode population activity to latent representation.
+        """Compute the latent vectors of a recording.
 
-        Returns array [n_latents, d_model].
+        Parameters
+        ----------
+        spike_trains : list[np.ndarray[Any, Any]]
+            One train per unit.
+        dt : float, default=1.0
+            Time step (ms).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Latents, shape ``(n_latents, d_model)``; zeros without spikes.
         """
         unit_ids, timestamps = tokenise_spikes(spike_trains, dt)
         if len(unit_ids) == 0:
@@ -157,43 +217,69 @@ class POYODecoder:
         latents: np.ndarray[Any, Any],
         output_queries: np.ndarray[Any, Any],
     ) -> np.ndarray[Any, Any]:
-        """Cross-attention decode from latents.
+        """Read latents with a second cross-attention.
 
-        output_queries : [n_outputs, d_model]
-        Returns [n_outputs, d_model].
+        Parameters
+        ----------
+        latents : np.ndarray[Any, Any]
+            Output of :meth:`encode`.
+        output_queries : np.ndarray[Any, Any]
+            Queries, shape ``(n_outputs, d_model)``.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Weighted means of the latents, shape ``(n_outputs, d_model)``.
         """
         return scaled_dot_product_attention(output_queries, latents, latents)
 
     def reset(self) -> None:
-        """Clear cached unit embeddings."""
+        """Forget the unit embeddings; the same seed draws them again."""
         self._unit_embeddings.clear()
         rng = np.random.default_rng(self.seed)
         self._latent_queries = rng.normal(0.0, 0.02, (self.n_latents, self.d_model))
 
 
 # ---------------------------------------------------------------------------
-# POSSM — Ryoo et al. (2025), ICLR. arXiv:2506.05320
+# After POSSM — Ryoo et al. (2025), NeurIPS. arXiv:2506.05320
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class POSSMDecoder:
-    """Population decoder via spike tokenisation and diagonal state-space model.
+    """Run a diagonal state-space model over the spikes of a population, with fixed random weights.
 
-    Ryoo et al. "Generalizable, Real-Time Neural Decoding with Hybrid
-    State-Space Models." ICLR 2025. arXiv:2506.05320.
+    ``h_t = A_bar h_(t-1) + B_bar x_t`` and ``y_t = Re(C h_t) + D x_t``, where ``x_t`` is a fixed
+    random projection of the samples of all units at step ``t``. The continuous model has
+    ``A_n = -1/2 + i pi n``, the initial values that Gu et al. (2022) call S4D-Lin; ``B``, ``C``
+    and ``D`` are random. A step of length ``dt`` holds the input constant:
+    ``A_bar = exp(dt A)`` and ``B_bar = (A_bar - 1) / A * B``. With ``dt = 1`` every
+    ``A_bar`` is ``exp(-1/2)`` or ``-exp(-1/2)``, so the states only differ through ``B``; shorter
+    steps make them oscillate at different rates.
 
-    Uses POYO spike tokenisation with a recurrent SSM backbone instead
-    of full attention, enabling causal online prediction at millisecond
-    resolution with up to 9x lower inference cost.
+    Parts of POSSM (Ryoo et al. 2025) that are here: a recurrent state-space backbone that uses no
+    later sample. Parts that are not: spike tokens and the cross-attention that turns each chunk of
+    50 ms into one vector (section 2.2), which this class replaces by the projection; the
+    cross-attention from the last hidden states to the behaviour; session embeddings; learnt weights
+    and pretraining.
 
-    Diagonal SSM recurrence (S4D, Gu et al. 2022):
-        h_t = A_bar h_{t-1} + B_bar x_t
-        y_t = Re(C h_t) + D x_t
+    Attributes
+    ----------
+    d_model : int, default=64
+        Length of the input and output vectors.
+    d_state : int, default=32
+        Number of complex states.
+    dt : float, default=1.0
+        Length of one step of :meth:`step`.
+    seed : int, default=42
+        Seed of the random weights.
 
-    Discretisation (zero-order hold):
-        A_bar = exp(dt * A)
-        B_bar = (A_bar - I) * diag(A)^{-1} * B
+    References
+    ----------
+    Ryoo A. H.-W. et al., "Generalizable, real-time neural decoding with hybrid state-space models",
+    NeurIPS 2025, arXiv:2506.05320.
+    Gu A. et al., "On the parameterization and initialization of diagonal state space models",
+    NeurIPS 2022, arXiv:2206.11893.
     """
 
     d_model: int = 64
@@ -202,86 +288,127 @@ class POSSMDecoder:
     seed: int = 42
 
     def __post_init__(self) -> None:
-        """Initialise the POSSM decoder state-space parameters from the seed."""
+        """Set up the state matrix and draw the other weights from the seed."""
         rng = np.random.default_rng(self.seed)
-        # HiPPO-LegS initialisation for complex diagonal A
-        real_part = -0.5 * np.ones(self.d_state)
-        imag_part = np.pi * np.arange(self.d_state, dtype=np.float64)
-        self._A = real_part + 1j * imag_part
+        self._A = -0.5 + 1j * np.pi * np.arange(self.d_state)
         self._B = rng.normal(0.0, 0.02, (self.d_state, self.d_model)).astype(np.complex128)
         self._C = rng.normal(0.0, 0.02, (self.d_model, self.d_state)).astype(np.complex128)
         self._D = rng.normal(0.0, 0.02, (self.d_model, self.d_model))
         self._h = np.zeros(self.d_state, dtype=np.complex128)
 
     def discretise(self, step_dt: float) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """Zero-order hold discretisation.
+        """Compute the recurrence of a step with constant input (zero-order hold).
 
-        A_bar = exp(dt * A)
-        B_bar = (A_bar - I) * diag(A)^{-1} * B
+        Parameters
+        ----------
+        step_dt : float
+            Length of the step.
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            ``A_bar = exp(dt A)``, shape ``(d_state,)``, and ``B_bar = (A_bar - 1) / A * B``, shape
+            ``(d_state, d_model)``.
         """
         a_bar = np.exp(step_dt * self._A)
-        a_inv = 1.0 / (self._A + 1e-30)
-        b_bar = np.diag(a_bar - 1.0) @ np.diag(a_inv) @ self._B
-        return a_bar, b_bar
+        return a_bar, ((a_bar - 1.0) / self._A)[:, np.newaxis] * self._B
 
-    def step(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Single causal SSM step.
-
-        h_t = A_bar h_{t-1} + B_bar x_t
-        y_t = Re(C h_t) + D x_t
-        """
-        a_bar, b_bar = self.discretise(self.dt)
+    def _advance(
+        self, x: np.ndarray[Any, Any], a_bar: np.ndarray[Any, Any], b_bar: np.ndarray[Any, Any]
+    ) -> np.ndarray[Any, Any]:
+        """Take one step of the recurrence and return the output."""
         self._h = a_bar * self._h + b_bar @ x
         readout: np.ndarray[Any, Any] = np.real(self._C @ self._h) + self._D @ x
         return readout
 
+    def step(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Take one step of length ``dt`` and keep the state for the next.
+
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            Input vector of length ``d_model``.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Output vector of length ``d_model``.
+        """
+        return self._advance(x, *self.discretise(self.dt))
+
     def encode_causal(
         self,
         spike_trains: list[np.ndarray[Any, Any]],
-        dt: float = 1.0,
+        dt: float | None = None,
     ) -> np.ndarray[Any, Any]:
-        """Causal online encoding of spike trains.
+        """Run the model over a recording from a state of zero.
 
-        Returns [n_timesteps, d_model] output sequence.
+        Parameters
+        ----------
+        spike_trains : list[np.ndarray[Any, Any]]
+            One train per unit; shorter ones are filled up with zeros.
+        dt : float | None, default=None
+            Length of one step; ``None`` takes the value of the decoder.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One output of length ``d_model`` per time step; a row depends on no later sample.
         """
         self.reset()
         if not spike_trains:
             return np.zeros((0, self.d_model))
         n_steps = max(len(t) for t in spike_trains)
         n_units = len(spike_trains)
-        # Pad spike trains to common length
         padded = np.zeros((n_units, n_steps), dtype=np.float64)
         for i, train in enumerate(spike_trains):
             padded[i, : len(train)] = train
-        # Project population vector to d_model via fixed random projection
         rng = np.random.default_rng(self.seed + 9999)
         proj = rng.normal(0.0, 1.0 / np.sqrt(n_units), (self.d_model, n_units))
+        a_bar, b_bar = self.discretise(self.dt if dt is None else dt)
         outputs = np.zeros((n_steps, self.d_model))
         for t_idx in range(n_steps):
-            x = proj @ padded[:, t_idx]
-            outputs[t_idx] = self.step(x)
+            outputs[t_idx] = self._advance(proj @ padded[:, t_idx], a_bar, b_bar)
         return outputs
 
     def reset(self) -> None:
-        """Reset hidden state to zero."""
+        """Set the hidden state to zero."""
         self._h = np.zeros(self.d_state, dtype=np.complex128)
 
 
 # ---------------------------------------------------------------------------
-# NDT3 — Ye & Pandarinath (2025). bioRxiv:2025.02.02.634313
+# After NDT3 — Ye et al. (2025). bioRxiv:2025.02.02.634313
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class NDT3Decoder:
-    """Autoregressive neural data transformer for motor decoding.
+    """Average binned spike counts over the past with causal attention, with fixed random weights.
 
-    Ye & Pandarinath. "A Generalist Intracortical Motor Decoder."
-    bioRxiv 2025.02.02.634313.
+    The counts ``c_t`` of all units in bin ``t`` give ``e_t = W c_t + PE(t)``. The output of bin
+    ``t`` is ``V sum_s a_ts e_s`` over the bins ``s <= t`` with the weights
+    ``a_ts = softmax_s(e_t e_s / sqrt(d))``; ``W`` and ``V`` are random matrices. It is a weighted
+    mean of the past and no prediction of the next bin. For a single bin the only weight is 1.
 
-    Bins population spike counts, projects to d_model embeddings,
-    adds positional encoding, and predicts next-bin output via
-    causal (masked) self-attention.
+    Parts of NDT3 (Ye et al. 2025) that are here: counts in bins of 20 ms and attention that looks
+    at no later bin. Parts that are not: learnt weights and pretraining; the projections of
+    queries, keys and values; the stack of transformer layers; tokens of 32 channels each; tokens
+    of behaviour, phase and return; rotary time codes; and the readouts that predict the next token
+    of counts and of behaviour (section 2.2).
+
+    Attributes
+    ----------
+    d_model : int, default=64
+        Length of the embeddings.
+    bin_size_ms : float, default=20.0
+        Width of a bin (ms).
+    seed : int, default=42
+        Seed of the random weights.
+
+    References
+    ----------
+    Ye J. et al., "A generalist intracortical motor decoder", bioRxiv (2025),
+    doi:10.1101/2025.02.02.634313.
     """
 
     d_model: int = 64
@@ -289,7 +416,7 @@ class NDT3Decoder:
     seed: int = 42
 
     def __post_init__(self) -> None:
-        """Initialise the NDT-3 decoder weights from the seed."""
+        """Draw the output matrix from the seed; the embedding waits for the number of units."""
         rng = np.random.default_rng(self.seed)
         self._embed_w: np.ndarray[Any, Any] | None = None
         self._embed_b: np.ndarray[Any, Any] | None = None
@@ -301,9 +428,20 @@ class NDT3Decoder:
         spike_trains: list[np.ndarray[Any, Any]],
         dt: float = 1.0,
     ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """Bin spike trains and project to embeddings.
+        """Count the spikes per bin and embed the counts.
 
-        Returns (binned [n_bins, n_neurons], embedded [n_bins, d_model]).
+        Parameters
+        ----------
+        spike_trains : list[np.ndarray[Any, Any]]
+            One train per unit.
+        dt : float, default=1.0
+            Time step (ms).
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            Counts, shape ``(n_bins, n_units)``, and embeddings, shape ``(n_bins, d_model)``. An
+            incomplete last bin is left out.
         """
         if not spike_trains:
             return np.zeros((0, 0)), np.zeros((0, self.d_model))
@@ -338,10 +476,17 @@ class NDT3Decoder:
         return binned, embedded
 
     def predict_next(self, embedded: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Causal autoregressive prediction of next time bin.
+        """Average the embeddings of each bin and all earlier ones, and project the mean.
 
-        Uses causal (lower-triangular) masked self-attention.
-        Returns [n_bins, d_model] contextualised representations.
+        Parameters
+        ----------
+        embedded : np.ndarray[Any, Any]
+            Embeddings of :meth:`bin_and_embed`.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One row of length ``d_model`` per bin; despite the name it predicts no bin.
         """
         n = embedded.shape[0]
         if n == 0:
@@ -363,34 +508,72 @@ class NDT3Decoder:
         spike_trains: list[np.ndarray[Any, Any]],
         dt: float = 1.0,
     ) -> np.ndarray[Any, Any]:
-        """Full decode pipeline: bin → embed → causal attention → output.
+        """Run :meth:`bin_and_embed` and :meth:`predict_next`.
 
-        Returns [n_bins, d_model] decoded representations.
+        Parameters
+        ----------
+        spike_trains : list[np.ndarray[Any, Any]]
+            One train per unit.
+        dt : float, default=1.0
+            Time step (ms).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One row of length ``d_model`` per bin.
         """
         _, embedded = self.bin_and_embed(spike_trains, dt)
         return self.predict_next(embedded)
 
 
 # ---------------------------------------------------------------------------
-# CEBRA — Schneider, Lee & Mathis (2023), Nature 604. arXiv:2204.00673
+# After CEBRA — Schneider, Lee & Mathis (2023), Nature 617. arXiv:2204.00673
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class CEBRAEncoder:
-    """Contrastive embedding encoder for neural data.
+    """Learn an embedding in which neighbours in time lie close together.
 
-    Schneider, Lee & Mathis. "Learnable latent embeddings for joint
-    behavioural and neural analysis." Nature 604 (2023).
-    arXiv:2204.00673.
+    A network with one hidden layer, ``z = W2 relu(W1 x + b1) + b2`` divided by its length, is
+    trained by gradient descent on the InfoNCE loss (van den Oord et al. 2018, arXiv:1807.03748)
 
-    Uses InfoNCE contrastive loss with time-based or behaviour-based
-    positive pair sampling to learn low-dimensional embeddings of
-    neural population activity.
+    ``L = -mean_i log(exp(s_ii / tau) / sum_j exp(s_ij / tau))``,
 
-    InfoNCE loss (van den Oord et al. 2018):
-        L = -log( exp(sim(z_i, z_j^+) / τ) / Σ_k exp(sim(z_i, z_k) / τ) )
-    where sim(a, b) = a · b / (||a|| ||b||)   (cosine similarity)
+    where ``s_ij`` is the cosine similarity of sample ``i`` and the positive partner of sample
+    ``j``. The weights are drawn from ``numpy.random.default_rng(seed)``, first ``W1`` with the
+    variance ``2 / d_input`` and then ``W2`` with ``2 / d_hidden``, where
+    ``d_hidden = max(d_input, 2 d_output)``; ``b1`` and ``b2`` start at 0.
+
+    Parts of CEBRA (Schneider et al. 2023) that are here: the contrastive loss on normalised
+    embeddings and positive pairs at a fixed distance in time. Parts that are not: pairs chosen by
+    behaviour; negative samples drawn from the recording, for which the partners of the other
+    samples stand in; mini-batches; and the networks of the paper (four layers with GELU, or
+    convolutions over 10 or 40 samples). The authors' code also leaves the positive pair out of the
+    denominator by default.
+
+    Attributes
+    ----------
+    d_input : int, default=64
+        Number of features of a sample.
+    d_output : int, default=8
+        Dimension of the embedding.
+    temperature : float, default=1.0
+        Temperature ``tau`` of the loss, above zero.
+    learning_rate : float, default=0.001
+        Step of the gradient descent.
+    seed : int, default=42
+        Seed of the initial weights.
+
+    Raises
+    ------
+    ValueError
+        If the temperature is not above zero.
+
+    References
+    ----------
+    Schneider S., Lee J. H., Mathis M. W., "Learnable latent embeddings for joint behavioural and
+    neural analysis", Nature 617 (2023) 360-368, doi:10.1038/s41586-023-06031-6.
     """
 
     d_input: int = 64
@@ -400,40 +583,53 @@ class CEBRAEncoder:
     seed: int = 42
 
     def __post_init__(self) -> None:
-        """Initialise the CEBRA encoder weights from the seed."""
+        """Check the temperature and draw the weights from the seed."""
+        if not self.temperature > 0.0:
+            raise ValueError(f"temperature must be above zero, got {self.temperature!r}")
         rng = np.random.default_rng(self.seed)
-        # Two-layer MLP encoder: d_input → d_hidden → d_output
         d_hidden = max(self.d_input, 2 * self.d_output)
         self._w1 = rng.normal(0.0, np.sqrt(2.0 / self.d_input), (d_hidden, self.d_input))
         self._b1 = np.zeros(d_hidden)
         self._w2 = rng.normal(0.0, np.sqrt(2.0 / d_hidden), (self.d_output, d_hidden))
         self._b2 = np.zeros(self.d_output)
 
-    def encode(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Encode neural data through 2-layer MLP.
+    def _forward(self, x: np.ndarray[Any, Any]) -> tuple[np.ndarray[Any, Any], ...]:
+        """Return the hidden layer, the length of the raw output, and the embedding."""
+        hidden = np.maximum(x @ self._w1.T + self._b1, 0.0)
+        raw = hidden @ self._w2.T + self._b2
+        length = np.linalg.norm(raw, axis=-1, keepdims=True) + 1e-30
+        return hidden, length, raw / length
 
-        x : [batch, d_input] or [d_input].
-        Returns [batch, d_output] or [d_output].
+    def encode(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Compute the embedding of samples.
+
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            One sample of length ``d_input``, or one per row.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Vectors of length 1 with ``d_output`` entries, in the same arrangement.
         """
-        squeeze = x.ndim == 1
-        if squeeze:
-            x = x[np.newaxis, :]
-        h = x @ self._w1.T + self._b1
-        h = np.maximum(h, 0.0)  # ReLU
-        z = h @ self._w2.T + self._b2
-        # L2 normalise to unit hypersphere
-        norms = np.linalg.norm(z, axis=-1, keepdims=True) + 1e-30
-        z = z / norms
-        if squeeze:
-            z = z[0]
-        embedding: np.ndarray[Any, Any] = z
-        return embedding
+        return self._forward(x)[2]
 
     @staticmethod
     def cosine_similarity(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Pairwise cosine similarity matrix.
+        """Compute the cosine of the angle between each row of one array and each row of another.
 
-        a : [n, d], b : [m, d]. Returns [n, m].
+        Parameters
+        ----------
+        a : np.ndarray[Any, Any]
+            Vectors, shape ``(n, d)``.
+        b : np.ndarray[Any, Any]
+            Vectors, shape ``(m, d)``.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Cosines, shape ``(n, m)``; 0 for a vector of zeros.
         """
         a_norm = a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-30)
         b_norm = b / (np.linalg.norm(b, axis=-1, keepdims=True) + 1e-30)
@@ -445,120 +641,47 @@ class CEBRAEncoder:
         anchors: np.ndarray[Any, Any],
         positives: np.ndarray[Any, Any],
     ) -> float:
-        """InfoNCE contrastive loss. van den Oord et al. (2018).
+        """Compute the InfoNCE loss of the class text.
 
-        L = -(1/N) Σ_i log( exp(sim(z_i, z_i^+)/τ) / Σ_j exp(sim(z_i, z_j)/τ) )
+        Parameters
+        ----------
+        anchors : np.ndarray[Any, Any]
+            Samples, shape ``(n, d_input)``.
+        positives : np.ndarray[Any, Any]
+            Positive partner of each sample; the partners of the others are its negatives.
 
-        anchors, positives : [N, d_output]. Row i paired with row i.
-        All other rows serve as negatives.
+        Returns
+        -------
+        float
+            Loss of zero or more; ``log(n)`` when all embeddings are equal.
         """
-        z_a = self.encode(anchors)
-        z_p = self.encode(positives)
-        # Similarity matrix: each anchor vs all positives
-        sim_matrix = self.cosine_similarity(z_a, z_p) / self.temperature
-        sim_matrix -= sim_matrix.max(axis=-1, keepdims=True)
-        exp_sim = np.exp(sim_matrix)
-        # Positive similarities on the diagonal
-        pos_sim = np.diag(exp_sim)
-        loss = -np.mean(np.log(pos_sim / (exp_sim.sum(axis=-1) + 1e-30) + 1e-30))
-        return float(loss)
+        scores = self.encode(anchors) @ self.encode(positives).T / self.temperature
+        return float(np.mean(np.asarray(logsumexp(scores, axis=1)) - np.diag(scores)))
 
-    def _forward_and_loss(
-        self,
-        anchors: np.ndarray[Any, Any],
-        positives: np.ndarray[Any, Any],
-    ) -> tuple[float, dict[str, np.ndarray[Any, Any]]]:
-        """Forward pass with cached intermediates for backprop.
+    def _descend(self, anchors: np.ndarray[Any, Any], positives: np.ndarray[Any, Any]) -> None:
+        """Take one step against the gradient of the loss."""
+        n = anchors.shape[0]
+        batches = (anchors, positives)
+        (h_a, length_a, z_a), (h_p, length_p, z_p) = (self._forward(x) for x in batches)
+        # dL/ds for the scores s, a softmax minus the pairs, and from there back to both embeddings.
+        d_scores = (softmax(z_a @ z_p.T / self.temperature, axis=1) - np.eye(n)) / n
+        d_a, d_p = d_scores @ z_p / self.temperature, d_scores.T @ z_a / self.temperature
 
-        Returns (loss, cache) where cache contains all intermediates.
-        """
-        # Layer 1
-        h1_pre = anchors @ self._w1.T + self._b1
-        h1 = np.maximum(h1_pre, 0.0)
-        z1_pre = h1 @ self._w2.T + self._b2
-        n1 = np.linalg.norm(z1_pre, axis=-1, keepdims=True) + 1e-30
-        z_a = z1_pre / n1
-
-        h2_pre = positives @ self._w1.T + self._b1
-        h2 = np.maximum(h2_pre, 0.0)
-        z2_pre = h2 @ self._w2.T + self._b2
-        n2 = np.linalg.norm(z2_pre, axis=-1, keepdims=True) + 1e-30
-        z_p = z2_pre / n2
-
-        # InfoNCE forward
-        sim = z_a @ z_p.T / self.temperature
-        sim -= sim.max(axis=-1, keepdims=True)
-        exp_sim = np.exp(sim)
-        row_sums = exp_sim.sum(axis=-1) + 1e-30
-        n_batch = anchors.shape[0]
-        pos_sim = np.array([exp_sim[i, i] for i in range(n_batch)])
-        loss = -np.mean(np.log(pos_sim / row_sums + 1e-30))
-
-        cache = {
-            "anchors": anchors,
-            "positives": positives,
-            "h1_pre": h1_pre,
-            "h1": h1,
-            "z1_pre": z1_pre,
-            "n1": n1,
-            "z_a": z_a,
-            "h2_pre": h2_pre,
-            "h2": h2,
-            "z2_pre": z2_pre,
-            "n2": n2,
-            "z_p": z_p,
-            "exp_sim": exp_sim,
-            "row_sums": row_sums,
-        }
-        return float(loss), cache
-
-    def _backward(self, cache: dict[str, np.ndarray[Any, Any]]) -> dict[str, np.ndarray[Any, Any]]:
-        """Analytical backprop through InfoNCE + MLP.
-
-        Returns gradients for w1, b1, w2, b2.
-        """
-        n = cache["z_a"].shape[0]
-        tau = self.temperature
-
-        # dL/d(sim_matrix): softmax cross-entropy gradient
-        probs = cache["exp_sim"] / cache["row_sums"][:, np.newaxis]
-        d_sim = probs / n
-        for i in range(n):
-            d_sim[i, i] -= 1.0 / n
-
-        # dL/dz_a, dL/dz_p from sim = z_a @ z_p.T / τ
-        d_za = d_sim @ cache["z_p"] / tau
-        d_zp = d_sim.T @ cache["z_a"] / tau
-
-        # Backprop through L2 normalisation: z = z_pre / ||z_pre||
-        def grad_l2norm(
-            d_z: np.ndarray[Any, Any], z_pre: np.ndarray[Any, Any], norms: np.ndarray[Any, Any]
-        ) -> np.ndarray[Any, Any]:
-            z_hat = z_pre / norms
-            grad: np.ndarray[Any, Any] = (
-                d_z - z_hat * (d_z * z_hat).sum(axis=-1, keepdims=True)
-            ) / norms
-            return grad
-
-        d_z1_pre = grad_l2norm(d_za, cache["z1_pre"], cache["n1"])
-        d_z2_pre = grad_l2norm(d_zp, cache["z2_pre"], cache["n2"])
-
-        # Backprop through layer 2 (both anchor and positive paths share weights)
-        d_w2 = d_z1_pre.T @ cache["h1"] + d_z2_pre.T @ cache["h2"]
-        d_b2 = d_z1_pre.sum(axis=0) + d_z2_pre.sum(axis=0)
-
-        d_h1 = d_z1_pre @ self._w2
-        d_h2 = d_z2_pre @ self._w2
-
-        # ReLU gradient
-        d_h1_pre = d_h1 * (cache["h1_pre"] > 0).astype(np.float64)
-        d_h2_pre = d_h2 * (cache["h2_pre"] > 0).astype(np.float64)
-
-        # Backprop through layer 1
-        d_w1 = d_h1_pre.T @ cache["anchors"] + d_h2_pre.T @ cache["positives"]
-        d_b1 = d_h1_pre.sum(axis=0) + d_h2_pre.sum(axis=0)
-
-        return {"w1": d_w1, "b1": d_b1, "w2": d_w2, "b2": d_b2}
+        d_w1, d_b1 = np.zeros_like(self._w1), np.zeros_like(self._b1)
+        d_w2, d_b2 = np.zeros_like(self._w2), np.zeros_like(self._b2)
+        for x, hidden, length, z, d_z in zip(
+            batches, (h_a, h_p), (length_a, length_p), (z_a, z_p), (d_a, d_p), strict=True
+        ):
+            d_raw = (d_z - z * np.sum(d_z * z, axis=1, keepdims=True)) / length
+            d_hidden = (d_raw @ self._w2) * (hidden > 0.0)
+            d_w2 += d_raw.T @ hidden
+            d_b2 += d_raw.sum(axis=0)
+            d_w1 += d_hidden.T @ x
+            d_b1 += d_hidden.sum(axis=0)
+        self._w1 -= self.learning_rate * d_w1
+        self._b1 -= self.learning_rate * d_b1
+        self._w2 -= self.learning_rate * d_w2
+        self._b2 -= self.learning_rate * d_b2
 
     def fit(
         self,
@@ -566,31 +689,50 @@ class CEBRAEncoder:
         n_steps: int = 200,
         time_offset: int = 1,
     ) -> float:
-        """Train encoder with time-contrastive learning.
+        """Train the encoder on pairs of samples at a fixed distance in time.
 
-        Positive pairs: (data[t], data[t + time_offset]).
-        Uses analytical backpropagation with SGD.
-        Returns final loss value.
+        Each step uses all pairs ``(data[t], data[t + time_offset])``.
+
+        Parameters
+        ----------
+        data : np.ndarray[Any, Any]
+            Samples in order of time, shape ``(n_samples, d_input)``.
+        n_steps : int, default=200
+            Number of gradient steps.
+        time_offset : int, default=1
+            Distance between the samples of a pair.
+
+        Returns
+        -------
+        float
+            Loss after the last step.
+
+        Raises
+        ------
+        ValueError
+            If the offset is below 1 or leaves fewer than two pairs.
         """
-        n = data.shape[0] - time_offset
-        if n < 2:
-            return 0.0
-        anchors = data[:n]
-        positives = data[time_offset : n + time_offset]
-        loss = 0.0
+        if time_offset < 1 or data.shape[0] - time_offset < 2:
+            raise ValueError(
+                "time_offset must be at least 1 and leave two pairs, "
+                f"got {time_offset!r} for {data.shape[0]} samples"
+            )
+        anchors, positives = data[:-time_offset], data[time_offset:]
         for _ in range(n_steps):
-            loss, cache = self._forward_and_loss(anchors, positives)
-            grads = self._backward(cache)
-            self._w1 -= self.learning_rate * grads["w1"]
-            self._b1 -= self.learning_rate * grads["b1"]
-            self._w2 -= self.learning_rate * grads["w2"]
-            self._b2 -= self.learning_rate * grads["b2"]
-        return loss
+            self._descend(anchors, positives)
+        return self.infonce_loss(anchors, positives)
 
     def transform(self, data: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Embed neural data into learned latent space.
+        """Compute the embedding of samples; the same as :meth:`encode`.
 
-        data : [n_samples, d_input].
-        Returns [n_samples, d_output].
+        Parameters
+        ----------
+        data : np.ndarray[Any, Any]
+            Samples, shape ``(n_samples, d_input)``.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Embeddings, shape ``(n_samples, d_output)``.
         """
         return self.encode(data)

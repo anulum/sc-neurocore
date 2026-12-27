@@ -160,7 +160,7 @@
 - [Ensembles](https://anulum.github.io/sc-neurocore/api/ensembles/): Multi-model ensemble coordination for SNN networks.
 - [Solvers](https://anulum.github.io/sc-neurocore/api/solvers/): Combinatorial optimisation via SC-native Ising machines.
 - [Transformers](https://anulum.github.io/sc-neurocore/api/transformers/): SC-native transformer blocks built on stochastic attention.
-- [Neural Decoders (POYO+/POSSM/NDT3/CEBRA)](https://anulum.github.io/sc-neurocore/api/neural_decoders/): This module implements four publication-exact neural population decoders.
+- [Neural Decoders](https://anulum.github.io/sc-neurocore/api/neural_decoders/): sc_neurocore.analysis.spike_stats.neural_decoders holds four small NumPy models.
 - [Transcriptomic (scKGBERT/Geneformer)](https://anulum.github.io/sc-neurocore/api/transcriptomic/): Rank-value encoding (Theodoris et al.
 - [GPU Backend (wgpu)](https://anulum.github.io/sc-neurocore/api/gpu/): The GPU backend accelerates the SC-NeuroCore DenseLayer, which performs stochastic computing matrix-vector multiplication using Bernoulli-encoded bitstreams and AND+popcount accumulation.
 - [Dopamine STDP Synapse](https://anulum.github.io/sc-neurocore/api/dopamine_stdp/): Dopamine-gated STDP solves the distal reward problem: how can synapses that fired seconds before a reward know that they contributed to the rewarded behaviour?

@@ -246,7 +246,7 @@ nav:
               - Solvers: api/solvers.md
               - Transformers: api/transformers.md
           - Decoders & Bio:
-              - Neural Decoders (POYO+/POSSM/NDT3/CEBRA): api/neural_decoders.md
+              - Neural Decoders: api/neural_decoders.md
               - Transcriptomic (scKGBERT/Geneformer): api/transcriptomic.md
               - GPU Backend (wgpu): api/gpu.md
               - Dopamine STDP Synapse: api/dopamine_stdp.md

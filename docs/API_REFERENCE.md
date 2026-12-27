@@ -7162,126 +7162,232 @@ Returns list of chains (ordered neuron indices with sequential activation).
 ## Module `analysis.spike_stats.neural_decoders`
 
 ### Class `POYODecoder`
-Population decoder via spike tokenisation and cross-attention.
+Read a population through cross-attention over spike tokens, with fixed random weights.
 
-Azabou et al. "A Unified, Scalable Framework for Neural Population
-Decoding." NeurIPS 2023. arXiv:2310.16046.
+A spike of unit ``u`` at time ``t`` is the vector ``e = U&#91;u&#93; + PE(t)`` with a random row
+``U&#91;u&#93;`` and the code of :func:`sinusoidal_position_encode`. The latent vectors are
+``softmax(L E^T / sqrt(d)) E`` for random latent queries ``L``, and a second attention reads
+them with the queries of the caller. A single spike therefore gives ``e`` in every latent row.
 
-Architecture: individual spikes are tokenised with learned unit
-embeddings + sinusoidal temporal encoding. Learnable latent queries
-attend to the spike tokens via cross-attention (PerceiverIO backbone).
-Output queries decode from the latent representation.
+Parts of POYO (Azabou et al. 2023) that are here: one token per spike, one embedding per unit,
+and the two cross-attentions in and out of a small set of latents (equations 1 and 3). Parts
+that are not: learnt weights; the projections of queries, keys and values; the self-attention
+layers between the latents (equation 2); feed-forward blocks and normalisation; rotary time
+codes, which turn queries and keys and leave the time out of the values; times of the latents;
+session embeddings; and the final network that gives the behaviour.
+
+Attributes
+----------
+d_model : int, default=64
+    Length of tokens and latents.
+n_latents : int, default=32
+    Number of latent queries.
+seed : int, default=42
+    Seed of the random weights.
+
+References
+----------
+Azabou M. et al., "A unified, scalable framework for neural population decoding", NeurIPS 2023,
+arXiv:2310.16046.
 
 - **__post_init__**()
-  - Initialise the POYO decoder weights from the seed.
+  - Draw the latent queries from the seed.
 - **encode**(spike_trains, dt)
-  - Encode population activity to latent representation.
+  - Compute the latent vectors of a recording.
 - **decode**(latents, output_queries)
-  - Cross-attention decode from latents.
+  - Read latents with a second cross-attention.
 - **reset**()
-  - Clear cached unit embeddings.
+  - Forget the unit embeddings; the same seed draws them again.
 
 ### Class `POSSMDecoder`
-Population decoder via spike tokenisation and diagonal state-space model.
+Run a diagonal state-space model over the spikes of a population, with fixed random weights.
 
-Ryoo et al. "Generalizable, Real-Time Neural Decoding with Hybrid
-State-Space Models." ICLR 2025. arXiv:2506.05320.
+``h_t = A_bar h_(t-1) + B_bar x_t`` and ``y_t = Re(C h_t) + D x_t``, where ``x_t`` is a fixed
+random projection of the samples of all units at step ``t``. The continuous model has
+``A_n = -1/2 + i pi n``, the initial values that Gu et al. (2022) call S4D-Lin; ``B``, ``C``
+and ``D`` are random. A step of length ``dt`` holds the input constant:
+``A_bar = exp(dt A)`` and ``B_bar = (A_bar - 1) / A * B``. With ``dt = 1`` every
+``A_bar`` is ``exp(-1/2)`` or ``-exp(-1/2)``, so the states only differ through ``B``; shorter
+steps make them oscillate at different rates.
 
-Uses POYO spike tokenisation with a recurrent SSM backbone instead
-of full attention, enabling causal online prediction at millisecond
-resolution with up to 9x lower inference cost.
+Parts of POSSM (Ryoo et al. 2025) that are here: a recurrent state-space backbone that uses no
+later sample. Parts that are not: spike tokens and the cross-attention that turns each chunk of
+50 ms into one vector (section 2.2), which this class replaces by the projection; the
+cross-attention from the last hidden states to the behaviour; session embeddings; learnt weights
+and pretraining.
 
-Diagonal SSM recurrence (S4D, Gu et al. 2022):
-    h_t = A_bar h_{t-1} + B_bar x_t
-    y_t = Re(C h_t) + D x_t
+Attributes
+----------
+d_model : int, default=64
+    Length of the input and output vectors.
+d_state : int, default=32
+    Number of complex states.
+dt : float, default=1.0
+    Length of one step of :meth:`step`.
+seed : int, default=42
+    Seed of the random weights.
 
-Discretisation (zero-order hold):
-    A_bar = exp(dt * A)
-    B_bar = (A_bar - I) * diag(A)^{-1} * B
+References
+----------
+Ryoo A. H.-W. et al., "Generalizable, real-time neural decoding with hybrid state-space models",
+NeurIPS 2025, arXiv:2506.05320.
+Gu A. et al., "On the parameterization and initialization of diagonal state space models",
+NeurIPS 2022, arXiv:2206.11893.
 
 - **__post_init__**()
-  - Initialise the POSSM decoder state-space parameters from the seed.
+  - Set up the state matrix and draw the other weights from the seed.
 - **discretise**(step_dt)
-  - Zero-order hold discretisation.
+  - Compute the recurrence of a step with constant input (zero-order hold).
 - **step**(x)
-  - Single causal SSM step.
+  - Take one step of length ``dt`` and keep the state for the next.
 - **encode_causal**(spike_trains, dt)
-  - Causal online encoding of spike trains.
+  - Run the model over a recording from a state of zero.
 - **reset**()
-  - Reset hidden state to zero.
+  - Set the hidden state to zero.
 
 ### Class `NDT3Decoder`
-Autoregressive neural data transformer for motor decoding.
+Average binned spike counts over the past with causal attention, with fixed random weights.
 
-Ye & Pandarinath. "A Generalist Intracortical Motor Decoder."
-bioRxiv 2025.02.02.634313.
+The counts ``c_t`` of all units in bin ``t`` give ``e_t = W c_t + PE(t)``. The output of bin
+``t`` is ``V sum_s a_ts e_s`` over the bins ``s <= t`` with the weights
+``a_ts = softmax_s(e_t e_s / sqrt(d))``; ``W`` and ``V`` are random matrices. It is a weighted
+mean of the past and no prediction of the next bin. For a single bin the only weight is 1.
 
-Bins population spike counts, projects to d_model embeddings,
-adds positional encoding, and predicts next-bin output via
-causal (masked) self-attention.
+Parts of NDT3 (Ye et al. 2025) that are here: counts in bins of 20 ms and attention that looks
+at no later bin. Parts that are not: learnt weights and pretraining; the projections of
+queries, keys and values; the stack of transformer layers; tokens of 32 channels each; tokens
+of behaviour, phase and return; rotary time codes; and the readouts that predict the next token
+of counts and of behaviour (section 2.2).
+
+Attributes
+----------
+d_model : int, default=64
+    Length of the embeddings.
+bin_size_ms : float, default=20.0
+    Width of a bin (ms).
+seed : int, default=42
+    Seed of the random weights.
+
+References
+----------
+Ye J. et al., "A generalist intracortical motor decoder", bioRxiv (2025),
+doi:10.1101/2025.02.02.634313.
 
 - **__post_init__**()
-  - Initialise the NDT-3 decoder weights from the seed.
+  - Draw the output matrix from the seed; the embedding waits for the number of units.
 - **bin_and_embed**(spike_trains, dt)
-  - Bin spike trains and project to embeddings.
+  - Count the spikes per bin and embed the counts.
 - **predict_next**(embedded)
-  - Causal autoregressive prediction of next time bin.
+  - Average the embeddings of each bin and all earlier ones, and project the mean.
 - **decode**(spike_trains, dt)
-  - Full decode pipeline: bin → embed → causal attention → output.
+  - Run :meth:`bin_and_embed` and :meth:`predict_next`.
 
 ### Class `CEBRAEncoder`
-Contrastive embedding encoder for neural data.
+Learn an embedding in which neighbours in time lie close together.
 
-Schneider, Lee & Mathis. "Learnable latent embeddings for joint
-behavioural and neural analysis." Nature 604 (2023).
-arXiv:2204.00673.
+A network with one hidden layer, ``z = W2 relu(W1 x + b1) + b2`` divided by its length, is
+trained by gradient descent on the InfoNCE loss (van den Oord et al. 2018, arXiv:1807.03748)
 
-Uses InfoNCE contrastive loss with time-based or behaviour-based
-positive pair sampling to learn low-dimensional embeddings of
-neural population activity.
+``L = -mean_i log(exp(s_ii / tau) / sum_j exp(s_ij / tau))``,
 
-InfoNCE loss (van den Oord et al. 2018):
-    L = -log( exp(sim(z_i, z_j^+) / τ) / Σ_k exp(sim(z_i, z_k) / τ) )
-where sim(a, b) = a · b / (||a|| ||b||)   (cosine similarity)
+where ``s_ij`` is the cosine similarity of sample ``i`` and the positive partner of sample
+``j``. The weights are drawn from ``numpy.random.default_rng(seed)``, first ``W1`` with the
+variance ``2 / d_input`` and then ``W2`` with ``2 / d_hidden``, where
+``d_hidden = max(d_input, 2 d_output)``; ``b1`` and ``b2`` start at 0.
+
+Parts of CEBRA (Schneider et al. 2023) that are here: the contrastive loss on normalised
+embeddings and positive pairs at a fixed distance in time. Parts that are not: pairs chosen by
+behaviour; negative samples drawn from the recording, for which the partners of the other
+samples stand in; mini-batches; and the networks of the paper (four layers with GELU, or
+convolutions over 10 or 40 samples). The authors' code also leaves the positive pair out of the
+denominator by default.
+
+Attributes
+----------
+d_input : int, default=64
+    Number of features of a sample.
+d_output : int, default=8
+    Dimension of the embedding.
+temperature : float, default=1.0
+    Temperature ``tau`` of the loss, above zero.
+learning_rate : float, default=0.001
+    Step of the gradient descent.
+seed : int, default=42
+    Seed of the initial weights.
+
+Raises
+------
+ValueError
+    If the temperature is not above zero.
+
+References
+----------
+Schneider S., Lee J. H., Mathis M. W., "Learnable latent embeddings for joint behavioural and
+neural analysis", Nature 617 (2023) 360-368, doi:10.1038/s41586-023-06031-6.
 
 - **__post_init__**()
-  - Initialise the CEBRA encoder weights from the seed.
+  - Check the temperature and draw the weights from the seed.
 - **encode**(x)
-  - Encode neural data through 2-layer MLP.
+  - Compute the embedding of samples.
 - **cosine_similarity**(a, b)
-  - Pairwise cosine similarity matrix.
+  - Compute the cosine of the angle between each row of one array and each row of another.
 - **infonce_loss**(anchors, positives)
-  - InfoNCE contrastive loss. van den Oord et al. (2018).
+  - Compute the InfoNCE loss of the class text.
 - **fit**(data, n_steps, time_offset)
-  - Train encoder with time-contrastive learning.
+  - Train the encoder on pairs of samples at a fixed distance in time.
 - **transform**(data)
-  - Embed neural data into learned latent space.
+  - Compute the embedding of samples; the same as :meth:`encode`.
 
 ### Function `tokenise_spikes(spike_trains, dt)`
-Convert binary spike trains to sorted (unit_id, timestamp) tokens.
+Turn spike trains into one token of unit and time per spike.
 
-Used by POYO+ and POSSM (Azabou et al. 2023; Ryoo et al. 2025).
+This is the token of POYO (Azabou et al. 2023, section 2.1), which POSSM shares.
 
 Parameters
 ----------
-spike_trains : list of 1-D binary arrays (one per neuron).
-dt : timestep in ms.
+spike_trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One train per unit; a sample other than 0 is a spike.
+dt : float, default=1.0
+    Time step (ms).
 
 Returns
 -------
-unit_ids : int64 array &#91;n_tokens&#93;.
-timestamps : float64 array &#91;n_tokens&#93; in ms.
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Unit and time (ms) of each spike, in order of time and then of unit.
 
 ### Function `sinusoidal_position_encode(timestamps, d_model)`
-Sinusoidal position encoding. Vaswani et al. (2017).
+Encode times as sines and cosines (Vaswani et al. 2017, arXiv:1706.03762).
 
-PE(t, 2i)   = sin(t / 10000^{2i/d})
-PE(t, 2i+1) = cos(t / 10000^{2i/d})
+``PE(t, 2i) = sin(t / 10000^(2i/d))`` and ``PE(t, 2i+1) = cos(t / 10000^(2i/d))``.
+
+Parameters
+----------
+timestamps : np.ndarray&#91;Any, Any&#93;
+    Times or positions.
+d_model : int
+    Length ``d`` of each code.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    One row of length ``d_model`` per time.
 
 ### Function `scaled_dot_product_attention(queries, keys, values)`
-Scaled dot-product attention.
+Average values with the weights ``softmax(Q K^T / sqrt(d_k))`` (Vaswani et al. 2017).
 
-Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V
+Parameters
+----------
+queries : np.ndarray&#91;Any, Any&#93;
+    Queries, shape ``(n_queries, d_k)``.
+keys : np.ndarray&#91;Any, Any&#93;
+    One or more keys, shape ``(n_keys, d_k)``.
+values : np.ndarray&#91;Any, Any&#93;
+    One value per key, shape ``(n_keys, d_v)``.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    One row of length ``d_v`` per query.
 
 ---
 

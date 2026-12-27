@@ -19,7 +19,7 @@ pub type SpikeToken = (usize, f64);
 
 /// Convert binary spike trains to sorted (unit_id, timestamp) tokens.
 ///
-/// Azabou et al. (2023), NeurIPS; Ryoo et al. (2025), ICLR.
+/// Azabou et al. (2023), NeurIPS; Ryoo et al. (2025), NeurIPS.
 /// Each spike in each train produces one token. Tokens are sorted by time.
 pub fn tokenise_spikes(trains: &[&[i32]], dt: f64) -> Vec<SpikeToken> {
     let mut tokens: Vec<SpikeToken> = trains
