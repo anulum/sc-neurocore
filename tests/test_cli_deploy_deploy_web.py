@@ -62,6 +62,19 @@ def test_the_command_writes_the_page_and_the_manifest_that_it_names(
     assert (output / "model" / "leaky.nir").read_bytes() == model.read_bytes()
 
 
+def test_a_bundle_is_renewed_from_the_model_that_it_holds(
+    model: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Whoever kept only the bundle can change its settings."""
+    output = tmp_path / "web"
+    options = ("--target", "web", "--output", str(output))
+    assert run_cli("deploy", str(model), *options) == 0
+    held = output / "model" / "leaky.nir"
+    assert run_cli("deploy", str(held), *options, "--T", "64") == 0, capsys.readouterr().out
+    assert held.read_bytes() == model.read_bytes()
+    assert json.loads((output / "manifest.json").read_text("utf-8"))["bitstream_length"] == 64
+
+
 @pytest.mark.parametrize("step", ["nan", "inf", "0", "-1"])
 @pytest.mark.parametrize("suffix", [".nir", ".pt"])
 def test_a_time_step_that_is_no_positive_number_is_refused(

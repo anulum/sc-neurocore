@@ -158,7 +158,9 @@ def build_web_deployment(
     model_dir.mkdir(parents=True, exist_ok=True)
 
     copied_model = model_dir / model.name
-    shutil.copy2(model, copied_model)
+    # The model of an earlier bundle may be bundled again in its place.
+    if not (copied_model.exists() and copied_model.samefile(model)):
+        shutil.copy2(model, copied_model)
 
     artefacts = {
         "manifest": "manifest.json",
