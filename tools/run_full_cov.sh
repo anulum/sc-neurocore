@@ -17,6 +17,10 @@
 # is appended via `--cov-append` so the final `.coverage` file is
 # the union of all batches.
 #
+# A red batch does not stop the ones behind it: one run shows every red test
+# of its shard. The script then names the red batches and exits 1 without a
+# report. An interrupt ends it at once.
+#
 # Usage:
 #   bash tools/run_full_cov.sh
 #   bash tools/run_full_cov.sh --html       # also write htmlcov/
@@ -259,6 +263,9 @@ if [[ -n "$shard_plan" ]]; then
 fi
 
 ran=0
+failed_batches=()
+# pytest answers an interrupt with a status like any other, so the next batch would start.
+trap 'exit 130' INT
 total=${#test_files[@]}
 batch_count=$(((total + batch_size - 1) / batch_size))
 for ((offset = 0; offset < total; offset += batch_size)); do
@@ -287,9 +294,13 @@ for ((offset = 0; offset < total; offset += batch_size)); do
         ran=$((ran + ${#batch[@]}))
     else
         echo "batch $batch_number failed" >&2
-        exit 1
+        failed_batches+=("$batch_number")
     fi
 done
+if ((${#failed_batches[@]} > 0)); then
+    echo "${#failed_batches[@]} of $batch_count batches failed: ${failed_batches[*]}" >&2
+    exit 1
+fi
 
 echo
 echo "=========================================================="

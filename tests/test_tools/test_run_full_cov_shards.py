@@ -11,17 +11,18 @@
 The hosted coverage leg is split into shards because a single instrumented run
 outgrew the runner's time limit. These tests run ``tools/run_full_cov.sh``
 itself, with real pytest and coverage subprocesses, on a three-module project.
-They check three things:
+They check four things:
 
 - the shards partition modules before memory-reclaiming batches;
 - the union reaches the exact gate only when every shard's data is present;
-- a missing shard or an uncovered branch fails.
+- a missing shard or an uncovered branch fails;
+- a red batch ends the run red, after the batches behind it have run.
 """
 
 from __future__ import annotations
 
-import os
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -97,6 +98,14 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
+# A detached caller hands an ignored interrupt on, which bash could not trap; a terminal does not.
+_HEARS_CTRL_C = """\
+import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execvp("bash", ["bash", *sys.argv[1:]])
+"""
+
+
 def _run(
     project: Path, *args: str, extra: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -104,7 +113,8 @@ def _run(
 
     The outer coverage session's process hooks are removed from the environment,
     so the child runs measure only the small project and never write into the
-    repository's own coverage data. ``extra`` adds environment variables.
+    repository's own coverage data. ``extra`` adds environment variables. The runner
+    has a session of its own, so an interrupt for its process group reaches no other.
     """
     environment = {
         key: value
@@ -114,13 +124,14 @@ def _run(
     environment["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), environment["PATH"]])
     environment.update(extra or {})
     return subprocess.run(
-        ["bash", "tools/run_full_cov.sh", "--batch-size=1", *args],
+        [sys.executable, "-c", _HEARS_CTRL_C, "tools/run_full_cov.sh", "--batch-size=1", *args],
         cwd=project,
         env=environment,
         capture_output=True,
         text=True,
         timeout=time_limit(300),
         check=False,
+        start_new_session=True,
     )
 
 
@@ -395,7 +406,7 @@ def test_unsharded_runner_still_gates_the_complete_suite(project: Path) -> None:
 
 
 def test_a_failed_batch_cannot_report_a_successful_union(project: Path) -> None:
-    """An actual failing pytest case aborts its shard before a coverage report."""
+    """An actual failing pytest case ends its shard red and without a coverage report."""
     (project / "tests/test_alpha.py").write_text("def test_failure():\n    assert False\n")
 
     result = _run(project, "--shard=1/2")
@@ -404,6 +415,33 @@ def test_a_failed_batch_cannot_report_a_successful_union(project: Path) -> None:
     assert "batch 1 failed" in result.stderr
     assert "FULL-SUITE SUMMARY" not in result.stdout
     assert not (project / "coverage.xml").exists()
+
+
+def test_the_batches_behind_a_red_one_run_and_every_red_one_is_named(project: Path) -> None:
+    """One run shows all red modules: the first and the last here, with a green one between."""
+    for name in ("test_alpha.py", "test_gamma.py"):
+        (project / "tests" / name).write_text("def test_failure():\n    assert False\n")
+
+    result = _run(project)
+
+    assert result.returncode == 1
+    assert _executed_modules(project) == ["tests.test_alpha", "tests.test_beta", "tests.test_gamma"]
+    assert result.stderr.splitlines()[-1] == "2 of 3 batches failed: 1 3"
+    assert not (project / "coverage.xml").exists()
+
+
+def test_an_interrupt_ends_the_run_before_the_next_batch(project: Path) -> None:
+    """Ctrl-C reaches the whole process group; pytest reports it, and no further batch starts."""
+    (project / "tests/test_alpha.py").write_text(
+        "import os\nimport signal\n\n\n"
+        "def test_ctrl_c():\n    os.killpg(0, signal.SIGINT)\n    signal.pause()\n"
+    )
+
+    result = _run(project)
+
+    assert result.returncode == 130, result.stdout + result.stderr
+    assert "KeyboardInterrupt" in result.stdout
+    assert "batch 2/3" not in result.stdout
 
 
 @pytest.mark.parametrize(

@@ -198,6 +198,8 @@ Focused coverage and backend gates are distributed among the 3.14 shards. The
 required `test (3.14)` check requires all test shards to succeed. It combines all
 eight indexed coverage artefacts and native Windows refusal data before applying
 the unchanged 100% gate. A failed, absent or misidentified shard cannot pass.
+A red batch does not stop the batches behind it, so one run shows every red test
+of a shard. The focused gates of that shard do not run then.
 
 Inspect a shard without running tests or replacing existing coverage data:
 
