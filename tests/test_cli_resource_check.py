@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -25,9 +26,8 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore.cli.parser import main  # noqa: E402
-from sc_neurocore.studio import resource_feedback  # noqa: E402
 from tests.test_ir_sv_target_report import _dense  # noqa: E402
-from tests.test_studio_resource_feedback import real_flow  # noqa: E402
+from tests.test_studio_resource_feedback import TOOL_TIMEOUT_S, real_flow  # noqa: E402
 
 
 @pytest.fixture
@@ -36,62 +36,6 @@ def graph_file(tmp_path: Path) -> Path:
     path = tmp_path / "dense.sc.graph"
     path.write_text(_dense(2, 2).to_text(), encoding="utf-8")
     return path
-
-
-def _fixed_verdict(verdict: str) -> Any:
-    def run(graph: object, **kwargs: object) -> dict[str, Any]:
-        return {
-            "verdict": verdict,
-            "checks": [
-                {"name": "timing", "verdict": verdict, "detail": f"clock {kwargs['clock_mhz']} MHz"}
-            ],
-        }
-
-    return run
-
-
-@pytest.mark.parametrize(
-    ("verdict", "status"), [("pass", 0), ("violation", 1), ("undetermined", 2)]
-)
-def test_each_verdict_has_its_exit_status(
-    verdict: str,
-    status: int,
-    graph_file: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Pass exits 0, a violation 1, and an undetermined run 2, never 0."""
-    monkeypatch.setattr(resource_feedback, "run_resource_feedback", _fixed_verdict(verdict))
-    assert (
-        main(["resource-check", str(graph_file), "--clock-mhz", "12", "--timeout-seconds", "900"])
-        == status
-    )
-    out = capsys.readouterr().out
-    assert f"verdict: {verdict}" in out and "timing: clock 12 MHz" in out
-
-
-def test_report_is_written_when_an_output_is_given(
-    graph_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The JSON report on disk is the report the verdict came from."""
-    monkeypatch.setattr(resource_feedback, "run_resource_feedback", _fixed_verdict("violation"))
-    output = tmp_path / "report.json"
-    assert (
-        main(
-            [
-                "resource-check",
-                str(graph_file),
-                "--clock-mhz",
-                "12",
-                "--timeout-seconds",
-                "900",
-                "-o",
-                str(output),
-            ]
-        )
-        == 1
-    )
-    assert json.loads(output.read_text(encoding="utf-8"))["verdict"] == "violation"
 
 
 def test_unreadable_or_unparsable_graphs_and_a_zero_clock_are_undetermined(
@@ -194,6 +138,25 @@ def test_missing_tools_exit_undetermined(target: str, graph_file: Path, tmp_path
     report = json.loads(output.read_bytes())
     assert report["verdict"] == "undetermined"
     assert report["checks"][0]["name"] == "toolchain"
+    assert completed.stdout.splitlines()[: len(_printed(report))] == _printed(report)
+
+
+def test_a_check_without_an_output_file_is_printed_only(
+    graph_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Without ``-o`` the verdict is printed and no file is written."""
+    empty = tmp_path / "no-tools"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    before = sorted(tmp_path.rglob("*"))
+    arguments = ["resource-check", str(graph_file), "--clock-mhz", "12"]
+    with contextlib.chdir(empty):
+        assert main([*arguments, "--timeout-seconds", str(TOOL_TIMEOUT_S)]) == 2
+    assert capsys.readouterr().out.splitlines()[-1] == "verdict: undetermined"
+    assert sorted(tmp_path.rglob("*")) == before
 
 
 def test_an_unsupported_target_is_refused() -> None:
@@ -214,25 +177,35 @@ def test_an_unsupported_target_is_refused() -> None:
     assert raised.value.code == 2
 
 
+def _printed(report: dict[str, Any]) -> list[str]:
+    """Return the lines that name every check of a report and then its verdict."""
+    lines = [f"{row['verdict']:>12}  {row['name']}: {row['detail']}" for row in report["checks"]]
+    if "estimate_comparison" in report:
+        lines.append(f"estimate: {report['estimate_comparison']}")
+    return [*lines, f"verdict: {report['verdict']}"]
+
+
 @real_flow
-def test_a_small_dense_layer_exits_zero_on_the_real_flow(graph_file: Path, tmp_path: Path) -> None:
-    """2x2 dense at 12 MHz passes every check on Yosys and nextpnr."""
+@pytest.mark.parametrize(
+    ("clock", "status", "verdict"), [("12", 0, "pass"), ("100", 1, "violation")]
+)
+def test_the_verdict_of_a_real_run_is_printed_written_and_the_exit_status(
+    clock: str,
+    status: int,
+    verdict: str,
+    graph_file: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The routed 2x2 dense layer holds 12 MHz and misses 100 MHz."""
     output = tmp_path / "report.json"
-    status = main(
-        [
-            "resource-check",
-            str(graph_file),
-            "--clock-mhz",
-            "12",
-            "--timeout-seconds",
-            "900",
-            "-o",
-            str(output),
-        ]
-    )
+    arguments = ["resource-check", str(graph_file), "--clock-mhz", clock]
+    actual = main([*arguments, "--timeout-seconds", str(TOOL_TIMEOUT_S), "-o", str(output)])
     report = json.loads(output.read_text(encoding="utf-8"))
-    assert status == 0, report["checks"]
-    assert report["verdict"] == "pass"
+    assert (actual, report["verdict"]) == (status, verdict), report["checks"]
+    timing = next(check for check in report["checks"] if check["name"] == "timing")
+    assert timing["verdict"] == verdict
+    assert capsys.readouterr().out.splitlines()[: len(_printed(report))] == _printed(report)
 
 
 def _check_target(
@@ -247,7 +220,7 @@ def _check_target(
             "--clock-mhz",
             str(clock),
             "--timeout-seconds",
-            "600",
+            str(TOOL_TIMEOUT_S),
             "-o",
             str(output),
         ]

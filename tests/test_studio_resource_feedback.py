@@ -6,7 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Resource and timing feedback on a real FPGA flow
 
-"""Judge emitted graphs by real Yosys and nextpnr-ice40 runs, and every verdict branch."""
+"""Judge emitted graphs by real Yosys and nextpnr-ice40 runs, and every verdict branch.
+
+A tool that hangs, fails or answers in another form is a program in a folder of
+the test: it stands before the installed tool on ``PATH`` and hands every other
+call on to it.
+"""
 
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ from typing import Any
 import pytest
 
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -45,10 +51,9 @@ def _tools_reason() -> str | None:
     return None
 
 
-#: Per-tool wall-clock limit these tests give Yosys and nextpnr. A reference value for
-#: the hosts that run them (hosted CI runners, the workstation); the library has no
-#: default, and converting test limits to host-derived values is a tracked backlog item.
-TOOL_TIMEOUT_S = 900.0
+#: What stops a tool that hangs. The library has no default, since only the caller
+#: knows the host that runs the tools.
+TOOL_TIMEOUT_S = time_limit(900.0)
 
 REASON = _tools_reason()
 if REASON is not None and os.environ.get("SC_NEUROCORE_REQUIRE_FPGA_TOOLS") == "1":
@@ -56,6 +61,49 @@ if REASON is not None and os.environ.get("SC_NEUROCORE_REQUIRE_FPGA_TOOLS") == "
 real_flow = pytest.mark.skipif(
     REASON is not None, reason=f"{REASON}; the resource-check CI job runs these"
 )
+
+#: The tools one resource check starts, in any version.
+_TOOLS = ("yosys", "nextpnr-ice40", "iverilog")
+
+any_flow = pytest.mark.skipif(
+    any(shutil.which(name) is None for name in _TOOLS),
+    reason="yosys, nextpnr-ice40 and iverilog are not all on PATH; the resource-check CI job runs these",
+)
+
+#: A tool that waits for something that never comes.
+_HANGS = "exec /bin/sleep 86400"
+
+
+def _put_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, script: str) -> None:
+    """Place a shell script before the installed tool of the same name on ``PATH``.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The directory of the test, which receives the folder of tools.
+    monkeypatch : pytest.MonkeyPatch
+        Restores ``PATH`` after the test.
+    name : str
+        The tool's name.
+    script : str
+        The body of the script; ``@TOOL@`` stands for the installed tool.
+    """
+    folder = tmp_path / "tools"
+    folder.mkdir(exist_ok=True)
+    installed = shutil.which(name)
+    assert installed is not None
+    program = folder / name
+    program.write_text(f"#!/bin/sh\n{script.replace('@TOOL@', installed)}\n", encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+
+def _negation() -> ScGraph:
+    """Build a graph small enough that each tool needs about a second for it."""
+    builder = ScGraphBuilder("small_negation")
+    a = builder.input("a", "i8")
+    builder.output("result", builder.word_binary("sub", builder.constant_i64(0, "i8"), a, "i8"))
+    return builder.build()
 
 
 class _LoweredEstimate:
@@ -67,7 +115,8 @@ class _LoweredEstimate:
 
     @property
     def name(self) -> str:
-        return self._graph.name
+        name: str = self._graph.name
+        return name
 
     def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, Any]]:
         verilog, report = self._graph.emit_sv_with_report(target, clock_mhz)
@@ -214,48 +263,89 @@ def test_unsupported_target_and_clock_are_refused() -> None:
         feedback.run_resource_feedback(_dense(2, 2), clock_mhz=0, timeout_seconds=TOOL_TIMEOUT_S)
 
 
+def _netlist(cells: dict[str, Any], output: int) -> str:
+    """Write an iCE40 netlist whose inputs are nets 2 and 3."""
+    ports = {
+        "a": {"direction": "input", "bits": [2]},
+        "b": {"direction": "input", "bits": [3]},
+        "y": {"direction": "output", "bits": [output]},
+    }
+    top = {"attributes": {"top": "1"}, "ports": ports, "cells": cells, "netnames": {}}
+    return json.dumps({"creator": "test", "modules": {"top": top}})
+
+
+def _cell(kind: str, inputs: Mapping[str, int | str], outputs: Mapping[str, int]) -> dict[str, Any]:
+    """Describe one primitive of a netlist by the nets on its pins."""
+    directions = {**dict.fromkeys(inputs, "input"), **dict.fromkeys(outputs, "output")}
+    return {
+        "hide_name": 0,
+        "type": kind,
+        "parameters": {"LUT_INIT": "0110100110010110"} if kind == "SB_LUT4" else {},
+        "attributes": {},
+        "port_directions": directions,
+        "connections": {pin: [net] for pin, net in {**inputs, **outputs}.items()},
+    }
+
+
+def _adders(count: int, bits: int) -> str:
+    """Write ``count`` separate adders of ``bits`` bits, each with its own carry chain."""
+    cells: dict[str, Any] = {}
+    net = 9
+    for adder in range(count):
+        carry: int | str = "0"
+        for bit in range(bits):
+            net += 2
+            operands: dict[str, int | str] = {"I0": 2, "I1": 3, "CI": carry}
+            cells[f"carry_{adder}_{bit}"] = _cell("SB_CARRY", operands, {"CO": net})
+            terms: dict[str, int | str] = {"I0": "0", "I1": 2, "I2": 3, "I3": carry}
+            cells[f"sum_{adder}_{bit}"] = _cell("SB_LUT4", terms, {"O": net + 1})
+            carry = net
+    return _netlist(cells, net + 1)
+
+
+def _buffers(count: int, **others: dict[str, Any]) -> str:
+    """Write a chain of ``count`` lookup tables, and other cells beside it."""
+    cells: dict[str, Any] = dict(others)
+    for place in range(count):
+        source = 2 if place == 0 else place + 9
+        terms: dict[str, int | str] = {"I0": source, "I1": "0", "I2": "0", "I3": "0"}
+        cells[f"buffer_{place}"] = _cell("SB_LUT4", terms, {"O": place + 10})
+    return _netlist(cells, count + 9)
+
+
+@any_flow
 @pytest.mark.parametrize(
-    ("returncode", "log", "error"),
+    ("netlist", "line", "error"),
     [
+        # 800 adders of 5 bits take 5602 logic cells: placement starts and finds no room to grow.
         (
-            1,
-            "ERROR: Failed to expand region (0, 0) |_> (25, 31) of 5404 ICESTORM_LCs\n",
+            _adders(800, 5),
+            "ERROR: Failed to expand region",
             "the design needs more logic than the device has",
         ),
-        (1, "ERROR: routing failed\n", None),
-        # Yosys 0.70 debug cells left in a netlist: not a capacity failure.
         (
-            1,
-            "ERROR: Unable to place cell 'u_dense_0.NEURON[1].u_lif', no BELs remaining to"
-            " implement cell type '$scopeinfo'\n",
+            _buffers(6000),
+            "no BELs remaining to implement cell type 'ICESTORM_LC'",
+            "the design needs more logic than the device has",
+        ),
+        # Yosys 0.70 leaves such debug cells in a flattened netlist: not a capacity failure.
+        (
+            _buffers(2, scope=_cell("$scopeinfo", {}, {})),
+            "no BELs remaining to implement cell type '$scopeinfo'",
             None,
         ),
     ],
+    ids=["no-room-to-grow", "no-cell-left", "debug-cell"],
 )
-def test_studio_pnr_names_a_package_pin_shortage_and_a_capacity_failure(
-    returncode: int, log: str, error: str | None, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+def test_studio_pnr_names_a_capacity_failure_and_no_other(
+    netlist: str, line: str, error: str | None, tmp_path: Path
 ) -> None:
-    """Router error lines are named only when they mean too few pins or too little logic.
-
-    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
-    the review record: these are nextpnr's own error lines, replayed through the
-    router launch because no real design produces them on demand. Which placer
-    failure a full device reports differs between nextpnr releases, a routing
-    failure after a complete placement has no small reproducer, and the Yosys
-    0.70 debug cells come only from a netlist the production script no longer
-    writes. A real I/O shortage, a real logic overflow and a real route are in
-    ``test_studio_pnr_names_real_pin_and_logic_shortages``.
-    """
-    netlist = tmp_path / "design.json"
-    netlist.write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(synthesis, "_resolve_eda_tool", lambda name: "/bin/true")
-    monkeypatch.setattr(
-        synthesis,
-        "_run_eda_command",
-        lambda args, **kwargs: subprocess.CompletedProcess(args, returncode, stdout=log, stderr=""),
-    )
-    result = synthesis.run_pnr(str(netlist), "ice40")
-    assert result["success"] is (returncode == 0)
+    """The router's own lines are named only when they mean too little logic."""
+    source = tmp_path / "design.json"
+    source.write_text(netlist, encoding="utf-8")
+    result = synthesis.run_pnr(str(source), "ice40", output_dir=tmp_path)
+    assert result["success"] is False
+    assert line in result["log_excerpt"]
     assert result.get("error") == error
 
 
@@ -350,13 +440,16 @@ def test_a_word_graph_is_judged_by_its_routed_result_alone() -> None:
 
 @real_flow
 def test_a_toolchain_other_than_the_calibration_makes_the_comparison_undetermined(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A real run under a different named toolchain cannot pass the estimate check."""
-    monkeypatch.setitem(feedback.CALIBRATION_TOOLCHAIN, "yosys", "Yosys 9.99")
+    """A real run under a toolchain with another version cannot pass the estimate check."""
+    another = 'case "$1" in -V) echo "Yosys 9.99"; exit 0 ;; esac\nexec @TOOL@ "$@"'
+    _put_before(tmp_path, monkeypatch, "yosys", another)
     result = feedback.run_resource_feedback(
         _dense(2, 2), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
     )
+    assert result["toolchain"]["yosys"] == "Yosys 9.99"
+    assert result["place_and_route"]["success"] is True
     assert _verdicts(result)["estimate"] == "undetermined"
     assert result["verdict"] == "undetermined"
 
@@ -415,96 +508,117 @@ def test_a_fitting_core_whose_harness_overflows_is_undetermined_with_its_size() 
     assert result["verdict"] == "violation"
 
 
-def test_tool_timeouts_and_errors_are_recorded_not_raised(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+@any_flow
+def test_a_synthesis_that_hangs_is_undetermined(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Yosys timeout or error and a nextpnr timeout each become a recorded failure."""
-
-    def timeout(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        raise subprocess.TimeoutExpired(args, 5)
-
-    monkeypatch.setattr(feedback, "_run_eda_command", timeout)
-    with pytest.raises(feedback._ToolFailure, match="yosys exceeded 5 s"):
-        feedback._yosys("yosys", "synth", tmp_path, 5, None)
-    assert feedback._place_and_route("nextpnr-ice40", tmp_path, 12, 5, None) == {
-        "success": False,
-        "log_excerpt": "nextpnr exceeded 5 s",
-    }
-    failed = subprocess.CompletedProcess(["yosys"], 1, stdout="ok\nERROR: no top\n", stderr="")
-    monkeypatch.setattr(feedback, "_run_eda_command", lambda args, **kwargs: failed)
-    with pytest.raises(feedback._ToolFailure, match="^ERROR: no top$"):
-        feedback._yosys("yosys", "synth", tmp_path, 5, None)
-
-
-@real_flow
-@pytest.mark.parametrize("failing_call", [1, 2])
-def test_a_failed_synthesis_or_harness_step_is_undetermined(
-    failing_call: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The first real Yosys run that fails stops the check as undetermined at that step."""
-    real = feedback._yosys
-    calls: list[int] = []
-
-    def flaky(*args: Any) -> None:
-        calls.append(1)
-        if len(calls) == failing_call:
-            raise feedback._ToolFailure("planted Yosys failure")
-        real(*args)
-
-    monkeypatch.setattr(feedback, "_yosys", flaky)
+    """Yosys gives its version and then never ends; the check stops it and says so."""
+    script = f'case "$1" in -V) echo "Yosys 0.70"; exit 0 ;; esac\n{_HANGS}'
+    _put_before(tmp_path, monkeypatch, "yosys", script)
     result = feedback.run_resource_feedback(
-        _dense(2, 2), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
+        _negation(),
+        clock_mhz=12,
+        timeout_seconds=5.0,  # expires: the tool never ends
     )
-    step = "synthesis" if failing_call == 1 else "harness"
     assert result["checks"][-1] == {
-        "name": step,
+        "name": "synthesis",
         "verdict": "undetermined",
-        "detail": "planted Yosys failure",
+        "detail": "yosys exceeded 5.0 s",
     }
     assert result["verdict"] == "undetermined"
 
 
 @real_flow
-def test_a_place_and_route_failure_without_a_capacity_marker_is_undetermined(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_router_that_hangs_is_undetermined(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A routing failure says nothing about capacity, so capacity stays undetermined."""
-    monkeypatch.setattr(
-        feedback,
-        "_place_and_route",
-        lambda *args: {
-            "success": False,
-            "log_excerpt": "ERROR: routing failed",
-            "packed_logic_cells": 900,
-        },
-    )
-    result = feedback.run_resource_feedback(
-        _dense(2, 2), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
-    )
+    """The three Yosys runs are real; the router gives its version and then never ends."""
+    script = f'case "$1" in --version) exec @TOOL@ --version ;; esac\n{_HANGS}'
+    _put_before(tmp_path, monkeypatch, "nextpnr-ice40", script)
+    limit = time_limit(20.0)
+    result = feedback.run_resource_feedback(_negation(), clock_mhz=12, timeout_seconds=limit)
+    assert result["place_and_route"]["success"] is False
     assert result["checks"][-1] == {
         "name": "logic_fits_device",
         "verdict": "undetermined",
-        "detail": "ERROR: routing failed",
+        "detail": f"nextpnr exceeded {limit} s",
     }
     assert "core_logic_cells" not in result
 
 
+@any_flow
+@pytest.mark.parametrize(
+    ("failing_run", "step"),
+    [(1, "synthesis"), (2, "harness"), pytest.param(3, "harness", marks=real_flow)],
+)
+def test_a_failed_synthesis_or_harness_step_is_undetermined(
+    failing_run: int, step: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first Yosys run that fails stops the check at that step, with the tool's own error line."""
+    script = (
+        'case "$1" in -V) exec @TOOL@ -V ;; esac\n'
+        f'echo run >> "{tmp_path}/runs"\n'
+        f'if [ "$(/usr/bin/wc -l < "{tmp_path}/runs")" -eq {failing_run} ]; then\n'
+        "  echo 'reading'; echo 'ERROR: No space left on device'; exit 1\n"
+        "fi\n"
+        'exec @TOOL@ "$@"'
+    )
+    _put_before(tmp_path, monkeypatch, "yosys", script)
+    result = feedback.run_resource_feedback(
+        _negation(), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
+    )
+    assert result["checks"][-1] == {
+        "name": step,
+        "verdict": "undetermined",
+        "detail": "ERROR: No space left on device",
+    }
+    assert result["verdict"] == "undetermined"
+    assert (tmp_path / "runs").read_text(encoding="utf-8") == "run\n" * failing_run
+
+
 @real_flow
-def test_studio_ice40_synthesis_leaves_no_scopeinfo_for_nextpnr(tmp_path: Any) -> None:
+def test_a_place_and_route_failure_without_a_capacity_marker_is_undetermined(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A routed design whose report cannot be written says nothing about the capacity."""
+    script = (
+        'case "$1" in --version) exec @TOOL@ --version ;; esac\n'
+        '/bin/mkdir report.json\nexec @TOOL@ "$@"'
+    )
+    _put_before(tmp_path, monkeypatch, "nextpnr-ice40", script)
+    result = feedback.run_resource_feedback(
+        _negation(), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
+    )
+    assert result["place_and_route"]["success"] is False
+    check = result["checks"][-1]
+    assert (check["name"], check["verdict"]) == ("logic_fits_device", "undetermined")
+    assert "ERROR: Failed to open report file 'report.json' for writing." in check["detail"]
+    assert "core_logic_cells" not in result
+
+
+@real_flow
+def test_studio_ice40_synthesis_leaves_no_scopeinfo_for_nextpnr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Yosys 0.70's $scopeinfo cells are deleted, so nextpnr 0.6 places the design.
 
     Left in, nextpnr stops with "no BELs remaining to implement cell type
     '$scopeinfo'" on this same 2x2 layer.
     """
-    source = feedback.with_instanced_primitives(_dense(2, 2).emit_sv())
-    result, json_path = synthesis._run_synthesis_in_directory(
-        source, "ice40", root=tmp_path, process_limits=None, target_provenance={}
+    kept = tmp_path / "design.json"
+    _put_before(
+        tmp_path,
+        monkeypatch,
+        "yosys",
+        f'@TOOL@ "$@" || exit\nif [ -f design.json ]; then /bin/cp design.json "{kept}"; fi',
     )
-    assert result["success"] is True and json_path is not None
-    netlist = json.loads(json_path.read_text(encoding="utf-8"))
+    source = feedback.with_instanced_primitives(_dense(2, 2).emit_sv())
+    result = synthesis.run_synthesis(source, "ice40")
+    assert result["success"] is True, result
+    netlist = json.loads(kept.read_text(encoding="utf-8"))
     types = {c["type"] for m in netlist["modules"].values() for c in m.get("cells", {}).values()}
     assert "$scopeinfo" not in types
-    routed = synthesis.run_pnr(str(json_path), "ice40")
+    routed = synthesis.run_pnr(str(kept), "ice40")
     assert routed["success"] is True, routed.get("log_excerpt")
 
 
@@ -521,53 +635,48 @@ def test_a_layer_with_port_weights_is_judged_by_its_routed_result_alone() -> Non
     assert result["core_logic_cells"] > 901
 
 
+@any_flow
 @pytest.mark.parametrize(
-    ("behaviour", "detail"),
+    ("program", "detail"),
     [
-        ("timeout", "/bin/yosys -V exceeded 5.0 s"),
-        ("empty", "/bin/yosys -V printed no version"),
-        ("missing", "/bin/yosys -V cannot run: no such file"),
+        (f"#!/bin/sh\n{_HANGS}\n", "yosys -V exceeded 5.0 s"),
+        ("#!/bin/sh\nexit 0\n", "yosys -V printed no version"),
+        ("#!/no/such/interpreter\n", "yosys -V cannot run: [Errno 2] No such file or directory"),
     ],
+    ids=["hangs", "silent", "cannot-start"],
 )
 def test_a_tool_version_that_cannot_be_read_is_undetermined(
-    behaviour: str, detail: str, monkeypatch: pytest.MonkeyPatch
+    program: str, detail: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A hung, silent or vanished tool leaves the toolchain undetermined, never raises."""
-
-    def run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        if behaviour == "timeout":
-            raise subprocess.TimeoutExpired(args, 5)
-        if behaviour == "missing":
-            raise FileNotFoundError("no such file")
-        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
-
-    monkeypatch.setattr(feedback, "_resolve_eda_tool", lambda name: f"/bin/{name}")
-    monkeypatch.setattr(feedback, "_run_eda_command", run)
-    result = feedback.run_resource_feedback(_dense(2, 2), clock_mhz=12, timeout_seconds=5.0)
-    assert result["checks"] == [{"name": "toolchain", "verdict": "undetermined", "detail": detail}]
+    """A tool that hangs, says nothing or does not start leaves the toolchain undetermined."""
+    _put_before(tmp_path, monkeypatch, "yosys", "")
+    (tmp_path / "tools" / "yosys").write_text(program, encoding="utf-8")
+    result = feedback.run_resource_feedback(
+        _negation(),
+        clock_mhz=12,
+        timeout_seconds=5.0,  # expires: one of the three tools never ends
+    )
+    (check,) = result["checks"]
+    assert (check["name"], check["verdict"]) == ("toolchain", "undetermined")
+    assert detail in check["detail"]
     assert result["verdict"] == "undetermined"
-    with pytest.raises(ValueError, match="timeout_seconds must be positive"):
-        feedback.run_resource_feedback(_dense(2, 2), clock_mhz=12, timeout_seconds=0)
 
 
 @real_flow
 def test_a_routed_design_without_a_logic_cell_count_is_undetermined(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Routing that reports no ICESTORM_LC utilisation cannot pass the capacity check."""
-    monkeypatch.setattr(
-        feedback,
-        "_place_and_route",
-        lambda *args: {
-            "success": True,
-            "utilisation": {},
-            "fmax": {"clk": {"achieved": 30.0, "constraint": 12.0}},
-            "timing_met": True,
-        },
+    """A router whose report counts its logic cells under another name cannot pass the capacity check."""
+    script = (
+        'case "$1" in --version) exec @TOOL@ --version ;; esac\n'
+        '@TOOL@ "$@" || exit\nexec /usr/bin/sed -i s/ICESTORM_LC/OTHER_LC/ report.json'
     )
+    _put_before(tmp_path, monkeypatch, "nextpnr-ice40", script)
     result = feedback.run_resource_feedback(
         _dense(2, 2), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
     )
+    assert result["place_and_route"]["success"] is True
+    assert "OTHER_LC" in result["place_and_route"]["utilisation"]
     verdicts = _verdicts(result)
     assert verdicts["logic_fits_device"] == "undetermined"
     assert verdicts["estimate"] == "undetermined"
@@ -592,7 +701,8 @@ def test_unbound_resource_reports_cannot_qualify_for_replay(tmp_path: Path) -> N
 
         def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, Any]]:
             """Retain the engine's actual report for the alternate frequency."""
-            return self._graph.emit_sv_with_report(target, clock_mhz + 1)
+            verilog, report = self._graph.emit_sv_with_report(target, clock_mhz + 1)
+            return verilog, report
 
     with pytest.raises(ValueError, match="unbound estimate differs"):
         feedback.run_resource_feedback(
