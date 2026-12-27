@@ -354,7 +354,7 @@ hold but was not proved. This is recorded honestly (never as a pass); it is *not
 a `RuntimeError` (which is reserved for tool/setup failures).
 
 > **Toolchain note.** yosys 0.33 silently ignores SystemVerilog `bind`
-> directives, so the checker is instantiated explicitly inside the monitor under
+> directives and yosys 0.70 refuses them, so the checker is instantiated explicitly inside the monitor under
 > `` `ifdef FORMAL `` (a macro `read -formal` defines) rather than bound in. Plain
 > synthesis strips it; formal builds elaborate it. The yosys frontend also rejects
 > concurrent `assert property (@(posedge clk) …)`, so the obligations are written

@@ -12,8 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
-import subprocess
+from pathlib import Path
 from typing import Any
 
 
@@ -52,6 +51,12 @@ def add_formal_command(
     parser.add_argument("--run-symbiyosys", action="store_true")
     parser.add_argument("--formal-depth", type=int, default=20)
     parser.add_argument("--formal-mode", choices=["bmc", "prove", "cover"], default="bmc")
+    parser.add_argument(
+        "--formal-engine",
+        choices=["yices", "z3", "boolector"],
+        default="yices",
+        help="SMT solver of the SymbiYosys job",
+    )
     parser.set_defaults(handler=run_formal)
 
 
@@ -69,7 +74,6 @@ def run_formal(args: argparse.Namespace) -> int:
         Zero when emitted contracts and requested verification pass, otherwise one.
     """
     from dataclasses import asdict
-    from pathlib import Path
 
     from sc_neurocore.formal import (
         DenseLIFNetworkSpec,
@@ -85,6 +89,7 @@ def run_formal(args: argparse.Namespace) -> int:
         compile_network_population_coactivation_sva,
         compile_network_population_inactivity_sva,
         compile_network_population_silence_sva,
+        compile_network_proof_top,
         compile_network_rate_bound_sva,
         compile_network_refractory_sva,
         compile_network_temporal_separation_sva,
@@ -333,25 +338,27 @@ def run_formal(args: argparse.Namespace) -> int:
             population_inactivity_replay is not None and population_inactivity_replay.violated
         )
 
-    bundle_parts = [sva]
-    if refractory_sva is not None:
-        bundle_parts.append(refractory_sva)
-    if antagonistic_sva is not None:
-        bundle_parts.append(antagonistic_sva)
-    if temporal_sva is not None:
-        bundle_parts.append(temporal_sva)
-    if population_sva is not None:
-        bundle_parts.append(population_sva)
-    if population_silence_sva is not None:
-        bundle_parts.append(population_silence_sva)
-    if population_inactivity_sva is not None:
-        bundle_parts.append(population_inactivity_sva)
-    bundle_sva = "\n".join(bundle_parts)
+    requested = (
+        (rate_bound, sva),
+        (refractory, refractory_sva),
+        (antagonistic, antagonistic_sva),
+        (temporal, temporal_sva),
+        (population, population_sva),
+        (population_silence, population_silence_sva),
+        (population_inactivity, population_inactivity_sva),
+    )
+    contracts = [contract for contract, _ in requested if contract is not None]
+    monitors = [monitor for _, monitor in requested if monitor is not None]
+    bundle_sva = "\n".join([*monitors, compile_network_proof_top(network, contracts)])
     sby = generate_sby_script(
         network.name,
         sva_file=formal_bundle_path.name,
         depth=args.formal_depth,
         mode=args.formal_mode,
+        engine=args.formal_engine,
+        top=f"{network.name}_proof",
+        systemverilog=True,
+        assertions=len(contracts),
     )
     rtl_path.write_text(rtl, encoding="utf-8")
     sva_path.write_text(sva, encoding="utf-8")
@@ -379,27 +386,12 @@ def run_formal(args: argparse.Namespace) -> int:
         "stderr": "",
         "sby": str(sby_path),
     }
+    symbiyosys_message: list[str] = []
     if args.run_symbiyosys:
-        sby_bin = shutil.which("sby")
-        if sby_bin is None:
-            symbiyosys_report["status"] = "tool_unavailable"
-        else:
-            command = [sby_bin, "-f", str(sby_path)]
-            completed = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            symbiyosys_report.update(
-                {
-                    "status": "passed" if completed.returncode == 0 else "failed",
-                    "command": command,
-                    "returncode": completed.returncode,
-                    "stdout": completed.stdout,
-                    "stderr": completed.stderr,
-                }
-            )
+        outcome, symbiyosys_message = _run_symbiyosys(
+            sby_path, args.formal_engine, args.formal_mode
+        )
+        symbiyosys_report.update(outcome)
 
     report = {
         "schema_version": FORMAL_NETWORK_REPORT_SCHEMA_VERSION,
@@ -562,15 +554,78 @@ def run_formal(args: argparse.Namespace) -> int:
             "Population inactivity replay passed: "
             f"{population_inactivity_replay_report['cycles_checked']} cycle(s) checked"
         )
-    if args.run_symbiyosys:
-        if symbiyosys_report["status"] == "tool_unavailable":
-            print("SymbiYosys unavailable: generated .sby but skipped external proof")
-        elif symbiyosys_report["status"] == "failed":
-            print(f"SymbiYosys failed: returncode={symbiyosys_report['returncode']}")
-            return 1
-        else:
-            print("SymbiYosys passed")
-    return 0
+    for line in symbiyosys_message:
+        print(line)
+    return int(symbiyosys_report["status"] in ("failed", "no_verdict"))
+
+
+def _run_symbiyosys(sby_path: Path, engine: str, mode: str) -> tuple[dict[str, Any], list[str]]:
+    """Run the generated job in its folder; return the fields of the report and what to print.
+
+    SymbiYosys looks for the files of a job in the folder that it runs in, and it replaces the
+    folder that has the name of the job. A folder of that name that no run has left stays.
+    Only a refuted contract has the status ``failed``; ``no_verdict`` says nothing of the network.
+    """
+    from sc_neurocore.compiler._sby_runner import (
+        formal_tools_available,
+        raise_for_incomplete,
+        run_sby_task,
+    )
+
+    if not formal_tools_available(engine):
+        return {"status": "tool_unavailable"}, [
+            "SymbiYosys unavailable: generated .sby but skipped external proof",
+            f"  It needs sby, yosys and the solver {engine} on PATH.",
+        ]
+    undecided = "SymbiYosys gave no verdict"
+    work = sby_path.with_suffix("")
+    if work.exists() and not (work / "config.sby").is_file():
+        return {"status": "no_verdict"}, [
+            undecided,
+            f"  It would replace {work}, which it has not written.",
+        ]
+    fields: dict[str, Any] = {"status": "no_verdict", "command": ["sby", "-f", sby_path.name]}
+    try:
+        run = run_sby_task(sby_path.parent, sby_path.name, timeout_s=None)
+    except OSError as exc:
+        return fields, [undecided, f"  sby could not be started: {exc.strerror}"]
+    fields |= {
+        "returncode": run.returncode,
+        "stdout": run.stdout,
+        "stderr": run.stderr,
+        "verdict": run.verdict,
+    }
+    undecided += f": returncode={run.returncode}"
+    try:
+        raise_for_incomplete(run, what="network proof", inconclusive_allowed=mode == "prove")
+    except RuntimeError:
+        errors = [line for line in run.stdout.splitlines() if "ERROR" in line]
+        reason = (errors or run.stderr.splitlines() or ["no output"])[-1]
+        return fields, [undecided, "  The run ended before the proof did:", f"  {reason}"]
+    if run.verdict == "PASS":
+        return fields | {"status": "passed"}, ["SymbiYosys passed"]
+    if run.verdict == "UNKNOWN":
+        return fields, [undecided, "  The run found neither a proof nor a counterexample."]
+    violations = _violations(run.summary)
+    fields |= {"status": "failed", "violations": violations, "trace": run.trace_path}
+    failed = f"SymbiYosys failed: returncode={run.returncode}"
+    trace = [f"trace: {run.trace_path}"] if run.trace_path else []
+    return fields, [failed, *(f"  {line}" for line in [*violations, *trace])]
+
+
+def _violations(summary: list[str]) -> list[str]:
+    """Name the refuted assertions and the unreached cover statements of a summary.
+
+    An assertion without a step comes from the induction, which starts from any state.
+    """
+    details = [line.partition("summary: ")[2] for line in summary]
+    found = []
+    for text in (detail.strip() for detail in details if detail.startswith("  ")):
+        if not text.startswith(("failed assertion", "reached cover statement")):
+            found.append(f"unreached cover statement {text}")
+        elif text.startswith("failed assertion") and " step " in text:
+            found.append(text)
+    return found
 
 
 def _parse_antagonistic_pair(value: str) -> tuple[int, int]:

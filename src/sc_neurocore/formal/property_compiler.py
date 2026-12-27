@@ -6,7 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network-level formal property compiler
 
+"""Turn the contracts of a spiking network into SystemVerilog monitors and a proof top."""
+
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from .network_properties import (
     DenseLIFNetworkSpec,
@@ -18,6 +22,125 @@ from .network_properties import (
     NetworkRateBound,
     NetworkRefractoryInvariant,
 )
+
+#: Contract that one of the ``compile_network_*_sva`` functions turns into a monitor.
+NetworkContract = (
+    NetworkRateBound
+    | NetworkRefractoryInvariant
+    | NetworkAntagonisticOutputExclusion
+    | NetworkOutputTemporalSeparation
+    | NetworkPopulationCoactivationCap
+    | NetworkPopulationSilenceAfterCoactivation
+    | NetworkPopulationInactivityBound
+)
+
+_MONITOR_KINDS: dict[type[NetworkContract], str] = {
+    NetworkRateBound: "rate_bound",
+    NetworkRefractoryInvariant: "refractory",
+    NetworkAntagonisticOutputExclusion: "antagonistic",
+    NetworkOutputTemporalSeparation: "temporal_separation",
+    NetworkPopulationCoactivationCap: "population_coactivation",
+    NetworkPopulationSilenceAfterCoactivation: "population_silence",
+    NetworkPopulationInactivityBound: "population_inactivity",
+}
+
+
+def _monitor_module(network: DenseLIFNetworkSpec, contract: NetworkContract) -> str:
+    """Name the module that watches one contract of a network."""
+    return f"{network.name}_{_MONITOR_KINDS[type(contract)]}_sva"
+
+
+def _monitor_ports(network: DenseLIFNetworkSpec) -> str:
+    """Connect the ports of a monitor to the signals of the same names."""
+    names = (
+        network.clock_name,
+        network.reset_name,
+        network.timestep_name,
+        network.output_signal,
+    )
+    return ", ".join(f".{name}({name})" for name in names)
+
+
+def _bind_statement(network: DenseLIFNetworkSpec, module_name: str) -> list[str]:
+    """Bind a monitor into the network for the tools that read ``bind``.
+
+    Yosys 0.33 reads the statement and ignores it, Yosys 0.70 refuses it. For Yosys
+    :func:`compile_network_proof_top` holds an instance of the monitor instead.
+    """
+    ports = _monitor_ports(network)
+    return [
+        "`ifndef YOSYS",
+        f"bind {network.name} {module_name} {module_name}_i ({ports});",
+        "`endif",
+    ]
+
+
+def compile_network_proof_top(
+    network: DenseLIFNetworkSpec,
+    contracts: Sequence[NetworkContract],
+) -> str:
+    """Compile the module that a proof of the contracts of a network starts from.
+
+    The module holds the network and one monitor for each contract, and leaves the inputs
+    free. It assumes that the reset is active in the first cycle: without that a proof would
+    start from states that the network never reaches. For ``cover`` it asks for a spike of
+    each output, so that a contract on an output that never spikes does not pass unseen.
+
+    Parameters
+    ----------
+    network : DenseLIFNetworkSpec
+        Network that :func:`compile_dense_lif_fixture_rtl` compiled.
+    contracts : Sequence[NetworkContract]
+        Contracts whose monitors the ``compile_network_*_sva`` functions compiled, at
+        most one of each kind: the kind gives the monitor its module name.
+
+    Returns
+    -------
+    str
+        SystemVerilog source of the module ``<network>_proof``.
+
+    Raises
+    ------
+    ValueError
+        Two of the contracts are of the same kind.
+    """
+    clock, reset, valid = network.clock_name, network.reset_name, network.timestep_name
+    spikes = network.output_signal
+    ports = _monitor_ports(network)
+    monitors = [_monitor_module(network, contract) for contract in contracts]
+    if len(set(monitors)) < len(monitors):
+        raise ValueError("a proof top holds at most one contract of each kind")
+    return "\n".join(
+        [
+            "// SC-NeuroCore network proof top",
+            "// Holds the network and its monitors; the reset is active in the first cycle.",
+            f"module {network.name}_proof (",
+            f"    input logic {clock},",
+            f"    input logic {reset},",
+            f"    input logic {valid},",
+            f"    input logic [{network.input_width - 1}:0] spike_in",
+            ");",
+            f"    logic [{network.output_width - 1}:0] {spikes};",
+            "    logic scnc_started = 1'b0;",
+            "",
+            f"    {network.name} scnc_network ({ports}, .spike_in(spike_in));",
+            *(f"    {monitor} {monitor}_i ({ports});" for monitor in monitors),
+            "",
+            f"    always_ff @(posedge {clock}) scnc_started <= 1'b1;",
+            f"    always_comb if (!scnc_started) assume (!{reset});",
+            "",
+            f"    always_ff @(posedge {clock}) begin",
+            f"        if ({reset} && {valid}) begin",
+            *(
+                f"            c_output{output}_spikes: cover ({spikes}[{output}]);"
+                for output in range(network.output_width)
+            ),
+            "        end",
+            "    end",
+            "endmodule",
+            "",
+        ]
+    )
 
 
 def compile_dense_lif_fixture_rtl(network: DenseLIFNetworkSpec) -> str:
@@ -110,14 +233,8 @@ def compile_network_rate_bound_sva(
     if rate_bound.output_index >= network.output_width:
         raise ValueError("output_index must refer to an existing network output")
 
-    module_name = f"{network.name}_rate_bound_sva"
+    module_name = _monitor_module(network, rate_bound)
     assertion_name = f"a_{rate_bound.name}"
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
-    )
 
     return "\n".join(
         [
@@ -162,7 +279,7 @@ def compile_network_rate_bound_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -176,14 +293,8 @@ def compile_network_refractory_sva(
     if refractory.output_index >= network.output_width:
         raise ValueError("output_index must refer to an existing network output")
 
-    module_name = f"{network.name}_refractory_sva"
+    module_name = _monitor_module(network, refractory)
     assertion_name = f"a_{refractory.name}"
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
-    )
 
     return "\n".join(
         [
@@ -220,7 +331,7 @@ def compile_network_refractory_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -236,14 +347,8 @@ def compile_network_antagonistic_exclusion_sva(
     if exclusion.output_b >= network.output_width:
         raise ValueError("output_b must refer to an existing network output")
 
-    module_name = f"{network.name}_antagonistic_sva"
+    module_name = _monitor_module(network, exclusion)
     assertion_name = f"a_{exclusion.name}"
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
-    )
 
     return "\n".join(
         [
@@ -265,7 +370,7 @@ def compile_network_antagonistic_exclusion_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -281,14 +386,8 @@ def compile_network_temporal_separation_sva(
     if separation.output_b >= network.output_width:
         raise ValueError("output_b must refer to an existing network output")
 
-    module_name = f"{network.name}_temporal_separation_sva"
+    module_name = _monitor_module(network, separation)
     assertion_name = f"a_{separation.name}"
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
-    )
 
     return "\n".join(
         [
@@ -338,7 +437,7 @@ def compile_network_temporal_separation_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -352,17 +451,11 @@ def compile_network_population_coactivation_sva(
     if population.max_active_outputs > network.output_width:
         raise ValueError("max_active_outputs must be less than or equal to network output_width")
 
-    module_name = f"{network.name}_population_coactivation_sva"
+    module_name = _monitor_module(network, population)
     assertion_name = f"a_{population.name}"
     count_width = max(1, network.output_width.bit_length())
     active_terms = " + ".join(
         f"{network.output_signal}[{output_index}]" for output_index in range(network.output_width)
-    )
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
     )
 
     return "\n".join(
@@ -389,7 +482,7 @@ def compile_network_population_coactivation_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -405,17 +498,11 @@ def compile_network_population_silence_sva(
             "trigger_active_outputs must be less than or equal to network output_width"
         )
 
-    module_name = f"{network.name}_population_silence_sva"
+    module_name = _monitor_module(network, silence)
     assertion_name = f"a_{silence.name}"
     count_width = max(1, network.output_width.bit_length())
     active_terms = " + ".join(
         f"{network.output_signal}[{output_index}]" for output_index in range(network.output_width)
-    )
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
     )
 
     return "\n".join(
@@ -468,7 +555,7 @@ def compile_network_population_silence_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )
@@ -479,18 +566,12 @@ def compile_network_population_inactivity_sva(
     inactivity: NetworkPopulationInactivityBound,
 ) -> str:
     """Compile a bounded global-output inactivity contract into deterministic SVA."""
-    module_name = f"{network.name}_population_inactivity_sva"
+    module_name = _monitor_module(network, inactivity)
     assertion_name = f"a_{inactivity.name}"
     count_width = max(1, network.output_width.bit_length())
     silent_width = max(1, (inactivity.max_silent_cycles + 1).bit_length())
     active_terms = " + ".join(
         f"{network.output_signal}[{output_index}]" for output_index in range(network.output_width)
-    )
-    bind_ports = (
-        f".{network.clock_name}({network.clock_name}), "
-        f".{network.reset_name}({network.reset_name}), "
-        f".{network.timestep_name}({network.timestep_name}), "
-        f".{network.output_signal}({network.output_signal})"
     )
 
     return "\n".join(
@@ -535,7 +616,7 @@ def compile_network_population_inactivity_sva(
             "    end",
             "endmodule",
             "",
-            f"bind {network.name} {module_name} {module_name}_i ({bind_ports});",
+            *_bind_statement(network, module_name),
             "",
         ]
     )

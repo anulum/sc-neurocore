@@ -12284,6 +12284,8 @@ summary : list&#91;str&#93;, default=field(default_factory=list)
     The ``sby`` ``summary:`` lines, retained for diagnostics.
 stdout : str, default=""
     The full captured standard output, retained for error reporting.
+stderr : str, default=""
+    The full captured standard error: ``sby`` names there why it could not start.
 
 
 ### Function `formal_tools_available(engine)`
@@ -21344,7 +21346,7 @@ RtlCompileRefusal
 
 ## Module `compiler.sby_formal`
 
-### Function `generate_sby_script(module_name, *, sva_file, depth, mode, solver, engine)`
+### Function `generate_sby_script(module_name, *, sva_file, depth, mode, solver, engine, top, systemverilog, assertions)`
 Generate a SymbiYosys ``.sby`` formal verification script.
 
 Enables one-command bounded model checking of compiled neurons
@@ -21353,17 +21355,25 @@ using open-source formal tools (SymbiYosys + Yosys + solver).
 Parameters
 ----------
 module_name : str
-    Top-level Verilog module name.
-sva_file : str, optional
+    Module whose source file ``{module}.v`` the script reads.
+sva_file : str | None, default=None
     SystemVerilog assertions file. Defaults to ``{module}_sva.sv``.
-depth : int
+depth : int, default=20
     BMC / induction depth in clock cycles.
-mode : str
+mode : Literal&#91;"bmc", "prove", "cover"&#93;, default="bmc"
     ``"bmc"`` (bounded), ``"prove"`` (induction), ``"cover"``.
-solver : str
+solver : str, default="smtbmc"
     Solver backend (``"smtbmc"``, ``"aiger"``).
-engine : str
+engine : str, default="boolector"
     SMT engine (``"boolector"``, ``"z3"``, ``"yices"``).
+top : str | None, default=None
+    Module that the proof starts from. Defaults to ``module_name``. Name the module
+    that holds the design and its monitors where the monitors are not part of the design.
+systemverilog : bool, default=False
+    Read the source of the module as SystemVerilog instead of Verilog.
+assertions : int | None, default=None
+    Number of assertions that the design has to hold. The run then ends with an error,
+    and with no verdict, when the tools read more or fewer.
 
 Returns
 -------
@@ -21373,9 +21383,9 @@ str
 Raises
 ------
 ValueError
-    If ``module_name`` is not a plain HDL identifier, ``sva_file`` is not a single file name,
-    or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a line or a
-    directive to the script.
+    If ``module_name`` or ``top`` is not a plain HDL identifier, ``sva_file`` is not a single
+    file name, or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a
+    line or a directive to the script.
 
 ---
 
@@ -31494,6 +31504,32 @@ Return ``value`` after checking it is a plain SystemVerilog identifier.
 ---
 
 ## Module `formal.property_compiler`
+
+### Function `compile_network_proof_top(network, contracts)`
+Compile the module that a proof of the contracts of a network starts from.
+
+The module holds the network and one monitor for each contract, and leaves the inputs
+free. It assumes that the reset is active in the first cycle: without that a proof would
+start from states that the network never reaches. For ``cover`` it asks for a spike of
+each output, so that a contract on an output that never spikes does not pass unseen.
+
+Parameters
+----------
+network : DenseLIFNetworkSpec
+    Network that :func:`compile_dense_lif_fixture_rtl` compiled.
+contracts : Sequence&#91;NetworkContract&#93;
+    Contracts whose monitors the ``compile_network_*_sva`` functions compiled, at
+    most one of each kind: the kind gives the monitor its module name.
+
+Returns
+-------
+str
+    SystemVerilog source of the module ``<network>_proof``.
+
+Raises
+------
+ValueError
+    Two of the contracts are of the same kind.
 
 ### Function `compile_dense_lif_fixture_rtl(network)`
 Compile a deterministic dense LIF fixture RTL module for formal runs.

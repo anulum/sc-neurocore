@@ -43,21 +43,65 @@ For a module named `dense_lif_frontier_fixture`, the command writes:
 | Artefact | Purpose |
 |----------|---------|
 | `dense_lif_frontier_fixture.v` | Deterministic dense LIF fixture RTL |
-| `dense_lif_frontier_fixture_rate_bound.sv` | Rate-bound assertion module and executable `bind` |
-| `dense_lif_frontier_fixture_refractory.sv` | Refractory assertion module and executable `bind`, when `--refractory-cycles` is set |
-| `dense_lif_frontier_fixture_antagonistic.sv` | Antagonistic-output exclusion assertion module and executable `bind`, when `--antagonistic-pair` is set |
-| `dense_lif_frontier_fixture_temporal_separation.sv` | Temporal-separation assertion module and executable `bind`, when `--temporal-separation` is set |
-| `dense_lif_frontier_fixture_population_coactivation.sv` | Population coactivation assertion module and executable `bind`, when `--coactivation-cap` is set |
-| `dense_lif_frontier_fixture_population_silence.sv` | Post-coactivation population-silence assertion module and executable `bind`, when `--population-silence` is set |
-| `dense_lif_frontier_fixture_population_inactivity.sv` | Bounded population-inactivity assertion module and executable `bind`, when `--population-inactivity` is set |
-| `dense_lif_frontier_fixture_formal_bundle.sv` | Combined assertion bundle used by Yosys/SymbiYosys |
+| `dense_lif_frontier_fixture_rate_bound.sv` | Rate-bound assertion module and `bind` statement |
+| `dense_lif_frontier_fixture_refractory.sv` | Refractory assertion module and `bind` statement, when `--refractory-cycles` is set |
+| `dense_lif_frontier_fixture_antagonistic.sv` | Antagonistic-output exclusion assertion module and `bind` statement, when `--antagonistic-pair` is set |
+| `dense_lif_frontier_fixture_temporal_separation.sv` | Temporal-separation assertion module and `bind` statement, when `--temporal-separation` is set |
+| `dense_lif_frontier_fixture_population_coactivation.sv` | Population coactivation assertion module and `bind` statement, when `--coactivation-cap` is set |
+| `dense_lif_frontier_fixture_population_silence.sv` | Post-coactivation population-silence assertion module and `bind` statement, when `--population-silence` is set |
+| `dense_lif_frontier_fixture_population_inactivity.sv` | Bounded population-inactivity assertion module and `bind` statement, when `--population-inactivity` is set |
+| `dense_lif_frontier_fixture_formal_bundle.sv` | Combined assertion bundle and the module `dense_lif_frontier_fixture_proof`, from which SymbiYosys starts |
 | `dense_lif_frontier_fixture.sby` | Bounded model checking job file |
 | `formal_rate_bound_report.json` | Machine-readable verification report |
 
-`--run-symbiyosys` executes `sby -f <module>.sby` when `sby` is available on
-`PATH`. If SymbiYosys is not installed, the command still writes the generated
-artefacts and records `tool_unavailable` in the report instead of fabricating a
-proof result. A failed proof or replay violation returns a non-zero exit code.
+`--run-symbiyosys` executes `sby -f <module>.sby` in the output directory when
+`sby`, `yosys` and the solver are available on `PATH`. `--formal-engine` names
+the solver: `yices` (the default), `z3` or `boolector`. If one of them is not
+installed, the command still writes the generated artefacts and records
+`tool_unavailable` in the report instead of fabricating a proof result. A refuted
+contract, a run without a verdict and a replay violation return a non-zero exit code.
+
+## What a Proof Says
+
+The proof starts from the module `<module>_proof`. It holds the network and one
+instance of each assertion module, leaves the inputs free and assumes that the
+reset is active in the first cycle. The job counts the assertions that Yosys has
+read, so a run that checks nothing ends with an error. The `bind` statements are
+for simulators and formal tools that read them: Yosys 0.33 ignores `bind`, and
+Yosys 0.70 refuses it.
+
+| `--formal-mode` | A pass means |
+|-----------------|--------------|
+| `bmc` | No input breaks a contract within `--formal-depth` cycles |
+| `prove` | No input ever breaks a contract |
+| `cover` | Every output can spike within `--formal-depth` cycles, so the contracts speak of something that happens |
+
+An induction (`prove`) often finds neither a proof nor a counterexample, because
+it starts from states that the network never reaches. The report then has the
+status `no_verdict` and not `failed`, as after a fault of the tools, and the exit
+status of the command is 1.
+
+A refuted contract is printed with the cycle in which it breaks and with the
+trace, a VCD file of all signals:
+
+```text
+SymbiYosys failed: returncode=2
+  failed assertion dense_lif_frontier_fixture_proof.dense_lif_frontier_fixture_refractory_sva_i.a_output0_refractory at dense_lif_frontier_fixture_formal_bundle.sv:74.13-74.65 step 6
+  trace: build/formal/dense_lif_frontier_fixture/engine_0/trace.vcd
+```
+
+All outputs of the generated network add up the same inputs, so they spike
+together, in every second sample while all inputs are active. The command at the
+top of this page therefore ends with status 1 when `--run-symbiyosys` is added:
+two silent cycles after a spike, the exclusion and the separation of the two
+outputs, one active output at a time and a bound on the silence are not true of
+this network. One silent cycle (`--refractory-cycles 1`,
+`--population-silence 2,1`) and `--coactivation-cap 2` are.
+
+*Correction, 27 December 2026.* Up to release 4.3.0 `--run-symbiyosys` could not
+check any contract. The job did not find its files, Yosys could not read them, and
+the start from the reset was not assumed. Each run was reported as `failed`,
+which says nothing about the network.
 
 ## Report Contract
 
@@ -96,7 +140,7 @@ fields are:
 | `population_replay` | Counterexample replay result for the population coactivation contract |
 | `population_silence_replay` | Counterexample replay result for the population-silence contract |
 | `population_inactivity_replay` | Counterexample replay result for the population-inactivity contract |
-| `symbiyosys` | Tool status, return code, stdout, and stderr |
+| `symbiyosys` | Tool status (`not_requested`, `tool_unavailable`, `passed`, `failed` or `no_verdict`), command, return code, verdict, stdout, and stderr; for a refuted contract also `violations` and `trace` |
 
 The validator rejects unknown schema versions, invalid network dimensions,
 invalid property parameters, mismatched replay aliases, mismatched `.sby`
@@ -134,6 +178,7 @@ from sc_neurocore.formal import (
     compile_network_population_coactivation_sva,
     compile_network_population_inactivity_sva,
     compile_network_population_silence_sva,
+    compile_network_proof_top,
     compile_network_rate_bound_sva,
     compile_network_refractory_sva,
     compile_network_temporal_separation_sva,
@@ -147,8 +192,10 @@ from sc_neurocore.formal import (
 `compile_network_temporal_separation_sva`, and
 `compile_network_population_coactivation_sva`, and
 `compile_network_population_silence_sva`, and
-`compile_network_population_inactivity_sva` emit Yosys-compatible SystemVerilog
-assertion modules with executable `bind` statements. The report validator is
+`compile_network_population_inactivity_sva` emit SystemVerilog assertion modules
+that Yosys reads, each with a `bind` statement for other tools.
+`compile_network_proof_top` joins the network and the assertion modules of a list
+of contracts for Yosys. The report validator is
 intentionally independent of the CLI so CI jobs and downstream release tooling
 can validate archived evidence without regenerating artefacts.
 

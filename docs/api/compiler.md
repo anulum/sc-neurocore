@@ -1610,6 +1610,11 @@ res = estimate_resources(verilog)
 print(f"LUTs: {res.luts}, DSPs: {res.dsps}")
 ```
 
+`generate_sby_script` starts the proof from the module itself. `top` names another
+module that holds it together with its assertion modules, `systemverilog=True` reads
+`<module>.v` as SystemVerilog, and `assertions` ends the run with an error when Yosys
+has read more or fewer assertions than that.
+
 `generate_constraints` gives every input and output that the header of `verilog`
 declares a delay of a fifth of the clock period. The clock and the reset must be
 inputs of the module, otherwise the call raises `ValueError`; a frequency that is

@@ -132,6 +132,8 @@ class SbyRun:
         The ``sby`` ``summary:`` lines, retained for diagnostics.
     stdout : str, default=""
         The full captured standard output, retained for error reporting.
+    stderr : str, default=""
+        The full captured standard error: ``sby`` names there why it could not start.
     """
 
     verdict: str
@@ -141,6 +143,7 @@ class SbyRun:
     trace_path: str | None = None
     summary: list[str] = field(default_factory=list)
     stdout: str = ""
+    stderr: str = ""
 
 
 def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float | None) -> SbyRun:
@@ -194,6 +197,7 @@ def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float | None) -> Sb
         trace_path=trace_path,
         summary=summary,
         stdout=stdout,
+        stderr=proc.stderr or "",
     )
 
 

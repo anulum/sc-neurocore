@@ -44,3 +44,22 @@ class TestSbyFormal:
         """Custom solver engine should propagate."""
         sby = generate_sby_script("sc_lif", engine="z3")
         assert "smtbmc z3" in sby
+
+    def test_the_design_is_its_own_top_by_default(self) -> None:
+        """Without the options for monitors the script reads Verilog and counts nothing."""
+        lines = generate_sby_script("sc_lif").splitlines()
+        assert "read_verilog -formal sc_lif.v" in lines
+        assert "prep -top sc_lif" in lines
+        assert not any(line.startswith("select") for line in lines)
+
+    def test_a_top_that_holds_the_design_and_its_monitors(self) -> None:
+        """The script elaborates the named top and stops when an assertion is missing."""
+        sby = generate_sby_script("net", top="net_proof", systemverilog=True, assertions=2)
+        lines = sby.splitlines()
+        script = lines[lines.index("[script]") + 1 : lines.index("[files]") - 1]
+        assert script == [
+            "read_verilog -sv -formal net.v",
+            "read_verilog -sv -formal net_sva.sv",
+            "prep -top net_proof",
+            "select -assert-count 2 t:$assert r:FLAVOR=assert %u",
+        ]

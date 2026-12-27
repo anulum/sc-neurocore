@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal network verification report schema
 
+"""Check a formal network report against the schema of its version."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -24,7 +26,7 @@ from .network_properties import (
 
 FORMAL_NETWORK_REPORT_SCHEMA_VERSION = "sc-neurocore.formal-network-rate-bound.v0.1"
 
-_SYMBIYOSYS_STATUSES = {"not_requested", "tool_unavailable", "passed", "failed"}
+_SYMBIYOSYS_STATUSES = {"not_requested", "tool_unavailable", "passed", "failed", "no_verdict"}
 
 
 class FormalReportValidationError(ValueError):

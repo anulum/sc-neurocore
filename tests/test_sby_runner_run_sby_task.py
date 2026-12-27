@@ -144,3 +144,18 @@ def test_a_program_that_ignores_the_request_to_stop_is_killed(
         seconds *= 2
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text(encoding="utf-8")), 0)
+
+
+def test_a_program_without_a_verdict_leaves_its_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A SymbiYosys that cannot start says so on standard error and gives no verdict.
+
+    The installed one starts, so a shell program gives the answer of an incomplete installation.
+    """
+    broken = "#!/bin/sh\necho 'No module named click' >&2\nexit 1\n"
+    program_before(tmp_path / "bin", monkeypatch, "sby", broken)
+    run = run_sby_task(tmp_path, "x.sby", timeout_s=time_limit(60.0))
+    assert (run.verdict, run.rc, run.returncode) == ("UNKNOWN", -1, 1)
+    assert (run.stdout, run.stderr) == ("", "No module named click\n")
+    assert run.summary == []

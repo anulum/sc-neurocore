@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6521
+expected_file_count = 6525
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -11039,6 +11039,10 @@ rationale = "Document typed word rounding, register updates and exact reference 
 [[file]]
 path = "src/sc_neurocore/compiler/_ir_equivalence_reference.py"
 rationale = "Document independent reference emission and observable graph interfaces."
+
+[[file]]
+path = "src/sc_neurocore/formal/report_schema.py"
+rationale = "Checks a formal network report against the schema of its version."
 
 [[file]]
 path = "src/sc_neurocore/compiler/_sby_runner.py"
@@ -25855,6 +25859,18 @@ rationale = "The SC-NIR command is held to real evidence folders, handoffs and m
 [[file]]
 path = "tests/formal_proof_tools.py"
 rationale = "Shared access to the installed proof tools for tests"
+
+[[file]]
+path = "src/sc_neurocore/formal/property_compiler.py"
+rationale = "Public compilers of network contracts and the top of their proof"
+
+[[file]]
+path = "tests/test_formal_network_proof_top.py"
+rationale = "Proofs of network monitors compiled from Python"
+
+[[file]]
+path = "tests/test_sby_formal.py"
+rationale = "Script of a SymbiYosys job and its options"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

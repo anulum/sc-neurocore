@@ -121,6 +121,8 @@ def test_the_symbiyosys_script_refuses_a_name_that_is_not_an_identifier(name: st
     """
     with pytest.raises(ValueError, match="module name"):
         generate_sby_script(name)
+    with pytest.raises(ValueError, match="top module name"):
+        generate_sby_script("monitor", top=name)
 
 
 @pytest.mark.parametrize(

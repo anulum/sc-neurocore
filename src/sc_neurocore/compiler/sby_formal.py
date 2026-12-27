@@ -38,6 +38,9 @@ def generate_sby_script(
     mode: Literal["bmc", "prove", "cover"] = "bmc",
     solver: str = "smtbmc",
     engine: str = "boolector",
+    top: str | None = None,
+    systemverilog: bool = False,
+    assertions: int | None = None,
 ) -> str:
     """Generate a SymbiYosys ``.sby`` formal verification script.
 
@@ -47,17 +50,25 @@ def generate_sby_script(
     Parameters
     ----------
     module_name : str
-        Top-level Verilog module name.
-    sva_file : str, optional
+        Module whose source file ``{module}.v`` the script reads.
+    sva_file : str | None, default=None
         SystemVerilog assertions file. Defaults to ``{module}_sva.sv``.
-    depth : int
+    depth : int, default=20
         BMC / induction depth in clock cycles.
-    mode : str
+    mode : Literal["bmc", "prove", "cover"], default="bmc"
         ``"bmc"`` (bounded), ``"prove"`` (induction), ``"cover"``.
-    solver : str
+    solver : str, default="smtbmc"
         Solver backend (``"smtbmc"``, ``"aiger"``).
-    engine : str
+    engine : str, default="boolector"
         SMT engine (``"boolector"``, ``"z3"``, ``"yices"``).
+    top : str | None, default=None
+        Module that the proof starts from. Defaults to ``module_name``. Name the module
+        that holds the design and its monitors where the monitors are not part of the design.
+    systemverilog : bool, default=False
+        Read the source of the module as SystemVerilog instead of Verilog.
+    assertions : int | None, default=None
+        Number of assertions that the design has to hold. The run then ends with an error,
+        and with no verdict, when the tools read more or fewer.
 
     Returns
     -------
@@ -67,11 +78,12 @@ def generate_sby_script(
     Raises
     ------
     ValueError
-        If ``module_name`` is not a plain HDL identifier, ``sva_file`` is not a single file name,
-        or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a line or a
-        directive to the script.
+        If ``module_name`` or ``top`` is not a plain HDL identifier, ``sva_file`` is not a single
+        file name, or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a
+        line or a directive to the script.
     """
     module_name = sanitize_ident(module_name, context="module name")
+    top = module_name if top is None else sanitize_ident(top, context="top module name")
     if sva_file is not None and not _SCRIPT_FILE_NAME.fullmatch(sva_file):
         raise ValueError(f"Invalid SVA file name: {sva_file!r}")
     for label, token in (("solver", solver), ("engine", engine)):
@@ -80,6 +92,12 @@ def generate_sby_script(
     if sva_file is None:
         sva_file = f"{module_name}_sva.sv"
     verilog_file = f"{module_name}.v"
+    read_source = "read_verilog -sv -formal" if systemverilog else "read_verilog -formal"
+    count = (
+        ""
+        if assertions is None
+        else f"select -assert-count {assertions:d} t:$assert r:FLAVOR=assert %u\n"
+    )
 
     return (
         f"# Auto-generated SymbiYosys script for {module_name}\n"
@@ -94,9 +112,10 @@ def generate_sby_script(
         f"{solver} {engine}\n"
         f"\n"
         f"[script]\n"
-        f"read_verilog -formal {verilog_file}\n"
+        f"{read_source} {verilog_file}\n"
         f"read_verilog -sv -formal {sva_file}\n"
-        f"prep -top {module_name}\n"
+        f"prep -top {top}\n"
+        f"{count}"
         f"\n"
         f"[files]\n"
         f"{verilog_file}\n"

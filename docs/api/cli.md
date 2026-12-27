@@ -663,8 +663,12 @@ sc-neurocore formal verify-network \
 Optional constraints cover refractory intervals, antagonistic outputs,
 temporal separation, population coactivation, silence after coactivation, and
 maximum population inactivity. `--spike-trace` replays a JSON trace against
-the same contracts. `--run-symbiyosys` records passed, failed, or unavailable
-tool status in the evidence report.
+the same contracts. `--run-symbiyosys` proves the contracts with SymbiYosys, Yosys
+and the solver of `--formal-engine`, prints each refuted contract with its trace,
+and records in the evidence report whether the run passed, failed or gave no
+verdict, or that a tool is not installed.
+See [Network Formal Verification](formal_network_verification.md) for what a pass
+says.
 
 Generate a hub bundle:
 
