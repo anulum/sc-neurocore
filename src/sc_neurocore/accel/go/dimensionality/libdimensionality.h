@@ -88,7 +88,7 @@ extern "C" {
 #endif
 
 extern void pca_from_matrix_c(double* matPtr, int d, int t, int nc, double* projOut, double* explOut);
-extern void demixed_from_matrix_c(double* matPtr, int nCond, int t, int nc, double* projOut, double* explOut);
+extern void demixed_from_array_c(double* dataPtr, int n, int nCond, int t, int nc, double* projOut, double* explOut);
 extern void factor_analysis_c(double* matPtr, int d, int t, int nf, double* loadOut, double* psiOut, int nIter);
 
 #ifdef __cplusplus

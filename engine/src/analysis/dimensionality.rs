@@ -11,16 +11,14 @@ use nalgebra::{DMatrix, SymmetricEigen};
 
 // ── linear-algebra helpers ──────────────────────────────────────────
 
-/// Descending eigenvalues and sign-canonicalised eigenvectors of a symmetric
-/// matrix `a` (row-major `n × n`) via nalgebra's symmetric eigensolver
-/// (tridiagonalisation + implicit QR — LAPACK-grade, replacing a hand-rolled
-/// Jacobi sweep). Each eigenvector column is sign-fixed so its largest-magnitude
-/// entry is positive, making downstream projections deterministic across
-/// backends. Eigenvectors are returned row-major (`vecs[row * n + col]`).
+/// Descending eigenvalues and eigenvectors of a symmetric matrix `a` (row-major
+/// `n × n`). The entry of largest magnitude is positive in every eigenvector, since
+/// the sign is not determined otherwise. Eigenvectors are returned row-major
+/// (`vecs[row * n + col]`).
 fn symmetric_eigen(a: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
     let se = SymmetricEigen::new(DMatrix::<f64>::from_row_slice(n, n, a));
     let mut idx: Vec<usize> = (0..n).collect();
-    idx.sort_by(|&i, &j| se.eigenvalues[j].partial_cmp(&se.eigenvalues[i]).unwrap());
+    idx.sort_by(|&i, &j| se.eigenvalues[j].total_cmp(&se.eigenvalues[i]));
 
     let vals: Vec<f64> = idx.iter().map(|&i| se.eigenvalues[i]).collect();
     let mut vecs = vec![0.0f64; n * n];
@@ -63,7 +61,7 @@ fn spd_solve(a: &[f64], n: usize, b: &[f64], k: usize) -> Vec<f64> {
     out
 }
 
-/// SPD inverse via Cholesky (needed for the explicit `nf · M⁻¹` term).
+/// SPD inverse via Cholesky (the posterior covariance `M⁻¹` of the factors).
 fn spd_inverse(a: &[f64], n: usize) -> Vec<f64> {
     let inv = DMatrix::<f64>::from_row_slice(n, n, a)
         .cholesky()
@@ -88,7 +86,7 @@ pub fn pca_from_centered(
     t: usize,
     n_components: usize,
 ) -> (Vec<f64>, Vec<f64>) {
-    let denom = (t - 1).max(1) as f64;
+    let denom = t.saturating_sub(1).max(1) as f64;
     let mut cov = vec![0.0f64; d * d];
     for i in 0..d {
         for j in i..d {
@@ -121,53 +119,82 @@ pub fn pca_from_centered(
     (projected, explained)
 }
 
-/// Demixed PCA of a grand-mean-centred condition-mean matrix (`n_cond × t`).
-/// Returns `(projected [n_cond × nc], explained_variance_ratio [nc])`.
+/// Demixed PCA (Kobak et al. 2016, doi:10.7554/eLife.10989) of the condition-dependent
+/// part of `data`, an array `n_neurons × n_cond × t` (row-major) centred for every neuron.
+///
+/// With `X_c = X - mean over conditions` and `A = X_c X⁺` the components are the leading
+/// eigenvectors `F` of `A X (A X)' = X_c X' (X X')⁺ X X_c'` and the projections are
+/// `D X = F' A X`. Directions of `X` with less than 1e-10 of the largest variance do not
+/// enter the pseudoinverse. Returns the projections `[nc × n_cond × t]` and the explained
+/// variance `(|X|² - |X - f d X|²) / |X|²` of every component.
 pub fn demixed_from_centered(
-    mean_mat: &[f64],
+    data: &[f64],
+    n_neurons: usize,
     n_cond: usize,
     t: usize,
     n_components: usize,
 ) -> (Vec<f64>, Vec<f64>) {
-    let denom = n_cond as f64;
-    let mut cov = vec![0.0f64; t * t];
-    for i in 0..t {
-        for j in i..t {
-            let mut s = 0.0;
+    let n = n_neurons;
+    let x = DMatrix::<f64>::from_row_slice(n, n_cond * t, data);
+    let mut x_cond = x.clone();
+    for i in 0..n {
+        for tt in 0..t {
+            let shared = (0..n_cond).map(|c| x[(i, c * t + tt)]).sum::<f64>() / n_cond as f64;
             for c in 0..n_cond {
-                s += mean_mat[c * t + i] * mean_mat[c * t + j];
+                x_cond[(i, c * t + tt)] -= shared;
             }
-            s /= denom;
-            cov[i * t + j] = s;
-            cov[j * t + i] = s;
         }
     }
-    let (eigvals, eigvecs) = symmetric_eigen(&cov, t);
-    let nc = n_components.min(t);
-    let total: f64 = eigvals.iter().sum();
-    let explained: Vec<f64> = eigvals[..nc]
-        .iter()
-        .map(|&v| if total > 0.0 { v / total } else { v })
+    let gram = &x * x.transpose();
+    let cross = &x_cond * x.transpose();
+
+    let (vals, vecs) = eigen_columns(&gram);
+    let mut regression = DMatrix::<f64>::zeros(n, n);
+    for (k, &value) in vals.iter().enumerate() {
+        if value > 1e-10 * vals[0] {
+            let direction = vecs.column(k);
+            regression += (&cross * direction) * direction.transpose() / value;
+        }
+    }
+    let (_, fitted) = eigen_columns(&(&regression * cross.transpose()));
+    let nc = n_components.min(n);
+    let encoder = fitted.columns(0, nc);
+    let decoder = encoder.transpose() * &regression;
+
+    let decoder_gram = &decoder * &gram;
+    let total = gram.trace();
+    let explained = (0..nc)
+        .map(|k| {
+            let along_encoder = decoder_gram.row(k).transpose().dot(&encoder.column(k));
+            let captured = 2.0 * along_encoder - decoder_gram.row(k).dot(&decoder.row(k));
+            if total > 0.0 {
+                captured / total
+            } else {
+                captured
+            }
+        })
         .collect();
-    let mut projected = vec![0.0f64; n_cond * nc];
-    for c in 0..n_cond {
-        for k in 0..nc {
-            let mut s = 0.0;
-            for j in 0..t {
-                s += mean_mat[c * t + j] * eigvecs[j * t + k];
-            }
-            projected[c * nc + k] = s;
-        }
-    }
+    // The transpose is column-major in (time, component), which is row-major the other way.
+    let projected = (decoder * x).transpose().as_slice().to_vec();
     (projected, explained)
 }
 
-/// Factor-analysis EM of a mean-centred matrix `mat` (`d × t`).
+/// `symmetric_eigen` for a matrix: descending eigenvalues and their column vectors.
+fn eigen_columns(a: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
+    let n = a.nrows();
+    let symmetric = (a + a.transpose()) * 0.5;
+    let (vals, vecs) = symmetric_eigen(symmetric.as_slice(), n);
+    (vals, DMatrix::from_row_slice(n, n, &vecs))
+}
+
+/// Factor analysis of a mean-centred matrix `mat` (`d × t`) by expectation maximisation
+/// (Rubin and Thayer 1982, doi:10.1007/BF02293851), with the steps of Ghahramani and
+/// Hinton (1996), technical report CRG-TR-96-1, equations 4 to 6.
 ///
-/// The loadings start from a deterministic PCA initialisation (top eigenvectors
-/// of the sample covariance scaled by `sqrt` of the eigenvalues, sign-fixed), and
-/// each EM step solves its SPD `M` and `E[zzᵀ]` systems by Cholesky.
-/// Returns `(loadings [d × nf], uniquenesses [d])`.
+/// The loadings start from the leading eigenvectors of the sample covariance times the
+/// square roots of their eigenvalues. The posterior covariance `M⁻¹` of the factors is the
+/// same in all bins and enters `E[zzᵀ]` once. The variances are kept at 1e-6 or above.
+/// Returns `(loadings [d × nf], variances of the noise [d])`.
 pub fn fa_from_centered(
     mat: &[f64],
     d: usize,
@@ -240,7 +267,7 @@ pub fn fa_from_centered(
             }
         }
 
-        // E[zzᵀ] = nf M⁻¹ + ez ezᵀ / t  (nf × nf)
+        // E[zzᵀ] = M⁻¹ + ez ezᵀ / t  (nf × nf)
         let mut ezzt = vec![0.0f64; nf * nf];
         for a in 0..nf {
             for b in 0..nf {
@@ -248,7 +275,7 @@ pub fn fa_from_centered(
                 for tt in 0..t {
                     s += ez[a * t + tt] * ez[b * t + tt];
                 }
-                ezzt[a * nf + b] = nf as f64 * m_inv[a * nf + b] + s / tf;
+                ezzt[a * nf + b] = m_inv[a * nf + b] + s / tf;
             }
         }
 
@@ -322,7 +349,8 @@ fn binned_centred(trains: &[&[i32]], bin_size: usize) -> (Vec<f64>, usize, usize
     (mat, d, min_bins)
 }
 
-/// PCA on binned spike trains. `trains`: list of binary trains.
+/// Principal components of the binned spike counts, one train per neuron, see
+/// [`pca_from_centered`]. A single neuron is returned as its own component.
 pub fn spike_train_pca(
     trains: &[&[i32]],
     n_components: usize,
@@ -341,66 +369,66 @@ pub fn spike_train_pca(
     pca_from_centered(&mat, d, min_bins, n_components)
 }
 
-/// Demixed PCA. Kobak et al. 2016. `conditions`: list of (condition trains).
+/// Demixed PCA of binned spike counts, see [`demixed_from_centered`].
+///
+/// `conditions` holds the trains of the same neurons for every condition. Conditions
+/// without trains are left out; fewer than two others give empty results. Conditions with
+/// different numbers of trains are an error.
 pub fn demixed_pca(
     conditions: &[Vec<&[i32]>],
     n_components: usize,
     bin_size: usize,
-) -> (Vec<f64>, Vec<f64>) {
+) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let conditions: Vec<_> = conditions.iter().filter(|c| !c.is_empty()).collect();
     if conditions.len() < 2 {
-        return (vec![], vec![]);
+        return Ok((vec![], vec![]));
     }
-    let mut all_means: Vec<Vec<f64>> = Vec::new();
-    for trains in conditions {
-        let binned: Vec<Vec<f64>> = trains
+    let d = conditions[0].len();
+    if conditions.iter().any(|trains| trains.len() != d) {
+        let sizes: Vec<usize> = conditions.iter().map(|trains| trains.len()).collect();
+        return Err(format!(
+            "every condition needs the trains of the same neurons, got {sizes:?} trains"
+        ));
+    }
+    let binned: Vec<Vec<Vec<f64>>> = conditions
+        .iter()
+        .map(|trains| {
+            trains
+                .iter()
+                .map(|train| {
+                    basic::bin_spike_train(train, bin_size)
+                        .into_iter()
+                        .map(|count| count as f64)
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
+    let n_bins = binned.iter().flatten().map(Vec::len).min().unwrap_or(0);
+    if n_bins == 0 {
+        return Ok((vec![], vec![]));
+    }
+    let n_cond = binned.len();
+    let mut data = Vec::with_capacity(d * n_cond * n_bins);
+    for i in 0..d {
+        let row: Vec<f64> = binned
             .iter()
-            .map(|t| {
-                basic::bin_spike_train(t, bin_size)
-                    .into_iter()
-                    .map(|c| c as f64)
-                    .collect()
-            })
+            .flat_map(|trains| trains[i][..n_bins].iter().copied())
             .collect();
-        let min_bins = binned.iter().map(|b| b.len()).min().unwrap_or(0);
-        if min_bins == 0 {
-            continue;
-        }
-        let n = binned.len();
-        let mut mean = vec![0.0f64; min_bins];
-        for b in &binned {
-            for (j, m) in mean.iter_mut().enumerate() {
-                *m += b[j];
-            }
-        }
-        for v in &mut mean {
-            *v /= n as f64;
-        }
-        all_means.push(mean);
+        let mean = row.iter().sum::<f64>() / row.len() as f64;
+        data.extend(row.iter().map(|count| count - mean));
     }
-    if all_means.len() < 2 {
-        return (vec![], vec![]);
-    }
-    let min_bins = all_means.iter().map(|m| m.len()).min().unwrap();
-    let n_cond = all_means.len();
-    let mut grand = vec![0.0f64; min_bins];
-    for m in &all_means {
-        for (j, g) in grand.iter_mut().enumerate() {
-            *g += m[j];
-        }
-    }
-    for v in &mut grand {
-        *v /= n_cond as f64;
-    }
-    let mut mean_mat = vec![0.0f64; n_cond * min_bins];
-    for (i, m) in all_means.iter().enumerate() {
-        for j in 0..min_bins {
-            mean_mat[i * min_bins + j] = m[j] - grand[j];
-        }
-    }
-    demixed_from_centered(&mean_mat, n_cond, min_bins, n_components)
+    Ok(demixed_from_centered(
+        &data,
+        d,
+        n_cond,
+        n_bins,
+        n_components,
+    ))
 }
 
-/// Factor analysis via EM. Rubin & Thayer 1982.
+/// Factor analysis of the binned spike counts, one train per neuron, see
+/// [`fa_from_centered`].
 pub fn factor_analysis(
     trains: &[&[i32]],
     n_factors: usize,
@@ -479,16 +507,84 @@ mod tests {
         let cond_a: Vec<&[i32]> = trains_a.iter().map(|t| t.as_slice()).collect();
         let cond_b: Vec<&[i32]> = trains_b.iter().map(|t| t.as_slice()).collect();
         let conditions = vec![cond_a, cond_b];
-        let (proj, expl) = demixed_pca(&conditions, 2, 10);
-        assert!(!expl.is_empty());
-        assert!(!proj.is_empty());
+        let (proj, expl) = demixed_pca(&conditions, 2, 10).unwrap();
+        assert_eq!(expl.len(), 2);
+        assert_eq!(proj.len(), 2 * 2 * 20);
+    }
+
+    #[test]
+    fn test_demixed_pca_finds_the_axis_between_opposite_neurons() {
+        // Counts (2, 0) and (0, 2): the difference of the neurons carries all variance.
+        let conditions: Vec<Vec<&[i32]>> = vec![vec![&[2], &[0]], vec![&[0], &[2]]];
+        let (proj, expl) = demixed_pca(&conditions, 2, 1).unwrap();
+        assert!((expl[0] - 1.0).abs() < 1e-12 && expl[1].abs() < 1e-12);
+        assert!((proj[0].abs() - 2.0_f64.sqrt()).abs() < 1e-12);
+        assert!((proj[0] + proj[1]).abs() < 1e-12);
+        assert!(proj[2].abs() < 1e-12 && proj[3].abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_demixed_pca_leaves_the_shared_time_course_out() {
+        // x = a s(t) + b c(condition) with a = (3, 1), b = (1, 2): the first component is
+        // |b| c(condition) at all times, the share of X_c in the variance is explained.
+        let time = [0, 3, 1];
+        let counts: Vec<Vec<Vec<i32>>> = (0..2)
+            .map(|c| {
+                [(3, 1), (1, 2)]
+                    .iter()
+                    .map(|(a, b)| time.iter().map(|s| a * s + b * c).collect())
+                    .collect()
+            })
+            .collect();
+        let conditions: Vec<Vec<&[i32]>> = counts
+            .iter()
+            .map(|trains| trains.iter().map(Vec::as_slice).collect())
+            .collect();
+        let (proj, expl) = demixed_pca(&conditions, 1, 1).unwrap();
+        for tt in 0..3 {
+            assert!((proj[tt] + 0.5 * 5.0_f64.sqrt()).abs() < 1e-12);
+            assert!((proj[3 + tt] - 0.5 * 5.0_f64.sqrt()).abs() < 1e-12);
+        }
+        // |X_c|² = 6 · 5 / 4 and |X_t|² = 2 · 10 · 14 / 3.
+        let (condition, shared) = (7.5, 280.0 / 3.0);
+        assert!((expl[0] - condition / (condition + shared)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_demixed_pca_without_variance_is_zero() {
+        let conditions: Vec<Vec<&[i32]>> = vec![vec![&[1, 1]], vec![&[1, 1]]];
+        let (proj, expl) = demixed_pca(&conditions, 1, 1).unwrap();
+        assert_eq!(proj, vec![0.0; 4]);
+        assert_eq!(expl, vec![0.0]);
+    }
+
+    #[test]
+    fn test_demixed_pca_needs_the_same_neurons() {
+        let conditions: Vec<Vec<&[i32]>> = vec![vec![&[1, 0], &[0, 1]], vec![&[1, 0]]];
+        let refused = demixed_pca(&conditions, 1, 1).unwrap_err();
+        assert!(
+            refused.ends_with("same neurons, got [2, 1] trains"),
+            "{refused}"
+        );
+    }
+
+    #[test]
+    fn test_factor_analysis_first_step() {
+        // Covariance diag(4, 1): L = diag(2, 1), Psi = (4, 1), so M = 2 I, beta = L^-1 / 2 and
+        // E[zz'] = 1 / 2 + 1 / 4 for both factors; the loadings become L / 2 / (3 / 4).
+        let mat = [2.0, 2.0, -2.0, -2.0, 1.0, -1.0, 1.0, -1.0];
+        let (loadings, psi) = fa_from_centered(&mat, 2, 4, 2, 1);
+        for (value, expected) in loadings.iter().zip([4.0 / 3.0, 0.0, 0.0, 2.0 / 3.0]) {
+            assert!((value - expected).abs() < 1e-9, "{value} {expected}");
+        }
+        assert!((psi[0] - 8.0 / 3.0).abs() < 1e-9 && (psi[1] - 2.0 / 3.0).abs() < 1e-9);
     }
 
     #[test]
     fn test_demixed_pca_single_condition() {
         let t = [vec![1, 0, 1, 0]];
         let refs: Vec<&[i32]> = t.iter().map(|v| v.as_slice()).collect();
-        let (proj, expl) = demixed_pca(&[refs], 2, 2);
+        let (proj, expl) = demixed_pca(&[refs], 2, 2).unwrap();
         assert!(proj.is_empty());
         assert!(expl.is_empty());
     }

@@ -23,13 +23,13 @@ class TestDimensionality:
     """Demixed PCA and factor analysis of a five-train population."""
 
     def test_demixed_pca(self, population: list[np.ndarray[Any, Any]]) -> None:
-        """Two conditions give a 2-D projection and two explained-variance values."""
+        """Two conditions give two components over conditions and bins with their shares."""
         conds = {
             0: population[:3],
             1: population[2:],
         }
         proj, explained = demixed_pca(conds, n_components=2)
-        assert proj.ndim == 2
+        assert proj.shape[:2] == (2, 2)
         assert explained.size == 2
 
     def test_factor_analysis(self, population: list[np.ndarray[Any, Any]]) -> None:

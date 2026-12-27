@@ -7,11 +7,9 @@
 # SC-NeuroCore — Julia acceleration for analysis/dimensionality
 #
 # PCA, demixed PCA (Kobak et al. 2016) and factor analysis (Rubin & Thayer 1982)
-# on pre-binned, mean-centred matrices. The covariance eigendecomposition uses
-# the native LAPACK symmetric solver with descending eigenvalues and
-# sign-canonicalised eigenvectors; factor analysis starts from a deterministic
-# PCA initialisation and solves its SPD systems by Cholesky. Matches the NumPy,
-# Rust, Go and Mojo backends to floating-point round-off.
+# of binned counts, centred for every neuron. The formulas and their sources stand
+# in analysis/spike_stats/dimensionality.py. Eigenvalues come in descending order
+# and the largest entry of every eigenvector is positive.
 
 module DimensionalityAccel
 
@@ -45,17 +43,29 @@ function pca_from_matrix(mat_in, n_components)
     return projected, collect(explained)
 end
 
-"""Demixed PCA of a centred `(n_conditions, n_bins)` matrix."""
-function demixed_from_matrix(mean_mat_in, n_components)
-    mean_mat = Matrix{Float64}(mean_mat_in)
-    n_cond, t = size(mean_mat)
-    cov = (mean_mat' * mean_mat) / n_cond
-    vals, vecs = _eig_desc(cov)
-    nc = min(Int(n_components), t)
-    total = sum(vals)
-    explained = total > 0 ? vals[1:nc] ./ total : vals[1:nc]
-    projected = mean_mat * vecs[:, 1:nc]
-    return projected, collect(explained)
+"""
+Demixed PCA of the condition-dependent part of a `(n_neurons, n_conditions, n_bins)` array.
+
+Returns the projections `(n_components, n_conditions, n_bins)` and their explained variance.
+"""
+function demixed_from_array(data_in, n_components)
+    data = Array{Float64}(data_in)
+    n, n_cond, t = size(data)
+    x = reshape(data, n, :)
+    x_condition = reshape(data .- mean(data; dims = 2), n, :)
+    gram = x * x'
+    cross = x_condition * x'
+    vals, vecs = _eig_desc(gram)
+    kept = vals .> 1e-10 * vals[1]
+    regression = (cross * (vecs[:, kept] ./ vals[kept]')) * vecs[:, kept]'
+    _, axes = _eig_desc(regression * cross')
+    nc = min(Int(n_components), n)
+    encoder = axes[:, 1:nc]
+    decoder = encoder' * regression
+    captured = 2 .* diag(decoder * gram * encoder) .- diag(decoder * gram * decoder')
+    total = tr(gram)
+    explained = total > 0 ? captured ./ total : captured
+    return reshape(decoder * x, nc, n_cond, t), explained
 end
 
 """Factor analysis EM of a centred `(n_neurons, n_bins)` matrix (deterministic init)."""
@@ -75,7 +85,7 @@ function factor_analysis(mat_in, n_factors, n_iter)
         m_inv = cf \ eyenf
         beta = cf \ Matrix((loadings .* psi_inv)')
         ez = beta * mat
-        ezzt = nf * m_inv + (ez * ez') / t
+        ezzt = m_inv + (ez * ez') / t
         mat_ez_t = (mat * ez') / t
         cf2 = cholesky(Symmetric(ezzt))
         loadings = Matrix((cf2 \ Matrix(mat_ez_t'))')

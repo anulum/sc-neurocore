@@ -8,22 +8,14 @@
 
 """Dimensionality reduction for spike train populations.
 
-PCA, demixed PCA (Kobak et al. 2016) and factor analysis (Rubin & Thayer 1982)
-on binned spike-count matrices. The covariance eigendecomposition is taken from
-LAPACK (``numpy.linalg.eigh``) with eigenvalues in descending order and
-**sign-canonicalised** eigenvectors — each component's largest-magnitude entry is
-made positive — so the projections are deterministic and reproducible across the
-polyglot chain. Factor analysis uses a deterministic PCA-based initialisation
-(replacing a random one) and Cholesky solves for its symmetric positive-definite
-``M`` and ``E[zzᵀ]`` systems instead of explicit inverses.
+Principal component analysis, demixed principal component analysis (Kobak et al. 2016)
+and factor analysis (Rubin and Thayer 1982) of binned spike counts. Eigenvalues come in
+descending order. The sign of an eigenvector is free; here its entry of largest magnitude is
+positive, which leaves the sign to rounding only where two entries are equally large. Factor
+analysis starts from the principal components and draws no random numbers.
 
-The covariance eigendecomposition and the factor-analysis EM run across five
-backends (NumPy / Rust / Julia / Go / Mojo) — LAPACK in NumPy / Julia, the
-``nalgebra`` symmetric solver in Rust, an accurate cyclic-Jacobi solver where no
-LAPACK is linked (Go / Mojo) — agreeing to floating-point round-off, selected via
-``backend=``. ``backend="auto"`` resolves to the NumPy/LAPACK reference: dense
-symmetric eigendecomposition is LAPACK's strength, and the compiled backends
-(provided for cross-language parity and portability) do not beat it here.
+The binned counts are prepared in Python. The computation on that array exists in NumPy,
+Rust, Julia, Go and Mojo and is chosen with ``backend=``; ``"auto"`` takes NumPy.
 """
 
 from __future__ import annotations
@@ -81,24 +73,29 @@ def _pca_matrix(
     return np.ascontiguousarray(mat), mat.shape[0], min_bins
 
 
-def _demixed_matrix(
+def _demixed_array(
     trains_by_condition: dict[int, list[np.ndarray[Any, Any]]], bin_size: int
-) -> tuple[np.ndarray[Any, Any], int, int] | None:
-    """Grand-mean-centred condition-mean matrix ``(n_conditions, min_bins)``."""
-    all_means: list[np.ndarray[Any, Any]] = []
-    for _cond, trains in sorted(trains_by_condition.items()):
-        binned = [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
-        min_bins = min((b.size for b in binned), default=0)
-        if min_bins == 0:
-            continue
-        mat = np.array([b[:min_bins] for b in binned])
-        all_means.append(mat.mean(axis=0))
-    if len(all_means) < 2:
+) -> np.ndarray[Any, Any] | None:
+    """Binned counts ``(n_neurons, n_conditions, n_bins)``, centred for every neuron.
+
+    Conditions without neurons are left out; ``None`` stands for fewer than two others.
+    """
+    conditions = [
+        [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
+        for _condition, trains in sorted(trains_by_condition.items())
+        if trains
+    ]
+    if len(conditions) < 2:
         return None
-    min_bins = min(m.size for m in all_means)
-    mean_mat = np.array([m[:min_bins] for m in all_means])
-    mean_mat = mean_mat - mean_mat.mean(axis=0, keepdims=True)
-    return np.ascontiguousarray(mean_mat), mean_mat.shape[0], min_bins
+    if len({len(binned) for binned in conditions}) > 1:
+        raise ValueError(
+            "every condition needs the trains of the same neurons, "
+            f"got {[len(binned) for binned in conditions]} trains"
+        )
+    n_bins = min(counts.size for binned in conditions for counts in binned)
+    data = np.array([[counts[:n_bins] for counts in binned] for binned in conditions])
+    data = data.transpose(1, 0, 2)
+    return np.ascontiguousarray(data - data.mean(axis=(1, 2), keepdims=True))
 
 
 # ── NumPy reference cores (operate on a pre-centred matrix) ────────────
@@ -121,26 +118,37 @@ def _pca_from_matrix(mat: np.ndarray[Any, Any], n_components: int) -> _DimResult
     return projected, explained
 
 
-def _demixed_from_matrix(mean_mat: np.ndarray[Any, Any], n_components: int) -> _DimResult:
-    """Demixed PCA of a centred ``(n_conditions, n_bins)`` matrix."""
-    n_cond = mean_mat.shape[0]
-    cov = mean_mat.T @ mean_mat / n_cond
-    eigvals, eigvecs = np.linalg.eigh(cov)
-    order = np.argsort(eigvals)[::-1][:n_components]
-    components = _canonical_sign(eigvecs[:, order])
-    projected = mean_mat @ components
-    total = eigvals.sum()
-    explained = eigvals[order] / total if total > 0 else eigvals[order]
-    return projected, explained
+def _demixed_from_array(data: np.ndarray[Any, Any], n_components: int) -> _DimResult:
+    """Demixed PCA of the condition-dependent part of a centred array.
+
+    With ``A = X_c X^+`` the matrix ``A X (A X)' = X_c X' (X X')^+ X X_c'`` holds the
+    singular vectors of ``A X`` as eigenvectors. Directions of ``X`` with less than 1e-10
+    of the largest variance do not enter the pseudoinverse.
+    """
+    n_neurons = data.shape[0]
+    x = data.reshape(n_neurons, -1)
+    x_condition = (data - data.mean(axis=1, keepdims=True)).reshape(n_neurons, -1)
+    gram = x @ x.T
+    cross = x_condition @ x.T
+    eigvals, eigvecs = np.linalg.eigh(gram)
+    kept = eigvals > 1e-10 * eigvals[-1]
+    regression = cross @ (eigvecs[:, kept] / eigvals[kept]) @ eigvecs[:, kept].T
+    fitted_vals, fitted_vecs = np.linalg.eigh(regression @ cross.T)
+    order = np.argsort(fitted_vals)[::-1][:n_components]
+    encoder = _canonical_sign(fitted_vecs[:, order])
+    decoder = encoder.T @ regression
+    projected = (decoder @ x).reshape(-1, *data.shape[1:])
+    captured = 2.0 * np.sum((decoder @ gram) * encoder.T, axis=1)
+    captured -= np.sum((decoder @ gram) * decoder, axis=1)
+    total = np.trace(gram)
+    return projected, captured / total if total > 0 else captured
 
 
 def _fa_from_matrix(mat: np.ndarray[Any, Any], n_factors: int, n_iter: int) -> _DimResult:
     """Factor analysis EM of a centred ``(n_neurons, n_bins)`` matrix.
 
-    The loadings start from a deterministic PCA initialisation (top eigenvectors
-    of the sample covariance scaled by ``sqrt`` of the eigenvalues, sign-fixed),
-    and each EM step solves its symmetric positive-definite ``M`` and ``E[zzᵀ]``
-    systems through Cholesky factorisations rather than explicit inverses.
+    The loadings start from the leading eigenvectors of the sample covariance, scaled by
+    the square root of their eigenvalues and with fixed sign.
     """
     _d, t = mat.shape
     cov = mat @ mat.T / t
@@ -157,7 +165,7 @@ def _fa_from_matrix(mat: np.ndarray[Any, Any], n_factors: int, n_iter: int) -> _
         m_inv = cho_solve(cf, eye_nf)
         beta = cho_solve(cf, (loadings * psi_inv[:, None]).T)
         ez = beta @ mat
-        ezzt = nf * m_inv + ez @ ez.T / t
+        ezzt = m_inv + ez @ ez.T / t
         mat_ez_t = mat @ ez.T / t
         cf2 = cho_factor(ezzt, lower=True)
         loadings = cho_solve(cf2, mat_ez_t.T).T
@@ -223,13 +231,13 @@ def _ensure_go_dim() -> bool:
         lib: Any = _ctypes.CDLL(so_path)
     except OSError:
         return False
-    names = ("pca_from_matrix_c", "demixed_from_matrix_c", "factor_analysis_c")
+    names = ("pca_from_matrix_c", "demixed_from_array_c", "factor_analysis_c")
     if any(getattr(lib, n, None) is None for n in names):
         return False
     lib.pca_from_matrix_c.argtypes = _GO_SIG
     lib.pca_from_matrix_c.restype = None
-    lib.demixed_from_matrix_c.argtypes = _GO_SIG
-    lib.demixed_from_matrix_c.restype = None
+    lib.demixed_from_array_c.argtypes = [_GO_SIG[0], _ctypes.c_int, *_GO_SIG[1:]]
+    lib.demixed_from_array_c.restype = None
     lib.factor_analysis_c.argtypes = _GO_SIG + [_ctypes.c_int]
     lib.factor_analysis_c.restype = None
     _go_dim_lib = lib
@@ -250,13 +258,13 @@ def _ensure_mojo_dim() -> bool:
         lib: Any = load_mojo_library(so_path)
     except OSError:
         return False
-    names = ("pca_from_matrix_c", "demixed_from_matrix_c", "factor_analysis_c")
+    names = ("pca_from_matrix_c", "demixed_from_array_c", "factor_analysis_c")
     if any(getattr(lib, n, None) is None for n in names):
         return False
     lib.pca_from_matrix_c.argtypes = [_ctypes.c_int64] * 6
     lib.pca_from_matrix_c.restype = None
-    lib.demixed_from_matrix_c.argtypes = [_ctypes.c_int64] * 6
-    lib.demixed_from_matrix_c.restype = None
+    lib.demixed_from_array_c.argtypes = [_ctypes.c_int64] * 7
+    lib.demixed_from_array_c.restype = None
     lib.factor_analysis_c.argtypes = [_ctypes.c_int64] * 7
     lib.factor_analysis_c.restype = None
     _mojo_dim_lib = lib
@@ -316,51 +324,48 @@ def _pca_dispatch(mat: np.ndarray[Any, Any], n_components: int, backend: str) ->
     return _pca_from_matrix(mat, n_components)
 
 
-def _demixed_dispatch(
-    mean_mat: np.ndarray[Any, Any], n_components: int, backend: str
-) -> _DimResult:
+def _demixed_dispatch(data: np.ndarray[Any, Any], n_components: int, backend: str) -> _DimResult:
     _check_backend(backend)
-    n_cond, t = mean_mat.shape
-    nc = min(n_components, t)
+    d, n_cond, t = data.shape
+    nc = min(n_components, d)
     if backend == "rust":
         if _rust_demixed is None:
             raise RuntimeError("Rust dimensionality backend is not available in this environment")
-        proj, expl = _rust_demixed(mean_mat, n_components)
-        return np.asarray(proj).reshape(n_cond, nc), np.asarray(expl)
+        proj, expl = _rust_demixed(data, n_components)
+        return np.asarray(proj).reshape(nc, n_cond, t), np.asarray(expl)
     if backend == "julia":
         if not _ensure_julia_dim():
             raise RuntimeError("Julia dimensionality backend is not available")
         mod: Any = _julia_dim
-        proj, expl = mod.demixed_from_matrix(mean_mat, n_components)
+        proj, expl = mod.demixed_from_array(data, n_components)
         return np.asarray(proj), np.asarray(expl)
     if backend == "go":
         if not _ensure_go_dim():
             raise RuntimeError("Go dimensionality backend is not available")
         lib: Any = _go_dim_lib
-        buf = np.ascontiguousarray(mean_mat, dtype=np.float64).reshape(-1)
-        proj = np.zeros(n_cond * nc, dtype=np.float64)
+        proj = np.zeros((nc, n_cond, t), dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib.demixed_from_matrix_c(
-            buf.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+        lib.demixed_from_array_c(
+            data.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
+            d,
             n_cond,
             t,
             nc,
             proj.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
             expl.ctypes.data_as(_ctypes.POINTER(_ctypes.c_double)),
         )
-        return proj.reshape(n_cond, nc), expl
+        return proj, expl
     if backend == "mojo":
         if not _ensure_mojo_dim():
             raise RuntimeError("Mojo dimensionality backend is not available")
         lib2: Any = _mojo_dim_lib
-        buf = np.ascontiguousarray(mean_mat, dtype=np.float64).reshape(-1)
-        proj = np.zeros(n_cond * nc, dtype=np.float64)
+        proj = np.zeros((nc, n_cond, t), dtype=np.float64)
         expl = np.zeros(nc, dtype=np.float64)
-        lib2.demixed_from_matrix_c(
-            buf.ctypes.data, n_cond, t, nc, proj.ctypes.data, expl.ctypes.data
+        lib2.demixed_from_array_c(
+            data.ctypes.data, d, n_cond, t, nc, proj.ctypes.data, expl.ctypes.data
         )
-        return proj.reshape(n_cond, nc), expl
-    return _demixed_from_matrix(mean_mat, n_components)
+        return proj, expl
+    return _demixed_from_array(data, n_components)
 
 
 def _fa_dispatch(
@@ -420,28 +425,29 @@ def spike_train_pca(
     bin_size: int = 10,
     backend: str = "auto",
 ) -> _DimResult:
-    """PCA on a binned spike-count matrix (neurons × time bins).
+    """Principal components of the binned spike counts of a population.
+
+    The components are the leading eigenvectors of the covariance matrix between the
+    neurons.
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
-        Binary spike trains, one per neuron.
-    n_components : int, optional
-        Number of principal components to keep.
-    bin_size : int, optional
-        Number of timesteps per bin.
-    backend : str, optional
-        ``"auto"`` selects the fastest measured path — the NumPy/LAPACK reference,
-        which outperforms the compiled dense-eigendecomposition backends;
-        ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` force a
-        specific path (the compiled backends are kept for cross-language parity
-        and portability).
+    trains : list[np.ndarray[Any, Any]]
+        One spike train per neuron.
+    n_components : int, default=3
+        Number of components to keep, at most one per neuron.
+    bin_size : int, default=10
+        Number of time steps per bin.
+    backend : str, default="auto"
+        ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``; ``"auto"`` takes the
+        NumPy code of ``"python"``.
 
     Returns
     -------
-    tuple of numpy.ndarray
-        ``(projected, explained_variance_ratio)``; ``projected`` is
-        ``(n_components, n_bins)``. Empty arrays when no trains are supplied.
+    _DimResult
+        The centred counts projected on the components, shape ``(n_components, n_bins)``,
+        and the share of the total variance in every component. Both are empty without
+        trains. A single neuron is returned as its own component.
     """
     _check_backend(backend)
     if not trains:
@@ -458,34 +464,47 @@ def demixed_pca(
     bin_size: int = 10,
     backend: str = "auto",
 ) -> _DimResult:
-    """Demixed PCA (Kobak et al. 2016) on condition-mean activity.
+    """Find directions between neurons that carry the differences between conditions.
 
-    Separates condition-dependent variance by projecting the grand-mean-centred
-    condition means onto the leading eigenvectors of their covariance.
+    This is the demixed principal component analysis of Kobak et al. (2016),
+    doi:10.7554/eLife.10989, for one kind of condition. The counts of all neurons form a
+    matrix ``X`` with one row per neuron and one column per condition and bin, centred for
+    every neuron. ``X_t`` is its mean over the conditions and ``X_c = X - X_t`` the part that
+    depends on the condition. The method minimises ``|X_c - F D X|^2`` over encoders ``F`` with
+    ``n_components`` orthonormal columns and decoders ``D``: ``A = X_c X^+`` is the regression,
+    ``F`` holds the leading left singular vectors of ``A X`` and ``D = F' A``. The projections
+    ``D X`` follow the condition with as little as possible of the time course that all
+    conditions share. ``X_t`` has components of its own, which are not computed.
+
+    The fit has no regularisation (``lambda = 0`` in the paper). With few bins and many
+    neurons it follows the noise of single trials, so give it spike counts summed or averaged
+    over trials.
 
     Parameters
     ----------
-    trains_by_condition : dict
-        ``{condition_id: [binary trains per neuron]}``.
-    n_components : int, optional
-        Number of components to keep.
-    bin_size : int, optional
-        Number of timesteps per bin.
-    backend : str, optional
+    trains_by_condition : dict[int, list[np.ndarray[Any, Any]]]
+        For every condition the trains of the same neurons in the same order. Conditions
+        without trains are left out; other numbers of trains are refused with a ``ValueError``.
+    n_components : int, default=3
+        Number of components to keep, at most one per neuron.
+    bin_size : int, default=10
+        Number of time steps per bin.
+    backend : str, default="auto"
         See :func:`spike_train_pca`.
 
     Returns
     -------
-    tuple of numpy.ndarray
-        ``(projected, explained_variance_ratio)``; empty arrays when fewer than
-        two conditions carry data.
+    _DimResult
+        The projections ``D X``, shape ``(n_components, n_conditions, n_bins)``, conditions in
+        ascending order, and for every component the explained variance
+        ``(|X|^2 - |X - f d X|^2) / |X|^2``, where ``f`` is its column of ``F`` and ``d`` its row
+        of ``D``. Both are empty with fewer than two conditions.
     """
     _check_backend(backend)
-    prep = _demixed_matrix(trains_by_condition, bin_size)
-    if prep is None:
-        return np.array([[]]), np.array([])
-    mean_mat, _n_cond, _t = prep
-    return _demixed_dispatch(mean_mat, n_components, backend)
+    data = _demixed_array(trains_by_condition, bin_size)
+    if data is None:
+        return np.empty((0, 0, 0)), np.array([])
+    return _demixed_dispatch(data, n_components, backend)
 
 
 def factor_analysis(
@@ -495,30 +514,34 @@ def factor_analysis(
     n_iter: int = 50,
     backend: str = "auto",
 ) -> _DimResult:
-    """Factor analysis via EM (Rubin & Thayer 1982) on binned activity.
+    """Fit the factor analysis model to the binned spike counts of a population.
 
-    The loadings start from a deterministic PCA initialisation (so the result is
-    reproducible and seed-independent) and each EM step solves its symmetric
-    positive-definite systems by Cholesky factorisation.
+    The centred counts of a bin are ``x = L z + u`` with independent standard normal factors
+    ``z`` and independent noise ``u`` of variance ``psi_i`` for neuron ``i``. Expectation
+    maximisation (Rubin and Thayer 1982, doi:10.1007/BF02293851) raises the likelihood of
+    ``L`` and ``psi`` in every iteration, with the steps of Ghahramani and Hinton (1996),
+    technical report CRG-TR-96-1, equations 4 to 6. The posterior covariance
+    ``(I + L' Psi^-1 L)^-1`` is the same in all bins and enters ``E[z z']`` once.
 
     Parameters
     ----------
-    trains : list of numpy.ndarray
-        Binary spike trains, one per neuron.
-    n_factors : int, optional
-        Number of latent factors.
-    bin_size : int, optional
-        Number of timesteps per bin.
-    n_iter : int, optional
-        Number of EM iterations.
-    backend : str, optional
+    trains : list[np.ndarray[Any, Any]]
+        One spike train per neuron.
+    n_factors : int, default=3
+        Number of factors, at most one per neuron.
+    bin_size : int, default=10
+        Number of time steps per bin.
+    n_iter : int, default=50
+        Number of iterations, all of which are run.
+    backend : str, default="auto"
         See :func:`spike_train_pca`.
 
     Returns
     -------
-    tuple of numpy.ndarray
-        ``(loadings, uniquenesses)`` of shapes ``(n_neurons, n_factors)`` and
-        ``(n_neurons,)``.
+    _DimResult
+        The loadings ``L``, shape ``(n_neurons, n_factors)``, which are unique up to a
+        rotation of the factors, and the variances ``psi``, shape ``(n_neurons,)``, kept at
+        1e-6 or above. Both are empty without trains.
     """
     _check_backend(backend)
     if not trains:

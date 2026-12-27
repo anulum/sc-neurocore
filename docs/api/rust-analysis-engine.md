@@ -184,7 +184,7 @@ Dimensionality reduction with built-in Jacobi eigendecomposition
 | Function | Returns | Reference |
 |----------|---------|-----------|
 | `spike_train_pca` | `(Vec<f64>, Vec<f64>)` | (projected, explained_variance_ratio) |
-| `demixed_pca` | `(Vec<f64>, Vec<f64>)` | Condition-dependent variance. Kobak et al. 2016 |
+| `demixed_pca` | `Result<(Vec<f64>, Vec<f64>), String>` | Components by conditions by bins, explained variance. Kobak et al. 2016 |
 | `factor_analysis` | `(Vec<f64>, Vec<f64>)` | (loadings, uniquenesses). Rubin & Thayer 1982 |
 
 ### gpfa

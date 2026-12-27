@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6100
+    "test_files": 6102
   },
   "documentation": {
     "public_pages": [
@@ -3489,6 +3489,7 @@
       "tests/dense_rtl_support.py",
       "tests/deployment_support.py",
       "tests/descriptor_tiers_support.py",
+      "tests/dimensionality_backend_support.py",
       "tests/dispatcher_lanes.py",
       "tests/dna_kinetics_refusal_cases.py",
       "tests/docstring_policy_guard_support.py",
@@ -4968,6 +4969,7 @@
       "tests/test_digital_twin_network_application.py",
       "tests/test_digital_twin_perturbations.py",
       "tests/test_digital_twin_quantization.py",
+      "tests/test_dimensionality_engine_binding.py",
       "tests/test_discrete_function_accuracy.py",
       "tests/test_discrete_function_programs.py",
       "tests/test_discrete_function_units.py",

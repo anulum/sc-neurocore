@@ -11,13 +11,11 @@
 #   mojo build --emit shared-lib -o libdimensionality.so dimensionality.mojo
 #
 # PCA, demixed PCA (Kobak et al. 2016) and factor analysis (Rubin & Thayer 1982)
-# on a pre-binned, mean-centred matrix supplied by the caller. The covariance
-# eigendecomposition uses an accurate cyclic-Jacobi solver (no LAPACK is linked)
-# with descending eigenvalues and sign-canonicalised eigenvectors; factor
-# analysis starts from a deterministic PCA initialisation and solves its
-# symmetric positive-definite systems by Cholesky. Matches the NumPy, Rust, Julia
-# and Go backends to floating-point round-off. Each result is written through an
-# output address (Mojo 0.26 @export: every array arg is a raw int64 address).
+# of binned counts that the caller has centred for every neuron. The formulas and
+# their sources stand in analysis/spike_stats/dimensionality.py. Eigenvalues come
+# from cyclic Jacobi rotations in descending order, and the largest entry of every
+# eigenvector is positive. Each result is written through an output address
+# (every array argument of an @export function is a raw int64 address).
 
 from std.memory import UnsafePointer, alloc
 from std.math import sqrt, atan2, cos, sin
@@ -236,32 +234,90 @@ def _pca_core(mat: F64Ptr, d: Int, t: Int, nc: Int, proj_out: F64Ptr, expl_out: 
     _free(vecs)
 
 
+# A B' (rows × rows_b, row-major) for A (rows × inner) and B (rows_b × inner).
+def _times_transposed(a: F64Ptr, b: F64Ptr, rows: Int, rows_b: Int, inner: Int, out_buf: F64Ptr):
+    for i in range(rows):
+        for j in range(rows_b):
+            var s: Float64 = 0.0
+            for k in range(inner):
+                s += a[i * inner + k] * b[j * inner + k]
+            out_buf[i * rows_b + j] = s
+
+
+# Demixed PCA of the condition-dependent part of an array n × n_cond × t. Writes the
+# projections (nc × n_cond × t) and the explained variance (nc).
 def _demixed_core(
-    mean_mat: F64Ptr, n_cond: Int, t: Int, nc: Int, proj_out: F64Ptr, expl_out: F64Ptr
+    x: F64Ptr, n: Int, n_cond: Int, t: Int, nc: Int, proj_out: F64Ptr, expl_out: F64Ptr
 ):
-    var cov = _alloc(t * t)
-    var denom = Float64(n_cond)
-    for i in range(t):
-        for j in range(i, t):
-            var s: Float64 = 0.0
+    var columns = n_cond * t
+    var x_cond = _alloc(n * columns)
+    for i in range(n):
+        for tt in range(t):
+            var shared: Float64 = 0.0
             for c in range(n_cond):
-                s += mean_mat[c * t + i] * mean_mat[c * t + j]
-            s /= denom
-            cov[i * t + j] = s
-            cov[j * t + i] = s
-    var vals = _alloc(t)
-    var vecs = _alloc(t * t)
-    _jacobi_eigen(cov, t, vals, vecs)
-    _explained(vals, t, nc, expl_out)
-    for c in range(n_cond):
-        for kk in range(nc):
+                shared += x[i * columns + c * t + tt]
+            shared /= Float64(n_cond)
+            for c in range(n_cond):
+                x_cond[i * columns + c * t + tt] = x[i * columns + c * t + tt] - shared
+    var gram = _alloc(n * n)
+    var cross = _alloc(n * n)
+    _times_transposed(x, x, n, n, columns, gram)
+    _times_transposed(x_cond, x, n, n, columns, cross)
+
+    # The regression X_c X' (X X')^+ over the directions in which X varies.
+    var vals = _alloc(n)
+    var vecs = _alloc(n * n)
+    _jacobi_eigen(gram, n, vals, vecs)
+    var regression = _alloc(n * n)
+    _zero(regression, n * n)
+    for k in range(n):
+        if vals[k] <= 1e-10 * vals[0]:
+            break
+        for i in range(n):
+            var along: Float64 = 0.0
+            for j in range(n):
+                along += cross[i * n + j] * vecs[j * n + k]
+            for j in range(n):
+                regression[i * n + j] += along * vecs[j * n + k] / vals[k]
+    var fitted = _alloc(n * n)
+    _times_transposed(regression, cross, n, n, n, fitted)
+    for i in range(n):
+        for j in range(i + 1, n):
+            var mean = 0.5 * (fitted[i * n + j] + fitted[j * n + i])
+            fitted[i * n + j] = mean
+            fitted[j * n + i] = mean
+    var encoder = _alloc(n * n)
+    _jacobi_eigen(fitted, n, vals, encoder)
+
+    var total: Float64 = 0.0
+    for i in range(n):
+        total += gram[i * n + i]
+    var decoder = _alloc(n)
+    _zero(proj_out, nc * columns)
+    for c in range(nc):
+        var captured: Float64 = 0.0
+        for j in range(n):
             var s: Float64 = 0.0
-            for j in range(t):
-                s += mean_mat[c * t + j] * vecs[j * t + kk]
-            proj_out[c * nc + kk] = s
-    _free(cov)
+            for i in range(n):
+                s += encoder[i * n + c] * regression[i * n + j]
+            decoder[j] = s
+        for j in range(n):
+            for k in range(columns):
+                proj_out[c * columns + k] += decoder[j] * x[j * columns + k]
+            var along: Float64 = 0.0
+            for i in range(n):
+                along += decoder[i] * gram[i * n + j]
+            captured += along * (2.0 * encoder[j * n + c] - decoder[j])
+        expl_out[c] = captured / total if total > 0.0 else captured
+    _free(x_cond)
+    _free(gram)
+    _free(cross)
     _free(vals)
     _free(vecs)
+    _free(regression)
+    _free(fitted)
+    _free(encoder)
+    _free(decoder)
 
 
 def _fa_core(mat: F64Ptr, d: Int, t: Int, nf: Int, n_iter: Int, load_out: F64Ptr, psi_out: F64Ptr):
@@ -325,7 +381,7 @@ def _fa_core(mat: F64Ptr, d: Int, t: Int, nf: Int, n_iter: Int, load_out: F64Ptr
                 var s: Float64 = 0.0
                 for tt in range(t):
                     s += ez[a * t + tt] * ez[b * t + tt]
-                ezzt[a * nf + b] = Float64(nf) * m_inv[a * nf + b] + s / tf
+                ezzt[a * nf + b] = m_inv[a * nf + b] + s / tf
         for i in range(d):
             for a in range(nf):
                 var s: Float64 = 0.0
@@ -373,10 +429,10 @@ def pca_from_matrix_c(
 
 
 @export
-def demixed_from_matrix_c(
-    mat_addr: Int, n_cond: Int, t: Int, nc: Int, proj_addr: Int, expl_addr: Int
+def demixed_from_array_c(
+    data_addr: Int, n: Int, n_cond: Int, t: Int, nc: Int, proj_addr: Int, expl_addr: Int
 ):
-    _demixed_core(_ptr(mat_addr), n_cond, t, nc, _ptr(proj_addr), _ptr(expl_addr))
+    _demixed_core(_ptr(data_addr), n, n_cond, t, nc, _ptr(proj_addr), _ptr(expl_addr))
 
 
 @export

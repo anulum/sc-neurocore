@@ -6584,77 +6584,96 @@ so that a feature without scatter keeps a finite density.
 ## Module `analysis.spike_stats.dimensionality`
 
 ### Function `spike_train_pca(trains, n_components, bin_size, backend)`
-PCA on a binned spike-count matrix (neurons × time bins).
+Principal components of the binned spike counts of a population.
+
+The components are the leading eigenvectors of the covariance matrix between the
+neurons.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
-    Binary spike trains, one per neuron.
-n_components : int, optional
-    Number of principal components to keep.
-bin_size : int, optional
-    Number of timesteps per bin.
-backend : str, optional
-    ``"auto"`` selects the fastest measured path — the NumPy/LAPACK reference,
-    which outperforms the compiled dense-eigendecomposition backends;
-    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` force a
-    specific path (the compiled backends are kept for cross-language parity
-    and portability).
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One spike train per neuron.
+n_components : int, default=3
+    Number of components to keep, at most one per neuron.
+bin_size : int, default=10
+    Number of time steps per bin.
+backend : str, default="auto"
+    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``; ``"auto"`` takes the
+    NumPy code of ``"python"``.
 
 Returns
 -------
-tuple of numpy.ndarray
-    ``(projected, explained_variance_ratio)``; ``projected`` is
-    ``(n_components, n_bins)``. Empty arrays when no trains are supplied.
+_DimResult
+    The centred counts projected on the components, shape ``(n_components, n_bins)``,
+    and the share of the total variance in every component. Both are empty without
+    trains. A single neuron is returned as its own component.
 
 ### Function `demixed_pca(trains_by_condition, n_components, bin_size, backend)`
-Demixed PCA (Kobak et al. 2016) on condition-mean activity.
+Find directions between neurons that carry the differences between conditions.
 
-Separates condition-dependent variance by projecting the grand-mean-centred
-condition means onto the leading eigenvectors of their covariance.
+This is the demixed principal component analysis of Kobak et al. (2016),
+doi:10.7554/eLife.10989, for one kind of condition. The counts of all neurons form a
+matrix ``X`` with one row per neuron and one column per condition and bin, centred for
+every neuron. ``X_t`` is its mean over the conditions and ``X_c = X - X_t`` the part that
+depends on the condition. The method minimises ``|X_c - F D X|^2`` over encoders ``F`` with
+``n_components`` orthonormal columns and decoders ``D``: ``A = X_c X^+`` is the regression,
+``F`` holds the leading left singular vectors of ``A X`` and ``D = F' A``. The projections
+``D X`` follow the condition with as little as possible of the time course that all
+conditions share. ``X_t`` has components of its own, which are not computed.
+
+The fit has no regularisation (``lambda = 0`` in the paper). With few bins and many
+neurons it follows the noise of single trials, so give it spike counts summed or averaged
+over trials.
 
 Parameters
 ----------
-trains_by_condition : dict
-    ``{condition_id: &#91;binary trains per neuron&#93;}``.
-n_components : int, optional
-    Number of components to keep.
-bin_size : int, optional
-    Number of timesteps per bin.
-backend : str, optional
+trains_by_condition : dict&#91;int, list&#91;np.ndarray&#91;Any, Any&#93;&#93;&#93;
+    For every condition the trains of the same neurons in the same order. Conditions
+    without trains are left out; other numbers of trains are refused with a ``ValueError``.
+n_components : int, default=3
+    Number of components to keep, at most one per neuron.
+bin_size : int, default=10
+    Number of time steps per bin.
+backend : str, default="auto"
     See :func:`spike_train_pca`.
 
 Returns
 -------
-tuple of numpy.ndarray
-    ``(projected, explained_variance_ratio)``; empty arrays when fewer than
-    two conditions carry data.
+_DimResult
+    The projections ``D X``, shape ``(n_components, n_conditions, n_bins)``, conditions in
+    ascending order, and for every component the explained variance
+    ``(|X|^2 - |X - f d X|^2) / |X|^2``, where ``f`` is its column of ``F`` and ``d`` its row
+    of ``D``. Both are empty with fewer than two conditions.
 
 ### Function `factor_analysis(trains, n_factors, bin_size, n_iter, backend)`
-Factor analysis via EM (Rubin & Thayer 1982) on binned activity.
+Fit the factor analysis model to the binned spike counts of a population.
 
-The loadings start from a deterministic PCA initialisation (so the result is
-reproducible and seed-independent) and each EM step solves its symmetric
-positive-definite systems by Cholesky factorisation.
+The centred counts of a bin are ``x = L z + u`` with independent standard normal factors
+``z`` and independent noise ``u`` of variance ``psi_i`` for neuron ``i``. Expectation
+maximisation (Rubin and Thayer 1982, doi:10.1007/BF02293851) raises the likelihood of
+``L`` and ``psi`` in every iteration, with the steps of Ghahramani and Hinton (1996),
+technical report CRG-TR-96-1, equations 4 to 6. The posterior covariance
+``(I + L' Psi^-1 L)^-1`` is the same in all bins and enters ``E&#91;z z'&#93;`` once.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
-    Binary spike trains, one per neuron.
-n_factors : int, optional
-    Number of latent factors.
-bin_size : int, optional
-    Number of timesteps per bin.
-n_iter : int, optional
-    Number of EM iterations.
-backend : str, optional
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One spike train per neuron.
+n_factors : int, default=3
+    Number of factors, at most one per neuron.
+bin_size : int, default=10
+    Number of time steps per bin.
+n_iter : int, default=50
+    Number of iterations, all of which are run.
+backend : str, default="auto"
     See :func:`spike_train_pca`.
 
 Returns
 -------
-tuple of numpy.ndarray
-    ``(loadings, uniquenesses)`` of shapes ``(n_neurons, n_factors)`` and
-    ``(n_neurons,)``.
+_DimResult
+    The loadings ``L``, shape ``(n_neurons, n_factors)``, which are unique up to a
+    rotation of the factors, and the variances ``psi``, shape ``(n_neurons,)``, kept at
+    1e-6 or above. Both are empty without trains.
 
 ---
 

@@ -9,14 +9,11 @@
 
 // Package main exposes a C-ABI shared library
 // (`go build -buildmode=c-shared -o libdimensionality.so`) that the Python
-// dispatcher loads via ctypes. pca_from_matrix_c, demixed_from_matrix_c and
-// factor_analysis_c operate on a pre-binned, mean-centred matrix supplied by the
-// caller, so every backend shares an identical input. The covariance
-// eigendecomposition uses an accurate cyclic-Jacobi solver (no LAPACK is linked
-// into the Go runtime) with descending eigenvalues and sign-canonicalised
-// eigenvectors; factor analysis starts from a deterministic PCA initialisation
-// and solves its symmetric positive-definite systems by Cholesky. Results match
-// the NumPy, Rust, Julia and Mojo backends to floating-point round-off.
+// dispatcher loads via ctypes. pca_from_matrix_c, demixed_from_array_c and
+// factor_analysis_c work on binned counts that the caller has centred for every
+// neuron. The formulas and their sources stand in the Python module. Eigenvalues
+// come from cyclic Jacobi rotations in descending order, and the largest entry of
+// every eigenvector is positive.
 package main
 
 /*
@@ -220,37 +217,94 @@ func pcaFromCentered(mat []float64, d, t, nComp int) ([]float64, []float64) {
 	return proj, explainedRatio(vals, nc)
 }
 
-// demixedFromCentered: demixed PCA of a centred n_cond x t matrix.
-func demixedFromCentered(meanMat []float64, nCond, t, nComp int) ([]float64, []float64) {
-	cov := make([]float64, t*t)
-	denom := float64(nCond)
-	for i := 0; i < t; i++ {
-		for j := i; j < t; j++ {
+// timesTransposed returns A B' (rows x rowsB) for A (rows x inner) and B (rowsB x inner).
+func timesTransposed(a, b []float64, rows, rowsB, inner int) []float64 {
+	out := make([]float64, rows*rowsB)
+	for i := 0; i < rows; i++ {
+		for j := 0; j < rowsB; j++ {
 			s := 0.0
+			for k := 0; k < inner; k++ {
+				s += a[i*inner+k] * b[j*inner+k]
+			}
+			out[i*rowsB+j] = s
+		}
+	}
+	return out
+}
+
+// demixedFromCentered: demixed PCA of the condition-dependent part of an array
+// n x nCond x t → (projections nc x nCond x t, explained variance nc).
+func demixedFromCentered(x []float64, n, nCond, t, nComp int) ([]float64, []float64) {
+	columns := nCond * t
+	xCond := make([]float64, n*columns)
+	for i := 0; i < n; i++ {
+		for tt := 0; tt < t; tt++ {
+			shared := 0.0
 			for c := 0; c < nCond; c++ {
-				s += meanMat[c*t+i] * meanMat[c*t+j]
+				shared += x[i*columns+c*t+tt]
 			}
-			s /= denom
-			cov[i*t+j] = s
-			cov[j*t+i] = s
+			shared /= float64(nCond)
+			for c := 0; c < nCond; c++ {
+				xCond[i*columns+c*t+tt] = x[i*columns+c*t+tt] - shared
+			}
 		}
 	}
-	vals, vecs := jacobiEigen(cov, t)
-	nc := nComp
-	if nc > t {
-		nc = t
-	}
-	proj := make([]float64, nCond*nc)
-	for c := 0; c < nCond; c++ {
-		for k := 0; k < nc; k++ {
-			s := 0.0
-			for j := 0; j < t; j++ {
-				s += meanMat[c*t+j] * vecs[j*t+k]
+	gram := timesTransposed(x, x, n, n, columns)
+	cross := timesTransposed(xCond, x, n, n, columns)
+
+	// The regression X_c X' (X X')^+ over the directions in which X varies.
+	vals, vecs := jacobiEigen(gram, n)
+	regression := make([]float64, n*n)
+	for k := 0; k < n && vals[k] > 1e-10*vals[0]; k++ {
+		for i := 0; i < n; i++ {
+			along := 0.0
+			for j := 0; j < n; j++ {
+				along += cross[i*n+j] * vecs[j*n+k]
 			}
-			proj[c*nc+k] = s
+			for j := 0; j < n; j++ {
+				regression[i*n+j] += along * vecs[j*n+k] / vals[k]
+			}
 		}
 	}
-	return proj, explainedRatio(vals, nc)
+	fitted := timesTransposed(regression, cross, n, n, n)
+	for i := 0; i < n; i++ {
+		for j := i + 1; j < n; j++ {
+			mean := 0.5 * (fitted[i*n+j] + fitted[j*n+i])
+			fitted[i*n+j] = mean
+			fitted[j*n+i] = mean
+		}
+	}
+	_, encoder := jacobiEigen(fitted, n)
+
+	total := 0.0
+	for i := 0; i < n; i++ {
+		total += gram[i*n+i]
+	}
+	nc := min(nComp, n)
+	proj := make([]float64, nc*columns)
+	expl := make([]float64, nc)
+	for c := 0; c < nc; c++ {
+		decoder := make([]float64, n)
+		for j := 0; j < n; j++ {
+			for i := 0; i < n; i++ {
+				decoder[j] += encoder[i*n+c] * regression[i*n+j]
+			}
+		}
+		for j := 0; j < n; j++ {
+			for k := 0; k < columns; k++ {
+				proj[c*columns+k] += decoder[j] * x[j*columns+k]
+			}
+			along := 0.0
+			for i := 0; i < n; i++ {
+				along += decoder[i] * gram[i*n+j]
+			}
+			expl[c] += along * (2.0*encoder[j*n+c] - decoder[j])
+		}
+		if total > 0 {
+			expl[c] /= total
+		}
+	}
+	return proj, expl
 }
 
 // faFromCentered: factor-analysis EM of a centred d x t matrix (deterministic init).
@@ -331,7 +385,7 @@ func faFromCentered(mat []float64, d, t, nFactors, nIter int) ([]float64, []floa
 				for tt := 0; tt < t; tt++ {
 					s += ez[a*t+tt] * ez[b*t+tt]
 				}
-				ezzt[a*nf+b] = float64(nf)*mInv[a*nf+b] + s/tf
+				ezzt[a*nf+b] = mInv[a*nf+b] + s/tf
 			}
 		}
 		matEzT := make([]float64, d*nf)
@@ -381,12 +435,12 @@ func pca_from_matrix_c(matPtr *C.double, d, t, nc C.int, projOut, explOut *C.dou
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(explOut)), ncc), expl)
 }
 
-//export demixed_from_matrix_c
-func demixed_from_matrix_c(matPtr *C.double, nCond, t, nc C.int, projOut, explOut *C.double) {
-	nc2, tt, ncc := int(nCond), int(t), int(nc)
-	mat := unsafe.Slice((*float64)(unsafe.Pointer(matPtr)), nc2*tt)
-	proj, expl := demixedFromCentered(mat, nc2, tt, ncc)
-	copy(unsafe.Slice((*float64)(unsafe.Pointer(projOut)), nc2*ncc), proj)
+//export demixed_from_array_c
+func demixed_from_array_c(dataPtr *C.double, n, nCond, t, nc C.int, projOut, explOut *C.double) {
+	nn, conditions, tt, ncc := int(n), int(nCond), int(t), int(nc)
+	data := unsafe.Slice((*float64)(unsafe.Pointer(dataPtr)), nn*conditions*tt)
+	proj, expl := demixedFromCentered(data, nn, conditions, tt, ncc)
+	copy(unsafe.Slice((*float64)(unsafe.Pointer(projOut)), ncc*conditions*tt), proj)
 	copy(unsafe.Slice((*float64)(unsafe.Pointer(explOut)), ncc), expl)
 }
 

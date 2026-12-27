@@ -929,7 +929,7 @@
           "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 34,
+        "operators": 42,
         "basis": "a"
       },
       "stubs": [

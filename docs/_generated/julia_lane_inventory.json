@@ -481,7 +481,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/analysis/dimensionality.jl",
-      "sha256": "5f650a48bbb5d078adfaaa1c918e08ecabc095edbd8bfc62bea99d3030709354",
+      "sha256": "3d53d74c12079c5d97fa17fad6b5d9ddc3740ab277734445a9e813fce6cccfcc",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9424,7 +9424,7 @@
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/dimensionality.py",
-      "line": 195,
+      "line": 203,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/dimensionality.jl"
     },

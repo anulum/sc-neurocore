@@ -1597,10 +1597,7 @@ fn py_spike_train_pca(
     n_components: usize,
     bin_size: usize,
 ) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
+    let vecs: Vec<Vec<i32>> = trains.iter().map(|t| t.as_array().to_vec()).collect();
     let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
     let (proj, expl) = analysis::dimensionality::spike_train_pca(&refs, n_components, bin_size);
     (proj.into_pyarray(py).into(), expl.into_pyarray(py).into())
@@ -1613,21 +1610,18 @@ fn py_demixed_pca(
     conditions: Vec<Vec<PyReadonlyArray1<'_, i32>>>,
     n_components: usize,
     bin_size: usize,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
+) -> PyResult<ArrayPair> {
     let vecs: Vec<Vec<Vec<i32>>> = conditions
         .iter()
-        .map(|cond| {
-            cond.iter()
-                .map(|t| t.as_slice().unwrap().to_vec())
-                .collect()
-        })
+        .map(|cond| cond.iter().map(|t| t.as_array().to_vec()).collect())
         .collect();
     let refs: Vec<Vec<&[i32]>> = vecs
         .iter()
         .map(|cond| cond.iter().map(|v| v.as_slice()).collect())
         .collect();
-    let (proj, expl) = analysis::dimensionality::demixed_pca(&refs, n_components, bin_size);
-    (proj.into_pyarray(py).into(), expl.into_pyarray(py).into())
+    let (proj, expl) = analysis::dimensionality::demixed_pca(&refs, n_components, bin_size)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok((proj.into_pyarray(py).into(), expl.into_pyarray(py).into()))
 }
 
 #[pyfunction]
@@ -1639,10 +1633,7 @@ fn py_factor_analysis(
     bin_size: usize,
     n_iter: usize,
 ) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
+    let vecs: Vec<Vec<i32>> = trains.iter().map(|t| t.as_array().to_vec()).collect();
     let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
     let (loadings, psi) =
         analysis::dimensionality::factor_analysis(&refs, n_factors, bin_size, n_iter);
@@ -1664,23 +1655,28 @@ fn py_pca_components(
     n_components: usize,
 ) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
     let shape = mat.shape();
-    let data: Vec<f64> = mat.as_slice().unwrap().to_vec();
+    let data: Vec<f64> = mat.as_array().iter().copied().collect();
     let (proj, expl) =
         analysis::dimensionality::pca_from_centered(&data, shape[0], shape[1], n_components);
     (proj.into_pyarray(py).into(), expl.into_pyarray(py).into())
 }
 
 #[pyfunction]
-#[pyo3(signature = (mean_mat, n_components=3))]
+#[pyo3(signature = (data, n_components=3))]
 fn py_demixed_components(
     py: Python<'_>,
-    mean_mat: PyReadonlyArray2<'_, f64>,
+    data: numpy::PyReadonlyArray3<'_, f64>,
     n_components: usize,
 ) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let shape = mean_mat.shape();
-    let data: Vec<f64> = mean_mat.as_slice().unwrap().to_vec();
-    let (proj, expl) =
-        analysis::dimensionality::demixed_from_centered(&data, shape[0], shape[1], n_components);
+    let shape = data.shape();
+    let data: Vec<f64> = data.as_array().iter().copied().collect();
+    let (proj, expl) = analysis::dimensionality::demixed_from_centered(
+        &data,
+        shape[0],
+        shape[1],
+        shape[2],
+        n_components,
+    );
     (proj.into_pyarray(py).into(), expl.into_pyarray(py).into())
 }
 
@@ -1693,7 +1689,7 @@ fn py_factor_loadings(
     n_iter: usize,
 ) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
     let shape = mat.shape();
-    let data: Vec<f64> = mat.as_slice().unwrap().to_vec();
+    let data: Vec<f64> = mat.as_array().iter().copied().collect();
     let (loadings, psi) =
         analysis::dimensionality::fa_from_centered(&data, shape[0], shape[1], n_factors, n_iter);
     (
