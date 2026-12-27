@@ -2831,6 +2831,7 @@
         "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -2879,6 +2880,7 @@
         "benchmarks/bench_codec_cli.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -2912,6 +2914,7 @@
         "benchmarks/codec_file_workflow.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -2950,6 +2953,7 @@
         "benchmarks/codec_file_workflow.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -3104,6 +3108,7 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -3138,6 +3143,7 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs",
         "engine/src/bindings/waveform_container.rs",
         "engine/src/codecs/waveform_container/background.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -4673,7 +4679,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "engine/src/analysis/waveform.rs"
       ],
       "currency": "outdated",
       "name": "waveform_recording_workflows.json"

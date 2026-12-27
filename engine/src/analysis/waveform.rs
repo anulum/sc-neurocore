@@ -6,247 +6,226 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Spike waveform shape analysis
 
-/// Trough-to-peak width in seconds. Bartho et al. 2004.
-pub fn waveform_width(waveform: &[f64], dt: f64) -> f64 {
+/// Refuse a waveform without a sample.
+fn samples(waveform: &[f64]) -> Result<&[f64], String> {
     if waveform.is_empty() {
-        return f64::NAN;
+        return Err("waveform must have at least one sample".to_string());
     }
-    let trough = waveform
-        .iter()
-        .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-        .unwrap()
-        .0;
-    if trough >= waveform.len() - 1 {
-        return f64::NAN;
-    }
-    let peak = trough
-        + waveform[trough..]
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-            .unwrap()
-            .0;
-    (peak - trough) as f64 * dt
+    Ok(waveform)
 }
 
-/// Peak-to-trough amplitude. Bartho et al. 2004.
-pub fn waveform_amplitude(waveform: &[f64]) -> f64 {
-    if waveform.is_empty() {
-        return 0.0;
-    }
-    let max = waveform.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let min = waveform.iter().cloned().fold(f64::INFINITY, f64::min);
-    max - min
-}
-
-/// Repolarisation slope: max dV/dt after trough. Bean 2007.
-pub fn waveform_repolarization_slope(waveform: &[f64], dt: f64) -> f64 {
-    if waveform.is_empty() {
-        return f64::NAN;
-    }
-    let trough = waveform
-        .iter()
-        .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-        .unwrap()
-        .0;
-    if trough >= waveform.len() - 2 {
-        return f64::NAN;
-    }
-    let post = &waveform[trough..];
-    let mut max_dv = f64::NEG_INFINITY;
-    for i in 0..post.len() - 1 {
-        let dv = (post[i + 1] - post[i]) / dt;
-        if dv > max_dv {
-            max_dv = dv;
+/// The place of the first value that comes `before` all others: the lowest one with `f64::lt`, the
+/// highest one with `f64::gt`. The first NaN counts as the lowest and the highest value.
+fn first(values: &[f64], before: fn(&f64, &f64) -> bool) -> usize {
+    let mut found = 0;
+    for (i, value) in values.iter().enumerate() {
+        if values[found].is_nan() {
+            break;
+        }
+        if value.is_nan() || before(value, &values[found]) {
+            found = i;
         }
     }
-    max_dv
+    found
 }
 
-/// Recovery slope: dV/dt during return to baseline after peak. Bean 2007.
-pub fn waveform_recovery_slope(waveform: &[f64], dt: f64) -> f64 {
-    if waveform.is_empty() {
-        return f64::NAN;
-    }
-    let trough = waveform
-        .iter()
-        .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-        .unwrap()
-        .0;
-    if trough >= waveform.len() - 1 {
-        return f64::NAN;
-    }
-    let peak = trough
-        + waveform[trough..]
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-            .unwrap()
-            .0;
-    if peak >= waveform.len() - 2 {
-        return f64::NAN;
-    }
-    let post = &waveform[peak..];
-    let mut min_dv = f64::INFINITY;
-    for i in 0..post.len() - 1 {
-        let dv = (post[i + 1] - post[i]) / dt;
-        if dv < min_dv {
-            min_dv = dv;
-        }
-    }
-    min_dv
+/// The change per second between neighbouring samples.
+fn slopes(voltage: &[f64], dt: f64) -> Vec<f64> {
+    voltage
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]) / dt)
+        .collect()
 }
 
-/// Half-width: duration at half-minimum amplitude. Bartho et al. 2004.
-pub fn waveform_halfwidth(waveform: &[f64], dt: f64) -> f64 {
-    if waveform.is_empty() {
-        return f64::NAN;
+/// Time (s) from the lowest sample to the highest one after it (Bartho et al. 2004,
+/// doi:10.1152/jn.01170.2003).
+///
+/// The first of equal samples counts. NaN when the waveform ends with the trough or holds a sample
+/// that is not a number; an empty waveform is refused.
+pub fn waveform_width(waveform: &[f64], dt: f64) -> Result<f64, String> {
+    let trough = first(samples(waveform)?, f64::lt);
+    if trough + 1 >= waveform.len() || waveform[trough].is_nan() {
+        return Ok(f64::NAN);
     }
-    let trough_val = waveform.iter().cloned().fold(f64::INFINITY, f64::min);
-    let half_val = trough_val / 2.0;
-    let below: Vec<usize> = waveform
-        .iter()
-        .enumerate()
-        .filter(|(_, &v)| v < half_val)
-        .map(|(i, _)| i)
-        .collect();
-    if below.len() < 2 {
-        return f64::NAN;
-    }
-    (below[below.len() - 1] - below[0]) as f64 * dt
+    Ok(first(&waveform[trough..], f64::gt) as f64 * dt)
 }
 
-/// Peak-to-trough ratio. Bartho et al. 2004.
-pub fn waveform_pt_ratio(waveform: &[f64]) -> f64 {
-    if waveform.is_empty() {
-        return f64::NAN;
+/// Difference of the highest and the lowest sample. An empty waveform is refused.
+pub fn waveform_amplitude(waveform: &[f64]) -> Result<f64, String> {
+    let voltage = samples(waveform)?;
+    Ok(voltage[first(voltage, f64::gt)] - voltage[first(voltage, f64::lt)])
+}
+
+/// Steepest rise per second between two samples from the trough on.
+///
+/// NaN when fewer than two samples follow the trough; an empty waveform is refused.
+pub fn waveform_repolarization_slope(waveform: &[f64], dt: f64) -> Result<f64, String> {
+    let trough = first(samples(waveform)?, f64::lt);
+    if trough + 2 >= waveform.len() {
+        return Ok(f64::NAN);
     }
-    let trough = waveform
-        .iter()
-        .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-        .unwrap()
-        .0;
-    let trough_val = waveform[trough].abs();
-    if trough >= waveform.len() - 1 || trough_val < 1e-30 {
-        return f64::NAN;
+    let rises = slopes(&waveform[trough..], dt);
+    Ok(rises[first(&rises, f64::gt)])
+}
+
+/// Steepest fall per second between two samples from the highest one after the trough on.
+///
+/// Below 0 where the waveform falls after its peak. NaN when fewer than two samples follow the peak;
+/// an empty waveform is refused.
+pub fn waveform_recovery_slope(waveform: &[f64], dt: f64) -> Result<f64, String> {
+    let trough = first(samples(waveform)?, f64::lt);
+    let peak = trough + first(&waveform[trough..], f64::gt);
+    if peak + 2 >= waveform.len() {
+        return Ok(f64::NAN);
     }
-    let peak_val = waveform[trough..]
-        .iter()
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max);
-    peak_val.abs() / trough_val
+    let falls = slopes(&waveform[peak..], dt);
+    Ok(falls[first(&falls, f64::lt)])
+}
+
+/// How long (s) the trough of a spike is deeper than half of its depth.
+///
+/// The width at half amplitude, one of the two durations by which extracellular spikes are told
+/// apart (Bartho et al. 2004, doi:10.1152/jn.01170.2003). The baseline is zero. Between two samples
+/// the waveform is taken as a straight line, so the width is not bound to whole samples.
+///
+/// NaN when the waveform does not go below zero or does not cross half of the depth on both sides of
+/// the trough; an empty waveform is refused.
+pub fn waveform_halfwidth(waveform: &[f64], dt: f64) -> Result<f64, String> {
+    let voltage = samples(waveform)?;
+    let trough = first(voltage, f64::lt);
+    let half = voltage[trough] / 2.0;
+    let above = |value: &f64| *value >= half;
+    let before = voltage[..trough].iter().rposition(above);
+    let after = voltage[trough..].iter().position(above);
+    let (true, Some(left), Some(steps)) = (voltage[trough] < 0.0, before, after) else {
+        return Ok(f64::NAN);
+    };
+    let right = trough + steps;
+    let start = left as f64 + (voltage[left] - half) / (voltage[left] - voltage[left + 1]);
+    let end = right as f64 - (voltage[right] - half) / (voltage[right] - voltage[right - 1]);
+    Ok((end - start) * dt)
+}
+
+/// Size of the highest sample after the trough divided by the size of the trough.
+///
+/// NaN when the waveform ends with the trough or the trough is zero (below 1e-30); an empty waveform
+/// is refused.
+pub fn waveform_pt_ratio(waveform: &[f64]) -> Result<f64, String> {
+    let trough = first(samples(waveform)?, f64::lt);
+    let depth = waveform[trough].abs();
+    if trough + 1 >= waveform.len() || depth < 1e-30 {
+        return Ok(f64::NAN);
+    }
+    let later = &waveform[trough..];
+    Ok(later[first(later, f64::gt)].abs() / depth)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn typical_waveform() -> Vec<f64> {
-        // Simulated extracellular action potential shape
-        vec![
-            0.0, 0.1, 0.0, -0.3, -0.8, -1.0, -0.7, -0.2, 0.3, 0.5, 0.4, 0.2, 0.1, 0.0,
-        ]
+    /// A spike with its trough of -1 at sample 5 and its peak of 0.5 at sample 9.
+    const SPIKE: [f64; 14] = [
+        0.0, 0.1, 0.0, -0.3, -0.8, -1.0, -0.7, -0.2, 0.3, 0.5, 0.4, 0.2, 0.1, 0.0,
+    ];
+
+    fn assert_close(got: Result<f64, String>, wanted: f64) {
+        let got = got.unwrap();
+        assert!((got - wanted).abs() < 1e-12, "{got} is not {wanted}");
+    }
+
+    fn assert_nan(got: Result<f64, String>) {
+        assert!(got.unwrap().is_nan());
     }
 
     #[test]
-    fn test_waveform_width() {
-        let wf = typical_waveform();
-        let dt = 1.0 / 30000.0;
-        let w = waveform_width(&wf, dt);
-        // Trough at index 5, peak after at index 9 -> 4 samples
-        assert!((w - 4.0 * dt).abs() < 1e-12);
+    fn a_spike_has_the_values_by_hand() {
+        // Four steps from the trough to the peak; the steepest rise is that from -0.2 to 0.3 and the
+        // steepest fall that from 0.4 to 0.2.
+        assert_close(waveform_width(&SPIKE, 0.5), 2.0);
+        assert_close(waveform_amplitude(&SPIKE), 1.5);
+        assert_close(waveform_repolarization_slope(&SPIKE, 0.5), 1.0);
+        assert_close(waveform_recovery_slope(&SPIKE, 0.5), -0.4);
+        assert_close(waveform_pt_ratio(&SPIKE), 0.5);
     }
 
     #[test]
-    fn test_waveform_width_empty() {
-        assert!(waveform_width(&[], 1.0 / 30000.0).is_nan());
+    fn the_first_of_two_equal_peaks_counts() {
+        // The flat peak begins two steps after the trough and falls only later, with 1 per step.
+        let flat = [0.0, -1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0];
+        assert_close(waveform_width(&flat, 1.0), 2.0);
+        assert_close(waveform_recovery_slope(&flat, 1.0), -1.0);
+        assert_close(waveform_recovery_slope(&flat[..6], 1.0), 0.0);
+        assert_close(waveform_width(&[-1.0, 1.0, -1.0, 2.0], 1.0), 3.0);
+        assert_close(waveform_width(&[0.5; 10], 1.0), 0.0);
     }
 
     #[test]
-    fn test_waveform_amplitude() {
-        let wf = typical_waveform();
-        let amp = waveform_amplitude(&wf);
-        // max=0.5, min=-1.0 -> 1.5
-        assert!((amp - 1.5).abs() < 1e-12);
+    fn the_half_width_is_measured_between_the_crossings() {
+        // Half of the depth is crossed 0.4 steps after sample 3 and 0.4 steps after sample 6.
+        assert_close(waveform_halfwidth(&SPIKE, 0.5), 1.5);
+        // The sides of a triangle with a base of eight steps are four steps apart at half height.
+        let triangle = [0.0, 0.0, -1.0, -2.0, -3.0, -4.0, -3.0, -2.0, -1.0, 0.0];
+        assert_close(waveform_halfwidth(&triangle, 0.5), 2.0);
+        // A second dip after the spike does not count.
+        assert_close(waveform_halfwidth(&[0.0, -4.0, 0.0, -3.0, 0.0], 1.0), 1.0);
     }
 
     #[test]
-    fn test_waveform_amplitude_empty() {
-        assert_eq!(waveform_amplitude(&[]), 0.0);
+    fn a_trough_without_both_sides_has_no_half_width() {
+        for waveform in [
+            &[-1.0, -0.8, 0.0][..],
+            &[0.0, -0.8, -1.0],
+            &[0.0, -1.0, -0.8],
+            &[1.0, 0.5, 1.0],
+            &[0.0, 0.0, 0.0],
+            &[-1.0],
+        ] {
+            assert_nan(waveform_halfwidth(waveform, 1.0));
+        }
     }
 
     #[test]
-    fn test_repolarization_slope() {
-        let wf = typical_waveform();
-        let dt = 1.0 / 30000.0;
-        let slope = waveform_repolarization_slope(&wf, dt);
-        assert!(slope > 0.0);
-        // Max positive derivative after trough at index 5
-        // Steepest rise: index 7->8: 0.3-(-0.2)=0.5
-        let expected = 0.5 / dt;
-        assert!((slope - expected).abs() < 1e-6);
+    fn a_waveform_that_ends_too_early_has_no_value() {
+        let ends = [0.0, -1.0];
+        assert_nan(waveform_width(&ends, 1.0));
+        assert_nan(waveform_pt_ratio(&ends));
+        assert_nan(waveform_repolarization_slope(&[0.0, -1.0, 0.5], 1.0));
+        assert_nan(waveform_recovery_slope(&[0.0, -1.0, 0.5, 0.0], 1.0));
+        assert_nan(waveform_pt_ratio(&[0.0, 1.0, 2.0]));
+        for shape in [
+            waveform_width,
+            waveform_repolarization_slope,
+            waveform_recovery_slope,
+        ] {
+            assert_nan(shape(&[5.0], 1.0));
+        }
+        assert_eq!(waveform_amplitude(&[5.0]), Ok(0.0));
     }
 
     #[test]
-    fn test_recovery_slope() {
-        let wf = typical_waveform();
-        let dt = 1.0 / 30000.0;
-        let slope = waveform_recovery_slope(&wf, dt);
-        // Should be negative (descending from peak)
-        assert!(slope < 0.0);
+    fn a_sample_that_is_no_number_is_carried_on() {
+        let broken = [0.0, -1.0, f64::NAN, 0.5, 0.2, 0.0];
+        assert_nan(waveform_width(&broken, 1.0));
+        assert_nan(waveform_amplitude(&broken));
+        assert_nan(waveform_repolarization_slope(&broken, 1.0));
+        assert_nan(waveform_recovery_slope(&broken, 1.0));
+        assert_nan(waveform_halfwidth(&broken, 1.0));
+        assert_nan(waveform_pt_ratio(&broken));
     }
 
     #[test]
-    fn test_halfwidth() {
-        let wf = typical_waveform();
-        let dt = 1.0 / 30000.0;
-        let hw = waveform_halfwidth(&wf, dt);
-        // trough_val = -1.0, half_val = -0.5
-        // Below -0.5: indices 4 (-0.8), 5 (-1.0), 6 (-0.7) -> span = (6-4)*dt = 2*dt
-        assert!((hw - 2.0 * dt).abs() < 1e-12);
-    }
-
-    #[test]
-    fn test_pt_ratio() {
-        let wf = typical_waveform();
-        let ratio = waveform_pt_ratio(&wf);
-        // trough_val = 1.0, peak after trough = 0.5
-        assert!((ratio - 0.5).abs() < 1e-12);
-    }
-
-    #[test]
-    fn test_pt_ratio_no_peak() {
-        let wf = vec![0.0, -1.0];
-        assert!(waveform_pt_ratio(&wf).is_nan());
-    }
-
-    #[test]
-    fn test_flat_waveform() {
-        let wf = vec![0.5; 10];
-        // flat -> min_by picks first index (0), max after it spans to end
-        // trough at 0, peak at 0 (all equal) -> width = 0
-        // Actually argmax of [0.5, 0.5, ...] picks idx 0 relative -> peak - trough = 0
-        let w = waveform_width(&wf, 1.0 / 30000.0);
-        // For flat waveform, trough=0, max from [0..] is also 0, so width = 0
-        assert!(w.abs() < 1e-6 || w >= 0.0, "Width for flat waveform: {w}");
-    }
-
-    #[test]
-    fn test_single_sample() {
-        assert!(waveform_width(&[1.0], 0.001).is_nan());
-        assert!((waveform_amplitude(&[5.0])).abs() < 1e-12);
-    }
-
-    #[test]
-    fn test_negative_only_waveform() {
-        let wf = vec![-0.5, -1.0, -0.3];
-        let dt = 1.0 / 30000.0;
-        let w = waveform_width(&wf, dt);
-        // trough at 1, peak after at 2 -> 1 sample
-        assert!((w - dt).abs() < 1e-12);
+    fn an_empty_waveform_is_refused() {
+        let message = Err("waveform must have at least one sample".to_string());
+        for shape in [
+            waveform_width,
+            waveform_repolarization_slope,
+            waveform_recovery_slope,
+            waveform_halfwidth,
+        ] {
+            assert_eq!(shape(&[], 1.0), message);
+        }
+        assert_eq!(waveform_amplitude(&[]), message);
+        assert_eq!(waveform_pt_ratio(&[]), message);
     }
 }

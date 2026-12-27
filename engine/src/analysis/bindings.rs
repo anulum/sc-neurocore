@@ -1016,38 +1016,56 @@ fn py_power_spectrum(
 
 // ── Waveform PyO3 wrappers (P0-A: spike_stats/waveform) ─────────
 
+/// Return the time (s) from the lowest sample to the highest one after it.
+/// NaN where the waveform has no such part; an empty waveform is refused.
 #[pyfunction]
 #[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
-fn py_waveform_width(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> f64 {
-    analysis::waveform::waveform_width(waveform.as_slice().unwrap(), dt)
+fn py_waveform_width(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_width(samples, dt).map_err(PyValueError::new_err)
 }
 
+/// Return the difference of the highest and the lowest sample.
+/// An empty waveform is refused.
 #[pyfunction]
-fn py_waveform_amplitude(waveform: PyReadonlyArray1<'_, f64>) -> f64 {
-    analysis::waveform::waveform_amplitude(waveform.as_slice().unwrap())
+fn py_waveform_amplitude(waveform: PyReadonlyArray1<'_, f64>) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_amplitude(samples).map_err(PyValueError::new_err)
 }
 
-#[pyfunction]
-#[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
-fn py_waveform_repolarization_slope(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> f64 {
-    analysis::waveform::waveform_repolarization_slope(waveform.as_slice().unwrap(), dt)
-}
-
-#[pyfunction]
-#[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
-fn py_waveform_recovery_slope(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> f64 {
-    analysis::waveform::waveform_recovery_slope(waveform.as_slice().unwrap(), dt)
-}
-
+/// Return the steepest rise per second after the lowest sample.
+/// NaN where the waveform has no such part; an empty waveform is refused.
 #[pyfunction]
 #[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
-fn py_waveform_halfwidth(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> f64 {
-    analysis::waveform::waveform_halfwidth(waveform.as_slice().unwrap(), dt)
+fn py_waveform_repolarization_slope(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_repolarization_slope(samples, dt).map_err(PyValueError::new_err)
 }
 
+/// Return the steepest fall per second after the peak that follows the trough.
+/// NaN where the waveform has no such part; an empty waveform is refused.
 #[pyfunction]
-fn py_waveform_pt_ratio(waveform: PyReadonlyArray1<'_, f64>) -> f64 {
-    analysis::waveform::waveform_pt_ratio(waveform.as_slice().unwrap())
+#[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
+fn py_waveform_recovery_slope(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_recovery_slope(samples, dt).map_err(PyValueError::new_err)
+}
+
+/// Return how long (s) the trough is deeper than half of its depth.
+/// NaN where the waveform has no such part; an empty waveform is refused.
+#[pyfunction]
+#[pyo3(signature = (waveform, dt=3.3333333333333335e-05))]
+fn py_waveform_halfwidth(waveform: PyReadonlyArray1<'_, f64>, dt: f64) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_halfwidth(samples, dt).map_err(PyValueError::new_err)
+}
+
+/// Return the size of the peak after the trough divided by that of the trough.
+/// An empty waveform is refused.
+#[pyfunction]
+fn py_waveform_pt_ratio(waveform: PyReadonlyArray1<'_, f64>) -> PyResult<f64> {
+    let samples = contiguous(&waveform, "waveform")?;
+    analysis::waveform::waveform_pt_ratio(samples).map_err(PyValueError::new_err)
 }
 
 // ── Point process PyO3 wrappers (P0-A: spike_stats/point_process) ──
