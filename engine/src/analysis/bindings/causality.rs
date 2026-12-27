@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Causality array shapes and VAR worker admission
 
-//! Serial Granger and parallel VAR boundary contracts, preserving core mathematics.
+//! Serial Granger and parallel VAR boundary contracts.
 
 use numpy::{IntoPyArray, PyArray1};
 use pyo3::exceptions::PyValueError;
@@ -15,7 +15,7 @@ use pyo3::prelude::*;
 use super::arrays::{contiguous, matrix_size, readonly};
 use crate::{analysis::causality, runtime_control_binding::ensure_parallel_runtime};
 
-/// Register the five existing causality functions with their original signatures.
+/// Register the five causality functions.
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(py_pairwise_granger_causality, module)?)?;
     module.add_function(wrap_pyfunction!(py_conditional_granger_causality, module)?)?;
@@ -25,27 +25,36 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-fn bins(length: usize, bin_size: usize) -> PyResult<usize> {
-    if bin_size == 0 {
-        return Err(PyValueError::new_err("bin_size must be positive"));
+fn positive(value: usize, name: &str) -> PyResult<()> {
+    if value == 0 {
+        return Err(PyValueError::new_err(format!(
+            "{name} must be a positive integer"
+        )));
     }
-    Ok((length / bin_size).max(1))
+    Ok(())
 }
 
-fn serial_fit(lengths: &[usize], bin_size: usize, order: usize, factor: usize) -> PyResult<bool> {
-    let n = bins(lengths.iter().copied().min().unwrap_or(0), bin_size)?;
-    if order == 0 || order >= n.div_ceil(2) {
+/// The number of bins of a train. One that is shorter than a bin counts as one.
+fn bins(length: usize, bin_size: usize) -> usize {
+    (length / bin_size).max(1)
+}
+
+/// Whether there are more bins than unknowns: one per past bin of each series, and the constant.
+fn serial_fit(lengths: &[usize], bin_size: usize, order: usize, series: usize) -> PyResult<bool> {
+    positive(bin_size, "bin_size")?;
+    positive(order, "order")?;
+    let n = bins(lengths.iter().copied().min().unwrap_or(0), bin_size);
+    let columns = order.saturating_mul(series).saturating_add(1);
+    if n.saturating_sub(order) <= columns {
         return Ok(false);
     }
-    let columns = matrix_size(order, factor)?;
     matrix_size(n - order, columns)?;
     matrix_size(columns, columns)?;
     Ok(true)
 }
 
 /// Return serial pairwise Granger causality for contiguous int32 trains.
-/// Zero order or insufficient common bins return zero without workers.
-/// Positive bin sizes and representable used OLS dimensions are required.
+/// No more common bins than coefficients return zero. A bin size and an order of zero are refused.
 #[pyfunction]
 #[pyo3(signature = (source, target, bin_size=10, order=5))]
 fn py_pairwise_granger_causality(
@@ -65,8 +74,7 @@ fn py_pairwise_granger_causality(
 }
 
 /// Return serial conditional Granger causality for contiguous int32 trains.
-/// Common-bin truncation, zero-order and insufficient-data results remain zero.
-/// Validate bin size and used OLS storage before the original serial computation.
+/// The past of the condition stands in both regressions; otherwise as the pairwise form.
 #[pyfunction]
 #[pyo3(signature = (source, target, condition, bin_size=10, order=5))]
 fn py_conditional_granger_causality(
@@ -108,29 +116,28 @@ fn spectral(
         .iter()
         .map(|train| contiguous(train, "trains"))
         .collect::<PyResult<_>>()?;
+    positive(bin_size, "bin_size")?;
+    positive(order, "order")?;
+    positive(n_freqs, "n_freqs")?;
     let d = refs.len();
-    if d == 0 {
-        return Ok((Vec::<f64>::new().into_pyarray(py).into(), 0, n_freqs));
+    let Some(first) = refs.first() else {
+        return Err(PyValueError::new_err(
+            "trains must contain at least one spike train",
+        ));
+    };
+    let t = bins(first.len(), bin_size);
+    if refs.iter().any(|train| bins(train.len(), bin_size) != t) {
+        return Err(PyValueError::new_err(
+            "all trains must have the same number of bins",
+        ));
     }
-    let t = bins(refs[0].len(), bin_size)?;
     let square = matrix_size(d, d)?;
     matrix_size(square, n_freqs)?;
     matrix_size(square, 2)?;
     matrix_size(square, order)?;
     if t > order.saturating_add(1) {
-        if order == 0 {
-            return Err(PyValueError::new_err(
-                "order must be positive for a fitted VAR model",
-            ));
-        }
-        for train in &refs {
-            if bins(train.len(), bin_size)? < t {
-                return Err(PyValueError::new_err(
-                    "each train must contain at least the first train's binned length",
-                ));
-            }
-        }
-        let columns = matrix_size(order, d)?;
+        // One column per past bin of each train, and the constant.
+        let columns = matrix_size(order, d)? + 1;
         matrix_size(columns, columns)?;
         matrix_size(columns, t - order)?;
         matrix_size(d, t - order)?;
@@ -140,9 +147,9 @@ fn spectral(
     Ok((output.into_pyarray(py).into(), size, n_freqs))
 }
 
-/// Return flat spectral Granger values in neuron-by-neuron-by-frequency order.
-/// Actual VAR fitting requires positive order and each train's used prefix.
-/// Short first-train data retain the serial identity-covariance fallback.
+/// Return flat spectral Granger values in target-by-source-by-frequency order.
+/// Every pair has a model of its own; the frequencies run from 0 to half a cycle per bin.
+/// All trains need the same number of bins; too few of them for a fit give 0.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=10, order=5, n_freqs=64))]
 fn py_spectral_granger_causality(
@@ -162,9 +169,8 @@ fn py_spectral_granger_causality(
     )
 }
 
-/// Return flat partial directed coherence using the original VAR spectral matrix.
-/// Admit workers only for the actual fit; zero frequencies still perform that fit.
-/// Empty train lists return empty output with the supplied frequency metadata.
+/// Return flat partial directed coherence in target-by-source-by-frequency order.
+/// All trains need the same number of bins; too few of them for a fit give 1 on the diagonal.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=10, order=5, n_freqs=64))]
 fn py_partial_directed_coherence(
@@ -184,9 +190,8 @@ fn py_partial_directed_coherence(
     )
 }
 
-/// Return flat directed transfer values using the original complex LU inversion.
-/// Validate used dimensions and train lengths before admitting the shared workers.
-/// Readonly inputs, unused longer tails and no-fit fallback remain accepted.
+/// Return flat directed transfer values in target-by-source-by-frequency order.
+/// All trains need the same number of bins; too few of them for a fit give 1 on the diagonal.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=10, order=5, n_freqs=64))]
 fn py_directed_transfer_function(

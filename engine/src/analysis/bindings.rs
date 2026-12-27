@@ -19,7 +19,8 @@ use arrays::contiguous;
 
 use crate::analysis;
 use numpy::{
-    IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods,
+    Element, IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2,
+    PyUntypedArrayMethods,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -378,8 +379,56 @@ fn py_sample_entropy(
     ))
 }
 
+// ── Shared by the wrappers below ────────────────────────────────
+
+/// The number of cases per bin and the centres of the bins.
+type Histogram = (Py<PyArray1<i64>>, Py<PyArray1<f64>>);
+
+/// Values and the lags, frequencies or times that they belong to.
+fn curve(py: Python<'_>, result: Result<(Vec<f64>, Vec<f64>), String>) -> PyResult<ArrayPair> {
+    let (values, positions) = result.map_err(PyValueError::new_err)?;
+    Ok((
+        values.into_pyarray(py).into(),
+        positions.into_pyarray(py).into(),
+    ))
+}
+
+fn matrix(py: Python<'_>, result: Result<Vec<Vec<f64>>, String>) -> PyResult<Py<PyArray2<f64>>> {
+    let rows = result.map_err(PyValueError::new_err)?;
+    Ok(PyArray2::from_vec2(py, &rows)?.into())
+}
+
+/// Borrow every train of a list.
+fn all_contiguous<'a, T: Element>(
+    trains: &'a [PyReadonlyArray1<'_, T>],
+    name: &str,
+) -> PyResult<Vec<&'a [T]>> {
+    trains.iter().map(|train| contiguous(train, name)).collect()
+}
+
+/// The spike trains of one neuron: a row per trial, or a single train.
+#[derive(FromPyObject)]
+enum Trials<'py> {
+    Many(PyReadonlyArray2<'py, i32>),
+    One(PyReadonlyArray1<'py, i32>),
+}
+
+impl Trials<'_> {
+    fn rows(&self) -> Vec<Vec<i32>> {
+        match self {
+            Trials::Many(trials) => {
+                let rows = trials.as_array();
+                rows.rows().into_iter().map(|row| row.to_vec()).collect()
+            }
+            Trials::One(train) => vec![train.as_array().to_vec()],
+        }
+    }
+}
+
 // ── Correlation PyO3 wrappers (P0-A: spike_stats/correlation) ────
 
+/// Return the normalised cross-correlogram of two trains and its lags (ms).
+/// A negative lag and a step that is not above 0 are refused.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, max_lag_ms=50.0, dt=0.001))]
 fn py_cross_correlation(
@@ -388,33 +437,31 @@ fn py_cross_correlation(
     train_b: PyReadonlyArray1<'_, i32>,
     max_lag_ms: f64,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    let (cc, lags) = analysis::correlation::cross_correlation(a, b, max_lag_ms, dt);
-    (cc.into_pyarray(py).into(), lags.into_pyarray(py).into())
+) -> PyResult<ArrayPair> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    curve(
+        py,
+        analysis::correlation::cross_correlation(a, b, max_lag_ms, dt),
+    )
 }
 
+/// Return the Pearson correlation of every two trains.
+/// NaN for a train that does not vary; no trains give the shape `(1, 0)`.
 #[pyfunction]
 #[pyo3(signature = (trains, dt=0.001))]
 fn py_pairwise_correlation(
     py: Python<'_>,
     trains: Vec<PyReadonlyArray1<'_, i32>>,
     dt: f64,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::correlation::pairwise_correlation(&refs, dt);
-    let n = mat.len();
-    let flat: Vec<f64> = mat.into_iter().flatten().collect();
-    numpy::PyArray2::from_vec2(py, &flat.chunks(n).map(|c| c.to_vec()).collect::<Vec<_>>())
-        .unwrap()
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let trains = all_contiguous(&trains, "trains")?;
+    let rows = analysis::correlation::pairwise_correlation(&trains, dt);
+    matrix(py, Ok(rows))
 }
 
+/// Return the event synchronisation of two trains; 0 when a train has no spike.
+/// Spikes at most `tau_ms` apart are a pair, counted in whole steps.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001, tau_ms=5.0))]
 fn py_event_synchronization(
@@ -422,26 +469,33 @@ fn py_event_synchronization(
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     tau_ms: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::correlation::event_synchronization(a, b, dt, tau_ms)
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    analysis::correlation::event_synchronization(a, b, dt, tau_ms).map_err(PyValueError::new_err)
 }
 
+/// Return the coherence of two trains, averaged over segments, and its frequencies (Hz).
+/// `segment` is the number of samples per segment; without it there are eight.
 #[pyfunction]
-#[pyo3(signature = (train_a, train_b, dt=0.001))]
+#[pyo3(signature = (train_a, train_b, dt=0.001, segment=None))]
 fn py_spike_train_coherence(
     py: Python<'_>,
     train_a: PyReadonlyArray1<'_, i32>,
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    let (coh, freqs) = analysis::correlation::spike_train_coherence(a, b, dt);
-    (coh.into_pyarray(py).into(), freqs.into_pyarray(py).into())
+    segment: Option<usize>,
+) -> PyResult<ArrayPair> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    curve(
+        py,
+        analysis::correlation::spike_train_coherence(a, b, dt, segment),
+    )
 }
 
+/// Return the spike time tiling coefficient of two trains; 0 when a train has no spike.
+/// `delta_ms` is the reach of a tile to each side of a spike, counted in whole steps.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001, delta_ms=5.0))]
 fn py_spike_time_tiling_coefficient(
@@ -449,81 +503,76 @@ fn py_spike_time_tiling_coefficient(
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     delta_ms: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
     analysis::correlation::spike_time_tiling_coefficient(a, b, dt, delta_ms)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the sum (s) of the autocorrelation of a train over the lags after 0.
+/// A negative lag and a step that is not above 0 are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, max_lag_ms=100.0))]
 fn py_autocorrelation_time(
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
     max_lag_ms: f64,
-) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::correlation::autocorrelation_time(data, dt, max_lag_ms)
+) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    analysis::correlation::autocorrelation_time(train, dt, max_lag_ms)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the noise correlation of neurons over repeated trials.
+/// `trains` holds one int32 array of trials by steps per neuron, with two trials or more.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=50))]
 fn py_noise_correlation(
     py: Python<'_>,
-    trains: Vec<PyReadonlyArray1<'_, i32>>,
+    trains: Vec<Trials<'_>>,
     bin_size: usize,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::correlation::noise_correlation(&refs, bin_size);
-    let rows: Vec<Vec<f64>> = mat.into_iter().collect();
-    let n = rows.len();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [n, n], false))
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let neurons: Vec<_> = trains.iter().map(Trials::rows).collect();
+    matrix(
+        py,
+        analysis::correlation::noise_correlation(&neurons, bin_size),
+    )
 }
 
+/// Return the correlation of the neurons' mean responses over time.
+/// `trains` holds one int32 array of trials by steps per neuron, or a single train.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=50))]
 fn py_signal_correlation(
     py: Python<'_>,
-    trains: Vec<PyReadonlyArray1<'_, i32>>,
+    trains: Vec<Trials<'_>>,
     bin_size: usize,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::correlation::signal_correlation(&refs, bin_size);
-    let rows: Vec<Vec<f64>> = mat.into_iter().collect();
-    let n = rows.len();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [n, n], false))
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let neurons: Vec<_> = trains.iter().map(Trials::rows).collect();
+    matrix(
+        py,
+        analysis::correlation::signal_correlation(&neurons, bin_size),
+    )
 }
 
+/// Return the joint PSTH of two neurons without the part of their rates.
+/// Each train is an int32 array of trials by steps with two trials or more; rows are the bins of the
+/// first neuron.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, bin_size=10))]
 fn py_joint_psth(
     py: Python<'_>,
-    train_a: PyReadonlyArray1<'_, i32>,
-    train_b: PyReadonlyArray1<'_, i32>,
+    train_a: Trials<'_>,
+    train_b: Trials<'_>,
     bin_size: usize,
-) -> Py<PyArray2<f64>> {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    let (flat, n) = analysis::correlation::joint_psth(a, b, bin_size);
-    if n == 0 {
-        return numpy::PyArray2::zeros(py, [0, 0], false).into();
-    }
-    let rows: Vec<Vec<f64>> = flat.chunks(n).map(|c| c.to_vec()).collect();
-    numpy::PyArray2::from_vec2(py, &rows).unwrap().into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let neurons = [train_a.rows(), train_b.rows()];
+    matrix(py, analysis::correlation::joint_psth(&neurons, bin_size))
 }
 
+/// Return the correlation index of two trains: 1 for as many coincidences as by chance.
+/// Spikes at most `delta_ms` apart are a pair, in whole steps; NaN when a train has no spike.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001, delta_ms=2.0))]
 fn py_coincidence_index(
@@ -531,14 +580,15 @@ fn py_coincidence_index(
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     delta_ms: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::correlation::coincidence_index(a, b, dt, delta_ms)
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    analysis::correlation::coincidence_index(a, b, dt, delta_ms).map_err(PyValueError::new_err)
 }
 
 // ── Distance PyO3 wrappers (P0-A: spike_stats/distance) ─────────
 
+/// Return the van Rossum distance of two trains; NaN without a positive time constant.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001, tau_ms=10.0))]
 fn py_van_rossum_distance(
@@ -546,36 +596,43 @@ fn py_van_rossum_distance(
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     tau_ms: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::distance::van_rossum_distance(a, b, dt, tau_ms)
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    Ok(analysis::distance::van_rossum_distance(a, b, dt, tau_ms))
 }
 
+/// Return the Victor-Purpura distance of two arrays of spike times (s).
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, cost_per_s=1000.0))]
 fn py_victor_purpura_distance(
     times_a: PyReadonlyArray1<'_, f64>,
     times_b: PyReadonlyArray1<'_, f64>,
     cost_per_s: f64,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::victor_purpura_distance(a, b, cost_per_s)
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    Ok(analysis::distance::victor_purpura_distance(
+        a, b, cost_per_s,
+    ))
 }
 
+/// Return the ISI-distance of two trains.
+/// A recording without a length is refused.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001))]
 fn py_isi_distance(
     train_a: PyReadonlyArray1<'_, i32>,
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::distance::isi_distance(a, b, dt)
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    analysis::distance::isi_distance(a, b, dt).map_err(PyValueError::new_err)
 }
 
+/// Return the SPIKE-distance of two arrays of spike times (s).
+/// Times that are not finite and a recording without a length are refused.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0))]
 fn py_spike_distance(
@@ -583,12 +640,14 @@ fn py_spike_distance(
     times_b: PyReadonlyArray1<'_, f64>,
     t_start: f64,
     t_end: f64,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::spike_distance(a, b, t_start, t_end)
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    analysis::distance::spike_distance(a, b, t_start, t_end).map_err(PyValueError::new_err)
 }
 
+/// Return the SPIKE-synchronisation of two arrays of spike times (s); 1 without spikes.
+/// Times that are not finite and a recording without a length are refused.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0))]
 fn py_spike_sync(
@@ -596,12 +655,13 @@ fn py_spike_sync(
     times_b: PyReadonlyArray1<'_, f64>,
     t_start: f64,
     t_end: f64,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::spike_sync(a, b, t_start, t_end)
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    analysis::distance::spike_sync(a, b, t_start, t_end).map_err(PyValueError::new_err)
 }
 
+/// Return the SPIKE-synchronisation in bins of equal width; NaN in a bin without a spike.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, n_bins=50, t_start=0.0, t_end=1.0))]
 fn py_spike_sync_profile(
@@ -611,14 +671,15 @@ fn py_spike_sync_profile(
     n_bins: usize,
     t_start: f64,
     t_end: f64,
-) -> Py<PyArray1<f64>> {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::spike_sync_profile(a, b, n_bins, t_start, t_end)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    let means = analysis::distance::spike_sync_profile(a, b, n_bins, t_start, t_end)
+        .map_err(PyValueError::new_err)?;
+    Ok(means.into_pyarray(py).into())
 }
 
+/// Return the mean SPIKE-distance in bins of equal width.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, n_bins=50, t_start=0.0, t_end=1.0))]
 fn py_spike_profile(
@@ -628,14 +689,15 @@ fn py_spike_profile(
     n_bins: usize,
     t_start: f64,
     t_end: f64,
-) -> Py<PyArray1<f64>> {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::spike_profile(a, b, n_bins, t_start, t_end)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    let means = analysis::distance::spike_profile(a, b, n_bins, t_start, t_end)
+        .map_err(PyValueError::new_err)?;
+    Ok(means.into_pyarray(py).into())
 }
 
+/// Return the mean ISI-distance in bins of equal width.
 #[pyfunction]
 #[pyo3(signature = (binary_train_a, binary_train_b, dt=0.001, n_bins=50))]
 fn py_isi_profile(
@@ -644,28 +706,32 @@ fn py_isi_profile(
     binary_train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     n_bins: usize,
-) -> Py<PyArray1<f64>> {
-    let a = binary_train_a.as_slice().unwrap();
-    let b = binary_train_b.as_slice().unwrap();
-    analysis::distance::isi_profile(a, b, dt, n_bins)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let a = contiguous(&binary_train_a, "binary_train_a")?;
+    let b = contiguous(&binary_train_b, "binary_train_b")?;
+    let means = analysis::distance::isi_profile(a, b, dt, n_bins).map_err(PyValueError::new_err)?;
+    Ok(means.into_pyarray(py).into())
 }
 
+/// Return the adaptive SPIKE-distance of two arrays of spike times (s).
+/// `threshold` (s) is the mean interval below which shifts count less; without it, it is the root mean
+/// square of all intervals.
 #[pyfunction]
-#[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0, cost=0.0))]
+#[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0, threshold=None))]
 fn py_adaptive_spike_distance(
     times_a: PyReadonlyArray1<'_, f64>,
     times_b: PyReadonlyArray1<'_, f64>,
     t_start: f64,
     t_end: f64,
-    cost: f64,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::adaptive_spike_distance(a, b, t_start, t_end, cost)
+    threshold: Option<f64>,
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    analysis::distance::adaptive_spike_distance(a, b, t_start, t_end, threshold)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the similarity of two trains filtered with a Gaussian, between 0 and 1.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, dt=0.001, sigma_ms=5.0))]
 fn py_schreiber_similarity(
@@ -673,24 +739,28 @@ fn py_schreiber_similarity(
     train_b: PyReadonlyArray1<'_, i32>,
     dt: f64,
     sigma_ms: f64,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::distance::schreiber_similarity(a, b, dt, sigma_ms)
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    analysis::distance::schreiber_similarity(a, b, dt, sigma_ms).map_err(PyValueError::new_err)
 }
 
+/// Return the similarity of two arrays of spike times (s) by their nearest spikes.
+/// A pair at the distance `tau` (s) counts `1 / e`.
 #[pyfunction]
-#[pyo3(signature = (times_a, times_b, dt_max=0.01))]
+#[pyo3(signature = (times_a, times_b, tau=0.01))]
 fn py_hunter_milton_similarity(
     times_a: PyReadonlyArray1<'_, f64>,
     times_b: PyReadonlyArray1<'_, f64>,
-    dt_max: f64,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
-    analysis::distance::hunter_milton_similarity(a, b, dt_max)
+    tau: f64,
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
+    analysis::distance::hunter_milton_similarity(a, b, tau).map_err(PyValueError::new_err)
 }
 
+/// Return the earth mover's distance of two arrays of spike times (s).
+/// Spikes outside the recording are left out; one without a length is refused.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0, n_bins=100))]
 fn py_earth_movers_distance(
@@ -699,32 +769,28 @@ fn py_earth_movers_distance(
     t_start: f64,
     t_end: f64,
     n_bins: usize,
-) -> f64 {
-    let a = times_a.as_slice().unwrap();
-    let b = times_b.as_slice().unwrap();
+) -> PyResult<f64> {
+    let a = contiguous(&times_a, "times_a")?;
+    let b = contiguous(&times_b, "times_b")?;
     analysis::distance::earth_movers_distance(a, b, t_start, t_end, n_bins)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the Victor-Purpura distances between all pairs of arrays of spike times (s).
 #[pyfunction]
 #[pyo3(signature = (spike_times_list, cost_per_s=1000.0))]
 fn py_multi_neuron_victor_purpura(
     py: Python<'_>,
     spike_times_list: Vec<PyReadonlyArray1<'_, f64>>,
     cost_per_s: f64,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<f64>> = spike_times_list
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[f64]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::distance::multi_neuron_victor_purpura(&refs, cost_per_s);
-    let rows: Vec<Vec<f64>> = mat.into_iter().collect();
-    let n = rows.len();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [n, n], false))
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let trains = all_contiguous(&spike_times_list, "spike_times_list")?;
+    let rows = analysis::distance::multi_neuron_victor_purpura(&trains, cost_per_s);
+    matrix(py, Ok(rows))
 }
 
+/// Return the distances between all pairs of arrays of spike times (s).
+/// `metric` is `spike_distance`, `spike_sync` or `victor_purpura`; another name is refused.
 #[pyfunction]
 #[pyo3(signature = (spike_times_list, metric="spike_distance", t_start=0.0, t_end=1.0))]
 fn py_spike_distance_matrix(
@@ -733,18 +799,12 @@ fn py_spike_distance_matrix(
     metric: &str,
     t_start: f64,
     t_end: f64,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<f64>> = spike_times_list
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[f64]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::distance::spike_distance_matrix(&refs, metric, t_start, t_end);
-    let rows: Vec<Vec<f64>> = mat.into_iter().collect();
-    let n = rows.len();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [n, n], false))
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let trains = all_contiguous(&spike_times_list, "spike_times_list")?;
+    matrix(
+        py,
+        analysis::distance::spike_distance_matrix(&trains, metric, t_start, t_end),
+    )
 }
 
 // ── Information PyO3 wrappers (P0-A: spike_stats/information) ────
@@ -1363,33 +1423,39 @@ fn py_tuning_curve(
 
 // ── LFP PyO3 wrappers (P0-A: spike_stats/lfp) ─────────────────
 
+/// Return the phase-locking value of spikes and the LFP; 0 without spikes.
+/// A signal that is constant is refused.
 #[pyfunction]
 fn py_phase_locking_value(
     binary_train: PyReadonlyArray1<'_, i32>,
     lfp_signal: PyReadonlyArray1<'_, f64>,
-) -> f64 {
-    analysis::lfp::phase_locking_value(
-        binary_train.as_slice().unwrap(),
-        lfp_signal.as_slice().unwrap(),
-    )
+) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let lfp = contiguous(&lfp_signal, "lfp_signal")?;
+    analysis::lfp::phase_locking_value(train, lfp).map_err(PyValueError::new_err)
 }
 
+/// Return the coherence of a train and the LFP, averaged over segments, and its frequencies (Hz).
+/// `segment` is the number of samples per segment; without it there are eight.
 #[pyfunction]
-#[pyo3(signature = (binary_train, lfp_signal, dt=0.001))]
+#[pyo3(signature = (binary_train, lfp_signal, dt=0.001, segment=None))]
 fn py_spike_field_coherence(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     lfp_signal: PyReadonlyArray1<'_, f64>,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let (sfc, freqs) = analysis::lfp::spike_field_coherence(
-        binary_train.as_slice().unwrap(),
-        lfp_signal.as_slice().unwrap(),
-        dt,
-    );
-    (sfc.into_pyarray(py).into(), freqs.into_pyarray(py).into())
+    segment: Option<usize>,
+) -> PyResult<ArrayPair> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let lfp = contiguous(&lfp_signal, "lfp_signal")?;
+    curve(
+        py,
+        analysis::lfp::spike_field_coherence(train, lfp, dt, segment),
+    )
 }
 
+/// Return the number of spikes by LFP phase and the centres of the bins (rad).
+/// A signal that is constant is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, lfp_signal, n_bins=36))]
 fn py_spike_phase_histogram(
@@ -1397,16 +1463,15 @@ fn py_spike_phase_histogram(
     binary_train: PyReadonlyArray1<'_, i32>,
     lfp_signal: PyReadonlyArray1<'_, f64>,
     n_bins: usize,
-) -> (Py<PyArray1<i64>>, Py<PyArray1<f64>>) {
-    let (hist, centres) = analysis::lfp::spike_phase_histogram(
-        binary_train.as_slice().unwrap(),
-        lfp_signal.as_slice().unwrap(),
-        n_bins,
-    );
-    (
-        hist.into_pyarray(py).into(),
+) -> PyResult<Histogram> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let lfp = contiguous(&lfp_signal, "lfp_signal")?;
+    let (counts, centres) =
+        analysis::lfp::spike_phase_histogram(train, lfp, n_bins).map_err(PyValueError::new_err)?;
+    Ok((
+        counts.into_pyarray(py).into(),
         centres.into_pyarray(py).into(),
-    )
+    ))
 }
 
 // ── Sorting quality PyO3 wrappers (P0-A: spike_stats/sorting_quality)

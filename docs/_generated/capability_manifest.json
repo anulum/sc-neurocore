@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6102
+    "test_files": 6105
   },
   "documentation": {
     "public_pages": [
@@ -4735,6 +4735,7 @@
       "tests/test_core_orchestrator_contracts.py",
       "tests/test_core_simulator_registry.py",
       "tests/test_core_tensor_stream_contracts.py",
+      "tests/test_correlation_engine_binding.py",
       "tests/test_cortical_column_architecture.py",
       "tests/test_cortical_column_connectivity.py",
       "tests/test_cortical_column_cortical_column.py",
@@ -4975,6 +4976,7 @@
       "tests/test_discrete_function_units.py",
       "tests/test_dispatcher_lanes.py",
       "tests/test_dispatcher_results.py",
+      "tests/test_distance_engine_binding.py",
       "tests/test_distillation_self_distiller.py",
       "tests/test_distillation_temporal_distillation_loss.py",
       "tests/test_dm01_spike_raster_gif.py",
@@ -6036,6 +6038,7 @@
       "tests/test_learning_advanced_tbptt_learner.py",
       "tests/test_learning_gradient_through_time.py",
       "tests/test_learning_public_api.py",
+      "tests/test_lfp_engine_binding.py",
       "tests/test_lgssm_engine_binding.py",
       "tests/test_license.py",
       "tests/test_lif_defaults.py",

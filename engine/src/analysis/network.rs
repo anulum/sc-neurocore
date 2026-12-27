@@ -18,7 +18,8 @@ pub fn functional_connectivity(trains: &[&[i32]], max_lag_ms: f64, dt: f64) -> V
     for i in 0..n {
         mat[i * n + i] = 1.0;
         for j in (i + 1)..n {
-            let (cc, _) = cross_correlation(trains[i], trains[j], max_lag_ms, dt);
+            let (cc, _) =
+                cross_correlation(trains[i], trains[j], max_lag_ms, dt).unwrap_or_default();
             let peak = cc.iter().map(|v| v.abs()).fold(0.0_f64, f64::max);
             mat[i * n + j] = peak;
             mat[j * n + i] = peak;
@@ -161,7 +162,8 @@ pub fn synfire_chain_detection(
             if i == j {
                 continue;
             }
-            let (cc, lags) = cross_correlation(trains[i], trains[j], max_delay_ms, dt);
+            let (cc, lags) =
+                cross_correlation(trains[i], trains[j], max_delay_ms, dt).unwrap_or_default();
             if !cc.is_empty() {
                 let peak_idx = cc
                     .iter()

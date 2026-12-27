@@ -443,7 +443,11 @@ fn bench_lfp(c: &mut Criterion) {
             b.iter(|| black_box(analysis::lfp::phase_locking_value(&train, &lfp)))
         });
         g.bench_with_input(BenchmarkId::new("spike_field_coherence", n), &n, |b, _| {
-            b.iter(|| black_box(analysis::lfp::spike_field_coherence(&train, &lfp, 0.001)))
+            b.iter(|| {
+                black_box(analysis::lfp::spike_field_coherence(
+                    &train, &lfp, 0.001, None,
+                ))
+            })
         });
     }
     g.finish();

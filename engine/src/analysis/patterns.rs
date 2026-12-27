@@ -8,23 +8,7 @@
 
 use rayon::prelude::*;
 
-/// The sorted spike times inside the recording.
-fn in_window(times: &[f64], t_start: f64, t_end: f64) -> Result<Vec<f64>, String> {
-    let length = t_end - t_start;
-    if length.is_nan() || length <= 0.0 {
-        return Err("t_end must be later than t_start".to_string());
-    }
-    if !times.iter().all(|t| t.is_finite()) {
-        return Err("spike times must be finite".to_string());
-    }
-    let mut kept: Vec<f64> = times
-        .iter()
-        .copied()
-        .filter(|t| (t_start..=t_end).contains(t))
-        .collect();
-    kept.sort_unstable_by(f64::total_cmp);
-    Ok(kept)
-}
+use super::distance::in_window;
 
 /// The shorter interval next to a spike. A missing neighbour is as far as the recording is long.
 fn shortest_interval(train: &[f64], spike: usize, length: f64) -> f64 {

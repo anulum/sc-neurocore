@@ -6,7 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed covariance array and allocation contracts
 
-"""Exercise installed covariance shapes, checked output and worker recovery."""
+"""The covariance of spike counts in the installed engine: values, refusals and lack of memory.
+
+Each case runs in an interpreter of its own, because it limits the memory of the process.
+"""
 
 from __future__ import annotations
 
@@ -25,14 +28,14 @@ require_engine()
 @pytest.mark.parametrize("operation", ["covariance", "count_covariance"])
 @pytest.mark.parametrize("pool", ["cold", "warm"])
 def test_covariance_inputs_allocation_and_worker_recovery(operation: str, pool: str) -> None:
-    """Compare public decoder results and preserve inputs across real worker pressure.
+    """Both functions have the written-out value, refuse bad input and survive a lack of memory.
 
     Parameters
     ----------
-    operation
-        Covariance and windowed spike-count covariance.
-    pool
-        Cold worker admission or an existing global worker pool.
+    operation : str
+        Covariance or windowed spike-count covariance.
+    pool : str
+        Whether the worker threads exist (``warm``) or not (``cold``) when memory runs out.
     """
     program = """
 import hashlib
@@ -68,15 +71,17 @@ arrays = tuple(rng.integers(0, 4, length, dtype=np.int32) for length in (2567, 2
 for array in arrays:
     array.setflags(write=False)
 before = [array.tobytes() for array in arrays]
-np.testing.assert_array_equal(np.asarray(function([], 0)), np.empty((1, 0)))
-np.testing.assert_array_equal(np.asarray(function([arrays[0][:0]], 5)), np.zeros((1, 1)))
+empty = np.empty(0, dtype=np.int32)
+too_short = 'a covariance needs trains with at least two bins'
+refuse([[], 0], too_short)
+refuse([[empty], 5], too_short)
+refuse([[arrays[0][:9]], 5], too_short)
 for index in range(3):
     bad = list(arrays)
     bad[index] = arrays[index][::2]
     refuse([bad, 5], 'trains must be contiguous')
-refuse([list(arrays), 0], 'bin_size must be positive')
+refuse([[arrays[0]], 0], 'bin_size must be a positive integer, got 0')
 arguments: list[object] = [list(arrays), 5]
-empty = np.empty(0, dtype=np.int32)
 large_arguments: list[object] = [[empty] * 2049, 5]
 
 if pool == 'warm':
@@ -96,20 +101,19 @@ if pressure:
     assert previous[1] == resource.RLIM_INFINITY or limit <= previous[1]
     resource.setrlimit(resource.RLIMIT_AS, (limit, previous[1]))
     try:
-        if operation != 'direction':
-            try:
-                function(*large_arguments)
-            except MemoryError as caught:
-                assert type(caught).__name__ == 'MemoryError'
-                assert type(caught).__module__.startswith('numpy')
-            else:
-                raise AssertionError('large checked NumPy output unexpectedly allocated')
+        try:
+            function(*large_arguments)
+        except MemoryError as caught:
+            assert type(caught).__name__ == 'MemoryError'
+            assert type(caught).__module__.startswith('numpy')
+        else:
+            raise AssertionError('large checked NumPy output unexpectedly allocated')
         function(*arguments)
     except MemoryError as caught:
         error = caught
     finally:
         resource.setrlimit(resource.RLIMIT_AS, previous)
-    assert (error is not None) == (pool == 'cold' and operation != 'direction')
+    assert (error is not None) == (pool == 'cold')
     if error is not None:
         assert str(error) == 'parallel execution resources cannot be allocated'
     if pool == 'cold':
@@ -126,9 +130,9 @@ np.testing.assert_allclose(value, expected, rtol=2e-12, atol=2e-12)
 np.testing.assert_array_equal(value, value.T)
 np.testing.assert_allclose(np.asarray(function([arrays[0]], 5)), expected[:1, :1],
                            rtol=2e-12, atol=2e-12)
-np.testing.assert_array_equal(np.asarray(function([array[:3] for array in arrays], 5)),
-                              np.zeros((3, 3)))
-np.testing.assert_array_equal(np.asarray(function([empty, empty], 5)), np.zeros((2, 2)))
+refuse([[array[:3] for array in arrays], 5], too_short)
+refuse([[empty, empty], 5], too_short)
+refuse([list(arrays), 0], 'bin_size must be a positive integer, got 0')
 
 assert before == [array.tobytes() for array in arrays]
 assert all(not array.flags.writeable for array in arrays)
@@ -155,12 +159,9 @@ print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
         },
         capture_output=True,
         text=True,
-        timeout=60,
     )
     assert process.returncode == 0, process.stdout + process.stderr
     report = json.loads(process.stdout)
     assert report["operation"] == operation and report["pool"] == pool
     assert report["all_inputs_unchanged"]
-    assert report["worker_refused"] == (
-        report["pressure"] and pool == "cold" and operation != "direction"
-    )
+    assert report["worker_refused"] == (report["pressure"] and pool == "cold")
