@@ -30769,6 +30769,30 @@ Configuration for deterministic SC-NIR metadata export.
 ### Function `build_scnir_from_neuron_graph(neuron_graph, *, config)`
 Build an SC-NIR document from an existing NIR-derived NeuronGraph.
 
+Parameters
+----------
+neuron_graph : Any
+    A :class:`~sc_neurocore.nir_bridge.neuron_graph.NeuronGraph`.
+config : SCNIRConversionConfig
+    Number format and streams of the document, and the learning of its weights.
+
+Returns
+-------
+SCNIRDocument
+    One stream for each population and one for each connection.
+
+Raises
+------
+ValueError
+    If the graph has a connection to a population that it does not hold, or the
+    configuration a source that the conversion does not allocate.
+
+Notes
+-----
+A graph in which two owners would share one stream, and an ``online_learning`` entry
+for anything but a weight stream of the graph, end in a
+:class:`~sc_neurocore.ir.scnir_schema.SCNIRValidationError`.
+
 ### Function `export_scnir_from_nir(model_path, *, output_path, config, dt)`
 Read a NIR model, export SC-NIR metadata, and write it to JSON.
 
@@ -43529,32 +43553,33 @@ Parameters
 ----------
 graph : NeuronGraph
     Network description (from ``from_scnetwork()``).
-module_name : str
+module_name : str, default="sc_nir_network"
     Top-level Verilog module name.
-data_width : int
+data_width : int, default=16
     Fixed-point total width (16 for Q8.8, 32 for Q16.16).
-fraction : int
+fraction : int, default=8
     Fractional bits.
-bitstream_length : int
+bitstream_length : int, default=256
     SC-NIR bitstream length metadata propagated into compilation artefacts.
-source_kind : {"lfsr", "sobol"}
+source_kind : Literal&#91;"lfsr", "sobol"&#93;, default="lfsr"
     Hardware stochastic source family materialised from SC-NIR metadata.
-base_seed : int
+base_seed : int, default=1
     First deterministic source seed; stream index increments from this base.
-target : str
+target : str, default="artix7"
     FPGA target for resource estimation hints.
-online_learning : Mapping&#91;str, Mapping&#91;str, Any&#93;&#93; | None
+online_learning : Mapping&#91;str, Mapping&#91;str, Any&#93;&#93; | None, default=None
     Optional validated per-weight-stream SC-NIR online-learning annotations,
-    keyed by deterministic stream id such as ``"conn.src_to_dst.weight"``.
-interconnect : str | None
+    keyed by deterministic stream id such as ``"conn.src_to_dst.weight"``. A
+    name that no weight stream of the graph has is refused.
+interconnect : str | None, default=None
     ``None`` (default) auto-selects direct (small) or AER (large) wiring;
     ``"direct"`` forces direct; ``"folded"`` opts into the time-multiplexed
     shared-datapath interconnect (one PE per neuron type + per-population BRAM
     state, swept by a single sequencer), which supports the :func:`_can_fold`
     subset: any number of populations with external-weighted, recurrent, or
     inter-population spiking fan-in.
-random_precision : {"standard", "exact"}
-    Lowering of ``randn()`` in every neuron module and folded PE: the standard unit or the exact 60-bit mode of
+random_precision : str, default="standard"
+    ``"standard"`` or ``"exact"``. Lowering of ``randn()`` in every neuron module and folded PE: the standard unit or the exact 60-bit mode of
     :mod:`sc_neurocore.compiler.exact_normal`.
 
 Returns

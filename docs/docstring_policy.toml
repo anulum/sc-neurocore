@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6221
+expected_file_count = 6222
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24655,6 +24655,10 @@ rationale = "Follow the indexes of an HDF5 file to their end before HDF5 does."
 [[file]]
 path = "tests/test_nir_bridge/test_file_indexes.py"
 rationale = "Real files in every layout of HDF5 are read, and an index without an end is refused."
+
+[[file]]
+path = "tests/test_scnir_convert_edges.py"
+rationale = "Refusals and names of the conversion of a hardware graph to SC-NIR"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

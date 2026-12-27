@@ -200,32 +200,33 @@ def compile_network_to_fpga(
     ----------
     graph : NeuronGraph
         Network description (from ``from_scnetwork()``).
-    module_name : str
+    module_name : str, default="sc_nir_network"
         Top-level Verilog module name.
-    data_width : int
+    data_width : int, default=16
         Fixed-point total width (16 for Q8.8, 32 for Q16.16).
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
-    bitstream_length : int
+    bitstream_length : int, default=256
         SC-NIR bitstream length metadata propagated into compilation artefacts.
-    source_kind : {"lfsr", "sobol"}
+    source_kind : Literal["lfsr", "sobol"], default="lfsr"
         Hardware stochastic source family materialised from SC-NIR metadata.
-    base_seed : int
+    base_seed : int, default=1
         First deterministic source seed; stream index increments from this base.
-    target : str
+    target : str, default="artix7"
         FPGA target for resource estimation hints.
-    online_learning : Mapping[str, Mapping[str, Any]] | None
+    online_learning : Mapping[str, Mapping[str, Any]] | None, default=None
         Optional validated per-weight-stream SC-NIR online-learning annotations,
-        keyed by deterministic stream id such as ``"conn.src_to_dst.weight"``.
-    interconnect : str | None
+        keyed by deterministic stream id such as ``"conn.src_to_dst.weight"``. A
+        name that no weight stream of the graph has is refused.
+    interconnect : str | None, default=None
         ``None`` (default) auto-selects direct (small) or AER (large) wiring;
         ``"direct"`` forces direct; ``"folded"`` opts into the time-multiplexed
         shared-datapath interconnect (one PE per neuron type + per-population BRAM
         state, swept by a single sequencer), which supports the :func:`_can_fold`
         subset: any number of populations with external-weighted, recurrent, or
         inter-population spiking fan-in.
-    random_precision : {"standard", "exact"}
-        Lowering of ``randn()`` in every neuron module and folded PE: the standard unit or the exact 60-bit mode of
+    random_precision : str, default="standard"
+        ``"standard"`` or ``"exact"``. Lowering of ``randn()`` in every neuron module and folded PE: the standard unit or the exact 60-bit mode of
         :mod:`sc_neurocore.compiler.exact_normal`.
 
     Returns

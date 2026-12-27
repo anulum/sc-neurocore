@@ -85,6 +85,11 @@ on spike or analogue-state streams. The typed validator and deterministic JSON
 writer then produce `sc-neurocore.scnir.v0.7`. Unknown schema versions fail
 closed so migration support must be added deliberately when the schema evolves.
 
+`SCNIRConversionConfig(online_learning=...)`, `SCNetwork.to_hardware(online_learning=...)`
+and `compile_network_to_fpga(online_learning=...)` take the annotations by the name of
+their weight stream, such as `conn.input_to_lif.weight`. A name that no weight stream of
+the graph has is refused, and the refusal lists the names there are.
+
 Export SC-NIR metadata from a NIR graph:
 
 ```bash

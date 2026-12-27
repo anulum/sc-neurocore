@@ -784,7 +784,6 @@
 "src/sc_neurocore/nir_bridge/export.py" = { DOC105 = 1, DOC107 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/nir_bridge/fpga_aer_interconnect.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/fpga_compilation_result.py" = { DOC604 = 1, DOC605 = 2 }
-"src/sc_neurocore/nir_bridge/fpga_compiler.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/fpga_direct_interconnect.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/fpga_folded_interconnect.py" = { DOC105 = 1 }
 "src/sc_neurocore/nir_bridge/fpga_neuron_rtl.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2 }

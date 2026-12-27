@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC-NIR conversion utilities
@@ -90,7 +90,32 @@ def build_scnir_from_neuron_graph(
     *,
     config: SCNIRConversionConfig,
 ) -> SCNIRDocument:
-    """Build an SC-NIR document from an existing NIR-derived NeuronGraph."""
+    """Build an SC-NIR document from an existing NIR-derived NeuronGraph.
+
+    Parameters
+    ----------
+    neuron_graph : Any
+        A :class:`~sc_neurocore.nir_bridge.neuron_graph.NeuronGraph`.
+    config : SCNIRConversionConfig
+        Number format and streams of the document, and the learning of its weights.
+
+    Returns
+    -------
+    SCNIRDocument
+        One stream for each population and one for each connection.
+
+    Raises
+    ------
+    ValueError
+        If the graph has a connection to a population that it does not hold, or the
+        configuration a source that the conversion does not allocate.
+
+    Notes
+    -----
+    A graph in which two owners would share one stream, and an ``online_learning`` entry
+    for anything but a weight stream of the graph, end in a
+    :class:`~sc_neurocore.ir.scnir_schema.SCNIRValidationError`.
+    """
     streams: list[SCNIRStream] = []
     pop_stream_ids: dict[str, str] = {}
     owners: dict[str, str] = {}
@@ -147,6 +172,7 @@ def build_scnir_from_neuron_graph(
             )
         )
 
+    _refuse_learning_without_weights(config, streams)
     return SCNIRDocument(
         producer=config.producer,
         streams=tuple(streams),
@@ -263,6 +289,20 @@ def _connection_transforms(conn: Any) -> tuple[SCNIRStreamTransform, ...]:
             )
         )
     return tuple(transforms)
+
+
+def _refuse_learning_without_weights(
+    config: SCNIRConversionConfig, streams: Iterable[SCNIRStream]
+) -> None:
+    """Refuse an annotation that would be lost, because no weights carry its name."""
+    weights = [stream.stream_id for stream in streams if stream.signal_kind == "weight"]
+    lost = [name for name in config.online_learning if name not in weights]
+    if lost:
+        shown = ", ".join(weights[:8]) + (", …" if len(weights) > 8 else "")
+        raise SCNIRValidationError(
+            f"online_learning names {lost[0]!r}, which is no weight stream of this graph; "
+            f"its weight streams are: {shown or 'none'}"
+        )
 
 
 def _online_learning_annotation(
