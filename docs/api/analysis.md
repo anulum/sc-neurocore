@@ -281,10 +281,10 @@ Point process models and hazard functions.
 
 | Function | Description |
 |----------|-------------|
-| `conditional_intensity(train, dt, window_ms)` | Moving-window MLE conditional intensity (Brown et al. 2004). At the ends it divides by the part of the window in the train |
-| `isi_hazard_function(train, dt, bins)` | ISI hazard function h(t) = f(t)/S(t) (Tuckwell 1988) |
+| `conditional_intensity(train, dt, window_ms)` | Rate in the window that ends before each step (Hz); the first value is NaN |
+| `isi_hazard_function(train, dt, bins)` | Intervals that end in a bin over those that reach it (Hz); at most `bins` bins of whole steps |
 | `isi_survivor_function(train, dt, bins)` | ISI survivor function S(t) = P(ISI > t) |
-| `renewal_density(train, dt, bins)` | Renewal density normalised by mean rate (Cox 1962) |
+| `renewal_density(train, dt, bins)` | Density of any later spike after a spike over the mean rate; 1 for a Poisson train |
 
 ### Sorting Quality (`spike_stats.sorting_quality`)
 

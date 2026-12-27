@@ -7579,11 +7579,14 @@ np.ndarray&#91;Any, Any&#93;
 ## Module `analysis.spike_stats.point_process`
 
 ### Function `conditional_intensity(binary_train, dt, window_ms)`
-Estimate the conditional intensity in a moving window. Brown et al. 2004.
+Estimate the conditional intensity from the spikes in the time before each step.
 
-The value at a step is the maximum-likelihood rate of a Poisson process: the spikes
-in the window around the step over the time that the window covers. At the ends only
-the part of the window that lies in the train counts.
+The conditional intensity ``lambda(t | H_t)`` is the probability of a spike at ``t`` per time,
+given the history ``H_t`` of the spikes before ``t`` (Tao, Weber, Arai & Eden 2018, J. Comput.
+Neurosci. 45:147, equation 1, doi:10.1007/s10827-018-0698-4). The simplest estimate takes the
+rate as constant over the last ``window_ms``: the spikes in the window that ends before the
+step over the time that it covers. Neither the spike of the step itself nor later ones count.
+Near the start only the part of the window that lies in the train counts.
 
 Parameters
 ----------
@@ -7597,27 +7600,100 @@ window_ms : float, default=50.0
 Returns
 -------
 np.ndarray&#91;Any, Any&#93;
-    Intensity in Hz, one value for each step of the train.
+    Intensity in Hz, one value for each step of the train. The first is NaN: nothing is known
+    before it.
 
 Raises
 ------
 ValueError
-    ``window_ms`` or ``dt`` is no usable length of time.
+    If ``window_ms`` or ``dt`` is no usable length of time.
 
 ### Function `isi_hazard_function(binary_train, dt, bins)`
-ISI hazard function h(t) = f(t) / S(t). Tuckwell 1988.
+Estimate the hazard of a spike at each time since the last one.
 
-Returns (hazard, bin_centers) where hazard is the failure rate at each ISI duration.
+``h(t) = f(t) / S(t)``: the density of the intervals over the share of them that reach ``t``
+(Gerstner, Kistler, Naud & Paninski 2014, Neuronal Dynamics, equation 7.25; Tuckwell 1988).
+In a bin it is the number of intervals that end there over the number that reach its start and
+its width. A Poisson train has a constant hazard, its rate; a bin that is wide against
+``1 / h`` gives less.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Time step (s).
+bins : int, default=30
+    Largest number of bins between the shortest and the longest interval. All have the same
+    width, a whole number of steps, so there can be fewer.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Hazard (Hz) and the centres of the bins (s); two empty arrays for fewer than five
+    intervals. In the last bin every interval that is left ends, so its value is
+    ``1 / width`` for any train.
+
+Raises
+------
+ValueError
+    If ``dt`` is not above zero, ``bins`` is below 1 or the train holds a value that is not
+    finite.
 
 ### Function `isi_survivor_function(binary_train, dt, bins)`
-ISI survivor function S(t) = P(ISI > t). Tuckwell 1988.
+Estimate the share of intervals that are longer than a time, ``S(t) = P(ISI > t)``.
 
-Returns (survivor, bin_centers).
+The survivor function (Tuckwell 1988) starts at 1 and never rises.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Time step (s).
+bins : int, default=30
+    Number of equal bins between 0 and the longest interval.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Share at the centre of each bin and the centres (s); two empty arrays for fewer than two
+    intervals.
+
+Raises
+------
+ValueError
+    If ``dt`` is negative or not finite, or the train holds a value that is not finite.
 
 ### Function `renewal_density(binary_train, dt, bins)`
-Renewal density h(t) from ISI distribution. Cox 1962.
+Estimate the density of any later spike at each time after a spike, over the mean rate.
 
-Returns (density, bin_centers). Density normalized by mean rate.
+The later spike can be the first after it, the second or any other, so the density is the sum
+of the densities of one interval, of two in a row, of three and so on (Gerstner, Kistler, Naud
+& Paninski 2014, Neuronal Dynamics, equation 7.40; Cox 1962). It approaches the mean rate at
+long times. A Poisson train gives 1 at every time.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Time step (s).
+bins : int, default=30
+    Largest number of bins between the first step and the longest interval. All have the same
+    width, a whole number of steps, but the last one ends with the longest interval.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Density without a unit and the centres of the bins (s); two empty arrays for fewer than
+    five intervals. A spike counts only at the times that lie inside the recording.
+
+Raises
+------
+ValueError
+    If ``dt`` is not above zero, ``bins`` is below 1 or the train holds a value that is not
+    finite.
 
 ---
 
