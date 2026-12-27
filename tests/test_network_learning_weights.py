@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from sc_neurocore.network import Network, Population, Projection, StepCurrent
+from sc_neurocore.network import Network, Population, Projection, StepCurrent, TimedArray
 
 DECAY = np.exp(-1.0 / 20.0)
 
@@ -83,6 +83,51 @@ def test_every_connection_learns_from_its_own_two_neurons() -> None:
             expected[k] = max(0.0, expected[k] - loss + gain)
         synapses.update_plasticity(fired.astype(np.int8), answered.astype(np.int8))
     np.testing.assert_allclose(synapses.data, expected, rtol=1e-12, atol=1e-15)
+
+
+def ring_after_a_wave(symmetric: bool) -> dict[tuple[int, int], float]:
+    """Let three neurons of one population fire in turn, a few times, and return their weights."""
+    ring = cells(3)
+    starts, targets = np.array([0, 2, 4, 5]), np.array([1, 2, 0, 2, 1])
+    synapses = Projection(
+        ring,
+        ring,
+        weight=0.5,
+        topology=(starts, targets, np.full(5, 0.5)),
+        plasticity="stdp",
+        symmetric=symmetric,
+    )
+    wave = np.zeros((100, 3))
+    for neuron in range(3):
+        wave[5 * neuron :: 50, neuron] = 30.0
+    drive = TimedArray(wave)
+    drive.target = ring
+    Network(ring, synapses, drive).run(0.1)
+    pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 1)]
+    return dict(zip(pairs, synapses.data.tolist(), strict=True))
+
+
+def test_a_population_learns_which_of_its_neurons_fires_first() -> None:
+    """A wave from neuron 0 to neuron 2 strengthens the forward and weakens the backward weights."""
+    weights = ring_after_a_wave(symmetric=False)
+    assert min(weights[0, 1], weights[0, 2], weights[1, 2]) > 0.505
+    assert max(weights[1, 0], weights[2, 1]) < 0.495
+
+
+def test_a_symmetric_projection_averages_both_directions() -> None:
+    """Both directions get one weight, and a connection in one direction learns as before."""
+    weights, free = ring_after_a_wave(symmetric=True), ring_after_a_wave(symmetric=False)
+    assert weights[0, 1] == weights[1, 0] == pytest.approx((free[0, 1] + free[1, 0]) / 2)
+    assert weights[1, 2] == weights[2, 1] == pytest.approx((free[1, 2] + free[2, 1]) / 2)
+    assert weights[0, 2] == free[0, 2]
+
+
+def test_two_populations_have_no_symmetric_projection() -> None:
+    """There is no opposite connection within the projection to average with."""
+    with pytest.raises(
+        ValueError, match="symmetric needs a projection from a population to itself"
+    ):
+        Projection(cells(2), cells(2), weight=0.5, plasticity="stdp", symmetric=True)
 
 
 def feedback(weight: float, fim_lambda: float) -> tuple[float, float]:

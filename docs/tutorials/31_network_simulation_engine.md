@@ -157,8 +157,9 @@ target  -5 steps later: 0.5 -> 0.4907
 target -20 steps later: 0.5 -> 0.4956
 ```
 
-A weight cannot fall below 0, and nothing limits it from above. When a population is connected with itself, the two
-weights of a pair of neurons are averaged after each step, so such a projection does not learn who fired first.
+The rule changes the size of a weight: an inhibitory weight stays negative and stops at 0. Nothing limits it from
+the other side. A projection from a population to itself learns in the same way. With `symmetric=True` the two weights
+of a pair of neurons are averaged after each step, so such a projection does not learn who fired first.
 
 ## 5. Python, Rust or several hosts
 

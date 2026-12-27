@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6626
+expected_file_count = 6625
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -21483,10 +21483,6 @@ rationale = "Exercise SC-NeuroCore: fault tolerance stuck at faults."
 [[file]]
 path = "tests/test_fim_symmetry_dynamics_fim_feedback.py"
 rationale = "Exercise SC-NeuroCore: fim symmetry dynamics fim feedback."
-
-[[file]]
-path = "tests/test_fim_symmetry_dynamics_k_symmetry_enforcement.py"
-rationale = "Exercise SC-NeuroCore: fim symmetry dynamics k symmetry enforcement."
 
 [[file]]
 path = "tests/test_fim_symmetry_dynamics_lazarus_phase_gap.py"

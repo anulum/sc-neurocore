@@ -281,6 +281,7 @@ Projection(
     plasticity: str | None = None,
     seed: int = 42,
     weight_threshold: float = 0.0,
+    symmetric: bool = False,
 )
 ```
 
@@ -325,11 +326,12 @@ NB19 measurement of autonomic → cortical asymmetry suggests **1.36** for
 bottom-up (sensory → higher-order) projections; default 1.0 keeps learning
 symmetric.
 
-Self-projections (`source is target`) additionally trigger
-`_enforce_symmetry` after each STDP update — `W_ij` and `W_ji` are averaged.
-Required because gradient/STDP updates break `W = W^T` after ~30 steps
-(SPO Finding #7); asymmetric coupling hurts synchronisation by +12 %
-(quantum-control NB24).
+A projection from a population to itself learns in the same way: when neuron
+`i` fires before neuron `j`, the weight from `i` to `j` grows and the one from
+`j` to `i` shrinks. With `symmetric=True` the two are averaged after every step,
+so the population has one weight for each pair and does not learn who fired
+first. This serves models with symmetric coupling, such as phase oscillators.
+A connection without one in the other direction is not averaged.
 
 ---
 

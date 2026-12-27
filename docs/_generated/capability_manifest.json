@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6112
+    "test_files": 6111
   },
   "documentation": {
     "public_pages": [
@@ -5462,7 +5462,6 @@
       "tests/test_fidelity_model_refusals.py",
       "tests/test_fidelity_model_wrappers.py",
       "tests/test_fim_symmetry_dynamics_fim_feedback.py",
-      "tests/test_fim_symmetry_dynamics_k_symmetry_enforcement.py",
       "tests/test_fim_symmetry_dynamics_lazarus_phase_gap.py",
       "tests/test_fim_symmetry_dynamics_scfim_connection.py",
       "tests/test_fim_symmetry_dynamics_stdpfim_interaction.py",

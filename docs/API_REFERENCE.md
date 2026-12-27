@@ -39153,8 +39153,18 @@ seed : int, default=42
 weight_threshold : float, default=0.0
     Connections up to this strength carry no current; above 0 it makes use
     of weights that were pruned.
+symmetric : bool, default=False
+    Whether the two weights of a pair of neurons are averaged after each
+    step of learning. Only for a population connected with itself. Such a
+    projection cannot learn which of two neurons fires first.
 
-- **__init__**(source, target, weight, probability, delay, topology, plasticity, seed, weight_threshold)
+Raises
+------
+ValueError
+    If the connections do not fit the populations or the delays, or if
+    `symmetric` is set for two populations.
+
+- **__init__**(source, target, weight, probability, delay, topology, plasticity, seed, weight_threshold, symmetric)
 - **n_synapses**()
   - Number of synaptic connections.
 - **has_pending**()

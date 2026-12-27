@@ -183,6 +183,16 @@ class Projection:
     weight_threshold : float, default=0.0
         Connections up to this strength carry no current; above 0 it makes use
         of weights that were pruned.
+    symmetric : bool, default=False
+        Whether the two weights of a pair of neurons are averaged after each
+        step of learning. Only for a population connected with itself. Such a
+        projection cannot learn which of two neurons fires first.
+
+    Raises
+    ------
+    ValueError
+        If the connections do not fit the populations or the delays, or if
+        `symmetric` is set for two populations.
     """
 
     TOPOLOGY_MAP = {
@@ -205,13 +215,17 @@ class Projection:
         plasticity: str | None = None,
         seed: int = 42,
         weight_threshold: float = 0.0,
+        symmetric: bool = False,
     ) -> None:
+        if symmetric and source is not target:
+            raise ValueError("symmetric needs a projection from a population to itself")
         self.source = source
         self.target = target
         self.weight = weight
         self.plasticity = plasticity
         self.seed = seed
         self.weight_threshold = weight_threshold
+        self.symmetric = symmetric
         self.delay: float | np.ndarray[Any, Any] = 0.0
         self._delay_mode: str = "none"
         self._delay_buf: np.ndarray[Any, Any] | None = None
@@ -491,17 +505,13 @@ class Projection:
         # A weight of -0.0 is an inhibitory connection that has lost its strength.
         self.data[:] = np.copysign(np.maximum(strength, 0.0), self.data)
 
-        # Enforce K symmetry for self-projections (same source and target).
-        # Gradient/STDP updates break W = W^T after ~30 steps (SPO Finding #7).
-        # Asymmetric coupling hurts sync by +12% (quantum-control NB24).
-        if self.source is self.target:
+        if self.symmetric:
             self._enforce_symmetry()
 
     def _enforce_symmetry(self) -> None:
-        """Symmetrise CSR weight data: W_ij = W_ji = (W_ij + W_ji) / 2.
+        """Give both directions between two neurons the mean of their weights.
 
-        Only meaningful for self-projections (source is target, square matrix).
-        Iterates over non-zero entries and averages with their transpose.
+        A connection without one in the other direction keeps its weight.
         """
         n = self.source.n
         for i in range(n):
