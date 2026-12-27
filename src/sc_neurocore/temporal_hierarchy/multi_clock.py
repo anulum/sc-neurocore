@@ -6,19 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Multi-timescale / multi-clock SNN
 
-"""Multi-timescale SNN with per-synapse learnable time constants and
-multi-clock scheduling.
+"""Layers with a time constant per synapse, and networks whose layers run on clocks of their own.
 
-HetSynLayer: per-synapse time constants following log-normal distribution
-(matching Allen Institute data). Different synapses integrate over different
-temporal windows, enabling a single layer to capture both fast transients
-and slow trends.
-
-MultiClockSNN: different layers run at different temporal resolutions.
-Fast sensory layers tick every step, slow cognitive layers tick every
-N steps. Clock-domain crossing buffers handle inter-layer communication.
-
-Reference: HetSyn (NeurIPS 2025)
+`HetSynLayer` draws the time constants from a log-normal distribution, the shape that Deng et al. found in
+the synaptic physiology data of the Allen Institute (HetSyn, arXiv:2508.11644), so one layer follows both
+fast and slow changes. `MultiClockSNN` updates each layer only every so many steps.
 """
 
 from __future__ import annotations
@@ -48,22 +40,39 @@ class ClockDomain:
 
 
 class HetSynLayer:
-    """Layer with heterogeneous per-synapse time constants.
+    """Layer whose synapses each have a time constant of their own (HetSynLIF, arXiv:2508.11644).
 
-    Each synapse has its own tau, initialized log-normally (mean=5ms, std=1ms).
-    The synaptic trace at each synapse decays at its own rate:
-      trace[i,j] = exp(-dt/tau[i,j]) * trace[i,j] + input_spike[j]
+    The current of every synapse decays at its own rate, and the potential of a neuron is the sum of its
+    currents minus a reset current::
+
+        I[i] = exp(-dt / tau[i]) * I[i] + w[i] * x[i]
+        J    = exp(-dt / tau_reset) * J + threshold * (spike in the step before)
+        v    = sum(I) - J
+
+    With one time constant for all synapses and the reset it is a leaky integrate-and-fire neuron.
 
     Parameters
     ----------
     n_inputs : int
+        Number of inputs.
     n_neurons : int
-    tau_mean : float
-        Mean synaptic time constant (ms).
-    tau_std : float
-        Std of log(tau) for log-normal initialization.
-    threshold : float
-    seed : int
+        Number of neurons.
+    tau_mean : float, default=5.0
+        Mean of the log-normal distribution of the time constants (ms). They are kept between 0.5 and
+        100 ms.
+    tau_std : float, default=1.0
+        Standard deviation of the logarithm of the time constants; 0 gives all the same.
+    threshold : float, default=1.0
+        Potential at which a neuron fires, and size of the reset.
+    seed : int, default=42
+        Seed of the time constants and weights.
+    tau_reset : float | None, default=None
+        Time constant of the reset current (ms). None takes `tau_mean`.
+
+    Notes
+    -----
+    `tau` and `W` hold the time constants and weights, one row per neuron, and `v` the potentials in the
+    last step.
     """
 
     def __init__(
@@ -74,47 +83,64 @@ class HetSynLayer:
         tau_std: float = 1.0,
         threshold: float = 1.0,
         seed: int = 42,
+        tau_reset: float | None = None,
     ):
         self.n_inputs = n_inputs
         self.n_neurons = n_neurons
         self.threshold = threshold
+        self.tau_reset = tau_mean if tau_reset is None else tau_reset
 
         rng = np.random.RandomState(seed)
-        # Per-synapse time constants (log-normal)
-        log_tau = np.log(tau_mean) + tau_std * rng.randn(n_neurons, n_inputs)
-        self.tau = np.exp(log_tau)
-        self.tau = np.clip(self.tau, 0.5, 100.0)
+        # The mean of a log-normal distribution lies tau_std**2 / 2 above the mean of the logarithm.
+        log_tau = np.log(tau_mean) - tau_std**2 / 2 + tau_std * rng.randn(n_neurons, n_inputs)
+        self.tau = np.clip(np.exp(log_tau), 0.5, 100.0)
 
         self.W = rng.randn(n_neurons, n_inputs) * np.sqrt(2.0 / n_inputs)
-        self._traces = np.zeros((n_neurons, n_inputs))
-        self._v = np.zeros(n_neurons)
+        self._traces: np.ndarray[Any, Any]
+        self._reset_current: np.ndarray[Any, Any]
+        self._spikes: np.ndarray[Any, Any]
+        self.v: np.ndarray[Any, Any]
+        self.reset()
 
     def step(self, x: np.ndarray[Any, Any], dt: float = 1.0) -> np.ndarray[Any, Any]:
-        """Process one timestep.
+        """Process one step.
 
         Parameters
         ----------
-        x : ndarray of shape (n_inputs,)
-        dt : float
+        x : np.ndarray[Any, Any]
+            Spikes or values of the ``n_inputs`` inputs.
+        dt : float, default=1.0
+            Length of the step (ms).
 
         Returns
         -------
-        ndarray of shape (n_neurons,), binary spikes
+        np.ndarray[Any, Any]
+            1.0 for every neuron that fires, 0.0 for the others.
         """
-        decay = np.exp(-dt / self.tau)
-        self._traces = decay * self._traces + x[np.newaxis, :]
-        current = (self.W * self._traces).sum(axis=1)
-        self._v += current
-        spikes = (self._v >= self.threshold).astype(np.float64)
-        self._v -= spikes * self.threshold
+        self._traces = np.exp(-dt / self.tau) * self._traces + x[np.newaxis, :]
+        self._reset_current = np.exp(-dt / self.tau_reset) * self._reset_current
+        self._reset_current += self.threshold * self._spikes
+        self.v = (self.W * self._traces).sum(axis=1) - self._reset_current
+        self._spikes = (self.v >= self.threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = self._spikes.copy()
         return spikes
 
     def reset(self) -> None:
+        """Forget all currents and spikes."""
         self._traces = np.zeros((self.n_neurons, self.n_inputs))
-        self._v = np.zeros(self.n_neurons)
+        self._reset_current = np.zeros(self.n_neurons)
+        self._spikes = np.zeros(self.n_neurons)
+        self.v = np.zeros(self.n_neurons)
 
     @property
     def tau_stats(self) -> dict[str, float]:
+        """Mean, standard deviation, smallest, largest and middle time constant (ms).
+
+        Returns
+        -------
+        dict[str, float]
+            The values under ``mean``, ``std``, ``min``, ``max`` and ``median``.
+        """
         return {
             "mean": float(self.tau.mean()),
             "std": float(self.tau.std()),

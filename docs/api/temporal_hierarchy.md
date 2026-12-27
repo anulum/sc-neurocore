@@ -1,20 +1,27 @@
 # Multi-Timescale SNN — Heterogeneous Synapses + Multi-Clock
 
-Per-synapse learnable time constants and multi-clock layer scheduling. Biological brains have timescales spanning 5 orders of magnitude (1ms–10s); this module enables the same in simulation.
+A layer whose synapses each have a time constant of their own, and a network whose layers run on clocks of their own.
 
 ## HetSynLayer — Heterogeneous Synaptic Time Constants
 
-Each synapse has its own tau, initialized log-normally (matching Allen Institute cortical data). Different synapses integrate over different temporal windows, enabling a single layer to capture both fast transients and slow trends.
+Each synapse has its own tau, drawn from a log-normal distribution, the shape that Deng et al. (2025) found in the synaptic physiology data of the Allen Institute. Fast and slow synapses of one neuron follow fast and slow changes side by side. The constants are drawn once and not learnt.
 
-`trace[i,j] = exp(-dt/tau[i,j]) * trace[i,j] + input_spike[j]`
+The layer is their neuron HetSynLIF: the potential is the sum of the synaptic currents minus a reset current that starts at each spike and decays with `tau_reset`.
+
+```text
+I[i] = exp(-dt / tau[i]) * I[i] + w[i] * x[i]
+J    = exp(-dt / tau_reset) * J + threshold * (spike in the step before)
+v    = sum(I) - J
+```
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
 | `n_inputs` | (required) | Input dimension |
 | `n_neurons` | (required) | Output dimension |
-| `tau_mean` | 5.0 | Mean synaptic time constant (ms) |
+| `tau_mean` | 5.0 | Mean of the synaptic time constants (ms); they are kept between 0.5 and 100 ms |
 | `tau_std` | 1.0 | Std of log(tau) for log-normal init |
-| `threshold` | 1.0 | LIF spike threshold |
+| `threshold` | 1.0 | Potential at which a neuron fires, and size of the reset |
+| `tau_reset` | `tau_mean` | Time constant of the reset current (ms) |
 
 The `tau_stats` property returns `{mean, std, min, max, median}` of the tau distribution.
 
@@ -57,7 +64,7 @@ outputs = net.run(inputs, dt=1.0)  # (100, 16)
 print(sensory.tau_stats)
 ```
 
-**Reference:** HetSyn (NeurIPS 2025).
+**Reference:** Deng et al. (2025), HetSyn: Versatile Timescale Integration in Spiking Neural Networks via Heterogeneous Synapses, arXiv:2508.11644.
 
 ::: sc_neurocore.temporal_hierarchy
     options:

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6578
+expected_file_count = 6579
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -435,6 +435,10 @@ rationale = "The attributes give the unit of every rate."
 [[file]]
 path = "src/sc_neurocore/synapses/triplet_stdp.py"
 rationale = "The attributes name the published value of every default."
+
+[[file]]
+path = "src/sc_neurocore/temporal_hierarchy/multi_clock.py"
+rationale = "Layers with a time constant per synapse and networks with several clocks."
 
 [[file]]
 path = "src/sc_neurocore/topology/analyzer.py"

@@ -77392,28 +77392,47 @@ layers : list of str
 
 
 ### Class `HetSynLayer`
-Layer with heterogeneous per-synapse time constants.
+Layer whose synapses each have a time constant of their own (HetSynLIF, arXiv:2508.11644).
 
-Each synapse has its own tau, initialized log-normally (mean=5ms, std=1ms).
-The synaptic trace at each synapse decays at its own rate:
-  trace&#91;i,j&#93; = exp(-dt/tau&#91;i,j&#93;) * trace&#91;i,j&#93; + input_spike&#91;j&#93;
+The current of every synapse decays at its own rate, and the potential of a neuron is the sum of its
+currents minus a reset current::
+
+    I&#91;i&#93; = exp(-dt / tau&#91;i&#93;) * I&#91;i&#93; + w&#91;i&#93; * x&#91;i&#93;
+    J    = exp(-dt / tau_reset) * J + threshold * (spike in the step before)
+    v    = sum(I) - J
+
+With one time constant for all synapses and the reset it is a leaky integrate-and-fire neuron.
 
 Parameters
 ----------
 n_inputs : int
+    Number of inputs.
 n_neurons : int
-tau_mean : float
-    Mean synaptic time constant (ms).
-tau_std : float
-    Std of log(tau) for log-normal initialization.
-threshold : float
-seed : int
+    Number of neurons.
+tau_mean : float, default=5.0
+    Mean of the log-normal distribution of the time constants (ms). They are kept between 0.5 and
+    100 ms.
+tau_std : float, default=1.0
+    Standard deviation of the logarithm of the time constants; 0 gives all the same.
+threshold : float, default=1.0
+    Potential at which a neuron fires, and size of the reset.
+seed : int, default=42
+    Seed of the time constants and weights.
+tau_reset : float | None, default=None
+    Time constant of the reset current (ms). None takes `tau_mean`.
 
-- **__init__**(n_inputs, n_neurons, tau_mean, tau_std, threshold, seed)
+Notes
+-----
+`tau` and `W` hold the time constants and weights, one row per neuron, and `v` the potentials in the
+last step.
+
+- **__init__**(n_inputs, n_neurons, tau_mean, tau_std, threshold, seed, tau_reset)
 - **step**(x, dt)
-  - Process one timestep.
+  - Process one step.
 - **reset**()
+  - Forget all currents and spikes.
 - **tau_stats**()
+  - Mean, standard deviation, smallest, largest and middle time constant (ms).
 
 ### Class `MultiClockSNN`
 Multi-clock SNN with different temporal resolutions per layer.

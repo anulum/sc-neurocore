@@ -216,7 +216,7 @@
 - [Meta-Learning](https://anulum.github.io/sc-neurocore/api/few_shot/): Learn from 1-5 examples using spike-timing plasticity instead of gradient descent.
 - [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): PID control, state estimation and linear-quadratic regulation.
 - [Homeostasis](https://anulum.github.io/sc-neurocore/api/homeostasis/): Homeostatic regulation: self-stabilising SNN without manual tuning.
-- [Multi-Timescale](https://anulum.github.io/sc-neurocore/api/temporal_hierarchy/): Per-synapse learnable time constants and multi-clock layer scheduling.
+- [Multi-Timescale](https://anulum.github.io/sc-neurocore/api/temporal_hierarchy/): A layer whose synapses each have a time constant of their own, and a network whose layers run on clocks of their own.
 - [Temporal Properties](https://anulum.github.io/sc-neurocore/api/temporal_properties/): Verify safety and liveness properties of SNN spike trains.
 - [Chip Compiler](https://anulum.github.io/sc-neurocore/api/chip_compiler/): Target-agnostic SNN compiler with built-in specs for Loihi 2, SynSense Xylo/Speck, BrainChip Akida, SpiNNaker2, and BrainScaleS-2.
 - [SC Intermediate Representation](https://anulum.github.io/sc-neurocore/api/sc-ir/): The Rust ir::printer::print and ir::parser::parse functions serialise the native compute graph.

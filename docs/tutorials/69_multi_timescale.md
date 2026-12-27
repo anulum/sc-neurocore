@@ -23,8 +23,8 @@ can.
 
 ## HetSyn Layer: Heterogeneous Synaptic Time Constants
 
-Each synapse has its own time constant drawn from a log-normal
-distribution (matching Allen Institute cortical neuron data):
+Each synapse has its own time constant, drawn from a log-normal distribution. Deng et al. (2025)
+found this shape in the synaptic physiology data of the Allen Institute:
 
 ```python
 import numpy as np
@@ -37,15 +37,40 @@ layer = HetSynLayer(
     tau_std=1.0,     # log-std for log-normal distribution
 )
 
-print(layer.tau_stats)
-# {'mean': 5.2, 'std': 4.1, 'min': 0.5, 'max': 42.3}
-# Some synapses are fast (0.5ms), others slow (42ms)
-# The network automatically learns which timescales matter
+for name, value in layer.tau_stats.items():
+    print(f"{name:6} {value:5.1f} ms")
 ```
 
-The log-normal distribution matches biological measurements: most
-synapses are fast, a few are very slow. The slow synapses act as
-working memory, integrating over longer windows.
+```text
+mean     5.2 ms
+std      6.6 ms
+min      0.5 ms
+max    100.0 ms
+median   3.1 ms
+```
+
+Most synapses are fast and a few are very slow. The slow ones act as a working memory, because they
+add up the input over a longer time. The time constants are drawn once; the layer does not learn them.
+
+The potential of a neuron is the sum of its synaptic currents minus a reset current that starts at each
+spike. One input spike shows two synapses with 2 and 20 ms side by side:
+
+```python
+pair = HetSynLayer(n_inputs=2, n_neurons=1)
+pair.W[:] = 0.4
+pair.tau[:] = [2.0, 20.0]
+for step in range(5):
+    pair.step(np.full(2, step == 0))
+    print(f"{step} ms: potential {pair.v[0]:.3f}")
+```
+
+```text
+0 ms: potential 0.800
+1 ms: potential 0.623
+2 ms: potential 0.509
+3 ms: potential 0.434
+4 ms: potential 0.382
+```
 
 ## Multi-Clock Network
 
@@ -120,4 +145,5 @@ less dynamic power.
   Learning." Nature Communications 12:5791.
 - Bellec et al. (2018). "Long Short-Term Memory in Spiking Neural
   Networks." NeurIPS 2018.
-- Allen Institute (2020). "Brain Cell Types Database."
+- Deng et al. (2025). "HetSyn: Versatile Timescale Integration in Spiking Neural Networks via
+  Heterogeneous Synapses." arXiv:2508.11644.
