@@ -906,6 +906,8 @@ def _validate_pnr_json_bytes(raw_bytes: bytes) -> str | None:
         payload = json.loads(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return "PnR input is not valid UTF-8 JSON"
+    except (RecursionError, ValueError):
+        return "PnR input JSON nests too deeply or holds a number with too many digits"
     if not isinstance(payload, dict):
         return "PnR input JSON must be an object"
     return None
