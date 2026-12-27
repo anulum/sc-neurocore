@@ -195,8 +195,9 @@ itself. A file is read if
 - its values are numbers and texts, and take less memory than half of what the
   host has, or than `max_bytes` where the caller states less.
 
-Any other file is refused with `NirRefusal`, a `ValueError` whose text names the
-member and the reason.
+`admit_nir_file()` refuses a file with `NirRefusal`, a `ValueError` whose text states
+the reason. For a file that h5py cannot open, such as one that is not HDF5, it passes
+on the `OSError` of h5py; `from_nir()` raises a `ValueError` then.
 
 HDF5 itself opens the file and finds its members and blocks. Damage in any other
 part of the structure, such as the heaps and the indexes of the newer layouts, can

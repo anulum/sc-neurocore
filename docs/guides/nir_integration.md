@@ -116,8 +116,8 @@ snnTorch sequence export.
 
 A graph file has to hold its own values, once and in full: numbers stored plainly
 or with gzip, shuffle or Fletcher-32, and texts stored plainly or with gzip.
-`from_nir` refuses any other file, and one whose values would take more than half
-of the memory of the host, with a `NirRefusal` that names the reason
+`from_nir` refuses a file with a `NirRefusal` that names the reason, for example
+when its values would take more than half of the memory of the host
 ([which files are read](../api/nir_bridge.md#which-files-are-read)).
 
 ## Recurrent Connections
