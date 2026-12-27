@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+import math
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 from sc_neurocore.hdl.native_tools import absolute_tool_path
@@ -65,7 +67,32 @@ def add_deploy_command(
         action="store_true",
         help="Replace files of the output directory that differ from those of this deployment",
     )
+    accept_tool_timeout(parser)
     parser.set_defaults(handler=run_deploy)
+
+
+def accept_tool_timeout(parser: argparse.ArgumentParser) -> None:
+    """Add the time limit of the synthesis tools to a command.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Command that can start :func:`run_auto_synthesis`.
+    """
+    parser.add_argument(
+        "--timeout-seconds",
+        type=_positive_seconds,
+        default=None,
+        help="End a synthesis tool that runs longer; without it a tool takes the time it needs",
+    )
+
+
+def _positive_seconds(text: str) -> float:
+    """Read a number of seconds from the command line."""
+    seconds = float(text)
+    if not (math.isfinite(seconds) and seconds > 0):
+        raise argparse.ArgumentTypeError(f"not a positive number of seconds: {text}")
+    return seconds
 
 
 def run_deploy(args: argparse.Namespace) -> int:
@@ -96,6 +123,7 @@ def run_deploy(args: argparse.Namespace) -> int:
         checkpoint_sha256=args.checkpoint_sha256,
         calibration_path=args.calibration,
         overwrite=args.overwrite,
+        timeout_s=args.timeout_seconds,
     )
 
 
@@ -113,6 +141,7 @@ def _deploy_model(
     checkpoint_sha256: str | None = None,
     calibration_path: str | None = None,
     overwrite: bool = False,
+    timeout_s: float | None = None,
 ) -> int:
     """Deploy a model to FPGA or browser artefacts.
 
@@ -134,6 +163,8 @@ def _deploy_model(
         Samples for ReLU calibration and the target fixed-point report.
     overwrite : bool, default=False
         Replace project files that differ from those of this deployment.
+    timeout_s : float | None, default=None
+        Limit for each synthesis tool in seconds.
 
     Returns
     -------
@@ -236,15 +267,13 @@ def _deploy_model(
     print(f"  Power/thermal model -> {power_model_path}")
 
     # Step 6: Auto-synthesize if open-source toolchain available
-    import shutil
-
     cfg = TARGET_CONFIGS[target]
     if cfg["tool"] != "yosys" or shutil.which("yosys") is None:
         print()
         print(f"Deploy complete. Project in {output_dir}/")
         _print_next_step(output_dir, cfg["tool"])
         return 0
-    synth_ok = run_auto_synthesis(output_dir, target, _TOP_MODULE, cfg)
+    synth_ok = run_auto_synthesis(output_dir, target, _TOP_MODULE, cfg, timeout_s=timeout_s)
     print()
     print(f"Deploy complete. Project in {output_dir}/")
     if synth_ok:
@@ -287,6 +316,7 @@ def run_auto_synthesis(
     cfg: dict[str, str],
     *,
     sources: Sequence[str] | None = None,
+    timeout_s: float | None = None,
 ) -> bool:
     """Run the open-source synthesis flow when its tools are installed.
 
@@ -304,6 +334,9 @@ def run_auto_synthesis(
         Verilog files to read, relative to ``output_dir``. ``None`` reads
         ``<top_module>.sv``, the one file that the design of ``deploy`` needs.
         ``compile`` passes the one ``<module>.v`` it writes.
+    timeout_s : float | None, default=None
+        Limit for each tool in seconds. ``None`` lets a tool take the time it needs:
+        that depends on the design and on the computer.
 
     Returns
     -------
@@ -311,10 +344,26 @@ def run_auto_synthesis(
         ``True`` when Yosys and every later step that ran (nextpnr place and
         route, bitstream packing) succeeded. A later step whose tool is not
         installed is skipped with a message. ``False`` when Yosys is not
-        installed, or when any step that ran failed or exceeded its time limit.
+        installed, or when any step that ran failed or exceeded the limit.
     """
+    if sources is None:
+        sources = [f"{top_module}.sv"]
+    try:
+        return _run_flow(output_dir, top_module, cfg, sources, timeout_s)
+    except subprocess.TimeoutExpired as expired:
+        print(f"  {Path(expired.cmd[0]).name} did not end within {timeout_s:g} s.")
+        return False
+
+
+def _run_flow(
+    output_dir: str,
+    top_module: str,
+    cfg: dict[str, str],
+    sources: Sequence[str],
+    timeout_s: float | None,
+) -> bool:
+    """Run Yosys, nextpnr and the packer as far as they are installed."""
     import os
-    import shutil
 
     yosys = absolute_tool_path(shutil.which("yosys"))
     if not yosys:
@@ -322,8 +371,6 @@ def run_auto_synthesis(
 
     print()
     print("[6/6] Running Yosys synthesis...")
-    if sources is None:
-        sources = [f"{top_module}.sv"]
     verilog_files = " ".join(sources)
     synth_cmd = f"synth_{cfg['family']}"
     yosys_script = (
@@ -334,18 +381,15 @@ def run_auto_synthesis(
         "delete t:$scopeinfo; "
         f"write_json {top_module}.json; stat"
     )
-    result = _run_flow_step(
-        [yosys, "-p", yosys_script], output_dir, SYNTHESIS_TIMEOUT_S, "Yosys synthesis"
-    )
-    if result is None:
-        return False
+    result = _run_tool([yosys, "-p", yosys_script], output_dir, timeout_s)
     if result.returncode != 0:
         print("  Yosys synthesis failed:")
         _print_tool_errors(result.stderr)
         return False
-    for line in result.stdout.splitlines():
-        if any(k in line for k in ("Number of cells", "Number of wires", "LUT", "SB_")):
-            print(f"  {line.strip()}")
+    statistics = result.stdout.rpartition(f"=== {top_module} ===")[2]
+    for line in statistics.partition("End of script")[0].splitlines():
+        if line.strip():
+            print(f"  {line}")
     print(f"  Synthesis JSON: {os.path.join(output_dir, top_module + '.json')}")
 
     # Place and route only when nextpnr is installed; a missing tool skips the step.
@@ -359,7 +403,7 @@ def run_auto_synthesis(
     # takes no --asc and writes a Trellis text configuration for ecppack.
     placed, pack_tool, bitstream = _PLACED_OUTPUTS[cfg["family"]]
     placed_file = f"{top_module}.{placed[1]}"
-    pnr_result = _run_flow_step(
+    pnr_result = _run_tool(
         [
             pnr_tool,
             f"--{cfg['device']}",
@@ -371,11 +415,8 @@ def run_auto_synthesis(
             cfg["package"],
         ],
         output_dir,
-        PLACE_AND_ROUTE_TIMEOUT_S,
-        "nextpnr place-and-route",
+        timeout_s,
     )
-    if pnr_result is None:
-        return False
     if pnr_result.returncode != 0:
         print("  PnR failed (nextpnr error). Synthesis JSON still available.")
         _print_tool_errors(pnr_result.stderr)
@@ -388,14 +429,7 @@ def run_auto_synthesis(
         print(f"  Bitstream skipped ({pack_tool} not found).")
         return True
     bitstream_file = f"{top_module}.{bitstream}"
-    pack_result = _run_flow_step(
-        [pack_bin, placed_file, bitstream_file],
-        output_dir,
-        PACK_TIMEOUT_S,
-        f"{pack_tool} bitstream packing",
-    )
-    if pack_result is None:
-        return False
+    pack_result = _run_tool([pack_bin, placed_file, bitstream_file], output_dir, timeout_s)
     bin_path = os.path.join(output_dir, bitstream_file)
     if pack_result.returncode != 0 or not os.path.exists(bin_path):
         print(f"  Bitstream packing failed ({pack_tool} wrote no {bitstream_file}).")
@@ -406,39 +440,11 @@ def run_auto_synthesis(
     return True
 
 
-#: Wall-clock limits, in seconds, for the open-source flow steps. They are fixed
-#: values; limits derived from the speed of the host are planned to replace them.
-SYNTHESIS_TIMEOUT_S = 300
-PLACE_AND_ROUTE_TIMEOUT_S = 300
-PACK_TIMEOUT_S = 60
-
-
-def _run_flow_step(
-    command: list[str], cwd: str, timeout_s: int, label: str
-) -> subprocess.CompletedProcess[str] | None:
-    """Run one synthesis-flow tool, reporting a timeout instead of raising it.
-
-    Parameters
-    ----------
-    command : list[str]
-        Tool executable and arguments.
-    cwd : str
-        Working directory of the tool.
-    timeout_s : int
-        Wall-clock limit in seconds.
-    label : str
-        Step name used in the timeout message.
-
-    Returns
-    -------
-    subprocess.CompletedProcess[str] or None
-        The finished process, or ``None`` after printing that the step timed out.
-    """
-    try:
-        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        print(f"  {label} timed out after {timeout_s} s.")
-        return None
+def _run_tool(
+    command: list[str], cwd: str, timeout_s: float | None
+) -> subprocess.CompletedProcess[str]:
+    """Run one synthesis tool in the project folder and keep what it prints."""
+    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout_s)
 
 
 def _print_tool_errors(stderr: str | None) -> None:
@@ -570,13 +576,7 @@ def _convert_checkpoint(
     checkpoint_sha256: str,
     calibration_path: str | None,
 ) -> list[tuple[int, int]] | None:
-    """Convert a loaded checkpoint, export the network and calibrate it for the target.
-
-    Returns
-    -------
-    list of tuple of int or None
-        Dense layer sizes, or ``None`` after printing why the checkpoint was refused.
-    """
+    """Convert, export and calibrate; return the layer sizes, or ``None`` when refused."""
     import json
     import os
 

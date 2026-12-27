@@ -13425,6 +13425,14 @@ Parameters
 subparsers : argparse._SubParsersAction&#91;argparse.ArgumentParser&#93;
     Top-level command registry.
 
+### Function `accept_tool_timeout(parser)`
+Add the time limit of the synthesis tools to a command.
+
+Parameters
+----------
+parser : argparse.ArgumentParser
+    Command that can start :func:`run_auto_synthesis`.
+
 ### Function `run_deploy(args)`
 Deploy one model through the selected target workflow.
 
@@ -13438,7 +13446,7 @@ Returns
 int
     Zero on success, otherwise one for an invalid or failed deployment.
 
-### Function `run_auto_synthesis(output_dir, target, top_module, cfg, *, sources)`
+### Function `run_auto_synthesis(output_dir, target, top_module, cfg, *, sources, timeout_s)`
 Run the open-source synthesis flow when its tools are installed.
 
 Parameters
@@ -13455,6 +13463,9 @@ sources : Sequence&#91;str&#93; | None, default=None
     Verilog files to read, relative to ``output_dir``. ``None`` reads
     ``<top_module>.sv``, the one file that the design of ``deploy`` needs.
     ``compile`` passes the one ``<module>.v`` it writes.
+timeout_s : float | None, default=None
+    Limit for each tool in seconds. ``None`` lets a tool take the time it needs:
+    that depends on the design and on the computer.
 
 Returns
 -------
@@ -13462,7 +13473,7 @@ bool
     ``True`` when Yosys and every later step that ran (nextpnr place and
     route, bitstream packing) succeeded. A later step whose tool is not
     installed is skipped with a message. ``False`` when Yosys is not
-    installed, or when any step that ran failed or exceeded its time limit.
+    installed, or when any step that ran failed or exceeded the limit.
 
 ---
 

@@ -17,7 +17,7 @@ import re
 import shutil
 from typing import Any
 
-from .deploy import TARGET_CONFIGS, run_auto_synthesis
+from .deploy import TARGET_CONFIGS, accept_tool_timeout, run_auto_synthesis
 
 
 def add_compile_commands(
@@ -115,6 +115,7 @@ def add_compile_commands(
         default=None,
         help="Comma-separated parameters to carry on inputs P_<NAME> of the module",
     )
+    accept_tool_timeout(equation)
     equation.set_defaults(handler=run_compile)
 
     nir = subparsers.add_parser(
@@ -741,6 +742,7 @@ def run_compile(args: argparse.Namespace) -> int:
                 args.module_name,
                 cfg,
                 sources=[f"{args.module_name}.v"],
+                timeout_s=args.timeout_seconds,
             ):
                 print("[4/4] Synthesis complete")
             else:

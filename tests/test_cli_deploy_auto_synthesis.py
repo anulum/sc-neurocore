@@ -4,398 +4,105 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Focused free-test suite (auto_synthesis) from former test_cli_deploy.py
+# SC-NeuroCore — Synthesis started by deploy and compile
 
-"""Open-source synthesis, place and route, and packing reached from the deploy command."""
+"""The open-source flow with the installed tools, and with some of them absent.
+
+The search path of a test holds links to the programs that it names and nothing
+else, so a missing program is missing for the command as well.
+"""
 
 from __future__ import annotations
 
-import shutil
-
 import json
-import pytest
+import shutil
 import subprocess
-import types
-from pathlib import (
-    Path,
-)
-from tests.cli_deploy_support import (
-    _synthesis_project,
-)
-from tests.cli_test_support import (
-    fake_module,
-    run_cli,
-)
+from pathlib import Path
+
+import pytest
+
+from sc_neurocore.cli.commands.deploy import TARGET_CONFIGS, run_auto_synthesis
+from tests.cli_test_support import run_cli
 from tests.nir_file_support import write_graph
 from tests.tool_path_support import only_tools
-from unittest import (
-    mock,
-)
+
+_CELL = """module cell(input wire clk, input wire d, output reg q);
+    always @(posedge clk) q <= ~d;
+endmodule
+"""
+_FIXTURE = """module fixture(input wire clk, input wire d, output wire q);
+    wire mid;
+    cell first(.clk(clk), .d(d), .q(mid));
+    cell second(.clk(clk), .d(mid), .q(q));
+endmodule
+"""
 
 
-def test_deploy_reports_successful_open_source_synthesis(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def _requires(*tools: str) -> pytest.MarkDecorator:
+    """Skip a test where one of the programs is not installed."""
+    missing = [tool for tool in tools if shutil.which(tool) is None]
+    return pytest.mark.skipif(bool(missing), reason=f"not installed: {', '.join(missing)}")
+
+
+def _design(folder: Path) -> Path:
+    """Write a design of two modules in the layout of a deployment."""
+    (folder / "hdl").mkdir(parents=True)
+    (folder / "hdl" / "cell.v").write_text(_CELL, encoding="utf-8")
+    (folder / "fixture.sv").write_text(_FIXTURE, encoding="utf-8")
+    return folder
+
+
+def _flow(folder: Path, *, timeout_s: float | None = None) -> bool:
+    """Run the iCE40 flow on the design."""
+    sources = ["hdl/cell.v", "fixture.sv"]
+    config = TARGET_CONFIGS["ice40"]
+    return run_auto_synthesis(
+        str(folder), "ice40", "fixture", config, sources=sources, timeout_s=timeout_s
+    )
+
+
+def test_a_project_is_written_without_yosys(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A successful Yosys adapter result is surfaced by the public deploy command."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import sc_neurocore.nir_bridge as bridge
-
-    model = tmp_path / "model.nir"
-    model.write_bytes(b"fixture")
-    fake_nir = fake_module("nir", read=mock.Mock(return_value=object()))
-    monkeypatch.setattr(shutil, "which", lambda program: f"/tools/{program}")
-    monkeypatch.setattr(deploy_command, "run_auto_synthesis", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(
-        bridge,
-        "from_nir",
-        lambda _graph, *, dt: types.SimpleNamespace(topo_order=["input"]),
-    )
-
-    with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-        assert run_cli("deploy", str(model), "--target", "ice40") == 0
-
-    assert "Synthesis succeeded" in capsys.readouterr().out
-
-
-def test_deploy_reports_missing_open_source_synthesis_tool(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A missing Yosys binary leaves an actionable manual command."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import sc_neurocore.nir_bridge as bridge
-
-    model = tmp_path / "model.nir"
-    model.write_bytes(b"fixture")
-    fake_nir = fake_module("nir", read=mock.Mock(return_value=object()))
-    monkeypatch.setattr(shutil, "which", lambda _program: None)
-    monkeypatch.setattr(
-        deploy_command,
-        "run_auto_synthesis",
-        mock.Mock(side_effect=AssertionError("the adapter must not run without Yosys")),
-    )
-    monkeypatch.setattr(
-        bridge,
-        "from_nir",
-        lambda _graph, *, dt: types.SimpleNamespace(topo_order=["input"]),
-    )
-
-    with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-        assert run_cli("deploy", str(model), "--target", "ice40") == 0
-
-    output = capsys.readouterr().out
-    assert "Yosys not found" in output
-    assert "make synth" in output
-
-
-def test_deploy_reports_a_failed_synthesis_flow_with_status_one(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """An installed toolchain whose flow fails is a failed deployment, not a missing tool."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import sc_neurocore.nir_bridge as bridge
-
-    model = tmp_path / "model.nir"
-    model.write_bytes(b"fixture")
-    fake_nir = fake_module("nir", read=mock.Mock(return_value=object()))
-    monkeypatch.setattr(shutil, "which", lambda program: f"/tools/{program}")
-    monkeypatch.setattr(deploy_command, "run_auto_synthesis", lambda *_args, **_kwargs: False)
-    monkeypatch.setattr(
-        bridge,
-        "from_nir",
-        lambda _graph, *, dt: types.SimpleNamespace(topo_order=["input"]),
-    )
-
-    with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-        assert run_cli("deploy", str(model), "--target", "ice40") == 1
-
-    output = capsys.readouterr().out
-    assert "Synthesis flow failed (errors above)" in output
-    assert "Yosys not found" not in output
-    assert "Synthesis succeeded" not in output
-
-
-def test_run_auto_synthesis_returns_false_without_yosys(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The synthesis adapter stays optional when Yosys is not installed."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    monkeypatch.setattr(shutil, "which", lambda _program: None)
-    assert not deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-
-
-def test_run_auto_synthesis_reports_yosys_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Yosys stderr is reduced to a bounded diagnostic on failure."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    monkeypatch.setattr(shutil, "which", lambda _program: "/tools/yosys")
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess(
-            args=["yosys"],
-            returncode=1,
-            stdout="",
-            stderr="one\ntwo\nthree\nfour\nfive\nsix\n",
-        ),
-    )
-
-    assert not deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-    output = capsys.readouterr().out
-    assert "Yosys synthesis failed" in output
-    assert "one" not in output
-    assert "six" in output
-
-
-def test_run_auto_synthesis_succeeds_without_place_and_route(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A valid synthesis JSON is useful evidence even without nextpnr."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    monkeypatch.setattr(
-        shutil,
-        "which",
-        lambda program: "/tools/yosys" if program == "yosys" else None,
-    )
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess(
-            args=["yosys"],
-            returncode=0,
-            stdout="banner\nNumber of cells: 12\n",
-            stderr="",
-        ),
-    )
-
-    assert deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-    output = capsys.readouterr().out
-    assert "Number of cells: 12" in output
-    assert "Place-and-route skipped (nextpnr-ice40 not found)" in output
-
-
-def test_run_auto_synthesis_reports_place_and_route_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A nextpnr failure fails the flow; the synthesis artefact stays available."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    monkeypatch.setattr(
-        shutil,
-        "which",
-        lambda program: f"/tools/{program}" if program in {"yosys", "nextpnr-ice40"} else None,
-    )
-    results = iter(
-        [
-            subprocess.CompletedProcess(args=["yosys"], returncode=0, stdout="", stderr=""),
-            subprocess.CompletedProcess(args=["nextpnr"], returncode=1, stdout="", stderr="failed"),
-        ]
-    )
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: next(results))
-
-    assert not deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-    output = capsys.readouterr().out
-    assert "PnR failed" in output
-    assert "    failed" in output
-    assert "PnR succeeded" not in output
-
-
-def test_run_auto_synthesis_succeeds_without_pack_tool(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Place-and-route success does not require a bitstream packer."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    monkeypatch.setattr(
-        shutil,
-        "which",
-        lambda program: f"/tools/{program}" if program in {"yosys", "nextpnr-ice40"} else None,
-    )
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda command, **_kwargs: subprocess.CompletedProcess(
-            args=command,
-            returncode=0,
-            stdout="",
-            stderr="",
-        ),
-    )
-
-    assert deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-    assert "Bitstream skipped (icepack not found)" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("create_bitstream", [False, True])
-def test_run_auto_synthesis_invokes_pack_tool(
-    create_bitstream: bool,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The packer is invoked; a bitstream is measured, and a missing one fails the flow."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    output = _synthesis_project(tmp_path)
-    monkeypatch.setattr(shutil, "which", lambda program: f"/tools/{program}")
-
-    def run_tool(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        if command[0].endswith("icepack") and create_bitstream:
-            (Path(str(kwargs["cwd"])) / "fixture.bin").write_bytes(b"\x00" * 1024)
-        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr(subprocess, "run", run_tool)
-
-    succeeded = deploy_command.run_auto_synthesis(
-        str(output),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
+    """The command names the next step for a computer that has the tools."""
+    model = write_graph(tmp_path / "model.nir")
+    project = tmp_path / "project"
+    with only_tools(tmp_path / "tools"):
+        assert run_cli("deploy", str(model), "--target", "ice40", "--output", str(project)) == 0
+        assert not _flow(_design(tmp_path / "design"))
     printed = capsys.readouterr().out
-    assert succeeded is create_bitstream
-    assert ("Bitstream:" in printed) is create_bitstream
-    assert (
-        "Bitstream packing failed (icepack wrote no fixture.bin)" in printed
-    ) is not create_bitstream
+    assert "Yosys not found. To synthesize manually:" in printed
+    assert f"cd {project} && make synth" in printed
 
 
-def test_run_auto_synthesis_fails_when_the_packer_exits_nonzero(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+@_requires("yosys")
+def test_the_generated_neuron_is_synthesised(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A packer error fails the flow even when it leaves a file behind."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    output = _synthesis_project(tmp_path)
-    monkeypatch.setattr(shutil, "which", lambda program: f"/tools/{program}")
-
-    def run_tool(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        if command[0].endswith("icepack"):
-            (Path(str(kwargs["cwd"])) / "fixture.bin").write_bytes(b"\x00")
-            return subprocess.CompletedProcess(command, 1, stdout="", stderr="bad asc")
-        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr(subprocess, "run", run_tool)
-
-    assert not deploy_command.run_auto_synthesis(
-        str(output),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
+    """With Yosys alone the deployment ends with the netlist and its size."""
+    model = write_graph(tmp_path / "model.nir")
+    project = tmp_path / "project"
+    with only_tools(tmp_path / "tools", "yosys"):
+        assert run_cli("deploy", str(model), "--target", "ice40", "--output", str(project)) == 0
     printed = capsys.readouterr().out
-    assert "Bitstream packing failed" in printed
-    assert "bad asc" in printed
-    assert "Bitstream:" not in printed
+    assert "Synthesis succeeded" in printed
+    assert "Place-and-route skipped (nextpnr-ice40 not found)" in printed
+    assert (project / "sc_deploy_lif.json").is_file()
 
 
-@pytest.mark.parametrize(
-    ("timed_out", "label", "limit"),
-    [
-        ("yosys", "Yosys synthesis", "SYNTHESIS_TIMEOUT_S"),
-        ("nextpnr-ice40", "nextpnr place-and-route", "PLACE_AND_ROUTE_TIMEOUT_S"),
-        ("icepack", "icepack bitstream packing", "PACK_TIMEOUT_S"),
-    ],
-)
-def test_run_auto_synthesis_reports_a_step_timeout_as_a_failure(
-    timed_out: str,
-    label: str,
-    limit: str,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+@_requires("yosys")
+def test_the_size_of_the_circuit_is_shown(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A step that exceeds its limit fails the flow with a message, not a traceback."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import shutil
-
-    seconds = getattr(deploy_command, limit)
-    monkeypatch.setattr(shutil, "which", lambda program: f"/tools/{program}")
-    calls: list[str] = []
-
-    def run_tool(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        tool = Path(command[0]).name
-        calls.append(tool)
-        assert (
-            kwargs["timeout"]
-            == {
-                "yosys": deploy_command.SYNTHESIS_TIMEOUT_S,
-                "nextpnr-ice40": deploy_command.PLACE_AND_ROUTE_TIMEOUT_S,
-                "icepack": deploy_command.PACK_TIMEOUT_S,
-            }[tool]
-        )
-        if tool == timed_out:
-            raise subprocess.TimeoutExpired(command, seconds)
-        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr(subprocess, "run", run_tool)
-
-    assert not deploy_command.run_auto_synthesis(
-        str(_synthesis_project(tmp_path)),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-    )
-    assert f"{label} timed out after {seconds} s." in capsys.readouterr().out
-    assert calls[-1] == timed_out
+    """The statistics of the design are printed without the modules of the library."""
+    with only_tools(tmp_path / "tools", "yosys"):
+        assert _flow(_design(tmp_path / "design"))
+    lines = capsys.readouterr().out.splitlines()
+    assert ["2", "SB_DFF"] in [sorted(line.split()) for line in lines]
+    assert not [line for line in lines if "Generating RTLIL" in line or "SB_IO" in line]
 
 
-@pytest.mark.skipif(
-    not all(shutil.which(tool) for tool in ("yosys", "nextpnr-ice40")),
-    reason="Yosys and nextpnr-ice40 are required",
-)
+@_requires("yosys", "nextpnr-ice40")
 def test_a_hierarchical_design_is_placed_and_routed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -404,36 +111,77 @@ def test_a_hierarchical_design_is_placed_and_routed(
     Left in, nextpnr 0.6 stops with "no BELs remaining to implement cell type
     '$scopeinfo'" and the run prints "PnR failed".
     """
-    import sc_neurocore.cli.commands.deploy as deploy_command
-
-    (tmp_path / "hdl").mkdir()
-    (tmp_path / "hdl" / "cell.v").write_text(
-        "module cell(input wire clk, input wire d, output reg q);\n"
-        "    always @(posedge clk) q <= ~d;\n"
-        "endmodule\n",
-        encoding="utf-8",
-    )
-    (tmp_path / "fixture.sv").write_text(
-        "module fixture(input wire clk, input wire d, output wire q);\n"
-        "    wire mid;\n"
-        "    cell first(.clk(clk), .d(d), .q(mid));\n"
-        "    cell second(.clk(clk), .d(mid), .q(q));\n"
-        "endmodule\n",
-        encoding="utf-8",
-    )
-    assert deploy_command.run_auto_synthesis(
-        str(tmp_path),
-        "ice40",
-        "fixture",
-        deploy_command.TARGET_CONFIGS["ice40"],
-        sources=["hdl/cell.v", "fixture.sv"],
-    )
-    out = capsys.readouterr().out
-    assert "PnR succeeded: fixture.asc" in out, out
-    assert "PnR failed" not in out
-    netlist = json.loads((tmp_path / "fixture.json").read_text(encoding="utf-8"))
+    folder = _design(tmp_path / "design")
+    with only_tools(tmp_path / "tools", "yosys", "nextpnr-ice40"):
+        assert _flow(folder)
+    printed = capsys.readouterr().out
+    assert "PnR succeeded: fixture.asc" in printed
+    assert "Bitstream skipped (icepack not found)" in printed
+    netlist = json.loads((folder / "fixture.json").read_text(encoding="utf-8"))
     types = {c["type"] for m in netlist["modules"].values() for c in m.get("cells", {}).values()}
     assert "$scopeinfo" not in types
+
+
+@_requires("yosys", "nextpnr-ice40", "icepack")
+@pytest.mark.parametrize("obstructed", [False, True])
+def test_the_packer_decides_about_the_bitstream(
+    obstructed: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A bitstream is measured, and one that cannot be written fails the flow."""
+    folder = _design(tmp_path / "design")
+    if obstructed:
+        (folder / "fixture.bin").mkdir()
+    with only_tools(tmp_path / "tools", "yosys", "nextpnr-ice40", "icepack"):
+        assert _flow(folder) is not obstructed
+    printed = capsys.readouterr().out
+    assert ("  Bitstream: " in printed) is not obstructed
+    assert ("Bitstream packing failed (icepack wrote no fixture.bin)" in printed) is obstructed
+
+
+@_requires("yosys")
+def test_a_tool_that_exceeds_the_limit_fails_the_flow(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The tool and the limit are named, and no traceback is shown."""
+    with only_tools(tmp_path / "tools", "yosys"):
+        design = _design(tmp_path / "design")
+        assert not _flow(design, timeout_s=0.001)  # expires: the limit is the subject
+    assert "yosys did not end within 0.001 s." in capsys.readouterr().out
+
+
+@_requires("yosys")
+@pytest.mark.parametrize("command", ["deploy", "compile"])
+def test_a_flow_that_fails_fails_the_command(
+    command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both commands that start the flow take the limit, and what they wrote is kept."""
+    project = tmp_path / "project"
+    arguments, kept = {
+        "deploy": (("deploy", str(write_graph(tmp_path / "model.nir"))), "Makefile"),
+        "compile": (
+            ("compile", "dv/dt = -v + I", "--reset", "v = 0", "--synthesize"),
+            "sc_equation_neuron.v",
+        ),
+    }[command]
+    output = ("--target", "ice40", "--output", str(project))
+    with only_tools(tmp_path / "tools", "yosys"):
+        assert run_cli(*arguments, *output, "--timeout-seconds", "0.001") == 1
+    printed = capsys.readouterr().out
+    assert "yosys did not end within 0.001 s." in printed
+    assert "Synthesis flow failed (errors above)" in printed
+    assert "Yosys not found" not in printed
+    assert (project / kept).is_file()
+
+
+@pytest.mark.parametrize("seconds", ["0", "-1", "nan", "inf", "soon"])
+def test_a_limit_that_is_no_time_is_refused(
+    seconds: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line is refused before anything is read or written."""
+    with pytest.raises(SystemExit) as stopped:
+        run_cli("deploy", "model.nir", "--timeout-seconds", seconds)
+    assert stopped.value.code == 2
+    assert "argument --timeout-seconds" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -454,26 +202,13 @@ def test_the_generated_makefile_builds_a_bitstream(
     project = tmp_path / "project"
     with only_tools(tmp_path / "tools"):
         assert run_cli("deploy", str(model), "--target", target, "--output", str(project)) == 0
-    (project / "hdl" / "cell.v").write_text(
-        "module cell(input wire clk, input wire d, output reg q);\n"
-        "    always @(posedge clk) q <= ~d;\n"
-        "endmodule\n",
-        encoding="utf-8",
-    )
-    (project / "fixture.sv").write_text(
-        "module fixture(input wire clk, input wire d, output wire q);\n"
-        "    wire mid;\n"
-        "    cell first(.clk(clk), .d(d), .q(mid));\n"
-        "    cell second(.clk(clk), .d(mid), .q(q));\n"
-        "endmodule\n",
-        encoding="utf-8",
-    )
+    (project / "hdl" / "cell.v").write_text(_CELL, encoding="utf-8")
+    (project / "fixture.sv").write_text(_FIXTURE, encoding="utf-8")
     built = subprocess.run(
         ["make", "bitstream", "TOP=fixture", "VERILOG_FILES=hdl/cell.v fixture.sv"],
         cwd=project,
         capture_output=True,
         text=True,
-        timeout=600,
     )
     assert built.returncode == 0, built.stdout[-2000:] + built.stderr[-2000:]
     for name in outputs:

@@ -166,7 +166,8 @@ C++ or a testbench.
 targets (`ice40`, `ecp5`), and writes `MODULE.json`; when nextpnr is installed
 it also places and routes. A Yosys run that fails exits with status 1; a host
 without Yosys skips synthesis and says so. Vivado targets report that they
-require their vendor flow.
+require their vendor flow. A tool takes the time it needs; `--timeout-seconds`
+ends one that runs longer, and the command then exits with status 1.
 
 Compile a NIR graph with an explicit fixed-point format:
 
@@ -615,8 +616,10 @@ two emit Yosys/nextpnr build files, Artix-7/Zynq emit a Vivado Tcl project, and
 `web` delegates to the browser-deployment builder.
 
 With Yosys installed, `deploy` also synthesises an `ice40` or `ecp5` project,
-and with nextpnr it places and routes it. A step that fails is shown with the
-error its tool names, the project is kept, and the command exits with status 1.
+and with nextpnr it places and routes it. It prints how many cells the circuit
+has. A step that fails is shown with the error its tool names, the project is
+kept, and the command exits with status 1. A tool takes the time it needs;
+`--timeout-seconds` ends one that runs longer.
 nextpnr asks for a clock of 12 MHz by default. On `ice40` the generated neuron
 meets it with Yosys 0.70 and misses it with Yosys 0.33, the version of Ubuntu
 24.04, which writes a larger circuit for the division by the time constant.
