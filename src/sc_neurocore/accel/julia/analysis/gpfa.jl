@@ -86,12 +86,17 @@ function e_step(Y, C, d, r_diag, k_all, n_bins::Int, n_latents::Int)
     return x_post, xx_post
 end
 
+# C and d solve one regression of the counts on the latents and a constant: with sums
+# of products around the means, C = S_yx S_xx^-1 and d = mean(y) - C mean(x).
 function m_step(Y, x_post, xx_post, n_bins::Int, n_latents::Int)
-    d_new = vec(sum(Y; dims=2) ./ n_bins)
-    y_centered = Y .- d_new
+    y_mean = vec(sum(Y; dims=2) ./ n_bins)
+    x_mean = vec(sum(x_post; dims=2) ./ n_bins)
+    y_centered = Y .- y_mean
     yx = y_centered * x_post'
-    xx_reg = xx_post + 1e-8 .* Matrix{Float64}(I, n_latents, n_latents)
+    s_xx = xx_post - n_bins .* (x_mean * x_mean')
+    xx_reg = s_xx + 1e-8 .* Matrix{Float64}(I, n_latents, n_latents)
     c_new = (cholesky(Symmetric(xx_reg)) \ yx')'
+    d_new = y_mean - c_new * x_mean
     yyt = (y_centered * y_centered') ./ n_bins
     cxyt = (c_new * x_post * y_centered') ./ n_bins
     r_new = max.(diag(yyt - cxyt), 1e-6)

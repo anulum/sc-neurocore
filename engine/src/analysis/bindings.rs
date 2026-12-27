@@ -1704,6 +1704,8 @@ fn py_factor_loadings(
 
 // ── GPFA PyO3 wrappers (P0-A: spike_stats/gpfa) ─────────────────
 
+/// Extract latent trajectories from parallel spike trains (Yu et al. 2009).
+/// `seed` has no effect, because the start values are not random. `tau` is returned in ms.
 #[pyfunction]
 #[pyo3(signature = (trains, n_latents=3, bin_ms=20.0, dt=0.001, max_iter=50, tol=1e-4, seed=42))]
 fn py_gpfa<'py>(
@@ -1716,12 +1718,11 @@ fn py_gpfa<'py>(
     tol: f64,
     seed: u64,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
+    let _ = seed;
+    let vecs: Vec<Vec<i32>> = trains.iter().map(|t| t.as_array().to_vec()).collect();
     let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let result = analysis::gpfa::gpfa(&refs, n_latents, bin_ms, dt, max_iter, tol, seed);
+    let result = analysis::gpfa::gpfa(&refs, n_latents, bin_ms, dt, max_iter, tol)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
 
     let dict = PyDict::new(py);
     dict.set_item("trajectories", result.trajectories.into_pyarray(py))?;
@@ -1741,6 +1742,7 @@ fn py_gpfa<'py>(
 /// Parity contract with `sc_neurocore.analysis.spike_stats.gpfa.gpfa_em`: identical
 /// inputs (the PCA init computed once in Python) produce the same trajectories,
 /// parameters and exact-marginal log-likelihoods up to floating-point round-off.
+/// `tau` counts bins.
 #[pyfunction]
 #[pyo3(signature = (y, n_neurons, n_bins, c0, d0, r0_diag, tau, n_latents, max_iter, tol))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -1784,8 +1786,10 @@ fn py_gpfa_em<'py>(
     ))
 }
 
+/// Infer the latent trajectories of new spike trains from the parameters of `py_gpfa`.
 #[pyfunction]
 #[pyo3(signature = (new_trains, c, d, r, tau, n_latents, bin_ms=20.0, dt=0.001))]
+#[allow(clippy::too_many_arguments)]
 fn py_gpfa_transform(
     py: Python<'_>,
     new_trains: Vec<PyReadonlyArray1<'_, i32>>,
@@ -1796,23 +1800,13 @@ fn py_gpfa_transform(
     n_latents: usize,
     bin_ms: f64,
     dt: f64,
-) -> Py<PyArray1<f64>> {
-    let vecs: Vec<Vec<i32>> = new_trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
+) -> PyResult<Py<PyArray1<f64>>> {
+    let vecs: Vec<Vec<i32>> = new_trains.iter().map(|t| t.as_array().to_vec()).collect();
     let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let proj = analysis::gpfa::gpfa_transform(
-        &refs,
-        c.as_slice().unwrap(),
-        d.as_slice().unwrap(),
-        r.as_slice().unwrap(),
-        tau.as_slice().unwrap(),
-        n_latents,
-        bin_ms,
-        dt,
-    );
-    proj.into_pyarray(py).into()
+    let [c, d, r, tau] = [c, d, r, tau].map(|values| values.as_array().to_vec());
+    let proj = analysis::gpfa::gpfa_transform(&refs, &c, &d, &r, &tau, n_latents, bin_ms, dt)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok(proj.into_pyarray(py).into())
 }
 
 // ── SPADE PyO3 wrappers (P0-A: spike_stats/spade) ─────────────

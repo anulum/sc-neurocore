@@ -7,7 +7,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Benchmark for the GPFA EM polyglot chain (Python/Rust/Julia/Go/Mojo)
 
-"""Measure and compare the GPFA EM backends from a shared deterministic init.
+r"""Measure and compare the GPFA EM backends from a shared deterministic init.
 
 The PCA initialisation (:func:`gpfa_pca_init`) is computed once in Python and
 handed to every backend, so the only differences between the NumPy reference and
@@ -17,7 +17,7 @@ asserts that every accelerated path agrees with NumPy within tolerance, and
 records per-backend wall time plus host-load and CPU affinity context per the
 benchmark-core-isolation policy.
 
-    taskset -c 10-11 python benchmarks/bench_gpfa.py \\
+    taskset -c 10-11 python benchmarks/bench_gpfa.py \
         --json benchmarks/results/bench_gpfa.json
 """
 
@@ -142,7 +142,8 @@ def run(
     Y = _GPFA._bin_trains(trains, bin_ms, dt=0.001)
     n_bins = int(Y.shape[1])
     n_latents = min(n_latents, n_neurons, n_bins)
-    init = _GPFA.gpfa_pca_init(Y, n_latents, bin_ms)
+    c0, d0, r0, tau_ms = _GPFA.gpfa_pca_init(Y, n_latents, bin_ms)
+    init = (c0, d0, r0, tau_ms / bin_ms)
 
     availability = _availability()
     load_before = list(os.getloadavg())
@@ -216,7 +217,7 @@ def run(
 
 
 def _parity_within_tolerance(parity: dict[str, Any], tol: float) -> bool:
-    """True when every accelerated backend agrees with NumPy within *tol*."""
+    """Tell whether every accelerated backend agrees with NumPy within *tol*."""
     ok = True
     for name, stats in parity.items():
         if name == "reference":

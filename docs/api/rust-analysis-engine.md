@@ -195,8 +195,8 @@ and approximate log-likelihood monitoring.
 
 | Function | Returns | Reference |
 |----------|---------|-----------|
-| `gpfa` | `GpfaResult` struct | Trajectories, C, d, R, tau, log-likelihoods. Yu et al. 2009 |
-| `gpfa_transform` | `Vec<f64>` | Project new data with learned parameters |
+| `gpfa` | `Result<GpfaResult, String>` | Trajectories, C, d, R, tau (ms), log-likelihoods. Yu et al. 2009 |
+| `gpfa_transform` | `Result<Vec<f64>, String>` | Project new data with learned parameters |
 
 `GpfaResult` fields: `trajectories`, `c`, `d`, `r`, `tau`,
 `log_likelihoods`, `n_latents`, `n_bins`, `n_neurons`.

@@ -525,7 +525,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/analysis/gpfa.jl",
-      "sha256": "567f19889fa14dec61c84156afa993867d152e0ab8d31629650782c1af6660ff",
+      "sha256": "4a869ae4716fb2adbf5d6ec74fc46fe33c3eaba002c5f3606e5a6b580ca19264",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -820,7 +820,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/decoding.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "33/87",
+      "verbatim_line_share": "2/87",
       "transcription_candidates": []
     },
     {
@@ -862,7 +862,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/gpfa.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "34/75",
+      "verbatim_line_share": "33/75",
       "transcription_candidates": []
     },
     {
@@ -1044,7 +1044,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/temporal.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "24/73",
+      "verbatim_line_share": "23/73",
       "transcription_candidates": []
     },
     {
@@ -9430,7 +9430,7 @@
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/gpfa.py",
-      "line": 70,
+      "line": 81,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/gpfa.jl"
     },

@@ -1112,7 +1112,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/decoding.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "41/66",
+      "verbatim_line_share": "6/66",
       "transcription_candidates": []
     },
     {
@@ -4542,7 +4542,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/temporal.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "24/52",
+      "verbatim_line_share": "23/52",
       "transcription_candidates": []
     },
     {

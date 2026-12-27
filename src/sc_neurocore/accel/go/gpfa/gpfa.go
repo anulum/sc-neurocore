@@ -213,22 +213,30 @@ func eStep(y, c, d, rDiag []float64, kAll [][]float64, nNeurons, nBins, nLatents
 	return xVec, xxPost
 }
 
-// mStep updates C, d and the noise diagonal R.
-func mStep(y, xPost, xxPost []float64, nNeurons, nBins, nLatents int) ([]float64, []float64, []float64) {
-	dNew := make([]float64, nNeurons)
-	for i := 0; i < nNeurons; i++ {
-		s := 0.0
+// rowMeans returns the mean of each of the n rows of a flat matrix.
+func rowMeans(rows []float64, n, nBins int) []float64 {
+	means := make([]float64, n)
+	for i := range means {
 		for t := 0; t < nBins; t++ {
-			s += y[i*nBins+t]
+			means[i] += rows[i*nBins+t]
 		}
-		dNew[i] = s / float64(nBins)
+		means[i] /= float64(nBins)
 	}
+	return means
+}
+
+// mStep updates C, d and the noise diagonal R. C and d solve one regression of the
+// counts on the latents and a constant: with sums of products around the means,
+// C = S_yx S_xx^-1 and d = mean(y) - C mean(x).
+func mStep(y, xPost, xxPost []float64, nNeurons, nBins, nLatents int) ([]float64, []float64, []float64) {
+	yMean := rowMeans(y, nNeurons, nBins)
+	xMean := rowMeans(xPost, nLatents, nBins)
 	yx := make([]float64, nNeurons*nLatents)
 	for i := 0; i < nNeurons; i++ {
 		for j := 0; j < nLatents; j++ {
 			s := 0.0
 			for t := 0; t < nBins; t++ {
-				s += (y[i*nBins+t] - dNew[i]) * xPost[j*nBins+t]
+				s += (y[i*nBins+t] - yMean[i]) * xPost[j*nBins+t]
 			}
 			yx[i*nLatents+j] = s
 		}
@@ -236,6 +244,9 @@ func mStep(y, xPost, xxPost []float64, nNeurons, nBins, nLatents int) ([]float64
 	xxReg := make([]float64, nLatents*nLatents)
 	copy(xxReg, xxPost)
 	for i := 0; i < nLatents; i++ {
+		for j := 0; j < nLatents; j++ {
+			xxReg[i*nLatents+j] -= float64(nBins) * xMean[i] * xMean[j]
+		}
 		xxReg[i*nLatents+i] += 1e-8
 	}
 	xxInv := spdInverse(xxReg, nLatents)
@@ -249,18 +260,23 @@ func mStep(y, xPost, xxPost []float64, nNeurons, nBins, nLatents int) ([]float64
 			cNew[i*nLatents+j] = s
 		}
 	}
+	dNew := make([]float64, nNeurons)
 	rNew := make([]float64, nNeurons)
 	for i := 0; i < nNeurons; i++ {
+		dNew[i] = yMean[i]
+		for j := 0; j < nLatents; j++ {
+			dNew[i] -= cNew[i*nLatents+j] * xMean[j]
+		}
 		yyt := 0.0
 		for t := 0; t < nBins; t++ {
-			v := y[i*nBins+t] - dNew[i]
+			v := y[i*nBins+t] - yMean[i]
 			yyt += v * v
 		}
 		yyt /= float64(nBins)
 		cxy := 0.0
 		for j := 0; j < nLatents; j++ {
 			for t := 0; t < nBins; t++ {
-				cxy += cNew[i*nLatents+j] * xPost[j*nBins+t] * (y[i*nBins+t] - dNew[i])
+				cxy += cNew[i*nLatents+j] * xPost[j*nBins+t] * (y[i*nBins+t] - yMean[i])
 			}
 		}
 		cxy /= float64(nBins)

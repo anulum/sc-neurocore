@@ -222,31 +222,41 @@ def _e_step(
     _free(sigma)
 
 
-# M-step: update C (nn×nl), d (nn) and the noise diagonal R (nn). Reads only y,
-# x_post and xx_post, so it writes straight into the persistent c/d/r buffers.
+# Mean of each of the n rows of a flat matrix.
+def _row_means(rows: F64Ptr, n: Int, nb: Int, means: F64Ptr):
+    for i in range(n):
+        var s: Float64 = 0.0
+        for t in range(nb):
+            s += rows[i * nb + t]
+        means[i] = s / Float64(nb)
+
+
+# M-step: update C (nn×nl), d (nn) and the noise diagonal R (nn). C and d solve one
+# regression of the counts on the latents and a constant: with sums of products around
+# the means, C = S_yx S_xx^-1 and d = mean(y) - C mean(x). Reads only y, x_post and
+# xx_post, so it writes straight into the persistent c/d/r buffers.
 def _m_step(
     y: F64Ptr, x_post: F64Ptr, xx_post: F64Ptr,
     nn: Int, nb: Int, nl: Int,
     c_out: F64Ptr, d_out: F64Ptr, r_out: F64Ptr,
 ):
-    for i in range(nn):
-        var s: Float64 = 0.0
-        for t in range(nb):
-            s += y[i * nb + t]
-        d_out[i] = s / Float64(nb)
+    var y_mean = _alloc(nn)
+    _row_means(y, nn, nb, y_mean)
+    var x_mean = _alloc(nl)
+    _row_means(x_post, nl, nb, x_mean)
 
     var yx = _alloc(nn * nl)
     for i in range(nn):
         for j in range(nl):
             var s: Float64 = 0.0
             for t in range(nb):
-                s += (y[i * nb + t] - d_out[i]) * x_post[j * nb + t]
+                s += (y[i * nb + t] - y_mean[i]) * x_post[j * nb + t]
             yx[i * nl + j] = s
 
     var xx_reg = _alloc(nl * nl)
-    for i in range(nl * nl):
-        xx_reg[i] = xx_post[i]
     for i in range(nl):
+        for j in range(nl):
+            xx_reg[i * nl + j] = xx_post[i * nl + j] - Float64(nb) * x_mean[i] * x_mean[j]
         xx_reg[i * nl + i] += 1e-8
     var l_xx = _alloc(nl * nl)
     _cholesky(xx_reg, nl, l_xx)
@@ -264,21 +274,27 @@ def _m_step(
             c_out[i * nl + j] = s
 
     for i in range(nn):
+        var shift: Float64 = 0.0
+        for j in range(nl):
+            shift += c_out[i * nl + j] * x_mean[j]
+        d_out[i] = y_mean[i] - shift
         var yyt: Float64 = 0.0
         for t in range(nb):
-            var v = y[i * nb + t] - d_out[i]
+            var v = y[i * nb + t] - y_mean[i]
             yyt += v * v
         yyt /= Float64(nb)
         var cxy: Float64 = 0.0
         for j in range(nl):
             for t in range(nb):
-                cxy += c_out[i * nl + j] * x_post[j * nb + t] * (y[i * nb + t] - d_out[i])
+                cxy += c_out[i * nl + j] * x_post[j * nb + t] * (y[i * nb + t] - y_mean[i])
         cxy /= Float64(nb)
         var rv = yyt - cxy
         if rv < 1e-6:
             rv = 1e-6
         r_out[i] = rv
 
+    _free(y_mean)
+    _free(x_mean)
     _free(yx)
     _free(xx_reg)
     _free(l_xx)

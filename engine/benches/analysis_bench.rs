@@ -523,7 +523,7 @@ fn bench_gpfa(c: &mut Criterion) {
     }
     let refs: Vec<&[i32]> = trains.iter().map(|t| t.as_slice()).collect();
     g.bench_function("gpfa_4n_500t_5iter", |b| {
-        b.iter(|| black_box(analysis::gpfa::gpfa(&refs, 2, 10.0, 0.001, 5, 1e-4, 42)))
+        b.iter(|| black_box(analysis::gpfa::gpfa(&refs, 2, 10.0, 0.001, 5, 1e-4)))
     });
     g.finish();
 }

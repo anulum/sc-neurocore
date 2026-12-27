@@ -4,41 +4,46 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestEm from former test_gpfa.py
+# SC-NeuroCore — End of the EM iterations of GPFA
 
-"""Focused suite: TestEm from former test_gpfa.py."""
+"""When the EM iterations of GPFA end, and that they repeat."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
-import numpy.testing as npt
-from sc_neurocore.analysis.spike_stats.gpfa import (
-    gpfa_em,
-    gpfa_pca_init,
-)
-from tests.gpfa_support import (
-    _synthetic_trains,
-)
+
+from sc_neurocore.analysis.spike_stats.gpfa import gpfa_em, gpfa_pca_init
+
+Array = np.ndarray[Any, Any]
 
 
-class TestEm:
-    """Expectation maximisation for GPFA."""
+def _fit(max_iter: int, tol: float) -> tuple[Array, Array, Array, Array, list[float]]:
+    """Fit two latents to the counts of six neurons that rise and fall together."""
+    drive = np.sin(np.arange(40) / 4.0)
+    rates = 3.0 + np.outer(np.linspace(-1.5, 2.0, 6), drive)
+    y = np.random.default_rng(1).poisson(rates).astype(np.float64)
+    c0, d0, r0, tau = gpfa_pca_init(y, 2, 1.0)
+    return gpfa_em(y, c0, d0, r0, tau, max_iter, tol)
 
-    def test_converges_and_is_deterministic(self) -> None:
-        """EM raises the likelihood, converges early and repeats exactly."""
-        Y = np.asarray(_synthetic_trains(8, 600), dtype=np.float64)[:, :30]
-        c0, d0, r0, tau = gpfa_pca_init(Y, 3, 20.0)
-        x1, c1, _, _, ll1 = gpfa_em(Y, c0, d0, r0, tau, 40, 1e-4)
-        x2, c2, _, _, ll2 = gpfa_em(Y, c0, d0, r0, tau, 40, 1e-4)
-        npt.assert_array_equal(x1, x2)
-        npt.assert_array_equal(c1, c2)
-        assert ll1[-1] >= ll1[0]
-        assert len(ll1) < 40  # converged before the cap
-        assert ll1 == ll2
 
-    def test_respects_max_iter_without_convergence(self) -> None:
-        """EM stops at its iteration cap."""
-        Y = np.asarray(_synthetic_trains(6, 400), dtype=np.float64)[:, :25]
-        c0, d0, r0, tau = gpfa_pca_init(Y, 2, 20.0)
-        _, _, _, _, ll = gpfa_em(Y, c0, d0, r0, tau, 3, 1e-12)
-        assert len(ll) == 3
+def test_the_iterations_end_at_the_tolerance() -> None:
+    """Only the last change of the log-likelihood is smaller than the tolerance."""
+    changes = np.abs(np.diff(_fit(2000, 1e-2)[4]))
+    assert changes.size < 1999
+    assert changes[-1] < 1e-2
+    assert (changes[:-1] >= 1e-2).all()
+
+
+def test_the_iterations_end_at_the_largest_number() -> None:
+    """A tolerance of zero leaves the number of iterations to ``max_iter``."""
+    assert len(_fit(3, 0.0)[4]) == 3
+
+
+def test_a_second_run_repeats_the_first() -> None:
+    """Nothing is random, so both runs give the same bits."""
+    first, second = _fit(20, 1e-4), _fit(20, 1e-4)
+    assert first[4] == second[4]
+    for one, other in zip(first[:4], second[:4], strict=True):
+        np.testing.assert_array_equal(one, other)

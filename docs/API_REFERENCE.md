@@ -6935,88 +6935,115 @@ ValueError
 ## Module `analysis.spike_stats.gpfa`
 
 ### Function `gpfa_pca_init(Y, n_latents, bin_ms)`
-Deterministic PCA initialisation of the GPFA parameters.
+Compute start values of the GPFA parameters from a principal component analysis.
 
-The loading matrix ``C`` is the top ``n_latents`` left singular vectors of the
-centred data, scaled by their singular values; a fixed sign convention (each
-column's largest-magnitude entry made positive) makes the result reproducible
-across runs and BLAS/LAPACK implementations. This replaces the former random
-initialisation, so every backend can start the EM from an identical ``C``.
+The loading matrix ``C`` holds the first ``n_latents`` left singular vectors of the
+centred data, scaled by their singular values. The entry of largest magnitude in each
+column is positive, so the result does not depend on the linear algebra library. Yu et
+al. (2009) start from a factor analysis.
 
 Parameters
 ----------
-Y : numpy.ndarray
+Y : np.ndarray&#91;Any, Any&#93;
     Binned spike counts, shape ``(n_neurons, n_bins)``.
 n_latents : int
     Number of latent dimensions.
 bin_ms : float
-    Bin width in milliseconds, used to set the GP timescales ``tau``.
+    Width of a bin (ms).
 
 Returns
 -------
-tuple
-    ``(C, d, R, tau)`` — loading matrix ``(n_neurons, n_latents)``, offset
-    ``(n_neurons,)``, observation-noise covariance ``(n_neurons, n_neurons)``
-    and GP timescales ``(n_latents,)``.
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    ``(C, d, R, tau)``: loadings ``(n_neurons, n_latents)``, offsets ``(n_neurons,)``,
+    covariance of the noise ``(n_neurons, n_neurons)`` and timescales ``(n_latents,)`` in
+    ms, two bins each. :func:`gpfa_em` counts timescales in bins and takes
+    ``tau / bin_ms``.
 
 ### Function `gpfa_em(Y, C0, d0, R0, tau, max_iter, tol)`
-Run the GPFA EM loop from a fixed initialisation (NumPy reference floor).
+Run the EM iterations of GPFA from given start values.
 
-The GP timescales ``tau`` are held fixed, so the kernel matrices are constant
-across iterations. Returns the filtered trajectories together with the final
-parameters and the per-iteration marginal log-likelihoods.
+Every iteration infers the latents from the counts (E step) and then fits ``C``, ``d``
+and ``R`` to them (M step). The timescales stay as they are given.
 
 Parameters
 ----------
-Y : numpy.ndarray
+Y : np.ndarray&#91;Any, Any&#93;
     Binned spike counts, shape ``(n_neurons, n_bins)``.
-C0, d0, R0 : numpy.ndarray
-    Initial loading matrix, offset and observation-noise covariance.
-tau : numpy.ndarray
-    GP timescales, shape ``(n_latents,)``.
+C0 : np.ndarray&#91;Any, Any&#93;
+    First loadings, shape ``(n_neurons, n_latents)``.
+d0 : np.ndarray&#91;Any, Any&#93;
+    First offsets, shape ``(n_neurons,)``.
+R0 : np.ndarray&#91;Any, Any&#93;
+    First covariance of the noise, diagonal, shape ``(n_neurons, n_neurons)``.
+tau : np.ndarray&#91;Any, Any&#93;
+    Timescales counted in bins, shape ``(n_latents,)``.
 max_iter : int
-    Maximum EM iterations.
+    Largest number of iterations.
 tol : float
-    Convergence tolerance on the log-likelihood increment.
+    The iterations end when the log-likelihood changes by less than this.
 
 Returns
 -------
-tuple
-    ``(trajectories, C, d, R, log_likelihoods)``.
+_EmResult
+    ``(trajectories, C, d, R, log_likelihoods)``. The trajectories, shape
+    ``(n_latents, n_bins)``, come from the last E step and so from the parameters before
+    the last M step. The log-likelihoods are those of the parameters after each M step.
 
 ### Function `gpfa(trains, n_latents, bin_ms, dt, max_iter, tol, seed, backend)`
-Extract smooth latent trajectories from parallel spike trains via EM.
+Extract smooth latent trajectories from parallel spike trains (Yu et al., 2009).
 
-The initialisation is deterministic (PCA, see :func:`gpfa_pca_init`), so the
-result is reproducible and identical across acceleration backends up to
-floating-point round-off. ``seed`` is retained for API compatibility but no
-longer affects the result.
+The counts of the neurons in each bin are ``y = C x + d`` plus independent Gaussian
+noise. Every latent dimension of ``x`` is a Gaussian process whose correlation over a
+time ``t`` is ``exp(-t**2 / (2 tau**2))``. EM learns ``C``, ``d`` and the noise from the
+start values of :func:`gpfa_pca_init`. The timescales ``tau`` stay at two bins, whereas
+Yu et al. learn them, and the latents are not made orthogonal afterwards.
 
 Parameters
 ----------
-trains : list of numpy.ndarray
-    Parallel binary/integer spike trains.
-n_latents : int, optional
-    Number of latent dimensions (clamped to ``min(n_neurons, n_bins)``).
-bin_ms, dt : float, optional
-    Bin width (ms) and simulation timestep (s).
-max_iter, tol : int, float, optional
-    EM iteration cap and log-likelihood convergence tolerance.
-seed : int, optional
-    Retained for API compatibility; initialisation is deterministic.
-backend : str, optional
-    ``"auto"`` selects the fastest measured backend — the ``nalgebra``-backed
-    Rust path when the engine is present, otherwise the NumPy reference
-    (``"python"``); ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` run the
-    parity-verified compiled paths on request.
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Parallel spike trains, one value per step.
+n_latents : int, default=3
+    Number of latent dimensions, at most one per neuron and one per bin.
+bin_ms : float, default=20.0
+    Width of a bin (ms). The whole steps in it count, at least one.
+dt : float, default=0.001
+    Length of a step (s).
+max_iter : int, default=50
+    Largest number of EM iterations.
+tol : float, default=1e-4
+    The iterations end when the log-likelihood changes by less than this.
+seed : int, default=42
+    Without effect, because the start values are not random.
+backend : str, default="auto"
+    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``; ``"auto"`` takes the Rust
+    engine where it is installed and NumPy otherwise.
 
 Returns
 -------
-dict
-    Keys ``trajectories``, ``C``, ``d``, ``R``, ``log_likelihoods``, ``tau``.
+dict&#91;str, Any&#93;
+    ``trajectories`` with the shape ``(n_latents, n_bins)``, ``C``, ``d``, ``R``,
+    ``log_likelihoods`` of the iterations and ``tau`` in ms.
 
 ### Function `gpfa_transform(new_trains, params, bin_ms, dt)`
-Project new spike trains using learned GPFA parameters.
+Infer the latent trajectories of new spike trains from fitted parameters.
+
+Parameters
+----------
+new_trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Trains of the same neurons in the same order.
+params : dict&#91;str, Any&#93;
+    Result of :func:`gpfa`. Its ``tau`` is a time in ms, so another width of the bins keeps
+    the smoothness of the latents. ``C`` and ``d`` describe counts in bins of the fit.
+bin_ms : float, default=20.0
+    Width of a bin (ms). The whole steps in it count, at least one.
+dt : float, default=0.001
+    Length of a step (s).
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Posterior means of the latents, shape ``(n_latents, n_bins)``; empty without trains
+    or without fitted parameters.
 
 ---
 

@@ -892,7 +892,7 @@
           "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 17,
         "basis": "a"
       },
       "stubs": [
@@ -900,7 +900,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/decoding.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "41/66",
+          "verbatim_line_share": "6/66",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -909,7 +909,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/decoding.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "33/87",
+          "verbatim_line_share": "2/87",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -994,7 +994,7 @@
           "scipy calls",
           "multiplicative operators"
         ],
-        "operators": 64,
+        "operators": 69,
         "basis": "a"
       },
       "stubs": [
@@ -1002,7 +1002,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/gpfa.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "34/75",
+          "verbatim_line_share": "33/75",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -1453,7 +1453,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/temporal.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "24/52",
+          "verbatim_line_share": "23/52",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -1462,7 +1462,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/temporal.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "24/73",
+          "verbatim_line_share": "23/73",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

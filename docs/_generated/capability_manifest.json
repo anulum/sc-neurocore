@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6098
+    "test_files": 6100
   },
   "documentation": {
     "public_pages": [
@@ -5621,6 +5621,7 @@
       "tests/test_gotm_brain_text_extraction.py",
       "tests/test_gotm_brain_v_property.py",
       "tests/test_gpfa_em.py",
+      "tests/test_gpfa_engine_binding.py",
       "tests/test_gpfa_free_tests.py",
       "tests/test_gpfa_go_parity.py",
       "tests/test_gpfa_gp_kernel.py",
@@ -5630,6 +5631,7 @@
       "tests/test_gpfa_mojo_parity.py",
       "tests/test_gpfa_pca_init.py",
       "tests/test_gpfa_rust_parity.py",
+      "tests/test_gpfa_timescales_and_offsets.py",
       "tests/test_gpfa_transform.py",
       "tests/test_gpu_backend_gpu_pack.py",
       "tests/test_gpu_backend_gpu_popcount.py",

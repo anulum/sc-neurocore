@@ -24,7 +24,7 @@ runs -- and any two language backends -- diverge from the first iteration.
 - A fixed sign convention makes each column's largest-magnitude entry positive,
   which removes the sign ambiguity of the SVD across BLAS/LAPACK builds.
 - `d` is the per-neuron mean, `R` the per-neuron variance (`+ 1e-4`), and the GP
-  timescales `tau` are set to `2 x bin_ms`.
+  timescales `tau` are two bins, given in ms: `2 x bin_ms`.
 
 ```python
 C, d, R, tau = gpfa_pca_init(Y, n_latents=3, bin_ms=20.0)
@@ -44,6 +44,9 @@ gpfa_em(Y, C0, d0, R0, tau, max_iter, tol)
     -> (trajectories, C, d, R, log_likelihoods)
 ```
 
+`gpfa_em` counts `tau` in bins; `gpfa` and `gpfa_transform` take and return it in
+ms and convert it.
+
 The linear algebra is **Cholesky-based and structured**. GPFA's systems are all
 symmetric positive-definite -- the GP prior `K`, the posterior precision and the
 second-moment matrix -- so Cholesky is the numerically stable, ~2x cheaper choice
@@ -53,8 +56,10 @@ the factor for free (`2 Σ log L_ii`).
 - The **E-step** assembles the `n_state × n_state` posterior precision
   `M = blkdiag(K_j⁻¹) + AᵀR⁻¹A` (`n_state = n_latents · n_bins`), Cholesky-factors
   it once, and reuses the factor for both the posterior mean and covariance.
-- The **M-step** updates `C`, `d` and the noise diagonal `R` from those
-  sufficient statistics (a Cholesky solve against the second-moment matrix).
+- The **M-step** solves the loadings `C` and the offsets `d` together, as one
+  regression of the counts on the latents and a constant: `C = S_yx S_xx⁻¹` with
+  sums of products around the means, and `d = mean(y) − C mean(x)`. The noise
+  diagonal `R` follows from the residuals.
 - The **log-likelihood** is the exact marginal Gaussian likelihood, but it never
   forms the dense `(n_neurons·n_bins)²` covariance. The Woodbury identity and the
   matrix-determinant lemma route both terms through the same `n_state × n_state`
@@ -72,7 +77,8 @@ the factor for free (`2 Σ log L_ii`).
   cheaper at scale -- the dense form would build, for example, an 8000×8000
   (≈0.5 GB) matrix where the structured form factors a 1600×1600 one.
 
-`tau` is held fixed, so the GP kernels are constant across iterations.
+`tau` is held fixed, so the GP kernels are constant across iterations. Yu et al.
+(2009) learn the timescales as well.
 
 A note on the Toeplitz kernel: the squared-exponential `K_j` is symmetric
 Toeplitz, but for the smooth (highly ill-conditioned) kernel a Cholesky with
@@ -106,8 +112,9 @@ py     = gpfa(trains, n_latents=3, bin_ms=20.0, backend="python")
 The deterministic seed gives every backend an identical starting point, so the
 only differences are float64 round-off in the linear algebra. The chain is **not
 bit-exact** -- floating-point EM and differing Cholesky orders forbid that -- but
-the agreement is tight and the iteration counts match. Measured maximum absolute
-differences versus the NumPy reference (workload below):
+the agreement is tight and the iteration counts match. Maximum absolute
+differences versus the NumPy reference in the record of 21 June 2026 (workload
+below), measured when the M-step still set `d` to the mean counts:
 
 | Backend | trajectories | C | log-likelihood |
 |---------|-------------|---|----------------|
@@ -132,9 +139,10 @@ taskset -c 10-11 python benchmarks/bench_gpfa.py \
     --json benchmarks/results/bench_gpfa.json
 ```
 
-Reference run -- 11th Gen Intel Core i5-11600K, runtime-cpuset shield on cores
-10--11; workload of 8 neurons x 600 samples binned to 30 bins, 3 latents, EM
-cap 30 (converged in 3 iterations):
+Record of 21 June 2026 -- 11th Gen Intel Core i5-11600K, runtime-cpuset shield on
+cores 10--11; workload of 8 neurons x 600 samples binned to 30 bins, 3 latents, EM
+cap 30 (converged in 3 iterations). It took the timescale for a number of bins and
+has not been repeated since:
 
 | Backend | Median call | vs NumPy |
 |---------|-------------|----------|
