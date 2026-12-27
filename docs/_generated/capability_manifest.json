@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6062
+    "test_files": 6064
   },
   "documentation": {
     "public_pages": [
@@ -3742,6 +3742,7 @@
       "tests/resource_limits_support.py",
       "tests/rulkov_map_backends_support.py",
       "tests/rust_integration_support.py",
+      "tests/sc_compte_wm_cases.py",
       "tests/sc_convergence_support.py",
       "tests/sc_correlation_support.py",
       "tests/sc_error_bounds_support.py",
@@ -7742,6 +7743,7 @@
       "tests/test_sc_compte_wm_network_schema.py",
       "tests/test_sc_compte_wm_network_spec.py",
       "tests/test_sc_compte_wm_ring16_rtl.py",
+      "tests/test_sc_compte_wm_run_bounds.py",
       "tests/test_sc_compte_wm_rust_network.py",
       "tests/test_sc_convergence_and_multiplication_convergence.py",
       "tests/test_sc_convergence_bitstream_encoder_roundtrip.py",

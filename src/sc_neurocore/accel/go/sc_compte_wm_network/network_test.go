@@ -164,6 +164,31 @@ func TestInvalidInputIsAtomic(t *testing.T) {
 	}
 }
 
+// TestRunBoundsAreWholePositiveSteps asks for the number of steps of valid and of refused durations.
+func TestRunBoundsAreWholePositiveSteps(t *testing.T) {
+	refused := []float64{math.NaN(), math.Inf(1), 0, -DtMS, 0.03, 1e-13, 1e300, 1e308}
+	for _, bound := range refused {
+		network := newTestNetwork(t, DefaultSpec(), nil)
+		if _, err := network.Run(bound, nil, DtMS); err == nil {
+			t.Fatalf("a run of %g ms was accepted", bound)
+		}
+		if _, err := network.Run(DtMS, nil, bound); err == nil {
+			t.Fatalf("a statistics window of %g ms was accepted", bound)
+		}
+		if network.State.StepIndex != 0 {
+			t.Fatal("a refused run moved the state")
+		}
+	}
+	// 699,098 steps; the division gives the next binary64 value below that number.
+	receipt, err := newTestNetwork(t, DefaultSpec(), nil).Run(2*DtMS, nil, 13981.96)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if receipt.Steps != 2 || len(receipt.Windows) != 1 || receipt.Windows[0].EndMS != 2*DtMS {
+		t.Fatalf("unexpected windows: %+v", receipt)
+	}
+}
+
 // TestEveryWholeRateOfTheEnvelopeIsSampled runs the network at every whole rate that its drive may have.
 func TestEveryWholeRateOfTheEnvelopeIsSampled(t *testing.T) {
 	for rate := 1; rate <= 32000; rate++ {

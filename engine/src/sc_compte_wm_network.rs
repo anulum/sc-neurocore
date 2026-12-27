@@ -652,7 +652,9 @@ fn integral_steps(duration_ms: f64, message: &'static str) -> Result<usize, &'st
     }
     let raw = duration_ms / DT_MS;
     let rounded = raw.round();
-    if (raw - rounded).abs() > 1.0e-10 || rounded > usize::MAX as f64 {
+    // The relative part covers the rounding of a decimal span and of the division.
+    let tolerance = f64::max(1.0e-10, 1.0e-15 * raw);
+    if !(1.0..i64::MAX as f64).contains(&rounded) || (raw - rounded).abs() > tolerance {
         return Err(message);
     }
     Ok(rounded as usize)

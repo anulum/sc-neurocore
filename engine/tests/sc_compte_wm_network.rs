@@ -68,6 +68,37 @@ fn fft_network_step_matches_python_dense_oracle_fixture() {
 }
 
 #[test]
+fn run_bounds_are_whole_positive_steps() {
+    let refused = [
+        f64::NAN,
+        f64::INFINITY,
+        0.0,
+        -0.02,
+        0.03,
+        1.0e-13,
+        1.0e300,
+        1.0e308,
+    ];
+    let mut network = SCCompteWMNetwork::new(SCCompteWMNetworkSpec::default(), None).unwrap();
+    let before = network.state.clone();
+    for bound in refused {
+        assert_eq!(
+            network.run(bound, &[], 0.02).unwrap_err(),
+            "invalid run duration"
+        );
+        assert_eq!(
+            network.run(0.02, &[], bound).unwrap_err(),
+            "invalid statistics window"
+        );
+    }
+    assert_eq!(network.state, before);
+    // 699,098 steps; the division gives the next binary64 value below that number.
+    let receipt = network.run(0.04, &[], 13_981.96).unwrap();
+    assert_eq!((receipt.steps, receipt.windows.len()), (2, 1));
+    assert_eq!(receipt.windows[0].end_ms, 0.04);
+}
+
+#[test]
 fn every_whole_rate_of_the_envelope_is_sampled() {
     let largest = (1..=32_000)
         .map(|rate| counter_poisson_counts(1, f64::from(rate), 1.0, 42, 0, 0).unwrap()[0])

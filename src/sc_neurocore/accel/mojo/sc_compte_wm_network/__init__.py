@@ -20,7 +20,6 @@ from __future__ import annotations
 import ctypes
 from dataclasses import dataclass
 import hashlib
-import math
 from pathlib import Path
 from typing import Any, cast
 
@@ -37,6 +36,7 @@ from sc_neurocore.network.sc_compte_wm_network import (
     SCCompteWMStepReceipt,
     SCCompteWMStimulus,
     SCCompteWMWindowReceipt,
+    sc_compte_wm_run_steps,
 )
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
 
@@ -414,26 +414,9 @@ class SCCompteWMMojoNetwork:
         statistics_window_ms: float | None = None,
     ) -> SCCompteWMRunReceipt:
         """Execute a bounded native run and aggregate window statistics."""
-        if not math.isfinite(duration_ms) or duration_ms <= 0.0:
-            raise ValueError("duration_ms must be finite and positive")
-        raw_steps = duration_ms / self.spec.dt_ms
-        steps = round(raw_steps)
-        if not math.isclose(raw_steps, steps, rel_tol=0.0, abs_tol=1.0e-10):
-            raise ValueError("duration_ms must be an integral number of network timesteps")
-        window_ms = (
-            self.spec.protocol.statistics_window_ms
-            if statistics_window_ms is None
-            else statistics_window_ms
+        steps, window_steps = sc_compte_wm_run_steps(
+            self.spec, duration_ms, stimuli=stimuli, statistics_window_ms=statistics_window_ms
         )
-        if not math.isfinite(window_ms) or window_ms <= 0.0:
-            raise ValueError("statistics_window_ms must be finite and positive")
-        raw_window_steps = window_ms / self.spec.dt_ms
-        window_steps = round(raw_window_steps)
-        if not math.isclose(raw_window_steps, window_steps, rel_tol=0.0, abs_tol=1.0e-10):
-            raise ValueError("statistics_window_ms must be an integral number of timesteps")
-        for stimulus in stimuli:
-            if stimulus.start_ms + stimulus.duration_ms > duration_ms + 1.0e-12:
-                raise ValueError("stimulus epochs must lie within the requested run")
 
         input_digest = hashlib.sha256()
         spike_digest = hashlib.sha256()

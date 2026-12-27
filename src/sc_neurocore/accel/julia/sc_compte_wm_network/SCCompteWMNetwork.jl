@@ -485,19 +485,25 @@ function stimulus_current(time_ms, stimuli)
     current
 end
 
+# Return how many timesteps a span holds exactly, 0 where that is no positive whole number that
+# an Int can count. The relative tolerance covers the rounding of a decimal span and of the
+# division.
+function whole_steps(span_ms::Real)
+    raw = span_ms / DT_MS
+    0 < raw < typemax(Int) || return 0
+    steps = round(Int, raw)
+    isapprox(raw, steps; rtol=1.0e-15, atol=1.0e-10) ? steps : 0
+end
+
 """Execute integral timesteps and return bounded input, spike, state, and window receipts."""
 function run!(runtime::SCCompteWMNetworkRuntime, duration_ms::Real;
               stimuli::AbstractVector{SCCompteWMStimulus}=SCCompteWMStimulus[],
               statistics_window_ms::Real=500.0)
     isfinite(duration_ms) && duration_ms > 0 || throw(ArgumentError("duration must be finite and positive"))
-    raw_steps = duration_ms / DT_MS
-    steps = round(Int, raw_steps)
-    isapprox(raw_steps, steps; rtol=0.0, atol=1.0e-10) || throw(ArgumentError("duration must contain integral timesteps"))
-    raw_window = statistics_window_ms / DT_MS
-    window_steps = round(Int, raw_window)
-    isfinite(statistics_window_ms) && statistics_window_ms > 0 &&
-        isapprox(raw_window, window_steps; rtol=0.0, atol=1.0e-10) ||
-        throw(ArgumentError("statistics window must contain integral timesteps"))
+    steps = whole_steps(duration_ms)
+    steps >= 1 || throw(ArgumentError("duration must contain integral timesteps"))
+    window_steps = whole_steps(statistics_window_ms)
+    window_steps >= 1 || throw(ArgumentError("statistics window must contain integral timesteps"))
     all(s -> s.start_ms + s.duration_ms <= duration_ms + 1.0e-12, stimuli) ||
         throw(ArgumentError("stimulus lies outside run"))
     input_context = SHA2_256_CTX()

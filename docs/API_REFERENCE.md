@@ -37498,6 +37498,31 @@ Execute the frozen SC 2,560-cell network with deterministic receipts.
 - **run**(duration_ms, \*, stimuli, statistics_window_ms)
   - Execute an integral number of steps and return bounded run evidence.
 
+### Function `sc_compte_wm_run_steps(spec, duration_ms, *, stimuli, statistics_window_ms)`
+Check the bounds of a run and return its size in timesteps.
+
+Parameters
+----------
+spec : SCCompteWMNetworkSpec
+    The network; it gives the timestep and the default statistics window.
+duration_ms : float
+    Length of the run in milliseconds.
+stimuli : tuple&#91;SCCompteWMStimulus, ...&#93;, default=()
+    Current epochs of the run.
+statistics_window_ms : float | None, default=None
+    Length of one statistics window; ``None`` takes the one of the protocol.
+
+Returns
+-------
+tuple&#91;int, int&#93;
+    The timesteps of the run and of one statistics window, each at least one.
+
+Raises
+------
+ValueError
+    If the duration or the window is not a positive whole number of
+    timesteps, or if a stimulus ends after the run.
+
 ---
 
 ## Module `network.spike_recording`

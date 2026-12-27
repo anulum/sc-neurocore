@@ -86,6 +86,19 @@ const ZERO_CURRENT = zeros(N_EXCITATORY)
         @test state_sha256(runtime.state) == before
     end
 
+    @testset "run bounds are whole positive steps" begin
+        runtime = SCCompteWMNetworkRuntime()
+        for bound in (NaN, Inf, 0.0, -DT_MS, 0.03, 1.0e-13, 1.0e300, 1.0e308)
+            @test_throws ArgumentError run!(runtime, bound; statistics_window_ms=DT_MS)
+            @test_throws ArgumentError run!(runtime, DT_MS; statistics_window_ms=bound)
+        end
+        @test runtime.state.step_index == 0
+        # 699,098 steps; the division gives the next binary64 value below that number.
+        receipt = run!(runtime, 2 * DT_MS; statistics_window_ms=13981.96)
+        @test receipt.steps == 2
+        @test [window.end_ms for window in receipt.windows] == [2 * DT_MS]
+    end
+
     @testset "every whole rate of the envelope is sampled" begin
         largest = maximum(only(counter_poisson_counts(1, rate, 1.0, UInt64(42), UInt64(0), UInt64(0)))
                           for rate in 1:32_000)

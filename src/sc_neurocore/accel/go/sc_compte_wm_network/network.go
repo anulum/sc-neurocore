@@ -434,9 +434,8 @@ func (network *Network) Run(durationMS float64, stimuli []Stimulus, statisticsWi
 	if !finite(durationMS) || durationMS <= 0 || !finite(statisticsWindowMS) || statisticsWindowMS <= 0 {
 		return nil, errors.New("duration and statistics window must be finite and positive")
 	}
-	rawSteps, rawWindow := durationMS/DtMS, statisticsWindowMS/DtMS
-	steps, windowSteps := int(math.Round(rawSteps)), int(math.Round(rawWindow))
-	if math.Abs(rawSteps-float64(steps)) > 1e-10 || math.Abs(rawWindow-float64(windowSteps)) > 1e-10 {
+	steps, windowSteps := wholeSteps(durationMS), wholeSteps(statisticsWindowMS)
+	if steps < 1 || windowSteps < 1 {
 		return nil, errors.New("run bounds must contain integral timesteps")
 	}
 	for _, stimulus := range stimuli {
@@ -497,6 +496,18 @@ func (network *Network) Run(durationMS float64, stimuli []Stimulus, statisticsWi
 	return &RunReceipt{"sc-neurocore.sc-compte-wm-network.v1", network.Spec.Seed,
 		durationMS, steps, totalExc, totalInh, windows, hex.EncodeToString(inputHash.Sum(nil)),
 		hex.EncodeToString(spikeHash.Sum(nil)), stateDigest}, nil
+}
+
+// wholeSteps returns how many timesteps a span holds exactly, 0 where that is no positive whole
+// number that an int can count. The relative tolerance covers the rounding of a decimal span and
+// of the division.
+func wholeSteps(spanMS float64) int {
+	raw := spanMS / DtMS
+	steps := math.Round(raw)
+	if steps >= math.MaxInt || math.Abs(raw-steps) > math.Max(1e-10, 1e-15*raw) {
+		return 0
+	}
+	return int(steps)
 }
 
 type stage struct{ vExc, vInh, extExc, extInh, nmda, nmdaRise, gabaa []float64 }

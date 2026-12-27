@@ -165,6 +165,69 @@ class SCCompteWMRunReceipt:
     final_state_sha256: str
 
 
+def _whole_steps(span_ms: float, dt_ms: float) -> int:
+    """Return how many timesteps a span holds exactly, 0 where that is no positive whole number.
+
+    A number that no 64-bit counter holds is 0 as well: the native runtimes could not count it, and
+    such a run would never end. The relative tolerance covers the rounding of a decimal span and of the
+    division. From 2**19 steps on, neighbouring binary64 values lie further
+    apart than the absolute one.
+    """
+    raw_steps = span_ms / dt_ms
+    steps = round(raw_steps) if raw_steps < 2.0**63 else 0
+    return steps if math.isclose(raw_steps, steps, rel_tol=1.0e-15, abs_tol=1.0e-10) else 0
+
+
+def sc_compte_wm_run_steps(
+    spec: SCCompteWMNetworkSpec,
+    duration_ms: float,
+    *,
+    stimuli: tuple[SCCompteWMStimulus, ...] = (),
+    statistics_window_ms: float | None = None,
+) -> tuple[int, int]:
+    """Check the bounds of a run and return its size in timesteps.
+
+    Parameters
+    ----------
+    spec : SCCompteWMNetworkSpec
+        The network; it gives the timestep and the default statistics window.
+    duration_ms : float
+        Length of the run in milliseconds.
+    stimuli : tuple[SCCompteWMStimulus, ...], default=()
+        Current epochs of the run.
+    statistics_window_ms : float | None, default=None
+        Length of one statistics window; ``None`` takes the one of the protocol.
+
+    Returns
+    -------
+    tuple[int, int]
+        The timesteps of the run and of one statistics window, each at least one.
+
+    Raises
+    ------
+    ValueError
+        If the duration or the window is not a positive whole number of
+        timesteps, or if a stimulus ends after the run.
+    """
+    if not math.isfinite(duration_ms) or duration_ms <= 0.0:
+        raise ValueError("duration_ms must be finite and positive")
+    steps = _whole_steps(duration_ms, spec.dt_ms)
+    if steps < 1:
+        raise ValueError("duration_ms must be an integral number of network timesteps")
+    window_ms = (
+        spec.protocol.statistics_window_ms if statistics_window_ms is None else statistics_window_ms
+    )
+    if not math.isfinite(window_ms) or window_ms <= 0.0:
+        raise ValueError("statistics_window_ms must be finite and positive")
+    window_steps = _whole_steps(window_ms, spec.dt_ms)
+    if window_steps < 1:
+        raise ValueError("statistics_window_ms must be an integral number of timesteps")
+    for stimulus in stimuli:
+        if stimulus.start_ms + stimulus.duration_ms > duration_ms + 1.0e-12:
+            raise ValueError("stimulus epochs must lie within the requested run")
+    return steps, window_steps
+
+
 class SCCompteWMNetwork:
     """Execute the frozen SC 2,560-cell network with deterministic receipts."""
 
@@ -499,26 +562,9 @@ class SCCompteWMNetwork:
         statistics_window_ms: float | None = None,
     ) -> SCCompteWMRunReceipt:
         """Execute an integral number of steps and return bounded run evidence."""
-        if not math.isfinite(duration_ms) or duration_ms <= 0.0:
-            raise ValueError("duration_ms must be finite and positive")
-        raw_steps = duration_ms / self.spec.dt_ms
-        steps = round(raw_steps)
-        if not math.isclose(raw_steps, steps, rel_tol=0.0, abs_tol=1.0e-10):
-            raise ValueError("duration_ms must be an integral number of network timesteps")
-        window_ms = (
-            self.spec.protocol.statistics_window_ms
-            if statistics_window_ms is None
-            else statistics_window_ms
+        steps, window_steps = sc_compte_wm_run_steps(
+            self.spec, duration_ms, stimuli=stimuli, statistics_window_ms=statistics_window_ms
         )
-        if not math.isfinite(window_ms) or window_ms <= 0.0:
-            raise ValueError("statistics_window_ms must be finite and positive")
-        raw_window_steps = window_ms / self.spec.dt_ms
-        window_steps = round(raw_window_steps)
-        if not math.isclose(raw_window_steps, window_steps, rel_tol=0.0, abs_tol=1.0e-10):
-            raise ValueError("statistics_window_ms must be an integral number of timesteps")
-        for stimulus in stimuli:
-            if stimulus.start_ms + stimulus.duration_ms > duration_ms + 1.0e-12:
-                raise ValueError("stimulus epochs must lie within the requested run")
 
         input_digest = hashlib.sha256()
         spike_digest = hashlib.sha256()
@@ -580,4 +626,5 @@ __all__ = [
     "SCCompteWMStepReceipt",
     "SCCompteWMStimulus",
     "SCCompteWMWindowReceipt",
+    "sc_compte_wm_run_steps",
 ]

@@ -47,6 +47,11 @@ window statistics. Invalid sizes, non-finite values, non-positive parameters,
 partial event overrides, out-of-run stimuli, empty target grids, and
 spike-count shape mismatches fail closed.
 
+A run and its statistics window each hold a positive whole number of timesteps
+of `dt_ms`; `sc_compte_wm_run_steps` in
+`sc_neurocore.network.sc_compte_wm_network` checks both, and that every stimulus
+ends within the run, and returns the two sizes.
+
 ## Source and SC choices
 
 The paper supplies the biological architecture, control conductances, channel
