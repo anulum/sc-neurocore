@@ -147,7 +147,7 @@ in the private audit.)
 - Synapses: static `BitstreamSynapse`, `BitstreamDotProduct`, `StochasticSTDPSynapse`,
   `RewardModulatedSTDPSynapse`.
 - Plasticity (`learning/`, `plasticity.py`, `meta_plasticity/`, `online_learning/`):
-  pair/triplet/voltage STDP, BCM, STP, e-prop, R-STDP, BPTT/TBPTT, EWC, MAML,
+  pair/triplet/voltage STDP, BCM, STP, e-prop, R-STDP, BPTT/TBPTT, EWC, Reptile,
   homeostatic, structural. `_native/learning_bridge.py` is the stable facade for
   Rust STDP/BCM/Reward-STDP/ELIGENT rules. Focused `learning_runtime`,
   `learning_validation`, `learning_rust*`, `learning_wgpu`, `learning_torch*`,
@@ -342,7 +342,7 @@ imports Studio or a numerical backend.
 `learning` · `plasticity.py` · `meta_plasticity` · `homeostasis` ·
 `online_learning` · `continual` · `contrastive` · `few_shot` · `transfer` ·
 `distillation`
-→ STDP family, e-prop, BCM, EWC/MAML, meta-plasticity. **MAINTAINED** (learning,
+→ STDP family, e-prop, BCM, EWC, Reptile, meta-plasticity. **MAINTAINED** (learning,
 meta_plasticity, few_shot) / DRAFT (continual, contrastive, transfer, distillation).
 
 The native autonomous-learning boundary is an acyclic compatibility graph:

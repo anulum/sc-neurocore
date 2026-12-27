@@ -665,6 +665,10 @@ path = "tests/test_intelligence_hdl_toolbox.py"
 rationale = "Contracts for the public intelligence HDL/numeric-format toolbox."
 
 [[file]]
+path = "tests/test_learning_gradient_through_time.py"
+rationale = "The gradient learners are checked against the chain rule written out in plain loops"
+
+[[file]]
 path = "tests/test_lif_defaults.py"
 rationale = "Check the constants ledger and both Python neurons against the engine vectors."
 
@@ -16059,10 +16063,6 @@ rationale = "Exercise SC-NeuroCore: advanced plasticity short term plasticity."
 [[file]]
 path = "tests/test_advanced_plasticity_structural_plasticity.py"
 rationale = "Exercise SC-NeuroCore: advanced plasticity structural plasticity."
-
-[[file]]
-path = "tests/test_advanced_plasticity_surrogate_gradient.py"
-rationale = "Exercise SC-NeuroCore: advanced plasticity surrogate gradient."
 
 [[file]]
 path = "tests/test_advanced_plasticity_tbptt_learner.py"

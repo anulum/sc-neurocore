@@ -114,7 +114,10 @@ activity 0.8: weight 0.560, threshold 0.351
 ## 5. Backpropagation through time
 
 `BPTTLearner` trains the one projection of a network with an input and an output population. It
-replaces the derivative of a spike by that of a smooth function:
+replaces the derivative of a spike by that of a smooth function and follows the voltage back through
+the steps, so an input also learns from a spike that comes later. The output neurons have to be
+`StochasticLIFNeuron` or `SCLapicqueLIFNeuron`. The gradient is always that of the squared error; the
+loss function that you pass is only reported:
 
 ```python
 from sc_neurocore import StochasticLIFNeuron
@@ -136,13 +139,13 @@ def squared_error(spikes, wanted):
 network, projection = direct_network(weight=0.5)
 currents = np.full((100, 3), 30.0)
 wanted = np.zeros((100, 2))
-learner = BPTTLearner(network, squared_error, lr=1.0)
+learner = BPTTLearner(network, squared_error, lr=0.1)
 losses = [learner.train_step(currents, wanted) for _ in range(40)]
 print(f"loss {losses[0]:.2f} -> {losses[-1]:.2f}, mean weight {projection.data.mean():.3f}")
 ```
 
 ```text
-loss 0.99 -> 0.02, mean weight 0.019
+loss 0.99 -> 0.00, mean weight -0.064
 ```
 
 `TBPTTLearner` takes the same arguments and `k`: it goes back over at most `k` steps and changes the
@@ -151,27 +154,28 @@ weights after each such window, which keeps the memory small for long sequences.
 ## 6. Meta-learning
 
 `MetaLearner` looks for weights from which a few steps suffice for each of several tasks. It moves
-the weights towards the mean of the adapted ones, a first-order form of the method of Finn et al.
-(2017):
+the weights towards the mean of the adapted ones, which is the first-order method Reptile (Nichol et
+al. 2018):
 
 ```python
 from sc_neurocore.learning.advanced import MetaLearner
 
 network, projection = direct_network(weight=0.5)
-learner = MetaLearner(network, inner_lr=0.5, outer_lr=0.5)
+learner = MetaLearner(network, inner_lr=0.03, outer_lr=0.5)
 for _ in range(10):
     learner.outer_step([(currents, wanted), (currents[:50], wanted[:50])])
 print(f"mean weight: {projection.data.mean():.3f}")
 ```
 
 ```text
-mean weight: 0.197
+mean weight: 0.298
 ```
 
 ## 7. Eligibility traces
 
 A trace per synapse remembers which pairs of neurons fired together; an error signal that comes
-later turns it into a weight change (after Bellec et al. 2020):
+later turns it into a weight change. The traces of e-prop are others, see
+[Tutorial 55](55_online_learning.md):
 
 ```python
 from sc_neurocore.learning.advanced import EligibilityTrace

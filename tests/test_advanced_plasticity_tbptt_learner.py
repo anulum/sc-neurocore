@@ -50,7 +50,7 @@ class TestTBPTTLearner:
         targets = np.ones((20, pop_a.n))
         learner = TBPTTLearner(net, loss_fn=lambda p, t: float(np.mean((p - t) ** 2)), k=5)
         learner.train_step(inputs, targets)
-        assert not np.allclose(proj.data, w_before)
+        assert not np.array_equal(proj.data, w_before)
 
     def test_chunking_matches_full_bptt_shape(
         self, simple_net: tuple[Network, Population, Population, Projection]

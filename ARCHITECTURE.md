@@ -66,7 +66,7 @@ sc-neurocore/
 │   │   ├── safety/         neuro_safe_monitor (6 P-properties ↔ Lean theorems)
 │   │   └── openroad_flow/  Yosys + OpenROAD ASIC synthesis driver
 │   ├── nir_bridge/         NIR import/export (18/18 primitives, multi-framework interop)
-│   ├─�� learning/           STDP, BPTT, TBPTT, EWC, e-prop, R-STDP, MAML, STP, BCM
+│   ├─�� learning/           STDP, BPTT, TBPTT, EWC, e-prop, R-STDP, Reptile, STP, BCM
 │   ├── training/           Surrogate gradient training cells
 │   ├── hdc/                Hyper-dimensional computing (VSA)
 │   ├── quantum/            Quantum circuit stochastic bridge (Qiskit + PennyLane)

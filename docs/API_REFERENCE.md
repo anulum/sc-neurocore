@@ -34866,32 +34866,63 @@ True
 ## Module `learning.advanced`
 
 ### Class `BPTTLearner`
-Backpropagation Through Time for spiking networks.
+Backpropagation through time for one projection between two populations.
 
-Uses fast-sigmoid surrogate gradient (Neftci et al. 2019) to handle
-the spike non-differentiability.
+The gradient is that of half the squared difference between the output spikes and the targets,
+divided by the number of steps. A spike counts with the derivative of the fast sigmoid (Neftci
+et al. 2019). The output neurons have to be `StochasticLIFNeuron` or `SCLapicqueLIFNeuron`.
+
+Parameters
+----------
+network : Any
+    Network with an input population, an output population and one projection without delay.
+loss_fn : Callable&#91;..., float&#93;
+    Loss that `train_step` reports, called with the output spikes and the targets. It does not
+    change the gradient.
+lr : float, default=0.001
+    Learning rate.
 
 - **__init__**(network, loss_fn, lr)
 - **train_step**(inputs, targets)
   - One BPTT step: forward pass, loss, backward with surrogate gradients.
 
 ### Class `TBPTTLearner`
-Truncated Backpropagation Through Time for long sequences.
+Truncated backpropagation through time for long sequences (Williams and Peng 1990).
 
-Splits input into chunks of ``k`` timesteps, backpropagating gradients
-only within each chunk while carrying forward state (membrane voltage)
-across boundaries. Reduces memory from O(T) to O(k).
+The sequence is cut into windows of ``k`` steps. The gradient goes back to the start of its
+window and the weights change after every window; the neurons keep their state from one window
+to the next. The gradient and the neurons are those of `BPTTLearner`.
 
-Williams & Peng 1990.
+Parameters
+----------
+network : Any
+    Network with an input population, an output population and one projection without delay.
+loss_fn : Callable&#91;..., float&#93;
+    Loss that `train_step` reports, called with the output spikes and the targets of a window.
+    It does not change the gradient.
+lr : float, default=0.001
+    Learning rate.
+k : int, default=50
+    Number of steps in a window.
 
 - **__init__**(network, loss_fn, lr, k)
 - **train_step**(inputs, targets)
   - One TBPTT step over the full sequence, chunked into windows of k.
 
 ### Class `EligibilityTrace`
-E-prop eligibility trace: three-factor learning (pre x post x error).
+Three-factor learning: a trace of coincident spikes times an error signal.
 
-Bellec et al. 2020.
+The trace of a synapse grows by one when its two neurons fire in the same step and decays with
+``tau_e``. E-prop (Bellec et al. 2020) uses another trace, made of the filtered presynaptic
+spikes and the pseudo-derivative of the postsynaptic voltage: see
+`sc_neurocore.online_learning.EpropTrainer`.
+
+Parameters
+----------
+tau_e : float, default=20.0
+    Time constant of the trace.
+dt : float, default=1.0
+    Time step, in the unit of ``tau_e``.
 
 - **__init__**(tau_e, dt)
 - **update**(pre_spike, post_spike, error_signal)
@@ -34918,16 +34949,26 @@ tau_reward : float, default=100.0
   - Move the weights by the reward times the eligibility, not below zero.
 
 ### Class `MetaLearner`
-MAML-style meta-learning for spiking networks.
+Meta-learning with the first-order method Reptile (Nichol et al. 2018).
 
-Finn et al. 2017. Inner loop: fast adaptation on a task.
-Outer loop: meta-gradient across tasks.
+The inner loop adapts the weights to one task. The outer step moves the first weights towards
+the mean of the adapted ones. Unlike MAML (Finn et al. 2017) it takes no gradient of the loss
+after the adaptation and needs no second set of data per task.
+
+Parameters
+----------
+network : Any
+    Network that `BPTTLearner` accepts.
+inner_lr : float, default=0.01
+    Learning rate of the adaptation.
+outer_lr : float, default=0.001
+    Share of the way towards the mean of the adapted weights.
 
 - **__init__**(network, inner_lr, outer_lr)
 - **inner_loop**(task_data, n_steps)
   - Fast adaptation: n_steps of gradient descent on task_data.
 - **outer_step**(tasks)
-  - Meta-gradient update across multiple tasks.
+  - Move the weights towards the mean of those adapted to each task.
 
 ### Class `HomeostaticPlasticity`
 Synaptic scaling that keeps the mean rate of a population at a target (Turrigiano 2008).

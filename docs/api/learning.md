@@ -12,13 +12,13 @@ learning-rate schedulers, and training callbacks.
 
 ## Truncated BPTT (Williams & Peng 1990)
 
-Chunks long sequences into windows of k timesteps, backpropagating
-gradients within each chunk while carrying membrane state forward.
+Chunks long sequences into windows of k timesteps. The gradient goes
+back to the start of its window; the membrane state is carried forward.
 Memory O(k) instead of O(T).
 
 ::: sc_neurocore.learning.advanced.TBPTTLearner
 
-## Eligibility Traces (e-prop, Bellec et al. 2020)
+## Eligibility Traces of Coincident Spikes
 
 ::: sc_neurocore.learning.advanced.EligibilityTrace
 
@@ -130,7 +130,7 @@ exports `TorchRuleLayer` and its compatibility alias `AutogradSTDPLayer`.
 per-synapse precision controls, and enters the custom autograd dispatcher only
 when constructed with `autograd=True`.
 
-## Meta-Learning (MAML, Finn et al. 2017)
+## Meta-Learning (Reptile, Nichol et al. 2018)
 
 ::: sc_neurocore.learning.advanced.MetaLearner
 

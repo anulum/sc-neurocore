@@ -132,7 +132,7 @@ that are planned but not yet implemented in this repository.
     - ConvSpikingNet (99.49% MNIST in the committed 2026-03-26 run; evidence manifest:
         `benchmarks/results/mnist_conv_accuracy_reproducibility.json`)
 - **`learning/`**
-    - 13 plasticity rules: pair/triplet/voltage STDP, BCM, BPTT, TBPTT, EWC, e-prop, R-STDP, MAML, homeostatic, STP, structural
+    - 13 plasticity rules: pair/triplet/voltage STDP, BCM, BPTT, TBPTT, EWC, e-prop, R-STDP, Reptile, homeostatic, STP, structural
 - **`adapters/`**
     - Holonomic L1-L16 adapters with JAX acceleration
 - **`scpn/`**

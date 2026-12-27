@@ -42,7 +42,7 @@ Start here if you need to understand what the software is for:
 - **Model zoo** — 10 ready network configurations after published networks, untrained
 - **127-function analysis toolkit** — spike train stats, distance, correlation, causality, decoding (25 modules; source checkout only)
 - **12 visualisation plot functions** — raster, voltage, ISI, PSD, cross-correlogram, and more (source checkout only)
-- **13 advanced plasticity rules** — pair/triplet/voltage STDP, BCM, BPTT, TBPTT, EWC, e-prop, R-STDP, MAML, homeostatic, STP, structural
+- **13 advanced plasticity rules** — pair/triplet/voltage STDP, BCM, BPTT, TBPTT, EWC, e-prop, R-STDP, Reptile, homeostatic, STP, structural
 - **7 biological circuits** — gap junctions, tripartite synapse (astrocyte), Rall dendrite, cortical column, lateral inhibition, WTA, gamma oscillation
 - **Packed bitwise layers** — 64-bit vectorised AND/MUX/XNOR/NOT/CORDIV for high throughput
 - **Rust SIMD engine** — Rust-backed execution paths with SIMD dispatch and committed benchmark harnesses

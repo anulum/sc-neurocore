@@ -46,6 +46,11 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
         "do not support delayed projections",
     ),
     _RaiseSite(
+        "src/sc_neurocore/learning/advanced.py",
+        "_membranes",
+        "array-based BPTT learners know the membrane of",
+    ),
+    _RaiseSite(
         "src/sc_neurocore/drivers/sc_neurocore_driver.py",
         "SC_NeuroCore_Driver.run_step",
         "HARDWARE DMA transfer requires PYNQ overlay",

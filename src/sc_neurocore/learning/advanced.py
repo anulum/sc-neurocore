@@ -9,7 +9,7 @@
 """Advanced plasticity rules beyond STDP.
 
 Provides BPTT with surrogate gradients, three-factor eligibility traces,
-reward-modulated STDP, MAML-style meta-learning, homeostatic scaling,
+reward-modulated learning, first-order meta-learning, homeostatic scaling,
 Tsodyks-Markram STP, and structural plasticity (synapse grow/prune).
 """
 
@@ -17,10 +17,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 import math
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
+from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
+from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 from sc_neurocore.utils.deprecation import deprecated
 
 # --- Surrogate gradient for BPTT ---
@@ -84,17 +86,41 @@ def _resolve_rng(
     raise TypeError("rng must be None, an int seed, or a numpy.random.Generator")
 
 
-def _fast_sigmoid_surrogate(
-    v: np.ndarray[Any, Any], threshold: float = 1.0
-) -> np.ndarray[Any, Any]:
-    """Surrogate gradient: d/dv of fast-sigmoid spike function.
+class _Membranes(NamedTuple):
+    """The linear membranes of a population: ``v_new = rest + keep (v - rest) + gain I``."""
 
-    Neftci et al. 2019, Eq. 5.
-    """
-    derivative: np.ndarray[Any, Any] = (
-        SURROGATE_BETA / (1.0 + SURROGATE_BETA * np.abs(v - threshold)) ** 2
-    )
-    return derivative
+    rest: np.ndarray[Any, Any]
+    keep: np.ndarray[Any, Any]
+    gain: np.ndarray[Any, Any]
+    threshold: np.ndarray[Any, Any]
+
+
+class _Window(NamedTuple):
+    """What the backward pass needs from a window; one row per step."""
+
+    spikes: np.ndarray[Any, Any]
+    voltages: np.ndarray[Any, Any]  # those that decide about a spike, so before the reset
+    active: np.ndarray[Any, Any]  # 0 while a neuron is refractory
+    driving: np.ndarray[Any, Any]
+    last_source_spikes: np.ndarray[Any, Any]
+
+
+def _membranes(population: Any) -> _Membranes:
+    """Read the membrane equation of every neuron, or refuse a model without a linear one."""
+    rows = []
+    for neuron in population.neurons:
+        if type(neuron) is StochasticLIFNeuron:
+            keep, gain = 1.0 - neuron.dt / neuron.tau_mem, neuron.resistance * neuron.dt
+        elif isinstance(neuron, LapicqueNeuron) and neuron.profile == "sc_lif":
+            keep = math.exp(-neuron.dt / neuron.tau)
+            gain = neuron.resistance * (1.0 - keep)
+        else:
+            raise NotImplementedError(
+                "array-based BPTT learners know the membrane of StochasticLIFNeuron and "
+                f"SCLapicqueLIFNeuron only, not of {type(neuron).__name__}"
+            )
+        rows.append((neuron.v_rest, keep, gain, neuron.v_threshold))
+    return _Membranes(*np.array(rows, dtype=np.float64).reshape(-1, 4).T)
 
 
 def _direct_readout_projection(network: Any) -> Any:
@@ -149,65 +175,75 @@ def _reset_training_network(network: Any) -> None:
 
 def _forward_direct_window(
     projection: Any,
+    membranes: _Membranes,
     inputs: np.ndarray[Any, Any],
-    previous_source_spikes: np.ndarray[Any, Any],
-) -> tuple[
-    np.ndarray[Any, Any],
-    np.ndarray[Any, Any],
-    np.ndarray[Any, Any],
-    np.ndarray[Any, Any],
-]:
+    source_spikes: np.ndarray[Any, Any],
+) -> _Window:
     """Run a window with the same one-timestep projection semantics as ``Network``."""
-    output_spikes: list[np.ndarray[Any, Any]] = []
-    output_voltages: list[np.ndarray[Any, Any]] = []
-    driving_source_spikes: list[np.ndarray[Any, Any]] = []
-    source_spikes = previous_source_spikes.copy()
-
+    source, target = projection.source, projection.target
+    rows = []
     for currents in inputs:
-        driving_source_spikes.append(source_spikes.copy())
-        output_current = projection.propagate(source_spikes)
-        next_source_spikes = projection.source.step_all(currents)
-        next_output_spikes = projection.target.step_all(output_current)
-        output_spikes.append(next_output_spikes.copy())
-        output_voltages.append(projection.target.voltages.copy())
+        before = target.voltages.copy()
+        active = [getattr(neuron, "refractory_counter", 0) == 0 for neuron in target.neurons]
+        drive = projection.propagate(source_spikes)
+        next_source_spikes = source.step_all(currents)
+        fired = target.step_all(drive)
+        # A neuron that fired shows its reset voltage; the noise of that step is not known.
+        reached = membranes.rest + membranes.keep * (before - membranes.rest)
+        reached = np.maximum(reached + membranes.gain * drive, membranes.threshold)
+        voltages = np.where(fired > 0, reached, target.voltages)
+        rows.append((fired, voltages, active, source_spikes))
         source_spikes = next_source_spikes
-
-    return (
-        np.stack(output_spikes),
-        np.stack(output_voltages),
-        np.stack(driving_source_spikes),
-        source_spikes,
+    spikes, voltages, active_steps, driving = (
+        np.array(column) for column in zip(*rows, strict=True)
     )
+    return _Window(spikes, voltages, active_steps, driving, source_spikes)
 
 
 def _direct_surrogate_gradient(
     projection: Any,
-    output_spikes: np.ndarray[Any, Any],
-    output_voltages: np.ndarray[Any, Any],
-    driving_source_spikes: np.ndarray[Any, Any],
+    membranes: _Membranes,
+    window: _Window,
     targets: np.ndarray[Any, Any],
 ) -> np.ndarray[Any, Any]:
-    """Return the sparse direct-readout surrogate gradient for one window."""
-    gradient: np.ndarray[Any, Any] = np.zeros_like(projection.data)
-    output_error = output_spikes - targets
-    for timestep in range(output_spikes.shape[0]):
-        post_delta = output_error[timestep] * _fast_sigmoid_surrogate(output_voltages[timestep])
-        for source_index in range(projection.source.n):
-            pre = driving_source_spikes[timestep, source_index]
-            if pre == 0:
-                continue
-            start = projection.indptr[source_index]
-            stop = projection.indptr[source_index + 1]
-            target_indices = projection.indices[start:stop]
-            gradient[start:stop] += pre * post_delta[target_indices]
+    """Return the gradient of half the squared error, walked back through one window.
+
+    A spike counts with the derivative of the fast sigmoid (Neftci et al. 2019). The voltage of a
+    step passes to the next one with the leak of the membrane, except across a reset or a
+    refractory step.
+    """
+    distance = np.abs(window.voltages - membranes.threshold)
+    slope = SURROGATE_BETA / (1.0 + SURROGATE_BETA * distance) ** 2
+    from_spikes = (window.spikes - targets) * slope
+    to_drive = np.zeros_like(from_spikes)
+    later = np.zeros(projection.target.n)
+    for step in range(len(to_drive) - 1, -1, -1):
+        here = from_spikes[step] + membranes.keep * later * (window.spikes[step] == 0)
+        later = here * window.active[step]
+        to_drive[step] = later * membranes.gain
+    origin = np.repeat(np.arange(projection.source.n), np.diff(projection.indptr))
+    gradient: np.ndarray[Any, Any] = np.zeros(projection.data.shape)
+    for source_spikes, per_target in zip(window.driving, to_drive, strict=True):
+        gradient += source_spikes[origin] * per_target[projection.indices]
     return gradient
 
 
 class BPTTLearner:
-    """Backpropagation Through Time for spiking networks.
+    """Backpropagation through time for one projection between two populations.
 
-    Uses fast-sigmoid surrogate gradient (Neftci et al. 2019) to handle
-    the spike non-differentiability.
+    The gradient is that of half the squared difference between the output spikes and the targets,
+    divided by the number of steps. A spike counts with the derivative of the fast sigmoid (Neftci
+    et al. 2019). The output neurons have to be `StochasticLIFNeuron` or `SCLapicqueLIFNeuron`.
+
+    Parameters
+    ----------
+    network : Any
+        Network with an input population, an output population and one projection without delay.
+    loss_fn : Callable[..., float]
+        Loss that `train_step` reports, called with the output spikes and the targets. It does not
+        change the gradient.
+    lr : float, default=0.001
+        Learning rate.
     """
 
     def __init__(self, network: Any, loss_fn: Callable[..., float], lr: float = 1e-3) -> None:
@@ -231,29 +267,33 @@ class BPTTLearner:
             Scalar loss value.
         """
         projection = _validate_training_arrays(self.network, inputs, targets)
-        n_steps = inputs.shape[0]
+        membranes = _membranes(projection.target)
         _reset_training_network(self.network)
-        initial_spikes = np.zeros(projection.source.n, dtype=np.int8)
-        spike_arr, recorded_v, driving_spikes, _ = _forward_direct_window(
-            projection, inputs, initial_spikes
-        )
-        loss = float(self.loss_fn(spike_arr, targets))
-        gradient = _direct_surrogate_gradient(
-            projection, spike_arr, recorded_v, driving_spikes, targets
-        )
-        projection.data -= self.lr * gradient / n_steps
-
-        return loss
+        silent = np.zeros(projection.source.n, dtype=np.int8)
+        window = _forward_direct_window(projection, membranes, inputs, silent)
+        gradient = _direct_surrogate_gradient(projection, membranes, window, targets)
+        projection.data -= self.lr * gradient / len(inputs)
+        return float(self.loss_fn(window.spikes, targets))
 
 
 class TBPTTLearner:
-    """Truncated Backpropagation Through Time for long sequences.
+    """Truncated backpropagation through time for long sequences (Williams and Peng 1990).
 
-    Splits input into chunks of ``k`` timesteps, backpropagating gradients
-    only within each chunk while carrying forward state (membrane voltage)
-    across boundaries. Reduces memory from O(T) to O(k).
+    The sequence is cut into windows of ``k`` steps. The gradient goes back to the start of its
+    window and the weights change after every window; the neurons keep their state from one window
+    to the next. The gradient and the neurons are those of `BPTTLearner`.
 
-    Williams & Peng 1990.
+    Parameters
+    ----------
+    network : Any
+        Network with an input population, an output population and one projection without delay.
+    loss_fn : Callable[..., float]
+        Loss that `train_step` reports, called with the output spikes and the targets of a window.
+        It does not change the gradient.
+    lr : float, default=0.001
+        Learning rate.
+    k : int, default=50
+        Number of steps in a window.
     """
 
     def __init__(
@@ -291,39 +331,36 @@ class TBPTTLearner:
             raise TypeError("k must be an integer")
         if self.k <= 0:
             raise ValueError("k must be positive")
-        n_steps = inputs.shape[0]
+        membranes = _membranes(projection.target)
         total_loss = 0.0
         _reset_training_network(self.network)
-        previous_source_spikes = np.zeros(projection.source.n, dtype=np.int8)
-
-        for chunk_start in range(0, n_steps, self.k):
-            chunk_end = min(chunk_start + self.k, n_steps)
-            chunk_len = chunk_end - chunk_start
-
-            spike_arr, recorded_v, driving_spikes, previous_source_spikes = _forward_direct_window(
-                projection,
-                inputs[chunk_start:chunk_end],
-                previous_source_spikes,
+        source_spikes = np.zeros(projection.source.n, dtype=np.int8)
+        for start in range(0, len(inputs), self.k):
+            wanted = targets[start : start + self.k]
+            window = _forward_direct_window(
+                projection, membranes, inputs[start : start + self.k], source_spikes
             )
-            chunk_targets = targets[chunk_start:chunk_end]
-            chunk_loss = float(self.loss_fn(spike_arr, chunk_targets))
-            total_loss += chunk_loss
-
-            # Backward within this chunk only
-            gradient = _direct_surrogate_gradient(
-                projection, spike_arr, recorded_v, driving_spikes, chunk_targets
-            )
-            projection.data -= self.lr * gradient / chunk_len
-
-            # State (voltages) carries forward — no reset between chunks
-
+            source_spikes = window.last_source_spikes
+            total_loss += float(self.loss_fn(window.spikes, wanted))
+            gradient = _direct_surrogate_gradient(projection, membranes, window, wanted)
+            projection.data -= self.lr * gradient / len(wanted)
         return total_loss
 
 
 class EligibilityTrace:
-    """E-prop eligibility trace: three-factor learning (pre x post x error).
+    """Three-factor learning: a trace of coincident spikes times an error signal.
 
-    Bellec et al. 2020.
+    The trace of a synapse grows by one when its two neurons fire in the same step and decays with
+    ``tau_e``. E-prop (Bellec et al. 2020) uses another trace, made of the filtered presynaptic
+    spikes and the pseudo-derivative of the postsynaptic voltage: see
+    `sc_neurocore.online_learning.EpropTrainer`.
+
+    Parameters
+    ----------
+    tau_e : float, default=20.0
+        Time constant of the trace.
+    dt : float, default=1.0
+        Time step, in the unit of ``tau_e``.
     """
 
     def __init__(self, tau_e: float = 20.0, dt: float = 1.0) -> None:
@@ -432,10 +469,20 @@ class RewardModulatedLearner:
 
 
 class MetaLearner:
-    """MAML-style meta-learning for spiking networks.
+    """Meta-learning with the first-order method Reptile (Nichol et al. 2018).
 
-    Finn et al. 2017. Inner loop: fast adaptation on a task.
-    Outer loop: meta-gradient across tasks.
+    The inner loop adapts the weights to one task. The outer step moves the first weights towards
+    the mean of the adapted ones. Unlike MAML (Finn et al. 2017) it takes no gradient of the loss
+    after the adaptation and needs no second set of data per task.
+
+    Parameters
+    ----------
+    network : Any
+        Network that `BPTTLearner` accepts.
+    inner_lr : float, default=0.01
+        Learning rate of the adaptation.
+    outer_lr : float, default=0.001
+        Share of the way towards the mean of the adapted weights.
     """
 
     def __init__(self, network: Any, inner_lr: float = 0.01, outer_lr: float = 0.001) -> None:
@@ -474,21 +521,12 @@ class MetaLearner:
         if n_steps <= 0:
             raise ValueError("n_steps must be positive")
         inputs, targets = task_data
-        projection = _validate_training_arrays(self.network, inputs, targets)
+        learner = BPTTLearner(self.network, lambda spikes, wanted: 0.0, self.inner_lr)
         for _ in range(n_steps):
-            _reset_training_network(self.network)
-            n_t = inputs.shape[0]
-            initial_spikes = np.zeros(projection.source.n, dtype=np.int8)
-            spike_arr, recorded_v, driving_spikes, _ = _forward_direct_window(
-                projection, inputs, initial_spikes
-            )
-            gradient = _direct_surrogate_gradient(
-                projection, spike_arr, recorded_v, driving_spikes, targets
-            )
-            projection.data -= self.inner_lr * gradient / n_t
+            learner.train_step(inputs, targets)
 
     def outer_step(self, tasks: list[tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]]) -> None:
-        """Meta-gradient update across multiple tasks.
+        """Move the weights towards the mean of those adapted to each task.
 
         Parameters
         ----------
