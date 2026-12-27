@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import get_args
 
 from sc_neurocore.studio.event_recording import EVENT_RECORDING_UNAVAILABLE
+from sc_neurocore.studio.platform.jobs_worker_refusals import SPIKE_LOG_UNAVAILABLE
 from sc_neurocore.studio.recording_request import EventRecordingKind
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
@@ -57,4 +58,13 @@ def test_no_event_format_is_offered_or_accepted_without_the_bridge(tmp_path: Pat
     assert not said["catalogue"]["dataset_attachment_available"]
     assert not said["catalogue"]["dataset_export_available"]
     assert said["refusals"] == {kind: [503, EVENT_RECORDING_UNAVAILABLE[kind]] for kind in kinds}
+    assert said["array"] == 201
+
+
+def test_no_spike_log_is_offered_or_accepted_without_its_package(tmp_path: Path) -> None:
+    """A Spike Log is shown as missing and refused by name, an array is not."""
+    python = reduced_interpreter(tmp_path / "environment", withheld=["spike-log"])
+    said = run_in_reduced_interpreter(python, _ASK, str(tmp_path), "slog")
+    assert said["catalogue"]["spike_log_available"] is False
+    assert said["refusals"] == {"slog": [503, SPIKE_LOG_UNAVAILABLE]}
     assert said["array"] == 201

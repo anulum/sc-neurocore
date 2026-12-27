@@ -16,12 +16,15 @@ HTTP 503 with the counts, never "invalid input" or an internal error.
 from __future__ import annotations
 
 import base64
+import hashlib
+import io
 import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
@@ -53,7 +56,8 @@ _LIF: dict[str, Any] = {
 _VERILOG = "module sc_leaf(input wire a, output wire b); assign b = a; endmodule"
 
 #: One valid request for each kind of route that submits a job. "SOURCE" stands for a training
-#: job that has published its weights, "NIR" for the bytes of a NIR file.
+#: job that has published its weights, "NIR" for the bytes of a NIR file, "UPLOAD" for a
+#: recording that is staged and sealed.
 REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
     "training": ("/api/training/start", _TRAINING),
     "weight-restore": ("/api/studio/training/weight-restore", {"source_job_id": "SOURCE"}),
@@ -99,6 +103,7 @@ REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
     ),
     "audit-archive": ("/api/studio/audit/quarantine/archive", {}),
     "evidence-bundle": ("/api/studio/evidence/bundle", {}),
+    "recording": ("/api/recordings/jobs", {"action": "inspect", "upload_id": "UPLOAD"}),
 }
 
 
@@ -119,6 +124,30 @@ def _published_weights(manager: StudioJobManager) -> str:
     submitted = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
     assert manager.wait(submitted.job_id, timeout_seconds=30.0).status == "completed"
     return submitted.job_id
+
+
+def _sealed_recording(client: TestClient) -> dict[str, object]:
+    """Stage a small array through the upload routes.
+
+    Parameters
+    ----------
+    client : TestClient
+        The Studio that keeps the upload.
+
+    Returns
+    -------
+    dict[str, object]
+        The part of a job request that names the upload.
+    """
+    buffer = io.BytesIO()
+    np.save(buffer, np.eye(4, dtype=np.int8))
+    data = buffer.getvalue()
+    source = {"kind": "npy", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    upload_id = client.post("/api/recordings/uploads", json=source).json()["upload_id"]
+    url = f"/api/recordings/uploads/{upload_id}"
+    client.put(url, params={"offset": 0}, content=data)
+    assert client.post(f"{url}/seal").json()["sealed"] is True
+    return {"upload_id": upload_id, "source": source}
 
 
 @pytest.fixture(scope="module")
@@ -172,6 +201,8 @@ def test_a_full_queue_is_named_to_the_caller(
     if "content_base64" in body:
         content = write_graph(tmp_path / "graph.nir").read_bytes()
         body = {**body, "content_base64": base64.b64encode(content).decode("ascii")}
+    if "upload_id" in body:
+        body = {**body, **_sealed_recording(client)}
     before = client.get("/api/studio/jobs/status").json()["admission"]
     response = client.post(path, json=body)
     assert response.status_code == 503, response.text

@@ -256,6 +256,32 @@ def test_isolated_recording_refuses_foreign_source_and_oversize_body(
     assert client.put(url, params={"offset": 0}, content=b"x" * ((1 << 20) + 1)).status_code == 413
 
 
+@pytest.mark.parametrize("staging_limits", [RecordingLimits(max_bytes=1024)], indirect=True)
+def test_a_size_limit_other_than_the_storage_has_admits_no_job(
+    isolated_recordings: TestClient, expected_peer_refusals: list[type[BaseException]]
+) -> None:
+    """The authority allows only its own limit and ends the exchange with any other.
+
+    Parameters
+    ----------
+    isolated_recordings : TestClient
+        Routes with the default limit over an authority that keeps 1,024 bytes.
+    expected_peer_refusals : list[type[BaseException]]
+        Takes the refusal that the authority raises.
+    """
+    expected_peer_refusals.append(PermissionError)
+    buffer = io.BytesIO()
+    np.save(buffer, np.zeros((17, 3), dtype=np.int8))
+    upload_id, source = _upload(isolated_recordings, buffer.getvalue(), "npy")
+    refused = isolated_recordings.post(
+        _JOBS, json={"action": "inspect", "upload_id": upload_id, "source": source}
+    )
+    assert (refused.status_code, refused.json()) == (
+        503,
+        {"detail": "Recording storage is unavailable."},
+    )
+
+
 @pytest.fixture
 def admitted_recording(
     isolated_recordings: TestClient,
