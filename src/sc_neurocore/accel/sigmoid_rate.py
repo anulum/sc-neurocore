@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import ctypes
 import importlib
-import importlib.util as importlib_util
 import os
+from pathlib import Path
 from typing import Any, Protocol, SupportsFloat, cast
 
 import numpy as np
@@ -21,6 +21,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.julia.kernel import JuliaKernel
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
 
 SigmoidRateResult = tuple[npt.NDArray[np.float64], float]
@@ -68,21 +69,14 @@ _ACCEL_ROOT = os.path.dirname(__file__)
 
 
 def ensure_julia_loaded() -> bool:
-    """Load the committed Julia module when ``juliacall`` is available."""
+    """Load the committed Julia module where Julia starts and takes the source."""
     global _julia_module, _HAS_JULIA
     if _julia_module is not None:
         return True
-    if importlib_util.find_spec("juliacall") is None:
-        return False
-    source = os.path.join(_ACCEL_ROOT, "julia", "neurons", "sigmoid_rate.jl")
-    if not os.path.isfile(source):
-        return False
+    source = Path(_ACCEL_ROOT) / "julia" / "neurons" / "sigmoid_rate.jl"
     try:
-        juliacall = importlib.import_module("juliacall")
-        julia = juliacall.Main
-        julia.include(source)
-        _julia_module = julia.SigmoidRateAccel
-    except (ImportError, AttributeError, RuntimeError):
+        _julia_module = JuliaKernel(source, "SigmoidRateAccel").require()
+    except (ImportError, FileNotFoundError):
         return False
     _HAS_JULIA = True
     return True

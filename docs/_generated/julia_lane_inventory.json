@@ -9146,7 +9146,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/escape_rate.py",
-      "line": 77,
+      "line": 76,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/escape_rate.jl"
     },
@@ -9392,7 +9392,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/sigmoid_rate.py",
-      "line": 77,
+      "line": 76,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sigmoid_rate.jl"
     },
@@ -9404,7 +9404,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/threshold_linear_rate.py",
-      "line": 74,
+      "line": 73,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/threshold_linear_rate.jl"
     },

@@ -1458,7 +1458,7 @@ validated backend mapping is returned to the caller.
 ## Module `accel.escape_rate`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia module when ``juliacall`` is available.
+Load the committed Julia module where Julia starts and takes the source.
 
 ### Function `ensure_go_loaded()`
 Load the staged Go C-shared EscapeRate library.
@@ -3408,7 +3408,7 @@ Run the complete sampled source contract on one real backend.
 ## Module `accel.sigmoid_rate`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia module when ``juliacall`` is available.
+Load the committed Julia module where Julia starts and takes the source.
 
 ### Function `ensure_go_loaded()`
 Load the staged Go sigmoid-rate C-shared library.
@@ -3500,7 +3500,7 @@ Run the failure-atomic Mojo complete C-ABI packet.
 ## Module `accel.threshold_linear_rate`
 
 ### Function `ensure_julia_loaded()`
-Load the committed Julia module when ``juliacall`` is available.
+Load the committed Julia module where Julia starts and takes the source.
 
 ### Function `ensure_go_loaded()`
 Load the staged Go threshold-linear C-shared library.

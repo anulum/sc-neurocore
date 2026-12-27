@@ -7016,6 +7016,7 @@
         ],
         "static_order": false,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
         "opens_library": true,
@@ -9012,6 +9013,7 @@
         ],
         "static_order": true,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
         "opens_library": true,
@@ -9286,6 +9288,7 @@
         ],
         "static_order": true,
         "backend_packages": [
+          "sc_neurocore.accel.julia",
           "sc_neurocore.accel.mojo"
         ],
         "opens_library": true,
