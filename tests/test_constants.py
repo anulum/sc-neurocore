@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Final
 
 from sc_neurocore import constants
-
+from tests.shipped_modules_support import shipped_module_paths
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
 SOURCE_ROOT: Final = REPO_ROOT / "src" / "sc_neurocore"
@@ -199,7 +199,7 @@ def _has_excluded_parent(path: Path) -> bool:
 
 def _constants_imports_by_file() -> dict[str, tuple[str, ...]]:
     imports_by_file: dict[str, tuple[str, ...]] = {}
-    for path in sorted(SOURCE_ROOT.rglob("*.py")):
+    for path in shipped_module_paths(SOURCE_ROOT.parent):
         if path.name == "constants.py" or _has_excluded_parent(path):
             continue
 

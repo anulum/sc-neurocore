@@ -24,6 +24,7 @@ from tools.function_synthesis import main
 from tools.function_synthesis_cache import FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tests.shipped_modules_support import shipped_module_paths
 
 
 @pytest.fixture(scope="module")
@@ -358,9 +359,7 @@ def test_actual_command_or_report_source_change_refuses_publication(
     """Change an actual copied orchestration source during native execution and refuse its report."""
     root = Path(__file__).resolve().parents[2]
     checkout = tmp_path / "source-copy"
-    sources = {
-        path.relative_to(root).as_posix() for path in (root / "src/sc_neurocore").rglob("*.py")
-    }
+    sources = {path.relative_to(root).as_posix() for path in shipped_module_paths(root / "src")}
     sources.update(
         path.relative_to(root).as_posix()
         for path in (root / "tools").glob("function_synthesis*.py")

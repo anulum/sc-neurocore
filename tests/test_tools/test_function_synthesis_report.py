@@ -28,6 +28,7 @@ from tools.function_synthesis_cache import CachedFunctionSynthesis, FunctionSynt
 from tools.function_synthesis_records import SynthesisCase, synthesis_cases
 from tools.function_synthesis_report import build_function_synthesis_report
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tests.shipped_modules_support import shipped_module_paths
 
 ReportFixture = tuple[FunctionSynthesisCache, CachedFunctionSynthesis]
 
@@ -402,9 +403,7 @@ def test_source_change_during_real_mapping_refuses_the_complete_report(tmp_path:
     """Refuse changed report provenance after an actual successful native mapping."""
     root = Path(__file__).resolve().parents[2]
     checkout = tmp_path / "source-copy"
-    sources = {
-        path.relative_to(root).as_posix() for path in (root / "src/sc_neurocore").rglob("*.py")
-    }
+    sources = {path.relative_to(root).as_posix() for path in shipped_module_paths(root / "src")}
     sources.update(
         path.relative_to(root).as_posix()
         for path in (root / "tools").glob("function_synthesis*.py")

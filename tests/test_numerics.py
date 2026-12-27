@@ -23,6 +23,7 @@ from sc_neurocore.utils.numerics import (
     safe_tanh,
     trunc_div,
 )
+from tests.shipped_modules_support import shipped_module_paths
 
 
 def test_safe_exponential_and_hyperbolic_functions_remain_finite_at_extreme_voltage() -> None:
@@ -77,8 +78,7 @@ def test_trunc_div_has_one_home() -> None:
     definition = re.compile(r"^\s*def _?trunc_div\(", re.MULTILINE)
     homes = sorted(
         path.relative_to(root).as_posix()
-        for folder in ("src", "tests")
-        for path in (root / folder).rglob("*.py")
+        for path in [*shipped_module_paths(root / "src"), *(root / "tests").rglob("*.py")]
         if definition.search(path.read_text(encoding="utf-8"))
     )
     assert homes == ["src/sc_neurocore/utils/numerics.py"]

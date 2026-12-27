@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import ast
 import re
-import tomllib
 from pathlib import Path
 
 import pytest
+import tomllib
+from tests.shipped_modules_support import shipped_module_paths
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "docs/MODULE_INTEGRATION.md").read_text(encoding="utf-8")
@@ -24,7 +26,8 @@ SECTIONS = [part for part in re.split(r"(?m)^### ", PAGE)[1:] if "**Source:**" i
 
 def classes(folder: Path) -> set[str]:
     """Return the names of all classes in the Python files of a folder."""
-    trees = [ast.parse(path.read_text(encoding="utf-8")) for path in folder.rglob("*.py")]
+    modules = [path for path in shipped_module_paths(ROOT / "src") if path.is_relative_to(folder)]
+    trees = [ast.parse(path.read_text(encoding="utf-8")) for path in modules]
     return {node.name for tree in trees for node in tree.body if isinstance(node, ast.ClassDef)}
 
 

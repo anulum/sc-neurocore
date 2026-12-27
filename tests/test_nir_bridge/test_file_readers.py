@@ -22,6 +22,7 @@ from sc_neurocore.nir_bridge.file_admission import read_nir_graph
 from sc_neurocore.nir_bridge.refusals import NirRefusal
 from tests import nir_file_support as files
 from tests.cli_test_support import run_cli
+from tests.shipped_modules_support import shipped_module_paths
 
 COMMANDS = {
     "compile-nir": ("compile-nir", "model.nir", "--output", "built"),
@@ -105,7 +106,7 @@ def test_no_other_module_reads_a_nir_file() -> None:
     root = Path(sc_neurocore.__file__).parent
     readers = [
         path.relative_to(root).as_posix()
-        for path in sorted(root.rglob("*.py"))
+        for path in shipped_module_paths(root.parent)
         if "nir" in (source := path.read_text(encoding="utf-8")) and _reads_nir(source)
     ]
     assert readers == ["nir_bridge/file_admission.py"]
