@@ -33580,24 +33580,40 @@ str
 ### Class `StabilityMetrics`
 Network stability measurements.
 
+Attributes
+----------
+mean_firing_rate : float, default=0.0
+    Mean firing rate of the population (spikes per step).
+rate_variance : float, default=0.0
+    Variance of the rates over the neurons.
+ei_ratio : float, default=math.nan
+    Sum of the positive weights over the sum of the sizes of the negative ones; infinite without a
+    negative weight and NaN without weights.
+weight_norm : float, default=0.0
+    Mean Frobenius norm of the weight arrays.
+is_stable : bool, default=True
+    Whether the mean rate lies in its band.
+adjustments_made : list&#91;str&#93;, default=field(default_factory=list)
+    What the regulator changed.
+
 - **summary**()
   - Render a multi-line human-readable network-stability report.
 
 ### Class `NetworkRegulator`
 Network-wide homeostatic regulator.
 
-Monitors population firing rates and adjusts thresholds, learning rates,
-and weights to maintain target activity levels.
+Compares the mean firing rate with its target and moves all thresholds by one step; lowers the
+learning rate when the rates of the neurons lie far apart. Weights are measured, not changed.
 
 Parameters
 ----------
-target_rate : float
+target_rate : float, default=0.1
     Target mean firing rate (spikes per step).
-rate_tolerance : float
+rate_tolerance : float, default=0.5
     Acceptable deviation from target (fraction).
-threshold_step : float
+threshold_step : float, default=0.01
     Per-step threshold adjustment magnitude.
-lr_scale_factor : float
+lr_scale_factor : float, default=0.95
     Multiplicative LR adjustment factor.
 
 - **__init__**(target_rate, rate_tolerance, threshold_step, lr_scale_factor)

@@ -1,9 +1,9 @@
 # Tutorial 68: Homeostatic Network Regulation
 
 Self-stabilising SNNs that maintain healthy activity levels without
-manual tuning. Homeostasis adjusts thresholds, learning rates, and
-synaptic weights to keep firing rates in a target range — even as
-inputs change or the network learns new tasks.
+manual tuning. Homeostasis adjusts thresholds and the learning rate to
+keep firing rates in a target range, even as inputs change or the network
+learns new tasks; a sleep phase keeps the weights in range.
 
 The regulator provides bounded feedback for training or deployment loops.
 

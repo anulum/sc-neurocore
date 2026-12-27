@@ -95,6 +95,24 @@ class TestNetworkRegulator:
         assert m.weight_norm > 0
 
     @pytest.mark.parametrize(
+        ("weights", "ratio", "text"),
+        [
+            ([np.array([[3.0, -1.0]]), np.array([1.0, -1.0, 0.0])], 2.0, "E/I ratio: 2.00"),
+            ([np.array([0.5, 0.0])], np.inf, "E/I ratio: inf"),
+            ([np.zeros(3)], np.nan, "E/I ratio: not measured"),
+            (None, np.nan, "E/I ratio: not measured"),
+        ],
+    )
+    def test_the_report_holds_the_ratio_of_excitation_and_inhibition(
+        self, weights: list[npt.NDArray[np.float64]] | None, ratio: float, text: str
+    ) -> None:
+        """Both sums run over all arrays; what was not measured is not given as balanced."""
+        reg = NetworkRegulator(target_rate=0.1)
+        _, _, metrics = reg.regulate(np.full(2, 0.1), np.ones(2), 0.01, weights=weights)
+        np.testing.assert_equal(metrics.ei_ratio, ratio)
+        assert text in metrics.summary()
+
+    @pytest.mark.parametrize(
         ("rates", "thresholds", "learning_rate"),
         [
             (np.array([0.1, float("nan")]), np.ones(2), 0.01),

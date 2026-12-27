@@ -15,6 +15,7 @@ do between phases of learning.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any
 
 import numpy as np
@@ -74,6 +75,15 @@ def _validate_finite_numeric_array(
     return value
 
 
+def _ei_ratio(weights: list[np.ndarray[Any, Any]]) -> float:
+    """Return how much larger the excitation of all weights is than their inhibition."""
+    excitation = sum(float(w[w > 0].sum()) for w in weights)
+    inhibition = -sum(float(w[w < 0].sum()) for w in weights)
+    if inhibition > 0.0:
+        return excitation / inhibition
+    return math.inf if excitation > 0.0 else math.nan
+
+
 def _validate_seed(seed: int) -> int:
     """Return a NumPy RandomState seed after rejecting bool aliases and wraparound."""
     if type(seed) is not int or not 0 <= seed <= _MAX_RANDOM_SEED:
@@ -83,11 +93,28 @@ def _validate_seed(seed: int) -> int:
 
 @dataclass
 class StabilityMetrics:
-    """Network stability measurements."""
+    """Network stability measurements.
+
+    Attributes
+    ----------
+    mean_firing_rate : float, default=0.0
+        Mean firing rate of the population (spikes per step).
+    rate_variance : float, default=0.0
+        Variance of the rates over the neurons.
+    ei_ratio : float, default=math.nan
+        Sum of the positive weights over the sum of the sizes of the negative ones; infinite without a
+        negative weight and NaN without weights.
+    weight_norm : float, default=0.0
+        Mean Frobenius norm of the weight arrays.
+    is_stable : bool, default=True
+        Whether the mean rate lies in its band.
+    adjustments_made : list[str], default=field(default_factory=list)
+        What the regulator changed.
+    """
 
     mean_firing_rate: float = 0.0
     rate_variance: float = 0.0
-    ei_ratio: float = 1.0
+    ei_ratio: float = math.nan
     weight_norm: float = 0.0
     is_stable: bool = True
     adjustments_made: list[str] = field(default_factory=list)
@@ -102,14 +129,15 @@ class StabilityMetrics:
             E/I ratio, weight norm, and any applied regulation actions.
         """
         status = "STABLE" if self.is_stable else "UNSTABLE"
+        ratio = "not measured" if math.isnan(self.ei_ratio) else f"{self.ei_ratio:.2f}"
         lines = [
             f"Network Stability: {status}",
             f"  Mean firing rate: {self.mean_firing_rate:.4f}",
             f"  Rate variance: {self.rate_variance:.4f}",
-            f"  E/I ratio: {self.ei_ratio:.2f}",
+            f"  E/I ratio: {ratio}",
             f"  Weight norm: {self.weight_norm:.4f}",
         ]
-        if self.adjustments_made:  # pragma: no cover
+        if self.adjustments_made:
             lines.append(f"  Adjustments: {', '.join(self.adjustments_made)}")
         return "\n".join(lines)
 
@@ -117,18 +145,18 @@ class StabilityMetrics:
 class NetworkRegulator:
     """Network-wide homeostatic regulator.
 
-    Monitors population firing rates and adjusts thresholds, learning rates,
-    and weights to maintain target activity levels.
+    Compares the mean firing rate with its target and moves all thresholds by one step; lowers the
+    learning rate when the rates of the neurons lie far apart. Weights are measured, not changed.
 
     Parameters
     ----------
-    target_rate : float
+    target_rate : float, default=0.1
         Target mean firing rate (spikes per step).
-    rate_tolerance : float
+    rate_tolerance : float, default=0.5
         Acceptable deviation from target (fraction).
-    threshold_step : float
+    threshold_step : float, default=0.01
         Per-step threshold adjustment magnitude.
-    lr_scale_factor : float
+    lr_scale_factor : float, default=0.95
         Multiplicative LR adjustment factor.
     """
 
@@ -170,18 +198,18 @@ class NetworkRegulator:
 
         Parameters
         ----------
-        firing_rates : ndarray of shape (N,)
+        firing_rates : np.ndarray[Any, Any]
             Current per-neuron firing rates.
-        thresholds : ndarray of shape (N,)
+        thresholds : np.ndarray[Any, Any]
             Current per-neuron thresholds.
         learning_rate : float
             Current learning rate.
-        weights : list of ndarray, optional
+        weights : list[np.ndarray[Any, Any]] | None, default=None
             Weight matrices for norm monitoring.
 
         Returns
         -------
-        (new_thresholds, new_lr, StabilityMetrics)
+        tuple[np.ndarray[Any, Any], float, StabilityMetrics]
         """
         self._validate_regulate_inputs(firing_rates, thresholds, learning_rate, weights)
 
@@ -195,6 +223,7 @@ class NetworkRegulator:
         if weights:
             norms = [float(np.linalg.norm(w)) for w in weights]
             metrics.weight_norm = float(np.mean(norms))
+            metrics.ei_ratio = _ei_ratio(weights)
 
         new_thresholds = thresholds.copy()
         new_lr = learning_rate
@@ -352,6 +381,11 @@ class SleepConsolidation:
         bool
             ``True`` when the epoch is a positive multiple of the interval
             implied by ``duration_fraction``.
+
+        Raises
+        ------
+        ValueError
+            If the epoch is negative or the number of epochs is not positive.
         """
         if type(epoch) is not int or epoch < 0:
             raise ValueError("epoch must be a non-negative integer")

@@ -361,11 +361,6 @@
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
   },
   {
-   "path": "src/sc_neurocore/homeostasis/regulator.py",
-   "function": "summary",
-   "code_sha256": "215e734da9deb09e7941de59b216b60ae112ca87a63bedbec9c33fcefed9a7ad"
-  },
-  {
    "path": "src/sc_neurocore/hub/bundle.py",
    "function": "build_model_zoo_index",
    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
