@@ -16,8 +16,6 @@ coupling:
 2. Astrocyte Ca²⁺ oscillations → gliotransmitter release (D-serine/ATP)
 3. Gliotransmitter modulates synaptic efficacy (facilitation or depression)
 
-This is the first SC+FPGA implementation of tripartite synaptic coupling.
-
     from sc_neurocore.synapses.tripartite import TripartiteSynapse
 
     syn = TripartiteSynapse()
@@ -37,20 +35,23 @@ from ..neurons.models.astrocyte import AstrocyteModel
 class TripartiteSynapse:
     """Synapse with bidirectional astrocyte coupling.
 
-    Parameters
+    Attributes
     ----------
-    base_weight : float
-        Baseline synaptic weight.
-    glut_per_spike : float
-        IP3 production rate per pre-synaptic spike (µM/s).
-    ca_threshold : float
-        Astrocyte Ca²⁺ threshold for gliotransmitter release (µM).
-    facilitation : float
-        Multiplicative gain when astrocyte is active (> 1 for facilitation).
-    depression_rate : float
-        Weight depression rate when astrocyte Ca²⁺ is below threshold.
-    w_min, w_max : float
-        Weight bounds.
+    base_weight : float, default=0.5
+        Weight of the synapse without gliotransmitter, and its first weight.
+    glut_per_spike : float, default=2.0
+        Glutamate signal that a presynaptic spike adds; it drives the IP3 production (µM/s) and
+        decays with 0.2 s.
+    ca_threshold : float, default=0.3
+        Astrocyte Ca²⁺ above which gliotransmitter is released (µM).
+    facilitation : float, default=1.5
+        Rate at which the weight rises for each µM of Ca²⁺ above the threshold (1/(µM s)).
+    depression_rate : float, default=0.001
+        Rate at which the weight returns to ``base_weight`` below the threshold (1/s).
+    w_min : float, default=0.0
+        Smallest weight.
+    w_max : float, default=1.0
+        Largest weight.
     """
 
     base_weight: float = 0.5
@@ -62,6 +63,7 @@ class TripartiteSynapse:
     w_max: float = 1.0
 
     def __post_init__(self) -> None:
+        """Check the parameters and start at the baseline with a resting astrocyte."""
         if not math.isfinite(self.w_min) or not math.isfinite(self.w_max):
             raise ValueError("w_min and w_max must be finite")
         if self.w_min > self.w_max:
@@ -84,21 +86,28 @@ class TripartiteSynapse:
         self._glut_current = 0.0  # accumulated glutamate signal
 
     def step(self, pre_spike: bool, post_spike: bool, dt: float = 0.01) -> float:
-        """Advance one timestep.
+        """Advance one time step.
 
         Parameters
         ----------
         pre_spike : bool
-            Pre-synaptic spike.
+            Whether the presynaptic neuron spikes.
         post_spike : bool
-            Post-synaptic spike (unused in basic model, reserved for Hebbian extension).
-        dt : float
-            Timestep in seconds.
+            Whether the postsynaptic neuron spikes; the rule does not depend on it.
+        dt : float, default=0.01
+            Time step (s).
 
         Returns
         -------
         float
-            Effective synaptic weight (base_weight * astrocyte modulation).
+            Updated weight.
+
+        Raises
+        ------
+        TypeError
+            If a spike is not a ``bool``.
+        ValueError
+            If the time step is not finite and positive.
         """
         if type(pre_spike) is not bool:
             raise TypeError("pre_spike must be a bool")
@@ -122,7 +131,7 @@ class TripartiteSynapse:
             # Gliotransmitter release → synaptic facilitation
             self.weight += self.facilitation * (ca - self.ca_threshold) * dt
         else:
-            # Slow depression toward baseline without astrocyte support
+            # Slow return to the baseline without astrocyte support
             self.weight += (self.base_weight - self.weight) * self.depression_rate * dt
 
         self.weight = max(self.w_min, min(self.w_max, self.weight))
@@ -130,19 +139,20 @@ class TripartiteSynapse:
 
     @property
     def ca(self) -> float:
-        """Current astrocyte Ca²⁺ concentration (µM)."""
+        """Return the astrocyte's Ca²⁺ concentration (µM)."""
         return self.astrocyte.ca
 
     @property
     def ip3(self) -> float:
-        """Current astrocyte IP3 concentration (µM)."""
+        """Return the astrocyte's IP3 concentration (µM)."""
         return self.astrocyte.ip3
 
     def effective_weight(self) -> float:
-        """Current effective synaptic weight."""
+        """Return the present weight."""
         return self.weight
 
     def reset(self) -> None:
+        """Return the weight to its baseline and the astrocyte to rest."""
         self.weight = self.base_weight
         self.astrocyte.reset()
         self._glut_current = 0.0

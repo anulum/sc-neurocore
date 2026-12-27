@@ -35,15 +35,14 @@ import numpy as np
 class GapJunction:
     """Bidirectional electrical synapse.
 
-    Parameters
+    Attributes
     ----------
-    conductance : float
+    conductance : float, default=0.1
         Gap junction conductance g_c (nS). Typical: 0.01-1.0 nS.
         Bennett & Zukin, Neuron 2004.
-    rectification : float
-        Rectification factor in [0, 1]. 0 = fully bidirectional (ohmic),
-        1 = fully rectifying (current flows in one direction only).
-        Default 0 (standard gap junction).
+    rectification : float, default=0.0
+        Part of the conductance, in [0, 1], that is missing while ``v_pre`` is below ``v_post``:
+        0 is an ohmic junction, with 1 the current flows in one direction only.
     """
 
     conductance: float = 0.1
@@ -57,12 +56,28 @@ class GapJunction:
             raise ValueError("rectification must be finite and within [0, 1]")
 
     def current(self, v_pre: float, v_post: float) -> float:
-        """Compute gap junction current flowing INTO v_post.
+        """Return the current that flows into the postsynaptic neuron.
 
-        I_gap = g_c * (V_pre - V_post) * rectification_factor
+        It is ``g_c * (v_pre - v_post)``, and a rectifying junction multiplies it by
+        ``1 - rectification`` while it is negative. A positive current depolarises the
+        postsynaptic neuron; the presynaptic neuron receives the opposite current.
 
-        Positive current depolarizes post. The same junction produces
-        equal and opposite current for the pre-synaptic neuron.
+        Parameters
+        ----------
+        v_pre : float
+            Voltage of the presynaptic neuron (mV).
+        v_post : float
+            Voltage of the postsynaptic neuron (mV).
+
+        Returns
+        -------
+        float
+            Current (pA).
+
+        Raises
+        ------
+        ValueError
+            If a voltage is not finite.
         """
         if not math.isfinite(v_pre) or not math.isfinite(v_post):
             raise ValueError("voltage inputs must be finite")
@@ -77,24 +92,35 @@ class GapJunction:
     def current_matrix(
         self, voltages: np.ndarray[Any, Any], adjacency: np.ndarray[Any, Any]
     ) -> np.ndarray[Any, Any]:
-        """Compute gap junction currents for a population.
+        """Return the net current into every neuron of a population of ohmic junctions.
+
+        The matrix is symmetric and does not say which of two neurons is the presynaptic one,
+        so a rectifying junction is refused; add up :meth:`current` over its pairs instead.
 
         Parameters
         ----------
-        voltages : np.ndarray, shape (N,)
-            Membrane voltages of all neurons.
-        adjacency : np.ndarray, shape (N, N)
-            Binary or weighted adjacency matrix. A[i,j] = 1 means
-            neurons i and j are connected by a gap junction.
+        voltages : np.ndarray[Any, Any]
+            Membrane voltages of all N neurons (mV).
+        adjacency : np.ndarray[Any, Any]
+            Symmetric matrix of N x N factors, none negative: the junction between neurons ``i``
+            and ``j`` has the conductance ``conductance * adjacency[i, j]``.
 
         Returns
         -------
-        np.ndarray, shape (N,)
-            Net gap junction current for each neuron.
+        np.ndarray[Any, Any]
+            Net current into each neuron (pA).
+
+        Raises
+        ------
+        ValueError
+            If the junction rectifies, or an array has the wrong shape or values.
         """
+        if self.rectification > 0.0:
+            raise ValueError(
+                "current_matrix needs rectification 0: a symmetric adjacency gives no direction"
+            )
         self._validate_current_matrix_inputs(voltages, adjacency)
 
-        N = len(voltages)
         dv_matrix = voltages[np.newaxis, :] - voltages[:, np.newaxis]  # dv[i,j] = V[j] - V[i]
         currents = self.conductance * dv_matrix * adjacency
         net_current: np.ndarray[Any, Any] = currents.sum(axis=1)
@@ -104,6 +130,7 @@ class GapJunction:
     def _validate_current_matrix_inputs(
         voltages: np.ndarray[Any, Any], adjacency: np.ndarray[Any, Any]
     ) -> None:
+        """Refuse arrays that do not describe N voltages and their reciprocal junctions."""
         if not isinstance(voltages, np.ndarray) or voltages.ndim != 1:
             raise ValueError("current_matrix voltages must be a one-dimensional array")
         if not np.all(np.isfinite(voltages)):

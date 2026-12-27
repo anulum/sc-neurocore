@@ -61,6 +61,22 @@ class TestGapJunctionPopulation:
         currents = gj.current_matrix(voltages, adj)
         np.testing.assert_allclose(currents, [0.0, 0.0, 0.0])
 
+    def test_the_matrix_agrees_with_the_sum_over_the_pairs(self) -> None:
+        """The matrix form gives what the junctions give one by one."""
+        gj = GapJunction(conductance=0.2)
+        voltages = [-50.0, -61.5, -70.0]
+        currents = gj.current_matrix(np.array(voltages), np.ones((3, 3)))
+        for neuron, voltage in enumerate(voltages):
+            expected = sum(gj.current(v_pre=other, v_post=voltage) for other in voltages)
+            assert currents[neuron] == pytest.approx(expected)
+
+    @pytest.mark.parametrize("rectification", [0.01, 1.0])
+    def test_a_rectifying_junction_has_no_matrix_form(self, rectification: float) -> None:
+        """A symmetric matrix does not say which neuron is the presynaptic one."""
+        gj = GapJunction(conductance=0.1, rectification=rectification)
+        with pytest.raises(ValueError, match="rectification 0"):
+            gj.current_matrix(np.array([-50.0, -70.0]), np.array([[0.0, 1.0], [1.0, 0.0]]))
+
     @pytest.mark.parametrize(
         ("voltages", "adjacency"),
         [

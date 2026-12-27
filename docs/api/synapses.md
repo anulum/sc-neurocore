@@ -65,7 +65,7 @@ astrocyte model before applying the effective synaptic weight:
 - presynaptic spikes accumulate a glutamate signal that drives astrocyte
   IP3 production;
 - astrocyte calcium above `ca_threshold` facilitates the synaptic
-  weight through the configured `facilitation` gain;
+  weight at the rate `facilitation` for each µM above it;
 - calcium below threshold relaxes the weight back toward `base_weight`
   through `depression_rate`;
 - `w_min` and `w_max` bound the effective weight in both regimes.

@@ -19,9 +19,9 @@ Equations:
 x: available resources (depression variable, starts at 1.0).
 u: release probability (facilitation variable, starts at U).
 
-Depressing synapses (high U, fast tau_d, slow tau_f) model cortical
-pyramidal-pyramidal connections. Facilitating synapses (low U, slow tau_d,
-fast tau_f) model cortical pyramidal-interneuron connections.
+Depressing synapses (high U, slow recovery tau_d, fast tau_f) model cortical
+pyramidal-pyramidal connections. Facilitating synapses (low U, fast recovery
+tau_d, slow tau_f) model cortical pyramidal-interneuron connections.
 
 Reference: Tsodyks & Markram (1997), Markram et al. (1998).
 """
@@ -36,22 +36,22 @@ import math
 class ShortTermPlasticitySynapse:
     """Short-term plasticity synapse (Tsodyks-Markram 1997).
 
-    Parameters
+    Attributes
     ----------
-    x : float
-        Available resources (depression). Default: 1.0.
-    u : float
-        Release probability (facilitation). Default: 0.5.
-    u_base : float
-        Baseline release probability U. Default: 0.5.
-    tau_d : float
-        Depression recovery time constant (ms). Default: 200.0.
-    tau_f : float
-        Facilitation decay time constant (ms). Default: 20.0.
-    amplitude : float
-        Maximum PSC amplitude. Default: 1.0.
-    dt : float
-        Integration timestep (ms). Default: 1.0.
+    x : float, default=1.0
+        Available resources (depression).
+    u : float, default=0.5
+        Release probability (facilitation); start it at ``u_base`` for a synapse at rest.
+    u_base : float, default=0.5
+        Baseline release probability U.
+    tau_d : float, default=200.0
+        Time constant with which the resources recover (ms).
+    tau_f : float, default=20.0
+        Time constant with which the release probability returns to ``u_base`` (ms).
+    amplitude : float, default=1.0
+        Maximum amplitude of the postsynaptic current.
+    dt : float, default=1.0
+        Time step of the Euler integration (ms); keep it far below both time constants.
     """
 
     x: float = 1.0
@@ -63,6 +63,7 @@ class ShortTermPlasticitySynapse:
     dt: float = 1.0
 
     def __post_init__(self) -> None:
+        """Check the state and the parameters."""
         for name in ("x", "u", "u_base"):
             value = getattr(self, name)
             if not math.isfinite(value) or not (0.0 <= value <= 1.0):
@@ -80,7 +81,7 @@ class ShortTermPlasticitySynapse:
 
     @classmethod
     def new_depressing(cls) -> ShortTermPlasticitySynapse:
-        """Create a depressing synapse (cortical pyr-pyr)."""
+        """Create a depressing synapse (cortical pyramidal to pyramidal)."""
         return cls(
             x=1.0,
             u=0.5,
@@ -92,7 +93,7 @@ class ShortTermPlasticitySynapse:
 
     @classmethod
     def new_facilitating(cls) -> ShortTermPlasticitySynapse:
-        """Create a facilitating synapse (cortical pyr-interneuron)."""
+        """Create a facilitating synapse (cortical pyramidal to interneuron)."""
         return cls(
             x=1.0,
             u=0.1,
@@ -103,10 +104,25 @@ class ShortTermPlasticitySynapse:
         )
 
     def step(self, pre_spike: bool) -> float:
-        """Advance one timestep. Returns post-synaptic current.
+        """Advance one time step and return the postsynaptic current.
 
-        Between spikes, x recovers toward 1 and u decays toward U.
-        On a presynaptic spike: u is facilitated, PSC = A*u*x, then x is depressed.
+        Between spikes ``x`` recovers toward 1 and ``u`` returns toward ``u_base``. A presynaptic
+        spike raises ``u``, gives the current ``amplitude * u * x`` and then lowers ``x``.
+
+        Parameters
+        ----------
+        pre_spike : bool
+            Whether the presynaptic neuron spikes at the end of the step.
+
+        Returns
+        -------
+        float
+            Postsynaptic current of the step; 0 without a spike.
+
+        Raises
+        ------
+        TypeError
+            If the spike is not a ``bool``.
         """
         if type(pre_spike) is not bool:
             raise TypeError("pre_spike must be bool")
