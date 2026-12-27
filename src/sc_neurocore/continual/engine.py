@@ -6,18 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Continual learning engine with EWC + on-chip plasticity
 
-"""Continual learning pipeline: train with backprop, deploy with local plasticity.
+"""Learning several tasks one after another, and start values for plasticity on the chip.
 
-Combines Elastic Weight Consolidation (EWC) for catastrophic forgetting
-protection with STDP-based local learning rules that can run on-chip.
-The pipeline extracts per-synapse plasticity parameters from the trained
-model and emits a deployment config including active learning rules.
-
-No framework provides the integrated pipeline from "trained model" to
-"deployed model with active on-chip plasticity."
-
-Reference:
-  Kirkpatrick et al. 2017 — "Overcoming catastrophic forgetting" (EWC)
+`ContinualLearner` holds the weights of a trained network and the penalty of elastic weight consolidation
+(Kirkpatrick et al. 2017, https://arxiv.org/abs/1612.00796), which keeps the weights that earlier tasks
+need. The training itself is done by the caller.
 """
 
 from __future__ import annotations
@@ -30,29 +23,28 @@ import numpy as np
 
 @dataclass
 class PlasticityConfig:
-    """Per-layer on-chip plasticity configuration.
+    """Values for the plasticity of one layer on the chip.
 
-    Extracted from training for hardware deployment.
-
-    Parameters
+    Attributes
     ----------
     layer_name : str
-    rule : str
-        Plasticity rule: 'stdp', 'r_stdp', 'homeostatic', 'none'.
-    tau_pre : float
-        Pre-synaptic trace time constant (ms).
-    tau_post : float
-        Post-synaptic trace time constant (ms).
-    lr_potentiation : float
-        Potentiation learning rate (A+).
-    lr_depression : float
-        Depression learning rate (A-).
-    w_min : float
-        Minimum weight.
-    w_max : float
-        Maximum weight.
-    homeostatic_target : float
-        Target firing rate for homeostatic regulation.
+        Name of the layer.
+    rule : str, default='stdp'
+        Plasticity rule: 'stdp', 'r_stdp', 'homeostatic' or 'none'.
+    tau_pre : float, default=20.0
+        Time constant of the presynaptic trace (ms).
+    tau_post : float, default=20.0
+        Time constant of the postsynaptic trace (ms).
+    lr_potentiation : float, default=0.01
+        Learning rate of potentiation (A+).
+    lr_depression : float, default=0.012
+        Learning rate of depression (A-).
+    w_min : float, default=0.0
+        Smallest weight.
+    w_max : float, default=1.0
+        Largest weight.
+    homeostatic_target : float, default=0.1
+        Firing rate that homeostatic regulation aims at.
     """
 
     layer_name: str
@@ -68,7 +60,21 @@ class PlasticityConfig:
 
 @dataclass
 class ContinualReport:
-    """Report from a continual learning session."""
+    """Report from a continual learning session.
+
+    Attributes
+    ----------
+    tasks_trained : int, default=0
+        Number of registered tasks.
+    ewc_lambda : float, default=0.0
+        Weight of the penalty.
+    fisher_computed : bool, default=False
+        Whether at least one task is protected.
+    plasticity_configs : list[PlasticityConfig], default=field(default_factory=list)
+        One entry per layer.
+    accuracy_per_task : list[float], default=field(default_factory=list)
+        Accuracies in the order the tasks were registered.
+    """
 
     tasks_trained: int = 0
     ewc_lambda: float = 0.0
@@ -77,7 +83,13 @@ class ContinualReport:
     accuracy_per_task: list[float] = field(default_factory=list)
 
     def summary(self) -> str:
-        """Render a multi-line human-readable continual-learning report."""
+        """Render the report as text.
+
+        Returns
+        -------
+        str
+            Several lines, one per task among them.
+        """
         lines = [
             f"Continual Learning Report: {self.tasks_trained} tasks",
             f"  EWC lambda: {self.ewc_lambda}",
@@ -90,18 +102,18 @@ class ContinualReport:
 
 
 class ContinualLearner:
-    """Continual learning engine with EWC and on-chip plasticity extraction.
+    """Weights of a network with the penalty that protects its earlier tasks.
 
     Parameters
     ----------
-    weights : list of ndarray
-        Initial trained weight matrices per layer.
-    layer_names : list of str
-        Names for each layer.
-    ewc_lambda : float
-        Regularization strength for EWC (0 = no protection).
-    plasticity_rule : str
-        Default on-chip plasticity rule for all layers.
+    weights : list[np.ndarray[Any, Any]]
+        Trained weight matrix of each layer.
+    layer_names : list[str] | None, default=None
+        Name of each layer; None numbers them.
+    ewc_lambda : float, default=1000.0
+        Weight of the penalty; 0 protects nothing.
+    plasticity_rule : str, default='stdp'
+        Plasticity rule on the chip for all layers.
     """
 
     def __init__(
@@ -116,85 +128,131 @@ class ContinualLearner:
         self.ewc_lambda = ewc_lambda
         self.plasticity_rule = plasticity_rule
 
-        self._fisher_diag: list[np.ndarray[Any, Any]] | None = None
-        self._star_weights: list[np.ndarray[Any, Any]] | None = None
+        self._fisher = [np.zeros(w.shape) for w in self.weights]
+        self._star_weights = [w.copy() for w in self.weights]
+        self._protected = False
         self._task_count = 0
         self._accuracy_history: list[float] = []
 
     def compute_fisher(self, gradients_per_sample: list[list[np.ndarray[Any, Any]]]) -> None:
-        """Compute Fisher Information diagonal from per-sample gradients.
+        """Protect the present weights; call it at the end of each task.
+
+        The importance of a weight is the diagonal of the Fisher information, the mean square of its
+        gradients. The penalties of several tasks add up. Their sum is again one penalty: with the sum of
+        the importances and the mean of the weights, each counted by its importance.
 
         Parameters
         ----------
-        gradients_per_sample : list of (list of ndarray)
-            Outer list: samples. Inner list: gradient per layer.
-            Each ndarray has same shape as the corresponding weight matrix.
+        gradients_per_sample : list[list[np.ndarray[Any, Any]]]
+            For each sample of the task the gradient of its log-likelihood, one array per layer.
+
+        Raises
+        ------
+        ValueError
+            If there is no sample, or the gradients of one do not fit the weights or are not finite.
         """
-        n_layers = len(self.weights)
-        fisher = [np.zeros_like(w) for w in self.weights]
-
-        for sample_grads in gradients_per_sample:
-            for i in range(min(len(sample_grads), n_layers)):
-                fisher[i] += sample_grads[i] ** 2
-
-        n_samples = max(len(gradients_per_sample), 1)
-        self._fisher_diag = [f / n_samples for f in fisher]
-        self._star_weights = [w.copy() for w in self.weights]
+        if not gradients_per_sample:
+            raise ValueError("at least one sample is needed")
+        shapes = [w.shape for w in self.weights]
+        fisher = [np.zeros(shape) for shape in shapes]
+        for sample in gradients_per_sample:
+            if [np.shape(g) for g in sample] != shapes:
+                raise ValueError(f"each sample needs gradients of the shapes {shapes}")
+            for total, gradient in zip(fisher, sample, strict=True):
+                total += np.square(gradient) / len(gradients_per_sample)
+        if not all(np.isfinite(f).all() for f in fisher):
+            raise ValueError("gradients must be finite")
+        for i, (new, w) in enumerate(zip(fisher, self.weights, strict=True)):
+            total = self._fisher[i] + new
+            # A weight that no task needs may stay where it is.
+            share = np.divide(new, total, out=np.ones_like(total), where=total > 0)
+            self._star_weights[i] = self._star_weights[i] + share * (w - self._star_weights[i])
+            self._fisher[i] = total
+        self._protected = True
 
     def ewc_penalty(self) -> float:
-        """Compute EWC regularization penalty."""
-        if self._fisher_diag is None or self._star_weights is None:
-            return 0.0
-        penalty = 0.0
-        for w, w_star, fisher in zip(self.weights, self._star_weights, self._fisher_diag):
-            penalty += float(np.sum(fisher * (w - w_star) ** 2))
-        return 0.5 * self.ewc_lambda * penalty
+        """Compute the penalty of the present weights.
+
+        Returns
+        -------
+        float
+            ``ewc_lambda / 2 * sum(F * (w - w_star) ** 2)``; add it to the loss of the new task.
+        """
+        parts = zip(self._fisher, self.weights, self._star_weights, strict=True)
+        return 0.5 * self.ewc_lambda * float(sum(np.sum(f * (w - s) ** 2) for f, w, s in parts))
+
+    def ewc_gradient(self) -> list[np.ndarray[Any, Any]]:
+        """Compute the gradient of the penalty with respect to the weights.
+
+        Returns
+        -------
+        list[np.ndarray[Any, Any]]
+            One array per layer; add it to the gradient of the loss of the new task.
+        """
+        parts = zip(self._fisher, self.weights, self._star_weights, strict=True)
+        return [self.ewc_lambda * f * (w - s) for f, w, s in parts]
 
     def register_task(self, accuracy: float) -> None:
-        """Register completion of a task."""
+        """Register completion of a task.
+
+        Parameters
+        ----------
+        accuracy : float
+            Its accuracy, for the report.
+        """
         self._task_count += 1
         self._accuracy_history.append(accuracy)
 
     def update_weights(self, new_weights: list[np.ndarray[Any, Any]]) -> None:
-        """Update weights (e.g., after training on a new task)."""
+        """Replace the weights, for example after a step of the training.
+
+        Parameters
+        ----------
+        new_weights : list[np.ndarray[Any, Any]]
+            Weight matrix of each layer.
+        """
         self.weights = [w.copy() for w in new_weights]
 
     def extract_plasticity_configs(self) -> list[PlasticityConfig]:
-        """Extract per-layer plasticity parameters for on-chip deployment.
+        """Suggest start values for the plasticity of each layer on the chip.
 
-        Derives STDP parameters from weight statistics:
-        - LR proportional to weight variance (active synapses learn faster)
-        - Bounds from weight range
-        - Homeostatic target from mean firing rate proxy
+        A rule of thumb, not a result of the training: the learning rate of potentiation is a tenth of
+        the standard deviation of the weights, at most 0.05, that of depression 1.2 times as much, and
+        the weights stay in their present range. Time constants and target rate are fixed values.
+
+        Returns
+        -------
+        list[PlasticityConfig]
+            One entry per layer.
         """
         configs = []
-        for i, (w, name) in enumerate(zip(self.weights, self.layer_names)):
-            w_std = float(np.std(w))
-            w_range = float(w.max() - w.min())
-            lr_scale = min(w_std * 0.1, 0.05)
-
+        for w, name in zip(self.weights, self.layer_names, strict=True):
+            rate = min(float(np.std(w)) * 0.1, 0.05)
             configs.append(
                 PlasticityConfig(
                     layer_name=name,
                     rule=self.plasticity_rule,
-                    tau_pre=20.0,
-                    tau_post=20.0,
-                    lr_potentiation=lr_scale,
-                    lr_depression=lr_scale * 1.2,
+                    lr_potentiation=rate,
+                    lr_depression=rate * 1.2,
                     w_min=float(w.min()),
                     w_max=float(w.max()),
-                    homeostatic_target=0.1,
                 )
             )
         return configs
 
     def report(self) -> ContinualReport:
-        """Generate a continual learning report."""
+        """Sum up the tasks and the suggested plasticity.
+
+        Returns
+        -------
+        ContinualReport
+            The report; its `summary` is text for people.
+        """
         configs = self.extract_plasticity_configs()
         return ContinualReport(
             tasks_trained=self._task_count,
             ewc_lambda=self.ewc_lambda,
-            fisher_computed=self._fisher_diag is not None,
+            fisher_computed=self._protected,
             plasticity_configs=configs,
             accuracy_per_task=list(self._accuracy_history),
         )

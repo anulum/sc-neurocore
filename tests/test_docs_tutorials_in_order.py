@@ -69,6 +69,7 @@ PAGES = (
     "55_online_learning.md",
     "56_architecture_doctor.md",
     "57_spike_augmentation.md",
+    "58_continual_learning.md",
     "60_temporal_verification.md",
     "61_explainability.md",
     "62_privacy.md",

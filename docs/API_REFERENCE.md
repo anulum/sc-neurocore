@@ -22582,64 +22582,78 @@ ndarray of int
 ## Module `continual.engine`
 
 ### Class `PlasticityConfig`
-Per-layer on-chip plasticity configuration.
+Values for the plasticity of one layer on the chip.
 
-Extracted from training for hardware deployment.
-
-Parameters
+Attributes
 ----------
 layer_name : str
-rule : str
-    Plasticity rule: 'stdp', 'r_stdp', 'homeostatic', 'none'.
-tau_pre : float
-    Pre-synaptic trace time constant (ms).
-tau_post : float
-    Post-synaptic trace time constant (ms).
-lr_potentiation : float
-    Potentiation learning rate (A+).
-lr_depression : float
-    Depression learning rate (A-).
-w_min : float
-    Minimum weight.
-w_max : float
-    Maximum weight.
-homeostatic_target : float
-    Target firing rate for homeostatic regulation.
+    Name of the layer.
+rule : str, default='stdp'
+    Plasticity rule: 'stdp', 'r_stdp', 'homeostatic' or 'none'.
+tau_pre : float, default=20.0
+    Time constant of the presynaptic trace (ms).
+tau_post : float, default=20.0
+    Time constant of the postsynaptic trace (ms).
+lr_potentiation : float, default=0.01
+    Learning rate of potentiation (A+).
+lr_depression : float, default=0.012
+    Learning rate of depression (A-).
+w_min : float, default=0.0
+    Smallest weight.
+w_max : float, default=1.0
+    Largest weight.
+homeostatic_target : float, default=0.1
+    Firing rate that homeostatic regulation aims at.
 
 
 ### Class `ContinualReport`
 Report from a continual learning session.
 
+Attributes
+----------
+tasks_trained : int, default=0
+    Number of registered tasks.
+ewc_lambda : float, default=0.0
+    Weight of the penalty.
+fisher_computed : bool, default=False
+    Whether at least one task is protected.
+plasticity_configs : list&#91;PlasticityConfig&#93;, default=field(default_factory=list)
+    One entry per layer.
+accuracy_per_task : list&#91;float&#93;, default=field(default_factory=list)
+    Accuracies in the order the tasks were registered.
+
 - **summary**()
-  - Render a multi-line human-readable continual-learning report.
+  - Render the report as text.
 
 ### Class `ContinualLearner`
-Continual learning engine with EWC and on-chip plasticity extraction.
+Weights of a network with the penalty that protects its earlier tasks.
 
 Parameters
 ----------
-weights : list of ndarray
-    Initial trained weight matrices per layer.
-layer_names : list of str
-    Names for each layer.
-ewc_lambda : float
-    Regularization strength for EWC (0 = no protection).
-plasticity_rule : str
-    Default on-chip plasticity rule for all layers.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Trained weight matrix of each layer.
+layer_names : list&#91;str&#93; | None, default=None
+    Name of each layer; None numbers them.
+ewc_lambda : float, default=1000.0
+    Weight of the penalty; 0 protects nothing.
+plasticity_rule : str, default='stdp'
+    Plasticity rule on the chip for all layers.
 
 - **__init__**(weights, layer_names, ewc_lambda, plasticity_rule)
 - **compute_fisher**(gradients_per_sample)
-  - Compute Fisher Information diagonal from per-sample gradients.
+  - Protect the present weights; call it at the end of each task.
 - **ewc_penalty**()
-  - Compute EWC regularization penalty.
+  - Compute the penalty of the present weights.
+- **ewc_gradient**()
+  - Compute the gradient of the penalty with respect to the weights.
 - **register_task**(accuracy)
   - Register completion of a task.
 - **update_weights**(new_weights)
-  - Update weights (e.g., after training on a new task).
+  - Replace the weights, for example after a step of the training.
 - **extract_plasticity_configs**()
-  - Extract per-layer plasticity parameters for on-chip deployment.
+  - Suggest start values for the plasticity of each layer on the chip.
 - **report**()
-  - Generate a continual learning report.
+  - Sum up the tasks and the suggested plasticity.
 
 ---
 
