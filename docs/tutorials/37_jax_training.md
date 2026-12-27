@@ -9,8 +9,7 @@ surrogate gradient computation on stochastic computing layers.
 ## Prerequisites
 
 ```bash
-pip install sc-neurocore[jax]
-# or: pip install jax jaxlib
+pip install "sc-neurocore[jax]"
 ```
 
 ## 1. JAX Dense Layer
@@ -58,6 +57,11 @@ spike_train = layer.run(
 print(f"Spike train shape: {spike_train.shape}")
 ```
 
+```text
+Step spikes: [1 0 0]
+Spike train shape: (2, 3)
+```
+
 Constructor and runtime inputs fail closed: dimensions must be positive,
 `weights` must have shape `(n_neurons, n_inputs)`, `seed` must fit the JAX PRNG
 range, neuron parameters must be known finite values, and runtime arrays must
@@ -88,7 +92,11 @@ updated, loss_value = jax_surrogate_gradient_step(
     lr=1e-2,
     surrogate_path="custom_vjp",
 )
-print(f"Loss after one step: {loss_value:.4f}")
+print(f"Loss before the step: {loss_value:.4f}")
+```
+
+```text
+Loss before the step: 0.6031
 ```
 
 The legacy route remains available when you need direct comparison:
@@ -102,119 +110,149 @@ updated_legacy, loss_legacy = jax_surrogate_gradient_step(
     lr=1e-2,
     surrogate_path="legacy_stop_gradient",
 )
+print(f"Loss before the step: {loss_legacy:.4f}")
+```
+
+```text
+Loss before the step: 0.6478
 ```
 
 ## 3. Training Loop on Synthetic Data
 
+A network of your own needs only `jax.grad` and `jax.jit`. This one has two
+layers of leaky neurons. A sigmoid of the voltage stands for the spike, so the
+gradient passes through the threshold and through the reset.
+
 ```python
 import jax
 import jax.numpy as jnp
-import numpy as np
 
-# Parameters
 n_inputs, n_hidden, n_outputs = 10, 32, 3
 n_steps = 50
-lr = 0.01
+tau = 5.0  # time steps
+slope = 4.0  # of the sigmoid at the threshold
+lr = 3.0
 
-# Initialize weights
-key = jax.random.PRNGKey(42)
-k1, k2 = jax.random.split(key)
-w1 = jax.random.normal(k1, (n_inputs, n_hidden)) * 0.1
-w2 = jax.random.normal(k2, (n_hidden, n_outputs)) * 0.1
+k1, k2 = jax.random.split(jax.random.PRNGKey(42))
+w1 = jax.random.normal(k1, (n_inputs, n_hidden)) * 0.5
+w2 = jax.random.normal(k2, (n_hidden, n_outputs)) * 0.5
+
+
+def neuron_step(v, current):
+    """Advance one layer by a step and return its voltage and its spikes."""
+    v = v + (current - v) / tau
+    spikes = jax.nn.sigmoid(slope * (v - 1.0))
+    return v * (1.0 - spikes), spikes
+
 
 def forward(w1, w2, x_seq):
-    """Forward pass: n_steps of LIF dynamics."""
-    v1 = jnp.zeros(n_hidden)
-    v2 = jnp.zeros(n_outputs)
-    out_spikes = jnp.zeros(n_outputs)
+    """Return the mean output of a sequence of shape (n_steps, n_inputs)."""
+    v1, v2 = jnp.zeros(n_hidden), jnp.zeros(n_outputs)
+    total = jnp.zeros(n_outputs)
+    for x in x_seq:
+        v1, hidden = neuron_step(v1, x @ w1)
+        v2, output = neuron_step(v2, hidden @ w2)
+        total = total + output
+    return total / n_steps
 
-    for t in range(n_steps):
-        # Hidden layer
-        I1 = x_seq[t] @ w1
-        dv1 = (-v1 + I1) / 20.0
-        v1 = v1 + dv1
-        s1 = jax.nn.sigmoid(10.0 * (v1 - 1.0))
-        v1 = v1 * (1.0 - s1)
-
-        # Output layer
-        I2 = s1 @ w2
-        dv2 = (-v2 + I2) / 20.0
-        v2 = v2 + dv2
-        s2 = jax.nn.sigmoid(10.0 * (v2 - 1.0))
-        v2 = v2 * (1.0 - s2)
-        out_spikes = out_spikes + s2
-
-    return out_spikes / n_steps
 
 def loss_fn(w1, w2, x_seq, target):
-    pred = forward(w1, w2, x_seq)
-    return jnp.mean((pred - target) ** 2)
+    """Return the mean squared distance to the target."""
+    return jnp.mean((forward(w1, w2, x_seq) - target) ** 2)
 
-# JIT-compile the gradient function
-grad_fn = jax.jit(jax.grad(loss_fn, argnums=(0, 1)))
 
-# Training
-for epoch in range(100):
-    # Random input sequence and target
+loss_and_gradients = jax.jit(jax.value_and_grad(loss_fn, argnums=(0, 1)))
+target = jnp.array([1.0, 0.0, 0.0])
+
+for epoch in range(101):
     x_seq = jax.random.uniform(jax.random.PRNGKey(epoch), (n_steps, n_inputs))
-    target = jnp.array([1.0, 0.0, 0.0])
-
-    g1, g2 = grad_fn(w1, w2, x_seq, target)
-    w1 = w1 - lr * g1
-    w2 = w2 - lr * g2
-
-    if epoch % 20 == 0:
-        l = loss_fn(w1, w2, x_seq, target)
-        print(f"Epoch {epoch}: loss = {l:.4f}")
+    loss, (g1, g2) = loss_and_gradients(w1, w2, x_seq, target)
+    w1, w2 = w1 - lr * g1, w2 - lr * g2
+    if epoch % 25 == 0:
+        print(f"Epoch {epoch}: loss = {loss:.3f}")
 ```
 
-## 4. GPU Acceleration
+```text
+Epoch 0: loss = 0.283
+Epoch 25: loss = 0.029
+Epoch 50: loss = 0.013
+Epoch 75: loss = 0.004
+Epoch 100: loss = 0.003
+```
 
-JAX auto-detects GPU. Training runs on CUDA/ROCm without code changes:
+The slope decides whether the network learns at all: far below the threshold the
+sigmoid is flat.
+
+*Correction, 27 December 2026.* The example had a slope of 10, a `tau` of 20 and
+weights a fifth as large. With these numbers the gradients vanish and the loss
+stays at 0.333.
+
+## 4. Batches and GPUs
+
+`jax.vmap` turns the function for one sequence into one for a batch:
 
 ```python
-# Check if GPU is available
-print(jax.devices())  # [GpuDevice(id=0)] or [CpuDevice(id=0)]
-
-# vmap for batch training
-batched_loss = jax.vmap(loss_fn, in_axes=(None, None, 0, 0))
-# Process entire batch in parallel on GPU
+batched_loss = jax.jit(jax.vmap(loss_fn, in_axes=(None, None, 0, None)))
+batch = jax.random.uniform(jax.random.PRNGKey(7), (8, n_steps, n_inputs))
+print(batched_loss(w1, w2, batch, target).shape)
 ```
+
+```text
+(8,)
+```
+
+The same code runs on a GPU when a JAX with support for it is installed.
+`jax.devices()` lists what JAX has found.
 
 ## 5. Export Trained Weights to SC
 
-After training, convert JAX weights to SC-NeuroCore format:
+A packed stochastic layer takes weights from -1 to 1. Divide by the largest
+one, and multiply its output with it again. The matrix of the layer has a row for
+each neuron, the one above a column:
 
 ```python
 import numpy as np
-from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
+from sc_neurocore import VectorizedSCLayer
 
-# Convert JAX arrays to NumPy
-w1_np = np.array(w1)
+weights = np.asarray(w1).T
+largest = np.abs(weights).max()
+exported = {"weight": weights / largest, "encoding": "bipolar"}
+sc_layer = VectorizedSCLayer.from_exported_weights(exported, length=16384, seed=0)
 
-# Normalize weights to [0, 1] for SC bitstream encoding
-w_min, w_max = w1_np.min(), w1_np.max()
-w_normalized = (w1_np - w_min) / (w_max - w_min)
-
-# Create SC layer with trained weights
-sc_layer = SCDenseLayer(n_inputs=n_inputs, n_neurons=n_hidden, length=512)
-sc_layer.set_weights(w_normalized)
-
-# Now run with stochastic bitstreams
-output = sc_layer.forward([0.5] * n_inputs)
-print(f"SC output: {output}")
+x = np.full(n_inputs, 0.5)
+estimate = sc_layer.forward(x) * largest
+exact = weights @ x
+print("Exact:   ", np.round(exact[:4], 2))
+print("Estimate:", np.round(estimate[:4], 2))
 ```
+
+```text
+Exact:    [ 1.15  0.68  1.39 -0.33]
+Estimate: [ 1.08  0.72  1.33 -0.33]
+```
+
+The estimate gets closer with the length of the bitstreams; its error falls with
+the square root of the length.
+
+*Correction, 27 December 2026.* The example called `set_weights` and `forward` of
+`SCDenseLayer`, which has neither, and mapped the weights to 0 to 1, which changes
+what the layer computes.
 
 ## 6. Holonomic Adapters with JAX
 
-The SCPN holonomic adapter ecosystem uses JAX for differentiable layer transforms:
+The SCPN holonomic adapters compile their inner step with `jax.jit` where JAX is
+installed and use NumPy otherwise. The inner step is differentiable; the bitstreams
+that `step_jax` returns are drawn by a comparison and carry no gradient:
 
 ```python
 from sc_neurocore.adapters.holonomic.l1_quantum import L1_QuantumAdapter
 
 adapter = L1_QuantumAdapter()
-# step_jax() uses JAX JIT under the hood
-state = adapter.step_jax(dt=0.01)
+print(adapter.step_jax(dt=0.01).shape)
+```
+
+```text
+(1000, 1024)
 ```
 
 ## JAX vs PyTorch vs NumPy

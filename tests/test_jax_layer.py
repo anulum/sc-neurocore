@@ -8,6 +8,8 @@
 
 """The dense layer on JAX: its arguments, its weights and its steps."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -16,6 +18,7 @@ import pytest
 pytest.importorskip("jax")
 
 from sc_neurocore.accel.jax_backend import to_jax, to_host
+from sc_neurocore.export.onnx_exporter import SCOnnxExporter
 from sc_neurocore.layers.jax_dense_layer import JaxSCDenseLayer
 from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 
@@ -284,3 +287,14 @@ def test_jax_dense_layer_run_rejects_invalid_currents(currents: Any, match: str)
 
     with pytest.raises(ValueError, match=match):
         layer.run(currents, values="currents")
+
+
+def test_an_exported_layer_states_its_own_length(tmp_path: Path) -> None:
+    """The layer calls its length ``bitstream_length``; the file had 256 for every one."""
+    layer = JaxSCDenseLayer(n_neurons=2, n_inputs=3, bitstream_length=16, seed=1)
+    SCOnnxExporter.export([layer], str(tmp_path / "model.json"))
+    (node,) = json.loads((tmp_path / "model.json").read_text(encoding="utf-8"))["nodes"]
+    assert node["attributes"]["length"] == 16
+    np.testing.assert_array_equal(
+        np.load(tmp_path / node["attributes"]["weights_file"]), to_host(layer.weights)
+    )

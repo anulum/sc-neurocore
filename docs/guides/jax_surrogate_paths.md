@@ -96,8 +96,9 @@ The `custom_vjp` path is verified against:
 - a NumPy finite-difference check of the fast-sigmoid proxy gradient
 - `jax.jit(jax.vmap(jax.grad(...)))` on a small training loss
 
-If JAX is not installed, the JAX-only regression file is skipped and the
-fallback tests still verify the exported path declarations.
+If JAX is not installed, the JAX-only regression file is skipped, and
+`tests/test_jax_absence.py` still verifies the exported path declarations. The
+examples of this page run in `tests/test_jax_pages.py`.
 
 ## Recommendation
 

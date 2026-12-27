@@ -199,19 +199,6 @@ def test_a_file_that_cannot_be_written_is_an_error(
     assert f"Failed to export ONNX schema to {target}" in caplog.text
 
 
-def test_a_jax_layer_states_its_own_length(tmp_path: Path) -> None:
-    """The layer calls its length ``bitstream_length``; the file had 256 for every one."""
-    pytest.importorskip("jax")
-    from sc_neurocore.layers import JaxSCDenseLayer
-
-    layer = JaxSCDenseLayer(2, 3, bitstream_length=16, seed=1)
-    (node,) = _export([layer], tmp_path / "model.json")["nodes"]
-    assert node["attributes"]["length"] == 16
-    np.testing.assert_array_equal(
-        np.load(tmp_path / node["attributes"]["weights_file"]), layer.weights
-    )
-
-
 def test_the_example_of_the_manual_runs(tmp_path: Path) -> None:
     """The first example of the page builds its layers and writes both formats."""
     pytest.importorskip("onnx")
