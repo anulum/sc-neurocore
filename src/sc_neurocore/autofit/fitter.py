@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import inspect
 from numbers import Real
 from typing import Any
+import warnings
 
 import numpy as np
 from scipy.optimize import least_squares, minimize
@@ -42,6 +43,8 @@ class FittedModel:
     model_features: dict[str, Any] = field(repr=False, default_factory=dict)
 
 
+# Models that a fit without named candidates tries. Each has a voltage `v` to compare with a
+# recording; a phase or a dimensionless state is not one.
 _FITTABLE_MODELS = [
     "StochasticLIFNeuron",
     "HodgkinHuxleyNeuron",
@@ -49,13 +52,10 @@ _FITTABLE_MODELS = [
     "AdExNeuron",
     "FitzHughNagumoNeuron",
     "MorrisLecarNeuron",
-    "HindmarshRoseNeuron",
     "LapicqueNeuron",
     "QuadraticIFNeuron",
     "ExpIFNeuron",
     "AlphaNeuron",
-    "ThetaNeuron",
-    "ResonateAndFireNeuron",
 ]
 
 _STATE_PARAMETERS = frozenset(
@@ -82,12 +82,14 @@ _STATE_PARAMETERS = frozenset(
 )
 
 
-def _get_model_class(name: str) -> type[Any] | None:
-    """Resolve model name to class."""
+def _get_model_class(name: str) -> type[Any]:
+    """Return the neuron model of a name; one that no model has is a ``ValueError``."""
     from sc_neurocore.neurons import models as registry
 
-    result: type[Any] | None = getattr(registry, name, None)
-    return result
+    member = getattr(registry, name, None)
+    if not isinstance(member, type):
+        raise ValueError("no neuron model has this name")
+    return member
 
 
 def _real_trace(values: np.ndarray[Any, Any], name: str) -> np.ndarray[Any, Any]:
@@ -100,13 +102,18 @@ def _real_trace(values: np.ndarray[Any, Any], name: str) -> np.ndarray[Any, Any]
     return trace
 
 
+def _require_time_step(dt: float) -> None:
+    """Refuse a time step that is not a finite positive number."""
+    if isinstance(dt, bool) or not isinstance(dt, Real) or not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dt must be finite and positive")
+
+
 def _simulate(
     model_class: type[Any], params: dict[str, Any], current: np.ndarray[Any, Any], dt: float
 ) -> np.ndarray[Any, Any]:
     """Run a complete model trace, propagating construction or simulation errors."""
     current = _real_trace(current, "current")
-    if isinstance(dt, bool) or not isinstance(dt, Real) or not np.isfinite(dt) or dt <= 0:
-        raise ValueError("dt must be finite and positive")
+    _require_time_step(dt)
     neuron = model_class(**params)
     if not hasattr(neuron, "v"):
         raise ValueError("model must expose an observable voltage v")
@@ -301,22 +308,23 @@ def fit(
 
     Parameters
     ----------
-    voltage : ndarray
+    voltage : np.ndarray[Any, Any]
         Nonempty finite real one-dimensional target voltage trace.
-    current : ndarray
+    current : np.ndarray[Any, Any]
         Finite real current trace with exactly the same shape.
-    dt : float, default 0.1
+    dt : float, default=0.1
         Positive finite timestep in milliseconds, retained in replay parameters.
-    threshold : float, default 0.0
+    threshold : float, default=0.0
         Finite spike-detection threshold.
-    candidates : list of str, optional
-        Registry model names. Unknown or unsimulatable models are omitted.
-    top_k : int, default 5
+    candidates : list[str] | None, default=None
+        Names of neuron models. Default: ten models with a membrane voltage. A name that no model
+        has, a model without a voltage ``v`` and one that cannot follow the current are left out.
+    top_k : int, default=5
         Positive non-boolean number of best results to return.
 
     Returns
     -------
-    list of FittedModel
+    list[FittedModel]
         Results ranked by combined voltage/feature score. Parameters include
         fixed timestep and seed where supported. Search retains the valid
         baseline and never returns a worse score merely because a trial failed.
@@ -325,13 +333,16 @@ def fit(
     ------
     ValueError
         If recordings, timestep, threshold or discrete controls are invalid.
+
+    Notes
+    -----
+    Every candidate that is left out gives a ``RuntimeWarning`` with the reason.
     """
     voltage = _real_trace(voltage, "voltage")
     current = _real_trace(current, "current")
     if voltage.shape != current.shape:
         raise ValueError("voltage and current must have the same shape")
-    if isinstance(dt, bool) or not isinstance(dt, Real) or not np.isfinite(dt) or dt <= 0:
-        raise ValueError("dt must be finite and positive")
+    _require_time_step(dt)
     if isinstance(threshold, bool) or not isinstance(threshold, Real) or not np.isfinite(threshold):
         raise ValueError("threshold must be finite and real")
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
@@ -342,12 +353,13 @@ def fit(
         raise ValueError("candidates must be a list of model names")
     results = []
     for name in candidates:
-        cls = _get_model_class(name)
-        if cls is None:
-            continue
         try:
-            result = _fit_single_model(cls, name, voltage, current, dt, threshold)
-        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            result = _fit_single_model(
+                _get_model_class(name), name, voltage, current, dt, threshold
+            )
+        except (ValueError, TypeError, RuntimeError, ArithmeticError) as exc:
+            reason = f"{name} is left out of the fit: {exc}"
+            warnings.warn(reason, RuntimeWarning, stacklevel=2)
             continue
         results.append(result)
     results.sort(key=lambda result: result.combined_score)

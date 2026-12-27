@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from sc_neurocore.autofit import fit
-from sc_neurocore.autofit.fitter import _simulate
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
 
 
@@ -49,7 +48,8 @@ def test_exact_default_remains_available_and_unknown_candidate_is_ignored() -> N
     """An exact baseline is not degraded and unknown candidates keep their API meaning."""
     current = np.full(12, 0.1)
     target = _record(LapicqueNeuron(dt=0.5), current)
-    results = fit(target, current, dt=0.5, candidates=["not_a_neuron", "LapicqueNeuron"])
+    with pytest.warns(RuntimeWarning, match="not_a_neuron is left out of the fit"):
+        results = fit(target, current, dt=0.5, candidates=["not_a_neuron", "LapicqueNeuron"])
     assert len(results) == 1
     assert results[0].rmse == 0
     assert results[0].params["dt"] == 0.5
@@ -97,28 +97,24 @@ def test_invalid_fit_controls_are_refused(options: dict[str, Any]) -> None:
         fit(np.ones(3), np.ones(3), **options)
 
 
-def test_real_constructor_and_runtime_refusals_are_not_zero_padded() -> None:
-    """An invalid real model configuration cannot produce a successful fake trace."""
-    with pytest.raises(ValueError):
-        _simulate(LapicqueNeuron, {"tau": -1.0}, np.ones(3), 0.1)
-    with pytest.raises(ValueError):
-        _simulate(LapicqueNeuron, {}, np.ones(3), -0.1)
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("Izhikevich2007Neuron", "Izhikevich 2007 candidate state became non-finite"),
+        ("LapicqueNeuron", "fit score must be finite"),
+    ],
+)
+def test_a_step_that_leaves_the_number_range_gives_no_trace(name: str, reason: str) -> None:
+    """A drive beyond the range of a model ends its fit; no value takes the missing one's place."""
+    with pytest.warns(RuntimeWarning, match=f"{name} is left out of the fit: {reason}"):
+        assert fit(np.zeros(3), np.full(3, -1.7e308), dt=0.1, candidates=[name]) == []
 
 
-def test_non_finite_real_model_state_is_not_reported() -> None:
-    """An injected real-neuron numerical fault cannot become a padded trace."""
-
-    class NonFiniteLapicque(LapicqueNeuron):
-        """Run the physical Lapicque step before exposing a non-finite voltage."""
-
-        def step(self, current: float) -> int:
-            """Advance the real dynamics and inject the observed numerical fault."""
-            result = super().step(current)
-            self.v = float("nan")
-            return result
-
-    with pytest.raises(ValueError, match="non-finite voltage"):
-        _simulate(NonFiniteLapicque, {}, np.ones(3), 0.1)
+def test_a_model_without_its_own_check_gives_no_infinite_voltage() -> None:
+    """The fit looks at every voltage itself, because this model lets it grow without end."""
+    name = "StochasticLIFNeuron"
+    with pytest.warns(RuntimeWarning, match=f"{name} is left out .* a non-finite voltage"):
+        assert fit(np.zeros(3), np.full(3, -1.7e308), dt=100.0, candidates=[name]) == []
 
 
 def test_non_finite_recording_cost_is_not_reported() -> None:

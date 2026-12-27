@@ -135,8 +135,9 @@ Zero is a perfect match.
   outside this range is not found.
 - **Spikes of integrate-and-fire models.** Many of these models reset at their threshold and never
   reach 0 mV. For them set `threshold` to a voltage just below the reset, or no spike is counted.
-- **Models left out.** A model that cannot follow the current, or whose name is unknown, is missing
-  in the results. No error is raised.
+- **Models left out.** A model that cannot follow the current is missing in the results, and so is
+  one without a voltage, such as `ThetaNeuron`, whose state is a phase. A misspelt name is left out
+  too. A warning gives the name and the reason each time.
 
 ## 5. Use the fitted model
 
