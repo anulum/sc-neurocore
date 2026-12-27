@@ -527,15 +527,11 @@ and Rust. The statistical properties (rate, CV_ISI) match.
 | Per-step | 94.1 ns |
 | Throughput | ~10.6M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~500K steps/s |
-
-Rust achieves a **21× speedup**. The relatively modest speedup
-(compared to deterministic models at 200×+) is because the RNG
-dominates the per-step cost in both Python and Rust.
+The random numbers take most of the time of a step.
 
 ---
 

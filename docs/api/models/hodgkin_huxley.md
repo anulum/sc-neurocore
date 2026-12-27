@@ -245,7 +245,6 @@ deterministic dynamics of the 4-ODE system.
 | Excitability | Type-II | Type-I | Type-I (fast) | Type-II |
 | Currents | Na, K, leak | Na, K, leak, A-type | Na, K | Ca, K |
 | Spike shape | Realistic AP | Realistic + delay | Fast interneuron | Simplified |
-| Speed | ~670 steps/s | ~1100 steps/s | ~800 steps/s | ~5000 steps/s |
 
 The HH model is the founding biophysical model. ConnorStevens adds A-type
 K⁺ current for Type-I behaviour. WangBuzsaki simplifies to 3 variables
@@ -283,8 +282,7 @@ qualitative analysis.
 - **Private rate functions:** `_alpha_m`, `_beta_m`, etc. — 6 methods.
 - **Singularity handling:** `abs(d) < 1e-7` guard for α_m and α_n.
 - **Rust wiring:** Compatible with `step(f64) → i32`. Four f64 state
-  variables. Supported via NeuronVariant. Rust sub-stepping loop compiled
-  to native code gives ~10× speedup over Python.
+  variables. Supported via NeuronVariant.
 
 ---
 
@@ -314,12 +312,10 @@ HodgkinHuxleyNeuron
 
 | Metric | Python | Rust |
 |--------|--------|------|
-| Isolation | ~670 steps/s | ~6K steps/s (estimated) |
-| Network (3 neurons, 2s) | ~250 neuron-steps/s | — |
+| Time per step in the recorded run | 1.04 ms | 7.53 µs |
 
 **Slow model** — 100 sub-steps × 6 exp() per sub-step = 600 exp() per call.
-Third slowest in the library after ConnorStevens (also 100 sub-steps) and
-MainenSejnowski (20 sub-steps but 2-compartment).
+ConnorStevens has 100 sub-steps too, MainenSejnowski 20 with two compartments.
 
 ---
 
@@ -385,7 +381,6 @@ See `tests/test_model_hodgkin_huxley*.py`. No bugs found.
 
 | Metric | Value |
 |--------|-------|
-| Python throughput | ~531 steps/s |
 | Spikes (10K steps, I=5.0) | 1 |
 | State stability (20K steps) | PASS |
 | Rust parity | EXACT |
@@ -432,10 +427,9 @@ State returns to initial values after `reset()`.
 
 ## Findings (measured 2026-04-04)
 
-1. Throughput: ~531 steps/s (Python, single-thread)
-2. All pipeline stages verified green
-3. Rust parity: EXACT
-4. Numerical stability confirmed over 20K steps
+1. All pipeline stages verified green
+2. Rust parity: EXACT
+3. Numerical stability confirmed over 20K steps
 
 ---
 
@@ -669,20 +663,18 @@ Measured on i5-11600K @ 3.90 GHz, single-threaded, 2026-04-05.
 Per sub-step: 11.2 µs / 100 = **112 ns** (dominated by 6 × exp() = 672 ns
 exp budget — the rest is arithmetic).
 
-### Python throughput
+### Python and Rust
 
-Measured on i5-11600K, single-threaded.
+`benchmarks/results/bench_hodgkin_huxley_mojo.json` holds the median time of a call with 100 steps
+at a current of 20, eleven runs on a workstation in use:
 
-| Metric | Value |
-|--------|------:|
-| Isolation throughput | ~531 steps/s |
-| Per step | ~1.88 ms |
-
-### Rust speedup
-
-| Metric | Python | Rust | Speedup |
-|--------|-------:|-----:|--------:|
-| Per step | 1.88 ms | 11.2 µs | **168×** |
+| Backend | Time per step | Against Python |
+|---------|--------------:|---------------:|
+| Python | 1.04 ms | 1.0× |
+| Rust | 7.53 µs | 138× |
+| Go | 20.7 µs | 50.3× |
+| Julia | 7.63 µs | 136× |
+| Mojo | 8.27 µs | 126× |
 
 ### Computational cost breakdown
 

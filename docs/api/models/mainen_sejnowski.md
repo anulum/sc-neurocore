@@ -279,11 +279,11 @@ The axonal conductances are 300× the soma leak. This creates a fast
 
 ## Performance Benchmarks
 
-| Metric | Python | Rust (Criterion) |
-|--------|--------|-----------------|
-| Throughput | ~5K steps/s | 537K steps/s (1.86 µs/step) |
-| 1k steps | ~200 ms | 1.86 ms |
-| Speedup | — | **107×** |
+Criterion on an i5-11600K, 2026-04-05, `mainen_sejnowski_1k_steps`: median 1.33 ms, 1.33 µs a step.
+
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ### Cost breakdown
 
@@ -299,8 +299,6 @@ Total per step: 20 × (6 exp + 5 mul + 5 add + 2 div) ≈ 120 exp.
 
 This makes MainenSejnowski one of the more expensive models due to the
 large sub-step count (20 vs 4 for Pospischil).
-
-Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 
 ---
 
@@ -398,8 +396,7 @@ Parity status: **EXACT** — verified by Rust pipeline test.
 
 ## Findings
 
-1. **Throughput:** 1.86 µs/step (Rust), ~5K steps/s (Python). Rust is
-   107× faster.
+1. **Throughput:** 1.33 µs a step in Rust in the recorded run.
 
 2. **Axon-initiated spikes:** The AP generates at the axon (high g_Na)
    and backpropagates to the soma via κ coupling. Spike detected at soma
@@ -411,7 +408,7 @@ Parity status: **EXACT** — verified by Rust pipeline test.
 
 4. **20 sub-steps necessary:** The fast axonal dynamics (g_Na/C_a = 30000)
    require dt ≤ 0.005 ms for Euler stability. This makes the model
-   relatively expensive (1.86 µs/step vs 686 ns for Pospischil).
+   relatively expensive (1.33 µs a step against 0.73 µs for Pospischil in the same record).
 
 5. **Extreme input sensitivity:** The model can diverge at very high or
    very negative inputs. Moderate inputs (|I| < 1000) are stable.
@@ -585,7 +582,7 @@ In a network of MainenSejnowski neurons with synaptic input to soma:
 
 | Network size | Steps | Estimated time (Rust) |
 |-------------|-------|----------------------|
-| 100 neurons × 10K steps | 1M | ~1.86 s |
+| 100 neurons × 10K steps | 1M | ~1.33 s |
 | 1000 neurons × 10K steps | 10M | ~18.6 s |
 
 MainenSejnowski is expensive for large networks. Consider PospischilNeuron

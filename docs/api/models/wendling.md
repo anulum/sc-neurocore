@@ -516,16 +516,11 @@ for g_slow in [0.0, 10.0, 20.0, 40.0]:
 | Per-step | 109 ns |
 | Throughput | ~9.2M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~63K steps/s |
-
-Rust achieves a **146× speedup** over Python. The model requires
-4 sigmoid evaluations (4 exp calls) and 8 Euler updates per step.
-The 8-ODE system makes it the most expensive neural mass model in
-the library, yet remains sub-microsecond per step in Rust.
+A step evaluates four sigmoids (four `exp()`) and makes eight Euler updates.
 
 ---
 

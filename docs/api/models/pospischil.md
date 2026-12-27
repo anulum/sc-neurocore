@@ -259,19 +259,16 @@ All fields are `pub` in Rust. Python: direct attribute access.
 
 ## Performance Benchmarks
 
-| Metric | Python | Rust (Criterion) |
-|--------|--------|-----------------|
-| Throughput | ~9K steps/s | 1.46M steps/s (686 ns/step) |
-| 1k steps | ~111 ms | 686 µs |
-| Speedup | — | **162×** |
+The recorded medians over 200,000 RK4 steps at a current of 5, five runs on a workstation in use
+(`benchmarks/results/local_python_2026-06-23_pospischil_rk4.json`):
 
-### Scaling
-
-| N steps | Rust median | Notes |
-|---------|-------------|-------|
-| 100 | ~69 µs | 4 sub-steps per call |
-| 1,000 | 686 µs | Linear scaling |
-| 10,000 | ~6.86 ms | Verified linear |
+| Backend | Time per step | Against Python |
+|---------|--------------:|---------------:|
+| Python | 36.3 µs | 1.0× |
+| Rust | 0.97 µs | 37.5× |
+| Go | 1.61 µs | 22.6× |
+| Julia | 0.81 µs | 45.0× |
+| Mojo | 1.03 µs | 35.1× |
 
 ### Integration
 
@@ -430,8 +427,7 @@ After equilibration to true rest, $n \to n_\infty$ and currents balance.
 
 ## Findings
 
-1. **Throughput:** 686 ns/step (Rust), ~9K steps/s (Python). Rust is
-   162× faster.
+1. **Throughput:** 0.97 µs a step in Rust and 36.3 µs in Python in the recorded run.
 
 2. **Python/Rust EXACT parity:** Spike trains are identical between
    implementations. This is rare among HH-type models and validates
@@ -594,6 +590,5 @@ The adaptation in RS neurons provides:
 
 ### Cost estimate for cortical column
 
-100 Pospischil neurons × 10K steps × 0.686 µs/step = **686 ms** (Rust).
-With 10% connectivity (1000 synapses): add ~200 ms for synapse evaluation.
-Total: ~900 ms for 1 second of biological time. **Near-real-time.**
+100 Pospischil neurons × 10K steps × 0.97 µs/step = **0.97 s** (Rust).
+The synapses come on top of it.

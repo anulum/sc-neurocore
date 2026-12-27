@@ -758,12 +758,6 @@ via slow projections, creating a **collective identity** that emerges from
 individual identities. This is the SCPN vision: consciousness as the
 collective self-observation of a network of self-observing units.
 
-### Rust acceleration
-
-The 5-subsystem step() is the bottleneck. A Rust implementation would
-eliminate Python overhead for the 2 exp(), ring buffer sum, and weight
-normalisation — estimated 10× speedup to ~270K steps/s.
-
 ### Persistent storage
 
 v_deep could be serialised between sessions — the identity literally

@@ -904,7 +904,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/network.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "44/105",
+      "verbatim_line_share": "10/105",
       "transcription_candidates": []
     },
     {
@@ -918,7 +918,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/neural_decoders.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "92/303",
+      "verbatim_line_share": "41/303",
       "transcription_candidates": []
     },
     {
@@ -946,7 +946,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/point_process.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "13/49",
+      "verbatim_line_share": "8/49",
       "transcription_candidates": []
     },
     {
@@ -974,7 +974,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "63/149",
+      "verbatim_line_share": "31/149",
       "transcription_candidates": []
     },
     {
@@ -988,7 +988,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/spade.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "41/73",
+      "verbatim_line_share": "16/73",
       "transcription_candidates": []
     },
     {
@@ -1030,7 +1030,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/surrogates.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "70/137",
+      "verbatim_line_share": "60/137",
       "transcription_candidates": []
     },
     {
@@ -1296,7 +1296,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/chaos/rng.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "30/112",
+      "verbatim_line_share": "19/112",
       "transcription_candidates": []
     },
     {
@@ -9436,7 +9436,7 @@
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
-      "line": 103,
+      "line": 107,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/sorting_quality.jl"
     },

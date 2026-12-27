@@ -403,18 +403,18 @@ Signature: `step(current: f64) → i32`.
 | Per-step | 7.0 µs |
 | Throughput | ~143K steps/s |
 
-### Python baseline (measured 2026-04-04)
+### Recorded comparison of the backends
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~922 steps/s |
-| Network (10 neurons, 1 s) | ~400 neuron-steps/s |
-| Spikes (10K steps, I=5.0) | 951 |
+`benchmarks/results/bench_wang_buzsaki.json` holds the median time of a step over 20,000 steps
+at a current of 10, three runs, on one pinned processor without exclusive use of it:
 
-### Rust speedup estimate
-
-The Rust implementation processes ~143,000 steps/s vs Python's ~922
-steps/s — approximately **155× speedup**.
+| Backend | Time per step | Against Python |
+|---------|--------------:|---------------:|
+| Python | 126.9 µs | 1.0× |
+| Rust | 3.23 µs | 39.3× |
+| Go | 6.58 µs | 19.3× |
+| Julia | 3.38 µs | 37.5× |
+| Mojo | 3.08 µs | 41.1× |
 
 ### Comparison with other biophysical models
 
@@ -575,4 +575,4 @@ affect network-level gamma oscillations.
 
 **ALL 19 PIPELINE TESTS PASSED. MODEL IS END-TO-END FUNCTIONAL.**
 **Rust parity: EXACT (no defects found).**
-**Criterion: 7,003 µs / 1K steps (7.0 µs/step, ~155× Python speedup).**
+**Criterion: 7,003 µs / 1K steps (7.0 µs/step).**

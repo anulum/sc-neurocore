@@ -470,25 +470,7 @@ pre-RK4 Criterion result is retained as historical context only.
 |-----------|-----------|--------|----------|-------|
 | `morris_lecar_10k_steps` | 10,000 | 810 µs | **81.0 ns** | 2 tanh + 1 cosh per step |
 
-### 7.3 Historical Python
-
-Measured on same hardware, single-threaded, 2026-04-04.
-
-| Metric | Value |
-|--------|-------|
-| Isolation throughput | ~141K steps/s (~7.1 µs/step) |
-
-### 7.4 Historical speedup
-
-| Metric | Python | Rust | Speedup |
-|--------|--------|------|---------|
-| Per-step latency | ~7,100 ns | 81.0 ns | **~88×** |
-
-The 88× speedup (lower than FHN's 221×) reflects the transcendental
-function cost: each step requires 2× tanh and 1× cosh, which limit
-the speedup achievable through Rust compilation alone.
-
-### 7.5 Numerical Stability
+### 7.3 Numerical Stability
 
 | Test | Duration | Result |
 |------|----------|--------|
@@ -545,8 +527,7 @@ it became the standard pedagogical and research model for:
 
 - **Transcendental functions:** Each step requires 2× tanh and 1× cosh.
   These are the dominant computational cost. The Rust backend computes
-  these via LLVM-optimised libm, approximately 10× faster than Python's
-  math.tanh/cosh.
+  them with its own `libm`.
 - **dt = 0.1 ms:** Adequate for the smooth tanh dynamics. The model
   has no stiffness issues — the fastest timescale is set by C_m and the
   conductances, while the slowest is controlled by phi.

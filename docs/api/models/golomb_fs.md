@@ -148,22 +148,25 @@ approximately I = 150–200 µA/cm² (the existing `_fires` test uses 200).
 | Per step | 711 ns | 6.94 µs | 4.25 µs | 4.29 µs |
 | Adaptation | None | None | None | None |
 
-GolombFS is the most efficient FS model (711 ns/step) due to n² kinetics
-and fewer sub-steps. WangBuzsaki is 10× slower (50 sub-steps, n⁴).
+The times per step are Criterion medians of April 2026 with the Euler steps of that time. GolombFS
+has fewer sub-steps than the other three.
 
 ---
 
 ## Performance
 
-| Metric | Python | Rust (Criterion) |
-|--------|--------|-----------------|
-| Isolation | ~7K steps/s | 1.41M steps/s (711 ns/step) |
-| 1k steps | — | 711 µs |
-| Network | Standard (single-current) | NeuronVariant::GolombFS |
+The recorded medians over 200,000 RK4 steps at a current of 5, five runs on a workstation in use
+(`benchmarks/results/local_python_2026-06-23_golomb_fs_rk4.json`):
 
-Rust is ~201× faster than Python. 10 sub-steps with 4 current evaluations
-each (3 exp() per sub-step for m_inf, h_inf, n_inf, p_inf).
-Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
+| Backend | Time per step | Against Python |
+|---------|--------------:|---------------:|
+| Python | 69.9 µs | 1.0× |
+| Rust | 1.94 µs | 36.0× |
+| Go | 3.34 µs | 20.9× |
+| Julia | 1.75 µs | 40.0× |
+| Mojo | 1.91 µs | 36.5× |
+
+A step has 10 sub-steps with four currents each.
 
 ---
 
@@ -229,8 +232,7 @@ Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 
 ## Findings
 
-1. **Throughput:** 711 ns/step (Rust), ~7K steps/s (Python). Rust is
-   201× faster.
+1. **Throughput:** 1.94 µs a step in Rust and 69.9 µs in Python in the recorded run.
 
 2. **Kv3 is the fast-spiking key:** Without $g_{Kv3}$, the model
    cannot sustain firing above ~100 Hz. With Kv3, it reaches 300+ Hz.
@@ -255,9 +257,6 @@ Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
    40 000 steps at I = 5 µA/cm² on every backend — and Go reproduces the Python
    membrane potential to 1e-6. Measured throughput is recorded in
    `benchmarks/results/local_python_2026-06-23_golomb_fs_rk4.json`.
-
-7. **Most efficient FS model:** At 711 ns/step, GolombFS is 6× faster
-   than PVFastSpiking (4.25 µs) and 10× faster than WangBuzsaki (6.94 µs).
 
 ---
 
@@ -357,7 +356,7 @@ And simpler than:
 - **Tateno & Robinson (2006):** 7-current model with Kv3.1 + Kv3.2
 
 The current implementation strikes a balance between biophysical detail
-and computational efficiency (711 ns/step).
+and computational cost.
 
 ---
 
@@ -578,10 +577,8 @@ evaluation.
 
 | Model | Per step | 100-neuron 10K steps |
 |-------|----------|---------------------|
-| GolombFS | 711 ns | 711 ms |
-| PVFastSpiking | 4.25 µs | 4.25 s |
-| WangBuzsaki | 6.94 µs | 6.94 s |
-| ChandelierNeuron | 4.29 µs | 4.29 s |
+| GolombFS | 1.94 µs | 1.94 s |
+| WangBuzsaki | 3.23 µs | 3.23 s |
 
 GolombFS is 6–10× more efficient than alternatives for network-scale
 simulations of FS interneuron populations.

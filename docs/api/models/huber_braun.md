@@ -148,15 +148,13 @@ temperature → higher $g_{sd}$ → more excitable.
 
 ## Performance
 
-| Metric | Python | Rust (Criterion) |
-|--------|--------|-----------------|
-| Isolation | ~73K steps/s | 14.0M steps/s (71.4 ns/step) |
-| 1k steps | — | 71.4 µs |
-| Network | Standard (single-current) | NeuronVariant::HuberBraun |
+Criterion on an i5-11600K, 2026-04-05, `huber_braun_1k_steps`: median 51.3 µs, 51.3 ns a step.
 
-Rust is ~192× faster than Python. Single Euler step, 2 sigmoid evaluations
-(exp()), 3 conductance-current products per step.
-Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
+
+A step evaluates two sigmoids (exp()) and three products of conductance and voltage.
 
 ---
 
@@ -229,8 +227,7 @@ Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 
 ## Findings
 
-1. **Throughput:** 71.4 ns/step (Rust), ~73K steps/s (Python). Rust is
-   192× faster.
+1. **Throughput:** 51.3 ns a step in Rust in the recorded run.
 
 2. **Default regime:** Initial transient spike then depolarisation block.
    The strong $g_{sd}$ = 1.5 drives V toward $E_{sd}$ = 50 mV. Sustained
@@ -365,7 +362,7 @@ The transition occurs at a **Hopf bifurcation** as $g_{sd}/g_{sr}$ increases.
 ### Latency
 
 Single pipeline stage: 3 multiplications + 2 exp lookups ≈ 5 clock cycles
-at 100 MHz → 50 ns/step. Comparable to Rust (71.4 ns) but at much lower
+at 100 MHz → 50 ns/step. Comparable to Rust (51.3 ns) but at much lower
 power.
 
 ### Noise generation

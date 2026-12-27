@@ -524,7 +524,9 @@ Larger layers may require chunking or reduced bitstream length.
 
 ### Local GPU benchmarks (i5-11600K host)
 
-Measured with Criterion micro-benchmarks (commit 27299c8b):
+Measured with Criterion micro-benchmarks (commit 27299c8b). The table is all that was kept of this
+run: the repository holds no raw record of it, so take the numbers as an orientation for these two
+cards and run `cargo bench --features gpu --bench gpu_bench` in `engine/` for your own.
 
 | Layer size | CPU (i5-11600K) | GTX 1060 (x16 PCIe) | RX 6600 XT (x1 PCIe) |
 |------------|----------------|---------------------|----------------------|
@@ -532,27 +534,19 @@ Measured with Criterion micro-benchmarks (commit 27299c8b):
 | 512×256 | 5.6 ms | 263 µs (**21.3×**) | 1.65 ms (3.4×) |
 | 1000×500 | 11.2 ms | 539 µs (**20.9×**) | 2.8 ms (4.0×) |
 
-### Key findings
+### What the table shows
 
-1. **GPU crossover at ~128 neurons:** Below this, dispatch overhead (~50 µs) dominates
-2. **21× speedup at 512+ neurons on GTX 1060** (x16 PCIe 3.0)
-3. **RX 6600 XT limited by PCIe x1 riser:** Only 985 MB/s bandwidth vs 15.75 GB/s for x16
-4. **Batch mode amortises dispatch:** 256 samples in one dispatch costs ~2× single-sample
+1. The processor is faster for the layer of 64×32: the time of one dispatch is longer than the work.
+2. The GTX 1060 is 21 times faster for the two larger layers. No size between 64×32 and 512×256 was
+   measured, so the table does not say where the two meet.
+3. The RX 6600 XT was connected with one PCIe lane, which limits the transfer to 985 MB/s.
+
+`forward_batch_gpu` computes many samples in one dispatch. Its time is not in the table.
 
 ### GTX 1060 vs RX 6600 XT
 
-The RX 6600 XT has more compute units (32 vs 10) and higher bandwidth (256 GB/s vs 192 GB/s)
-but is connected via a PCIe x1 mining riser, limiting host-GPU transfer to ~985 MB/s.
-With a proper x16 connection, the RX 6600 XT would likely outperform the GTX 1060 by 2-3×.
-
-### Scaling behaviour
-
-| Dimension | Complexity | GPU advantage |
-|-----------|-----------|---------------|
-| $N < 128$ | O(N²) small | CPU faster (dispatch overhead) |
-| $128 \leq N < 512$ | O(N²) medium | GPU ~5-10× faster |
-| $N \geq 512$ | O(N²) large | GPU ~20× faster (memory-bound) |
-| Batch $B$ | O(B × N²) | GPU ~40× (amortised dispatch) |
+The RX 6600 XT has more compute units (32 vs 10) and a higher bandwidth (256 GB/s vs 192 GB/s),
+but it was connected through a PCIe x1 riser, so the two columns do not compare the cards.
 
 ### Memory bandwidth analysis
 

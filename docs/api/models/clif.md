@@ -517,15 +517,11 @@ for I in [0.1, 0.3, 0.5, 1.0, 2.0]:
 | Per-step | 2.7 ns |
 | Throughput | ~370M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~500K steps/s |
-
-Rust achieves a **740× speedup**. The CLIF is extremely simple
-computationally — no exp() per step (α precomputed), just 2
-multiply-adds and a comparison.
+The step has no `exp()` (α is computed once), two multiply-adds and one comparison.
 
 ---
 

@@ -353,8 +353,7 @@ Each TrueNorth core contains:
 | Neuron model | Minimal LIF | LIF+rules | Programmable | AdEx |
 | Weights | 1-2 bit | 1-8 bit | 16 bit | Analog |
 
-TrueNorth trades neuron complexity for scale — 1M neurons at 70 mW
-is unmatched by any other platform.
+TrueNorth trades neuron complexity for scale: 1M neurons at 70 mW.
 
 ### Applications
 
@@ -507,21 +506,15 @@ for I in [1, 2, 5, 10, 20]:
 | Metric | Value |
 |--------|-------|
 | Test | `truenorth_100k_steps` |
-| Median | 90 µs (0.09 ms) |
-| Per-step | 0.9 ns |
-| Throughput | ~1.11G steps/s |
+| Median | 85.5 µs |
+| Per-step | 0.85 ns |
+| Throughput | ~1.17G steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~287K steps/s |
-
-Rust achieves a **3,870× speedup** — one of the largest in the
-library. The TrueNorth neuron is the simplest model (pure integer
-accumulation, no exp(), no floating-point arithmetic), and at 0.9
-ns/step, approaches the theoretical minimum for a single function
-call on modern CPUs.
+The step is an integer accumulation without `exp()` and without floating-point arithmetic.
 
 ---
 

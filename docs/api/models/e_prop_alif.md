@@ -610,22 +610,12 @@ Measured on i5-11600K @ 3.90 GHz, single-threaded, 2026-04-05.
 |-----------|------:|-------:|---------:|
 | `eprop_alif_10k_steps` | 10 000 | 22.6 µs | **2.3 ns** |
 
-This makes EPropALIF one of the **fastest** models in SC-NeuroCore —
-no exp() calls in step() (precomputed alphas), no sub-stepping, minimal
+A step has no exp() (the alphas are computed once), no sub-steps and little
 arithmetic (3 multiplies, 2 additions, 1 comparison, 1 abs).
 
-### Python throughput
-
-| Metric | Value |
-|--------|------:|
-| Isolation | ~500 000 steps/s |
-| Network (10 neurons, 1 s) | ~40 000 neuron-steps/s |
-
-### Rust speedup
-
-| Metric | Python | Rust | Speedup |
-|--------|-------:|-----:|--------:|
-| Per step | ~2 µs | 2.3 ns | **~870×** |
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ---
 

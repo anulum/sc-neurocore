@@ -427,27 +427,7 @@ Measured on i5-11600K @ 3.90 GHz, single-threaded, 2026-04-05.
 |-----------|-----------|--------|----------|-------|
 | `hindmarsh_rose_10k_steps` | 10,000 | 90 µs | **9.0 ns** | Pure polynomial, 3 state vars |
 
-### 7.2 Python
-
-Measured on same hardware, single-threaded, 2026-04-04.
-
-| Metric | Value |
-|--------|-------|
-| Isolation throughput | ~247K steps/s (~4.0 µs/step) |
-| Spikes (10K steps, I=5.0) | 156 |
-
-### 7.3 Speedup
-
-| Metric | Python | Rust | Speedup |
-|--------|--------|------|---------|
-| Per-step latency | ~4,000 ns | 9.0 ns | **~444×** |
-
-The 444× speedup — the highest among all neuron models — reflects the
-pure polynomial nature: x³, x², and multiplications are the entire
-computation. No transcendental functions, no branches, no table lookups.
-The Rust compiler can fully vectorise and pipeline these operations.
-
-### 7.4 Numerical Stability
+### 7.2 Numerical Stability
 
 | Test | Duration | Result |
 |------|----------|--------|
@@ -455,7 +435,7 @@ The Rust compiler can fully vectorise and pipeline these operations.
 | 200 steps at I=5.0 (moderate) | 20 ms sim time | Bounded |
 | Extended run (100K steps) | 10 s sim time | No divergence |
 
-### 7.5 Polyglot acceleration
+### 7.3 Polyglot acceleration
 
 `step` runs one RK4 update, but `simulate(n_steps, current, backend=...)` is a
 sequential recurrence (each step depends on the previous) that does not
@@ -511,8 +491,7 @@ functional/regression evidence, not isolated-core release numbers.
 Mojo is fastest in raw throughput (the FMA contraction helps the cube-heavy RHS),
 but because the chaotic flow amplifies its FMA ULP it is **not** chosen by
 `auto`; `auto` selects Rust — the fastest backend that is both bit-exact and
-ships in the wheel. The cube-heavy three-state RHS makes the NumPy reference the
-slowest of the polynomial models, so the speedups are the highest (24–37×).
+ships in the wheel.
 
 ---
 

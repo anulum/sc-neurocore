@@ -276,11 +276,11 @@ the large electrochemical gradient for Ca²⁺ in marine invertebrates
 
 ## Performance Benchmarks
 
-| Metric | Python | Rust (Criterion) |
-|--------|--------|-----------------|
-| Throughput | ~10K steps/s | 900K steps/s (1.11 µs/step) |
-| 1k steps | ~100 ms | 1.11 ms |
-| Speedup | — | **90×** |
+Criterion on an i5-11600K, 2026-04-05, `plant_r15_1k_steps`: median 899 µs, 0.90 µs a step.
+
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ### Cost breakdown
 
@@ -295,8 +295,6 @@ the large electrochemical gradient for Ca²⁺ in marine invertebrates
 - 1 voltage update — 1× divide + add
 
 Total per step: 5 × (7 exp + 6 mul + 6 add + 2 div) ≈ 35 exp.
-
-Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 
 ---
 
@@ -395,8 +393,7 @@ Parity status verified in pipeline tests.
 
 ## Findings
 
-1. **Throughput:** 1.11 µs/step (Rust), ~10K steps/s (Python). Rust is
-   90× faster.
+1. **Throughput:** 0.90 µs a step in Rust in the recorded run.
 
 2. **Default regime:** With default parameters, the model produces 1
    transient spike then converges to a depolarised fixed point at

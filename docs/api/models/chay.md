@@ -588,18 +588,9 @@ Measured on i5-11600K @ 3.90 GHz, single-threaded, 2026-04-05.
 2 exp() calls per step (m_inf, n_inf) + Ca²⁺ dynamics.
 No sub-stepping (single dt=0.02 ms step per call).
 
-### Python throughput
-
-| Metric | Value |
-|--------|------:|
-| Isolation | ~12 000 steps/s |
-| Per step | ~83 µs |
-
-### Rust speedup
-
-| Metric | Python | Rust | Speedup |
-|--------|-------:|-----:|--------:|
-| Per step | ~83 µs | 34.2 ns | **~2 400×** |
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ---
 

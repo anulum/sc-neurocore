@@ -529,31 +529,18 @@ single-thread, 2026-04-20. Raw JSON at
 
 **Interpretation.**
 
-- Offline trace walking dominates at 1000-step traces: ~2.6 ms per
-  full divergence scan. At 10 000 steps this scales linearly to ~26 ms;
-  still acceptable for a CI gate.
-- `ScDoctor.adapt` sits at 276 ns via Rust — the compute itself takes
-  ~30 ns, the rest is PyO3 tuple pack/unpack overhead. Pure Python is
-  actually faster on this one (~85 ns) because the function is
-  branch-only with no array work. The Rust dispatch is kept to satisfy
-  the multi-language rule and because it stops being the bottleneck as
-  soon as the caller wants to batch many samples (a future
-  `py_sc_doctor_adapt_batch` entrypoint would amortise the FFI cost).
-- `ScDoctor.encode_ecc` / `decode_ecc`: Rust wins 1.7× / 3.1× over
-  pure Python (181 ns / 191 ns vs 314 ns / 591 ns). Decode benefits
-  more because the syndrome arithmetic + error-correction branch is
-  heavier per call.
-- `compute_scc` now dispatches to `stochastic_doctor_core.py_scc_packed`
-  (PyO3 bridge over the Rust `scc_packed` kernel) when the compiled
-  extension is importable. Measured speedup against the pure-Python
-  fallback on a 256-word input: **174×** (676 085 ops/s vs 3 875 ops/s);
-  results are bit-exact identical (Δ = 0.00e+00). The Mojo kernel
+- Offline trace walking takes most of the time at 1000-step traces: 2.6 ms per
+  full divergence scan. The time grows with the number of steps.
+- `ScDoctor.adapt`, `encode_ecc`, `decode_ecc` and `compute_scc` call the Rust
+  extension when it can be imported and compute in Python otherwise. The record
+  holds the times with the extension only, so it gives no ratio of the two.
+- `compute_scc` calls `stochastic_doctor_core.py_scc_packed`, the binding of the
+  Rust `scc_packed` kernel. The Mojo kernel
   `scc_numerator` ([`mojo_accel.md`](mojo_accel.md) §1.3) stays unwired for this
   code path because its subprocess startup dominates per-call cost; it
   remains the option of choice for bulk offline analyses.
-- Trigger evaluation at 17 µs scales with number of conditions; the
-  per-condition cost is ~8 µs because the engine also checks
-  `layer_id` and `enabled` per sample.
+- Trigger evaluation takes 18 µs for two conditions and grows with their number;
+  the engine also checks `layer_id` and `enabled` per sample.
 
 Figures above are `time.perf_counter` deltas from
 `benchmarks/bench_debug.py`.
@@ -584,20 +571,15 @@ Figures above are `time.perf_counter` deltas from
 - **Offline divergence scan is O(TN).** The current
   :func:`find_divergence` short-circuits on the first mismatch but walks
   the arrays in Python loops. For very large traces (T > $10^{5}$, N >
-  $10^{3}$) the call reaches multi-hundred-millisecond territory. A
-  ``numpy.argmax(diff)`` variant would trade the first-mismatch metadata
-  for a ~40× speedup and is tracked as a future optimisation.
+  $10^{3}$) the call takes a hundred milliseconds and more.
 - **Causal chain has no connectivity prior.** Without reading the
   network's weight matrix, :func:`causal_chain` returns *all* temporally
   preceding spikers at each depth step. A connectivity-aware variant
   would narrow the chain to neurons that *actually* project to the
   target; the arrays needed for that walk are already recorded by
   :class:`SpikeTracer`, but the routing table is not yet exposed.
-- **Mojo SCC not auto-dispatched.** The Mojo SIMD kernel
-  `scc_numerator_256w` (1.07 µs standalone) is not wired into the live
-  scope path because the pixi subprocess overhead per call exceeds the
-  Python fallback for single-SCC computation. Use the Mojo kernel for
-  bulk offline correlation matrices, not for streaming scope frames.
+- **Mojo SCC not called.** The live scope does not use the Mojo kernel
+  `scc_numerator`, because each call would start a subprocess through pixi.
 - **Hamming(7,4) is not burst-tolerant.** A double-bit error inside one
   7-bit codeword is silently miscorrected; the code detects neither.
   For UART links with higher burst rates, consider interleaving the
@@ -626,14 +608,9 @@ Figures above are `time.perf_counter` deltas from
   :meth:`ScDoctor.adapt`, :meth:`ScDoctor.encode_ecc`, and
   :meth:`ScDoctor.decode_ecc` all now dispatch to the
   `stochastic_doctor_core` PyO3 extension with pure-Python fallback.
-  Honest measured per-op result (see §7): `compute_scc` 174× faster,
-  `encode_ecc` 1.7× faster, `decode_ecc` 3.1× faster, `adapt`
-  ~3× slower because the FFI overhead dominates the trivial branch
-  body. A future batch entrypoint will amortise the FFI for `adapt`.
 - **Rust coverage gap on trace walking.** `find_divergence`,
-  `spike_diff`, and `causal_chain` are pure-NumPy Python. Moving them
-  to `spike_stats_core` would deliver a ~40× speedup (per §9 above)
-  and is tracked as a future task, not a current blocker.
+  `spike_diff`, and `causal_chain` are Python with NumPy and have no
+  counterpart in Rust.
 
 ---
 

@@ -504,20 +504,14 @@ therefore stays at rest; call `step` yourself to use it.
 
 | Metric | Value |
 |--------|-------|
-| Test | `tsodyks_markram_1k_steps` |
+| Test | `tsodyks_markram_10k_steps` |
 | Median | 80.9 µs |
-| Per-step | 0.081 µs (81 ns) |
-| Throughput | ~12.4 Mstep/s |
+| Per-step | 8.1 ns |
+| Throughput | ~124 Mstep/s |
 
-### Python baseline
-
-| Metric | Value |
-|--------|-------|
-| Isolation | ~221K steps/s |
-
-### Rust speedup
-
-~12.4 Mstep/s vs ~221K steps/s — approximately **56× speedup**.
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ---
 

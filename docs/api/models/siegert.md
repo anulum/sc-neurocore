@@ -527,15 +527,11 @@ print(f"Self-consistent rate: {r:.2f} Hz (converged in {iteration+1} iters)")
 | Per-step | 461 ns |
 | Throughput | ~2.17M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~524 steps/s |
-
-Rust achieves a **4,140× speedup** — the largest speedup ratio of any
-model in the library. The Python version is bottlenecked by the 40-point
-quadrature loop; Rust eliminates interpreter overhead entirely.
+Most of the time goes into the 40-point quadrature.
 
 ---
 

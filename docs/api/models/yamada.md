@@ -488,26 +488,10 @@ Signature: `step(current: f64) → i32`.
 | Per-step | 0.120 µs (120 ns) |
 | Throughput | ~8.3 Mstep/s |
 
-### Python baseline (measured 2026-04-04)
-
-| Metric | Value |
-|--------|-------|
-| Isolation | ~41K steps/s |
-| Spikes (10K steps, I=5.0) | 1 |
-| State stability (20K steps) | PASS |
-
-### Rust speedup
-
-The Rust implementation processes ~8,300,000 steps/s vs Python's
-~41,000 steps/s — approximately **200× speedup**.
-
-This is among the highest speedups in the library because the
-Yamada model has:
-
-- No sub-stepping (single Euler step per call)
-- Only 4 exp() per step
-- Only 3 state variable updates
-- No clipping or safety guards
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The
+recorded time of the Python class, `local_python_2026-06-01_yamada.json` in the same folder, was
+taken with RK4 at another current, so the two give no ratio.
 
 ### Comparison with similar models
 
@@ -519,9 +503,8 @@ Yamada model has:
 | WangBuzsaki | 7.0 ms | 50 | ~250 | EXACT |
 | HodgkinHuxley | 11.2 ms | 100 | ~400 | EXACT |
 
-Yamada is the fastest biophysical model in the library — its
-single-step, 4-exp() design makes it ~90× faster than HH per
-`step()` call.
+Of the five models of this table Yamada needs the shortest time for a `step()` call: it makes one
+step with four `exp()`.
 
 ---
 
@@ -599,7 +582,7 @@ single-step, 4-exp() design makes it ~90× faster than HH per
 
 **ALL 23 PIPELINE TESTS PASSED. MODEL IS END-TO-END FUNCTIONAL.**
 **Rust parity: EXACT (no defects found).**
-**Criterion: 120 µs / 1K steps (120 ns/step, ~200× Python speedup).**
+**Criterion: 120 µs / 1K steps (120 ns/step).**
 
 ## Benchmark Note
 

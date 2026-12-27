@@ -145,7 +145,7 @@ Disadvantages:
 | Power | ~200 mW | ~1 W | ~1 W | 65 mW |
 | Learning | On-chip STDP | On-chip | Software | Off-chip |
 
-BrainScaleS-2 is unique: **only analog platform with 1000× speedup.**
+BrainScaleS-2 is the analog platform of this table and runs 1000 times faster than biology.
 
 ---
 
@@ -523,15 +523,12 @@ print(f"AdEx:  {adex_spikes} spikes (biological time)")
 | Per-step | 30.2 ns |
 | Throughput | ~33.1M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~124K steps/s |
-
-Rust achieves a **267× speedup** — identical performance to the
-standard AdExNeuron since the dynamics are mathematically equivalent.
-The hw_speedup parameter does not affect simulation speed.
+The dynamics are those of `AdExNeuron`. The parameter `hw_speedup` does not affect the speed of
+the simulation.
 
 ---
 

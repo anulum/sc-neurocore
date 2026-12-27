@@ -400,20 +400,9 @@ Signature: `step(current: f64) → i32`.
 | Per-step | 0.527 µs (527 ns) |
 | Throughput | ~1.90 Mstep/s |
 
-### Python baseline (measured 2026-03-31)
-
-| Metric | Value |
-|--------|-------|
-| Isolation | >1K steps/s |
-| Network (10n, 200ms) | >100 neuron-steps/s |
-
-### Rust speedup estimate
-
-The Rust implementation processes ~1,900,000 steps/s vs Python's
-~1,000 steps/s in isolation — approximately **1,900× speedup**.
-
-This high speedup is expected: the model's inner loop (5 sub-steps
-× 7 exp()) is purely arithmetic with no Python overhead in Rust.
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
 ### Comparison with other biophysical models
 
@@ -566,4 +555,4 @@ See `tests/test_model_destexhe_thalamic*.py` (Python) and
 
 **ALL 38 PIPELINE TESTS PASSED. MODEL IS END-TO-END FUNCTIONAL.**
 **Rust parity: EXACT (verified commit 3d894193).**
-**Criterion: 527 µs / 1K steps (0.527 µs/step, ~1,900× Python speedup).**
+**Criterion: 527 µs / 1K steps (0.527 µs/step).**

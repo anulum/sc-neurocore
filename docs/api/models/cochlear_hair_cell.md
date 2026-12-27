@@ -460,13 +460,15 @@ Decorated with `@dataclass`. Defined in
 
 ### Python (i5-11600K, single core, CPython 3.12)
 
-| Method | Time per step | Steps/second |
-|--------|--------------|--------------|
-| `step()` | 1,526 ns | 655,000 |
+| Displacement | Time per step |
+|-------------:|--------------:|
+| 0 | 2.14 µs |
+| 0.5 | 1.84 µs |
+| −0.5 | 1.68 µs |
 
-**Cost breakdown:** math.exp() ~35%, ODE update ~30%, glutamate calc ~10%, rest ~25%.
-
-### Rust: ~4 ns/step, ~381× speedup
+Recorded on 2026-05-31 over 200,000 steps each in
+`benchmarks/results/local_i5_11600k_python_2026-05-31_cochlear_hair_cell.json`. The repository holds no recorded
+time of the Rust class.
 
 ### Memory: ~180 bytes (Python), 80 bytes (Rust)
 

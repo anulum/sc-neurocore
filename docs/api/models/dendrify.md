@@ -524,16 +524,11 @@ Spikes: 1545, mean rate: 38.6 Hz
 | Per-step | 19.8 ns |
 | Throughput | ~50.5M steps/s |
 
-### Python baseline
+The Rust time is recorded in
+`benchmarks/results/local_i5_11600k_criterion_2026-04-05.json`. The repository
+holds no recorded time of the Python class, so this page gives no ratio.
 
-| Metric | Value |
-|--------|-------|
-| Isolation | ~124K steps/s |
-
-Rust achieves a **407× speedup** over Python. The model is
-computationally trivial — no exp() calls, pure linear dynamics with
-a boolean state machine. At 19.8 ns/step, it is among the fastest
-models in the library.
+The step has no `exp()`: linear dynamics with a boolean state machine.
 
 ---
 
