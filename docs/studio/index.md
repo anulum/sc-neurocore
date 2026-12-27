@@ -1236,6 +1236,11 @@ One-click pipeline from the Network Canvas:
 Network Graph → Validate → Simulate → Lower → Co-simulate → Synthesise
 ```
 
+A run that cannot go on ends at one of these steps and names the reason: a graph
+with faults, a network whose simulation leaves the range of finite numbers, a model
+without a hardware lowering, RTL that differs from its model, or a design that the
+device cannot hold.
+
 The Network Canvas displays the worker-backed pipeline evidence contract beside
 the terminal result: evidence classification, action kind, terminal status,
 target, step, replay route, and the `pipeline/result.json` plus

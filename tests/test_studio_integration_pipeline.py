@@ -11,14 +11,19 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from starlette.testclient import TestClient
 
 from sc_neurocore.studio.project_pipeline import PIPELINE_COSIM_STEP_LIMIT
 from sc_neurocore.studio.synthesis import EdaProcessLimits
+from tests.formal_proof_tools import program_before
+from tests.studio_integration_support import client as client
 from tests.studio_integration_support import (
     PIPELINE_ROUTE,
     create_population,
@@ -133,21 +138,16 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         assert cosim["studio_agreement"] == {"identical": True, "first_divergent_step": None}
         assert cosim["spike_counts"] == {"rtl": 0, "bit_true_model": 0, "studio": 0}
 
-    def test_a_design_the_device_cannot_hold_is_not_a_completed_pipeline(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A design too large for the device fails at the fit step."""
-        # Real synthesis of the real network; only the device is shrunk to
-        # fewer LUTs than the design needs. (A design that overflows the real
-        # UP5K costs about a minute of synthesis: 20 neurons, 6237 LUTs.)
-        from sc_neurocore.studio import synthesis as synthesis_module
-
-        monkeypatch.setitem(
-            cast(Any, synthesis_module)._DEVICE_CAPACITY,
-            "ice40",
-            {"luts": 10, "ffs": 5280, "brams": 30, "dsps": 8},
+    def test_a_design_the_device_cannot_hold_is_not_a_completed_pipeline(self) -> None:
+        """A hundred and ten integrators synthesise, and need more LUTs than the UP5K has."""
+        neurons = create_population(
+            count=110,
+            model="PerfectIntegratorNeuron",
+            params={"c_m": 1.0, "v_threshold": 1.0},
+            drive={"kind": "constant", "current": 0.375},
         )
-        result = run_pipeline(self._supported_graph())
+        graph = {"populations": [neurons], "projections": [], "duration": 4.0, "dt": 1.0}
+        result = run_pipeline(graph)
 
         assert result["success"] is False
         assert result["step"] == "fit"
@@ -155,9 +155,9 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         assert synthesis["success"] is True
         assert synthesis["fits_device"] is False
         needed = synthesis["exceeds_capacity"]["luts"]["needed"]
-        assert needed > 10
+        assert needed == synthesis["resources"]["luts"] > 5280
         assert result["error"] == (
-            f"synthesis succeeded, but the design needs {needed} LUTs (the device has 10): "
+            f"synthesis succeeded, but the design needs {needed} LUTs (the device has 5280): "
             "it does not fit the iCE40 UP5K"
         )
         assert set(result["trace"]) >= {"rtl_sha256", "synthesis_source_sha256"}
@@ -183,16 +183,12 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         assert "rtl_sha256" in result["trace"]
 
     def test_a_synthesis_that_fails_carries_yosys_message(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A failed synthesis carries the Yosys message."""
-        from sc_neurocore.studio import synthesis as synthesis_module
-
-        monkeypatch.setitem(
-            cast(Any, synthesis_module)._TARGETS["ice40"],
-            "synth_cmd",
-            "synth_ice40 -no_such_option",
-        )
+        """The real Yosys refuses an option here, as it refuses one that an older release lacks."""
+        real = shutil.which("yosys")
+        script = f"#!/bin/sh\nexec '{real}' -p 'synth_ice40 -no_such_option'\n"
+        program_before(tmp_path / "bin", monkeypatch, "yosys", script)
         result = run_pipeline(self._supported_graph())
 
         assert result["success"] is False
@@ -230,29 +226,36 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         result = run_pipeline(self._make_graph(), target="ecp5")
         assert result.get("target") == "ecp5"
 
-    def test_pipeline_reports_simulation_failure(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A failed simulation is reported as the pipeline result."""
-        graph = self._make_graph()
-
-        def fail_simulation(_graph: dict[str, Any]) -> dict[str, object]:
-            """Stand in for a simulation that fails."""
-            return {"success": False, "errors": ["sim failed"]}
-
-        monkeypatch.setattr(
-            "sc_neurocore.studio.network_graph.simulate_graph",
-            fail_simulation,
+    def _overflowing_graph(self) -> dict[str, Any]:
+        """One neuron whose first step already leaves the range of a number."""
+        neuron = create_population(
+            count=1,
+            model="PerfectIntegratorNeuron",
+            params={"c_m": 1e-300, "v_threshold": 1.0},
+            drive={"kind": "constant", "current": 1e308},
         )
+        return {"populations": [neuron], "projections": [], "duration": 5.0, "dt": 0.1}
 
-        result = run_pipeline(graph)
-
-        assert result == {
+    def test_a_simulation_that_fails_is_the_step_it_ends_at(self) -> None:
+        """The result keeps the step before it and says what became of the network."""
+        assert run_pipeline(self._overflowing_graph(), target="ecp5") == {
             "success": False,
             "step": "simulate",
-            "errors": ["sim failed"],
+            "target": "ecp5",
+            "steps": {"validate": {"passed": True}},
+            "error": "the network cannot be simulated: "
+            "graph execution could not produce a finite result",
+            "pipeline": PIPELINE_ROUTE,
         }
+
+    def test_the_route_answers_with_the_simulation_that_failed(self, client: TestClient) -> None:
+        """The run is a result like the others that stop early, not a fault of the Studio."""
+        answer = client.post(
+            "/api/pipeline/run", json={"graph": self._overflowing_graph(), "target": "ice40"}
+        )
+        assert answer.status_code == 200, answer.text
+        assert (answer.json()["success"], answer.json()["step"]) == (False, "simulate")
+        assert answer.json()["error"].startswith("the network cannot be simulated: ")
 
     def test_a_graph_it_cannot_lower_is_refused_with_every_reason(self) -> None:
         """No stand-in is synthesised: the step names what the hardware cannot be."""
@@ -293,7 +296,7 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         assert "lower" in result["steps"]
 
     def test_without_simulators_the_pipeline_stops_before_synthesis(
-        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An empty PATH is an installation without Icarus Verilog or a C compiler."""
         monkeypatch.setenv("PATH", str(tmp_path))
@@ -303,28 +306,19 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         assert "synthesise" not in result["steps"]
 
     def test_rtl_that_is_not_its_model_is_never_synthesised(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Fault injection: the compiler's real output with one weight altered.
+        """The simulator builds a circuit with one weight halved, everything around it is real.
 
-        The only way to reach this guard is a compiler that emits the wrong
-        network, which no correct build does; the injected RTL stands in for
-        that defect, and everything around it is real.
+        A compiler that emits the wrong network would look the same to the comparison.
         """
-        import dataclasses
-
-        from sc_neurocore.studio import network_hardware_cosim
-
-        real = network_hardware_cosim.compile_lowered
-
-        def miscompiled(lowered: Any) -> Any:
-            """Compile the lowered network and alter one shift constant in its top module."""
-            result = real(lowered)
-            return dataclasses.replace(
-                result, top_module=result.top_module.replace("sh000000080", "sh000000040")
-            )
-
-        monkeypatch.setattr(network_hardware_cosim, "compile_lowered", miscompiled)
+        real = shutil.which("iverilog")
+        script = (
+            '#!/bin/sh\nfor file in "$@"; do case "$file" in *.v)\n'
+            '  sed -i s/sh000000080/sh000000040/ "$file";; esac; done\n'
+            f"exec '{real}' \"$@\"\n"
+        )
+        program_before(tmp_path / "bin", monkeypatch, "iverilog", script)
         result = run_pipeline(self._supported_graph())
 
         assert result["step"] == "cosimulate"

@@ -87,7 +87,8 @@ def run_pipeline(
     ValueError
         When ``q_format`` is not one the pipeline compiles to.
     """
-    from sc_neurocore.studio.network_graph import simulate_graph, validate_graph
+    from sc_neurocore.studio.network_execution import GraphExecutionFailure
+    from sc_neurocore.studio.network_graph import simulate_graph
     from sc_neurocore.studio.network_hardware import (
         HardwareLoweringRefused,
         lower_graph,
@@ -107,20 +108,6 @@ def run_pipeline(
     tool_time = (process_limits or EdaProcessLimits()).tool_time()
     steps: dict[str, Any] = {}
 
-    errors = validate_graph(graph)
-    if errors:
-        return {"success": False, "step": "validate", "errors": errors}
-    steps["validate"] = {"passed": True}
-
-    sim_result = simulate_graph(graph)
-    if not sim_result.get("success"):
-        return {"success": False, "step": "simulate", "errors": sim_result.get("errors", [])}
-    steps["simulate"] = {
-        "n_spikes": sim_result.get("n_spikes", 0),
-        "n_total": sim_result.get("n_total", 0),
-        "n_steps": sim_result["n_steps"],
-    }
-
     def stopped(step: str, error: str, **extra: Any) -> dict[str, Any]:
         return {
             "success": False,
@@ -131,6 +118,21 @@ def run_pipeline(
             "pipeline": PIPELINE_ROUTE,
             **extra,
         }
+
+    try:
+        # The simulation validates the graph first and names every fault it finds.
+        sim_result = simulate_graph(graph)
+    except GraphExecutionFailure as failure:
+        steps["validate"] = {"passed": True}
+        return stopped("simulate", f"the network cannot be simulated: {failure.reason}")
+    if not sim_result["success"]:
+        return {"success": False, "step": "validate", "errors": sim_result["errors"]}
+    steps["validate"] = {"passed": True}
+    steps["simulate"] = {
+        "n_spikes": sim_result.get("n_spikes", 0),
+        "n_total": sim_result.get("n_total", 0),
+        "n_steps": sim_result["n_steps"],
+    }
 
     data_width, fraction = PIPELINE_Q_FORMATS[q_format]
     try:
