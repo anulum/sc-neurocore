@@ -208,11 +208,12 @@ surface. Internal responsibilities are acyclic:
   scale-to-population-size mapping.
 - `_cortical_column_connectivity.py` owns sparse graph, multapse,
   delay-bin, and block-CSR construction.
-- `_cortical_column_backends.py` owns optional native discovery and
-  C-ABI symbol configuration.
+- `_cortical_column_backends.py` owns the products of the stacked
+  matrices: SciPy, the four native kernels, which are opened when a
+  column first asks for them, and the reason why one is absent.
 - `cortical_column.py` defines `CorticalColumn`, retains all
-  historical constant exports and backend capability flags, and
-  owns time stepping, analysis, reset, and introspection.
+  historical constant exports, and owns the choice of the backend,
+  time stepping, analysis, reset, and introspection.
 
 The split does not change the constructor signature, class module
 or qualified name, RNG draw order, sparse layouts, or numerical
@@ -249,6 +250,8 @@ class CorticalColumn:
     def reset_state(self) -> None: ...
 
     @property
+    def active_backend(self) -> str: ...
+    @property
     def population_names(self) -> Sequence[str]: ...
 ```
 
@@ -258,16 +261,27 @@ Return-shape conventions:
 |--------|-------------|
 | `step` | `dict[str, np.ndarray]` keyed by `POPULATIONS`, each `(n_p,)` boolean. |
 | `simulate` | `dict[str, np.ndarray]` keyed by `POPULATIONS`, each `(n_steps, n_p)` boolean. |
+| `population_rates` | `dict[str, float]` keyed by `POPULATIONS`, each rate in Hz. |
+| `total_indegree` | `int` — mean per-cell synaptic in-degree of the target. |
+| `active_backend` | `str` — the backend that multiplies the synapses of this column with the spikes. |
 
 Backend contract:
 
 | Backend | Contract |
 |---------|----------|
 | `python` | Reference scipy.sparse path only; it does not call native Rust/Julia/Go/Mojo fallbacks. |
-| `auto` | Uses the first available native block-CSR multi-SpMV backend, otherwise the Python reference path. |
-| `rust`, `julia`, `go`, `mojo` | Require the corresponding native multi-SpMV artefact at construction and fail closed if unavailable. |
-| `population_rates` | `dict[str, float]` keyed by `POPULATIONS`, each rate in Hz. |
-| `total_indegree` | `int` — mean per-cell synaptic in-degree of the target. |
+| `auto` | Uses the first available native block-CSR multi-SpMV backend in the order Rust, Mojo, Go, Julia, otherwise the Python reference path. |
+| `rust`, `julia`, `go`, `mojo` | Require the corresponding native multi-SpMV artefact at construction and fail closed if unavailable. The `RuntimeError` names the cause and, for Go and Mojo, the command that builds the library. |
+
+The native backends multiply stacked matrices, which a column has
+only with `use_block_csr=True` and `delay_distribution=True`. Every
+other column is computed by SciPy: `auto` opens no native backend
+for it, and a named native one gives a `RuntimeWarning`. The
+property `active_backend` says which backend a column uses.
+
+The Go and Mojo libraries are not part of the Python package. The
+Mojo kernel runs on one thread, the Go kernel on all processors
+that the Go runtime sees.
 
 Validation:
 
@@ -457,6 +471,15 @@ products per step (≈ 320 spmv at the default `n_delay_bins = 5`).
 The `use_block_csr=True` opt-in collapses the per-pair sub-
 matrices into one block CSR per (source-type, global-bin), bringing
 the FFI call count down to `2 × n_delay_bins` = 10 calls.
+
+*Correction, 27 December 2026.* Up to version 4.3.0 the Mojo kernel
+did not compile with the pinned Mojo 1.0.0, so no Mojo column
+could run, and the tests that compare Go, Julia and Mojo with SciPy
+were skipped on every host. The kernel is written anew, and
+`tests/test_cortical_column_lanes.py` compares all four native
+backends with SciPy where the host has them. The rows of the table
+with `dist=F` are SciPy runs, whichever backend was asked for,
+because such a column has no stacked matrices.
 
 Under the 5-language `parallel_csr_multi_spmv_add` architecture ported across Julia, Go, and Mojo, the per-step overhead is one batched call. For instance, the **Go** backend natively parititions row chunks with `sync.WaitGroup` pulling the total simulation wall clock at `scale=0.1` down to **71.81 s** (vs **100.19 s** on raw SciPy), overcoming the initial memory unpacking costs at the Python bridge boundary.
 

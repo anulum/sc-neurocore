@@ -12,9 +12,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from sc_neurocore.network import (
-    cortical_column as cortical_column_module,
-)
 from sc_neurocore.network.cortical_column import (
     CONN_PROBS,
     CorticalColumn,
@@ -48,36 +45,11 @@ class TestCorticalColumn:
         with pytest.raises(ValueError, match="backend must be"):
             CorticalColumn(scale=0.02, backend="fortran")
 
-    @pytest.mark.parametrize(
-        "backend,availability_flag,match",
-        [
-            (
-                "rust",
-                "_HAS_RUST_CSR_MULTI_SPMV",
-                "sc_neurocore_engine.py_parallel_csr_multi_spmv_add",
-            ),
-            ("julia", "_HAS_JULIA_MULTI_SPMV", "Julia kernel"),
-            ("go", "_HAS_GO_MULTI_SPMV", "Go kernel"),
-            ("mojo", "_HAS_MOJO_MULTI_SPMV", "Mojo kernel"),
-        ],
-    )
-    def test_explicit_unavailable_backend_fails_closed(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend: str,
-        availability_flag: str,
-        match: str,
-    ) -> None:
-        """An unavailable backend that is requested fails closed."""
-        # `CorticalColumn.__init__` runs one-shot native discovery, which
-        # rewrites these module flags from what it finds. Discovering first
-        # means the patch below survives construction; without it only the
-        # first parametrisation to execute reaches the guard at all, and the
-        # rest assert against a flag the constructor has already overwritten.
-        cortical_column_module._ensure_native_backends()
-        monkeypatch.setattr(cortical_column_module, availability_flag, False)
-        with pytest.raises(RuntimeError, match=match):
-            CorticalColumn(scale=0.02, backend=backend)
+    @pytest.mark.parametrize("scale", [0.0, -0.25, 1.25])
+    def test_population_sizes_refuse_a_scale_out_of_range(self, scale: float) -> None:
+        """The sizes are refused for the same scales as a column."""
+        with pytest.raises(ValueError, match="scale must be in"):
+            CorticalColumn.population_sizes(scale=scale)
 
     def test_full_scale_sizes(self) -> None:
         """Full scale gives the published population sizes."""

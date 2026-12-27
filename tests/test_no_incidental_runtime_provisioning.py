@@ -51,18 +51,23 @@ LANE_FACADE_IMPORTS = (
     "sc_neurocore.network.gamma_oscillation",
 )
 
-PROBE = """
+#: Build a column with the default settings of a small size and run one step of it.
+COLUMN = """
+from sc_neurocore.network.cortical_column import CorticalColumn
+
+CorticalColumn(scale=0.02, scale_correction=False, seed=1).step()
+"""
+
+REPORT = """
 import json
 import sys
-
-import {module}  # noqa: F401
 
 print(json.dumps(sorted(name for name in sys.modules if name.split(".")[0] in ("juliacall", "juliapkg"))))
 """
 
 
-def _import_in_a_bare_interpreter(module: str, project: Path) -> tuple[list[str], str]:
-    """Import *module* in its own interpreter and report the Julia modules it loaded.
+def _run_in_a_bare_interpreter(script: str, project: Path) -> tuple[list[str], str]:
+    """Run *script* in its own interpreter and report the Julia modules it loaded.
 
     The child gets an empty ``juliapkg`` project and offline resolution, so a
     module that reaches for Julia cannot borrow the environment this checkout
@@ -72,7 +77,7 @@ def _import_in_a_bare_interpreter(module: str, project: Path) -> tuple[list[str]
     environment["PYTHON_JULIAPKG_PROJECT"] = str(project)
     environment["PYTHON_JULIAPKG_OFFLINE"] = "yes"
     completed = subprocess.run(
-        [sys.executable, "-c", PROBE.format(module=module)],
+        [sys.executable, "-c", script + REPORT],
         capture_output=True,
         text=True,
         env=environment,
@@ -88,7 +93,7 @@ def _import_in_a_bare_interpreter(module: str, project: Path) -> tuple[list[str]
 @pytest.mark.parametrize("module", PUBLIC_IMPORTS + LANE_FACADE_IMPORTS)
 def test_importing_a_package_loads_no_julia_runtime(module: str, tmp_path: Path) -> None:
     """No public import may load ``juliacall``, whose import provisions Julia."""
-    loaded, _ = _import_in_a_bare_interpreter(module, tmp_path / "juliapkg")
+    loaded, _ = _run_in_a_bare_interpreter(f"import {module}\n", tmp_path / "juliapkg")
     assert loaded == []
 
 
@@ -96,39 +101,14 @@ def test_importing_a_package_loads_no_julia_runtime(module: str, tmp_path: Path)
 def test_importing_a_package_writes_no_juliapkg_project(module: str, tmp_path: Path) -> None:
     """Nothing may be written into a fresh environment by an import alone."""
     project = tmp_path / "juliapkg"
-    _import_in_a_bare_interpreter(module, project)
+    _run_in_a_bare_interpreter(f"import {module}\n", project)
     assert not project.exists() or list(project.iterdir()) == []
 
 
-def test_the_deferred_discovery_still_finds_the_accelerators() -> None:
-    """Deferring discovery must not lose it: asking still populates the handles."""
-    from sc_neurocore.network import cortical_column
-
-    cortical_column._ensure_native_backends()
-    assert cortical_column._BACKENDS_DISCOVERED is True
-
-    handles = (
-        cortical_column._HAS_RUST_CSR_SPMV,
-        cortical_column._HAS_RUST_CSR_MULTI_SPMV,
-        cortical_column._HAS_JULIA_MULTI_SPMV,
-        cortical_column._HAS_GO_MULTI_SPMV,
-        cortical_column._HAS_MOJO_MULTI_SPMV,
-    )
-    assert all(isinstance(flag, bool) for flag in handles)
-
-
-def test_discovery_runs_at_most_once_and_keeps_a_pinned_handle() -> None:
-    """A caller that pinned a handle keeps it; discovery never runs twice."""
-    from sc_neurocore.network import cortical_column
-
-    cortical_column._ensure_native_backends()
-    previous = cortical_column._HAS_RUST_CSR_SPMV
-    try:
-        cortical_column._HAS_RUST_CSR_SPMV = not previous
-        cortical_column._ensure_native_backends()
-        assert cortical_column._HAS_RUST_CSR_SPMV is (not previous)
-    finally:
-        cortical_column._HAS_RUST_CSR_SPMV = previous
+def test_building_a_column_loads_no_julia_runtime(tmp_path: Path) -> None:
+    """A column that SciPy computes starts no Julia, neither when it is built nor when it steps."""
+    loaded, _ = _run_in_a_bare_interpreter(COLUMN, tmp_path / "juliapkg")
+    assert loaded == []
 
 
 def test_the_deferred_julia_ping_kernel_is_loaded_at_most_once() -> None:

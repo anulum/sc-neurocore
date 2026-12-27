@@ -36576,16 +36576,52 @@ Return a candidate copy with compatible bitstream/decorrelator settings.
 
 ## Module `network._cortical_column_backends`
 
-### Class `NativeBackends`
-Native kernels discovered for one import of the public module.
+### Function `add_scipy_products(matrices, sources, output)`
+Add the products of the matrices with their spikes to ``output`` with SciPy.
 
+Parameters
+----------
+matrices : Sequence&#91;MatrixArrays&#93;
+    The matrices; each has one row for each element of ``output``.
+sources : Sequence&#91;npt.NDArray&#91;np.float64&#93;&#93;
+    The spikes for each matrix, one element for each of its columns.
+output : npt.NDArray&#91;np.float64&#93;
+    What the products are added to.
 
-### Function `discover_native_backends(public_module_file, logger, import_module)`
-Discover optional Rust, Julia, Go, and Mojo cortical-column kernels.
+### Function `backend_available(backend)`
+Return whether this host can multiply with a backend, and open it.
 
-Discovery is invoked by the public module on every import or reload so its
-historical module-level capability flags remain truthful and monkeypatchable.
-Missing optional runtimes fail closed to the Python implementation.
+Parameters
+----------
+backend : str
+    ``"python"`` or a name in :data:`LANES`.
+
+Returns
+-------
+bool
+    Whether :func:`product_of` returns its product.
+
+### Function `first_available_backend()`
+Return the first backend in the order of :data:`LANES` that this host has.
+
+Returns
+-------
+str
+    Its name; ``"python"`` when the host has no native one.
+
+### Function `product_of(backend)`
+Return the product that a backend computes.
+
+Parameters
+----------
+backend : str
+    ``"python"`` for SciPy or a name in :data:`LANES`. A backend that this host does not have is
+    refused with a :class:`RuntimeError` that says why.
+
+Returns
+-------
+BlockProduct
+    The function that adds the products of the matrices.
 
 ---
 
@@ -36630,27 +36666,58 @@ Potjans & Diesmann 2014 8-population cortical microcircuit.
 
 Parameters
 ----------
-scale : float, optional
-    Population-size multiplier in (0, 1&#93;. Default 0.1
-    (≈ 7700 neurons), which is the smallest size where the
+scale : float, default=0.1
+    Population-size multiplier in (0, 1&#93;. The default 0.1
+    (≈ 7700 neurons) is the smallest size where the
     published Table 4 firing rates are reproduced within
     tolerance. `scale=1.0` yields the full ~77 000-neuron model.
-bg_rate : float, optional
+bg_rate : float, default=BG_RATE
     Background Poisson rate per channel (Hz). Defaults to the
     published 8.0; setting to 0.0 disengages the drive (useful
     for fidelity tests that confirm cells go silent).
-g_inh : float, optional
+g_inh : float, default=G_INH
     Relative inhibitory weight. Defaults to the published 4.0.
-scale_correction : bool, optional
-    When True (default), scales per-synapse weights by 1/scale
-    so that mean drive per cell is preserved at sub-full scale
-    (van Albada et al. 2015). Disable to study finite-size
+scale_correction : bool, default=True
+    When True, every cell keeps its full-scale number of
+    synapses, so that its mean drive is preserved at sub-full
+    scale (van Albada et al. 2015). When False, pairs connect
+    with the published probability, which shows the finite-size
     effects directly.
-seed : int or None, optional
+delay_distribution : bool, default=True
+    When True, every connection has its own Gaussian delay, sorted
+    into `n_delay_bins` groups. When False, all connections of an
+    excitatory or inhibitory source have its mean delay.
+n_delay_bins : int, default=5
+    Number of delay groups, at least 1. One group has the mean delay.
+use_block_csr : bool, default=False
+    When True and `delay_distribution` is True, the connections of
+    all pairs are stacked into one matrix per source type and delay
+    group. Only these matrices can be multiplied by a native backend.
+seed : int | None, default=None
     Per-instance RNG seed for connectivity, voltages and
     background Poisson. None → fresh entropy.
+backend : str, default="auto"
+    `"rust"`, `"mojo"`, `"go"` or `"julia"` multiply the stacked
+    matrices with the spikes, and `"python"` does it with SciPy.
+    `"auto"` takes the first of these in this order that the host has.
+    A column without stacked matrices is computed by SciPy.
+
+Raises
+------
+ValueError
+    If `scale` or `n_delay_bins` is out of its range, or `backend`
+    is none of the names above.
+
+Notes
+-----
+A named backend that this host does not have is refused with a
+RuntimeError that says why, also for a column without stacked
+matrices. A named native backend for such a column is a
+RuntimeWarning, because SciPy computes it.
 
 - **__init__**(scale, bg_rate, g_inh, scale_correction, delay_distribution, n_delay_bins, use_block_csr, seed, backend)
+- **active_backend**()
+  - The backend that multiplies the synapses of this column with the spikes.
 - **population_sizes**(scale)
   - Return Potjans population sizes at ``scale`` without building connectivity.
 - **step**(dt)

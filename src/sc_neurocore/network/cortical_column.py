@@ -63,10 +63,10 @@ Scaling
 -------
 
 The class accepts a `scale ∈ (0, 1]` factor that multiplies all
-population sizes. Connection probabilities are unchanged but per-
-cell synaptic weights are inversely scaled to preserve mean drive
-(`scale_correction=True` by default; this matches the "full-scale
-in-degree" preservation strategy of van Albada et al. 2015).
+population sizes. By default (`scale_correction=True`) every cell
+keeps the number of synapses that it has at full scale, and each
+synapse its weight, which preserves the mean drive (the "full-scale
+in-degree" strategy of van Albada et al. 2015).
 `scale=1.0` produces ~77 169 neurons; `scale=0.1` ~7717 neurons,
 which is the smallest scale where the published asynchronous-
 irregular firing rates (Table 4) are reproduced within tolerance.
@@ -87,17 +87,13 @@ the connectivity (which is expensive at full scale).
 
 from __future__ import annotations
 
-import ctypes as ctypes
-import importlib as _importlib
-import logging
-import os as os
-from collections.abc import Callable
+import warnings
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy import sparse
 
-from ._cortical_column_backends import discover_native_backends
+from ._cortical_column_backends import LANES, MatrixArrays, first_available_backend, product_of
 from ._cortical_column_connectivity import _CorticalConnectivity
 from ._cortical_column_parameters import (
     BG_RATE as BG_RATE,
@@ -126,55 +122,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-_logger = logging.getLogger(__name__)
-# Discovering the native accelerators imports optional runtimes, and importing
-# a runtime can *provision* it: reaching the Julia kernel loader resolves and
-# installs a Julia environment. Doing that at module import meant that
-# `import sc_neurocore.network` — the public network API, which imports this
-# module — provisioned Julia for a caller who had only imported a package.
-# Discovery is therefore deferred to the first construction of a column, which
-# is the first moment an accelerator could be used.
-_rust_csr_spmv_add: Callable[..., Any] | None = None
-_rust_csr_multi_spmv_add: Callable[..., Any] | None = None
-_julia_multi_spmv: Callable[..., Any] | None = None
-_go_multi_spmv: Callable[..., Any] | None = None
-_mojo_multi_spmv: Callable[..., Any] | None = None
-_HAS_RUST_CSR_SPMV = False
-_HAS_RUST_CSR_MULTI_SPMV = False
-_HAS_JULIA_MULTI_SPMV = False
-_HAS_GO_MULTI_SPMV = False
-_HAS_MOJO_MULTI_SPMV = False
-_BACKENDS_DISCOVERED = False
-
-
-def _ensure_native_backends() -> None:
-    """Discover the native accelerators once, on first use.
-
-    Idempotent by design: a caller that has already replaced one of the module
-    handles — a test pinning a backend as present or absent — keeps its value,
-    because discovery runs at most once and never again after that.
-    """
-    global _BACKENDS_DISCOVERED
-    global _rust_csr_spmv_add, _rust_csr_multi_spmv_add
-    global _julia_multi_spmv, _go_multi_spmv, _mojo_multi_spmv
-    global _HAS_RUST_CSR_SPMV, _HAS_RUST_CSR_MULTI_SPMV
-    global _HAS_JULIA_MULTI_SPMV, _HAS_GO_MULTI_SPMV, _HAS_MOJO_MULTI_SPMV
-    if _BACKENDS_DISCOVERED:
-        return
-    _BACKENDS_DISCOVERED = True
-    backends = discover_native_backends(__file__, _logger, _importlib.import_module)
-    _rust_csr_spmv_add = backends.rust_spmv
-    _rust_csr_multi_spmv_add = backends.rust_multi_spmv
-    _julia_multi_spmv = backends.julia_multi_spmv
-    _go_multi_spmv = backends.go_multi_spmv
-    _mojo_multi_spmv = backends.mojo_multi_spmv
-    _HAS_RUST_CSR_SPMV = _rust_csr_spmv_add is not None
-    _HAS_RUST_CSR_MULTI_SPMV = _rust_csr_multi_spmv_add is not None
-    _HAS_JULIA_MULTI_SPMV = _julia_multi_spmv is not None
-    _HAS_GO_MULTI_SPMV = _go_multi_spmv is not None
-    _HAS_MOJO_MULTI_SPMV = _mojo_multi_spmv is not None
-
-
 # ── Main microcircuit class ──────────────────────────────────────────
 
 
@@ -183,25 +130,54 @@ class CorticalColumn(_CorticalConnectivity):
 
     Parameters
     ----------
-    scale : float, optional
-        Population-size multiplier in (0, 1]. Default 0.1
-        (≈ 7700 neurons), which is the smallest size where the
+    scale : float, default=0.1
+        Population-size multiplier in (0, 1]. The default 0.1
+        (≈ 7700 neurons) is the smallest size where the
         published Table 4 firing rates are reproduced within
         tolerance. `scale=1.0` yields the full ~77 000-neuron model.
-    bg_rate : float, optional
+    bg_rate : float, default=BG_RATE
         Background Poisson rate per channel (Hz). Defaults to the
         published 8.0; setting to 0.0 disengages the drive (useful
         for fidelity tests that confirm cells go silent).
-    g_inh : float, optional
+    g_inh : float, default=G_INH
         Relative inhibitory weight. Defaults to the published 4.0.
-    scale_correction : bool, optional
-        When True (default), scales per-synapse weights by 1/scale
-        so that mean drive per cell is preserved at sub-full scale
-        (van Albada et al. 2015). Disable to study finite-size
+    scale_correction : bool, default=True
+        When True, every cell keeps its full-scale number of
+        synapses, so that its mean drive is preserved at sub-full
+        scale (van Albada et al. 2015). When False, pairs connect
+        with the published probability, which shows the finite-size
         effects directly.
-    seed : int or None, optional
+    delay_distribution : bool, default=True
+        When True, every connection has its own Gaussian delay, sorted
+        into `n_delay_bins` groups. When False, all connections of an
+        excitatory or inhibitory source have its mean delay.
+    n_delay_bins : int, default=5
+        Number of delay groups, at least 1. One group has the mean delay.
+    use_block_csr : bool, default=False
+        When True and `delay_distribution` is True, the connections of
+        all pairs are stacked into one matrix per source type and delay
+        group. Only these matrices can be multiplied by a native backend.
+    seed : int | None, default=None
         Per-instance RNG seed for connectivity, voltages and
         background Poisson. None → fresh entropy.
+    backend : str, default="auto"
+        `"rust"`, `"mojo"`, `"go"` or `"julia"` multiply the stacked
+        matrices with the spikes, and `"python"` does it with SciPy.
+        `"auto"` takes the first of these in this order that the host has.
+        A column without stacked matrices is computed by SciPy.
+
+    Raises
+    ------
+    ValueError
+        If `scale` or `n_delay_bins` is out of its range, or `backend`
+        is none of the names above.
+
+    Notes
+    -----
+    A named backend that this host does not have is refused with a
+    RuntimeError that says why, also for a column without stacked
+    matrices. A named native backend for such a column is a
+    RuntimeWarning, because SciPy computes it.
     """
 
     def __init__(
@@ -229,22 +205,7 @@ class CorticalColumn(_CorticalConnectivity):
         self.delay_distribution = delay_distribution
         self.n_delay_bins = n_delay_bins
         self.backend = backend
-
-        _ensure_native_backends()
-        if self.backend not in {"auto", "rust", "python", "julia", "go", "mojo"}:
-            raise ValueError(
-                f"backend must be one of 'auto'|'rust'|'python'|'julia'|'go'|'mojo', got {self.backend!r}"
-            )
-        if self.backend == "rust" and not _HAS_RUST_CSR_MULTI_SPMV:
-            raise RuntimeError(
-                "backend='rust' requested but `sc_neurocore_engine.py_parallel_csr_multi_spmv_add` is not available"
-            )
-        if self.backend == "julia" and not _HAS_JULIA_MULTI_SPMV:
-            raise RuntimeError("backend='julia' requested but Julia kernel is not available")
-        if self.backend == "go" and not _HAS_GO_MULTI_SPMV:
-            raise RuntimeError("backend='go' requested but Go kernel is not available")
-        if self.backend == "mojo" and not _HAS_MOJO_MULTI_SPMV:
-            raise RuntimeError("backend='mojo' requested but Mojo kernel is not available")
+        self._lane = self._chosen_lane(stacked=use_block_csr and delay_distribution)
 
         # `use_block_csr=True` constructs stacked block-CSR matrices
         # per (source-type, global-bin) so the per-step inner loop
@@ -309,6 +270,36 @@ class CorticalColumn(_CorticalConnectivity):
         # populated in `_init_buffers(dt)` once `dt` is known.
         self._global_e_bin_steps: list[int] = []
         self._global_i_bin_steps: list[int] = []
+
+    def _chosen_lane(self, *, stacked: bool) -> str:
+        """Return the lane that multiplies the stacked matrices of this column."""
+        if self.backend not in {"auto", "python", *LANES}:
+            raise ValueError(
+                f"backend must be one of 'auto'|'rust'|'python'|'julia'|'go'|'mojo', got {self.backend!r}"
+            )
+        if self.backend == "auto":
+            return first_available_backend() if stacked else "python"
+        # A backend that this host does not have is refused here, not in the first step.
+        product_of(self.backend)
+        if stacked or self.backend == "python":
+            return self.backend
+        warnings.warn(
+            f"backend={self.backend!r} multiplies stacked delay matrices, and this column has none, "
+            "so SciPy computes it. Stacked matrices need use_block_csr=True and "
+            "delay_distribution=True.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+        return "python"
+
+    @property
+    def active_backend(self) -> str:
+        """The backend that multiplies the synapses of this column with the spikes.
+
+        It is ``"python"``, which is SciPy, for every column without stacked delay matrices, and for a
+        column with ``backend="auto"`` on a host that has no native kernel.
+        """
+        return self._lane
 
     @staticmethod
     def population_sizes(scale: float) -> dict[str, int]:
@@ -387,166 +378,17 @@ class CorticalColumn(_CorticalConnectivity):
     def _inject_block(self, dt: float) -> None:
         """Inject block-CSR spikes for one step.
 
-        With the batched Rust kernel available, ONE FFI call per step does all `2 × n_delay_bins`
-        spmv at once; otherwise falls back to per-block scipy /
-        single-Rust calls.
+        One call of the active backend adds the products of all delay bins in which spikes arrive.
         """
         contrib_concat = np.zeros(self.n_total, dtype=np.float64)
-        e_pops = [p for p in POPULATIONS if not _is_inhibitory(p)]
-        i_pops = [p for p in POPULATIONS if _is_inhibitory(p)]
-
-        # Gather spike vectors per bin, dropping empty bins so the
-        # batched call only ever sees non-trivial work.
-        indptrs: list[np.ndarray[Any, Any]] = []
-        indices_list: list[np.ndarray[Any, Any]] = []
-        data_list: list[np.ndarray[Any, Any]] = []
-        xs: list[np.ndarray[Any, Any]] = []
-
-        for b, d_steps in enumerate(self._global_e_bin_steps):
-            block = self._block_e[b]
-            if block.nnz == 0:
-                continue
-            idx = (self._buf_idx - d_steps) % self._buf_len_e
-            spike_concat = np.concatenate([self._buf_e[p][idx] for p in e_pops]).astype(np.float64)
-            if np.count_nonzero(spike_concat) == 0:
-                continue
-            indptr_b, indices_b, data_b = self._block_e_arrays[b]
-            indptrs.append(indptr_b)
-            indices_list.append(indices_b)
-            data_list.append(data_b)
-            xs.append(spike_concat)
-
-        for b, d_steps in enumerate(self._global_i_bin_steps):
-            block = self._block_i[b]
-            if block.nnz == 0:
-                continue
-            idx = (self._buf_idx - d_steps) % self._buf_len_i
-            spike_concat = np.concatenate([self._buf_i[p][idx] for p in i_pops]).astype(np.float64)
-            if np.count_nonzero(spike_concat) == 0:
-                continue
-            indptr_b, indices_b, data_b = self._block_i_arrays[b]
-            indptrs.append(indptr_b)
-            indices_list.append(indices_b)
-            data_list.append(data_b)
-            xs.append(spike_concat)
-
-        if indptrs:
-            bnd = self.backend
-            if bnd == "auto":
-                if _HAS_RUST_CSR_MULTI_SPMV and _rust_csr_multi_spmv_add is not None:
-                    bnd = "rust"
-                elif _HAS_MOJO_MULTI_SPMV and _mojo_multi_spmv is not None:
-                    bnd = "mojo"
-                elif _HAS_GO_MULTI_SPMV and _go_multi_spmv is not None:
-                    bnd = "go"
-                elif _HAS_JULIA_MULTI_SPMV and _julia_multi_spmv is not None:
-                    bnd = "julia"
-                else:
-                    bnd = "python"
-
-            if bnd in ("mojo", "go", "julia"):
-                n_blocks = len(indptrs)
-                n_rows = contrib_concat.size
-                P_INT32 = ctypes.POINTER(ctypes.c_int32)
-                P_FLOAT64 = ctypes.POINTER(ctypes.c_double)
-
-                if bnd == "julia" and _julia_multi_spmv is not None:
-                    indptr_ptrs_arr = np.array([arr.ctypes.data for arr in indptrs], dtype=np.uintp)
-                    indices_ptrs_arr = np.array(
-                        [arr.ctypes.data for arr in indices_list], dtype=np.uintp
-                    )
-                    data_ptrs_arr = np.array([arr.ctypes.data for arr in data_list], dtype=np.uintp)
-                    x_ptrs_arr = np.array([arr.ctypes.data for arr in xs], dtype=np.uintp)
-                    x_lens_arr = np.array([arr.size for arr in xs], dtype=int)
-                    _julia_multi_spmv(
-                        n_blocks,
-                        n_rows,
-                        indptr_ptrs_arr,
-                        indices_ptrs_arr,
-                        data_ptrs_arr,
-                        x_ptrs_arr,
-                        x_lens_arr,
-                        contrib_concat.ctypes.data,
-                    )
-                else:
-                    indptr_ptrs = (P_INT32 * n_blocks)(
-                        *[arr.ctypes.data_as(P_INT32) for arr in indptrs]
-                    )
-                    indices_ptrs = (P_INT32 * n_blocks)(
-                        *[arr.ctypes.data_as(P_INT32) for arr in indices_list]
-                    )
-                    data_ptrs = (P_FLOAT64 * n_blocks)(
-                        *[arr.ctypes.data_as(P_FLOAT64) for arr in data_list]
-                    )
-                    x_ptrs = (P_FLOAT64 * n_blocks)(*[arr.ctypes.data_as(P_FLOAT64) for arr in xs])
-                    x_lens = (ctypes.c_int32 * n_blocks)(*[arr.size for arr in xs])
-                    y_ptr = contrib_concat.ctypes.data_as(P_FLOAT64)
-
-                    if bnd == "mojo" and _mojo_multi_spmv is not None:
-                        _mojo_multi_spmv(
-                            n_blocks,
-                            n_rows,
-                            indptr_ptrs,
-                            indices_ptrs,
-                            data_ptrs,
-                            x_ptrs,
-                            x_lens,
-                            y_ptr,
-                        )
-                    elif bnd == "go" and _go_multi_spmv is not None:  # pragma: no branch
-                        _go_multi_spmv(
-                            n_blocks,
-                            n_rows,
-                            indptr_ptrs,
-                            indices_ptrs,
-                            data_ptrs,
-                            x_ptrs,
-                            x_lens,
-                            y_ptr,
-                        )
-
-            elif (
-                bnd == "rust" and _HAS_RUST_CSR_MULTI_SPMV and _rust_csr_multi_spmv_add is not None
-            ):
-                # ONE batched FFI call replaces the up-to-10
-                # per-bin calls. Rust loops internally and shares
-                # the rayon thread pool across all bins.
-                _rust_csr_multi_spmv_add(
-                    indptrs,
-                    indices_list,
-                    data_list,
-                    xs,
-                    contrib_concat,
-                )
-            else:
-                for indptr_b, indices_b, data_b, x_b in zip(
-                    indptrs,
-                    indices_list,
-                    data_list,
-                    xs,
-                    strict=True,
-                ):
-                    if (
-                        self.backend != "python"
-                        and _HAS_RUST_CSR_SPMV
-                        and _rust_csr_spmv_add is not None
-                    ):
-                        _rust_csr_spmv_add(
-                            indptr_b,
-                            indices_b,
-                            data_b,
-                            x_b,
-                            contrib_concat,
-                        )
-                    else:
-                        # Pure-scipy fallback: build a temp CSR view
-                        # and use scipy dot.
-                        contrib_concat += np.asarray(
-                            sparse.csr_matrix(
-                                (data_b, indices_b, indptr_b),
-                                shape=(self.n_total, x_b.size),
-                            ).dot(x_b)
-                        )
+        matrices_e, sources_e = self._arriving_spikes(
+            self._blocks_e, self._global_e_bin_steps, self._buf_e, self._buf_len_e, inhibitory=False
+        )
+        matrices_i, sources_i = self._arriving_spikes(
+            self._blocks_i, self._global_i_bin_steps, self._buf_i, self._buf_len_i, inhibitory=True
+        )
+        if matrices_e or matrices_i:
+            product_of(self._lane)(matrices_e + matrices_i, sources_e + sources_i, contrib_concat)
 
         # Slice back into per-target-pop chunks and add background.
         for target in POPULATIONS:
@@ -559,36 +401,26 @@ class CorticalColumn(_CorticalConnectivity):
                 chunk = chunk + bg_kicks * self.w_e
             self.i_syn[target] += chunk
 
-    @staticmethod
-    def _spmv_into(
-        block: sparse.csr_matrix,
-        x: np.ndarray[Any, Any],
-        y: np.ndarray[Any, Any],
-        arrays: tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]
-        | None = None,
-    ) -> None:
-        """Compute ``y += block @ x`` via a sparse block matrix-vector product.
-
-        Uses the Rust rayon-parallel kernel
-        when available, falls back to scipy single-threaded.
-
-        `arrays` is the dtype-checked `(indptr, indices, data)` triple
-        precomputed at construction so the per-step inner loop avoids
-        the per-call cast overhead that otherwise eats the per-call
-        Rust speedup. Falls back to deriving from `block` if not
-        supplied (slow path used by the parity sanity tests).
-        """
-        if _HAS_RUST_CSR_SPMV and _rust_csr_spmv_add is not None:
-            if arrays is None:
-                arrays = (
-                    np.ascontiguousarray(block.indptr, dtype=np.int32),
-                    np.ascontiguousarray(block.indices, dtype=np.int32),
-                    np.ascontiguousarray(block.data, dtype=np.float64),
-                )
-            indptr, indices, data = arrays
-            _rust_csr_spmv_add(indptr, indices, data, x, y)
-        else:
-            y += block.dot(x)
+    def _arriving_spikes(
+        self,
+        blocks: list[MatrixArrays],
+        bin_steps: list[int],
+        buffers: dict[str, np.ndarray[Any, Any]],
+        length: int,
+        *,
+        inhibitory: bool,
+    ) -> tuple[list[MatrixArrays], list[np.ndarray[Any, np.dtype[np.float64]]]]:
+        """Return the matrices of the delay bins in which spikes arrive now, and these spikes."""
+        populations = [p for p in POPULATIONS if _is_inhibitory(p) is inhibitory]
+        matrices: list[MatrixArrays] = []
+        sources: list[np.ndarray[Any, np.dtype[np.float64]]] = []
+        for matrix, steps in zip(blocks, bin_steps, strict=True):
+            row = (self._buf_idx - steps) % length
+            spikes = np.concatenate([buffers[p][row] for p in populations]).astype(np.float64)
+            if np.count_nonzero(spikes):
+                matrices.append(matrix)
+                sources.append(spikes)
+        return matrices, sources
 
     def _inject_per_pair(self, dt: float) -> None:
         """Legacy per-pair injection: one mat-vec per (pair, bin)."""

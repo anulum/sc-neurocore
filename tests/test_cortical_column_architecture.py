@@ -64,7 +64,10 @@ def test_internal_dependency_direction_is_acyclic() -> None:
     """Backend and parameter leaves stay independent of the public facade."""
     assert _relative_imports(_MODULE_PATHS["backends"]) == set()
     assert _relative_imports(_MODULE_PATHS["parameters"]) == set()
-    assert _relative_imports(_MODULE_PATHS["connectivity"]) == {"_cortical_column_parameters"}
+    assert _relative_imports(_MODULE_PATHS["connectivity"]) == {
+        "_cortical_column_backends",
+        "_cortical_column_parameters",
+    }
     assert _relative_imports(_MODULE_PATHS["public"]) == {
         "_cortical_column_backends",
         "_cortical_column_connectivity",
@@ -76,7 +79,7 @@ def test_responsibility_modules_preserve_single_responsibility_split() -> None:
     """Each cortical-column module retains its own class responsibility boundary."""
     expected_classes = {
         "public": {"CorticalColumn"},
-        "backends": {"NativeBackends"},
+        "backends": set(),
         "connectivity": {"_CorticalConnectivity"},
         "parameters": set(),
     }

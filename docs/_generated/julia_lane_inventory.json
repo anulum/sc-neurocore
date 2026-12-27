@@ -10,11 +10,11 @@
     "does_not_parse": 280,
     "authoritative_entrypoint": 5,
     "authoritative_entrypoint_does_not_parse": 0,
-    "loaded_by_python": 111,
+    "loaded_by_python": 112,
     "loaded_by_python_does_not_parse": 0,
     "declared_mirror": 65,
     "declared_mirror_does_not_parse": 42,
-    "undeclared": 392,
+    "undeclared": 391,
     "undeclared_does_not_parse": 238,
     "loaded_under_a_mirror_glob": 4,
     "transcription_rule_header": 226,
@@ -23,10 +23,10 @@
     "transcription_rule_none": 0,
     "transcription_rule_not_a_transcript": 293,
     "references": 231,
-    "references_resolved": 119,
+    "references_resolved": 120,
     "references_named": 108,
     "references_missing": 0,
-    "references_unresolved": 4
+    "references_unresolved": 3
   },
   "sources": [
     {
@@ -3343,10 +3343,12 @@
       "sha256": "09267b13f0edd1beb7c2e6df74b7fc48a25026ce1c67c4d8156263a61d5ea559",
       "parses": true,
       "authoritative": false,
-      "loaded": false,
+      "loaded": true,
       "mirror": false,
-      "class": "undeclared",
-      "loaders": [],
+      "class": "loaded_by_python",
+      "loaders": [
+        "src/sc_neurocore/network/_cortical_column_backends.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -9458,9 +9460,9 @@
     },
     {
       "python": "src/sc_neurocore/network/_cortical_column_backends.py",
-      "line": 92,
-      "status": "unresolved",
-      "target": null
+      "line": 145,
+      "status": "resolved",
+      "target": "src/sc_neurocore/accel/julia/network/cortical_column.jl"
     },
     {
       "python": "src/sc_neurocore/network/gamma_oscillation.py",

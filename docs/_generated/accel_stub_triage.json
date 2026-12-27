@@ -1,9 +1,9 @@
 {
   "generator": "tools/accel_stub_triage.py",
   "counts": {
-    "originals": 338,
-    "compute": 329,
-    "compute_stubs": 592,
+    "originals": 337,
+    "compute": 328,
+    "compute_stubs": 591,
     "application": 0,
     "application_stubs": 0,
     "unclear": 9,
@@ -12,12 +12,12 @@
     "ambiguous_stubs_resolved": 3,
     "stubs_mojo": 308,
     "stubs_julia": 280,
-    "stubs_julia_parseable_unloaded": 20,
+    "stubs_julia_parseable_unloaded": 19,
     "unmapped_mojo": 0,
     "unmapped_julia": 134
   },
   "variant_a_only": {
-    "compute": 265,
+    "compute": 264,
     "application": 1,
     "unclear": 72,
     "application_modules": [
@@ -5703,34 +5703,6 @@
           "path": "src/sc_neurocore/accel/julia/nas/search.jl",
           "rule": "header",
           "verbatim_line_share": "43/97",
-          "loaders": [],
-          "named_by": [],
-          "declared": null
-        }
-      ],
-      "used": false
-    },
-    {
-      "module": "src/sc_neurocore/network/cortical_column.py",
-      "class": "compute",
-      "decided_by": "rule",
-      "reason": null,
-      "markers": {
-        "app": [],
-        "numeric": [
-          "numpy calls",
-          "scipy calls",
-          "multiplicative operators"
-        ],
-        "operators": 32,
-        "basis": "a"
-      },
-      "stubs": [
-        {
-          "lane": "julia_parseable_unloaded",
-          "path": "src/sc_neurocore/accel/julia/network/cortical_column.jl",
-          "rule": "header",
-          "verbatim_line_share": "1/50",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -11644,7 +11616,6 @@
     "src/sc_neurocore/fault_injection/fault_injection.py",
     "src/sc_neurocore/hdc/base.py",
     "src/sc_neurocore/identity/checkpoint.py",
-    "src/sc_neurocore/network/cortical_column.py",
     "src/sc_neurocore/network/network.py",
     "src/sc_neurocore/network/stimulus.py",
     "src/sc_neurocore/network/topology.py",

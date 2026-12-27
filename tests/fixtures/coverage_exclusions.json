@@ -401,11 +401,6 @@
    "code_sha256": "3412809c1cf42d7343047cba6a497584fa6c468737e2ef3fc443e11211447ea5"
   },
   {
-   "path": "src/sc_neurocore/network/cortical_column.py",
-   "function": "_inject_block",
-   "code_sha256": "15b958f3a98cea97f1bd93ef1eabff7f873fbd9e34b7e6251e26f742530307fd"
-  },
-  {
    "path": "src/sc_neurocore/neurons/_units.py",
    "function": "<module>",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"

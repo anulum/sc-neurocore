@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 from scipy import sparse
 
+from ._cortical_column_backends import MatrixArrays
 from ._cortical_column_parameters import (
     CONN_PROBS,
     DELAY_E,
@@ -130,8 +131,6 @@ class _CorticalConnectivity:
             else:
                 self._source_e_offsets[p] = e_off
                 e_off += self.sizes[p]
-        self._n_total_e = e_off
-        self._n_total_i = i_off
         # Accumulators for block-CSR construction. Each element is
         # (rows_global, cols_global, data_weighted).
         block_e_acc: list[
@@ -307,48 +306,14 @@ class _CorticalConnectivity:
         # weights baked in. Per-step `dot()` returns the weighted
         # contribution directly and the per-pair Python loop
         # collapses to one mat-vec per (source-type, bin).
-        self._block_e: list[sparse.csr_matrix] = []
-        self._block_i: list[sparse.csr_matrix] = []
-        # Pre-extracted (indptr, indices, data) triples per block, all
-        # in the dtypes the Rust kernel requires (int32 / int32 /
-        # float64). Avoiding `np.ascontiguousarray` in the per-step
-        # inner loop is what lets the Rust path actually beat scipy
-        # — measured 2026-04-18, the per-call cast overhead alone
-        # was eating the per-call speedup.
-        self._block_e_arrays: list[
-            tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]
-        ] = []
-        self._block_i_arrays: list[
-            tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]
-        ] = []
+        # Kept as (indptr, indices, data) triples in the dtypes that
+        # every native kernel takes (int32 / int32 / float64), so that
+        # a step converts nothing.
+        self._blocks_e: list[MatrixArrays] = []
+        self._blocks_i: list[MatrixArrays] = []
         if delay_distribution and use_block_csr:
-            for b in range(self.n_delay_bins):
-                blk_e = self._stack_block(
-                    block_e_acc[b],
-                    self.n_total,
-                    self._n_total_e,
-                )
-                self._block_e.append(blk_e)
-                self._block_e_arrays.append(
-                    (
-                        np.ascontiguousarray(blk_e.indptr, dtype=np.int32),
-                        np.ascontiguousarray(blk_e.indices, dtype=np.int32),
-                        np.ascontiguousarray(blk_e.data, dtype=np.float64),
-                    )
-                )
-                blk_i = self._stack_block(
-                    block_i_acc[b],
-                    self.n_total,
-                    self._n_total_i,
-                )
-                self._block_i.append(blk_i)
-                self._block_i_arrays.append(
-                    (
-                        np.ascontiguousarray(blk_i.indptr, dtype=np.int32),
-                        np.ascontiguousarray(blk_i.indices, dtype=np.int32),
-                        np.ascontiguousarray(blk_i.data, dtype=np.float64),
-                    )
-                )
+            self._blocks_e = [self._stack_block(t, self.n_total, e_off) for t in block_e_acc]
+            self._blocks_i = [self._stack_block(t, self.n_total, i_off) for t in block_i_acc]
 
     def _connection_delays(
         self, mean: float, sigma: float, count: int
@@ -372,17 +337,17 @@ class _CorticalConnectivity:
         triples: list[tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]],
         n_rows: int,
         n_cols: int,
-    ) -> sparse.csr_matrix:
-        """Concatenate per-pair (rows, cols, data) into a CSR.
+    ) -> MatrixArrays:
+        """Concatenate per-pair (rows, cols, data) into the arrays of a CSR.
 
-        Empty triples list yields an all-zero shape-correct CSR so
-        the per-step `dot()` still returns a well-shaped vector
-        (handles the case where no connection falls into a bin).
+        Without triples, for a bin that no connection falls into, the matrix has all its rows and
+        no element.
         """
         if not triples:
-            return sparse.csr_matrix(
-                (n_rows, n_cols),
-                dtype=np.float64,
+            return (
+                np.zeros(n_rows + 1, dtype=np.int32),
+                np.empty(0, dtype=np.int32),
+                np.empty(0, dtype=np.float64),
             )
         rows = np.concatenate([t[0] for t in triples])
         cols = np.concatenate([t[1] for t in triples])
@@ -402,4 +367,8 @@ class _CorticalConnectivity:
             shape=(n_rows, n_cols),
         )
         m.sum_duplicates()
-        return m
+        return (
+            np.ascontiguousarray(m.indptr, dtype=np.int32),
+            np.ascontiguousarray(m.indices, dtype=np.int32),
+            np.ascontiguousarray(m.data, dtype=np.float64),
+        )

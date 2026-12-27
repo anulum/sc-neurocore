@@ -6,141 +6,221 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Optional cortical-column native backend discovery
 
-"""Discover optional native sparse-matrix kernels for the cortical-column model."""
+"""Multiply the stacked delay matrices of the cortical column with the spikes that arrive.
+
+A column whose synapses lie in stacked matrices adds the products of all of them in each step. SciPy
+does it on every host; the engine, a Go and a Mojo library and a Julia module do the same in one call.
+Each of these is opened when a column first asks for it.
+"""
 
 from __future__ import annotations
 
 import ctypes
-import logging
-import os as os
-from typing import Any, Callable, NamedTuple, cast
+import importlib
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+from scipy import sparse
+
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
+from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.accel.optional_lane import OptionalLane
+
+#: Row offsets, column indices and values of one matrix in compressed rows.
+MatrixArrays = tuple[npt.NDArray[np.int32], npt.NDArray[np.int32], npt.NDArray[np.float64]]
+#: Adds the product of each matrix with its spikes to the output, one element for each row.
+BlockProduct = Callable[
+    [Sequence[MatrixArrays], Sequence[npt.NDArray[np.float64]], npt.NDArray[np.float64]], None
+]
+
+_ACCEL_ROOT = Path(__file__).resolve().parents[1] / "accel"
+_SYMBOL = "py_parallel_csr_multi_spmv_add_c"
+_ARGUMENTS = [ctypes.c_int32, ctypes.c_int32, *[ctypes.c_void_p] * 6]
 
 
-class NativeBackends(NamedTuple):
-    """Native kernels discovered for one import of the public module."""
+def add_scipy_products(
+    matrices: Sequence[MatrixArrays],
+    sources: Sequence[npt.NDArray[np.float64]],
+    output: npt.NDArray[np.float64],
+) -> None:
+    """Add the products of the matrices with their spikes to ``output`` with SciPy.
 
-    rust_spmv: Callable[..., Any] | None
-    rust_multi_spmv: Callable[..., Any] | None
-    julia_multi_spmv: Callable[..., Any] | None
-    go_multi_spmv: Callable[..., Any] | None
-    mojo_multi_spmv: Callable[..., Any] | None
-
-
-def _load_ctypes_multi_spmv(library_path: str) -> tuple[Any, Callable[..., Any]] | None:
-    """Load and configure a C-ABI batched SpMV symbol when its library exists."""
-    if not os.path.exists(library_path):
-        return None
-    library = ctypes.CDLL(library_path)
-    kernel = library.py_parallel_csr_multi_spmv_add_c
-    kernel.argtypes = [
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)),
-        ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)),
-        ctypes.POINTER(ctypes.POINTER(ctypes.c_double)),
-        ctypes.POINTER(ctypes.POINTER(ctypes.c_double)),
-        ctypes.POINTER(ctypes.c_int32),
-        ctypes.POINTER(ctypes.c_double),
-    ]
-    kernel.restype = None
-    return library, cast(Callable[..., Any], kernel)
-
-
-def discover_native_backends(
-    public_module_file: str,
-    logger: logging.Logger,
-    import_module: Callable[[str], Any],
-) -> NativeBackends:
-    """Discover optional Rust, Julia, Go, and Mojo cortical-column kernels.
-
-    Discovery is invoked by the public module on every import or reload so its
-    historical module-level capability flags remain truthful and monkeypatchable.
-    Missing optional runtimes fail closed to the Python implementation.
+    Parameters
+    ----------
+    matrices : Sequence[MatrixArrays]
+        The matrices; each has one row for each element of ``output``.
+    sources : Sequence[npt.NDArray[np.float64]]
+        The spikes for each matrix, one element for each of its columns.
+    output : npt.NDArray[np.float64]
+        What the products are added to.
     """
-    rust_spmv: Callable[..., Any] | None = None
-    rust_multi_spmv: Callable[..., Any] | None = None
-    try:
-        rust_spmv = import_module(
-            "sc_neurocore_engine.sc_neurocore_engine"
-        ).py_parallel_csr_spmv_add
-    except (ImportError, AttributeError):
-        try:
-            rust_spmv = import_module("sc_neurocore_engine").py_parallel_csr_spmv_add
-        except (ImportError, AttributeError):
-            pass
-    try:
-        rust_multi_spmv = import_module(
-            "sc_neurocore_engine.sc_neurocore_engine"
-        ).py_parallel_csr_multi_spmv_add
-    except (ImportError, AttributeError):
-        try:
-            rust_multi_spmv = import_module("sc_neurocore_engine").py_parallel_csr_multi_spmv_add
-        except (ImportError, AttributeError):
-            pass
+    for (offsets, columns, values), source in zip(matrices, sources, strict=True):
+        shape = (output.size, source.size)
+        output += sparse.csr_matrix((values, columns, offsets), shape=shape).dot(source)
 
-    julia_multi_spmv: Callable[..., Any] | None = None
-    try:
-        from juliacall import Main as jl
 
-        julia_file = os.path.abspath(
-            os.path.join(
-                os.path.dirname(public_module_file),
-                "..",
-                "accel",
-                "julia",
-                "network",
-                "cortical_column.jl",
-            )
+def _open_rust() -> BlockProduct:
+    """Return the product of the engine."""
+    engine = importlib.import_module("sc_neurocore_engine")
+    try:
+        multiply = engine.py_parallel_csr_multi_spmv_add
+    except AttributeError as error:
+        raise ImportError("The installed engine has no product for stacked matrices") from error
+
+    def add_products(
+        matrices: Sequence[MatrixArrays],
+        sources: Sequence[npt.NDArray[np.float64]],
+        output: npt.NDArray[np.float64],
+    ) -> None:
+        offsets, columns, values = (list(part) for part in zip(*matrices, strict=True))
+        multiply(offsets, columns, values, list(sources), output)
+
+    return add_products
+
+
+def _addresses(arrays: Sequence[npt.NDArray[Any]]) -> list[int]:
+    """Return where the elements of each array start."""
+    return [array.ctypes.data for array in arrays]
+
+
+def _library_product(function: Callable[..., Any]) -> BlockProduct:
+    """Return the product of a C function that takes a table of addresses for each part."""
+
+    def add_products(
+        matrices: Sequence[MatrixArrays],
+        sources: Sequence[npt.NDArray[np.float64]],
+        output: npt.NDArray[np.float64],
+    ) -> None:
+        count = len(matrices)
+        table = ctypes.c_void_p * count
+        function(
+            count,
+            output.size,
+            *(table(*_addresses(part)) for part in (*zip(*matrices, strict=True), sources)),
+            (ctypes.c_int32 * count)(*(source.size for source in sources)),
+            output.ctypes.data,
         )
-        if os.path.exists(julia_file):
-            jl.seval(f'include("{julia_file}")')
-            julia_multi_spmv = cast(
-                Callable[..., Any],
-                jl.CorticalColumnAccel.py_parallel_csr_multi_spmv_add,
-            )
-    except Exception as julia_error:  # noqa: BLE001
-        logger.debug("Julia multi-spmv accel unavailable: %r", julia_error)
 
-    go_multi_spmv: Callable[..., Any] | None = None
-    try:
-        go_library_file = os.path.abspath(
-            os.path.join(
-                os.path.dirname(public_module_file),
-                "..",
-                "accel",
-                "go",
-                "cortical_column",
-                "libcortical_column.so",
-            )
-        )
-        loaded_go = _load_ctypes_multi_spmv(go_library_file)
-        if loaded_go is not None:
-            _go_library, go_multi_spmv = loaded_go
-    except Exception as go_error:  # noqa: BLE001
-        logger.debug("Go multi-spmv accel unavailable: %r", go_error)
+    return add_products
 
-    mojo_multi_spmv: Callable[..., Any] | None = None
-    try:
-        mojo_library_file = os.path.abspath(
-            os.path.join(
-                os.path.dirname(public_module_file),
-                "..",
-                "accel",
-                "mojo",
-                "kernels",
-                "libcortical_column.so",
-            )
-        )
-        loaded_mojo = _load_ctypes_multi_spmv(mojo_library_file)
-        if loaded_mojo is not None:
-            _mojo_library, mojo_multi_spmv = loaded_mojo
-    except Exception as mojo_error:  # noqa: BLE001
-        logger.debug("Mojo multi-spmv accel unavailable: %r", mojo_error)
 
-    return NativeBackends(
-        rust_spmv=rust_spmv,
-        rust_multi_spmv=rust_multi_spmv,
-        julia_multi_spmv=julia_multi_spmv,
-        go_multi_spmv=go_multi_spmv,
-        mojo_multi_spmv=mojo_multi_spmv,
+def _open_go() -> BlockProduct:
+    """Return the product of the Go library."""
+    return _library_product(
+        open_native_kernel(
+            _ACCEL_ROOT / "go" / "cortical_column" / "libcortical_column.so",
+            _SYMBOL,
+            _ARGUMENTS,
+            build="go build -buildmode=c-shared -o libcortical_column.so .",
+            restype=None,
+        ).require()
     )
+
+
+def _open_mojo() -> BlockProduct:
+    """Return the product of the Mojo library."""
+    return _library_product(
+        open_native_kernel(
+            _ACCEL_ROOT / "mojo" / "kernels" / "libcortical_column.so",
+            _SYMBOL,
+            _ARGUMENTS,
+            build=(
+                f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+                "-o libcortical_column.so cortical_column.mojo"
+            ),
+            load=load_mojo_library,
+            restype=None,
+        ).require()
+    )
+
+
+def _open_julia() -> BlockProduct:
+    """Return the product of the Julia module."""
+    module = JuliaKernel(
+        _ACCEL_ROOT / "julia" / "network" / "cortical_column.jl", "CorticalColumnAccel"
+    ).require()
+
+    def add_products(
+        matrices: Sequence[MatrixArrays],
+        sources: Sequence[npt.NDArray[np.float64]],
+        output: npt.NDArray[np.float64],
+    ) -> None:
+        parts = (*zip(*matrices, strict=True), sources)
+        module.py_parallel_csr_multi_spmv_add(
+            len(matrices),
+            output.size,
+            *(np.array(_addresses(part), dtype=np.uintp) for part in parts),
+            np.array([source.size for source in sources], dtype=np.int64),
+            output.ctypes.data,
+        )
+
+    return add_products
+
+
+#: The lanes beside SciPy, in the order in which the automatic choice asks for them.
+LANES: dict[str, OptionalLane[BlockProduct]] = {
+    "rust": OptionalLane("Rust product for the cortical column", _open_rust),
+    "mojo": OptionalLane("Mojo product for the cortical column", _open_mojo),
+    "go": OptionalLane("Go product for the cortical column", _open_go),
+    "julia": OptionalLane("Julia product for the cortical column", _open_julia),
+}
+
+
+def backend_available(backend: str) -> bool:
+    """Return whether this host can multiply with a backend, and open it.
+
+    Parameters
+    ----------
+    backend : str
+        ``"python"`` or a name in :data:`LANES`.
+
+    Returns
+    -------
+    bool
+        Whether :func:`product_of` returns its product.
+    """
+    return backend == "python" or LANES[backend].load()
+
+
+def first_available_backend() -> str:
+    """Return the first backend in the order of :data:`LANES` that this host has.
+
+    Returns
+    -------
+    str
+        Its name; ``"python"`` when the host has no native one.
+    """
+    return next(name for name in (*LANES, "python") if backend_available(name))
+
+
+def product_of(backend: str) -> BlockProduct:
+    """Return the product that a backend computes.
+
+    Parameters
+    ----------
+    backend : str
+        ``"python"`` for SciPy or a name in :data:`LANES`. A backend that this host does not have is
+        refused with a :class:`RuntimeError` that says why.
+
+    Returns
+    -------
+    BlockProduct
+        The function that adds the products of the matrices.
+    """
+    return add_scipy_products if backend == "python" else LANES[backend].require()
+
+
+__all__ = [
+    "LANES",
+    "BlockProduct",
+    "MatrixArrays",
+    "add_scipy_products",
+    "backend_available",
+    "first_available_backend",
+    "product_of",
+]
