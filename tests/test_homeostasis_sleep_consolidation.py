@@ -29,6 +29,7 @@ class TestSleepConsolidation:
         [
             ("decay_exponent", -0.1),
             ("decay_exponent", float("nan")),
+            ("decay_exponent", 1.1),
             ("decay_exponent", True),
             ("noise_amplitude", -0.01),
             ("noise_amplitude", float("inf")),
@@ -37,6 +38,9 @@ class TestSleepConsolidation:
             ("duration_fraction", 1.1),
             ("duration_fraction", float("nan")),
             ("duration_fraction", True),
+            ("target_weight", 0.0),
+            ("target_weight", float("inf")),
+            ("target_weight", True),
         ],
     )
     def test_invalid_sleep_parameters_fail_closed(self, field: str, value: float) -> None:
@@ -45,28 +49,51 @@ class TestSleepConsolidation:
             "decay_exponent": 0.5,
             "noise_amplitude": 0.01,
             "duration_fraction": 0.1,
+            "target_weight": 0.2,
         }
         kwargs[field] = value
         with pytest.raises(ValueError, match=field):
             SleepConsolidation(**kwargs)
 
-    def test_apply(self) -> None:
-        """Consolidation changes the weights."""
-        sleep = SleepConsolidation(decay_exponent=0.5, noise_amplitude=0.001)
-        weights = [np.random.randn(10, 10)]
-        consolidated = sleep.apply(weights, seed=42)
-        assert len(consolidated) == 1
-        assert not np.array_equal(consolidated[0], weights[0])
+    def test_weights_go_towards_the_target_from_both_sides(self) -> None:
+        """Equation 4 of the paper: a small weight grows, a large one shrinks, both keep their sign."""
+        sleep = SleepConsolidation(decay_exponent=0.9, noise_amplitude=0.0, target_weight=0.5)
+        (rested,) = sleep.apply([np.array([[0.1, 1.0], [-0.1, 0.0], [0.5, -1.0]])])
+        small, large = 0.5 * 0.2**0.9, 0.5 * 2.0**0.9
+        np.testing.assert_allclose(rested, [[small, large], [-small, 0.0], [0.5, -large]])
+        assert small > 0.1 and large < 1.0
 
-    def test_large_weights_decay_more(self) -> None:
-        """Large weights decay more than small ones."""
-        sleep = SleepConsolidation(decay_exponent=1.0, noise_amplitude=0.0)
-        w = np.array([[0.1, 1.0]])
-        cons = sleep.apply([w], seed=42)[0]
-        # Larger weight should decay proportionally more
-        ratio_before = abs(w[0, 1] / w[0, 0])
-        ratio_after = abs(cons[0, 1] / max(abs(cons[0, 0]), 1e-10))
-        assert ratio_after < ratio_before
+    def test_phases_of_several_steps_multiply_their_exponents(self) -> None:
+        """Ten steps with an exponent are one phase with its tenth power, as the text says."""
+        weights = [np.array([0.03, 0.4, -2.0])]
+        one = SleepConsolidation(decay_exponent=0.97, noise_amplitude=0.0)
+        for _ in range(10):
+            weights = one.apply(weights)
+        whole = SleepConsolidation(decay_exponent=0.97**10, noise_amplitude=0.0)
+        np.testing.assert_allclose(weights[0], whole.apply([np.array([0.03, 0.4, -2.0])])[0])
+
+    def test_the_length_of_the_sleep_does_not_change_its_strength(self) -> None:
+        """The share of sleeping epochs is a schedule; the exponents 0 and 1 are the two limits."""
+        weights = [np.array([[0.05, 3.0]])]
+        seldom, always = (
+            SleepConsolidation(noise_amplitude=0.0, duration_fraction=share).apply(weights)[0]
+            for share in (0.1, 1.0)
+        )
+        np.testing.assert_array_equal(seldom, always)
+        fixed = SleepConsolidation(decay_exponent=1.0, noise_amplitude=0.0).apply(weights)[0]
+        np.testing.assert_allclose(fixed, weights[0])
+        levelled = SleepConsolidation(decay_exponent=0.0, noise_amplitude=0.0).apply(weights)[0]
+        np.testing.assert_allclose(levelled, [[0.2, 0.2]])
+
+    def test_the_noise_has_the_amplitude_and_repeats_with_the_seed(self) -> None:
+        """Weights at the target only get the noise; the arrays that came in stay as they were."""
+        weights = [np.full((200, 200), 0.2)]
+        sleep = SleepConsolidation(noise_amplitude=0.05)
+        noise = sleep.apply(weights, seed=7)[0] - 0.2
+        assert noise.std() == pytest.approx(0.05, rel=0.02)
+        assert noise.mean() == pytest.approx(0.0, abs=1e-3)
+        np.testing.assert_array_equal(sleep.apply(weights, seed=7)[0] - 0.2, noise)
+        np.testing.assert_array_equal(weights[0], np.full((200, 200), 0.2))
 
     def test_should_sleep(self) -> None:
         """Sleep comes every ten epochs."""

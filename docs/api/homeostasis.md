@@ -12,8 +12,8 @@ sleep-consolidation seeds.
   populations lower thresholds.
 - Learning-rate scaling: high firing-rate variance reduces the caller-provided
   learning rate.
-- Sleep consolidation: finite non-empty weight arrays receive deterministic
-  power-law decay plus optional replay noise.
+- Sleep consolidation: every weight is drawn towards a target size by the power
+  law of Massey et al. (2026), with optional noise.
 
 ```python
 from sc_neurocore.homeostasis import NetworkRegulator, SleepConsolidation

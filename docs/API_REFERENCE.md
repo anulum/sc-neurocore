@@ -33605,25 +33605,27 @@ lr_scale_factor : float
   - Apply homeostatic regulation.
 
 ### Class `SleepConsolidation`
-Sleep-phase synaptic renormalization for memory consolidation.
+Sleep phase that draws every weight towards a target size (Massey et al., 2026, equation 4).
 
-During sleep: suppress external input, apply power-law weight decay,
-allow spontaneous replay through recurrent dynamics.
-
-Reference: Sleep-Based Homeostatic Regularization (arXiv Jan 2026)
+A weight keeps its sign, and weights keep their order: large ones shrink, small ones grow, and one
+of size 0 stays. In the paper the network also runs on noise alone during the sleep; that part is
+the caller's.
 
 Parameters
 ----------
-decay_exponent : float
-    Power-law exponent for weight decay (higher = more aggressive).
-noise_amplitude : float
-    Spontaneous activity noise during sleep.
-duration_fraction : float
-    Sleep duration as fraction of epoch (0.1 = 10% of time sleeping).
+decay_exponent : float, default=0.9
+    Exponent of the power law for one whole phase, from 0 (every weight takes the target size) to
+    1 (no change). A phase of ``n`` steps with the exponent ``x`` of the paper has ``x**n``.
+noise_amplitude : float, default=0.01
+    Standard deviation of the Gaussian noise added to every weight.
+duration_fraction : float, default=0.1
+    Share of the epochs with a sleep phase. It sets the schedule and not the strength.
+target_weight : float, default=0.2
+    Size to which the weights are drawn; the default is that of the paper.
 
-- **__init__**(decay_exponent, noise_amplitude, duration_fraction)
+- **__init__**(decay_exponent, noise_amplitude, duration_fraction, target_weight)
 - **apply**(weights, seed)
-  - Apply sleep consolidation to weights.
+  - Apply one sleep phase to the weights.
 - **should_sleep**(epoch, total_epochs)
   - Determine if this epoch should include a sleep phase.
 

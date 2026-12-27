@@ -6,15 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network-wide homeostatic regulation
 
-"""Network-wide homeostatic regulation for deploy-and-forget stability.
+"""Homeostatic regulation of a network: thresholds, learning rate and a sleep phase for the weights.
 
-Auto-adjusts thresholds, learning rates, and inhibition to maintain
-stability without external supervision.
-
-Includes sleep consolidation: periodic synaptic renormalization +
-spontaneous replay for memory consolidation without external input.
-
-Reference: Sleep-Based Homeostatic Regularization (arXiv Jan 2026)
+The sleep phase draws every weight towards a target size, as Massey et al. (arXiv:2601.08447, 2026)
+do between phases of learning.
 """
 
 from __future__ import annotations
@@ -77,11 +72,6 @@ def _validate_finite_numeric_array(
     if non_negative and bool(np.any(value < 0.0)):
         raise ValueError(f"{name} must be non-negative")
     return value
-
-
-def _max_abs_weight(weight: np.ndarray[Any, Any]) -> float:
-    """Return the maximum absolute weight without relying on ndarray reductions."""
-    return max(float(abs(value)) for value in weight.flat)
 
 
 def _validate_seed(seed: int) -> int:
@@ -264,33 +254,37 @@ class NetworkRegulator:
 
 
 class SleepConsolidation:
-    """Sleep-phase synaptic renormalization for memory consolidation.
+    """Sleep phase that draws every weight towards a target size (Massey et al., 2026, equation 4).
 
-    During sleep: suppress external input, apply power-law weight decay,
-    allow spontaneous replay through recurrent dynamics.
-
-    Reference: Sleep-Based Homeostatic Regularization (arXiv Jan 2026)
+    A weight keeps its sign, and weights keep their order: large ones shrink, small ones grow, and one
+    of size 0 stays. In the paper the network also runs on noise alone during the sleep; that part is
+    the caller's.
 
     Parameters
     ----------
-    decay_exponent : float
-        Power-law exponent for weight decay (higher = more aggressive).
-    noise_amplitude : float
-        Spontaneous activity noise during sleep.
-    duration_fraction : float
-        Sleep duration as fraction of epoch (0.1 = 10% of time sleeping).
+    decay_exponent : float, default=0.9
+        Exponent of the power law for one whole phase, from 0 (every weight takes the target size) to
+        1 (no change). A phase of ``n`` steps with the exponent ``x`` of the paper has ``x**n``.
+    noise_amplitude : float, default=0.01
+        Standard deviation of the Gaussian noise added to every weight.
+    duration_fraction : float, default=0.1
+        Share of the epochs with a sleep phase. It sets the schedule and not the strength.
+    target_weight : float, default=0.2
+        Size to which the weights are drawn; the default is that of the paper.
     """
 
     def __init__(
         self,
-        decay_exponent: float = 0.5,
+        decay_exponent: float = 0.9,
         noise_amplitude: float = 0.01,
         duration_fraction: float = 0.1,
+        target_weight: float = 0.2,
     ) -> None:
         self.decay_exponent = _validate_real_scalar(
             "decay_exponent",
             decay_exponent,
             minimum=0.0,
+            maximum=1.0,
         )
         self.noise_amplitude = _validate_real_scalar(
             "noise_amplitude",
@@ -304,49 +298,44 @@ class SleepConsolidation:
             maximum=1.0,
             lower_open=True,
         )
+        self.target_weight = _validate_real_scalar(
+            "target_weight",
+            target_weight,
+            minimum=0.0,
+            lower_open=True,
+        )
 
     def apply(
         self,
         weights: list[np.ndarray[Any, Any]],
         seed: int = 42,
     ) -> list[np.ndarray[Any, Any]]:
-        """Apply sleep consolidation to weights.
-
-        High-activity synapses (large |w|) undergo proportionally more decay.
-        Low-activity synapses are relatively preserved.
+        """Apply one sleep phase to the weights.
 
         Parameters
         ----------
-        weights : list of ndarray
+        weights : list[np.ndarray[Any, Any]]
             Non-empty finite numeric weight arrays.
         seed : int, default=42
-            Deterministic NumPy ``RandomState`` seed in ``[0, 2**32 - 1]``.
+            Seed of the noise, from 0 to ``2**32 - 1``.
 
         Returns
         -------
-        list of ndarray
-            Renormalized weights.
+        list[np.ndarray[Any, Any]]
+            New arrays with the weights ``target * (|w| / target)**exponent`` and the noise.
+
+        Raises
+        ------
+        ValueError
+            If there is no weight, a weight is not finite or the seed is out of its range.
         """
         self._validate_weights(weights)
         rng = np.random.RandomState(_validate_seed(seed))
-
-        consolidated = []
+        rested = []
         for w in weights:
-            abs_w = np.abs(w)
-            # Power-law decay: larger weights decay more
-            max_w = max(_max_abs_weight(w), 1e-8)
-            relative = abs_w / max_w
-            decay_factor = 1.0 - self.duration_fraction * (relative**self.decay_exponent)
-            decay_factor = np.clip(decay_factor, 0.5, 1.0)
-
-            # Apply decay
-            w_new = w * decay_factor
-
-            # Add spontaneous replay noise
-            w_new += rng.randn(*w.shape) * self.noise_amplitude
-
-            consolidated.append(w_new)
-        return consolidated
+            size = self.target_weight * (np.abs(w) / self.target_weight) ** self.decay_exponent
+            rested.append(np.sign(w) * size + rng.randn(*w.shape) * self.noise_amplitude)
+        return rested
 
     def should_sleep(self, epoch: int, total_epochs: int) -> bool:
         """Determine if this epoch should include a sleep phase.

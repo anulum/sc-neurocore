@@ -74,52 +74,52 @@ Three regulation mechanisms, matching biology:
 
 ## Sleep Consolidation
 
-Biological brains consolidate memories during sleep by pruning weak
-synapses (synaptic homeostasis hypothesis, Tononi & Cirelli 2003).
-SC-NeuroCore's sleep module implements this:
+After a long phase of learning some weights are far too large. The synaptic homeostasis
+hypothesis (Tononi & Cirelli 2003) says that sleep scales them back. `SleepConsolidation` does it with
+the power law of Massey et al. (2026): every weight goes a part of the way to a target size.
 
 ```python
+import numpy as np
 from sc_neurocore.homeostasis import SleepConsolidation
 
 sleep = SleepConsolidation(
-    decay_exponent=0.5,       # power-law synapse pruning
-    noise_amplitude=0.01,     # spontaneous replay noise
-    duration_fraction=0.1,    # sleep duration as fraction of training
+    decay_exponent=0.9,       # 1 changes nothing, 0 gives every weight the target size
+    noise_amplitude=0.0,      # standard deviation of noise added to the weights
+    duration_fraction=0.1,    # share of the epochs that end with a sleep phase
+    target_weight=0.2,        # size to which the weights are drawn
 )
 
-for epoch in range(100):
-    # Normal training
-    # train_one_epoch(model, data)
+weights = [np.array([0.02, 0.2, 2.0, -2.0])]
+for epoch in range(31):
+    # train_one_epoch(model, data) comes here
+    if sleep.should_sleep(epoch, total_epochs=31):
+        weights = sleep.apply(weights, seed=epoch)
+        print(f"after epoch {epoch}: {np.round(weights[0], 3)}")
+```
 
-    # Check if it's time to sleep
-    if sleep.should_sleep(epoch, total_epochs=100):
-        model_weights = sleep.apply(model_weights, seed=epoch)
-        print(f"Epoch {epoch}: sleep consolidation applied")
-        print(f"  Consolidated {len(model_weights)} weight arrays")
+```text
+after epoch 10: [ 0.025  0.2    1.589 -1.589]
+after epoch 20: [ 0.031  0.2    1.291 -1.291]
+after epoch 30: [ 0.037  0.2    1.072 -1.072]
+```
+
+Large weights shrink, small ones grow, and their order and signs stay:
+
+```text
+w_new = sign(w) * target_weight * (|w| / target_weight)^decay_exponent + noise
 ```
 
 ### Sleep Schedule
 
-The consolidation interval is derived from `duration_fraction`:
+`duration_fraction` sets how often the network sleeps, not how strongly:
 
 ```text
 interval = max(1, int(1.0 / duration_fraction))
 ```
 
-With `duration_fraction=0.1`, sleep runs at positive epoch multiples of 10
-(`10`, `20`, `30`, ...).
-
-Each sleep cycle applies power-law decay to weak synapses:
-
-```text
-relative = abs(w_old) / max(abs(w_old))
-decay_factor = clip(1 - duration_fraction * relative^decay_exponent, 0.5, 1.0)
-w_new = w_old * decay_factor + replay_noise
-```
-
-Larger-magnitude synapses receive proportionally stronger down-scaling while
-small weights are relatively preserved. The optional replay noise is
-deterministic for a validated seed.
+With `duration_fraction=0.1` a sleep phase follows the epochs 10, 20, 30 and so on. In the paper the
+network also runs during the sleep, driven by noise alone, and may go on learning. That needs the
+network itself and is not part of `apply`.
 
 ## Integration with Training
 
@@ -179,5 +179,7 @@ adds ~2 LUTs per neuron.
   Excitatory Synapses." Cell 135(3):422-435.
 - Tononi & Cirelli (2003). "Sleep and synaptic homeostasis: a
   hypothesis." Brain Research Bulletin 62(2):143-150.
+- Massey, Hubin, Nichele & Sæbø (2026). "Sleep-Based Homeostatic Regularization for Stabilizing
+  Spike-Timing-Dependent Plasticity in Recurrent Spiking Neural Networks." arXiv:2601.08447.
 - Zenke & Gerstner (2017). "Continual Learning Through Synaptic
   Intelligence." ICML 2017.
