@@ -111,7 +111,7 @@ def test_spike_distance_has_the_value_of_spiky() -> None:
 
 
 def test_input_that_python_answers_is_answered_alike() -> None:
-    """A recording without an end has pairs, one of a moment moves nothing, NaN gives NaN."""
+    """A recording without an end has pairs, silent trains move nothing, NaN gives NaN."""
     a, b = np.array([0.1, 0.5]), np.array([0.11, 0.8, np.nan])
     _same(
         engine.py_spike_sync(a, b[:2], 0.0, np.inf), spike_stats.spike_sync(a, b[:2], 0.0, np.inf)
@@ -119,7 +119,9 @@ def test_input_that_python_answers_is_answered_alike() -> None:
     _same(engine.py_earth_movers_distance(a, b), spike_stats.earth_movers_distance(a, b))
     _same(engine.py_earth_movers_distance(a, b, 1.0, 1.0), 0.0)
     assert spike_stats.earth_movers_distance(a, b, 1.0, 1.0) == 0.0
-    assert np.isnan(engine.py_earth_movers_distance(a, b, n_bins=0))
+    for silent in ((a, a[:0]), (a[:0], a)):
+        assert np.isnan(engine.py_earth_movers_distance(*silent))
+        assert np.isnan(spike_stats.earth_movers_distance(*silent))
     assert np.isnan(engine.py_adaptive_spike_distance(a, b[:2], threshold=np.nan))
     assert np.isnan(spike_stats.adaptive_spike_distance(a, b[:2], threshold=np.nan))
 
@@ -131,6 +133,14 @@ def test_input_that_python_refuses_is_refused_with_its_message() -> None:
     calls: list[tuple[str, tuple[Any, ...]]] = [
         ("hunter_milton_similarity", (a, nan)),
         ("spike_profile", (a, a, 0)),
+        ("spike_profile", (a, a, 5, 0.0, np.inf)),
+        ("spike_sync_profile", (a, a, 0)),
+        ("spike_sync_profile", (a, a, 5, 0.0, np.inf)),
+        ("spike_distance", (a, a, 0.0, np.inf)),
+        ("spike_distance", (a, a, -np.inf, 1.0)),
+        ("earth_movers_distance", (a, a, 1.0, 0.0)),
+        ("earth_movers_distance", (a, a, 0.0, np.inf)),
+        ("earth_movers_distance", (a, a, 0.0, 1.0, 0)),
         ("isi_profile", (train, train, 0.001, 0)),
         ("isi_distance", (train[:1], train[:1])),
         ("isi_distance", (train, train, 0.0)),
@@ -148,16 +158,6 @@ def test_input_that_python_refuses_is_refused_with_its_message() -> None:
         with pytest.raises(ValueError) as got:
             getattr(engine, f"py_{name}")(*arguments)
         assert str(got.value) == str(python.value)
-
-
-def test_a_histogram_needs_bins_and_a_direction() -> None:
-    """NumPy refuses these in its own words, the engine in others."""
-    a = np.array([0.1, 0.4])
-    for module, prefix in ((spike_stats, ""), (engine, "py_")):
-        with pytest.raises(ValueError, match="bins"):
-            getattr(module, f"{prefix}spike_sync_profile")(a, a, 0)
-        with pytest.raises(ValueError):
-            getattr(module, f"{prefix}earth_movers_distance")(a, a, 1.0, 0.0)
 
 
 def test_arrays_with_gaps_are_refused() -> None:

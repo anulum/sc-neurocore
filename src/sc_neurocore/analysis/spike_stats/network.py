@@ -205,7 +205,7 @@ def synfire_chain_detection(
     _require_level(alpha)
     n = len(trains)
     longest = steps_within(max_delay_ms, dt * 1000)
-    if n < min_chain_length:
+    if n < max(min_chain_length, 1):
         return []
     longest = min(longest, min(train.size for train in trains) - 1)
     if longest < 1:
@@ -261,7 +261,7 @@ def _significant_delays(
     counts = np.array([spikes[:, :-lag] @ spikes[:, lag:].T for lag in range(1, longest + 1)])
     rates = spikes.mean(axis=1)
     chance = poisson.sf(counts.max(axis=0) - 1, steps * np.outer(rates, rates))
-    significant = chance < alpha / (longest * n * (n - 1))
+    significant = chance * (longest * n * (n - 1)) < alpha
     np.fill_diagonal(significant, False)
     delays: np.ndarray[Any, Any] = np.where(significant, counts.argmax(axis=0) + 1, 0)
     return delays

@@ -760,7 +760,8 @@ fn py_hunter_milton_similarity(
 }
 
 /// Return the earth mover's distance of two arrays of spike times (s).
-/// Spikes outside the recording are left out; one without a length is refused.
+/// Spikes outside the recording are left out; NaN when only one of the trains has a spike.
+/// A recording that ends before its start or never is refused, and an `n_bins` of 0.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0, n_bins=100))]
 fn py_earth_movers_distance(
@@ -1481,7 +1482,7 @@ fn py_spike_field_coherence(
 }
 
 /// Return the number of spikes by LFP phase and the centres of the bins (rad).
-/// A signal that is constant is refused.
+/// A signal that is constant and an `n_bins` of 0 are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, lfp_signal, n_bins=36))]
 fn py_spike_phase_histogram(

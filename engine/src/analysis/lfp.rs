@@ -158,18 +158,15 @@ pub fn spike_field_coherence(
 /// Number of spikes by the LFP phase at which they fall.
 ///
 /// Returns `(counts, bin_centres_rad)` of equal bins between -pi and pi. A signal that is constant is
-/// refused; one with a sample that is not finite has no phase to count.
+/// refused, and so are no bins; a signal with a sample that is not finite has no phase to count.
 pub fn spike_phase_histogram(
     binary_train: &[i32],
     lfp_signal: &[f64],
     n_bins: usize,
 ) -> Result<(Vec<i64>, Vec<f64>), String> {
     let n = binary_train.len().min(lfp_signal.len());
-    let phases = instantaneous_phase(&lfp_signal[..n])?;
-    if n_bins == 0 {
-        return Ok((vec![], vec![]));
-    }
     let edges = bin_edges(-PI, PI, n_bins)?;
+    let phases = instantaneous_phase(&lfp_signal[..n])?;
     let mut counts = vec![0_i64; n_bins];
     for (&phase, &spike) in phases.iter().zip(binary_train) {
         if spike > 0 {
@@ -295,8 +292,8 @@ mod tests {
             .for_each(|(&got, value)| close(got, value));
         let (silent, _) = spike_phase_histogram(&[0; 1000], &cosine(), 4).unwrap();
         assert_eq!(silent, [0; 4]);
-        let nothing = spike_phase_histogram(&[1; 1000], &cosine(), 0);
-        assert_eq!(nothing, Ok((vec![], vec![])));
+        let no_bins = spike_phase_histogram(&[1; 1000], &cosine(), 0);
+        assert_eq!(no_bins.unwrap_err(), "n_bins must be at least 1");
     }
 
     // ── averaged_coherence, spike_field_coherence ───────────────────

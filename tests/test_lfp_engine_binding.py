@@ -81,21 +81,17 @@ def test_a_sample_that_is_not_finite_spoils_every_phase(bad: float) -> None:
             assert not getattr(module, f"{prefix}spike_phase_histogram")(train, lfp)[0].any()
 
 
-def test_no_bins_hold_no_counts() -> None:
-    """A histogram of no bins is empty in both languages."""
-    train, lfp = _recording(300)
-    for histogram in (engine.py_spike_phase_histogram, spike_stats.spike_phase_histogram):
-        assert [part.size for part in histogram(train, lfp, 0)] == [0, 0]
-
-
 def test_input_that_python_refuses_is_refused_with_its_message() -> None:
-    """A constant signal has no phase, and a coherence needs two segments."""
+    """A constant signal has no phase, a histogram has a bin, and a coherence needs two segments."""
     train, lfp = _recording(300)
     calls: list[tuple[str, tuple[Any, ...]]] = [
         ("phase_locking_value", (train, np.ones(300))),
-        ("spike_phase_histogram", (train, np.ones(300))),
+        ("phase_locking_value", (train, np.full(300, 0.1))),
+        ("spike_phase_histogram", (train, np.full(300, 0.7))),
+        ("spike_phase_histogram", (train, lfp, 0)),
         ("spike_field_coherence", (train, lfp, 0.001, 1)),
         ("spike_field_coherence", (train, lfp, 0.001, 201)),
+        ("spike_field_coherence", (train, lfp, 0.0)),
     ]
     for name, arguments in calls:
         with pytest.raises(ValueError) as python:
@@ -105,13 +101,11 @@ def test_input_that_python_refuses_is_refused_with_its_message() -> None:
         assert str(got.value) == str(python.value)
 
 
-def test_arrays_with_gaps_and_a_step_without_a_length_are_refused() -> None:
-    """The engine reads contiguous arrays only, and a frequency needs a time step."""
+def test_arrays_with_gaps_are_refused() -> None:
+    """The engine reads contiguous arrays only."""
     train, lfp = _recording(300)
     for name in ("phase_locking_value", "spike_phase_histogram", "spike_field_coherence"):
         with pytest.raises(ValueError, match="lfp_signal must be contiguous"):
             getattr(engine, f"py_{name}")(train, lfp[::2])
         with pytest.raises(ValueError, match="binary_train must be contiguous"):
             getattr(engine, f"py_{name}")(train[::2], lfp)
-    with pytest.raises(ValueError, match="dt must be finite and positive"):
-        engine.py_spike_field_coherence(train, lfp, dt=0.0)

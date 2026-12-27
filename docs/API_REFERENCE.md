@@ -6219,7 +6219,7 @@ tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
 Raises
 ------
 ValueError
-    If the segment does not fit twice into the recording.
+    If the segment does not fit twice into the recording, or ``dt`` is not above zero.
 
 ### Function `spike_time_tiling_coefficient(train_a, train_b, dt_param, delta_ms)`
 Compute the spike time tiling coefficient of two trains (Cutts and Eglen, 2014).
@@ -6946,7 +6946,34 @@ ValueError
     If a spike time is not finite.
 
 ### Function `earth_movers_distance(times_a, times_b, t_start, t_end, n_bins)`
-Earth mover's distance between spike time distributions. Rubner et al. 1998.
+Compute the earth mover's distance of the spike times of two trains (Rubner et al., 1998).
+
+The spikes of each train share a weight of 1. The distance is the least mean time by which this
+weight has to move to turn one distribution into the other, read from histograms.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+n_bins : int, default=100
+    Number of equal bins of the recording.
+
+Returns
+-------
+float
+    Distance (s), exact to one bin. It is 0 when both trains are silent, and NaN when one is:
+    nothing can be moved to where there is no spike.
+
+Raises
+------
+ValueError
+    If the recording ends before its start or never, or there is no bin.
 
 ### Function `multi_neuron_victor_purpura(spike_times_list, cost_per_s)`
 All-pairs Victor-Purpura distance matrix.
@@ -7348,7 +7375,7 @@ tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
 Raises
 ------
 ValueError
-    If the segment does not fit twice into the recording.
+    If the segment does not fit twice into the recording, or ``dt`` is not above zero.
 
 ### Function `spike_phase_histogram(binary_train, lfp_signal, n_bins)`
 Count the spikes by the LFP phase at which they fall.
@@ -7370,7 +7397,7 @@ tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
 Raises
 ------
 ValueError
-    If the signal is constant.
+    If the signal is constant or there is no bin.
 
 ---
 
@@ -8573,7 +8600,8 @@ np.ndarray&#91;Any, Any&#93;
 Raises
 ------
 ValueError
-    If ``duration_s`` or ``dt`` is no usable length of time.
+    If ``duration_s`` or ``dt`` is no usable length of time, ``shape`` is not above zero, or a
+    number is not finite.
 
 ### Function `compound_poisson_process(rate_hz, burst_mean, duration_s, dt, seed)`
 Generate the bursts of a compound Poisson process as a train of single spikes.
@@ -8608,7 +8636,8 @@ np.ndarray&#91;Any, Any&#93;
 Raises
 ------
 ValueError
-    If ``duration_s`` or ``dt`` is no usable length of time.
+    If ``duration_s`` or ``dt`` is no usable length of time, or ``burst_mean`` is negative or
+    not finite.
 
 ### Function `surrogate_joint_isi(binary_train, seed, dither_ms, dt)`
 Move every spike within the joint distribution of the intervals before and after it.
@@ -8666,6 +8695,11 @@ Returns
 np.ndarray&#91;Any, Any&#93;
     Surrogate of the same length.
 
+Raises
+------
+ValueError
+    If a bin has no step.
+
 ### Function `surrogate_spike_train_shifting(binary_train, max_shift, seed)`
 Shift the whole train by one random time, round the end (Hatsopoulos et al. 2003).
 
@@ -8684,6 +8718,11 @@ Returns
 -------
 np.ndarray&#91;Any, Any&#93;
     Surrogate of the same length.
+
+Raises
+------
+ValueError
+    If ``max_shift`` is negative.
 
 ---
 

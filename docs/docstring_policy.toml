@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6625
+expected_file_count = 6626
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -935,6 +935,10 @@ rationale = "Compare the spike patterns that the engine finds with Python and wi
 [[file]]
 path = "tests/test_spike_log_intervals.py"
 rationale = "Exercise interval identity across the conversion and replay APIs."
+
+[[file]]
+path = "tests/test_spike_stats_input_without_an_answer.py"
+rationale = "Test that spike statistics name an input they have no answer to, and answer the ones they can."
 
 [[file]]
 path = "tests/test_spike_stats_with_and_without_the_rust_helper.py"

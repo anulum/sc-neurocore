@@ -17,6 +17,10 @@ import numpy as np
 from .basic import bin_spike_train
 
 
+#: Share of a scaled combination of regressors below which it is rounding.
+_COLLINEAR = 1e-12
+
+
 def _require_positive_int(name: str, value: int) -> int:
     """Return ``value`` after enforcing a positive integer public contract."""
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -73,8 +77,19 @@ def _history(series: np.ndarray[Any, Any], order: int) -> np.ndarray[Any, Any]:
 
 
 def _fit(x: np.ndarray[Any, Any], y: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-    """Return the coefficients of a least-squares fit with a very small ridge."""
-    solution: np.ndarray[Any, Any] = np.linalg.solve(x.T @ x + 1e-8 * np.eye(x.shape[1]), x.T @ y)
+    """Return the coefficients of a least-squares fit with a very small ridge.
+
+    With regressors that repeat each other and large counts the ridge is lost in rounding and there
+    is no single solution. Then it is the smallest one that explains as much: the combinations of
+    the scaled regressors that vanish get no weight.
+    """
+    gram = x.T @ x + 1e-8 * np.eye(x.shape[1])
+    size = np.sqrt(np.diag(gram))
+    values, vectors = np.linalg.eigh(gram / np.outer(size, size))
+    kept = values > _COLLINEAR
+    basis = vectors[:, kept]
+    scaled = (basis / values[kept]) @ (basis.T @ ((x / size).T @ y))
+    solution: np.ndarray[Any, Any] = (scaled.T / size).T
     return solution
 
 

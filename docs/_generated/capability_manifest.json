@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6111
+    "test_files": 6112
   },
   "documentation": {
     "public_pages": [
@@ -8100,6 +8100,7 @@
       "tests/test_spike_stats_dimensionality_python_rust.py",
       "tests/test_spike_stats_dimensionality_rust_parity.py",
       "tests/test_spike_stats_dimensionality_spike_train_pca.py",
+      "tests/test_spike_stats_input_without_an_answer.py",
       "tests/test_spike_stats_sorting_quality_amplitude_cutoff.py",
       "tests/test_spike_stats_sorting_quality_cluster_mahalanobis_sq.py",
       "tests/test_spike_stats_sorting_quality_d_prime.py",

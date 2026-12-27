@@ -119,11 +119,25 @@ def _in_window(times: np.ndarray[Any, Any], t_start: float, t_end: float) -> np.
     return kept
 
 
+def _require_ends(t_start: float, t_end: float) -> None:
+    """Refuse a recording without a start or an end; it has no mean over time and no bins."""
+    if not (np.isfinite(t_start) and np.isfinite(t_end)):
+        raise ValueError("t_start and t_end must be finite")
+
+
+def _require_bins(n_bins: int, t_start: float, t_end: float) -> None:
+    """Refuse a number of bins below one and a recording that cannot be cut into bins."""
+    if n_bins < 1:
+        raise ValueError("n_bins must be at least 1")
+    _require_ends(t_start, t_end)
+
+
 def _pair(
     times_a: np.ndarray[Any, Any], times_b: np.ndarray[Any, Any], t_start: float, t_end: float
 ) -> list[np.ndarray[Any, Any]]:
     """Return both trains; one without a spike gets a spike at both ends of the recording."""
     trains = [_in_window(times, t_start, t_end) for times in (times_a, times_b)]
+    _require_ends(t_start, t_end)
     return [train if train.size else np.array([t_start, t_end]) for train in trains]
 
 
@@ -205,9 +219,8 @@ def _bin_means(
     curve: tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]], n_bins: int
 ) -> np.ndarray[Any, Any]:
     """Average a curve that is linear between its cuts over bins of equal width."""
-    if n_bins < 1:
-        raise ValueError("n_bins must be at least 1")
     cuts, start, end = curve
+    _require_bins(n_bins, cuts[0], cuts[-1])
     edges = np.linspace(cuts[0], cuts[-1], n_bins + 1)
     points = np.union1d(cuts, edges)
     piece = np.searchsorted(cuts, points[:-1], side="right") - 1
@@ -392,6 +405,7 @@ def spike_sync_profile(
         If the recording does not end after its start or a spike time is not finite.
     """
     times, hits = _all_coincidences(times_a, times_b, t_start, t_end)
+    _require_bins(n_bins, t_start, t_end)
     window = (t_start, t_end)
     count = np.histogram(times, n_bins, window)[0]
     shared = np.histogram(times[hits], n_bins, window)[0]
@@ -586,17 +600,45 @@ def earth_movers_distance(
     t_end: float = 1.0,
     n_bins: int = 100,
 ) -> float:
-    """Earth mover's distance between spike time distributions. Rubner et al. 1998."""
+    """Compute the earth mover's distance of the spike times of two trains (Rubner et al., 1998).
+
+    The spikes of each train share a weight of 1. The distance is the least mean time by which this
+    weight has to move to turn one distribution into the other, read from histograms.
+
+    Parameters
+    ----------
+    times_a : np.ndarray[Any, Any]
+        Spike times of the first train (s).
+    times_b : np.ndarray[Any, Any]
+        Spike times of the second train (s).
+    t_start : float, default=0.0
+        Start of the recording (s); earlier spikes are left out.
+    t_end : float, default=1.0
+        End of the recording (s); later spikes are left out.
+    n_bins : int, default=100
+        Number of equal bins of the recording.
+
+    Returns
+    -------
+    float
+        Distance (s), exact to one bin. It is 0 when both trains are silent, and NaN when one is:
+        nothing can be moved to where there is no spike.
+
+    Raises
+    ------
+    ValueError
+        If the recording ends before its start or never, or there is no bin.
+    """
+    _require_bins(n_bins, t_start, t_end)
+    if t_end < t_start:
+        raise ValueError("t_end must not be earlier than t_start")
     edges = np.linspace(t_start, t_end, n_bins + 1)
-    ha = np.histogram(times_a, bins=edges)[0].astype(np.float64)
-    hb = np.histogram(times_b, bins=edges)[0].astype(np.float64)
-    sa = ha.sum()
-    sb = hb.sum()
-    if sa > 0:
-        ha /= sa
-    if sb > 0:
-        hb /= sb
-    return float(np.sum(np.abs(np.cumsum(ha) - np.cumsum(hb))) * (t_end - t_start) / n_bins)
+    counts = np.array([np.histogram(times, bins=edges)[0] for times in (times_a, times_b)])
+    spikes = counts.sum(axis=1, keepdims=True)
+    if not spikes.all():
+        return float("nan") if spikes.any() else 0.0
+    ahead = np.cumsum(counts / spikes, axis=1)
+    return float(np.sum(np.abs(ahead[0] - ahead[1])) * (t_end - t_start) / n_bins)
 
 
 def multi_neuron_victor_purpura(

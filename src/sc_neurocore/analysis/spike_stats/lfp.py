@@ -27,6 +27,8 @@ def _averaged_coherence(
     x: np.ndarray[Any, Any], y: np.ndarray[Any, Any], dt: float, segment: int | None
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Return the magnitude-squared coherence averaged over half-overlapping Hann segments."""
+    if not (np.isfinite(dt) and dt > 0.0):
+        raise ValueError("dt must be finite and positive")
     n = min(x.size, y.size)
     if segment is None:
         if n < _SHORTEST_RECORDING:
@@ -47,9 +49,10 @@ def _averaged_coherence(
 
 def _phase(lfp_signal: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """Return the phase of the analytic signal of the LFP without its mean."""
-    centred = lfp_signal.astype(np.float64) - lfp_signal.mean()
-    if not np.any(centred):
+    # The mean of equal samples can differ from them by a rounding error, so it cannot tell.
+    if np.all(lfp_signal[1:] == lfp_signal[:-1]):
         raise ValueError("lfp_signal is constant and has no phase")
+    centred = lfp_signal.astype(np.float64) - lfp_signal.mean()
     phase: np.ndarray[Any, Any] = np.angle(hilbert(centred))
     return phase
 
@@ -118,7 +121,7 @@ def spike_field_coherence(
     Raises
     ------
     ValueError
-        If the segment does not fit twice into the recording.
+        If the segment does not fit twice into the recording, or ``dt`` is not above zero.
     """
     return _averaged_coherence(binary_train, lfp_signal, dt, segment)
 
@@ -145,8 +148,10 @@ def spike_phase_histogram(
     Raises
     ------
     ValueError
-        If the signal is constant.
+        If the signal is constant or there is no bin.
     """
+    if n_bins < 1:
+        raise ValueError("n_bins must be at least 1")
     n = min(binary_train.size, lfp_signal.size)
     spike_phases = _phase(lfp_signal[:n])[binary_train[:n] > 0]
     edges = np.linspace(-np.pi, np.pi, n_bins + 1)

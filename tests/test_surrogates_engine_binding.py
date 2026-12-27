@@ -174,14 +174,20 @@ def test_unusable_input_is_refused() -> None:
             ):
                 with pytest.raises(ValueError, match="^cannot count steps of"):
                     getattr(library, prefix + name)(*arguments)
-    with pytest.raises(ValueError, match="shape above zero"):
-        engine.py_gamma_process(5.0, -1.0, 1.0)
-    with pytest.raises(ValueError, match="^burst_mean must be a finite number from zero"):
-        engine.py_compound_poisson_process(5.0, -1.0, 1.0)
-    with pytest.raises(ValueError, match="^bin_size must be at least 1"):
-        engine.py_surrogate_bin_shuffling(train, 0)
-    with pytest.raises(ValueError, match="^max_shift must be at least 0"):
-        engine.py_surrogate_spike_train_shifting(train, -1)
+    calls: list[tuple[str, tuple[Any, ...]]] = [
+        ("gamma_process", (5.0, 0.0, 1.0)),
+        ("gamma_process", (5.0, -1.5, 1.0)),
+        ("gamma_process", (float("inf"), 2.0, 1.0)),
+        ("compound_poisson_process", (5.0, -1.0, 1.0)),
+        ("surrogate_bin_shuffling", (train, 0)),
+        ("surrogate_spike_train_shifting", (train, -1)),
+    ]
+    for name, arguments in calls:
+        with pytest.raises(ValueError) as python:
+            getattr(spike_stats, name)(*arguments)
+        with pytest.raises(ValueError) as got:
+            getattr(engine, f"py_{name}")(*arguments)
+        assert str(got.value) == str(python.value)
     for name in ("isi_shuffle", "dither", "joint_isi", "bin_shuffling", "spike_train_shifting"):
         with pytest.raises(ValueError, match="^binary_train must be contiguous"):
             getattr(engine, f"py_surrogate_{name}")(train[::2])

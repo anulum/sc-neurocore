@@ -100,7 +100,7 @@ Spike train distance and similarity measures.
 | `adaptive_spike_distance(times_a, times_b, ..., threshold)` | SPIKE-distance in which shifts between intervals shorter than the threshold count less (Satuvuori et al. 2017) |
 | `schreiber_similarity(a, b, dt, sigma_ms)` | Normalised inner product of the trains filtered with a Gaussian (Schreiber et al. 2003) |
 | `hunter_milton_similarity(times_a, times_b, tau)` | Mean of `exp(-distance / tau)` to the nearest spike of the other train (Hunter and Milton 2003) |
-| `earth_movers_distance(times_a, times_b, ...)` | EMD between spike time distributions (Rubner et al. 1998) |
+| `earth_movers_distance(times_a, times_b, ...)` | Least mean time by which the spikes of one train have to move to become the other (Rubner et al. 1998); NaN when only one has spikes |
 | `multi_neuron_victor_purpura(times_list, cost)` | All-pairs Victor-Purpura distance matrix |
 | `generalized_victor_purpura(times_a, times_b, cost_func)` | Victor-Purpura with arbitrary cost function |
 | `spike_distance_matrix(times_list, metric, ...)` | All-pairs distance matrix (`spike_distance`, `spike_sync` or `victor_purpura`); another name is refused |

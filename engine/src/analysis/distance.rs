@@ -94,9 +94,19 @@ pub(super) fn in_window(times: &[f64], t_start: f64, t_end: f64) -> Result<Vec<f
     Ok(kept)
 }
 
+/// Refuse a recording without a start or an end; it has no mean over time and no bins.
+fn require_ends(t_start: f64, t_end: f64) -> Result<(), String> {
+    if t_start.is_finite() && t_end.is_finite() {
+        Ok(())
+    } else {
+        Err("t_start and t_end must be finite".to_string())
+    }
+}
+
 /// As [`in_window`], with a spike at both ends of the recording for a silent train.
 fn never_silent(times: &[f64], t_start: f64, t_end: f64) -> Result<Vec<f64>, String> {
     let spikes = in_window(times, t_start, t_end)?;
+    require_ends(t_start, t_end)?;
     Ok(if spikes.is_empty() {
         vec![t_start, t_end]
     } else {
@@ -131,6 +141,7 @@ pub(super) fn bin_edges(start: f64, end: f64, n_bins: usize) -> Result<Vec<f64>,
     if n_bins == 0 {
         return Err("n_bins must be at least 1".to_string());
     }
+    require_ends(start, end)?;
     let width = (end - start) / n_bins as f64;
     let mut edges: Vec<f64> = (0..n_bins).map(|k| start + k as f64 * width).collect();
     edges.push(end);
@@ -466,8 +477,9 @@ pub fn hunter_milton_similarity(times_a: &[f64], times_b: &[f64], tau: f64) -> R
 
 /// Earth mover's distance between spike time distributions (Rubner et al. 1998).
 ///
-/// Spikes outside the recording are left out; the last bin holds its right edge too. NaN without a
-/// bin. A recording that ends before its start is refused.
+/// Spikes outside the recording are left out; the last bin holds its right edge too. 0 when both
+/// trains are silent and NaN when one is: nothing can be moved to where there is no spike. A
+/// recording that ends before its start or never is refused, and so are no bins.
 pub fn earth_movers_distance(
     times_a: &[f64],
     times_b: &[f64],
@@ -475,24 +487,26 @@ pub fn earth_movers_distance(
     t_end: f64,
     n_bins: usize,
 ) -> Result<f64, String> {
+    let edges = bin_edges(t_start, t_end, n_bins)?;
     if t_end < t_start {
         return Err("t_end must not be earlier than t_start".to_string());
     }
-    if n_bins == 0 {
-        return Ok(f64::NAN);
-    }
-    let edges = bin_edges(t_start, t_end, n_bins)?;
     let histogram = |times: &[f64]| {
         let mut counts = vec![0.0_f64; n_bins];
         for bin in times.iter().filter_map(|&t| bin_of(t, &edges)) {
             counts[bin] += 1.0;
         }
-        let total = counts.iter().sum::<f64>().max(1.0);
-        counts.iter().map(|count| count / total).collect::<Vec<_>>()
+        let spikes: f64 = counts.iter().sum();
+        (counts, spikes)
     };
+    let ((in_a, spikes_a), (in_b, spikes_b)) = (histogram(times_a), histogram(times_b));
+    if spikes_a + spikes_b == 0.0 {
+        return Ok(0.0);
+    }
     let (mut ahead, mut moved) = (0.0_f64, 0.0_f64);
-    for (a, b) in histogram(times_a).iter().zip(histogram(times_b)) {
-        ahead += a - b;
+    for (a, b) in in_a.iter().zip(&in_b) {
+        // 0 / 0 is NaN.
+        ahead += a / spikes_a - b / spikes_b;
         moved += ahead.abs();
     }
     Ok(moved * (t_end - t_start) / n_bins as f64)
@@ -791,21 +805,25 @@ mod tests {
         close(moved(&[f64::NAN, 0.105], &[0.505]), 0.4);
         // Within a recording of one moment nothing can move.
         close(
-            earth_movers_distance(&[1.0], &[], 1.0, 1.0, 5).unwrap(),
+            earth_movers_distance(&[1.0], &[1.0], 1.0, 1.0, 5).unwrap(),
             0.0,
         );
-        assert!(earth_movers_distance(&[0.1], &[], 0.0, 1.0, 0)
-            .unwrap()
-            .is_nan());
+        assert!(moved(&[0.1], &[]).is_nan() && moved(&[], &[0.1]).is_nan());
     }
 
-    /// The part of the intervals that a recording without an end has is not known, but the pairs are.
+    /// The pairs of a recording without an end are known; a mean over its time or its bins are not.
     #[test]
     fn a_recording_without_an_end_still_has_pairs() {
-        let sync = spike_sync(&[0.1, 0.5], &[0.11, 0.8], 0.0, f64::INFINITY);
-        close(sync.unwrap(), 0.5);
-        let distance = spike_distance(&[0.1, 0.5], &[0.11, 0.8], 0.0, f64::INFINITY);
-        assert!(distance.unwrap().is_nan());
+        let (a, b, end) = ([0.1, 0.5], [0.11, 0.8], f64::INFINITY);
+        close(spike_sync(&a, &b, 0.0, end).unwrap(), 0.5);
+        for refused in [
+            spike_distance(&a, &b, 0.0, end),
+            spike_distance(&a, &b, -end, 1.0),
+            earth_movers_distance(&a, &b, 0.0, end, 10),
+            spike_sync_profile(&a, &b, 10, 0.0, end).map(|means| means[0]),
+        ] {
+            assert_eq!(refused.unwrap_err(), "t_start and t_end must be finite");
+        }
     }
 
     // ── input without a meaning ─────────────────────────────────────
@@ -839,6 +857,7 @@ mod tests {
             spike_profile(&[], &[], 0, 0.0, 1.0),
             spike_sync_profile(&[], &[], 0, 0.0, 1.0),
             isi_profile(&[0, 1], &[1, 0], 0.001, 0),
+            earth_movers_distance(&[0.1], &[0.2], 0.0, 1.0, 0).map(|moved| vec![moved]),
         ] {
             assert_eq!(refused.unwrap_err(), "n_bins must be at least 1");
         }

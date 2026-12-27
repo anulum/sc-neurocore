@@ -245,7 +245,7 @@ def spike_train_coherence(
     Raises
     ------
     ValueError
-        If the segment does not fit twice into the recording.
+        If the segment does not fit twice into the recording, or ``dt`` is not above zero.
     """
     return _averaged_coherence(train_a, train_b, dt, segment)
 

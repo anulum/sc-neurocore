@@ -186,7 +186,7 @@ def inhomogeneous_poisson(
     n = steps_within(duration_s, dt)
     t = np.arange(n) * dt
     rates = np.array([rate_func(ti) for ti in t])
-    max_rate = rates.max()
+    max_rate = rates.max(initial=0.0)
     if max_rate <= 0:
         return np.zeros(n)
     candidate = rng.random(n) < max_rate * dt
@@ -225,13 +225,18 @@ def gamma_process(
     Raises
     ------
     ValueError
-        If ``duration_s`` or ``dt`` is no usable length of time.
+        If ``duration_s`` or ``dt`` is no usable length of time, ``shape`` is not above zero, or a
+        number is not finite.
     """
     rng = np.random.default_rng(seed)
     n = steps_within(duration_s, dt)
     train = np.zeros(n)
     if rate_hz <= 0:
         return train
+    if not (np.isfinite(rate_hz) and np.isfinite(shape) and shape > 0.0):
+        raise ValueError(
+            f"rate_hz and shape must be finite and shape above zero, got {rate_hz} and {shape}"
+        )
     scale = 1.0 / (rate_hz * shape)
     t = 0.0
     while t < duration_s:
@@ -278,8 +283,11 @@ def compound_poisson_process(
     Raises
     ------
     ValueError
-        If ``duration_s`` or ``dt`` is no usable length of time.
+        If ``duration_s`` or ``dt`` is no usable length of time, or ``burst_mean`` is negative or
+        not finite.
     """
+    if not (np.isfinite(burst_mean) and burst_mean >= 0.0):
+        raise ValueError(f"burst_mean must be a finite number from zero, got {burst_mean}")
     rng = np.random.default_rng(seed)
     n = steps_within(duration_s, dt)
     train = np.zeros(n)
@@ -397,7 +405,14 @@ def surrogate_bin_shuffling(
     -------
     np.ndarray[Any, Any]
         Surrogate of the same length.
+
+    Raises
+    ------
+    ValueError
+        If a bin has no step.
     """
+    if bin_size < 1:
+        raise ValueError(f"bin_size must be at least 1, got {bin_size}")
     rng = np.random.default_rng(seed)
     out = binary_train.copy()
     n = out.size
@@ -429,7 +444,14 @@ def surrogate_spike_train_shifting(
     -------
     np.ndarray[Any, Any]
         Surrogate of the same length.
+
+    Raises
+    ------
+    ValueError
+        If ``max_shift`` is negative.
     """
+    if max_shift < 0:
+        raise ValueError(f"max_shift must be at least 0, got {max_shift}")
     rng = np.random.default_rng(seed)
     shift = rng.integers(-max_shift, max_shift + 1)
     return np.roll(binary_train, shift)
