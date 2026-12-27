@@ -28,6 +28,8 @@ from ..constants import (
 from ..utils.rng import RNG
 from .base import BaseNeuron
 
+_LOST_STATE = "Izhikevich candidate state became non-finite"
+
 
 @dataclass
 class SCIzhikevichNeuron(BaseNeuron):
@@ -48,9 +50,25 @@ class SCIzhikevichNeuron(BaseNeuron):
     >>> sum(spikes) > 0  # regular spiking with I=10
     True
 
-    Integrator options:
-    - ``baseline_half_euler`` preserves the historical two-half-step path
-    - ``rk4`` is an explicit higher-order alternative path
+    Attributes
+    ----------
+    a : float, default=IZH_A
+        Rate of the recovery variable, 1/ms.
+    b : float, default=IZH_B
+        Sensitivity of the recovery variable to the potential.
+    c : float, default=IZH_C
+        Potential after a spike, mV.
+    d : float, default=IZH_D
+        Increment of the recovery variable at a spike.
+    dt : float, default=LIF_DT
+        Step, ms.
+    noise_std : float, default=0.0
+        Standard deviation of the noise that each step adds to the potential, mV.
+    seed : int | None, default=None
+        Seed of the noise generator.
+    integrator : Literal['baseline_half_euler', 'rk4'], default='baseline_half_euler'
+        ``baseline_half_euler`` preserves the historical two-half-step path, ``rk4`` is an explicit
+        higher-order alternative path.
     """
 
     a: float = IZH_A
@@ -108,6 +126,7 @@ class SCIzhikevichNeuron(BaseNeuron):
         ``baseline_half_euler`` takes two Euler half-steps of ``dt / 2``, each computing both
         derivatives from one state; ``rk4`` takes one classical Runge-Kutta step. The noise is
         then added to ``v``, and ``v >= 30`` sets ``v`` to ``c`` and adds ``d`` to ``u``.
+        A :class:`ValueError` says that the input is not finite.
 
         Parameters
         ----------
@@ -121,56 +140,61 @@ class SCIzhikevichNeuron(BaseNeuron):
 
         Raises
         ------
-        ValueError
-            If ``input_current`` is not finite.
+        FloatingPointError
+            If the potential or the recovery variable stops being finite, before or after the
+            reset; ``v`` and ``u`` keep the values from before the step.
         """
         input_current = self._require_finite("input_current", input_current)
-        if self.integrator == "baseline_half_euler":
-            return self._step_baseline_half_euler(input_current)
-        return self._step_rk4(input_current)
+        advance = (
+            self._half_euler_candidate
+            if self.integrator == "baseline_half_euler"
+            else self._rk4_candidate
+        )
+        try:
+            v, u = advance(input_current)
+        except OverflowError as error:
+            raise FloatingPointError(_LOST_STATE) from error
+        if self.noise_std > 0.0:
+            v += float(self._rng.normal(0.0, self.noise_std))
+        fired = v >= IZH_SPIKE_THRESHOLD
+        after = u + self.d if fired else u
+        if not (math.isfinite(v) and math.isfinite(u) and math.isfinite(after)):
+            raise FloatingPointError(_LOST_STATE)
+        self.v = self.c if fired else v
+        self.u = after
+        return int(fired)
 
     def _rhs(self, v: float, u: float, input_current: float) -> tuple[float, float]:
         dv = 0.04 * v**2 + 5.0 * v + 140.0 - u + input_current
         du = self.a * (self.b * v - u)
         return dv, du
 
-    def _apply_noise_and_threshold(self) -> int:
-        if self.noise_std > 0.0:
-            self.v += float(self._rng.normal(0.0, self.noise_std))
-
-        if self.v >= IZH_SPIKE_THRESHOLD:
-            self.v = self.c
-            self.u += self.d
-            return 1
-        return 0
-
-    def _step_baseline_half_euler(self, input_current: float) -> int:
+    def _half_euler_candidate(self, input_current: float) -> tuple[float, float]:
         # Two half-steps for numerical stability on 0.04v² term.
         # Izhikevich (2003) recommends dt ≤ 0.5 ms; we split each dt into two.
         half_dt = self.dt * 0.5
+        v, u = self.v, self.u
         for _ in range(2):
-            dv, du = self._rhs(self.v, self.u, input_current)
-            dv *= half_dt
-            du *= half_dt
-            self.v += dv
-            self.u += du
-        return self._apply_noise_and_threshold()
+            dv, du = self._rhs(v, u, input_current)
+            v += dv * half_dt
+            u += du * half_dt
+        return v, u
 
-    def _step_rk4(self, input_current: float) -> int:
+    def _rk4_candidate(self, input_current: float) -> tuple[float, float]:
         state = np.array([self.v, self.u], dtype=np.float64)
 
         def rhs(state_vec: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
             dv, du = self._rhs(float(state_vec[0]), float(state_vec[1]), input_current)
             return np.array([dv, du], dtype=np.float64)
 
-        k1 = rhs(state)
-        k2 = rhs(state + 0.5 * self.dt * k1)
-        k3 = rhs(state + 0.5 * self.dt * k2)
-        k4 = rhs(state + self.dt * k3)
-        state = state + (self.dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-        self.v = float(state[0])
-        self.u = float(state[1])
-        return self._apply_noise_and_threshold()
+        # step() refuses what is not finite; a warning of NumPy would only come before it.
+        with np.errstate(over="ignore", invalid="ignore"):
+            k1 = rhs(state)
+            k2 = rhs(state + 0.5 * self.dt * k1)
+            k3 = rhs(state + 0.5 * self.dt * k2)
+            k4 = rhs(state + self.dt * k3)
+            state = state + (self.dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        return float(state[0]), float(state[1])
 
     def reset_state(self) -> None:
         """Return to ``v = c`` and ``u = b * c``; the noise generator keeps its position."""

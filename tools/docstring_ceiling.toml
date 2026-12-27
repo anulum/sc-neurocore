@@ -703,7 +703,6 @@
 "src/sc_neurocore/neurons/reference_trace_mutations.py" = { DOC105 = 2, DOC605 = 2 }
 "src/sc_neurocore/neurons/reference_trace_provenance.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 2 }
 "src/sc_neurocore/neurons/reference_trace_runner.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/neurons/sc_izhikevich.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/schema_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/neurons/seed_domain.py" = { DOC105 = 3, DOC203 = 2 }
 "src/sc_neurocore/neurons/stochastic_lif.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }

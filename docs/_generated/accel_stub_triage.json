@@ -6967,7 +6967,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 17,
+        "operators": 19,
         "basis": "a"
       },
       "stubs": [

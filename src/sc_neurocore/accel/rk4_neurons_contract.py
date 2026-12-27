@@ -11,9 +11,8 @@
 A kernel integrates one neuron over a current trace. It ends at the first sample whose integrated state is not finite
 or, for Hodgkin-Huxley, lies outside the physical bounds of
 :class:`~sc_neurocore.neurons.models.hodgkin_huxley.HodgkinHuxleyNeuron`, and :func:`simulate_rk4_trace` turns that
-into an error: a trace with such a state would hide it behind the reset after a spike.
-:class:`~sc_neurocore.neurons.sc_izhikevich.SCIzhikevichNeuron` does not look at its own state; where it goes on with
-NaN or an infinite potential, the run of a kernel ends.
+into an error: a trace with such a state would hide it behind the reset after a spike. The Python neurons refuse the
+same step.
 """
 
 from __future__ import annotations

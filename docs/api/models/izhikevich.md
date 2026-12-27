@@ -84,6 +84,7 @@ state can be poisoned:
 | `noise_std` | non-negative finite scalar | `ValueError` |
 | `integrator` | `baseline_half_euler` or `rk4` | `ValueError` |
 | `step(input_current)` | finite scalar current | `ValueError` |
+| `v` and `u` after a step | finite | `FloatingPointError`, and both keep their last values |
 
 The maintained RK4 parity wrappers for Rust, Julia, Go, and Mojo also reject
 empty traces, non-1D traces, non-finite current traces, and invalid `dt` before
@@ -220,6 +221,8 @@ Focused tests for this neuron and its maintained RK4 path are:
 | `test_izhikevich_integrator_validation` | rejects unsupported integrator names |
 | `test_izhikevich_rejects_invalid_numerical_configuration` | rejects non-finite or invalid constructor numerics |
 | `test_izhikevich_rejects_non_finite_input_current` | rejects invalid runtime current on both paths |
+| `test_izhikevich_refuses_a_lost_state_and_goes_on_from_the_last_one` | refuses a step whose state is not finite, on both paths |
+| `test_izhikevich_refuses_a_reset_that_adds_the_recovery_beyond_the_numbers` | refuses a reset that ends in an infinite `u`, on both paths |
 | `test_izhikevich_rk4_regular_spiking_and_default_preserved` | checks regular spiking, RK4 tracking, and unchanged default path |
 | `test_izhikevich_noise_injection_is_reachable_on_both_paths` | ensures noise path is wired on both integrators |
 | `test_izhikevich_get_state_reflects_running_v_and_u` | checks public state shape and values |
@@ -361,6 +364,7 @@ letting NaN, infinity, empty arrays, or malformed ranks reach native kernels.
 | Negative `noise_std` | Python constructor | `ValueError` before RNG use |
 | Non-finite `noise_std` | Python constructor | `ValueError` before RNG use |
 | Non-finite runtime current | Python `step()` | `ValueError` before state update |
+| State not finite after a step or its reset | Python `step()` | `FloatingPointError`; `v` and `u` keep their last values |
 | Empty RK4 current trace | backend wrappers | `ValueError` before backend execution |
 | Non-1D RK4 current trace | Go, Julia, Mojo wrappers | `ValueError` before backend execution |
 | Non-finite RK4 current trace | all maintained parity paths | `ValueError` before backend execution |

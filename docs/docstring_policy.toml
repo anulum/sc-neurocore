@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6487
+expected_file_count = 6488
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25719,6 +25719,10 @@ rationale = "Refusals of the rate and McKean models on every lane."
 [[file]]
 path = "tests/test_sc_triangular_mckean_lanes.py"
 rationale = "Lanes of the SC triangular McKean recurrence."
+
+[[file]]
+path = "tests/test_izhikevich_integrator_paths.py"
+rationale = "Integrators, refusals and state of SCIzhikevichNeuron."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

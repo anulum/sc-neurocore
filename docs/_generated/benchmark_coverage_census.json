@@ -2628,6 +2628,7 @@
         "src/sc_neurocore/neurons/model_identity.py",
         "src/sc_neurocore/neurons/receipt_execution.py",
         "src/sc_neurocore/neurons/reference_trace_io.py",
+        "src/sc_neurocore/neurons/sc_izhikevich.py",
         "src/sc_neurocore/neurons/schema_validator.py",
         "src/sc_neurocore/neurons/universal_dsl.py"
       ],

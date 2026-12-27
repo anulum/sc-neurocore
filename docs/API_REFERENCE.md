@@ -46042,9 +46042,25 @@ Example
 >>> sum(spikes) > 0  # regular spiking with I=10
 True
 
-Integrator options:
-- ``baseline_half_euler`` preserves the historical two-half-step path
-- ``rk4`` is an explicit higher-order alternative path
+Attributes
+----------
+a : float, default=IZH_A
+    Rate of the recovery variable, 1/ms.
+b : float, default=IZH_B
+    Sensitivity of the recovery variable to the potential.
+c : float, default=IZH_C
+    Potential after a spike, mV.
+d : float, default=IZH_D
+    Increment of the recovery variable at a spike.
+dt : float, default=LIF_DT
+    Step, ms.
+noise_std : float, default=0.0
+    Standard deviation of the noise that each step adds to the potential, mV.
+seed : int | None, default=None
+    Seed of the noise generator.
+integrator : Literal&#91;'baseline_half_euler', 'rk4'&#93;, default='baseline_half_euler'
+    ``baseline_half_euler`` preserves the historical two-half-step path, ``rk4`` is an explicit
+    higher-order alternative path.
 
 - **__post_init__**()
   - Check the parameters, seed the noise generator and start at ``v = c``, ``u = b * c``.
