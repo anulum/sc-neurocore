@@ -791,7 +791,6 @@
 "src/sc_neurocore/spike_dsp/filters.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/spike_dsp/spectral.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
 "src/sc_neurocore/spike_dsp/wavelets.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/spike_norm/normalizers.py" = { D102 = 6, D105 = 5, DOC601 = 5, DOC603 = 5 }
 "src/sc_neurocore/spike_train_statistics/basic.py" = { DOC105 = 5, DOC203 = 3 }
 "src/sc_neurocore/spike_train_statistics/spectral.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/spike_train_statistics/variability.py" = { DOC105 = 3 }

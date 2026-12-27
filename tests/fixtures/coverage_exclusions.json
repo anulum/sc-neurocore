@@ -476,21 +476,6 @@
    "code_sha256": "52ea39df81431041bbc7df31856b14a9062b890cb179fe0542952e0cace12538"
   },
   {
-   "path": "src/sc_neurocore/spike_norm/normalizers.py",
-   "function": "forward",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
-   "path": "src/sc_neurocore/spike_norm/normalizers.py",
-   "function": "forward",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
-   "path": "src/sc_neurocore/spike_norm/normalizers.py",
-   "function": "forward",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
    "path": "src/sc_neurocore/stochastic_doctor/__init__.py",
    "function": "<module>",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"

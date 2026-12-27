@@ -58653,76 +58653,111 @@ T : int, default=8
 ## Module `spike_norm.normalizers`
 
 ### Class `ThresholdDependentBN`
-tdBN: incorporates firing threshold into normalization.
+Normalise the input to the size of the threshold.
 
-BN(x) = gamma * (x - mean) / sqrt(var + eps) + beta
-where mean/var are computed across batch, adjusted by V_threshold.
+The output is `gamma * threshold * (x - mean) / sqrt(var + eps) + beta`. The paper takes the
+mean and the variance over the samples of all steps: put them into one batch.
 
-Parameters
+Attributes
 ----------
 n_features : int
-threshold : float
-momentum : float
+    Number of columns of the input.
+threshold : float, default=1.0
+    Threshold of the neurons behind the layer.
+momentum : float, default=0.1
+    Share of a batch in the running mean and variance.
+eps : float, default=1e-5
+    Added to the variance.
 
 - **__post_init__**()
+  - Start with a scale of one, a shift of zero and running values of 0 and 1.
 - **forward**(x, training)
+  - Normalise a batch.
 
 ### Class `PerTimestepBN`
-BNTT: separate BN statistics per timestep.
+Normalise every step with a mean, a variance, a scale and a shift of its own.
 
-Each timestep t has its own mean_t, var_t, gamma_t, beta_t.
-
-Parameters
+Attributes
 ----------
 n_features : int
+    Number of columns of the input.
 T : int
-    Number of timesteps.
+    Number of steps that have values of their own; a later step uses those of the last.
+eps : float, default=1e-5
+    Added to the variance.
 
 - **__post_init__**()
+  - Start every step with a scale of one, a shift of zero and running values of 0 and 1.
 - **forward**(x, t, training)
+  - Normalise the batch of one step.
 
 ### Class `TemporalEffectiveBN`
-TEBN: rescales presynaptic inputs per timestep.
+Normalise all steps alike and weight each step with a factor.
 
-Applies BN then per-timestep scaling factor lambda_t.
+The output is `lambdas&#91;t&#93; * (gamma * (x - mean) / sqrt(var + eps) + beta)`. The running mean and
+variance cover all steps. In training a step is normalised with its own batch, because the
+steps arrive one by one; the paper uses the samples of all steps there too.
 
-Parameters
+Attributes
 ----------
 n_features : int
+    Number of columns of the input.
 T : int
+    Number of steps that have a factor of their own; a later step uses that of the last.
+eps : float, default=1e-5
+    Added to the variance.
 
 - **__post_init__**()
+  - Start with scales and factors of one, a shift of zero and running values of 0 and 1.
 - **forward**(x, t, training)
+  - Normalise the batch of one step.
 
 ### Class `MembranePotentialBN`
-MPBN: BN on membrane potential before spike function.
+Normalise the membrane potential before it is compared with the threshold.
 
-At inference: fold BN into threshold (zero overhead).
-new_threshold = (V_th - beta) * sqrt(var + eps) / gamma + mean
+After the training the normalisation moves into the threshold: see `fused_threshold`.
 
-Parameters
+Attributes
 ----------
 n_features : int
-threshold : float
+    Number of neurons.
+threshold : float, default=1.0
+    Threshold for the normalised potential.
+momentum : float, default=0.1
+    Share of a batch in the running mean and variance.
+eps : float, default=1e-5
+    Added to the variance.
 
 - **__post_init__**()
+  - Start with a scale of one, a shift of zero and running values of 0 and 1.
 - **forward**(membrane, training)
+  - Normalise the potentials of a batch, or pass them on after the training.
 - **fused_threshold**()
-  - Compute per-neuron threshold that absorbs BN at inference.
+  - Move the normalisation into the thresholds.
 
 ### Class `TemporalAccumulatedBN`
-TAB: normalizes accumulated membrane potential.
+Normalise every step with the mean and the variance of all inputs up to it.
 
-Tracks running accumulated potential across timesteps.
-Addresses Temporal Covariate Shift directly.
+The output of step `t` is `scales&#91;t&#93; ** 2 * (gammas&#91;t&#93; * (x - mean) / sqrt(var + eps) + betas&#91;t&#93;)`.
+Give the steps of a sample in their order and call `reset` before the next sample.
 
-Parameters
+Attributes
 ----------
 n_features : int
+    Number of columns of the input.
+momentum : float, default=0.1
+    Share of a batch in the running mean and variance.
+eps : float, default=1e-5
+    Added to the variance.
+T : int, default=8
+    Number of steps that have values of their own; a later step uses those of the last.
 
 - **__post_init__**()
+  - Start every step with scales of one, a shift of zero and running values of 0 and 1.
 - **forward**(x, training)
+  - Normalise the batch of the next step.
 - **reset**()
+  - Forget the inputs so far and begin again at the first step.
 
 ---
 

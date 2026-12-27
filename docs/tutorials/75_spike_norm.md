@@ -131,25 +131,37 @@ In a circuit each neuron gets a threshold of its own and nothing is left to comp
 otherwise the comparison turns round. `forward` with `training=False` returns the potential as it is, for you to
 compare with these thresholds.
 
-## 4. The accumulated potential
+## 4. All steps so far
 
-`TemporalAccumulatedBN` is named after the method of Jiang et al., which normalises the potential added up over
-the steps. The class does something else: it adds up the means of all inputs and subtracts this growing
-sum from the present input. With a constant input its output runs away:
+`TemporalAccumulatedBN` (Jiang et al.) stands between the two layers of section 2: it normalises a step with the
+mean and the variance of all inputs up to this step. A step then sees what the network has seen, and nothing from
+the future:
 
 ```python
 from sc_neurocore.spike_norm import TemporalAccumulatedBN
 
-norm = TemporalAccumulatedBN(n_features=4)
-means = [norm.forward(batch(mean=1.0, spread=1.0)).mean() for _ in range(5)]
-print("mean of the output:", np.round(means, 0) + 0.0)
+norm = TemporalAccumulatedBN(n_features=4, T=3)
+for _ in range(100):
+    norm.reset()  # a new sample begins
+    for step in range(3):
+        norm.forward(batch(mean=step, spread=1.0))
+
+norm.reset()
+for step in range(3):
+    out = norm.forward(batch(mean=step, spread=1.0), training=False)
+    print(f"step {step}: {out.mean():5.2f} ± {out.std():.2f}")
 ```
 
 ```text
-mean of the output: [ 0. -1. -2. -3. -4.]
+step 0: -0.01 ± 0.99
+step 1:  0.41 ± 0.86
+step 2:  0.75 ± 0.79
 ```
 
-Do not use it for a network in this version. `reset()` sets the sum back to 0.
+The input rises from step to step, and the output keeps a part of the rise: the third step has a mean of 2, and
+the mean of all three is 1. The layer counts the steps itself, so call `reset()` before every sample. Each step
+has its own `gammas`, `betas` and `scales`; the output is multiplied by the square of the scale, as in the
+authors' program.
 
 ## Which one?
 
@@ -159,6 +171,7 @@ Do not use it for a network in this version. `reset()` sets the sum back to 0.
 | `PerTimestepBN` | one pair for each feature and step | the same, with a table for the steps |
 | `TemporalEffectiveBN` | one pair for each feature, one factor for each step | the same |
 | `MembranePotentialBN` | one pair for each feature | a threshold for each neuron |
+| `TemporalAccumulatedBN` | one pair for each feature and step, from all inputs up to the step | a table for the steps |
 
 The accuracy that a variant brings depends on the network and the data. The papers below compare them on
 pictures; the package holds no such measurement of its own.
