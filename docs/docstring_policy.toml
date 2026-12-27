@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6390
+expected_file_count = 6397
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -20753,22 +20753,6 @@ path = "tests/test_digital_twin_quantization.py"
 rationale = "Exercise SC-NeuroCore: digital twin quantization."
 
 [[file]]
-path = "tests/test_dispatcher_error_paths_cdll_open_failure_sets_sentinel_false.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths cdll open failure sets sentinel false."
-
-[[file]]
-path = "tests/test_dispatcher_error_paths_input_validation_branches.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths input validation branches."
-
-[[file]]
-path = "tests/test_dispatcher_error_paths_library_not_built_raises_import_error.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths library not built raises import error."
-
-[[file]]
-path = "tests/test_dispatcher_error_paths_non_zero_return_raises_runtime_error.py"
-rationale = "Exercise SC-NeuroCore: dispatcher error paths non zero return raises runtime error."
-
-[[file]]
 path = "tests/test_distillation_self_distiller.py"
 rationale = "Exercise SC-NeuroCore: distillation self distiller."
 
@@ -21779,10 +21763,6 @@ rationale = "Exercise SC-NeuroCore: behavior probe manifest."
 [[file]]
 path = "tests/test_behavior_probe_models.py"
 rationale = "Exercise SC-NeuroCore: behavior probe models."
-
-[[file]]
-path = "tests/test_ermentrout_kopell_pop_dispatch_native_facades.py"
-rationale = "Exercise SC-NeuroCore: ermentrout kopell pop dispatch native facades."
 
 [[file]]
 path = "tests/test_ermentrout_kopell_pop_dispatch_result_validation.py"
@@ -25331,6 +25311,54 @@ rationale = "Public dense layer of spiking neurons on JAX."
 [[file]]
 path = "examples/jax_training_demo.py"
 rationale = "Public demonstration of a spiking network trained on JAX."
+
+[[file]]
+path = "src/sc_neurocore/accel/ermentrout_kopell_pop.py"
+rationale = "The dispatcher of the MPR population documents its lanes and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py"
+rationale = "The Go wrapper of the MPR population documents its arguments and refusals."
+
+[[file]]
+path = "tests/population_kernels.py"
+rationale = "The shared arguments and C kernels of the population models are documented."
+
+[[file]]
+path = "tests/test_population_model_lanes.py"
+rationale = "The lane tests of the population models on a bare host are documented."
+
+[[file]]
+path = "tests/test_population_model_wrappers.py"
+rationale = "The refusal tests of the population-model wrappers are documented."
+
+[[file]]
+path = "tests/test_wilson_cowan_backends.py"
+rationale = "The backend contract tests of the Wilson-Cowan model are documented."
+
+[[file]]
+path = "tests/test_jansen_rit_backends.py"
+rationale = "The backend contract tests of the Jansen-Rit model are documented."
+
+[[file]]
+path = "tests/test_wong_wang_backends.py"
+rationale = "The backend contract tests of the Wong-Wang model are documented."
+
+[[file]]
+path = "tests/test_jansen_rit_accel_dispatch_contracts.py"
+rationale = "The dispatcher tests of the Jansen-Rit model are documented."
+
+[[file]]
+path = "tests/test_wong_wang_accel_dispatch_contracts.py"
+rationale = "The dispatcher tests of the Wong-Wang model are documented."
+
+[[file]]
+path = "tests/test_accel_coverage_closure.py"
+rationale = "The backend boundary tests of the accelerators are documented."
+
+[[file]]
+path = "tests/ermentrout_kopell_pop_dispatch_support.py"
+rationale = "Parameters of the tests of the MPR dispatcher."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

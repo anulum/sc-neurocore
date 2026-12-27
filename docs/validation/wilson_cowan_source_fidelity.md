@@ -123,7 +123,8 @@ rustc --edition 2021 --test \
 
 PYTHONPATH=bridge:src:. .venv/bin/python -m pytest -q \
   tests/test_model_wilson_cowan*.py \
-  tests/test_wilson_cowan_accel_dispatch_contracts.py \
+  tests/test_population_model_lanes.py \
+  tests/test_population_model_wrappers.py \
   tests/test_wilson_cowan_backends.py \
   tests/test_bench_wilson_cowan.py \
   tests/test_cosim_wilson_cowan.py

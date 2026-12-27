@@ -186,19 +186,12 @@ def _normalise_mapping(
     a: float,
     theta: float,
 ) -> WilsonCowanResult:
-    """Validate one mapping returned by an existing native facade."""
-    try:
-        e_trace = cast(npt.ArrayLike, result["e"])
-        i_trace = cast(npt.ArrayLike, result["i"])
-        e_final = result["e_final"]
-        i_final = result["i_final"]
-    except KeyError as exc:
-        raise FloatingPointError("WilsonCowan backend returned an incomplete result.") from exc
+    """Validate one mapping of a native facade; a missing entry is ``None``, which no check accepts."""
     return normalise_result(
-        e_trace,
-        i_trace,
-        e_final,
-        i_final,
+        cast(npt.ArrayLike, result.get("e")),
+        cast(npt.ArrayLike, result.get("i")),
+        result.get("e_final"),
+        result.get("i_final"),
         n_steps=n_steps,
         initial_e=initial_e,
         initial_i=initial_i,

@@ -15,32 +15,29 @@ from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
+
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
 
 WongWangMapping = dict[str, npt.NDArray[np.float64] | float]
-_LIB_PATH = Path(__file__).resolve().parent / "libwong_wang.so"
 
-
-def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
-    """Attach the complete Euler/OU C signature to a loaded library."""
-    library.wong_wang_simulate_c.argtypes = [
-        ctypes.c_int,
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libwong_wang.so",
+    "wong_wang_simulate_c",
+    [
+        ctypes.c_int64,
         *([ctypes.c_double] * 12),
         *([ctypes.c_void_p] * 13),
-    ]
-    library.wong_wang_simulate_c.restype = ctypes.c_int
-    return library
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    """Load the platform-local Mojo shared object when present."""
-    try:
-        return _configure_library(load_mojo_library(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_MOJO_WONG_WANG = _load_library()
+    ],
+    build=(
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libwong_wang.so wong_wang.mojo"
+    ),
+    load=load_mojo_library,
+)
+_HAS_MOJO_WONG_WANG = _KERNEL.available
 
 
 def _inputs(
@@ -49,14 +46,9 @@ def _inputs(
     xi: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Convert and validate three one-dimensional input streams."""
-    stim1_values = np.ascontiguousarray(stim1, dtype=np.float64)
-    stim2_values = np.ascontiguousarray(stim2, dtype=np.float64)
-    xi_values = np.ascontiguousarray(xi, dtype=np.float64)
-    for name, array in (("stim1", stim1_values), ("stim2", stim2_values), ("xi", xi_values)):
-        if array.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional: got shape {array.shape}")
-        if not np.isfinite(array).all():
-            raise ValueError(f"{name} must contain only finite values")
+    stim1_values = finite_vector(stim1, "stim1")
+    stim2_values = finite_vector(stim2, "stim2")
+    xi_values = finite_vector(xi, "xi")
     steps = stim1_values.size
     if stim2_values.size != steps:
         raise ValueError(f"stim1 and stim2 length mismatch: {steps} vs {stim2_values.size}")
@@ -85,7 +77,8 @@ def simulate_wong_wang(
     """Run the Mojo implementation of the published Euler/OU recurrence.
 
     A :class:`ValueError` says that an input trace has the wrong shape or length or
-    holds a value that is not finite.
+    holds a value that is not finite, an :class:`ImportError` that the Mojo library is
+    missing or does not fit this host.
 
     Parameters
     ----------
@@ -127,24 +120,18 @@ def simulate_wong_wang(
 
     Raises
     ------
-    ImportError
-        If the Mojo library has not been built.
     FloatingPointError
         If a computed current or state leaves its range.
     RuntimeError
         If the kernel rejects a parameter.
     """
     stim1_values, stim2_values, xi_values = _inputs(stim1, stim2, xi)
-    if _lib is None:
-        raise ImportError(
-            f"libwong_wang.so not built. Run: cd {_LIB_PATH.parent} && "
-            f"~/.pixi/bin/mojo build --emit shared-lib -o {_LIB_PATH.name} wong_wang.mojo"
-        )
+    kernel = _KERNEL.require()
     steps = stim1_values.size
     traces = [np.empty(steps, dtype=np.float64) for _ in range(6)]
     finals: list[npt.NDArray[np.float64]] = [np.empty(1, dtype=np.float64) for _ in range(4)]
-    rc = _lib.wong_wang_simulate_c(
-        ctypes.c_int(steps),
+    rc = kernel(
+        steps,
         *(
             ctypes.c_double(value)
             for value in (

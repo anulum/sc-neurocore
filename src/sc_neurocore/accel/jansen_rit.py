@@ -302,10 +302,11 @@ def simulate_python(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust Jansen–Rit backend is unavailable")
+    """Return the batch function of a compiled lane, or refuse a lane that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} Jansen–Rit backend is unavailable")
     if backend == "julia":
         module = importlib.import_module("sc_neurocore.accel.julia.neurons")
         return cast(_BatchRunner, module.simulate_jansen_rit)
@@ -357,10 +358,9 @@ def simulate_jansen_rit(
         raise ValueError(f"unknown Jansen–Rit backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, drive))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} Jansen–Rit backend is unavailable")
+    runner = _native_runner(selected)
     with state_refusals() if selected == "rust" else nullcontext():
-        result = _native_runner(selected)(*_arguments(unit, drive))
+        result = runner(*_arguments(unit, drive))
     return normalise_result(
         result,
         n_steps=drive.size,

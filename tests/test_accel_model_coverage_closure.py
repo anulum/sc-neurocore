@@ -27,28 +27,21 @@ import pytest
 from sc_neurocore.accel import (
     adaptive_threshold_if,
     coba_lif,
-    ermentrout_kopell_pop,
     gpu_backend,
     iqif,
     mcculloch_pitts,
     resonate_and_fire,
 )
 from sc_neurocore.accel.go import alpha as go_alpha
-from sc_neurocore.accel.go import wilson_cowan as go_wilson_cowan
-from sc_neurocore.accel.go import wong_wang as go_wong_wang
 from sc_neurocore.accel.julia.neurons import adaptive_threshold_if as julia_adaptive
 from sc_neurocore.accel.julia.neurons import alpha as julia_alpha
 from sc_neurocore.accel.mojo import alpha as mojo_alpha
-from sc_neurocore.accel.mojo import wilson_cowan as mojo_wilson_cowan
-from sc_neurocore.accel.mojo import wong_wang as mojo_wong_wang
 
 
 @pytest.mark.parametrize(
     ("module_name", "engine_field"),
     [
         ("sc_neurocore.accel.coba_lif", "_engine_coba_simulate"),
-        ("sc_neurocore.accel.jansen_rit", "_engine_simulate"),
-        ("sc_neurocore.accel.wong_wang", "_engine_simulate"),
     ],
 )
 def test_model_accelerator_import_falls_back_without_rust_engine(
@@ -175,7 +168,6 @@ def test_model_backend_inventory_handles_absent_julia_and_unknown_names(
         raise ImportError("missing")
 
     monkeypatch.setattr(importlib, "import_module", fail_import)
-    assert ermentrout_kopell_pop.backend_available("julia") is False
     assert iqif.backend_available("unknown") is False
     assert mcculloch_pitts.backend_available("unknown") is False
 
@@ -261,35 +253,6 @@ def test_alpha_native_facades_reject_mismatched_inhibitory_drive(module: ModuleT
     """Alpha facades require scalar or exact-length inhibitory current."""
     with pytest.raises(ValueError, match="scalar or match"):
         module.simulate_alpha(*([0.0] * 11), [], [1.0])
-
-
-@pytest.mark.parametrize("module", (go_wong_wang, mojo_wong_wang))
-def test_wong_wang_native_facades_reject_wrong_noise_length(module: ModuleType) -> None:
-    """Wong-Wang facades require two noise samples per model step."""
-    with pytest.raises(ValueError, match="xi length"):
-        module._inputs([], [], [1.0])
-    with pytest.raises(ValueError, match="stim1 and stim2 length mismatch"):
-        module._inputs([], [0.0], [])
-
-
-@pytest.mark.parametrize("module", (go_wilson_cowan, mojo_wilson_cowan))
-def test_wilson_cowan_native_facades_reject_invalid_public_contracts(
-    monkeypatch: pytest.MonkeyPatch, module: ModuleType
-) -> None:
-    """Wilson-Cowan facades reject drive, weight, time, and state violations."""
-    with pytest.raises(ValueError, match="finite values"):
-        module._as_ext_input([math.nan])
-    monkeypatch.setattr(module, "_MAX_STEPS", 0)
-    with pytest.raises(ValueError, match="at most"):
-        module._as_ext_input([0.0])
-    with pytest.raises(ValueError, match="configuration must be finite"):
-        module._validate_configuration(math.nan, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.1)
-    with pytest.raises(ValueError, match="non-negative"):
-        module._validate_configuration(0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.1)
-    with pytest.raises(ValueError, match="must be positive"):
-        module._validate_configuration(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.1)
-    with pytest.raises(ValueError, match="state envelope"):
-        module._validate_configuration(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.1)
 
 
 @pytest.mark.parametrize("module", (julia_adaptive, julia_alpha))

@@ -72,6 +72,7 @@ def open_native_kernel(
     *,
     build: str,
     load: Callable[[str], ctypes.CDLL] = ctypes.CDLL,
+    restype: Any = ctypes.c_int64,
 ) -> NativeKernel:
     """Open ``symbol`` of ``library`` with the given C signature.
 
@@ -82,11 +83,13 @@ def open_native_kernel(
     symbol : str
         Name of the exported function.
     argtypes : Sequence[Any]
-        C types of its arguments; the function returns a 64-bit status.
+        C types of its arguments.
     build : str
         Command that builds the library, run in its folder.
     load : Callable[[str], ctypes.CDLL], default=ctypes.CDLL
         What loads the file.
+    restype : Any, default=ctypes.c_int64
+        C integer type of the status that the function returns.
 
     Returns
     -------
@@ -103,7 +106,7 @@ def open_native_kernel(
     except AttributeError as error:
         return NativeKernel(None, f"{library.name} was built from other sources. {how}", error)
     function.argtypes = list(argtypes)
-    function.restype = ctypes.c_int64
+    function.restype = restype
     return NativeKernel(function)
 
 

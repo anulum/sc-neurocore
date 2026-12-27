@@ -16,31 +16,24 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
+
 WongWangMapping = dict[str, npt.NDArray[np.float64] | float]
-_LIB_PATH = Path(__file__).resolve().parent / "libwong_wang.so"
 
-
-def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
-    """Attach the complete Euler/OU C signature to a loaded library."""
-    library.wong_wang_simulate_c.argtypes = [
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libwong_wang.so",
+    "wong_wang_simulate_c",
+    [
         ctypes.c_int,
         *([ctypes.c_double] * 12),
         *([ctypes.c_void_p] * 9),
         *([ctypes.POINTER(ctypes.c_double)] * 4),
-    ]
-    library.wong_wang_simulate_c.restype = ctypes.c_int
-    return library
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    """Load the platform-local Go shared object when present."""
-    try:
-        return _configure_library(ctypes.CDLL(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_GO_WONG_WANG = _load_library()
+    ],
+    build="go build -buildmode=c-shared -o libwong_wang.so .",
+    restype=ctypes.c_int,
+)
+_HAS_GO_WONG_WANG = _KERNEL.available
 
 
 def _inputs(
@@ -49,20 +42,14 @@ def _inputs(
     xi: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Convert and validate three one-dimensional input streams."""
-    stim1_values = np.ascontiguousarray(stim1, dtype=np.float64)
-    stim2_values = np.ascontiguousarray(stim2, dtype=np.float64)
-    xi_values = np.ascontiguousarray(xi, dtype=np.float64)
-    arrays = (stim1_values, stim2_values, xi_values)
-    for name, array in zip(("stim1", "stim2", "xi"), arrays):
-        if array.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional: got shape {array.shape}")
-        if not np.isfinite(array).all():
-            raise ValueError(f"{name} must contain only finite values")
-    steps = arrays[0].size
-    if arrays[1].size != steps:
-        raise ValueError(f"stim1 and stim2 length mismatch: {steps} vs {arrays[1].size}")
-    if arrays[2].size != 2 * steps:
-        raise ValueError(f"xi length must be 2 * n_steps ({2 * steps}): got {arrays[2].size}")
+    stim1_values = finite_vector(stim1, "stim1", C_INT_MAX)
+    stim2_values = finite_vector(stim2, "stim2", C_INT_MAX)
+    xi_values = finite_vector(xi, "xi")
+    steps = stim1_values.size
+    if stim2_values.size != steps:
+        raise ValueError(f"stim1 and stim2 length mismatch: {steps} vs {stim2_values.size}")
+    if xi_values.size != 2 * steps:
+        raise ValueError(f"xi length must be 2 * n_steps ({2 * steps}): got {xi_values.size}")
     return stim1_values, stim2_values, xi_values
 
 
@@ -86,7 +73,8 @@ def simulate_wong_wang(
     """Run the Go implementation of the published Euler/OU recurrence.
 
     A :class:`ValueError` says that an input trace has the wrong shape or length or
-    holds a value that is not finite.
+    holds a value that is not finite, an :class:`ImportError` that the Go library is
+    missing or does not fit this host.
 
     Parameters
     ----------
@@ -128,24 +116,18 @@ def simulate_wong_wang(
 
     Raises
     ------
-    ImportError
-        If the Go library has not been built.
     FloatingPointError
         If a computed current or state leaves its range.
     RuntimeError
         If the kernel rejects a parameter.
     """
     stim1_values, stim2_values, xi_values = _inputs(stim1, stim2, xi)
-    if _lib is None:
-        raise ImportError(
-            f"libwong_wang.so not built. Run: cd {_LIB_PATH.parent} && "
-            f"go build -buildmode=c-shared -o {_LIB_PATH.name} wong_wang.go"
-        )
+    kernel = _KERNEL.require()
     steps = stim1_values.size
     traces = [np.empty(steps, dtype=np.float64) for _ in range(6)]
     finals = [ctypes.c_double(0.0) for _ in range(4)]
-    rc = _lib.wong_wang_simulate_c(
-        ctypes.c_int(steps),
+    rc = kernel(
+        steps,
         *(
             ctypes.c_double(value)
             for value in (

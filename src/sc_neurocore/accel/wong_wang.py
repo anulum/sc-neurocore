@@ -371,10 +371,11 @@ def simulate_python(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust Wong-Wang backend is unavailable")
+    """Return the batch function of a compiled lane, or refuse a lane that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend} Wong-Wang backend is unavailable")
     if backend == "julia":
         module = importlib.import_module("sc_neurocore.accel.julia.neurons")
         return cast(_BatchRunner, module.simulate_wong_wang)
@@ -405,7 +406,7 @@ def simulate_wong_wang(
 
     The arguments are checked before a backend runs. A :class:`FloatingPointError`
     says that a computed state left its range or that a backend returned a malformed
-    result.
+    result, a :class:`RuntimeError` that the named backend is unavailable on this host.
 
     Parameters
     ----------
@@ -451,8 +452,6 @@ def simulate_wong_wang(
     ------
     ValueError
         If the backend is unknown, or a state, a parameter or an input violates the numerical contract.
-    RuntimeError
-        If the named backend is unavailable.
     """
     unit = _unit(s1, s2, noise1, noise2, tau_s, tau_ampa, gamma, j_n, j_cross, i_0, sigma, dt)
     inputs = _inputs(stim1, stim2, xi)
@@ -461,10 +460,9 @@ def simulate_wong_wang(
         raise ValueError(f"unknown Wong-Wang backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, inputs))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} Wong-Wang backend is unavailable")
+    runner = _native_runner(selected)
     with state_refusals() if selected == "rust" else nullcontext():
-        result = _native_runner(selected)(*_arguments(unit, inputs))
+        result = runner(*_arguments(unit, inputs))
     return normalise_result(
         result,
         n_steps=inputs[0].size,

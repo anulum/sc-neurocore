@@ -1320,7 +1320,7 @@ initial : tuple&#91;float, float&#93;
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
+ErmentroutKopellPopulationResult
     Contiguous finite traces and consistent scalar final receipts.
 
 Raises
@@ -1332,37 +1332,56 @@ FloatingPointError
 ### Function `simulate_python(r, v, tau, delta, eta_bar, coupling, dt, ext_input)`
 Run the complete batch through the Python golden model.
 
+A :class:`ValueError` says that the configuration or the drive violates the public contract, a
+:class:`FloatingPointError` that a candidate state is not finite or has a negative rate.
+
 Parameters
 ----------
-r, v : float
-    Initial population firing rate and mean membrane potential.
-tau, delta, eta_bar, coupling, dt : float
-    Complete MPR configuration and explicit-Euler step.
-ext_input : ArrayLike
-    One finite external drive per step.
+r : float
+    Initial firing rate of the population.
+v : float
+    Initial mean membrane potential.
+tau : float
+    Time constant.
+delta : float
+    Half width of the distribution of excitabilities.
+eta_bar : float
+    Centre of that distribution.
+coupling : float
+    Synaptic weight of the population on itself.
+dt : float
+    Explicit-Euler step.
+ext_input : npt.ArrayLike
+    One finite external drive value per step.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
+ErmentroutKopellPopulationResult
     Complete post-update state traces and final-state receipts.
-
-Raises
-------
-ValueError
-    If the configuration or input vector violates the public contract.
-FloatingPointError
-    If a candidate state violates the finite non-negative-rate contract.
 
 ### Function `simulate_ermentrout_kopell_pop(r, v, tau, delta, eta_bar, coupling, dt, ext_input, *, backend)`
 Run one complete MPR Euler batch on a selected execution lane.
 
+A :class:`RuntimeError` says that the named backend is unavailable on this host, a :class:`FloatingPointError` that
+a backend returned a result that is malformed, not finite, has a negative rate or contradicts itself.
+
 Parameters
 ----------
-r, v : float
-    Initial population firing rate and mean membrane potential.
-tau, delta, eta_bar, coupling, dt : float
-    Complete MPR configuration and explicit-Euler step.
-ext_input : ArrayLike
+r : float, default=0.1
+    Initial firing rate of the population.
+v : float, default=-2.0
+    Initial mean membrane potential.
+tau : float, default=1.0
+    Time constant.
+delta : float, default=1.0
+    Half width of the distribution of excitabilities.
+eta_bar : float, default=-5.0
+    Centre of that distribution.
+coupling : float, default=15.0
+    Synaptic weight of the population on itself.
+dt : float, default=0.01
+    Explicit-Euler step.
+ext_input : npt.ArrayLike, default=()
     One finite external drive value per step.
 backend : str, default="auto"
     ``python``, ``rust``, ``julia``, ``go``, ``mojo``, or measured
@@ -1370,18 +1389,13 @@ backend : str, default="auto"
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float&#93;
+ErmentroutKopellPopulationResult
     Complete post-update ``r`` and ``v`` traces plus final receipts.
 
 Raises
 ------
 ValueError
     If the configuration, input vector, or backend name is invalid.
-RuntimeError
-    If an explicitly requested compiled backend is unavailable.
-FloatingPointError
-    If a backend returns malformed, non-finite, negative-rate, or
-    internally inconsistent results.
 
 Notes
 -----
@@ -1452,7 +1466,7 @@ RuntimeError
 
 ## Module `accel.finite_vector`
 
-### Function `finite_vector(values, name)`
+### Function `finite_vector(values, name, longest)`
 Return ``values`` as one contiguous row of finite 64-bit numbers.
 
 Parameters
@@ -1461,6 +1475,8 @@ values : npt.ArrayLike
     The trace as the caller gave it; a single number is a trace of one sample.
 name : str
     Name of the argument, for the refusal.
+longest : int | None, default=None
+    The largest number of samples that the kernel can count. A longer trace is refused before it is copied.
 
 Returns
 -------
@@ -1470,7 +1486,7 @@ npt.NDArray&#91;np.float64&#93;
 Raises
 ------
 ValueError
-    If the array has more than one dimension or holds a value that is not finite.
+    If the array has more than one dimension, is too long or holds a value that is not finite.
 
 ---
 
@@ -2601,7 +2617,7 @@ cause : Exception | None, default=None
 - **require**()
   - Return the function.
 
-### Function `open_native_kernel(library, symbol, argtypes, *, build, load)`
+### Function `open_native_kernel(library, symbol, argtypes, *, build, load, restype)`
 Open ``symbol`` of ``library`` with the given C signature.
 
 Parameters
@@ -2611,11 +2627,13 @@ library : Path
 symbol : str
     Name of the exported function.
 argtypes : Sequence&#91;Any&#93;
-    C types of its arguments; the function returns a 64-bit status.
+    C types of its arguments.
 build : str
     Command that builds the library, run in its folder.
 load : Callable&#91;&#91;str&#93;, ctypes.CDLL&#93;, default=ctypes.CDLL
     What loads the file.
+restype : Any, default=ctypes.c_int64
+    C integer type of the status that the function returns.
 
 Returns
 -------
@@ -3557,7 +3575,7 @@ Run one complete Wong-Wang batch on a selected execution lane.
 
 The arguments are checked before a backend runs. A :class:`FloatingPointError`
 says that a computed state left its range or that a backend returned a malformed
-result.
+result, a :class:`RuntimeError` that the named backend is unavailable on this host.
 
 Parameters
 ----------
@@ -3603,8 +3621,6 @@ Raises
 ------
 ValueError
     If the backend is unknown, or a state, a parameter or an input violates the numerical contract.
-RuntimeError
-    If the named backend is unavailable.
 
 ---
 

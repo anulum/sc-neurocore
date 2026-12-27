@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-import importlib
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -19,7 +17,6 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel import wong_wang as dispatch
-from sc_neurocore.neurons.models.wong_wang import WongWangUnit
 
 
 def _valid_result(steps: int = 2) -> dict[str, object]:
@@ -109,205 +106,13 @@ def test_dispatcher_rejects_invalid_input_arrays(
         dispatch.simulate_wong_wang(stim1=stim1, stim2=stim2, xi=xi, backend="python")
 
 
+def test_python_is_always_available_and_an_unknown_name_never() -> None:
+    """The floor needs nothing but this package."""
+    assert dispatch.backend_available("python")
+    assert not dispatch.backend_available("cuda")
+
+
 def test_unknown_backend_is_rejected() -> None:
     """Keep the backend name surface closed."""
     with pytest.raises(ValueError, match="unknown Wong-Wang backend"):
         dispatch.simulate_wong_wang(stim1=[], stim2=[], xi=[], backend="cuda")
-
-
-def test_engine_and_native_module_loaders_resolve_the_named_callable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep dynamic import names and callable extraction explicit."""
-
-    def runner(*_args: object) -> dict[str, object]:
-        return _valid_result(0)
-
-    engine_module = SimpleNamespace(py_wong_wang_simulate=runner)
-    native_module = SimpleNamespace(simulate_wong_wang=runner)
-
-    def import_module(name: str) -> object:
-        if name == "sc_neurocore_engine":
-            return engine_module
-        assert name == "sc_neurocore.accel.go.wong_wang"
-        return native_module
-
-    monkeypatch.setattr(importlib, "import_module", import_module)
-    assert dispatch._load_engine_runner() is runner
-    assert dispatch._native_module("go") is native_module
-
-
-def test_backend_availability_covers_every_runtime_contract(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Report only successfully loaded and explicitly enrolled runtimes."""
-
-    def runner(*_args: object) -> dict[str, object]:
-        return _valid_result(0)
-
-    assert dispatch.backend_available("python")
-    monkeypatch.setattr(dispatch, "_HAS_RUST", True)
-    monkeypatch.setattr(dispatch, "_engine_simulate", runner)
-    assert dispatch.backend_available("rust")
-    monkeypatch.setattr(dispatch, "_engine_simulate", None)
-    assert not dispatch.backend_available("rust")
-
-    julia_module = SimpleNamespace(_ensure_wong_wang_loaded=lambda: None)
-    monkeypatch.setattr(importlib, "import_module", lambda _name: julia_module)
-    assert dispatch.backend_available("julia")
-
-    def fail_julia() -> None:
-        raise RuntimeError("Julia runtime is unavailable")
-
-    julia_module._ensure_wong_wang_loaded = fail_julia
-    assert not dispatch.backend_available("julia")
-
-    compiled = SimpleNamespace(_HAS_GO_WONG_WANG=True, _HAS_MOJO_WONG_WANG=True)
-    monkeypatch.setattr(dispatch, "_native_module", lambda _backend: compiled)
-    assert dispatch.backend_available("go")
-    assert dispatch.backend_available("mojo")
-    compiled._HAS_GO_WONG_WANG = False
-    assert not dispatch.backend_available("go")
-
-    def missing_native(_backend: str) -> object:
-        raise ImportError("native module is unavailable")
-
-    monkeypatch.setattr(dispatch, "_native_module", missing_native)
-    assert not dispatch.backend_available("mojo")
-    assert not dispatch.backend_available("cuda")
-
-
-def test_auto_backend_uses_measured_order_then_the_python_floor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Select the first available measured lane and retain a safe floor."""
-    observed: list[str] = []
-
-    def availability(name: str) -> bool:
-        observed.append(name)
-        return name == "python"
-
-    monkeypatch.setattr(
-        dispatch, "select_backend_order", lambda *_args, **_kwargs: ("go", "python")
-    )
-    monkeypatch.setattr(dispatch, "backend_available", availability)
-    assert dispatch.auto_backend() == "python"
-    assert observed == ["go", "python"]
-
-    monkeypatch.setattr(dispatch, "select_backend_order", lambda *_args, **_kwargs: ("go",))
-    monkeypatch.setattr(dispatch, "backend_available", lambda _name: False)
-    assert dispatch.auto_backend() == "python"
-
-
-def test_native_runner_resolves_each_boundary_and_fails_closed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Resolve Rust, Julia, and C-backed facades without implicit fallback."""
-
-    def runner(*_args: object) -> dict[str, object]:
-        return _valid_result(0)
-
-    monkeypatch.setattr(dispatch, "_engine_simulate", None)
-    with pytest.raises(RuntimeError, match="Rust Wong-Wang backend is unavailable"):
-        dispatch._native_runner("rust")
-    monkeypatch.setattr(dispatch, "_engine_simulate", runner)
-    assert dispatch._native_runner("rust") is runner
-
-    julia_module = SimpleNamespace(simulate_wong_wang=runner)
-    monkeypatch.setattr(importlib, "import_module", lambda _name: julia_module)
-    assert dispatch._native_runner("julia") is runner
-
-    native_module = SimpleNamespace(simulate_wong_wang=runner)
-    monkeypatch.setattr(dispatch, "_native_module", lambda _backend: native_module)
-    assert dispatch._native_runner("go") is runner
-
-
-@pytest.mark.parametrize("backend", ("rust", "julia", "go", "mojo"))
-def test_explicit_unavailable_backend_fails_closed(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Never silently fall back after an explicit runtime request."""
-    monkeypatch.setattr(dispatch, "backend_available", lambda name: name != backend)
-    with pytest.raises(RuntimeError, match=f"{backend} Wong-Wang backend is unavailable"):
-        dispatch.simulate_wong_wang(stim1=[], stim2=[], xi=[], backend=backend)
-
-
-def test_auto_uses_the_selected_available_lane(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exercise selection separately from numerical parity."""
-    monkeypatch.setattr(dispatch, "auto_backend", lambda: "python")
-    result = dispatch.simulate_wong_wang(stim1=[], stim2=[], xi=[], backend="auto")
-    assert result["s1_final"] == 0.1
-    assert result["noise2_final"] == 0.0
-
-
-def test_malformed_native_result_does_not_mutate_public_unit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Commit model state only after shared result validation."""
-    unit = WongWangUnit(noise1=0.01, noise2=-0.02)
-    before = (unit.s1, unit.s2, unit.noise1, unit.noise2)
-
-    def runner(*_args: object) -> dict[str, object]:
-        result = _valid_result(1)
-        result["s1_final"] = 0.5
-        return result
-
-    monkeypatch.setattr(dispatch, "backend_available", lambda _name: True)
-    monkeypatch.setattr(dispatch, "_native_runner", lambda _name: runner)
-    with pytest.raises(FloatingPointError, match="s1_final disagrees"):
-        unit.simulate([0.0], [0.0], [0.0, 0.0], backend="go")
-    assert (unit.s1, unit.s2, unit.noise1, unit.noise2) == before
-
-
-@pytest.mark.parametrize("backend", ("go", "mojo"))
-def test_ctypes_facades_share_shape_and_finite_input_contracts(backend: str) -> None:
-    """Keep both C-backed Python boundaries aligned with the dispatcher."""
-    module = importlib.import_module(f"sc_neurocore.accel.{backend}.wong_wang")
-    with pytest.raises(ValueError, match="stim1 must be one-dimensional"):
-        module.simulate_wong_wang(
-            0.1,
-            0.1,
-            0.0,
-            0.0,
-            0.1,
-            0.002,
-            0.641,
-            0.2609,
-            0.0497,
-            0.3255,
-            0.02,
-            0.0001,
-            [[0.0]],
-            [0.0],
-            [0.0, 0.0],
-        )
-    with pytest.raises(ValueError, match="xi length"):
-        module.simulate_wong_wang(
-            0.1,
-            0.1,
-            0.0,
-            0.0,
-            0.1,
-            0.002,
-            0.641,
-            0.2609,
-            0.0497,
-            0.3255,
-            0.02,
-            0.0001,
-            [0.0],
-            [0.0],
-            [0.0],
-        )
-
-
-@pytest.mark.parametrize("backend", ("go", "mojo"))
-def test_ctypes_loader_failure_sets_unavailable_sentinel(
-    backend: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Expose missing shared objects as availability state, not import failure."""
-    module = importlib.import_module(f"sc_neurocore.accel.{backend}.wong_wang")
-    monkeypatch.setattr(module.ctypes, "CDLL", lambda _path: (_ for _ in ()).throw(OSError()))
-    assert module._load_library() == (None, False)

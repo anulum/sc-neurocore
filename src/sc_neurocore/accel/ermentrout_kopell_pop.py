@@ -105,10 +105,6 @@ def backend_available(backend: str) -> bool:
             module._ensure_ermentrout_kopell_pop_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if module.is_julia_error(exc):
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -199,7 +195,7 @@ def normalise_result(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
+    ErmentroutKopellPopulationResult
         Contiguous finite traces and consistent scalar final receipts.
 
     Raises
@@ -251,26 +247,32 @@ def simulate_python(
 ) -> ErmentroutKopellPopulationResult:
     """Run the complete batch through the Python golden model.
 
+    A :class:`ValueError` says that the configuration or the drive violates the public contract, a
+    :class:`FloatingPointError` that a candidate state is not finite or has a negative rate.
+
     Parameters
     ----------
-    r, v : float
-        Initial population firing rate and mean membrane potential.
-    tau, delta, eta_bar, coupling, dt : float
-        Complete MPR configuration and explicit-Euler step.
-    ext_input : ArrayLike
-        One finite external drive per step.
+    r : float
+        Initial firing rate of the population.
+    v : float
+        Initial mean membrane potential.
+    tau : float
+        Time constant.
+    delta : float
+        Half width of the distribution of excitabilities.
+    eta_bar : float
+        Centre of that distribution.
+    coupling : float
+        Synaptic weight of the population on itself.
+    dt : float
+        Explicit-Euler step.
+    ext_input : npt.ArrayLike
+        One finite external drive value per step.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
+    ErmentroutKopellPopulationResult
         Complete post-update state traces and final-state receipts.
-
-    Raises
-    ------
-    ValueError
-        If the configuration or input vector violates the public contract.
-    FloatingPointError
-        If a candidate state violates the finite non-negative-rate contract.
     """
     unit = _unit(r, v, tau, delta, eta_bar, coupling, dt)
     drive = _input(ext_input)
@@ -290,10 +292,11 @@ def simulate_python(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust MPR backend is unavailable")
+    """Return the batch function of a compiled lane, or refuse a lane that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} MPR backend is unavailable")
     if backend == "julia":
         module = importlib.import_module("sc_neurocore.accel.julia.neurons")
         return cast(_BatchRunner, module.simulate_ermentrout_kopell_pop)
@@ -315,13 +318,26 @@ def simulate_ermentrout_kopell_pop(
 ) -> ErmentroutKopellPopulationResult:
     """Run one complete MPR Euler batch on a selected execution lane.
 
+    A :class:`RuntimeError` says that the named backend is unavailable on this host, a :class:`FloatingPointError` that
+    a backend returned a result that is malformed, not finite, has a negative rate or contradicts itself.
+
     Parameters
     ----------
-    r, v : float
-        Initial population firing rate and mean membrane potential.
-    tau, delta, eta_bar, coupling, dt : float
-        Complete MPR configuration and explicit-Euler step.
-    ext_input : ArrayLike
+    r : float, default=0.1
+        Initial firing rate of the population.
+    v : float, default=-2.0
+        Initial mean membrane potential.
+    tau : float, default=1.0
+        Time constant.
+    delta : float, default=1.0
+        Half width of the distribution of excitabilities.
+    eta_bar : float, default=-5.0
+        Centre of that distribution.
+    coupling : float, default=15.0
+        Synaptic weight of the population on itself.
+    dt : float, default=0.01
+        Explicit-Euler step.
+    ext_input : npt.ArrayLike, default=()
         One finite external drive value per step.
     backend : str, default="auto"
         ``python``, ``rust``, ``julia``, ``go``, ``mojo``, or measured
@@ -329,18 +345,13 @@ def simulate_ermentrout_kopell_pop(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
+    ErmentroutKopellPopulationResult
         Complete post-update ``r`` and ``v`` traces plus final receipts.
 
     Raises
     ------
     ValueError
         If the configuration, input vector, or backend name is invalid.
-    RuntimeError
-        If an explicitly requested compiled backend is unavailable.
-    FloatingPointError
-        If a backend returns malformed, non-finite, negative-rate, or
-        internally inconsistent results.
 
     Notes
     -----
@@ -354,9 +365,8 @@ def simulate_ermentrout_kopell_pop(
         raise ValueError(f"unknown MPR backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, drive))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} MPR backend is unavailable")
-    result = _native_runner(selected)(*_arguments(unit, drive))
+    runner = _native_runner(selected)
+    result = runner(*_arguments(unit, drive))
     return normalise_result(result, n_steps=drive.size, initial=(unit.r, unit.v))
 
 

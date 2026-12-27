@@ -10,10 +10,9 @@
 
 from __future__ import annotations
 
-import ctypes
 from pathlib import Path
 import subprocess
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +20,9 @@ import pytest
 
 from sc_neurocore.accel import jansen_rit as backends
 from sc_neurocore.neurons.models.jansen_rit import JansenRitUnit
+from tests.native_lane_requirement import require_native_lane
+from tests.population_kernels import population_kernel
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -65,6 +67,7 @@ def _assert_result_close(
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_complete_configured_contract_matches_python(backend: str) -> None:
+    """Every lane gives the traces and the final state of the Python reference."""
     expected = JansenRitUnit(**_CONFIG).simulate(_drive(128), backend="python")
     actual = JansenRitUnit(**_CONFIG).simulate(_drive(128), backend=backend)
     _assert_result_close(actual, expected, backends.PARITY_ATOL[backend])
@@ -72,6 +75,7 @@ def test_complete_configured_contract_matches_python(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", ("python", *_COMPILED_BACKENDS))
 def test_empty_batch_preserves_all_six_dynamic_states(backend: str) -> None:
+    """A batch without steps gives empty traces and changes nothing."""
     unit = JansenRitUnit(**_CONFIG)
     result = unit.simulate([], backend=backend)
     assert all(cast(npt.NDArray[np.float64], result[key]).shape == (0,) for key in _TRACE_KEYS)
@@ -81,6 +85,7 @@ def test_empty_batch_preserves_all_six_dynamic_states(backend: str) -> None:
 
 
 def test_auto_executes_a_maintained_lane() -> None:
+    """The automatic choice returns traces that end with the new state."""
     unit = JansenRitUnit()
     result = unit.simulate(_drive(4))
     assert cast(npt.NDArray[np.float64], result["eeg"]).shape == (4,)
@@ -89,21 +94,13 @@ def test_auto_executes_a_maintained_lane() -> None:
 
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_invalid_configuration_writes_nothing(backend: str) -> None:
-    module = __import__(f"sc_neurocore.accel.{backend}.jansen_rit", fromlist=["jansen_rit"])
-    assert bool(getattr(module, f"_HAS_{backend.upper()}_JANSEN_RIT"))
-    library: Any = module._lib
+    """A refused parameter leaves every buffer of the caller as it was."""
+    require_native_lane(backends, backend, subject="JansenRitUnit")
     steps = 2
     drive = _drive(steps)
     traces = [np.full(steps, -999.0, dtype=np.float64) for _ in range(7)]
     finals = [np.full(1, -999.0, dtype=np.float64) for _ in range(6)]
-    final_args: tuple[Any, ...]
-    if backend == "go":
-        final_args = tuple(
-            value.ctypes.data_as(ctypes.POINTER(ctypes.c_double)) for value in finals
-        )
-    else:
-        final_args = tuple(value.ctypes.data for value in finals)
-    status = library.jansen_rit_simulate_c(
+    status = population_kernel(backend, "jansen_rit")(
         steps,
         0.1,
         0.2,
@@ -122,7 +119,7 @@ def test_c_abi_invalid_configuration_writes_nothing(backend: str) -> None:
         -0.0001,
         drive.ctypes.data,
         *(trace.ctypes.data for trace in traces),
-        *final_args,
+        *(final.ctypes.data for final in finals),
     )
     assert status == 2
     for trace in traces:
@@ -132,6 +129,7 @@ def test_c_abi_invalid_configuration_writes_nothing(backend: str) -> None:
 
 
 def test_standalone_rust_safety_matches_python_trace(tmp_path: Path) -> None:
+    """The dependency-free Rust mirror steps like the Python model."""
     source = _REPOSITORY / "src/sc_neurocore/accel/rust/safety/jansen_rit.rs"
     program = tmp_path / "jansen_rit_trace.rs"
     binary = tmp_path / "jansen_rit_trace"
@@ -155,10 +153,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     actual = np.asarray(
         [[float(value) for value in line.split()] for line in completed.stdout.splitlines()]

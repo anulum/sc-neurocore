@@ -10,10 +10,9 @@
 
 from __future__ import annotations
 
-import ctypes
 from pathlib import Path
 import subprocess
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +20,9 @@ import pytest
 
 from sc_neurocore.accel import wong_wang as backends
 from sc_neurocore.neurons.models.wong_wang import WongWangUnit
+from tests.native_lane_requirement import require_native_lane
+from tests.population_kernels import population_kernel
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _COMPILED_BACKENDS = ("rust", "julia", "go", "mojo")
@@ -100,20 +102,12 @@ def test_auto_executes_a_maintained_lane() -> None:
 @pytest.mark.parametrize("backend", ("go", "mojo"))
 def test_c_abi_invalid_configuration_writes_nothing(backend: str) -> None:
     """Reject an invalid scalar contract before touching caller buffers."""
-    module = __import__(f"sc_neurocore.accel.{backend}.wong_wang", fromlist=["wong_wang"])
-    assert bool(getattr(module, f"_HAS_{backend.upper()}_WONG_WANG"))
-    library: Any = module._lib
+    require_native_lane(backends, backend, subject="WongWangUnit")
     steps = 2
     stim1, stim2, xi = _inputs(steps)
     traces = [np.full(steps, -999.0, dtype=np.float64) for _ in range(6)]
     finals = [np.full(1, -999.0, dtype=np.float64) for _ in range(4)]
-    if backend == "go":
-        final_args: tuple[Any, ...] = tuple(
-            value.ctypes.data_as(ctypes.POINTER(ctypes.c_double)) for value in finals
-        )
-    else:
-        final_args = tuple(value.ctypes.data for value in finals)
-    status = library.wong_wang_simulate_c(
+    status = population_kernel(backend, "wong_wang")(
         steps,
         0.1,
         0.1,
@@ -131,7 +125,7 @@ def test_c_abi_invalid_configuration_writes_nothing(backend: str) -> None:
         stim2.ctypes.data,
         xi.ctypes.data,
         *(trace.ctypes.data for trace in traces),
-        *final_args,
+        *(final.ctypes.data for final in finals),
     )
     assert status == 2
     for trace in traces:
@@ -168,10 +162,10 @@ fn main() {{
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=30
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     actual = np.asarray(
         [[float(value) for value in line.split()] for line in completed.stdout.splitlines()]

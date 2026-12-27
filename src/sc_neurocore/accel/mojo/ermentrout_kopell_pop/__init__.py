@@ -16,34 +16,33 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
+from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.neurons.models.ermentrout_kopell_pop import (
     ErmentroutKopellPopulationResult,
 )
-from sc_neurocore.accel.mojo.native_library import load_mojo_library
 
 _ACCEL_ROOT = Path(__file__).resolve().parents[2]
 _LIB_PATH = _ACCEL_ROOT / "mojo" / "ermentrout_kopell_pop" / "libermentrout_kopell_pop.so"
-_MAX_NATIVE_STEPS = (1 << 31) - 1
 
-
-def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
-    library.ermentrout_kopell_pop_simulate_c.argtypes = [
+_KERNEL = open_native_kernel(
+    _LIB_PATH,
+    "ermentrout_kopell_pop_simulate_c",
+    [
         ctypes.c_int32,
         *([ctypes.c_double] * 7),
         *([ctypes.c_void_p] * 5),
-    ]
-    library.ermentrout_kopell_pop_simulate_c.restype = ctypes.c_int32
-    return library
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    try:
-        return _configure_library(load_mojo_library(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_MOJO_ERMENTROUT_KOPELL_POP = _load_library()
+    ],
+    build=(
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libermentrout_kopell_pop.so ermentrout_kopell_pop.mojo"
+    ),
+    load=load_mojo_library,
+    restype=ctypes.c_int32,
+)
+_HAS_MOJO_ERMENTROUT_KOPELL_POP = _KERNEL.available
 
 
 def simulate_ermentrout_kopell_pop(
@@ -58,28 +57,37 @@ def simulate_ermentrout_kopell_pop(
 ) -> ErmentroutKopellPopulationResult:
     """Run the Mojo implementation of the complete MPR recurrence.
 
+    A :class:`ValueError` says that the drive is not one row of finite values or is longer than the kernel counts, an
+    :class:`ImportError` that the Mojo library is missing or does not fit this host.
+
     Parameters
     ----------
-    r_init, v_init : float
-        Initial population firing rate and mean membrane potential.
-    tau, delta, eta_bar, coupling, dt : float
-        Complete MPR configuration and explicit-Euler step.
-    ext_input : ArrayLike
+    r_init : float
+        Initial firing rate of the population.
+    v_init : float
+        Initial mean membrane potential.
+    tau : float
+        Time constant.
+    delta : float
+        Half width of the distribution of excitabilities.
+    eta_bar : float
+        Centre of that distribution.
+    coupling : float
+        Synaptic weight of the population on itself.
+    dt : float
+        Explicit-Euler step.
+    ext_input : npt.ArrayLike
         One finite external drive value per step.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float]
+    ErmentroutKopellPopulationResult
         Post-update ``r`` and ``v`` traces plus both final-state receipts.
 
     Raises
     ------
-    ValueError
-        If the drive is not a finite one-dimensional vector.
-    ImportError
-        If the maintained Mojo shared library is unavailable.
     RuntimeError
-        If the C ABI rejects the configuration or input.
+        If the kernel rejects the configuration.
     FloatingPointError
         If a finite valid-entry recurrence produces an invalid candidate state.
 
@@ -88,26 +96,14 @@ def simulate_ermentrout_kopell_pop(
     The Mojo kernel performs a validation pass before its output pass, so any
     rejected batch leaves all caller buffers unchanged.
     """
-    logical = np.asarray(ext_input)
-    if logical.ndim != 1:
-        raise ValueError(f"ext_input must be one-dimensional: got shape {logical.shape}")
-    if logical.size > _MAX_NATIVE_STEPS:
-        raise ValueError(f"ext_input exceeds the signed-32-bit step limit: {logical.size}")
-    drive = np.ascontiguousarray(logical, dtype=np.float64)
-    if not np.isfinite(drive).all():
-        raise ValueError("ext_input must contain only finite values")
-    if _lib is None:
-        raise ImportError(
-            "libermentrout_kopell_pop.so not built. Run: mojo build --emit shared-lib "
-            f"-o {_LIB_PATH} {_LIB_PATH.parent / 'ermentrout_kopell_pop.mojo'} "
-            "--target-cpu x86-64-v3"
-        )
+    drive = finite_vector(ext_input, "ext_input", C_INT_MAX)
+    kernel = _KERNEL.require()
     r_trace = np.empty(drive.size, dtype=np.float64)
     v_trace = np.empty(drive.size, dtype=np.float64)
     r_final: npt.NDArray[np.float64] = np.empty(1, dtype=np.float64)
     v_final: npt.NDArray[np.float64] = np.empty(1, dtype=np.float64)
-    status = _lib.ermentrout_kopell_pop_simulate_c(
-        ctypes.c_int32(drive.size),
+    status = kernel(
+        drive.size,
         *(float(value) for value in (r_init, v_init, tau, delta, eta_bar, coupling, dt)),
         drive.ctypes.data,
         r_trace.ctypes.data,

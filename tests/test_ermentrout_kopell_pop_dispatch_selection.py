@@ -8,16 +8,16 @@
 
 """Input validation, availability, and selection contracts for MPR dispatch."""
 
-from typing import Any
-from types import SimpleNamespace
-from sc_neurocore.accel import ermentrout_kopell_pop as backends
-import importlib
+from __future__ import annotations
+
+import tracemalloc
+
 import numpy as np
-from tests.module_reload import preserve_module_identity
 import pytest
-from .ermentrout_kopell_pop_dispatch_support import (
-    _PARAMETERS,
-)
+
+from sc_neurocore.accel import ermentrout_kopell_pop as backends
+
+from .ermentrout_kopell_pop_dispatch_support import _PARAMETERS
 
 
 def test_input_shape_and_finiteness_are_fail_closed() -> None:
@@ -28,121 +28,25 @@ def test_input_shape_and_finiteness_are_fail_closed() -> None:
         backends.simulate_ermentrout_kopell_pop(*_PARAMETERS, [1.5, np.nan], backend="python")
 
 
-def test_signed_32_bit_step_bound_precedes_contiguous_copy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Input checking rejects an over-long input before making a contiguous copy."""
-    oversized = np.broadcast_to(np.asarray([1.0]), ((1 << 31),))
-
-    def unexpected_copy(*_args: object, **_kwargs: object) -> None:
-        """Fail the test if a contiguous copy is attempted."""
-        raise AssertionError("oversized logical input reached contiguous allocation")
-
-    monkeypatch.setattr(np, "ascontiguousarray", unexpected_copy)
-    with pytest.raises(ValueError, match="signed-32-bit step limit"):
-        backends._input(oversized)
-
-
-def test_unknown_and_explicitly_unavailable_backends_are_distinct(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An unknown backend and an unavailable Rust backend fail with different errors."""
-    with pytest.raises(ValueError, match="unknown MPR backend"):
-        backends.simulate_ermentrout_kopell_pop(*_PARAMETERS, [1.5], backend="fortran")
-    monkeypatch.setattr(backends, "backend_available", lambda _backend: False)
-    with pytest.raises(RuntimeError, match="Rust MPR backend is unavailable"):
-        backends.simulate_ermentrout_kopell_pop(*_PARAMETERS, [1.5], backend="rust")
-
-
-def test_auto_selection_uses_first_available_measured_lane(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Auto selection takes the first available backend of the measured order."""
-    monkeypatch.setattr(
-        backends,
-        "select_backend_order",
-        lambda _kernel, static: ("mojo", "go", "rust", "julia", static[-1]),
-    )
-    monkeypatch.setattr(
-        backends,
-        "backend_available",
-        lambda backend: backend in {"go", "python"},
-    )
-    assert backends.auto_backend() == "go"
-
-
 def test_python_floor_is_always_available() -> None:
     """The Python backend is always available and an unknown one never is."""
     assert backends.backend_available("python")
     assert not backends.backend_available("unknown")
 
 
-def test_optional_backend_discovery_fails_closed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Julia and native backend probes report unavailable on expected failures and re-raise unrelated ones."""
-
-    class ControlledJuliaError(Exception):
-        """The Julia startup failure the probe expects."""
-
-        pass
-
-    def unavailable_julia() -> None:
-        """Fail Julia startup with the expected error."""
-        raise ControlledJuliaError("Julia startup failed")
-
-    monkeypatch.setattr(
-        importlib,
-        "import_module",
-        lambda _name: SimpleNamespace(
-            _ensure_ermentrout_kopell_pop_loaded=unavailable_julia,
-            is_julia_error=lambda error: isinstance(error, ControlledJuliaError),
-        ),
-    )
-    assert not backends.backend_available("julia")
-
-    def unrelated_failure() -> None:
-        """Fail Julia startup with an unrelated error."""
-        raise RuntimeError("unrelated Python defect")
-
-    monkeypatch.setattr(
-        importlib,
-        "import_module",
-        lambda _name: SimpleNamespace(
-            _ensure_ermentrout_kopell_pop_loaded=unrelated_failure,
-            is_julia_error=lambda _error: False,
-        ),
-    )
-    with pytest.raises(RuntimeError, match="unrelated Python defect"):
-        backends.backend_available("julia")
-
-    def missing_native(_backend: str) -> Any:
-        """Report the native module as absent."""
-        raise ImportError("native module absent")
-
-    monkeypatch.setattr(backends, "_native_module", missing_native)
-    assert not backends.backend_available("go")
+def test_a_drive_beyond_the_step_limit_is_refused_before_it_is_copied() -> None:
+    """One value stands for all steps here; a copy of them would take 16 GiB."""
+    too_long = np.broadcast_to(np.asarray([1.0]), ((1 << 31),))
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match="signed-32-bit step limit"):
+            backends.simulate_ermentrout_kopell_pop(*_PARAMETERS, too_long, backend="python")
+        assert tracemalloc.get_traced_memory()[1] < 1_000_000
+    finally:
+        tracemalloc.stop()
 
 
-def test_missing_engine_export_disables_rust_without_breaking_the_floor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An engine without the MPR export disables Rust, keeps Python, and the reload is undone."""
-    original_simulate_python = backends.simulate_python
-    real_import_module = importlib.import_module
-
-    def import_without_mpr_export(name: str) -> Any:
-        """Import an engine without the MPR export, other modules normally."""
-        if name == "sc_neurocore_engine":
-            return SimpleNamespace()
-        return real_import_module(name)
-
-    with preserve_module_identity(backends), monkeypatch.context() as patch:
-        patch.setattr(importlib, "import_module", import_without_mpr_export)
-        reloaded = importlib.reload(backends)
-        assert not reloaded.backend_available("rust")
-        assert reloaded.backend_available("python")
-
-    assert backends.simulate_python is original_simulate_python
-    restored = backends.simulate_python(*_PARAMETERS, np.asarray([1.5]))
-    assert np.asarray(restored["r"]).shape == (1,)
+def test_an_unknown_backend_is_refused() -> None:
+    """The name is refused before anything is computed."""
+    with pytest.raises(ValueError, match="unknown MPR backend"):
+        backends.simulate_ermentrout_kopell_pop(*_PARAMETERS, [1.5], backend="fortran")

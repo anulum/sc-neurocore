@@ -23,6 +23,8 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel import ermentrout_kopell_pop as public_backend
+from tests.native_lane_requirement import require_native_lane
+from tests.population_kernels import population_kernel
 from tools.ci_workflow_inventory import ci_job_text
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -44,15 +46,10 @@ _LATE_FAILURE_CONFIG = (0.01, -10.0, 0.1, 0.1, -10.0, -20.0, 0.2)
 _SENTINEL = -999.0
 
 
-def _module(backend: str) -> Any:
-    module = __import__(
-        f"sc_neurocore.accel.{backend}.ermentrout_kopell_pop",
-        fromlist=["ermentrout_kopell_pop"],
-    )
-    marker = f"_HAS_{backend.upper()}_ERMENTROUT_KOPELL_POP"
-    assert bool(getattr(module, marker))
-    assert module._lib is not None
-    return module
+def _kernel(backend: str) -> Any:
+    """Return the C function of one lane, or skip a lane that this checkout has not built."""
+    require_native_lane(public_backend, backend, subject="ErmentroutKopellPopulation")
+    return population_kernel(backend, "ermentrout_kopell_pop")
 
 
 def _separate_buffers(
@@ -73,13 +70,13 @@ def _pointers(buffers: dict[str, npt.NDArray[np.float64]]) -> dict[str, int]:
 
 
 def _call(
-    library: Any,
+    kernel: Any,
     steps: int,
     pointers: dict[str, int],
     configuration: tuple[float, ...] = _CONFIG,
 ) -> int:
     return int(
-        library.ermentrout_kopell_pop_simulate_c(
+        kernel(
             steps,
             *configuration,
             *(pointers[name] for name in _REGION_NAMES),
@@ -136,7 +133,7 @@ def test_every_identical_active_region_pair_is_rejected_without_writes(
     arena, pointers = _arena_pointers(offsets)
     before = arena.copy()
 
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     np.testing.assert_array_equal(arena, before)
 
 
@@ -156,7 +153,7 @@ def test_every_multielement_region_rejects_partial_overlap_without_writes(
     arena, pointers = _arena_pointers(offsets)
     before = arena.copy()
 
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     np.testing.assert_array_equal(arena, before)
 
 
@@ -173,7 +170,7 @@ def test_adjacent_regions_are_accepted(backend: str) -> None:
     arena, pointers = _arena_pointers(offsets)
     expected = public_backend.simulate_python(*_CONFIG, np.asarray([1.25, 1.5]))
 
-    assert _call(_module(backend)._lib, 2, pointers) == 0
+    assert _call(_kernel(backend), 2, pointers) == 0
     np.testing.assert_allclose(arena[2:4], expected["r"], rtol=0.0, atol=1.0e-10)
     np.testing.assert_allclose(arena[4:6], expected["v"], rtol=0.0, atol=1.0e-10)
     assert arena[6] == pytest.approx(float(expected["r_final"]), abs=1.0e-10)
@@ -192,7 +189,7 @@ def test_null_required_pointer_returns_status_one_without_writes(
     pointers[missing_pointer] = 0
     before = _output_snapshot(buffers)
 
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     _assert_outputs_unchanged(buffers, before)
 
 
@@ -202,7 +199,7 @@ def test_negative_step_count_returns_status_one_without_writes(backend: str) -> 
     buffers = _separate_buffers(np.asarray([1.25, 1.5]))
     before = _output_snapshot(buffers)
 
-    assert _call(_module(backend)._lib, -1, _pointers(buffers)) == 1
+    assert _call(_kernel(backend), -1, _pointers(buffers)) == 1
     _assert_outputs_unchanged(buffers, before)
 
 
@@ -219,14 +216,14 @@ def test_empty_batch_accepts_only_distinct_final_receipts(backend: str) -> None:
         "v_final": int(v_final.ctypes.data),
     }
 
-    assert _call(_module(backend)._lib, 0, pointers) == 0
+    assert _call(_kernel(backend), 0, pointers) == 0
     assert r_final[0] == _CONFIG[0]
     assert v_final[0] == _CONFIG[1]
 
     aliased = np.full(1, _SENTINEL, dtype=np.float64)
     pointers["r_final"] = int(aliased.ctypes.data)
     pointers["v_final"] = int(aliased.ctypes.data)
-    assert _call(_module(backend)._lib, 0, pointers) == 1
+    assert _call(_kernel(backend), 0, pointers) == 1
     assert aliased[0] == _SENTINEL
 
 
@@ -249,9 +246,7 @@ def test_numerical_statuses_leave_every_output_unchanged(
     buffers = _separate_buffers(drive)
     before = _output_snapshot(buffers)
 
-    assert (
-        _call(_module(backend)._lib, int(drive.size), _pointers(buffers), configuration) == status
-    )
+    assert _call(_kernel(backend), int(drive.size), _pointers(buffers), configuration) == status
     _assert_outputs_unchanged(buffers, before)
 
 

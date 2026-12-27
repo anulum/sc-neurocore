@@ -11,8 +11,7 @@ r"""Python entry point for the Go-compiled Wilson-Cowan N-step simulator.
 Build:
 
     cd src/sc_neurocore/accel/go/wilson_cowan
-    PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local \\
-        go build -buildmode=c-shared -o libwilson_cowan.so wilson_cowan.go
+    go build -buildmode=c-shared -o libwilson_cowan.so .
 
 The `.so` is platform-specific and gitignored; `.go` source + generated
 `.h` header are tracked.
@@ -27,13 +26,13 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-_LIB_PATH = Path(__file__).resolve().parent / "libwilson_cowan.so"
-_MAX_STEPS = (1 << 31) - 1
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
 
-
-def _configure_library(lib: ctypes.CDLL) -> ctypes.CDLL:
-    """Attach the Wilson-Cowan ctypes signature to a loaded shared library."""
-    lib.wilson_cowan_simulate_c.argtypes = [
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libwilson_cowan.so",
+    "wilson_cowan_simulate_c",
+    [
         ctypes.c_int,
         ctypes.c_double,
         ctypes.c_double,  # e_init, i_init
@@ -51,32 +50,11 @@ def _configure_library(lib: ctypes.CDLL) -> ctypes.CDLL:
         ctypes.c_void_p,  # e_out, i_out
         ctypes.POINTER(ctypes.c_double),
         ctypes.POINTER(ctypes.c_double),  # final
-    ]
-    lib.wilson_cowan_simulate_c.restype = ctypes.c_int
-    return lib
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    """Load the Go Wilson-Cowan shared library when it is available."""
-    try:
-        return _configure_library(ctypes.CDLL(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_GO_WILSON_COWAN = _load_library()
-
-
-def _as_ext_input(ext_input: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    """Convert the external drive into a contiguous one-dimensional vector."""
-    ext = np.ascontiguousarray(ext_input, dtype=np.float64)
-    if ext.ndim != 1:
-        raise ValueError(f"ext_input must be one-dimensional: got shape {ext.shape}")
-    if ext.size > _MAX_STEPS:
-        raise ValueError(f"ext_input length must be at most {_MAX_STEPS}")
-    if not np.isfinite(ext).all():
-        raise ValueError("ext_input must contain only finite values")
-    return ext
+    ],
+    build="go build -buildmode=c-shared -o libwilson_cowan.so .",
+    restype=ctypes.c_int,
+)
+_HAS_GO_WILSON_COWAN = _KERNEL.available
 
 
 def _validate_configuration(
@@ -127,7 +105,7 @@ def simulate_wilson_cowan(
     validates that shape before crossing the ctypes boundary so the Go shared
     library never receives an implicitly flattened matrix.
     """
-    ext = _as_ext_input(ext_input)
+    ext = finite_vector(ext_input, "ext_input", C_INT_MAX)
     _validate_configuration(
         e_init,
         i_init,
@@ -141,18 +119,14 @@ def simulate_wilson_cowan(
         theta,
         dt,
     )
-    if _lib is None:
-        raise ImportError(
-            f"libwilson_cowan.so not built. Run: cd {_LIB_PATH.parent} && "
-            f"go build -buildmode=c-shared -o {_LIB_PATH.name} wilson_cowan.go"
-        )
+    kernel = _KERNEL.require()
     n = ext.size
     e_out = np.empty(n, dtype=np.float64)
     i_out = np.empty(n, dtype=np.float64)
     e_final = ctypes.c_double(0.0)
     i_final = ctypes.c_double(0.0)
-    rc = _lib.wilson_cowan_simulate_c(
-        ctypes.c_int(n),
+    rc = kernel(
+        n,
         ctypes.c_double(e_init),
         ctypes.c_double(i_init),
         ctypes.c_double(w_ee),
@@ -170,10 +144,8 @@ def simulate_wilson_cowan(
         ctypes.byref(e_final),
         ctypes.byref(i_final),
     )
-    if rc == -1:  # every argument passed the same checks above
+    if rc != 0:  # every argument passed the same checks above
         raise FloatingPointError("wilson_cowan_simulate_c reached a state out of its range")
-    if rc != 0:
-        raise RuntimeError(f"wilson_cowan_simulate_c returned non-zero: {rc}")
     return {
         "e": e_out,
         "i": i_out,

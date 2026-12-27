@@ -10,10 +10,12 @@
 
 from __future__ import annotations
 
+import tracemalloc
+
 import numpy as np
 import pytest
 
-from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
 
 
 @pytest.mark.parametrize(
@@ -51,3 +53,22 @@ def test_a_value_that_is_not_finite_is_refused(value: float) -> None:
     """One such value would spread through every later step of a recurrence."""
     with pytest.raises(ValueError, match="^xi must contain only finite values$"):
         finite_vector([0.0, value, 0.0], "xi")
+
+
+def test_a_trace_longer_than_the_count_of_a_kernel_is_refused_before_it_is_copied() -> None:
+    """One value stands for all samples here; a copy of them would take 16 GiB."""
+    too_long = np.broadcast_to(np.asarray([1.0]), (C_INT_MAX + 1,))
+    tracemalloc.start()
+    try:
+        with pytest.raises(
+            ValueError, match="^p_ext length must be at most 2147483647: got 2147483648$"
+        ):
+            finite_vector(too_long, "p_ext", C_INT_MAX)
+        assert tracemalloc.get_traced_memory()[1] < 1_000_000
+    finally:
+        tracemalloc.stop()
+
+
+def test_a_trace_of_the_longest_length_passes() -> None:
+    """The limit itself is still a length that the kernel counts."""
+    assert finite_vector([1.0, 2.0], "xi", 2).size == 2

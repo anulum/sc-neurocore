@@ -13,8 +13,13 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
+#: The largest count that a C ``int`` carries to a kernel.
+C_INT_MAX = (1 << 31) - 1
 
-def finite_vector(values: npt.ArrayLike, name: str) -> npt.NDArray[np.float64]:
+
+def finite_vector(
+    values: npt.ArrayLike, name: str, longest: int | None = None
+) -> npt.NDArray[np.float64]:
     """Return ``values`` as one contiguous row of finite 64-bit numbers.
 
     Parameters
@@ -23,6 +28,8 @@ def finite_vector(values: npt.ArrayLike, name: str) -> npt.NDArray[np.float64]:
         The trace as the caller gave it; a single number is a trace of one sample.
     name : str
         Name of the argument, for the refusal.
+    longest : int | None, default=None
+        The largest number of samples that the kernel can count. A longer trace is refused before it is copied.
 
     Returns
     -------
@@ -32,9 +39,12 @@ def finite_vector(values: npt.ArrayLike, name: str) -> npt.NDArray[np.float64]:
     Raises
     ------
     ValueError
-        If the array has more than one dimension or holds a value that is not finite.
+        If the array has more than one dimension, is too long or holds a value that is not finite.
     """
-    vector = np.ascontiguousarray(values, dtype=np.float64)
+    given = np.asarray(values)
+    if longest is not None and given.size > longest:
+        raise ValueError(f"{name} length must be at most {longest}: got {given.size}")
+    vector = np.ascontiguousarray(given, dtype=np.float64)
     if vector.ndim != 1:
         raise ValueError(f"{name} must be one-dimensional: got shape {vector.shape}")
     if not np.isfinite(vector).all():
@@ -42,4 +52,4 @@ def finite_vector(values: npt.ArrayLike, name: str) -> npt.NDArray[np.float64]:
     return vector
 
 
-__all__ = ["finite_vector"]
+__all__ = ["C_INT_MAX", "finite_vector"]

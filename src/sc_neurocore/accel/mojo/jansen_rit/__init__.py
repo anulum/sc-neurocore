@@ -16,31 +16,27 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from sc_neurocore.neurons.models.jansen_rit import JansenRitResult
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.neurons.models.jansen_rit import JansenRitResult
 
-_LIB_PATH = Path(__file__).resolve().parent / "libjansen_rit.so"
-
-
-def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
-    """Attach the complete equation-(6) C signature to a loaded library."""
-    library.jansen_rit_simulate_c.argtypes = [
-        ctypes.c_int,
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libjansen_rit.so",
+    "jansen_rit_simulate_c",
+    [
+        ctypes.c_int64,
         *([ctypes.c_double] * 15),
         *([ctypes.c_void_p] * 14),
-    ]
-    library.jansen_rit_simulate_c.restype = ctypes.c_int
-    return library
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    try:
-        return _configure_library(load_mojo_library(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_MOJO_JANSEN_RIT = _load_library()
+    ],
+    build=(
+        f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+        "-o libjansen_rit.so jansen_rit.mojo"
+    ),
+    load=load_mojo_library,
+)
+_HAS_MOJO_JANSEN_RIT = _KERNEL.available
 
 
 def simulate_jansen_rit(
@@ -62,19 +58,11 @@ def simulate_jansen_rit(
     p_ext: npt.ArrayLike,
 ) -> JansenRitResult:
     """Run the Mojo implementation of the equation-(6) recurrence."""
-    drive = np.ascontiguousarray(p_ext, dtype=np.float64)
-    if drive.ndim != 1:
-        raise ValueError(f"p_ext must be one-dimensional: got shape {drive.shape}")
-    if not np.isfinite(drive).all():
-        raise ValueError("p_ext must contain only finite values")
-    if _lib is None:
-        raise ImportError(
-            f"libjansen_rit.so not built. Run: mojo build {_LIB_PATH.parent / 'jansen_rit.mojo'} "
-            f"--emit shared-lib -o {_LIB_PATH}"
-        )
+    drive = finite_vector(p_ext, "p_ext")
+    kernel = _KERNEL.require()
     traces = [np.empty(drive.size, dtype=np.float64) for _ in range(7)]
     finals: list[npt.NDArray[np.float64]] = [np.empty(1, dtype=np.float64) for _ in range(6)]
-    status = _lib.jansen_rit_simulate_c(
+    status = kernel(
         drive.size,
         *(
             float(value)

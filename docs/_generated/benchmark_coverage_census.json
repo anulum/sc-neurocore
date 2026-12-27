@@ -658,6 +658,8 @@
             "engine/Cargo.toml",
             "engine/src/neurons/mod.rs",
             "pyproject.toml",
+            "src/sc_neurocore/accel/ermentrout_kopell_pop.py",
+            "src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py",
             "src/sc_neurocore/accel/go/go.mod",
             "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py",
