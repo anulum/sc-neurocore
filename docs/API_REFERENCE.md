@@ -5153,16 +5153,20 @@ ValueError
 ## Module `adapters.base`
 
 ### Class `BaseStochasticAdapter`
-Abstract base class for all domain-specific adapters.
+A model of another field that stochastic layers can read.
+
+The sixteen adapters of :mod:`sc_neurocore.adapters.holonomic` keep the state of their model
+themselves. The classes for file formats that stand in the same registry are no adapters of
+this kind.
 
 - **encode**(state)
-  - Map domain state to stochastic bitstreams.
+  - Turn a state into bitstreams.
 - **step_jax**(dt, inputs)
-  - The JAX-accelerated mathematical kernel for the domain dynamics.
+  - Advance the model by one step.
 - **decode**(bitstreams)
-  - Map stochastic bitstreams back to domain-specific observables.
+  - Turn bitstreams into observables of the model.
 - **get_metrics**()
-  - Return domain-specific metrics (e.g. Coherence, Concentration).
+  - Return a few numbers of the present state to follow.
 
 ---
 
@@ -82230,23 +82234,24 @@ max_len : int
 ## Module `utils.adapter_discovery`
 
 ### Function `discover_adapters(*, include_first_party, include_entry_points)`
-Discover adapter classes and register them in the global registry.
+Find adapter classes and register them.
+
+A class of an installed package that cannot be imported, that is no class or whose name is
+taken is left out, and a ``RuntimeWarning`` names the package and the reason. The other
+adapters are found all the same. Calling the function again changes nothing.
 
 Parameters
 ----------
 include_first_party : bool, default=True
-    Register the built-in adapter importers declared by
-    :data:`FIRST_PARTY_ADAPTERS`.  This source-level path keeps editable
-    checkouts wired even before packaging metadata is installed.
+    Register the classes of :data:`FIRST_PARTY_ADAPTERS`. A source checkout has them this way
+    without being installed.
 include_entry_points : bool, default=True
-    Load installed third-party plugins from
-    :data:`ADAPTER_ENTRY_POINT_GROUP` through ``importlib.metadata``.
+    Load the classes that installed packages announce in :data:`ADAPTER_ENTRY_POINT_GROUP`.
 
 Returns
 -------
 dict&#91;str, type&#93;
-    Mapping from registry name to the discovered adapter class. Duplicate
-    registry entries are tolerated so repeated discovery is idempotent.
+    Classes that were found by the name under which they are registered.
 
 ---
 

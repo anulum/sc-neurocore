@@ -98,7 +98,9 @@ and neuromodulation adapter surfaces in `pyproject.toml`; editable source
 checkouts also register the same first-party classes through
 `discover_adapters(include_entry_points=False)` when the adapter registry is
 lazy-loaded. Third-party entry points are loaded only when callers explicitly
-run `discover_adapters()` with the default `include_entry_points=True`.
+run `discover_adapters()` with the default `include_entry_points=True`. One that
+cannot be loaded is left out with a warning that names its package and the reason;
+the others are found all the same.
 
 The global `ComponentRegistry` stores adapter classes. Historical importer
 functions remain available from their original modules, while registry discovery

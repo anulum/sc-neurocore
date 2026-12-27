@@ -174,7 +174,8 @@ print("neuroml" in found, len(found) >= 6)
 True True
 ```
 
-It can be called again without harm. A class that cannot be imported is left out without a message.
+It can be called again without harm. A class that cannot be imported, or whose name is taken, is left out with a
+`RuntimeWarning` that names the package and the reason.
 
 ## Further reading
 

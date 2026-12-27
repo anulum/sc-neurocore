@@ -153,6 +153,10 @@ path = "src/sc_neurocore/accel/go/benda_herz/__init__.py"
 rationale = "Go library of the Benda-Herz model."
 
 [[file]]
+path = "src/sc_neurocore/adapters/base.py"
+rationale = "Interface of the adapters that run a model of another field."
+
+[[file]]
 path = "src/sc_neurocore/adapters/sonata.py"
 rationale = "Import SONATA network files (nodes.h5 + edges.h5) into SC-NeuroCore."
 
@@ -559,6 +563,10 @@ rationale = "Hold a Studio audit log from outside, and one event to record on it
 [[file]]
 path = "tests/test_accel/mojo_bundle_parity.py"
 rationale = "Run explicitly in the accelerator build job with the pinned Mojo executable."
+
+[[file]]
+path = "tests/test_adapter_discovery.py"
+rationale = "Adapter classes of this package and of installed packages, found by name."
 
 [[file]]
 path = "tests/test_adc_to_spike_quantiser_synth.py"
@@ -15915,14 +15923,6 @@ rationale = "Exercise SC-NeuroCore: topology sheaf consistency defect."
 [[file]]
 path = "tests/test_topology_winding_number.py"
 rationale = "Exercise SC-NeuroCore: topology winding number."
-
-[[file]]
-path = "tests/test_adapter_ecosystem_adapter_discovery.py"
-rationale = "Exercise SC-NeuroCore: adapter ecosystem adapter discovery."
-
-[[file]]
-path = "tests/test_adapter_ecosystem_registry_wiring.py"
-rationale = "Exercise SC-NeuroCore: adapter ecosystem registry wiring."
 
 [[file]]
 path = "tests/sc_primitives_support.py"
