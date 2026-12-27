@@ -6,179 +6,195 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Instantaneous and population firing rate estimation
 
-/// Build a 1-D kernel for rate estimation.
-fn build_kernel(kernel: &str, sigma_steps: usize) -> Vec<f64> {
+//! Firing rates of spike trains, with the results of the Python module `spike_stats.rate`.
+
+use super::correlation::steps_within;
+
+/// The samples of a kernel and the index of the one at the time of the spike.
+fn kernel_samples(kernel: &str, sigma_steps: usize) -> Result<(Vec<f64>, usize), String> {
+    let sigma = sigma_steps as f64;
     match kernel {
         "gaussian" => {
-            let hw = 3 * sigma_steps;
-            let mut k: Vec<f64> = (0..2 * hw + 1)
-                .map(|i| {
-                    let x = i as f64 - hw as f64;
-                    (-0.5 * (x / sigma_steps as f64).powi(2)).exp()
-                })
-                .collect();
-            let s: f64 = k.iter().sum();
-            k.iter_mut().for_each(|v| *v /= s);
-            k
+            let origin = 3 * sigma_steps;
+            let sample = |i: usize| (-0.5 * ((i as f64 - origin as f64) / sigma).powi(2)).exp();
+            Ok(((0..=2 * origin).map(sample).collect(), origin))
         }
         "exponential" => {
-            let hw = 5 * sigma_steps;
-            let mut k: Vec<f64> = (0..hw)
-                .map(|i| (-(i as f64) / sigma_steps as f64).exp())
-                .collect();
-            let s: f64 = k.iter().sum();
-            k.iter_mut().for_each(|v| *v /= s);
-            k
+            let sample = |i: usize| (-(i as f64) / sigma).exp();
+            Ok(((0..5 * sigma_steps).map(sample).collect(), 0))
         }
-        "rectangular" => {
-            let hw = sigma_steps;
-            let len = 2 * hw + 1;
-            vec![1.0 / len as f64; len]
-        }
-        _ => vec![1.0],
+        "rectangular" => Ok((vec![1.0; 2 * sigma_steps + 1], sigma_steps)),
+        _ => Err(format!("Unknown kernel: {kernel}")),
     }
 }
 
-/// Convolve signal with kernel (mode="same").
-fn convolve_same(signal: &[f64], kernel: &[f64]) -> Vec<f64> {
-    let n = signal.len();
-    let kn = kernel.len();
-    let pad = kn / 2;
-    let mut out = vec![0.0; n];
-    for i in 0..n {
-        let mut acc = 0.0;
-        for j in 0..kn {
-            let si = i as isize + j as isize - pad as isize;
-            if si >= 0 && (si as usize) < n {
-                acc += signal[si as usize] * kernel[j];
-            }
-        }
-        out[i] = acc;
-    }
-    out
+/// Firing rate (Hz) at every step of a train smoothed with a kernel of area one.
+///
+/// `"gaussian"` and `"rectangular"` lie symmetrically around a spike. `"exponential"` begins at
+/// the spike and decays after it, so its rate depends on past spikes only. `sigma_ms` is the
+/// standard deviation, the half width or the time constant; the whole steps in it count, at least
+/// one. An unknown kernel, a step that is not above zero and a negative width are refused.
+pub fn instantaneous_rate(
+    binary_train: &[f64],
+    dt: f64,
+    kernel: &str,
+    sigma_ms: f64,
+) -> Result<Vec<f64>, String> {
+    let sigma_steps = steps_within(sigma_ms, dt * 1000.0)?.max(1);
+    let (mut samples, origin) = kernel_samples(kernel, sigma_steps)?;
+    let area = samples.iter().sum::<f64>() * dt;
+    samples.iter_mut().for_each(|sample| *sample /= area);
+
+    let n = binary_train.len();
+    let rate = |step: usize| {
+        // Sample j of the kernel meets the spike at `newest - j`.
+        let newest = step + origin;
+        let used = (newest + 1).saturating_sub(n)..samples.len().min(newest + 1);
+        used.map(|j| samples[j] * binary_train[newest - j]).sum()
+    };
+    Ok((0..n).map(rate).collect())
 }
 
-/// Instantaneous firing rate via kernel convolution (Hz).
-pub fn instantaneous_rate(binary_train: &[f64], dt: f64, kernel: &str, sigma_ms: f64) -> Vec<f64> {
-    let sigma_steps = (sigma_ms / (dt * 1000.0)).round().max(1.0) as usize;
-    let mut k = build_kernel(kernel, sigma_steps);
-    // Normalise to produce Hz: divide by dt
-    let s: f64 = k.iter().sum();
-    if s > 0.0 {
-        let norm = s * dt;
-        k.iter_mut().for_each(|v| *v /= norm);
-    }
-    // Re-normalise because build_kernel already normalised by sum
-    // The Python does: k /= k.sum() * dt, applied to un-normalised kernel.
-    // So we need to undo the build_kernel normalisation and redo correctly.
-    let mut k_raw = build_kernel(kernel, sigma_steps);
-    let s_raw: f64 = k_raw.iter().sum();
-    let norm = s_raw * dt;
-    k_raw.iter_mut().for_each(|v| *v /= norm);
-
-    convolve_same(binary_train, &k_raw)
-}
-
-/// Population-level instantaneous firing rate (Hz).
-pub fn population_rate(trains: &[Vec<f64>], dt: f64, sigma_ms: f64) -> Vec<f64> {
-    if trains.is_empty() {
-        return vec![];
-    }
-    let min_len = trains.iter().map(|t| t.len()).min().unwrap_or(0);
-    if min_len == 0 {
-        return vec![];
-    }
-    let mut total = vec![0.0; min_len];
-    for t in trains {
-        for (i, &v) in t.iter().take(min_len).enumerate() {
-            total[i] += v;
-        }
-    }
+/// Firing rate (Hz) of a population: the sum of all trains smoothed with a Gaussian.
+///
+/// The shortest train sets the length. No trains give an empty rate.
+pub fn population_rate(trains: &[Vec<f64>], dt: f64, sigma_ms: f64) -> Result<Vec<f64>, String> {
+    let Some(min_len) = trains.iter().map(Vec::len).min() else {
+        return Ok(vec![]);
+    };
+    let total: Vec<f64> = (0..min_len)
+        .map(|step| trains.iter().map(|train| train[step]).sum())
+        .collect();
     instantaneous_rate(&total, dt, "gaussian", sigma_ms)
 }
 
-/// Peri-stimulus time histogram.
-/// Returns (rates_hz, bin_centers_ms).
-pub fn psth(trials: &[Vec<f64>], bin_ms: f64, dt: f64) -> (Vec<f64>, Vec<f64>) {
-    if trials.is_empty() {
-        return (vec![], vec![]);
-    }
-    let max_len = trials.iter().map(|t| t.len()).max().unwrap_or(0);
-    let bin_steps = (bin_ms / (dt * 1000.0)).round().max(1.0) as usize;
-    let n_bins = max_len / bin_steps;
-    if n_bins == 0 {
-        return (vec![], vec![]);
-    }
-    let mut counts = vec![0.0; n_bins];
+/// Peri-stimulus time histogram: the firing rate in time bins, averaged over trials.
+///
+/// The whole steps in `bin_ms` make a bin, at least one. Every bin averages the trials that last
+/// to its end. Returns the rates (Hz) and the centres of the bins (ms); both follow the width that
+/// the bins really have. A step that is not above zero and a negative width are refused.
+pub fn psth(trials: &[Vec<f64>], bin_ms: f64, dt: f64) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let bin_steps = steps_within(bin_ms, dt * 1000.0)?.max(1);
+    let n_bins = trials
+        .iter()
+        .map(|t| t.len() / bin_steps)
+        .max()
+        .unwrap_or(0);
+    let (mut counts, mut covering) = (vec![0.0_f64; n_bins], vec![0.0_f64; n_bins]);
     for trial in trials {
-        let usable = trial.len().min(n_bins * bin_steps);
-        let n_full = usable / bin_steps;
-        for b in 0..n_full {
-            let s: f64 = trial[b * bin_steps..(b + 1) * bin_steps].iter().sum();
-            counts[b] += s;
+        for (b, bin) in trial.chunks_exact(bin_steps).enumerate() {
+            counts[b] += bin.iter().sum::<f64>();
+            covering[b] += 1.0;
         }
     }
-    let n_trials = trials.len() as f64;
-    let bin_sec = bin_ms / 1000.0;
-    let rates: Vec<f64> = counts.iter().map(|&c| c / (n_trials * bin_sec)).collect();
-    let centers: Vec<f64> = (0..n_bins).map(|i| (i as f64 + 0.5) * bin_ms).collect();
-    (rates, centers)
+    let width = bin_steps as f64 * dt;
+    let rates = counts
+        .iter()
+        .zip(&covering)
+        .map(|(count, trials)| count / (trials * width));
+    let centres = (0..n_bins).map(|b| (b as f64 + 0.5) * width * 1000.0);
+    Ok((rates.collect(), centres.collect()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_instantaneous_rate_gaussian() {
-        let mut train = vec![0.0; 100];
-        train[50] = 1.0;
-        let rate = instantaneous_rate(&train, 0.001, "gaussian", 5.0);
-        assert_eq!(rate.len(), 100);
-        // Peak should be near index 50
-        let peak_idx = rate
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-            .unwrap()
-            .0;
-        assert!((peak_idx as i32 - 50).abs() <= 1);
-        assert!(rate[50] > 0.0);
+    fn close(got: &[f64], wanted: &[f64]) {
+        assert_eq!(got.len(), wanted.len());
+        for (one, other) in got.iter().zip(wanted) {
+            assert!(
+                (one - other).abs() <= 1e-9 * other.abs().max(1.0),
+                "{one} {other}"
+            );
+        }
+    }
+
+    /// The rate of a single spike in a train of silence.
+    fn answer(kernel: &str, spike: usize, steps: usize) -> Vec<f64> {
+        let mut train = vec![0.0; steps];
+        train[spike] = 1.0;
+        instantaneous_rate(&train, 0.001, kernel, 2.0).unwrap()
     }
 
     #[test]
-    fn test_instantaneous_rate_rectangular() {
-        let train = vec![1.0; 10];
-        let rate = instantaneous_rate(&train, 0.001, "rectangular", 1.0);
-        assert_eq!(rate.len(), 10);
-        // Middle values should be ~1000 Hz (1 spike per ms)
-        assert!(rate[5] > 500.0);
+    fn an_exponential_rate_begins_at_the_spike() {
+        let samples: Vec<f64> = (0..10).map(|i| (-f64::from(i) / 2.0).exp()).collect();
+        let area = samples.iter().sum::<f64>() * 0.001;
+        let mut wanted = vec![0.0; 20];
+        for (i, sample) in samples.iter().enumerate() {
+            wanted[7 + i] = sample / area;
+        }
+        close(&answer("exponential", 7, 20), &wanted);
     }
 
     #[test]
-    fn test_population_rate() {
-        let t1 = vec![1.0, 0.0, 1.0, 0.0, 1.0];
-        let t2 = vec![0.0, 1.0, 0.0, 1.0, 0.0];
-        let rate = population_rate(&[t1, t2], 0.001, 1.0);
-        assert_eq!(rate.len(), 5);
-        // Combined: all ones → high rate
-        assert!(rate[2] > 0.0);
+    fn the_other_kernels_lie_around_the_spike() {
+        let mut wanted = vec![0.0; 15];
+        wanted[5..10].fill(200.0);
+        close(&answer("rectangular", 7, 15), &wanted);
+        let gaussian = answer("gaussian", 7, 15);
+        let mirrored: Vec<f64> = gaussian.iter().rev().copied().collect();
+        close(&gaussian, &mirrored);
+        close(&[gaussian[9] / gaussian[7]], &[(-0.5_f64).exp()]);
+        close(&[gaussian.iter().sum::<f64>()], &[1000.0]);
     }
 
     #[test]
-    fn test_psth() {
-        let trial = vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
-        let (rates, centers) = psth(&[trial.clone(), trial], 5.0, 0.001);
-        assert_eq!(rates.len(), 2);
-        assert_eq!(centers.len(), 2);
-        assert!((centers[0] - 2.5).abs() < 0.01);
-        assert!(rates[0] > 0.0);
+    fn a_train_shorter_than_the_kernel_keeps_its_length() {
+        for kernel in ["gaussian", "exponential", "rectangular"] {
+            for steps in [0, 1, 3, 40] {
+                let rate = instantaneous_rate(&vec![1.0; steps], 0.001, kernel, 10.0).unwrap();
+                assert_eq!(rate.len(), steps);
+            }
+        }
     }
 
     #[test]
-    fn test_psth_empty() {
-        let (r, c) = psth(&[], 10.0, 0.001);
-        assert!(r.is_empty());
-        assert!(c.is_empty());
+    fn widths_count_whole_steps() {
+        // 0.3 ms at steps of 0.1 ms are three steps to each side, 0.29 ms two.
+        let mut train = vec![0.0; 21];
+        train[10] = 1.0;
+        for (sigma, wide) in [(0.3, 7), (0.29, 5), (0.0, 3)] {
+            let rate = instantaneous_rate(&train, 1e-4, "rectangular", sigma).unwrap();
+            assert_eq!(rate.iter().filter(|&&value| value > 1.0).count(), wide);
+        }
+    }
+
+    #[test]
+    fn a_population_adds_its_trains() {
+        let trains = [
+            vec![1.0, 0.0, 1.0, 0.0, 1.0, 1.0],
+            vec![0.0, 1.0, 0.0, 1.0, 0.0],
+        ];
+        let sum = instantaneous_rate(&[1.0; 5], 0.001, "gaussian", 1.0).unwrap();
+        close(&population_rate(&trains, 0.001, 1.0).unwrap(), &sum);
+        assert!(population_rate(&[], 0.001, 1.0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_histogram_has_the_width_of_its_steps() {
+        // 2.5 ms at steps of 1 ms make bins of 2 ms; a spike in each step is 1000 Hz.
+        let (rates, centres) = psth(&[vec![1.0; 7]], 2.5, 0.001).unwrap();
+        close(&rates, &[1000.0; 3]);
+        close(&centres, &[1.0, 3.0, 5.0]);
+    }
+
+    #[test]
+    fn a_trial_counts_as_far_as_it_lasts() {
+        let trials = [vec![1.0; 20], vec![0.0; 12], vec![]];
+        let (rates, centres) = psth(&trials, 5.0, 0.001).unwrap();
+        close(&rates, &[500.0, 500.0, 1000.0, 1000.0]);
+        close(&centres, &[2.5, 7.5, 12.5, 17.5]);
+        assert!(psth(&[], 5.0, 0.001).unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn unusable_arguments_are_refused() {
+        let refused = instantaneous_rate(&[1.0], 0.001, "triangular", 1.0).unwrap_err();
+        assert_eq!(refused, "Unknown kernel: triangular");
+        assert!(instantaneous_rate(&[1.0], 0.0, "gaussian", 1.0).is_err());
+        assert!(population_rate(&[vec![1.0]], 0.001, -1.0).is_err());
+        assert!(psth(&[], -5.0, 0.001).is_err());
     }
 }

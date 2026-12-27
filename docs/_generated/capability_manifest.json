@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6092
+    "test_files": 6093
   },
   "documentation": {
     "public_pages": [
@@ -7548,6 +7548,7 @@
       "tests/test_random_units.py",
       "tests/test_raster_stream_iterators.py",
       "tests/test_raster_stream_packet_parity.py",
+      "tests/test_rate_engine_binding.py",
       "tests/test_rate_model_lanes.py",
       "tests/test_rate_model_refusals.py",
       "tests/test_rate_model_state_refusals.py",

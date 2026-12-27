@@ -7768,9 +7768,22 @@ ValueError
     The kernel is unknown, or ``sigma_ms`` or ``dt`` is no usable length of time.
 
 ### Function `population_rate(trains, dt, sigma_ms)`
-Population-level instantaneous firing rate (Hz).
+Compute the summed firing rate of a population from spikes smoothed with a Gaussian.
 
-Sums all trains then applies Gaussian kernel smoothing.
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One binary train per neuron. The shortest sets the length of the result.
+dt : float, default=0.001
+    Length of a step (s).
+sigma_ms : float, default=10.0
+    Standard deviation of the Gaussian (ms).
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Spikes of all neurons per second at every step (Hz), a sum and not a mean over the
+    neurons. It is empty without trains.
 
 ### Function `psth(trials, bin_ms, dt)`
 Average the firing rate over trials in time bins (peri-stimulus time histogram).

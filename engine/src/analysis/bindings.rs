@@ -201,6 +201,8 @@ fn py_bin_spike_train(
         .into()
 }
 
+/// Return the firing rate (Hz) at every step of a train smoothed with a kernel.
+/// An unknown kernel and times without a usable step are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, kernel="gaussian", sigma_ms=10.0))]
 fn py_instantaneous_rate(
@@ -209,13 +211,18 @@ fn py_instantaneous_rate(
     dt: f64,
     kernel: &str,
     sigma_ms: f64,
-) -> Py<PyArray1<f64>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::rate::instantaneous_rate(data, dt, kernel, sigma_ms)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let train = binary_train.as_array().to_vec();
+    let rate = analysis::rate::instantaneous_rate(&train, dt, kernel, sigma_ms)
+        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok(rate.into_pyarray(py).into())
 }
 
+/// Two arrays returned together, such as values and the times they belong to.
+type ArrayPair = (Py<PyArray1<f64>>, Py<PyArray1<f64>>);
+
+/// Return the mean rate (Hz) of the trials in time bins and the centres of the bins (ms).
+/// Times without a usable step are refused.
 #[pyfunction]
 #[pyo3(signature = (trials, bin_ms=10.0, dt=0.001))]
 fn py_psth(
@@ -223,16 +230,14 @@ fn py_psth(
     trials: Vec<PyReadonlyArray1<'_, f64>>,
     bin_ms: f64,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let vecs: Vec<Vec<f64>> = trials
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let (rates, centers) = analysis::rate::psth(&vecs, bin_ms, dt);
-    (
+) -> PyResult<ArrayPair> {
+    let vecs: Vec<Vec<f64>> = trials.iter().map(|t| t.as_array().to_vec()).collect();
+    let (rates, centers) =
+        analysis::rate::psth(&vecs, bin_ms, dt).map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok((
         rates.into_pyarray(py).into(),
         centers.into_pyarray(py).into(),
-    )
+    ))
 }
 
 /// Refuse input with a message unless it is valid.

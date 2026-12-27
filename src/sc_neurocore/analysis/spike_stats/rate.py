@@ -95,9 +95,22 @@ def instantaneous_rate(
 def population_rate(
     trains: list[np.ndarray[Any, Any]], dt: float = 0.001, sigma_ms: float = 10.0
 ) -> np.ndarray[Any, Any]:
-    """Population-level instantaneous firing rate (Hz).
+    """Compute the summed firing rate of a population from spikes smoothed with a Gaussian.
 
-    Sums all trains then applies Gaussian kernel smoothing.
+    Parameters
+    ----------
+    trains : list[np.ndarray[Any, Any]]
+        One binary train per neuron. The shortest sets the length of the result.
+    dt : float, default=0.001
+        Length of a step (s).
+    sigma_ms : float, default=10.0
+        Standard deviation of the Gaussian (ms).
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Spikes of all neurons per second at every step (Hz), a sum and not a mean over the
+        neurons. It is empty without trains.
     """
     if not trains:
         return np.array([])

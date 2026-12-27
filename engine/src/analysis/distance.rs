@@ -358,8 +358,8 @@ pub fn adaptive_spike_distance(
 pub fn schreiber_similarity(train_a: &[i32], train_b: &[i32], dt: f64, sigma_ms: f64) -> f64 {
     let fa: Vec<f64> = train_a.iter().map(|&v| v as f64).collect();
     let fb: Vec<f64> = train_b.iter().map(|&v| v as f64).collect();
-    let ra = instantaneous_rate(&fa, dt, "gaussian", sigma_ms);
-    let rb = instantaneous_rate(&fb, dt, "gaussian", sigma_ms);
+    let ra = instantaneous_rate(&fa, dt, "gaussian", sigma_ms).unwrap_or_default();
+    let rb = instantaneous_rate(&fb, dt, "gaussian", sigma_ms).unwrap_or_default();
     let n = ra.len().min(rb.len());
     if n == 0 {
         return 0.0;
