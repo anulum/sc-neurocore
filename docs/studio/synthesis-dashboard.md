@@ -392,7 +392,17 @@ Returns timing analysis:
 {
   "success": true,
   "max_freq_mhz": 48.3,
-  "critical_path": "clk -> neuron.v_reg -> spike_out",
+  "critical_path": "Info: Critical path report for clock 'clk$SB_IO_IN_$glb_clk' (posedge -> posedge):",
   "log_excerpt": "..."
 }
 ```
+
+`max_freq_mhz` is the frequency of the slowest clock after routing, because a
+design with several clocks runs only as fast as that one allows.
+`critical_path` is the router's heading for the longest path of the same clock.
+A design without a clock has no frequency (`null`) and names its longest path.
+
+*Note, 27 December 2026.* Up to version 4.3.0 `max_freq_mhz` was the last clock
+that the router's log lists. For a design with several clocks that could be a
+quicker one, so the reported frequency was too high. Designs with one clock are
+not affected.

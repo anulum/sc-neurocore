@@ -973,19 +973,7 @@ def run_pnr(
             )
             log = _sanitize_pnr_log(result.stdout + result.stderr, host_prefixes=host_prefixes)
 
-            max_freq = None
-            critical_path = None
-            for line in log.split("\n"):
-                if "Max frequency" in line:
-                    parts = line.split(":")
-                    if len(parts) >= 2:
-                        try:
-                            max_freq = float(parts[-1].strip().split()[0])
-                        except (ValueError, IndexError):
-                            pass
-                if "critical path" in line.lower():
-                    critical_path = line.strip()
-
+            max_freq, critical_path = _routed_timing(log)
             outcome: dict[str, Any] = {
                 "success": result.returncode == 0,
                 "max_freq_mhz": max_freq,
@@ -1011,6 +999,45 @@ def run_pnr(
             return {"success": False, "error": "PnR timed out (120s)"}
         except OSError:
             return {"success": False, "error": "PnR command or output failed"}
+
+
+#: One clock of nextpnr's timing report. A net's name can hold any text, so the
+#: line is matched from its start.
+_CLOCK_FREQUENCY = re.compile(
+    r"(?:Info|Warning|ERROR): Max frequency for clock +'(?P<clock>.*)': (?P<mhz>\d+\.\d+) MHz"
+)
+
+
+def _routed_timing(log: str) -> tuple[float | None, str | None]:
+    """Read the frequency a routed design reaches and the path that limits it.
+
+    nextpnr reports every clock twice, after placement and after routing, and in
+    no order of speed. A design runs only as fast as its slowest clock allows.
+
+    Parameters
+    ----------
+    log : str
+        nextpnr's standard output and error.
+
+    Returns
+    -------
+    tuple[float | None, str | None]
+        The lowest of the clocks' last reported frequencies in MHz with the line
+        that opens the critical path of that clock. A design without a clock has
+        no frequency, and its last critical path is named.
+    """
+    clocks: dict[str, float] = {}
+    paths: list[str] = []
+    for line in log.splitlines():
+        if clock := _CLOCK_FREQUENCY.match(line):
+            clocks[clock["clock"]] = float(clock["mhz"])
+        elif "critical path" in line.lower():
+            paths.append(line.strip())
+    if not clocks:
+        return None, paths[-1] if paths else None
+    slowest = min(clocks, key=clocks.__getitem__)
+    own = [path for path in paths if f"clock '{slowest}'" in path]
+    return clocks[slowest], own[-1] if own else None
 
 
 #: nextpnr-ice40 log lines that mean the logic does not fit the device: the
