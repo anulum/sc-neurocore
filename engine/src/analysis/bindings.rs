@@ -15,7 +15,7 @@ mod decoding;
 mod neural_decoders;
 mod patterns;
 
-use arrays::contiguous;
+use arrays::{contiguous, matrix_size};
 
 use crate::analysis;
 use numpy::{
@@ -1847,7 +1847,7 @@ fn py_gpfa<'py>(
 /// Parity contract with `sc_neurocore.analysis.spike_stats.gpfa.gpfa_em`: identical
 /// inputs (the PCA init computed once in Python) produce the same trajectories,
 /// parameters and exact-marginal log-likelihoods up to floating-point round-off.
-/// `tau` counts bins.
+/// `tau` counts bins. Arrays that do not have the stated sizes are refused.
 #[pyfunction]
 #[pyo3(signature = (y, n_neurons, n_bins, c0, d0, r0_diag, tau, n_latents, max_iter, tol))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -1870,17 +1870,26 @@ fn py_gpfa_em<'py>(
     Bound<'py, PyArray1<f64>>,
     Vec<f64>,
 )> {
-    let (x_post, c, d, r, log_liks) = analysis::gpfa::gpfa_em_from_init(
-        y.as_slice()?,
-        c0.as_slice()?,
-        d0.as_slice()?,
-        r0_diag.as_slice()?,
-        tau.as_slice()?,
+    require(
+        n_neurons.min(n_bins).min(n_latents) >= 1,
+        format!("n_neurons, n_bins and n_latents must be at least 1, got {n_neurons}, {n_bins} and {n_latents}"),
+    )?;
+    let sizes = [
+        matrix_size(n_neurons, n_bins)?,
+        matrix_size(n_neurons, n_latents)?,
         n_neurons,
-        n_bins,
+        n_neurons,
         n_latents,
-        max_iter,
-        tol,
+    ];
+    // A copy, so that a view such as the diagonal of a matrix is taken too.
+    let given = [y, c0, d0, r0_diag, tau].map(|values| values.as_array().to_vec());
+    require(
+        given.each_ref().map(Vec::len) == sizes,
+        format!("the arrays do not fit {n_neurons} neurons, {n_bins} bins and {n_latents} latents"),
+    )?;
+    let [y, c0, d0, r0_diag, tau] = given;
+    let (x_post, c, d, r, log_liks) = analysis::gpfa::gpfa_em_from_init(
+        &y, &c0, &d0, &r0_diag, &tau, n_neurons, n_bins, n_latents, max_iter, tol,
     );
     Ok((
         x_post.into_pyarray(py),

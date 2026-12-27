@@ -59,6 +59,26 @@ def test_the_iterations_have_the_values_of_python() -> None:
         np.testing.assert_allclose(one, other, rtol=1e-6, atol=1e-8)
 
 
+@pytest.mark.parametrize("short", range(5))
+def test_the_iterations_refuse_arrays_of_other_sizes(short: int) -> None:
+    """One value less in any array is named, not read past its end."""
+    arrays = [np.ones(size) for size in (12, 6, 3, 3, 2)]
+    arrays[short] = arrays[short][1:]
+    y, c0, d0, noise, tau = arrays
+    with pytest.raises(ValueError, match="do not fit 3 neurons, 4 bins and 2 latents"):
+        engine.py_gpfa_em(y, 3, 4, c0, d0, noise, tau, 2, 5, 0.0)
+
+
+@pytest.mark.parametrize("sizes", [(0, 4, 2), (3, 0, 2), (3, 4, 0)])
+def test_the_iterations_refuse_a_size_of_zero(sizes: tuple[int, int, int]) -> None:
+    """Without neurons, bins or latents there is nothing to fit."""
+    neurons, bins, latents = sizes
+    shapes = (neurons * bins, neurons * latents, neurons, neurons, latents)
+    y, c0, d0, noise, tau = (np.ones(size) for size in shapes)
+    with pytest.raises(ValueError, match="must be at least 1, got"):
+        engine.py_gpfa_em(y, neurons, bins, c0, d0, noise, tau, latents, 5, 0.0)
+
+
 @pytest.mark.parametrize("bin_ms", [5.0, 20.0, 40.0])
 def test_a_projection_has_the_values_of_python(bin_ms: float) -> None:
     """The timescales of a fit are times, whatever the width of the bins."""
