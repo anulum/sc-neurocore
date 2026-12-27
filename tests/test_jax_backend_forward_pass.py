@@ -31,6 +31,32 @@ def test_jax_forward_pass_returns_layer_spikes_and_final_voltage() -> None:
 
 
 @pytest.mark.parametrize(
+    ("v_rest", "v_reset"), [(0.0, 0.0), (0.0, -1.0), (0.0, 0.5), (-0.5, 0.0), (0.3, -0.4)]
+)
+def test_jax_forward_pass_leaks_to_rest_and_resets_after_a_spike(
+    v_rest: float, v_reset: float
+) -> None:
+    """Two layers follow the equation of the neuron, written out with NumPy."""
+    rng = np.random.default_rng(11)
+    signal = rng.uniform(0.0, 1.0, (4, 3))
+    weights = [rng.uniform(-0.2, 0.7, (5, 3)), rng.uniform(-0.2, 0.9, (2, 5))]
+    all_spikes, final_v = jax_forward_pass(
+        weights, signal, 7, v_rest=v_rest, v_reset=v_reset, v_threshold=0.8, alpha=0.85
+    )
+    for matrix, given in zip(weights, all_spikes, strict=True):
+        v = np.full((4, len(matrix)), v_rest)
+        fired = np.zeros((7, *v.shape))
+        for step in range(7):
+            v = v_rest + 0.85 * (v - v_rest) + signal @ matrix.T
+            fired[step] = v >= 0.8
+            v = np.where(v >= 0.8, v_reset, v)
+        assert np.array_equal(to_host(given), fired)
+        assert 0 < fired.sum() < fired.size
+        signal = fired.mean(axis=0)
+    np.testing.assert_allclose(to_host(final_v), v, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
     ("weights", "x", "kwargs", "match"),
     [
         ([], np.ones((1, 2), dtype=np.float64), {}, "weights"),

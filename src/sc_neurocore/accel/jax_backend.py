@@ -583,8 +583,9 @@ if HAS_JAX:
     ) -> tuple[list[jax.Array], jax.Array]:
         """Run a stack of layers of leaky integrate-and-fire neurons.
 
-        Each layer: ``s = Heaviside(v - threshold)``, ``v = alpha * v * (1-s) + W @ s_prev``.
-        The next layer gets the mean rate of the spikes over all steps.
+        A step of a layer: ``v = v_rest + alpha * (v - v_rest) + W @ s_prev``, then a spike
+        and ``v = v_reset`` where ``v`` reaches the threshold. The first layer gets ``x``, the
+        next ones the mean rate of the spikes over all steps.
 
         Parameters
         ----------
@@ -595,13 +596,13 @@ if HAS_JAX:
         n_steps : int
             Number of steps of each layer.
         v_rest : float, default=0.0
-            Voltage at the start.
+            Voltage at the start, to which a neuron returns without input.
         v_reset : float, default=0.0
             Voltage after a spike.
         v_threshold : float, default=1.0
             A voltage that reaches it is a spike.
         alpha : float, default=0.9
-            Part of the voltage that is left after a step.
+            Part of the distance to rest that is left after a step.
 
         Returns
         -------
@@ -630,14 +631,14 @@ if HAS_JAX:
 
             for _t in range(n_steps):
                 current = spikes @ W.T
-                v = alpha * v * (1.0 - v_reset) + current
+                v = v_rest + alpha * (v - v_rest) + current
                 s = (v >= v_threshold).astype(jnp.float32)
                 v = jnp.where(s > 0.5, v_reset, v)
                 layer_spikes.append(s)
 
-            # Output spikes = mean firing rate over time
-            spikes = jnp.stack(layer_spikes, axis=0).mean(axis=0)
             all_spikes.append(jnp.stack(layer_spikes, axis=0))
+            # The next layer sees the mean firing rate over time.
+            spikes = all_spikes[-1].mean(axis=0, dtype=x.dtype)
 
         return all_spikes, v
 
