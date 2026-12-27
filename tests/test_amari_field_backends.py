@@ -79,10 +79,8 @@ def test_nonfinite_input_is_rejected_before_native_dispatch() -> None:
 def test_ci_builds_self_contained_go_and_mojo_libraries() -> None:
     """CI builds the Amari field's Go and Mojo libraries in the native build loop."""
     workflow = ci_job_text("test")
-    build_loop = next(
-        line for line in workflow.splitlines() if "for model in" in line and "wilson_cowan" in line
-    )
-    assert " amari_field " in f" {build_loop} "
+    build_loop = next(line for line in workflow.splitlines() if " non_resetting_lif " in line)
+    assert " amari_field " in build_loop
 
 
 def test_standalone_rust_safety_matches_python(tmp_path: Path) -> None:

@@ -59,7 +59,12 @@ _PRUNED_DIRS = frozenset({".pixi", "__pycache__", ".git", "node_modules", "targe
 
 # Authoritative build recipes embedded in the model / accel modules.
 _GO_HINT = re.compile(r"buildmode=c-shared -o (lib[a-z0-9_]+\.so) ([a-z0-9_]+\.go)")
-_MOJO_HINT = re.compile(r"emit shared-lib -o (lib[a-z0-9_]+\.so) ([a-z0-9_]+\.mojo)")
+_MOJO_HINT = re.compile(
+    r"emit shared-lib(?: --target-cpu \S+)? -o (lib[a-z0-9_]+\.so) ([a-z0-9_]+\.mojo)"
+)
+_MOJO_IMPORTS = re.compile(
+    r"mojo build -I (\S+) --emit shared-lib(?: --target-cpu \S+)? -o (lib[a-z0-9_]+\.so)"
+)
 _REQUIRED_NAME_ALIASES = {
     # The maintained public model is `ermentrout_kopell_map`; its historical
     # Mojo source retains the explicit `_neuron` suffix.
@@ -75,6 +80,7 @@ class BackendTarget:
     name: str  # neuron/source stem, e.g. "hindmarsh_rose"
     source: Path  # absolute path to the .go / .mojo source
     output: Path  # absolute path of the lib<name>.so to produce (beside source)
+    imports: str = ""  # folder of imported Mojo packages, relative to the source's folder
 
 
 @dataclass(frozen=True)
@@ -154,6 +160,51 @@ def _is_library_loader(function: ast.expr) -> bool:
     return isinstance(function, ast.Name) and function.id == "load_mojo_library"
 
 
+def _is_kernel_opener(function: ast.expr) -> bool:
+    """Return whether a call target is ``open_native_kernel``, by its name or through its module."""
+    if isinstance(function, ast.Attribute):
+        return function.attr == "open_native_kernel"
+    return isinstance(function, ast.Name) and function.id == "open_native_kernel"
+
+
+def _opened_path(node: ast.AST) -> ast.expr | None:
+    """Return the expression of the path that a call opens as a library, without a ``str`` around it."""
+    if not isinstance(node, ast.Call) or not node.args:
+        return None
+    path = node.args[0]
+    if _is_kernel_opener(node.func):
+        return path
+    if len(node.args) != 1 or not _is_library_loader(node.func):
+        return None
+    if (
+        isinstance(path, ast.Call)
+        and isinstance(path.func, ast.Name)
+        and path.func.id == "str"
+        and len(path.args) == 1
+    ):
+        return path.args[0]
+    return path
+
+
+def _name_beside_the_module(path: ast.expr) -> str | None:
+    """Return the file name that a path gives beside the module itself, else ``None``."""
+    name: ast.expr
+    if isinstance(path, ast.BinOp) and isinstance(path.op, ast.Div):
+        expected, folder, name = "Path(__file__).resolve().parent", path.left, path.right
+    elif (
+        isinstance(path, ast.Call)
+        and isinstance(path.func, ast.Attribute)
+        and path.func.attr == "with_name"
+        and len(path.args) == 1
+    ):
+        expected, folder, name = "Path(__file__)", path.func.value, path.args[0]
+    else:
+        return None
+    if ast.unparse(folder) != expected:
+        return None
+    return name.value if isinstance(name, ast.Constant) and isinstance(name.value, str) else None
+
+
 def _self_contained_cdll_name(node: ast.AST) -> str | None:
     """Return the library name from a direct package-local loader call.
 
@@ -168,40 +219,17 @@ def _self_contained_cdll_name(node: ast.AST) -> str | None:
 
         load_mojo_library(str(Path(__file__).with_name("libmodel.so")))
 
+    A wrapper that opens its library through the package's shared opener names
+    the path as the first argument, and both idioms of the path are matched::
+
+        open_native_kernel(Path(__file__).resolve().parent / "libmodel.so", ...)
+
     Matching the complete call (rather than every arbitrary ``with_name`` in a
     module) keeps discovery tied to an actual runtime loader.
     """
-    if not (isinstance(node, ast.Call) and len(node.args) == 1 and _is_library_loader(node.func)):
-        return None
-    path_expr = node.args[0]
-    if (
-        isinstance(path_expr, ast.Call)
-        and isinstance(path_expr.func, ast.Name)
-        and path_expr.func.id == "str"
-        and len(path_expr.args) == 1
-    ):
-        path_expr = path_expr.args[0]
-    if not (
-        isinstance(path_expr, ast.Call)
-        and isinstance(path_expr.func, ast.Attribute)
-        and path_expr.func.attr == "with_name"
-        and len(path_expr.args) == 1
-        and isinstance(path_expr.args[0], ast.Constant)
-        and isinstance(path_expr.args[0].value, str)
-    ):
-        return None
-    receiver = path_expr.func.value
-    if not (
-        isinstance(receiver, ast.Call)
-        and isinstance(receiver.func, ast.Name)
-        and receiver.func.id == "Path"
-        and len(receiver.args) == 1
-        and isinstance(receiver.args[0], ast.Name)
-        and receiver.args[0].id == "__file__"
-    ):
-        return None
-    name = path_expr.args[0].value
-    return name if name.startswith("lib") and name.endswith(".so") else None
+    path = _opened_path(node)
+    name = None if path is None else _name_beside_the_module(path)
+    return name if name is not None and name.startswith("lib") and name.endswith(".so") else None
 
 
 def _loader_output_paths(language: str, py_files: Sequence[Path], accel_root: Path) -> set[Path]:
@@ -268,6 +296,7 @@ def discover_targets(
     # appear beside the ``.mojo`` source), so read both for the source pairing.
     recipe_text = _read_text(py_files + _iter_files(accel_root, suffix))
     source_for_output = {out: src for src, out in _hint_pairs(recipe_text, pattern).items()}
+    imports = {out: folder for folder, out in _MOJO_IMPORTS.findall(recipe_text)}
 
     targets: list[BackendTarget] = []
     for output in sorted(_loader_output_paths(language, py_files, accel_root)):
@@ -290,6 +319,7 @@ def discover_targets(
                 name=_target_name(source, output, suffix),
                 source=source,
                 output=output,
+                imports=imports.get(output.name, "") if language == "mojo" else "",
             )
         )
     return targets
@@ -337,9 +367,11 @@ def _go_command(output: Path) -> list[str]:
 
 
 def _mojo_command(target: BackendTarget, mojo_command: Sequence[str]) -> list[str]:
+    """Return the build of one Mojo library, run in the folder of its source."""
     return [
         *mojo_command,
         "build",
+        *(["-I", target.imports] if target.imports else []),
         "--emit",
         "shared-lib",
         # Pin a portable ISA baseline (x86-64-v3 == AVX2/FMA/BMI, no AVX-512). Mojo's

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -119,6 +120,101 @@ def test_model57_backends_are_required_by_ci() -> None:
     )
     required = set(required_line.removeprefix("REQUIRED=").split(","))
     assert {"benda_herz", "sc_stochastic_rate_adaptation"} <= required
+
+
+_SHARED_OPENERS = {
+    "folder": 'open_native_kernel(Path(__file__).resolve().parent / "libunit.so", "unit_c", [])',
+    "module": 'native_kernel.open_native_kernel(Path(__file__).with_name("libunit.so"), "unit_c", [])',
+}
+_OTHER_CALLS = {
+    "another folder": 'open_native_kernel(Path(root).resolve().parent / "libunit.so", "unit_c", [])',
+    "a computed name": 'open_native_kernel(Path(__file__).resolve().parent / name, "unit_c", [])',
+    "another function": 'open_kernel(Path(__file__).resolve().parent / "libunit.so", "unit_c", [])',
+    "a variable": 'open_native_kernel(library, "unit_c", [])',
+    "no library": 'open_native_kernel(Path(__file__).resolve().parent / "unit.txt", "unit_c", [])',
+    "no argument": "open_native_kernel()",
+}
+
+
+def _one_wrapper(accel: Path, call: str, language: str) -> None:
+    """Write a package with one source and a wrapper that makes the given call."""
+    folder = accel / language / "unit"
+    folder.mkdir(parents=True)
+    (folder / f"unit.{language}").write_text("source\n")
+    (folder / "__init__.py").write_text(f"_KERNEL = {call}\n")
+
+
+@pytest.mark.parametrize("language", ("go", "mojo"))
+@pytest.mark.parametrize("idiom", sorted(_SHARED_OPENERS))
+def test_a_library_behind_the_shared_opener_is_built(
+    tmp_path: Path, idiom: str, language: str
+) -> None:
+    """A wrapper that opens its library through the package's opener names a backend to build."""
+    accel = tmp_path / "package" / "accel"
+    _one_wrapper(accel, _SHARED_OPENERS[idiom], language)
+    (target,) = MOD.discover_targets(language, accel_root=accel)
+    assert target.name == "unit"
+    assert target.source == accel / language / "unit" / f"unit.{language}"
+    assert target.output == accel / language / "unit" / "libunit.so"
+
+
+@pytest.mark.parametrize("call", sorted(_OTHER_CALLS))
+def test_a_call_that_names_no_library_beside_its_module_is_no_backend(
+    tmp_path: Path, call: str
+) -> None:
+    """A path that the source does not state in full, or another function, gives nothing to build."""
+    accel = tmp_path / "package" / "accel"
+    _one_wrapper(accel, _OTHER_CALLS[call], "go")
+    assert MOD.discover_targets("go", accel_root=accel) == []
+
+
+def test_a_mojo_recipe_may_name_its_processor(tmp_path: Path) -> None:
+    """A recipe pairs a library with a source of another name, with or without a processor level."""
+    accel = tmp_path / "package" / "accel"
+    _one_wrapper(accel, _SHARED_OPENERS["folder"], "mojo")
+    folder = accel / "mojo" / "unit"
+    (folder / "unit.mojo").rename(folder / "unit_abi.mojo")
+    assert MOD.discover_targets("mojo", accel_root=accel) == []
+    for level in ("", "--target-cpu x86-64-v3 "):
+        (folder / "unit_abi.mojo").write_text(
+            f"# mojo build --emit shared-lib {level}-o libunit.so unit_abi.mojo\n"
+        )
+        (target,) = MOD.discover_targets("mojo", accel_root=accel)
+        assert target.name == "unit"
+        assert target.source == folder / "unit_abi.mojo"
+
+
+def test_a_mojo_recipe_names_the_folder_of_its_imports(tmp_path: Path) -> None:
+    """The build passes the folder on that the recipe in the head of the source names.
+
+    The command of the builder is a program that prints its arguments and fails, so that the
+    report of the build holds them.
+    """
+    accel = tmp_path / "package" / "accel"
+    _one_wrapper(accel, _SHARED_OPENERS["folder"], "mojo")
+    printer = (sys.executable, "-c", "import sys; sys.exit(' '.join(sys.argv[1:]))")
+    arguments = "--emit shared-lib --target-cpu x86-64-v3 -o libunit.so unit.mojo"
+    for option in ("", "-I ../kernels "):
+        (accel / "mojo" / "unit" / "unit.mojo").write_text(
+            f"# Build: mojo build {option}--emit shared-lib -o libunit.so unit.mojo\n"
+        )
+        (target,) = MOD.discover_targets("mojo", accel_root=accel)
+        result = MOD.build_target(target, mojo_command=printer)
+        assert not result.ok
+        assert result.detail.splitlines()[-1] == f"build {option}{arguments}"
+
+
+@pytest.mark.parametrize("language", ("go", "mojo"))
+def test_every_backend_that_ci_requires_is_discovered(language: str) -> None:
+    """The names that the CI step requires are all found, so that no wrapper drops out unseen."""
+    line = next(
+        line for line in ci_job_text("test").splitlines() if line.strip().startswith("REQUIRED=")
+    )
+    required = set(line.strip().removeprefix("REQUIRED=").split(","))
+    names = {target.name for target in MOD.discover_targets(language)}
+    # The Mojo source of one map has the ending that its requirement leaves out.
+    assert required - names <= {"ermentrout_kopell_map"}
+    assert required - {name.removesuffix("_neuron") for name in names} <= names
 
 
 def test_iter_files_prunes_vendored_dirs(tmp_path: Path) -> None:

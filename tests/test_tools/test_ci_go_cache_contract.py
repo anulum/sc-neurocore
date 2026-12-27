@@ -32,14 +32,17 @@ def test_ci_setup_go_caches_tracked_backend_manifests() -> None:
 
 
 def test_ci_builds_rk4_neuron_parity_backends() -> None:
-    """The RK4 parity backends are built for Go and Mojo, through the explicit loop."""
+    """The RK4 parity backends are required of the builder, for Go and for Mojo."""
     steps = ci_job("test")["steps"]
     build_step = next(
         step for step in steps if step.get("name") == "Build accelerator backends (Go + Mojo)"
     )
     run_text = build_step["run"]
 
-    assert "partition rk4_neurons" in run_text
+    required = run_text.partition("REQUIRED=")[2].partition("\n")[0].split(",")
+    assert "rk4_neurons" in required
+    for language in ("go", "mojo"):
+        assert f'build_accel_backends.py --language {language} --require "$REQUIRED"' in run_text
     assert 'go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" .' in run_text
     assert '"$MOJO_BIN" build --emit shared-lib --target-cpu x86-64-v3' in run_text
     assert '--mojo-command "$MOJO_BIN"' in run_text

@@ -6,7 +6,7 @@
     "translated_stub": 308,
     "implementation_fn": 35,
     "implementation_def": 135,
-    "built_by_builder": 44,
+    "built_by_builder": 58,
     "implementation_fn_built_by_builder": 0,
     "translated_stub_declared_mirror": 308,
     "transcription_rule_header_source_of_truth": 0,
@@ -16,7 +16,7 @@
     "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
-    "library_literals_attributed_to_mojo": 44,
+    "library_literals_attributed_to_mojo": 58,
     "models": 177,
     "models_selector": 23,
     "models_fixed_order": 10,
@@ -29,8 +29,10 @@
       "path": "src/sc_neurocore/accel/mojo/adaptive_threshold_if/adaptive_threshold_if.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/adaptive_threshold_if/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -40,8 +42,10 @@
       "path": "src/sc_neurocore/accel/mojo/adc_to_spike/adc_to_spike.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/adc_to_spike/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -51,8 +55,10 @@
       "path": "src/sc_neurocore/accel/mojo/aihara_map/aihara_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/aihara_map/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -62,8 +68,10 @@
       "path": "src/sc_neurocore/accel/mojo/alpha/alpha.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/alpha/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -132,8 +140,10 @@
       "path": "src/sc_neurocore/accel/mojo/dcls_tent/dcls_tent.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/dcls_tent/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -178,8 +188,10 @@
       "path": "src/sc_neurocore/accel/mojo/jansen_rit/jansen_rit.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/jansen_rit/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -4929,8 +4941,10 @@
       "path": "src/sc_neurocore/accel/mojo/mixed_dense/mixed_dense.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/mixed_dense/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -4940,8 +4954,10 @@
       "path": "src/sc_neurocore/accel/mojo/nagumo_sato_map/nagumo_sato_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/nagumo_sato_map/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5268,8 +5284,10 @@
       "path": "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5279,8 +5297,10 @@
       "path": "src/sc_neurocore/accel/mojo/rk4_neurons/rk4_neurons.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5290,8 +5310,10 @@
       "path": "src/sc_neurocore/accel/mojo/sc_adaptive_threshold_map/sc_adaptive_threshold_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/sc_adaptive_threshold_map/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5301,8 +5323,10 @@
       "path": "src/sc_neurocore/accel/mojo/sc_chaotic_map/sc_chaotic_map.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/sc_chaotic_map/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5393,8 +5417,10 @@
       "path": "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5404,8 +5430,10 @@
       "path": "src/sc_neurocore/accel/mojo/wong_wang/wong_wang.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/wong_wang/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5614,22 +5642,22 @@
     {
       "python": "src/sc_neurocore/accel/mojo/adaptive_threshold_if/__init__.py",
       "library": "libadaptive_threshold_if.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/adaptive_threshold_if/adaptive_threshold_if.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/adc_to_spike/__init__.py",
       "library": "libadc_to_spike.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/adc_to_spike/adc_to_spike.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/aihara_map/__init__.py",
       "library": "libaihara_map.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/aihara_map/aihara_map.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/alpha/__init__.py",
       "library": "libalpha.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/alpha/alpha.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/amari_field/__init__.py",
@@ -5659,7 +5687,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/dcls_tent/__init__.py",
       "library": "libdcls_tent.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/dcls_tent/dcls_tent.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/energy_lif/__init__.py",
@@ -5674,7 +5702,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/jansen_rit/__init__.py",
       "library": "libjansen_rit.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/jansen_rit/jansen_rit.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/mat/__init__.py",
@@ -5689,12 +5717,12 @@
     {
       "python": "src/sc_neurocore/accel/mojo/mixed_dense/__init__.py",
       "library": "libmixed_dense.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/mixed_dense/mixed_dense.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/nagumo_sato_map/__init__.py",
       "library": "libnagumo_sato_map.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/nagumo_sato_map/nagumo_sato_map.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/non_resetting_lif/__init__.py",
@@ -5704,22 +5732,22 @@
     {
       "python": "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py",
       "library": "libresonate_and_fire.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py",
       "library": "librk4_neurons.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/rk4_neurons/rk4_neurons.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/sc_adaptive_threshold_map/__init__.py",
       "library": "libsc_adaptive_threshold_map.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/sc_adaptive_threshold_map/sc_adaptive_threshold_map.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/sc_chaotic_map/__init__.py",
       "library": "libsc_chaotic_map.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/sc_chaotic_map/sc_chaotic_map.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
@@ -5759,12 +5787,12 @@
     {
       "python": "src/sc_neurocore/accel/mojo/wilson_cowan/__init__.py",
       "library": "libwilson_cowan.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/wilson_cowan/wilson_cowan.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/wong_wang/__init__.py",
       "library": "libwong_wang.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/wong_wang/wong_wang.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/perfect_integrator.py",

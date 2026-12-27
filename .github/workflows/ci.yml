@@ -1304,27 +1304,21 @@ jobs:
             cp "$out/$lib" "$dir/$lib"
             rm -rf "$out"
           }
-          REQUIRED=theta,dpi_neuron,quadratic_if,perfect_integrator,lapicque,expif,adex,sigmoid_rate,mcculloch_pitts,iqif,coba_lif,poisson,escape_rate,lgssm,ermentrout_kopell_pop,ermentrout_kopell_map,izhikevich2007,resonate_and_fire,adaptive_threshold_if,alpha,aihara_map,sc_chaotic_map,nagumo_sato_map,sc_adaptive_threshold_map,mat,sc_resetting_mat,benda_herz,sc_stochastic_rate_adaptation,rulkov_map,sc_upward_crossing_rulkov_map
+          REQUIRED=theta,dpi_neuron,quadratic_if,perfect_integrator,lapicque,expif,adex,sigmoid_rate,mcculloch_pitts,iqif,coba_lif,poisson,escape_rate,lgssm,ermentrout_kopell_pop,ermentrout_kopell_map,izhikevich2007,resonate_and_fire,adaptive_threshold_if,alpha,aihara_map,sc_chaotic_map,nagumo_sato_map,sc_adaptive_threshold_map,mat,sc_resetting_mat,benda_herz,sc_stochastic_rate_adaptation,rulkov_map,sc_upward_crossing_rulkov_map,wilson_cowan,wong_wang,jansen_rit,rk4_neurons,adc_to_spike,mixed_dense,dcls_tent
           python tools/build_accel_backends.py --language go --require "$REQUIRED"
           python tools/build_accel_backends.py --language mojo --require "$REQUIRED" --mojo-command "$MOJO_BIN"
           MOJO_BIN="$MOJO_BIN" python -m pytest -q --no-cov tests/test_accel/mojo_bundle_parity.py
 
           # Self-contained backends live in accel/<lang>/<model>/ and locate their
           # library with a Path(__file__).resolve().parent / "lib<model>.so" loader.
-          # build_accel_backends.py recognises _ACCEL_ROOT-anchored loaders and direct
-          # ctypes.CDLL(Path(__file__).with_name(...)) calls, but not this path-variable
-          # idiom. Retain the audited explicit set because several members require it;
-          # wilson_cowan, wong_wang and jansen_rit have compiled-backend parity/bench
-          # tests that must execute against both toolchains. partition
-          # is built too: without libpartition.so the chiplet Go/Mojo KL-refine load
-          # paths never execute and the "Chiplet hierarchical partitioner exact
+          # build_accel_backends.py recognises _ACCEL_ROOT-anchored loaders, direct
+          # ctypes.CDLL(Path(__file__).with_name(...)) calls and open_native_kernel(...),
+          # but not a loader that keeps the path in a variable. Those are named here.
+          # partition is built too: without libpartition.so the chiplet Go/Mojo KL-refine
+          # load paths never execute and the "Chiplet hierarchical partitioner exact
           # coverage" step (--fail-under=100 on chiplet/hierarchical*.py) drops to 94%.
-          # rk4_neurons is mandatory because its Go/Mojo parity modules otherwise skip at
-          # collection; adc_to_spike, mixed_dense and dcls_tent because their wrappers are
-          # measured and their tests refuse an unbuilt lane.
-          for model in wilson_cowan wong_wang jansen_rit amari_field brunel_wang compte_wm non_resetting_lif \
-            sc_non_resetting_adaptive_lif sigma_delta sc_sigma_delta_accumulator partition rk4_neurons \
-            adc_to_spike mixed_dense dcls_tent; do
+          for model in amari_field brunel_wang compte_wm non_resetting_lif \
+            sc_non_resetting_adaptive_lif sigma_delta sc_sigma_delta_accumulator partition; do
             go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" .
             # --target-cpu x86-64-v3 keeps this explicit build within the same portable ISA
             # baseline as tools/build_accel_backends.py, so it cannot emit AVX-512 that SIGILLs
