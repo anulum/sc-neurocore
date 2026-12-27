@@ -321,7 +321,12 @@ starts. The answer says which record it is and why:
 counted from 0. `index` is `null` for a field that holds no list. Records that
 contradict each other, such as a restored checkpoint attached to a model of
 another shape, are refused together: `field` and `index` are `null`, and the
-reason names the records.
+reason names the records. A job that `job_ids` names more than once is refused in
+the same way.
+
+An earlier bundle can go into a new one. Its files keep their paths below
+`evidence/jobs/{bundle job}/artifacts/`, so the action evidence of the first job
+still stands below the identifier of that job.
 
 Project, compile and synthesis export indicators require a bundle captured for
 the current surface context, with matching bundle and job identifiers. Changing

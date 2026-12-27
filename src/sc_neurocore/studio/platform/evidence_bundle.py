@@ -52,6 +52,7 @@ from sc_neurocore.studio.platform.evidence_bundle_payloads import (
     _action_evidence_payload,
     _is_action_evidence_artifact,
     _json_object,
+    _producing_job_id,
     _safe_bundle_artifact_path,
 )
 from sc_neurocore.studio.platform.evidence_bundle_records import (
@@ -255,7 +256,8 @@ def write_studio_evidence_bundle(
             )
             if entry["type"] == "action_evidence":
                 action_payload = _action_evidence_payload(
-                    artifact_payload.payload, source_job_id=record.job_id
+                    artifact_payload.payload,
+                    source_job_id=_producing_job_id(record.job_id, artifact.relative_path),
                 )
                 subjects[written.relative_path] = action_payload
                 entry["receipt_id"] = _receipt_id_of(action_payload)
@@ -396,7 +398,9 @@ def _job_artifact_entry(
         "type": "job_artifact",
     }
     if _is_action_evidence_artifact(source_path):
-        action_evidence = _action_evidence_payload(payload, source_job_id=record.job_id)
+        action_evidence = _action_evidence_payload(
+            payload, source_job_id=_producing_job_id(record.job_id, source_path)
+        )
         entry.update(
             {
                 "action_kind": action_evidence["action_kind"],

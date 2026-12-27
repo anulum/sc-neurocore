@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -35,11 +36,13 @@ from sc_neurocore.studio.platform import (
     AuditSinkError,
     JsonlAuditSink,
     StudioJobArtifactUnavailable,
+    StudioJobRecord,
     build_studio_audit_quarantine_archive_retention_plan,
     purge_studio_audit_quarantine_archive_prune_candidates,
     validate_studio_audit_quarantine_archive,
 )
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
+from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from sc_neurocore.studio.project import load_project
 from sc_neurocore.studio.project_manifest import build_project_save_manifest
 
@@ -123,6 +126,40 @@ def _bundled_project(export_request: StudioEvidenceBundleRequest) -> dict[str, A
         if receipt.project_sha256 != replay["request_sha256"]:
             raise HTTPException(status_code=409, detail="project_receipt_mismatch")
     return loaded_project
+
+
+def _selected_jobs(manager: StudioJobService, job_ids: Sequence[str]) -> list[StudioJobRecord]:
+    """Return the records of the jobs that go into a bundle, each named once.
+
+    Parameters
+    ----------
+    manager : StudioJobService
+        Service that keeps the records.
+    job_ids : Sequence[str]
+        Jobs in the order of the request.
+
+    Returns
+    -------
+    list[StudioJobRecord]
+        One record per job, in the same order.
+
+    Raises
+    ------
+    HTTPException
+        422 for a job that is named twice, since both copies would have the same paths;
+        404 for an unknown job.
+    """
+    records = []
+    for index, job_id in enumerate(job_ids):
+        if job_id in job_ids[:index]:
+            reason = f"Job {job_id} is named more than once. Name every job once."
+            refusal = EvidenceRecordRefused(reason, source="job_ids", index=index)
+            raise HTTPException(422, _refused_record(refusal))
+        try:
+            records.append(manager.record(job_id))
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="job_not_found") from exc
+    return records
 
 
 def build_audit_router(context: StudioApiContext) -> APIRouter:
@@ -276,12 +313,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
     ) -> dict[str, object]:
         """Create a path-confined evidence bundle as a Studio worker artifact."""
         project_payload = _bundled_project(export_request)
-        job_records = []
-        for job_id in export_request.job_ids:
-            try:
-                job_records.append(studio_job_manager.record(job_id))
-            except KeyError as exc:
-                raise HTTPException(status_code=404, detail="job_not_found") from exc
+        job_records = _selected_jobs(studio_job_manager, export_request.job_ids)
         audit_export: dict[str, AuditExportValue] | None = None
         if export_request.include_audit:
             if not isinstance(studio_audit_sink, JsonlAuditSink):

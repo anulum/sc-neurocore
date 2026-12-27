@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
 from typing import TypeAlias, cast
@@ -40,6 +41,7 @@ JsonScalar: TypeAlias = str | int | float | bool | None
 JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 ACTION_EVIDENCE_CLASSIFICATIONS = STUDIO_EVIDENCE_CLASSIFICATIONS
 ACTION_EVIDENCE_STATUSES = STUDIO_EVIDENCE_TERMINAL_STATUSES
+_COPY_IN_A_BUNDLE = re.compile(r"evidence/jobs/(?P<job_id>[^/]+)/artifacts/(?P<path>.+)", re.DOTALL)
 
 
 def _json_object(payload: Mapping[str, object], error_message: str) -> dict[str, JsonValue]:
@@ -272,6 +274,17 @@ def _default_flow_fingerprints(payload: Mapping[str, JsonValue]) -> tuple[str, s
 def _is_action_evidence_artifact(relative_path: str) -> bool:
     name = PurePosixPath(relative_path).name
     return name == "evidence.json" or name.endswith("-evidence.json")
+
+
+def _producing_job_id(job_id: str, relative_path: str) -> str:
+    """Return the job whose action a file of `job_id` records.
+
+    A bundle holds copies of the files of other jobs, and one of them may be a bundle itself.
+    The path of a copy names the job it comes from; the innermost name is the first job.
+    """
+    while (copy := _COPY_IN_A_BUNDLE.fullmatch(relative_path)) is not None:
+        job_id, relative_path = copy["job_id"], copy["path"]
+    return job_id
 
 
 def _action_evidence_payload(payload: bytes, *, source_job_id: str) -> dict[str, JsonValue]:

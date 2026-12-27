@@ -263,3 +263,76 @@ def test_damaged_evidence_of_a_job_gives_a_fixed_reason(client: TestClient, dama
         "message": EVIDENCE_OF_JOB_UNUSABLE,
         "job_id": failed.job_id,
     }
+
+
+def test_a_job_named_twice_is_refused(client: TestClient) -> None:
+    """Both copies would have the same paths, so a download would find two of seven files."""
+    manager = _manager(client)
+    stored = [
+        manager.submit(kind="compiler", owner="studio-compiler", request_id=None, task=_no_result)
+        for _ in range(2)
+    ]
+    first, second = (job.job_id for job in stored)
+    for job_id in (first, second):
+        assert manager.wait(job_id, timeout_seconds=time_limit(20.0)).status == "completed"
+
+    response = client.post(URL, json={"job_ids": [first, second, first], "include_audit": False})
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == {
+        "error": "evidence_record_refused",
+        "reason": f"Job {first} is named more than once. Name every job once.",
+        "field": "job_ids",
+        "index": 2,
+    }
+    assert {record.job_id for record in manager.list_records()} == {first, second}
+
+
+def _no_result(_context: StudioJobContext) -> dict[str, object]:
+    """Finish a job that leaves no file."""
+    return {}
+
+
+def test_an_earlier_bundle_goes_into_a_new_one(client: TestClient) -> None:
+    """The evidence inside a bundle still belongs to the job that produced it."""
+    manager = _manager(client)
+    compiled = client.post(
+        "/api/compile",
+        json={
+            "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],
+            "threshold": "v > -50",
+            "reset": "v = -65",
+            "params": {"E_L": -65.0, "tau_m": 10.0, "C": 1.0},
+        },
+    )
+    assert compiled.status_code == 200, compiled.text
+    (compile_job,) = (record.job_id for record in manager.list_records())
+
+    selected = [compile_job]
+    for depth in range(1, 4):
+        response = client.post(URL, json={"job_ids": selected, "include_audit": False})
+        assert response.status_code == 200, response.text
+        bundle = response.json()
+        # Each bundle holds the one before it and the job itself.
+        assert bundle["summary"]["evidence_classification_counts"] == {"compile": depth}
+        assert bundle["summary"]["chain_verified"] is True
+        assert len(set(bundle["artifact_paths"])) == len(bundle["artifact_paths"])
+        selected = [bundle["job_id"], compile_job]
+
+
+def test_evidence_of_another_job_inside_a_bundle_is_refused(client: TestClient) -> None:
+    """A copy whose path names one job and whose content names another proves nothing."""
+    manager = _manager(client)
+
+    def source(context: StudioJobContext) -> dict[str, object]:
+        """Write a copy below the name of a job that did not make it."""
+        evidence = _action_evidence_payload("first")
+        path = "evidence/jobs/second/artifacts/compiler/evidence.json"
+        context.write_artifact(path, json.dumps(evidence))
+        return {}
+
+    stored = manager.submit(kind="evidence", owner="studio-evidence", request_id=None, task=source)
+    assert manager.wait(stored.job_id, timeout_seconds=time_limit(20.0)).status == "completed"
+    response = client.post(URL, json={"job_ids": [stored.job_id], "include_audit": False})
+    assert response.status_code == 500
+    assert response.json()["detail"]["message"] == EVIDENCE_OF_JOB_UNUSABLE
