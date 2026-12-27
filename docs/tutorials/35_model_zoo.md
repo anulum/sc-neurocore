@@ -42,14 +42,16 @@ for monitor in network.spike_monitors:
 ```
 
 ```text
-exc_spikes 7676
-inh_spikes 1951
+exc_spikes 449
+inh_spikes 115
 ```
 
-Each builder sets the seed, so two runs of the same network give the same spikes. The default input is strong: these
-neurons fire in almost every step, and so do the outputs of the three classifiers, at about 980 spikes per second. In
-`cortical_column` the opposite holds: only one of its eight populations fires in the first tenth of a second. Set the
-inputs yourself before you compare a network with its source.
+Each builder sets the seed, so two runs of the same network give the same spikes. The parameter `eta` sets the external
+input of this network and `g` the strength of its inhibition; the rate rises with the first and falls with the second.
+
+The inputs of other networks do not fit as well. The outputs of the three classifiers fire in almost every step, at
+about 980 spikes per second. In `cortical_column` the opposite holds: only one of its eight populations fires in the first
+tenth of a second. Set the inputs yourself before you compare a network with its source.
 
 ## 2. Look Inside
 

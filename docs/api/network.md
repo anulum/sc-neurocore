@@ -394,7 +394,7 @@ adequately for typical sizes.
 | Class | Returns from `get_current` | Notes |
 |-------|----------------------------|-------|
 | `TimedArray(values, dt)` | scalar `float` at `min(t_step, len-1)`, or `np.ndarray[n]` when `values` has a row for each step | clamps past the end |
-| `PoissonInput(n, rate_hz, weight, dt, seed)` | `np.ndarray[n]` | `(rng.random < rate_hz·dt)·weight` |
+| `PoissonInput(n, rate_hz, weight, dt, seed, sources)` | `np.ndarray[n]` | spikes of `sources` independent sources times `weight`; `run` raises `ValueError` when `rate_hz·dt` is above 1 |
 | `StepCurrent(onset, offset, amplitude)` | scalar `float` if `onset ≤ t < offset` else `0.0` | rectangular |
 
 Each stimulus has an attribute `target: Population | None`; set it after the

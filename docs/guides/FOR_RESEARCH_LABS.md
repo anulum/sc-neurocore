@@ -54,13 +54,12 @@ for monitor in network.spike_monitors:
 ```
 
 ```text
-exc_spikes 7676
-inh_spikes 1951
+exc_spikes 449
+inh_spikes 115
 ```
 
-These networks have the structure of a published one and not its results: here the input is so strong that nearly
-every neuron fires in every step. For the network of Brunel's paper beside Brian2 use
-[Tutorial 06](../tutorials/06_brunel_network_translation.md).
+These networks have the structure of a published one at a smaller size, and not its results. For the network of Brunel's
+paper beside Brian2 use [Tutorial 06](../tutorials/06_brunel_network_translation.md).
 
 Brian2, NEST and NEURON solve your own equations with chosen methods and have been tested against each other for years.
 Use them when that is what you need. SC-NeuroCore is of use when the same neuron shall also run in fixed-point

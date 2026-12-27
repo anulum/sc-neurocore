@@ -144,26 +144,49 @@ def brunel_balanced_network(
     g: float = 5.0,
     eta: float = 2.0,
 ) -> Network:
-    """Brunel 2000 sparse balanced E/I network.
+    """Build the sparse network of excitation and inhibition after Brunel (2000).
 
-    Parameters default to the synchronous irregular (SI) regime:
-    g=5.0 (inhibitory strength ratio), eta=2.0 (external rate / threshold rate).
-    Connectivity probability = 0.1 (epsilon in the paper).
+    Voltages are in units of the threshold: 20 mV are 1, the reset of 10 mV is
+    0.5. The time constant is 20 ms, the rest after a spike two steps of 1 ms, and
+    each pair of neurons is connected with probability 0.1. As in the paper a
+    neuron has 1,000 external sources with the weight of an excitatory connection.
+    The threshold rate is the one at which their mean current alone would hold a
+    neuron at its threshold.
+
+    The network is smaller than the one of the paper and a connection stronger
+    (0.1 of the threshold, not 0.005), so its rates are not those of the paper.
 
     Reference: Brunel, J. Comput. Neurosci. 8(3), 2000, Sec. 2.
+
+    Parameters
+    ----------
+    n_exc : int, default=800
+        Excitatory neurons.
+    n_inh : int, default=200
+        Inhibitory neurons.
+    g : float, default=5.0
+        Size of an inhibitory weight relative to an excitatory one.
+    eta : float, default=2.0
+        Rate of the external sources relative to the threshold rate.
+
+    Returns
+    -------
+    Network
+        Two populations with four projections, an external input and a spike
+        monitor for each population. Run it with a step of 1 ms.
     """
-    # Brunel 2000, Table 1: tau_m=20ms, V_thr=20mV, V_reset=10mV
+    threshold, tau_ms = 1.0, 20.0
     lif_params = {
-        "tau_mem": 20.0,
-        "v_threshold": 1.0,
-        "v_reset": 0.0,
+        "tau_mem": tau_ms,
+        "v_threshold": threshold,
+        "v_reset": 0.5,
         "v_rest": 0.0,
         "noise_std": 0.0,
+        "refractory_period": 2,
     }
     exc = Population(StochasticLIFNeuron, n_exc, label="exc", params=lif_params)
     inh = Population(StochasticLIFNeuron, n_inh, label="inh", params=lif_params)
 
-    # J_E = 0.1 (normalised); J_I = -g * J_E
     j_e = 0.1
     j_i = -g * j_e
     eps = 0.1
@@ -173,10 +196,12 @@ def brunel_balanced_network(
     p_ie = Projection(inh, exc, weight=j_i, probability=eps, delay=1.5)
     p_ii = Projection(inh, inh, weight=j_i, probability=eps, delay=1.5)
 
-    # External Poisson drive: strong enough to drive threshold crossings
-    stim_e = PoissonInput(n_exc, rate_hz=1000.0, weight=2.0)
+    sources = 1000
+    threshold_rate_hz = threshold / (j_e * sources * tau_ms / 1000.0)
+    rate_hz = eta * threshold_rate_hz
+    stim_e = PoissonInput(n_exc, rate_hz=rate_hz, weight=j_e, seed=43, sources=sources)
     stim_e.target = exc
-    stim_i = PoissonInput(n_inh, rate_hz=1000.0, weight=2.0)
+    stim_i = PoissonInput(n_inh, rate_hz=rate_hz, weight=j_e, seed=44, sources=sources)
     stim_i.target = inh
 
     mon_e = SpikeMonitor(exc, label="exc_spikes")

@@ -38000,13 +38000,36 @@ Cramer et al. 2020, Table 2: 700 input -> 256 recurrent -> 20 out.
 Reference: Cramer et al., IEEE TNNLS 33(7), 2022.
 
 ### Function `brunel_balanced_network(n_exc, n_inh, g, eta)`
-Brunel 2000 sparse balanced E/I network.
+Build the sparse network of excitation and inhibition after Brunel (2000).
 
-Parameters default to the synchronous irregular (SI) regime:
-g=5.0 (inhibitory strength ratio), eta=2.0 (external rate / threshold rate).
-Connectivity probability = 0.1 (epsilon in the paper).
+Voltages are in units of the threshold: 20 mV are 1, the reset of 10 mV is
+0.5. The time constant is 20 ms, the rest after a spike two steps of 1 ms, and
+each pair of neurons is connected with probability 0.1. As in the paper a
+neuron has 1,000 external sources with the weight of an excitatory connection.
+The threshold rate is the one at which their mean current alone would hold a
+neuron at its threshold.
+
+The network is smaller than the one of the paper and a connection stronger
+(0.1 of the threshold, not 0.005), so its rates are not those of the paper.
 
 Reference: Brunel, J. Comput. Neurosci. 8(3), 2000, Sec. 2.
+
+Parameters
+----------
+n_exc : int, default=800
+    Excitatory neurons.
+n_inh : int, default=200
+    Inhibitory neurons.
+g : float, default=5.0
+    Size of an inhibitory weight relative to an excitatory one.
+eta : float, default=2.0
+    Rate of the external sources relative to the threshold rate.
+
+Returns
+-------
+Network
+    Two populations with four projections, an external input and a spike
+    monitor for each population. Run it with a step of 1 ms.
 
 ### Function `cortical_column(n_layers)`
 Potjans-Diesmann 2014 cortical microcircuit (scaled down).
@@ -39731,18 +39754,52 @@ dt : float, default=0.001
   - Return the current of a timestep.
 
 ### Class `PoissonInput`
-Random Poisson spike input producing weighted current.
+Random spikes at a fixed rate, each a current for one timestep.
 
-- **__init__**(n, rate_hz, weight, dt, seed)
+A source gives at most one spike in a timestep, with the probability
+``rate_hz * dt``. Many sources of a low rate for each neuron come close to
+a Poisson process also when several spikes fall into one step.
+
+Parameters
+----------
+n : int
+    Neurons of the target that receive an input, the first ``n`` of them.
+rate_hz : float
+    Mean rate of one source, in spikes per second.
+weight : float
+    Current that one spike gives to its neuron.
+dt : float, default=0.001
+    Timestep in seconds for :meth:`get_current` without a timestep of its own.
+    A network hands over the timestep of its run.
+seed : int, default=42
+    Seed of the random numbers.
+sources : int, default=1
+    Independent sources for each neuron; the weights of their spikes add up.
+
+Raises
+------
+ValueError
+    If the rate is negative or not finite, or if there is less than one source.
+
+- **__init__**(n, rate_hz, weight, dt, seed, sources)
 - **get_current**(t_step, dt)
-  - Generate Poisson spikes and return weighted current vector.
+  - Draw the spikes of a timestep and return the current of each neuron.
 
 ### Class `StepCurrent`
 Rectangular step current between onset and offset timesteps.
 
+Parameters
+----------
+onset : int
+    First timestep with the current.
+offset : int
+    First timestep after it.
+amplitude : float
+    The current, the same for every neuron of the target.
+
 - **__init__**(onset, offset, amplitude)
 - **get_current**(t_step, dt)
-  - Return amplitude if within &#91;onset, offset), else 0.
+  - Return the current of a timestep.
 
 ---
 

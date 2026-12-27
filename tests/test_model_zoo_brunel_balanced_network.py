@@ -22,10 +22,10 @@ from sc_neurocore.model_zoo import (
 from sc_neurocore.network.network import (
     Network,
 )
+from sc_neurocore.network.stimulus import PoissonInput
 from tests.model_zoo_support import (
     _run_and_count,
     _total_neurons,
-    _total_spikes,
 )
 from tests.performance_guard import assert_load_tolerant_throughput
 
@@ -88,12 +88,39 @@ class TestBrunelBalancedNetwork:
         """The model produces spikes."""
         assert _run_and_count(brunel_balanced_network(n_exc=50, n_inh=12)) > 0
 
-    @pytest.mark.parametrize("g", [3.0, 5.0, 8.0])
-    def test_g_sweep(self, g: float) -> None:
-        """Network remains stable across inhibition strengths."""
-        net = brunel_balanced_network(n_exc=50, n_inh=12, g=g)
+    @pytest.mark.parametrize("eta", [0.9, 2.0, 4.0])
+    def test_external_input_is_eta_times_the_threshold_input(self, eta: float) -> None:
+        """The mean external current alone would hold a neuron at eta times its threshold."""
+        net = brunel_balanced_network(n_exc=50, n_inh=12, eta=eta)
+        for stimulus in net.stimuli:
+            assert isinstance(stimulus, PoissonInput)
+            spikes_per_ms = stimulus.sources * stimulus.rate_hz / 1000.0
+            assert spikes_per_ms * stimulus.weight * 20.0 == pytest.approx(eta)
+            assert stimulus.weight == net.projections[0].weight
+
+    def test_eta_sets_the_rate_and_nothing_fires_without_input(self) -> None:
+        """A stronger external input gives a higher rate, and none gives no spike."""
+        counts = [
+            _run_and_count(brunel_balanced_network(n_exc=80, n_inh=20, eta=eta))
+            for eta in (0.0, 0.9, 2.0, 4.0)
+        ]
+        assert counts[0] == 0
+        assert counts == sorted(set(counts))
+
+    def test_stronger_inhibition_lowers_the_rate(self) -> None:
+        """The rate falls with the relative strength of the inhibition."""
+        counts = [
+            _run_and_count(brunel_balanced_network(n_exc=200, n_inh=50, g=g), duration=0.2)
+            for g in (3.0, 5.0, 8.0)
+        ]
+        assert counts == sorted(set(counts), reverse=True)
+
+    def test_neurons_rest_for_two_steps(self) -> None:
+        """No neuron fires again within the two steps of rest, however strong the input."""
+        net = brunel_balanced_network(n_exc=50, n_inh=12, g=0.0, eta=40.0)
         net.run(0.05, dt=0.001, backend="python")
-        assert _total_spikes(net) >= 0  # no crash
+        for monitor in net.spike_monitors:
+            assert min(monitor.isi(neuron).min() for neuron in range(12)) == 3
 
     def test_performance(self) -> None:
         """The configuration simulates 50 ms above its load-tolerant throughput floor."""
@@ -117,5 +144,5 @@ class TestBrunelBalancedNetwork:
         for t in exc_mon.spike_times:
             if 0 <= t < 200:
                 train[t] += 1.0
-        rate = firing_rate(train, dt=0.001)
-        assert rate >= 0
+        assert exc_mon.count > 0
+        assert firing_rate(train, dt=0.001) == pytest.approx(exc_mon.count / 0.2)

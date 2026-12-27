@@ -4682,7 +4682,8 @@
         "Cargo.lock",
         "engine/Cargo.toml",
         "engine/src/analysis/waveform.rs",
-        "src/sc_neurocore/network/network.py"
+        "src/sc_neurocore/network/network.py",
+        "src/sc_neurocore/network/stimulus.py"
       ],
       "currency": "outdated",
       "name": "waveform_recording_workflows.json"

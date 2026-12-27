@@ -221,13 +221,14 @@ ramp.target = pop  # 1-second linear ramp into pop
 
 ```python
 PoissonInput(n: int, rate_hz: float, weight: float,
-             dt: float = 0.001, seed: int = 42)
+             dt: float = 0.001, seed: int = 42, sources: int = 1)
 ```
 
-Each call to `get_current(t_step, dt=None)` draws `n` Bernoulli samples
-with probability `rate_hz × dt`, multiplies by `weight`, and returns a
-weighted current vector. The optional `dt` argument lets the network pass
-its own timestep; if omitted the per-stimulus `dt` is used.
+Each call to `get_current(t_step, dt=None)` draws the spikes of `sources`
+independent sources for each of the `n` neurons. A source spikes with the
+probability `rate_hz × dt`. The call returns the number of spikes times
+`weight`, one current for each neuron. A network passes the timestep of its
+run; without one the `dt` of the construction is used.
 
 The internal RNG is a `np.random.default_rng(seed)` — runs are
 deterministic when seeds are pinned.
@@ -238,8 +239,8 @@ stim = PoissonInput(n=100, rate_hz=80.0, weight=0.5, dt=0.001, seed=11)
 stim.target = pop
 ```
 
-At most one spike per input and step is possible, so a high
-`rate_hz × dt` gives fewer spikes than a Poisson process (§9.2).
+A source can spike at most once in a step. A rate above `1 / dt` raises
+`ValueError`; for a high total rate take many sources of a low one (§9.2).
 
 ---
 
@@ -306,11 +307,16 @@ every step: with one of them attached, `backend="auto"` runs in Python and
 The network never resamples `values`: step `t` reads `values[t]` at every `dt`. An array
 built for `dt=0.0005` in a network at `dt=0.001` therefore plays at half its speed.
 
-### 9.2 `PoissonInput` draws Bernoulli samples
+### 9.2 A source of `PoissonInput` spikes at most once per step
 
-Each input spikes at most once per step, with probability `rate_hz × dt`. Below 0.1 the
-difference from a Poisson process is small; above 0.5 spikes are missing. Choose a smaller
-`dt` for high rates.
+The mean of the spikes is `sources × rate_hz × dt`, their variance smaller by the factor
+`1 − rate_hz × dt`. Below 0.1 the difference from a Poisson process is small. At
+`rate_hz × dt = 1` nothing is random any more: one source gives a spike in every step.
+
+```python
+# 1,000 spikes per second for each neuron, close to a Poisson process
+drive = PoissonInput(n=100, rate_hz=1.0, weight=0.1, sources=1000)
+```
 
 ### 9.3 `RateMonitor` drops the last incomplete bin
 

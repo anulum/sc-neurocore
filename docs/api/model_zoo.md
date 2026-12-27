@@ -119,7 +119,7 @@ input at 800 Hz simulates realistic event rates from dynamic gestures.
 |-----------|-------|-------|
 | Populations | 2 | excitatory (n_exc), inhibitory (n_inh) |
 | Projections | 4 | E→E, E→I, I→E, I→I (full 2×2 matrix) |
-| Stimuli | 2 | PoissonInput for E and I populations (1000Hz, weight=2.0) |
+| Stimuli | 2 | `PoissonInput` for E and I, 1,000 sources for each neuron |
 | Monitors | 2 | exc_spikes, inh_spikes |
 
 **Parameters:**
@@ -127,22 +127,29 @@ input at 800 Hz simulates realistic event rates from dynamic gestures.
 - `n_exc` (int, default=800): Excitatory neurons
 - `n_inh` (int, default=200): Inhibitory neurons
 - `g` (float, default=5.0): Inhibitory strength ratio (|J_I| = g × J_E)
-- `eta` (float, default=2.0): External rate / threshold rate
-- Connection probability: ε=0.1 (sparse, from Table 1)
-- Synaptic delay: 1.5 ms (all projections)
-- J_E = 0.1, J_I = −g × J_E = −0.5 (default)
+- `eta` (float, default=2.0): Rate of the external sources relative to the threshold rate, at which their mean current
+  alone would hold a neuron at its threshold
 
-**Dynamical regimes** (Brunel 2000, Fig. 8):
+Voltages are in units of the threshold: 1 stands for 20 mV, the reset of 0.5 for 10 mV. The time constant is 20 ms, the
+rest after a spike two steps of 1 ms. Each pair of neurons is connected with probability 0.1. The delay of 1.5 is rounded
+to two steps.
 
-- g=3, η=2: Asynchronous irregular (AI)
-- g=5, η=2: Synchronous irregular (SI) — **default**
-- g=6, η=4: Synchronous regular (SR)
-- g=8, η=1: Slow oscillation (SO)
+**What this network shows, and what not.** The paper has 12,500 neurons and an excitatory weight of 0.005 of the
+threshold; this network has 1,000 and a weight of 0.1. The rates below are those of the excitatory neurons in half a
+second. The first four rows are the pairs of `g` and `eta` of the paper's figure 8. CV is the mean coefficient of
+variation of the intervals between spikes, 0 for a clock and 1 for a Poisson process.
 
-**Key property:** The balance between excitation and inhibition (g > 1)
-creates irregularity — individual neurons fire irregularly (CV ≈ 1)
-despite the network being in a stationary state. This is the hallmark
-of balanced network dynamics observed in cortex.
+| g | eta | Rate (Hz) | CV |
+|--:|----:|----------:|---:|
+| 3 | 2 | 270 | 0.21 |
+| 4.5 | 0.9 | 45 | 0.77 |
+| 5 | 2 | 53 | 0.83 |
+| 6 | 4 | 59 | 0.93 |
+| 5 | 0 | 0 | |
+
+Strong inhibition makes the neurons fire less often and less regularly. Without external input the network is silent.
+The global oscillations of the paper need its size, its weak connections and a step below 1 ms;
+`benchmarks/brunel_translator.py` in a source checkout builds that network.
 
 ---
 
