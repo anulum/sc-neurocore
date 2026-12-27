@@ -2761,6 +2761,7 @@
         "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl",
         "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
         "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo",
+        "src/sc_neurocore/network/sc_compte_wm.py",
         "src/sc_neurocore/network/sc_compte_wm_backends.py",
         "src/sc_neurocore/network/sc_compte_wm_drive.py",
         "src/sc_neurocore/network/sc_compte_wm_network.py"

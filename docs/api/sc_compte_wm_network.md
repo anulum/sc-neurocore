@@ -50,7 +50,9 @@ spike-count shape mismatches fail closed.
 A run and its statistics window each hold a positive whole number of timesteps
 of `dt_ms`; `sc_compte_wm_run_steps` in
 `sc_neurocore.network.sc_compte_wm_network` checks both, and that every stimulus
-ends within the run, and returns the two sizes.
+ends within the run, and returns the two sizes. The seed is an integer from `0`
+to `2**64 - 1`; NumPy integers are accepted, floating-point numbers and booleans
+are not.
 
 ## Source and SC choices
 

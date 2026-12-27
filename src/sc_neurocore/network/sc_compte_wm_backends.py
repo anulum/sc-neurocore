@@ -25,7 +25,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from .sc_compte_wm import SCCompteWMActivityStatistics, SCCompteWMNetworkSpec
 from .sc_compte_wm_network import (
@@ -151,6 +151,11 @@ def _validate_native_spec(spec: SCCompteWMNetworkSpec) -> None:
         raise ValueError("native v1 backends fix these specification fields: " + ", ".join(changed))
 
 
+def _decimal(value: float) -> str:
+    """Write a number so that every runner reads the same binary64 value, NumPy scalars included."""
+    return repr(float(value))
+
+
 def _native_args(
     spec: SCCompteWMNetworkSpec,
     duration_ms: float,
@@ -159,9 +164,9 @@ def _native_args(
 ) -> list[str]:
     arguments = [
         "--duration-ms",
-        repr(duration_ms),
+        _decimal(duration_ms),
         "--statistics-window-ms",
-        repr(statistics_window_ms),
+        _decimal(statistics_window_ms),
         "--seed",
         str(spec.seed),
     ]
@@ -172,15 +177,15 @@ def _native_args(
     if spec.allow_recurrent_autapses:
         arguments.append("--allow-recurrent-autapses")
     for stimulus in stimuli:
-        center = "none" if stimulus.center_deg is None else repr(stimulus.center_deg)
+        center = "none" if stimulus.center_deg is None else _decimal(stimulus.center_deg)
         arguments.extend(
             [
                 "--stimulus",
                 ",".join(
                     (
-                        repr(stimulus.start_ms),
-                        repr(stimulus.duration_ms),
-                        repr(stimulus.current_pa),
+                        _decimal(stimulus.start_ms),
+                        _decimal(stimulus.duration_ms),
+                        _decimal(stimulus.current_pa),
                         stimulus.kind,
                         center,
                     )
@@ -318,8 +323,8 @@ def _run_native_command(
             f"{backend} execution exited {executed.returncode}: {detail}"
         )
     try:
-        payload = cast(dict[str, Any], json.loads(executed.stdout))
-        if payload.get("runtime") != backend:
+        payload: Any = json.loads(executed.stdout)
+        if not isinstance(payload, dict) or payload.get("runtime") != backend:
             raise ValueError("runtime identity mismatch")
         execution_ns = int(payload["execution_ns"])
         if execution_ns < 0:

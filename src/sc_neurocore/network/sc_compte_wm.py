@@ -153,8 +153,11 @@ class SCCompteWMNetworkSpec:
             raise ValueError(
                 "the v1 network size is fixed to 2048 excitatory and 512 inhibitory cells"
             )
-        if self.seed < 0 or self.seed > (1 << 64) - 1:
+        whole = isinstance(self.seed, (int, np.integer)) and not isinstance(self.seed, bool)
+        if not whole or not 0 <= int(self.seed) <= (1 << 64) - 1:
             raise ValueError("seed must fit an unsigned 64-bit integer")
+        # Every runtime takes the seed as a Python integer, so a NumPy integer becomes one here.
+        object.__setattr__(self, "seed", int(self.seed))
         for name in (
             "dt_ms",
             "external_rate_hz",

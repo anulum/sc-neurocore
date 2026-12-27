@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6554
+expected_file_count = 6556
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25987,6 +25987,14 @@ rationale = "Builds the Mojo library of the working-memory network from changed 
 [[file]]
 path = "tests/test_sc_compte_wm_mojo_refusals.py"
 rationale = "Exercises what the Mojo runtime of the working-memory network refuses."
+
+[[file]]
+path = "tests/test_sc_compte_wm_backends.py"
+rationale = "Exercises the choice of a runtime for the working-memory network with real runners."
+
+[[file]]
+path = "tests/test_sc_compte_wm_network_spec.py"
+rationale = "Exercises the settings and stimuli of the working-memory network."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
