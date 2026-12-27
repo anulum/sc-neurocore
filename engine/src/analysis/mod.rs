@@ -46,7 +46,7 @@ pub mod sorting_quality;
 pub mod spade;
 /// Spectral analysis of spike trains: the power spectrum.
 pub mod spectral;
-/// Bootstrap significance testing.
+/// Permutation test of a statistic of two spike trains.
 pub mod statistics;
 /// Spike-triggered analysis and receptive fields: STA, STC, place fields and tuning curves.
 pub mod stimulus;
