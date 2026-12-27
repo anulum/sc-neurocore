@@ -15,6 +15,8 @@ architectures use biologically-plausible parameters from the cited papers.
 
 from __future__ import annotations
 
+from itertools import count
+
 import numpy as np
 
 from sc_neurocore.neurons import StochasticLIFNeuron
@@ -45,6 +47,7 @@ def mnist_classifier(n_hidden: int = 128) -> Network:
 
     Reference: Zenke & Ganguli, Neural Computation 30(6), 2018.
     """
+    seeds = count(43)
     lif_params = {
         "tau_mem": 10.0,
         "v_threshold": 1.0,
@@ -58,10 +61,10 @@ def mnist_classifier(n_hidden: int = 128) -> Network:
 
     scale_ih = np.sqrt(2.0 / 784)
     scale_ho = np.sqrt(2.0 / n_hidden)
-    p_ih = Projection(inp, hid, weight=scale_ih * 20.0, probability=0.3)
-    p_ho = Projection(hid, out, weight=scale_ho * 20.0, probability=0.5)
+    p_ih = Projection(inp, hid, weight=scale_ih * 20.0, probability=0.3, seed=next(seeds))
+    p_ho = Projection(hid, out, weight=scale_ho * 20.0, probability=0.5, seed=next(seeds))
 
-    stim = PoissonInput(784, rate_hz=500.0, weight=2.0)
+    stim = PoissonInput(784, rate_hz=500.0, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon_out = SpikeMonitor(out, label="output_spikes")
     mon_hid = SpikeMonitor(hid, label="hidden_spikes")
@@ -77,6 +80,7 @@ def dvs_gesture_classifier(n_classes: int = 11) -> Network:
 
     Reference: Amir et al., CVPR 2017.
     """
+    seeds = count(43)
     lif_params = {
         "tau_mem": 10.0,
         "v_threshold": 1.0,
@@ -89,10 +93,10 @@ def dvs_gesture_classifier(n_classes: int = 11) -> Network:
     hid = Population(StochasticLIFNeuron, 256, label="dvs_hidden", params=lif_params)
     out = Population(StochasticLIFNeuron, n_classes, label="dvs_output", params=lif_params)
 
-    p_ih = Projection(inp, hid, weight=0.5, probability=0.2)
-    p_ho = Projection(hid, out, weight=0.8, probability=0.4)
+    p_ih = Projection(inp, hid, weight=0.5, probability=0.2, seed=next(seeds))
+    p_ho = Projection(hid, out, weight=0.8, probability=0.4, seed=next(seeds))
 
-    stim = PoissonInput(n_input, rate_hz=800.0, weight=2.0)
+    stim = PoissonInput(n_input, rate_hz=800.0, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon = SpikeMonitor(out, label="gesture_spikes")
 
@@ -108,6 +112,7 @@ def shd_speech_classifier() -> Network:
 
     Reference: Cramer et al., IEEE TNNLS 33(7), 2022.
     """
+    seeds = count(43)
     lif_params = {
         "tau_mem": 10.0,
         "v_threshold": 1.0,
@@ -126,11 +131,11 @@ def shd_speech_classifier() -> Network:
     rec = Population(StochasticLIFNeuron, 256, label="shd_recurrent", params=rec_params)
     out = Population(StochasticLIFNeuron, 20, label="shd_output", params=rec_params)
 
-    p_ir = Projection(inp, rec, weight=0.3, probability=0.15)
-    p_rr = Projection(rec, rec, weight=0.15, probability=0.1)
-    p_ro = Projection(rec, out, weight=0.6, probability=0.3)
+    p_ir = Projection(inp, rec, weight=0.3, probability=0.15, seed=next(seeds))
+    p_rr = Projection(rec, rec, weight=0.15, probability=0.1, seed=next(seeds))
+    p_ro = Projection(rec, out, weight=0.6, probability=0.3, seed=next(seeds))
 
-    stim = PoissonInput(700, rate_hz=500.0, weight=2.0)
+    stim = PoissonInput(700, rate_hz=500.0, weight=2.0, seed=next(seeds))
     stim.target = inp
     mon = SpikeMonitor(out, label="shd_output_spikes")
     mon_rec = SpikeMonitor(rec, label="shd_recurrent_spikes")
@@ -175,6 +180,7 @@ def brunel_balanced_network(
         Two populations with four projections, an external input and a spike
         monitor for each population. Run it with a step of 1 ms.
     """
+    seeds = count(43)
     threshold, tau_ms = 1.0, 20.0
     lif_params = {
         "tau_mem": tau_ms,
@@ -191,17 +197,17 @@ def brunel_balanced_network(
     j_i = -g * j_e
     eps = 0.1
 
-    p_ee = Projection(exc, exc, weight=j_e, probability=eps, delay=1.5)
-    p_ei = Projection(exc, inh, weight=j_e, probability=eps, delay=1.5)
-    p_ie = Projection(inh, exc, weight=j_i, probability=eps, delay=1.5)
-    p_ii = Projection(inh, inh, weight=j_i, probability=eps, delay=1.5)
+    p_ee = Projection(exc, exc, weight=j_e, probability=eps, delay=1.5, seed=next(seeds))
+    p_ei = Projection(exc, inh, weight=j_e, probability=eps, delay=1.5, seed=next(seeds))
+    p_ie = Projection(inh, exc, weight=j_i, probability=eps, delay=1.5, seed=next(seeds))
+    p_ii = Projection(inh, inh, weight=j_i, probability=eps, delay=1.5, seed=next(seeds))
 
     sources = 1000
     threshold_rate_hz = threshold / (j_e * sources * tau_ms / 1000.0)
     rate_hz = eta * threshold_rate_hz
-    stim_e = PoissonInput(n_exc, rate_hz=rate_hz, weight=j_e, seed=43, sources=sources)
+    stim_e = PoissonInput(n_exc, rate_hz=rate_hz, weight=j_e, seed=next(seeds), sources=sources)
     stim_e.target = exc
-    stim_i = PoissonInput(n_inh, rate_hz=rate_hz, weight=j_e, seed=44, sources=sources)
+    stim_i = PoissonInput(n_inh, rate_hz=rate_hz, weight=j_e, seed=next(seeds), sources=sources)
     stim_i.target = inh
 
     mon_e = SpikeMonitor(exc, label="exc_spikes")
@@ -219,6 +225,7 @@ def cortical_column(n_layers: int = 6) -> Network:
 
     Reference: Potjans & Diesmann, Cerebral Cortex 24(3), 2014.
     """
+    seeds = count(43)
     layer_names = ["L23", "L4", "L5", "L6"]
     exc_sizes = [50, 50, 50, 50]
     inh_sizes = [15, 15, 10, 10]
@@ -242,9 +249,9 @@ def cortical_column(n_layers: int = 6) -> Network:
     for i in range(len(layer_names)):
         e_pop = populations[2 * i]
         i_pop = populations[2 * i + 1]
-        projections.append(Projection(e_pop, i_pop, weight=2.0, probability=0.2))
-        projections.append(Projection(i_pop, e_pop, weight=-3.0, probability=0.2))
-        projections.append(Projection(e_pop, e_pop, weight=1.0, probability=0.1))
+        projections.append(Projection(e_pop, i_pop, weight=2.0, probability=0.2, seed=next(seeds)))
+        projections.append(Projection(i_pop, e_pop, weight=-3.0, probability=0.2, seed=next(seeds)))
+        projections.append(Projection(e_pop, e_pop, weight=1.0, probability=0.1, seed=next(seeds)))
 
     # Inter-layer feedforward: L4->L23, L23->L5, L5->L6
     ff_map = [(1, 0), (0, 2), (2, 3)]
@@ -252,13 +259,17 @@ def cortical_column(n_layers: int = 6) -> Network:
         if src_l < len(layer_names) and tgt_l < len(layer_names):
             projections.append(
                 Projection(
-                    populations[2 * src_l], populations[2 * tgt_l], weight=1.5, probability=0.1
+                    populations[2 * src_l],
+                    populations[2 * tgt_l],
+                    weight=1.5,
+                    probability=0.1,
+                    seed=next(seeds),
                 )
             )
 
     # Thalamic Poisson drive into L4 E
     l4_e = populations[2]
-    stim = PoissonInput(l4_e.n, rate_hz=800.0, weight=8.0)
+    stim = PoissonInput(l4_e.n, rate_hz=800.0, weight=8.0, seed=next(seeds))
     stim.target = l4_e
 
     net = Network(seed=42)
@@ -276,6 +287,7 @@ def central_pattern_generator(n_oscillators: int = 4) -> Network:
 
     Reference: Ijspeert, Neural Networks 21(4), 2008, Sec. 3.
     """
+    seeds = count(43)
     pops = []
     mons = []
     stims = []
@@ -294,16 +306,16 @@ def central_pattern_generator(n_oscillators: int = 4) -> Network:
     for i in range(n_oscillators):
         flex = pops[2 * i]
         ext = pops[2 * i + 1]
-        projs.append(Projection(flex, ext, weight=-2.0, probability=0.8))
-        projs.append(Projection(ext, flex, weight=-2.0, probability=0.8))
+        projs.append(Projection(flex, ext, weight=-2.0, probability=0.8, seed=next(seeds)))
+        projs.append(Projection(ext, flex, weight=-2.0, probability=0.8, seed=next(seeds)))
         next_flex = pops[2 * ((i + 1) % n_oscillators)]
-        projs.append(Projection(flex, next_flex, weight=1.0, probability=0.5))
+        projs.append(Projection(flex, next_flex, weight=1.0, probability=0.5, seed=next(seeds)))
 
     for i in range(n_oscillators):
-        stim = PoissonInput(5, rate_hz=800.0, weight=5.0)
+        stim = PoissonInput(5, rate_hz=800.0, weight=5.0, seed=next(seeds))
         stim.target = pops[2 * i]
         stims.append(stim)
-        stim_ext = PoissonInput(5, rate_hz=800.0, weight=5.0)
+        stim_ext = PoissonInput(5, rate_hz=800.0, weight=5.0, seed=next(seeds))
         stim_ext.target = pops[2 * i + 1]
         stims.append(stim_ext)
 
@@ -322,6 +334,7 @@ def decision_making_circuit(n_per_pool: int = 240) -> Network:
 
     Reference: Wang, Neuron 36(5), 2002, Fig. 1.
     """
+    seeds = count(43)
     pool_a = Population(HodgkinHuxleyNeuron, n_per_pool, label="pool_A")
     pool_b = Population(HodgkinHuxleyNeuron, n_per_pool, label="pool_B")
     n_nonsel = max(10, n_per_pool // 6)
@@ -331,22 +344,22 @@ def decision_making_circuit(n_per_pool: int = 240) -> Network:
 
     # Wang 2002: potentiated recurrent within pool, cross-inhibition via I pool
     projs = [
-        Projection(pool_a, pool_a, weight=3.0, probability=0.15),
-        Projection(pool_b, pool_b, weight=3.0, probability=0.15),
-        Projection(pool_a, inh, weight=2.0, probability=0.2),
-        Projection(pool_b, inh, weight=2.0, probability=0.2),
-        Projection(inh, pool_a, weight=-4.0, probability=0.3),
-        Projection(inh, pool_b, weight=-4.0, probability=0.3),
-        Projection(nonsel, pool_a, weight=1.0, probability=0.1),
-        Projection(nonsel, pool_b, weight=1.0, probability=0.1),
-        Projection(nonsel, inh, weight=1.0, probability=0.1),
+        Projection(pool_a, pool_a, weight=3.0, probability=0.15, seed=next(seeds)),
+        Projection(pool_b, pool_b, weight=3.0, probability=0.15, seed=next(seeds)),
+        Projection(pool_a, inh, weight=2.0, probability=0.2, seed=next(seeds)),
+        Projection(pool_b, inh, weight=2.0, probability=0.2, seed=next(seeds)),
+        Projection(inh, pool_a, weight=-4.0, probability=0.3, seed=next(seeds)),
+        Projection(inh, pool_b, weight=-4.0, probability=0.3, seed=next(seeds)),
+        Projection(nonsel, pool_a, weight=1.0, probability=0.1, seed=next(seeds)),
+        Projection(nonsel, pool_b, weight=1.0, probability=0.1, seed=next(seeds)),
+        Projection(nonsel, inh, weight=1.0, probability=0.1, seed=next(seeds)),
     ]
 
-    stim_a = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0)
+    stim_a = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0, seed=next(seeds))
     stim_a.target = pool_a
-    stim_b = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0)
+    stim_b = PoissonInput(n_per_pool, rate_hz=800.0, weight=15.0, seed=next(seeds))
     stim_b.target = pool_b
-    stim_ns = PoissonInput(n_nonsel, rate_hz=600.0, weight=10.0)
+    stim_ns = PoissonInput(n_nonsel, rate_hz=600.0, weight=10.0, seed=next(seeds))
     stim_ns.target = nonsel
 
     mon_a = SpikeMonitor(pool_a, label="pool_A_spikes")
@@ -368,6 +381,7 @@ def working_memory_circuit(n_neurons: int = 500) -> Network:
     attractors but does not reproduce the Compte et al. 2000 2,560-cell
     network and therefore carries no source-equivalence claim.
     """
+    seeds = count(43)
     n_exc = int(0.8 * n_neurons)
     n_inh = n_neurons - n_exc
 
@@ -381,11 +395,11 @@ def working_memory_circuit(n_neurons: int = 500) -> Network:
 
     exc_conn = ring_topology(n_exc, k=min(20, n_exc // 4), weight=0.5)
     p_ee = Projection(exc, exc, weight=0.5, topology=exc_conn)
-    p_ei = Projection(exc, inh, weight=2.0, probability=0.3)
-    p_ie = Projection(inh, exc, weight=-3.0, probability=0.3)
-    p_ii = Projection(inh, inh, weight=-2.0, probability=0.2)
+    p_ei = Projection(exc, inh, weight=2.0, probability=0.3, seed=next(seeds))
+    p_ie = Projection(inh, exc, weight=-3.0, probability=0.3, seed=next(seeds))
+    p_ii = Projection(inh, inh, weight=-2.0, probability=0.2, seed=next(seeds))
 
-    stim = PoissonInput(n_exc, rate_hz=800.0, weight=10.0)
+    stim = PoissonInput(n_exc, rate_hz=800.0, weight=10.0, seed=next(seeds))
     stim.target = exc
 
     mon_e = SpikeMonitor(exc, label="wm_exc_spikes")
@@ -403,15 +417,16 @@ def auditory_processing(n_channels: int = 32) -> Network:
 
     Reference: Goodman & Brette, Front. Neurosci. 4, 2010.
     """
+    seeds = count(43)
     cochlear = Population(HodgkinHuxleyNeuron, n_channels, label="cochlear")
     onset = Population(WangBuzsakiNeuron, n_channels, label="onset")
     integr = Population(HodgkinHuxleyNeuron, max(1, n_channels // 2), label="integration")
 
-    p_co = Projection(cochlear, onset, weight=3.0, probability=0.4)
-    p_oo = Projection(onset, onset, weight=-2.0, probability=0.2)
-    p_oi = Projection(onset, integr, weight=3.0, probability=0.3)
+    p_co = Projection(cochlear, onset, weight=3.0, probability=0.4, seed=next(seeds))
+    p_oo = Projection(onset, onset, weight=-2.0, probability=0.2, seed=next(seeds))
+    p_oi = Projection(onset, integr, weight=3.0, probability=0.3, seed=next(seeds))
 
-    stim = PoissonInput(n_channels, rate_hz=800.0, weight=15.0)
+    stim = PoissonInput(n_channels, rate_hz=800.0, weight=15.0, seed=next(seeds))
     stim.target = cochlear
 
     mon_c = SpikeMonitor(cochlear, label="cochlear_spikes")
@@ -430,6 +445,7 @@ def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Net
     Reference: Hubel & Wiesel, J. Physiol. 160, 1962;
                Carandini & Heeger, Nat. Rev. Neurosci. 13, 2012.
     """
+    seeds = count(43)
     simple_pops = []
     complex_pops = []
     mons = []
@@ -444,7 +460,7 @@ def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Net
         complex_pops.append(c)
         mons.append(SpikeMonitor(s, label=f"simple_{i}_spikes"))
         mons.append(SpikeMonitor(c, label=f"complex_{i}_spikes"))
-        projs.append(Projection(s, c, weight=3.0, probability=0.5))
+        projs.append(Projection(s, c, weight=3.0, probability=0.5, seed=next(seeds)))
 
     for i in range(n_orientation):
         for j in range(n_orientation):
@@ -452,11 +468,15 @@ def visual_cortex_v1(n_orientation: int = 8, n_per_orientation: int = 50) -> Net
                 continue
             dist = min(abs(i - j), n_orientation - abs(i - j))
             w = -1.0 / (1.0 + dist)
-            projs.append(Projection(simple_pops[i], simple_pops[j], weight=w, probability=0.1))
+            projs.append(
+                Projection(
+                    simple_pops[i], simple_pops[j], weight=w, probability=0.1, seed=next(seeds)
+                )
+            )
 
     stims = []
     for s in simple_pops:
-        stim = PoissonInput(n_per_orientation, rate_hz=800.0, weight=15.0)
+        stim = PoissonInput(n_per_orientation, rate_hz=800.0, weight=15.0, seed=next(seeds))
         stim.target = s
         stims.append(stim)
 

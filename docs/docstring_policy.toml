@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6612
+expected_file_count = 6613
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -839,6 +839,10 @@ rationale = "Check the constants ledger and both Python neurons against the engi
 [[file]]
 path = "tests/test_linear_discriminant_decode.py"
 rationale = "Check the boundaries of the linear discriminant against values worked out by hand."
+
+[[file]]
+path = "tests/test_model_zoo_independent_draws.py"
+rationale = "Two inputs or connections with one seed are the same draw, so the file says what must differ."
 
 [[file]]
 path = "tests/test_naive_bayes_decode.py"

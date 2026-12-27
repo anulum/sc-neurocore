@@ -39717,7 +39717,9 @@ topology : str | tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any
 plasticity : str | None, default=None
     "stdp" for weights that learn, see :meth:`update_plasticity`.
 seed : int, default=42
-    Seed of the random connections.
+    Seed of the random connections. Two projections with the same seed and
+    probability between populations of equal sizes join the same pairs; pass
+    each projection of a network its own.
 weight_threshold : float, default=0.0
     Connections up to this strength carry no current; above 0 it makes use
     of weights that were pruned.
@@ -40278,7 +40280,8 @@ dt : float, default=0.001
     Timestep in seconds for :meth:`get_current` without a timestep of its own.
     A network hands over the timestep of its run.
 seed : int, default=42
-    Seed of the random numbers.
+    Seed of the random numbers. Two inputs with the same seed, rate and size
+    give the same spikes; pass each input of a network its own.
 sources : int, default=1
     Independent sources for each neuron; the weights of their spikes add up.
 

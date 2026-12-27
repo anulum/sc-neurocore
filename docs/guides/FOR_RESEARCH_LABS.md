@@ -54,8 +54,8 @@ for monitor in network.spike_monitors:
 ```
 
 ```text
-exc_spikes 449
-inh_spikes 115
+exc_spikes 489
+inh_spikes 111
 ```
 
 These networks have the structure of a published one at a smaller size, and not its results. For the network of Brunel's

@@ -42,8 +42,8 @@ for monitor in network.spike_monitors:
 ```
 
 ```text
-exc_spikes 449
-inh_spikes 115
+exc_spikes 489
+inh_spikes 111
 ```
 
 Each builder sets the seed, so two runs of the same network give the same spikes. The parameter `eta` sets the external

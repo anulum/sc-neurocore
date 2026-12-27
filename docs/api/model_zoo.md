@@ -141,10 +141,10 @@ variation of the intervals between spikes, 0 for a clock and 1 for a Poisson pro
 
 | g | eta | Rate (Hz) | CV |
 |--:|----:|----------:|---:|
-| 3 | 2 | 270 | 0.21 |
-| 4.5 | 0.9 | 45 | 0.77 |
-| 5 | 2 | 53 | 0.83 |
-| 6 | 4 | 59 | 0.93 |
+| 3 | 2 | 240 | 0.26 |
+| 4.5 | 0.9 | 51 | 0.75 |
+| 5 | 2 | 61 | 0.76 |
+| 6 | 4 | 67 | 0.88 |
 | 5 | 0 | 0 | |
 
 Strong inhibition makes the neurons fire less often and less regularly. Without external input the network is silent.
@@ -587,14 +587,15 @@ See `tests/test_model_zoo*.py`.
 
 1. **All 10 configs produce spikes** under default Poisson drive within
    100 ms, but not at the rates of their sources. The outputs of the three
-   classifiers and the Brunel network fire in more than half of all steps,
-   and seven of the eight populations of `cortical_column` stay silent in
-   that time. Set the inputs yourself before you compare a network with
-   its source.
+   classifiers fire in almost every step, and seven of the eight populations
+   of `cortical_column` stay silent in that time. Set the inputs yourself
+   before you compare a network with its source.
 
-2. **Seed determinism holds for all configs.** Two identical calls with
-   seed=42 produce identical spike counts. This is critical for
-   reproducible experiments and regression testing.
+2. **The seeds are fixed, and each random part has its own.** Two calls of a
+   builder give the same spikes. Within one network no input repeats
+   another, and no two connections between populations of the same sizes
+   join the same pairs. When you add a `PoissonInput` or a `Projection`,
+   pass a `seed` of its own: without one, both classes draw with seed 42.
 
 3. **Xavier scaling verified analytically.** The mnist_classifier uses
    w = √(2/fan_in) × 20 for both projections. This matches Zenke &

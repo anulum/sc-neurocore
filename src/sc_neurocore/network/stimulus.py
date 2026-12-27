@@ -73,7 +73,8 @@ class PoissonInput:
         Timestep in seconds for :meth:`get_current` without a timestep of its own.
         A network hands over the timestep of its run.
     seed : int, default=42
-        Seed of the random numbers.
+        Seed of the random numbers. Two inputs with the same seed, rate and size
+        give the same spikes; pass each input of a network its own.
     sources : int, default=1
         Independent sources for each neuron; the weights of their spikes add up.
 

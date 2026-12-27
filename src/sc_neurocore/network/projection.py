@@ -179,7 +179,9 @@ class Projection:
     plasticity : str | None, default=None
         "stdp" for weights that learn, see :meth:`update_plasticity`.
     seed : int, default=42
-        Seed of the random connections.
+        Seed of the random connections. Two projections with the same seed and
+        probability between populations of equal sizes join the same pairs; pass
+        each projection of a network its own.
     weight_threshold : float, default=0.0
         Connections up to this strength carry no current; above 0 it makes use
         of weights that were pruned.
