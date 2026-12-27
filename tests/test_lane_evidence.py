@@ -23,12 +23,12 @@ import hashlib
 import os
 import subprocess
 import sys
+import weakref
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.accel import lapicque as backends
-from sc_neurocore.neurons import lane_runs
 from sc_neurocore.neurons.lane_runs import LaneRun, lane_run, record_lane_run
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
 from sc_neurocore.neurons.receipt_execution import (
@@ -38,7 +38,10 @@ from sc_neurocore.neurons.receipt_execution import (
     junit_checks,
     junit_lane_evidence,
 )
+from tests.dispatcher_lanes import DispatcherHosts
+from tests.engine_requirement import require_engine
 from tests.julia_requirement import require_julia
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _A = "a" * 64
@@ -60,8 +63,7 @@ def _case(name: str, *properties: tuple[str, str], skipped: bool = False) -> str
 
 def _engine_library() -> Path:
     """Return the native module file that provides the Rust lane's entry point."""
-    module = sys.modules[backends._EngineLapicqueCompleteFn.__module__]
-    return Path(str(module.__file__))
+    return Path(str(require_engine().__file__))
 
 
 def test_the_property_names_are_fixed() -> None:
@@ -254,12 +256,12 @@ def test_a_model_records_the_lane_of_its_last_complete_run() -> None:
 
 def test_the_rust_lane_names_the_engine_module_it_loaded() -> None:
     """The library of the Rust lane is the native module that holds its entry point."""
-    assert backends._HAS_RUST
+    library = _engine_library()
     neuron = LapicqueNeuron()
     neuron.simulate(20, 2.2, backend="rust")
     run = lane_run(neuron)
-    assert run == LaneRun("rust", (_engine_library(),))
-    assert run.libraries[0].is_file()
+    assert run == LaneRun("rust", (library,))
+    assert library.is_file()
 
 
 @pytest.mark.parametrize("backend", ["go", "mojo"])
@@ -284,30 +286,6 @@ def test_a_ctypes_lane_names_the_shared_library_it_loaded(backend: str) -> None:
     )
 
 
-@pytest.mark.parametrize("backend", ["python", "rust", "julia", "go", "mojo"])
-def test_the_lane_gate_asks_the_dispatch_s_own_loaders(
-    backend: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The availability predicate answers what the dispatch would find, lane by lane.
-
-    Parameters
-    ----------
-    backend : str
-        A lane of the model.
-    monkeypatch : pytest.MonkeyPatch
-        Makes every compiled lane unloadable.
-    """
-    for loader in ("ensure_julia_loaded", "ensure_go_loaded", "ensure_mojo_loaded"):
-        monkeypatch.setattr(backends, loader, lambda: False)
-    monkeypatch.setattr(backends, "_HAS_RUST", False)
-    assert backends.backend_available(backend) is (backend == "python")
-    monkeypatch.setattr(backends, "_HAS_RUST", True)
-    for loader in ("ensure_julia_loaded", "ensure_go_loaded", "ensure_mojo_loaded"):
-        monkeypatch.setattr(backends, loader, lambda: True)
-    assert backends.backend_available(backend) is True
-    assert backends.backend_available("cuda") is False
-
-
 def test_the_reference_and_the_julia_lane_name_no_library_whatever_is_loaded() -> None:
     """Neither lane loads a native library of its own, also after the ctypes lanes were opened."""
     backends.ensure_go_loaded()
@@ -326,24 +304,50 @@ def test_the_julia_lane_loads_no_native_library_of_its_own() -> None:
     assert lane_run(neuron) == LaneRun("julia", ())
 
 
-def test_a_run_that_raises_records_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The earlier record stays when a requested lane cannot run."""
+_LANES_OF_A_HOST = """
+import json
+from sc_neurocore.accel import lapicque
+from sc_neurocore.neurons.lane_runs import lane_run
+from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
+
+lanes = ("python", "rust", "julia", "go", "mojo")
+report = {"available": [lane for lane in (*lanes, "cuda") if lapicque.backend_available(lane)]}
+for lane in ("auto", *lanes):
     neuron = LapicqueNeuron()
     neuron.simulate(20, 2.2, backend="python")
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: False)
-    with pytest.raises(RuntimeError):
-        neuron.simulate(20, 2.2, backend="go")
-    assert lane_run(neuron) == LaneRun("python", ())
+    try:
+        neuron.simulate(20, 2.2, backend=lane)
+        refusal = ""
+    except RuntimeError as error:
+        refusal = str(error)
+    run = lane_run(neuron)
+    report[lane] = [run.lane, [str(path) for path in run.libraries], refusal]
+print(json.dumps(report))
+"""
 
 
-def test_the_automatic_choice_records_the_lane_it_took(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With no compiled lane available, the automatic choice runs and records the Python lane."""
-    for loader in ("ensure_mojo_loaded", "ensure_julia_loaded", "ensure_go_loaded"):
-        monkeypatch.setattr(backends, loader, lambda: False)
-    monkeypatch.setattr(backends, "_HAS_RUST", False)
-    neuron = LapicqueNeuron()
-    neuron.simulate(20, 2.2)
-    assert lane_run(neuron) == LaneRun("python", ())
+def test_a_host_records_the_lanes_that_it_has(tmp_path: Path) -> None:
+    """The gate names the lanes that run, a refused one leaves the earlier record as it was.
+
+    The host has neither the engine nor Julia, and no library until the Go one is built.
+    """
+    host = DispatcherHosts(lambda: tmp_path).host("lapicque")
+    bare = host.run(_LANES_OF_A_HOST)
+    assert bare["available"] == ["python"]
+    assert bare["auto"] == bare["python"] == ["python", [], ""]
+    for lane in ("rust", "julia", "go", "mojo"):
+        ran, libraries, refusal = bare[lane]
+        assert (ran, libraries) == ("python", []), lane
+        assert refusal.startswith(f"{lane.title()} Lapicque backend requested but "), lane
+
+    folder = host.folder("go")
+    host.build("go", f" Run: cd {folder} && go build -buildmode=c-shared -o liblapicque.so .")
+    built = host.run(_LANES_OF_A_HOST)
+    assert built["available"] == ["python", "go"]
+    assert built["auto"] == built["go"] == ["go", [str(folder / "liblapicque.so")], ""]
+    assert {lane: built[lane] for lane in ("python", "rust", "julia", "mojo")} == {
+        lane: bare[lane] for lane in ("python", "rust", "julia", "mojo")
+    }
 
 
 def test_the_record_is_not_an_attribute_of_the_model() -> None:
@@ -354,25 +358,35 @@ def test_the_record_is_not_an_attribute_of_the_model() -> None:
     assert set(vars(neuron)) == before == set(vars(LapicqueNeuron()))
 
 
+class _Library(Path):
+    """A library file whose end can be watched."""
+
+
 def test_a_later_run_replaces_the_record_of_the_same_model() -> None:
-    """The record is the last complete run's; the registry keeps one entry per model."""
-    assert backends._HAS_RUST
-    neuron = LapicqueNeuron()
+    """The record is the last complete run's, and nothing keeps the one before it."""
+    neuron, library = LapicqueNeuron(), _Library("first.so")
+    record_lane_run(neuron, "go", (library,))
+    earlier = weakref.ref(library)
+    del library
+    gc.collect()
+    assert earlier() is not None
     neuron.simulate(5, 2.2, backend="python")
-    held = len(lane_runs._RUNS)
-    neuron.simulate(5, 2.2, backend="rust")
-    assert lane_run(neuron) == LaneRun("rust", (_engine_library(),))
-    assert len(lane_runs._RUNS) == held
+    gc.collect()
+    assert lane_run(neuron) == LaneRun("python", ())
+    assert earlier() is None
 
 
 def test_a_record_goes_with_its_model() -> None:
-    """The registry holds no record of a model that no longer exists."""
-    neuron = LapicqueNeuron()
-    neuron.simulate(5, 2.2, backend="python")
-    held = len(lane_runs._RUNS)
+    """No record of a model that no longer exists is held."""
+    neuron, library = LapicqueNeuron(), _Library("only.so")
+    record_lane_run(neuron, "go", (library,))
+    held = weakref.ref(library)
+    del library
+    gc.collect()
+    assert held() is not None
     del neuron
     gc.collect()
-    assert len(lane_runs._RUNS) == held - 1
+    assert held() is None
 
 
 def test_a_model_that_cannot_be_referenced_weakly_is_refused() -> None:
@@ -441,7 +455,7 @@ def inner_report(tmp_path_factory: pytest.TempPathFactory) -> tuple[str, str]:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600.0),
         check=False,
     )
     return report.read_text(encoding="utf-8"), completed.stdout + completed.stderr
