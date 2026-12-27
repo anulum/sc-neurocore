@@ -50,7 +50,8 @@ _SUMMARY_RE = re.compile(
     r"DONE \((?P<verdict>PASS|FAIL|ERROR|UNKNOWN|TIMEOUT|[A-Z]+), rc=(?P<rc>\d+)\)"
 )
 _ASSERT_RE = re.compile(r"failed assertion .*", re.IGNORECASE)
-_TRACE_RE = re.compile(r"counterexample trace:\s*(?P<path>\S+)")
+#: ``mode prove`` names the half of the proof that failed: ``counterexample trace [basecase]:``.
+_TRACE_RE = re.compile(r"counterexample trace(?: \[\w+\])?:\s*(?P<path>\S+)")
 
 
 def formal_tools_available(engine: str = "z3") -> bool:
@@ -65,7 +66,7 @@ def formal_tools_available(engine: str = "z3") -> bool:
 
     Parameters
     ----------
-    engine : str
+    engine : str, default="z3"
         The ``smtbmc`` SMT engine whose solver binary must also be present.
 
     Returns
@@ -121,15 +122,15 @@ class SbyRun:
     returncode : int
         The ``sby`` process exit code (distinct from ``rc``: the process may exit
         non-zero on a ``FAIL`` while ``rc`` classifies the proof outcome).
-    counterexample : str or None
+    counterexample : str | None, default=None
         The failing-assertion description when the output carries one, else
         ``None``.
-    trace_path : str or None
+    trace_path : str | None, default=None
         Absolute path to the counterexample trace (resolved against the work
         directory) when the output names one, else ``None``.
-    summary : list[str]
+    summary : list[str], default=field(default_factory=list)
         The ``sby`` ``summary:`` lines, retained for diagnostics.
-    stdout : str
+    stdout : str, default=""
         The full captured standard output, retained for error reporting.
     """
 
@@ -142,7 +143,7 @@ class SbyRun:
     stdout: str = ""
 
 
-def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float) -> SbyRun:
+def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float | None) -> SbyRun:
     """Run one already-written ``.sby`` task in ``workdir`` and read its verdict.
 
     The ``.sby`` script and every source file it reads must already exist in
@@ -159,8 +160,8 @@ def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float) -> SbyRun:
         run tree and the base for resolving a relative counterexample trace path.
     sby_name : str
         File name of the ``.sby`` script within ``workdir``.
-    timeout_s : float
-        Wall-clock limit for the ``sby`` process.
+    timeout_s : float | None
+        Wall-clock limit for the ``sby`` process. ``None`` lets it take the time it needs.
 
     Returns
     -------
@@ -197,7 +198,7 @@ def run_sby_task(workdir: Path, sby_name: str, *, timeout_s: float) -> SbyRun:
 
 
 def _run_sby_process(
-    workdir: Path, sby_name: str, timeout_s: float
+    workdir: Path, sby_name: str, timeout_s: float | None
 ) -> subprocess.CompletedProcess[str]:
     """Run SymbiYosys and let it terminate its solver groups on timeout."""
     command = ["sby", "-f", sby_name]
@@ -255,7 +256,7 @@ def raise_for_incomplete(run: SbyRun, *, what: str, inconclusive_allowed: bool =
     what : str
         Short label for the check (``"equivalence proof"``, ``"property proof"``)
         used in the raised message.
-    inconclusive_allowed : bool, default True
+    inconclusive_allowed : bool, default=True
         Whether an inconclusive k-induction result is an outcome of this run. A
         bounded run cannot be inconclusive, so a bounded caller passes ``False``
         and an inconclusive signature is then a tool failure like any other.

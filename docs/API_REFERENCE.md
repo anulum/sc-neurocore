@@ -12274,15 +12274,15 @@ rc : int
 returncode : int
     The ``sby`` process exit code (distinct from ``rc``: the process may exit
     non-zero on a ``FAIL`` while ``rc`` classifies the proof outcome).
-counterexample : str or None
+counterexample : str | None, default=None
     The failing-assertion description when the output carries one, else
     ``None``.
-trace_path : str or None
+trace_path : str | None, default=None
     Absolute path to the counterexample trace (resolved against the work
     directory) when the output names one, else ``None``.
-summary : list&#91;str&#93;
+summary : list&#91;str&#93;, default=field(default_factory=list)
     The ``sby`` ``summary:`` lines, retained for diagnostics.
-stdout : str
+stdout : str, default=""
     The full captured standard output, retained for error reporting.
 
 
@@ -12298,7 +12298,7 @@ guard reports that case as unavailable so callers and tests can skip cleanly.
 
 Parameters
 ----------
-engine : str
+engine : str, default="z3"
     The ``smtbmc`` SMT engine whose solver binary must also be present.
 
 Returns
@@ -12342,8 +12342,8 @@ workdir : Path
     run tree and the base for resolving a relative counterexample trace path.
 sby_name : str
     File name of the ``.sby`` script within ``workdir``.
-timeout_s : float
-    Wall-clock limit for the ``sby`` process.
+timeout_s : float | None
+    Wall-clock limit for the ``sby`` process. ``None`` lets it take the time it needs.
 
 Returns
 -------
@@ -12389,7 +12389,7 @@ run : SbyRun
 what : str
     Short label for the check (``"equivalence proof"``, ``"property proof"``)
     used in the raised message.
-inconclusive_allowed : bool, default True
+inconclusive_allowed : bool, default=True
     Whether an inconclusive k-induction result is an outcome of this run. A
     bounded run cannot be inconclusive, so a bounded caller passes ``False``
     and an inconclusive signature is then a tool failure like any other.

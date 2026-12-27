@@ -1,106 +1,146 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestRunSbyTask from former test_sby_runner.py
+# SC-NeuroCore — runs of one SymbiYosys job by the shared runner
 
-"""Focused suite: TestRunSbyTask from former test_sby_runner.py."""
+"""The shared runner starts the installed SymbiYosys, reads its verdict and ends it on time."""
 
 from __future__ import annotations
 
-from typing import Any, cast
-from unittest.mock import MagicMock, call
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
-import subprocess
-from pathlib import (
-    Path,
-)
-from sc_neurocore.compiler import (
-    _sby_runner,
-)
-from sc_neurocore.compiler._sby_runner import (
-    run_sby_task,
-)
-from tests.sby_runner_support import (
-    _FakeProc,
-)
+
+from sc_neurocore.compiler._sby_runner import run_sby_task
+from tests.formal_proof_tools import needs_proofs, program_before
+from tools.host_limits import time_limit
 
 
-class TestRunSbyTask:
-    """The subprocess boundary, exercised with a fake process."""
+def _write_counter(folder: Path, bound: int, mode: str = "bmc") -> None:
+    """Ask whether a free-running counter of four bits stays below a bound for eight steps."""
+    (folder / "count.v").write_text(
+        "module count(input wire clk);\n"
+        "  reg [3:0] c = 0;\n"
+        "  always @(posedge clk) begin c <= c + 1; below: assert (c < "
+        f"{bound}); end\n"
+        "endmodule\n",
+        encoding="utf-8",
+    )
+    (folder / "count.sby").write_text(
+        f"[options]\nmode {mode}\ndepth 8\n[engines]\nsmtbmc yices\n"
+        "[script]\nread_verilog -sv -formal count.v\nprep -top count\n[files]\ncount.v\n",
+        encoding="utf-8",
+    )
 
-    def test_timeout_raises(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        """Translate a process deadline into the public runtime error."""
 
-        def _raise_timeout(*args: object, **kwargs: object) -> None:
-            raise subprocess.TimeoutExpired(cmd="sby", timeout=1.0)
+@needs_proofs
+def test_a_proven_job_has_no_counterexample(tmp_path: Path) -> None:
+    """The counter does not reach 12 in eight steps."""
+    _write_counter(tmp_path, 12)
+    run = run_sby_task(tmp_path, "count.sby", timeout_s=None)
+    assert (run.verdict, run.rc, run.returncode) == ("PASS", 0, 0)
+    assert (run.counterexample, run.trace_path) == (None, None)
+    assert any("returned pass" in line for line in run.summary)
+    assert "DONE (PASS, rc=0)" in run.stdout
 
-        monkeypatch.setattr(_sby_runner, "_run_sby_process", _raise_timeout)
-        with pytest.raises(RuntimeError, match="timed out after 1.0s"):
-            run_sby_task(tmp_path, "x.sby", timeout_s=1.0)
 
-    @pytest.mark.parametrize("stalls_on_shutdown", [False, True])
-    def test_timeout_allows_symbiyosys_to_terminate_its_solvers(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stalls_on_shutdown: bool
-    ) -> None:
-        """Signal the task before escalating so its solver groups can exit."""
-        process = MagicMock(spec=subprocess.Popen)
-        process.__enter__.return_value = process
-        timeout = subprocess.TimeoutExpired(cmd="sby", timeout=1.0)
-        shutdown = subprocess.TimeoutExpired(cmd="sby", timeout=3.0)
-        process.communicate.side_effect = (timeout, shutdown if stalls_on_shutdown else ("", ""))
-        monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: process)
+@needs_proofs
+@pytest.mark.parametrize("mode", ["bmc", "prove"])
+def test_a_refuted_job_names_the_assertion_and_its_trace(mode: str, tmp_path: Path) -> None:
+    """An induction adds the name of its half to the line that names the trace."""
+    _write_counter(tmp_path, 5, mode)
+    run = run_sby_task(tmp_path, "count.sby", timeout_s=None)
+    assert (run.verdict, run.rc, run.returncode) == ("FAIL", 2, 2)
+    assert run.counterexample is not None
+    assert run.counterexample.startswith("failed assertion count.below at count.v:3")
+    assert run.trace_path is not None
+    assert Path(run.trace_path).is_file()
 
-        with pytest.raises(RuntimeError, match="timed out after 1.0s"):
-            run_sby_task(tmp_path, "x.sby", timeout_s=1.0)
 
-        process.assert_has_calls(
-            [call.communicate(timeout=1.0), call.terminate(), call.communicate(timeout=3.0)]
-        )
-        assert process.kill.call_count == int(stalls_on_shutdown)
+def _write_factoring(folder: Path) -> None:
+    """Ask whether a 64-bit product of two primes has no factors, which keeps a solver busy for hours."""
+    (folder / "factor.v").write_text(
+        "module factor(input wire [31:0] a, input wire [31:0] b);\n"
+        "  wire [63:0] product = {32'b0, a} * {32'b0, b};\n"
+        f"  always @* prime: assert (a == 1 || b == 1 || product != 64'd{3037000493 * 2654435761});\n"
+        "endmodule\n",
+        encoding="utf-8",
+    )
+    (folder / "factor.sby").write_text(
+        "[options]\nmode bmc\ndepth 1\n[engines]\nsmtbmc yices\n"
+        "[script]\nread_verilog -sv -formal factor.v\nprep -top factor\n[files]\nfactor.v\n",
+        encoding="utf-8",
+    )
 
-    def test_pass_run_has_no_counterexample(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Carry the successful proof report without a counterexample."""
-        stdout = "SBY summary: engine_0\nDONE (PASS, rc=0)\n"
-        monkeypatch.setattr(_sby_runner, "_run_sby_process", lambda *a, **k: _FakeProc(stdout, 0))
-        run = run_sby_task(tmp_path, "x.sby", timeout_s=5.0)
-        assert run.verdict == "PASS"
-        assert run.rc == 0
-        assert run.returncode == 0
-        assert run.counterexample is None
-        assert run.trace_path is None
-        assert run.summary == ["SBY summary: engine_0"]
 
-    def test_fail_run_extracts_counterexample_and_trace(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Preserve the solver's failed assertion and its trace location."""
-        stdout = (
-            "summary: counterexample trace: bad_bmc/engine_0/trace.vcd\n"
-            "summary: failed assertion mon.sva_i at mon_sva.sv:3 step 6\n"
-            "DONE (FAIL, rc=2)\n"
-        )
-        monkeypatch.setattr(_sby_runner, "_run_sby_process", lambda *a, **k: _FakeProc(stdout, 2))
-        run = run_sby_task(tmp_path, "x.sby", timeout_s=5.0)
-        assert run.verdict == "FAIL"
-        assert run.counterexample is not None
-        assert "failed assertion" in run.counterexample.lower()
-        assert run.trace_path == str(tmp_path / "bad_bmc/engine_0/trace.vcd")
+def _solvers(folder: Path) -> set[int]:
+    """Return the running Yices processes that work below a folder."""
+    found = set()
+    for process in Path("/proc").glob("[0-9]*"):
+        try:
+            name = (process / "comm").read_text(encoding="utf-8").strip()
+            if name == "yices-smt2" and (process / "cwd").resolve(True).is_relative_to(folder):
+                found.add(int(process.name))
+        except OSError:
+            continue  # the process has ended, or belongs to somebody else
+    return found
 
-    def test_none_stdout_is_tolerated(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Keep a missing subprocess report inconclusive."""
-        monkeypatch.setattr(
-            _sby_runner,
-            "_run_sby_process",
-            lambda *a, **k: _FakeProc(cast(Any, None), 1),
-        )
-        run = run_sby_task(tmp_path, "x.sby", timeout_s=5.0)
-        assert run.verdict == "UNKNOWN"
-        assert run.stdout == ""
+
+def _has_ended(pid: int) -> bool:
+    """Wait for the end of a process that is no child of this one."""
+    deadline = time.monotonic() + time_limit(60.0)
+    while time.monotonic() < deadline:
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rpartition(")")[2]
+        except FileNotFoundError:
+            return True
+        if state.split()[0] == "Z":
+            return True
+        time.sleep(0.05)
+    return False
+
+
+@needs_proofs
+def test_a_job_that_exceeds_its_limit_takes_its_solver_along(tmp_path: Path) -> None:
+    """SymbiYosys ends the process groups of its solvers when it is asked to stop."""
+    _write_factoring(tmp_path)
+    started: set[int] = set()
+    seconds = 4.0  # expires: the solver needs hours
+    while not started and seconds <= time_limit(120.0):
+        with ThreadPoolExecutor(1) as pool:
+            job = pool.submit(run_sby_task, tmp_path, "factor.sby", timeout_s=seconds)
+            while not job.done():
+                started |= _solvers(tmp_path)
+                time.sleep(0.05)
+        with pytest.raises(
+            RuntimeError, match=f"^sby task 'factor.sby' timed out after {seconds}s"
+        ):
+            job.result()
+        seconds *= 2
+    assert started, "SymbiYosys did not come to its solver"
+    assert all(_has_ended(pid) for pid in started)
+
+
+def test_a_program_that_ignores_the_request_to_stop_is_killed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runner waits three seconds for the end and then forces it.
+
+    The installed SymbiYosys follows the request, so a shell program that ignores it stands here.
+    """
+    pid_file = tmp_path / "sby.pid"
+    stubborn = f"#!/bin/sh\ntrap '' TERM\necho $$ > {pid_file}\nexec /bin/sleep 86400\n"
+    program_before(tmp_path / "bin", monkeypatch, "sby", stubborn)
+    seconds = 1.0  # expires: the program never ends
+    while not pid_file.is_file() and seconds <= time_limit(60.0):
+        with pytest.raises(RuntimeError, match=f"timed out after {seconds}s"):
+            run_sby_task(tmp_path, "x.sby", timeout_s=seconds)
+        seconds *= 2
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text(encoding="utf-8")), 0)

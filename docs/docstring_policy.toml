@@ -15377,10 +15377,6 @@ path = "tests/test_sby_runner_raise_for_incomplete.py"
 rationale = "Exercise SC-NeuroCore: sby runner raise for incomplete."
 
 [[file]]
-path = "tests/test_sby_runner_run_sby_task_end_to_end.py"
-rationale = "Exercise SC-NeuroCore: sby runner run sby task end to end."
-
-[[file]]
 path = "tests/test_spikformer_cpg_positional_encoding.py"
 rationale = "Exercise SC-NeuroCore: spikformer cpg positional encoding."
 
@@ -25855,6 +25851,10 @@ rationale = "Libraries and answers a benchmark program does not accept"
 [[file]]
 path = "tests/test_cli_scnir.py"
 rationale = "The SC-NIR command is held to real evidence folders, handoffs and model files."
+
+[[file]]
+path = "tests/formal_proof_tools.py"
+rationale = "Shared access to the installed proof tools for tests"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

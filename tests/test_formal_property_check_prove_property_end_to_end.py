@@ -51,6 +51,15 @@ class TestProvePropertyEndToEnd:
         assert result.trace_path is not None
         assert Path(result.trace_path).exists()
 
+    def test_an_induction_names_the_trace_of_its_counterexample(self, tmp_path: Path) -> None:
+        """The base case of an induction finds the violation and writes a trace like bmc."""
+        result = prove_property(
+            _BAD_RTL, _BAD_SVA, top="bad", mode="prove", depth=8, workdir=tmp_path
+        )
+        assert (result.proven, result.verdict) == (False, "FAIL")
+        assert result.trace_path is not None
+        assert Path(result.trace_path).is_file()
+
     def test_malformed_rtl_raises(self, tmp_path: Path) -> None:
         """Malformed RTL makes the proof fail."""
         with pytest.raises(RuntimeError, match="did not complete"):

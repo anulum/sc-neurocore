@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6067
+    "test_files": 6066
   },
   "documentation": {
     "public_pages": [
@@ -3544,6 +3544,7 @@
       "tests/formal_native_nonvacuity_support.py",
       "tests/formal_native_resource_support.py",
       "tests/formal_network_properties_support.py",
+      "tests/formal_proof_tools.py",
       "tests/formal_property_check_support.py",
       "tests/formal_transition_support.py",
       "tests/gotm_brain_support.py",
@@ -3740,7 +3741,6 @@
       "tests/resource_limits_support.py",
       "tests/rulkov_map_backends_support.py",
       "tests/rust_integration_support.py",
-      "tests/sby_runner_support.py",
       "tests/sc_convergence_support.py",
       "tests/sc_correlation_support.py",
       "tests/sc_error_bounds_support.py",
@@ -7725,7 +7725,6 @@
       "tests/test_sby_runner_parse_verdict.py",
       "tests/test_sby_runner_raise_for_incomplete.py",
       "tests/test_sby_runner_run_sby_task.py",
-      "tests/test_sby_runner_run_sby_task_end_to_end.py",
       "tests/test_sc_adaptive_threshold_map_backends.py",
       "tests/test_sc_aer_encoder.py",
       "tests/test_sc_chaotic_map_backends.py",
