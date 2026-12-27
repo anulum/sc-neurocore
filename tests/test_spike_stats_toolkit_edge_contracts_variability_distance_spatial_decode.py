@@ -6,35 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (distance_spatial_decode) from former test_spike_stats_toolkit_edge_contracts_variability.py
 
-"""Edge contracts of spike directionality, the cubic statistic, spatial information and the LDA and population-vector decoders."""
+"""Edge contracts of spatial information and the LDA and population-vector decoders."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.patterns import (
-    cubic_higher_order,
-    spike_directionality,
-)
 from sc_neurocore.analysis.spike_stats.stimulus import (
     spatial_information,
 )
-
-
-def test_spike_directionality_one_sided_neighbours() -> None:
-    """Spike directionality with neighbours on one side only is zero."""
-    # patterns.py:47 — both trains are non-empty but every reference spike sees
-    # partner spikes on only one side, so no lead is ever scored (total == 0).
-    r = spike_directionality(np.array([0.5]), np.array([0.6, 0.7]))
-    assert r == 0.0
-
-
-def test_cubic_higher_order_lag_exceeds_signal() -> None:
-    """A maximum lag beyond the signal gives a 20x20 statistic that is zero at the centre."""
-    # patterns.py:82 — lags beyond the signal length leave valid_n <= 0, so the
-    # corresponding cumulant entries are skipped and stay zero.
-    r = cubic_higher_order(np.array([0, 1, 0], dtype=np.int8), max_lag=20)
-    assert r.shape == (20, 20)
-    assert r[10, 10] == 0.0
 
 
 def test_spatial_information_zero_timestep_no_occupancy() -> None:

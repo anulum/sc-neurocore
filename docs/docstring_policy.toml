@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6589
+expected_file_count = 6591
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -155,6 +155,10 @@ rationale = "Recorded spike times as bitstreams, currents and probabilities."
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/distance.py"
 rationale = "Spike train distance and similarity metrics."
+
+[[file]]
+path = "src/sc_neurocore/analysis/spike_stats/patterns.py"
+rationale = "Public measures of the order of spike trains and of patterns of higher order."
 
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/spade.py"
@@ -825,8 +829,16 @@ path = "tests/test_spike_train_stats_count_covariance.py"
 rationale = "The sample covariance of spike counts for one, two and three trains against values by hand."
 
 [[file]]
+path = "tests/test_spike_train_stats_directionality.py"
+rationale = "Spike directionality and Spike Train Order against the values of PySpike and a plain loop over the definition."
+
+[[file]]
 path = "tests/test_spike_train_stats_joint_psth.py"
 rationale = "The joint PSTH against an example by hand, the plain sum over trials and trials with a known relation."
+
+[[file]]
+path = "tests/test_spike_train_stats_third_order_cumulant.py"
+rationale = "The third-order cumulant of a train against a closed form and a plain mean."
 
 [[file]]
 path = "tests/test_spike_train_stats_tiling_coefficient.py"
@@ -19695,10 +19707,6 @@ rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts lfp."
 [[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_network.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts network."
-
-[[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_patterns.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts patterns."
 
 [[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_point_process.py"

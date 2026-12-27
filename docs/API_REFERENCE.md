@@ -7151,19 +7151,83 @@ Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V
 ## Module `analysis.spike_stats.patterns`
 
 ### Function `spike_directionality(times_a, times_b, t_start, t_end)`
-Spike directionality. Kreuz et al. 2015.
+Compute how far the first train leads the second one (Kreuz et al., 2017).
 
-Returns asymmetry measure in &#91;-1, 1&#93;. Positive: A leads B.
+Two spikes coincide when they are closer than half of the shortest interval next to them, as in
+`spike_sync`. A spike of A counts 1 when it comes before its partner in B, -1 when it comes
+after it, and 0 at the same time or without a partner: equation 7 of
+doi:10.1088/1367-2630/aa68c3. The mean is over the spikes of A, as in the authors' PySpike.
+
+Parameters
+----------
+times_a : np.ndarray&#91;Any, Any&#93;
+    Spike times of the first train (s).
+times_b : np.ndarray&#91;Any, Any&#93;
+    Spike times of the second train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+float
+    Between -1 and 1, above 0 when A leads; 0 when a train has no spike.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `spike_train_order(times_list, t_start, t_end)`
-Spike train order matrix. Kreuz et al. 2017.
+Compute the Spike Train Order of all pairs of trains (Kreuz et al., 2017).
 
-Returns (n x n) matrix of pairwise directionality values.
+For the trains ``n`` and ``m`` it is the mean over the spikes of both, where the two spikes of a
+coincidence count 1 when that of ``n`` comes first and -1 when it comes last: equations 9 to 11
+of doi:10.1088/1367-2630/aa68c3. For trains with the same number of spikes it is equal to
+`spike_directionality`.
+
+Parameters
+----------
+times_list : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Spike times of each train (s).
+t_start : float, default=0.0
+    Start of the recording (s); earlier spikes are left out.
+t_end : float, default=1.0
+    End of the recording (s); later spikes are left out.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    One row and one column per train, values between -1 and 1. Row ``n``, column ``m`` is above 0
+    when ``n`` leads ``m``, and column ``n``, row ``m`` has the opposite sign.
+
+Raises
+------
+ValueError
+    If the recording does not end after its start or a spike time is not finite.
 
 ### Function `cubic_higher_order(binary_train, dt, max_lag)`
-Third-order cumulant (bispectrum domain). Nikias & Petropulu 1993.
+Compute the third-order cumulant of a train.
 
-Returns 2D array C3(tau1, tau2) for lag pairs up to max_lag.
+``C(j, k)`` is the mean of ``x(t) * x(t + j) * x(t + k)`` over the steps ``t`` for which all three
+exist, with ``x`` the train without its mean. Its two-dimensional Fourier transform is the
+bispectrum (Nikias and Mendel, 1993, doi:10.1109/79.221324), which is not computed here.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Not used: the lags are numbers of steps.
+max_lag : int, default=20
+    Number of lags; they run from 0 to ``max_lag - 1``.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with ``C(j, k)`` in row ``j`` and column ``k``; 0 for a lag that the train
+    does not reach.
 
 ---
 

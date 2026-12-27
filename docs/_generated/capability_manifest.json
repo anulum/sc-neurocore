@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6083
+    "test_files": 6084
   },
   "documentation": {
     "public_pages": [
@@ -8104,7 +8104,6 @@
       "tests/test_spike_stats_toolkit_edge_contracts_information.py",
       "tests/test_spike_stats_toolkit_edge_contracts_lfp.py",
       "tests/test_spike_stats_toolkit_edge_contracts_network.py",
-      "tests/test_spike_stats_toolkit_edge_contracts_patterns.py",
       "tests/test_spike_stats_toolkit_edge_contracts_point_process.py",
       "tests/test_spike_stats_toolkit_edge_contracts_rate.py",
       "tests/test_spike_stats_toolkit_edge_contracts_sorting_quality.py",
@@ -8131,6 +8130,7 @@
       "tests/test_spike_train_stats_cross_correlation.py",
       "tests/test_spike_train_stats_cv2.py",
       "tests/test_spike_train_stats_cvisi.py",
+      "tests/test_spike_train_stats_directionality.py",
       "tests/test_spike_train_stats_event_synchronization.py",
       "tests/test_spike_train_stats_extended_causality.py",
       "tests/test_spike_train_stats_extended_decoding.py",
@@ -8174,6 +8174,7 @@
       "tests/test_spike_train_stats_surrogate_dither.py",
       "tests/test_spike_train_stats_surrogate_isi_shuffle.py",
       "tests/test_spike_train_stats_surrogate_trial_shuffle.py",
+      "tests/test_spike_train_stats_third_order_cumulant.py",
       "tests/test_spike_train_stats_tiling_coefficient.py",
       "tests/test_spike_train_stats_transfer_entropy.py",
       "tests/test_spike_train_stats_trial_correlations.py",

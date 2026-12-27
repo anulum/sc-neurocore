@@ -352,9 +352,9 @@ Spike directionality, ordering, and higher-order patterns.
 
 | Function | Description |
 |----------|-------------|
-| `spike_directionality(times_a, times_b, ...)` | Asymmetry in [-1,1]: positive means A leads B (Kreuz et al. 2015) |
-| `spike_train_order(times_list, ...)` | Pairwise directionality matrix (Kreuz et al. 2017) |
-| `cubic_higher_order(train, dt, max_lag)` | Third-order cumulant C3(tau1, tau2) (Nikias & Petropulu 1993) |
+| `spike_directionality(times_a, times_b, ...)` | Share of the spikes of A that lead a coincident spike of B, minus the share that follows one (Kreuz et al. 2017) |
+| `spike_train_order(times_list, ...)` | Spike Train Order of all pairs of trains, averaged over the spikes of both (Kreuz et al. 2017) |
+| `cubic_higher_order(train, dt, max_lag)` | Third-order cumulant for the lags 0 to `max_lag - 1` in steps; its Fourier transform is the bispectrum (Nikias & Mendel 1993) |
 
 ### SPADE (`spike_stats.spade`)
 
