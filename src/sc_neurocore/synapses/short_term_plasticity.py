@@ -51,7 +51,7 @@ class ShortTermPlasticitySynapse:
     amplitude : float, default=1.0
         Maximum amplitude of the postsynaptic current.
     dt : float, default=1.0
-        Time step of the Euler integration (ms); keep it far below both time constants.
+        Time step (ms). The recovery between spikes is exact for every step.
     """
 
     x: float = 1.0
@@ -127,9 +127,9 @@ class ShortTermPlasticitySynapse:
         if type(pre_spike) is not bool:
             raise TypeError("pre_spike must be bool")
 
-        # Recover between spikes.
-        self.x += (1.0 - self.x) / self.tau_d * self.dt
-        self.u += (self.u_base - self.u) / self.tau_f * self.dt
+        # Recover between spikes: the exact solution of both equations over one step.
+        self.x = 1.0 - (1.0 - self.x) * math.exp(-self.dt / self.tau_d)
+        self.u = self.u_base + (self.u - self.u_base) * math.exp(-self.dt / self.tau_f)
 
         if pre_spike:
             # Facilitation: increase release probability.

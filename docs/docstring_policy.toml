@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6583
+expected_file_count = 6586
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -431,6 +431,10 @@ rationale = "The arena of the swarm simulation: distances to neighbours, obstacl
 [[file]]
 path = "src/sc_neurocore/synapses/clopath_stdp.py"
 rationale = "The voltage-based plasticity rule of Clopath et al. (2010)."
+
+[[file]]
+path = "src/sc_neurocore/synapses/dopamine_stdp.py"
+rationale = "Public dopamine-modulated plasticity rule."
 
 [[file]]
 path = "src/sc_neurocore/synapses/short_term_plasticity.py"
@@ -911,6 +915,14 @@ rationale = "The project list, the history and the next save agree on what is st
 [[file]]
 path = "tests/test_studio_workspace_revision_identity.py"
 rationale = "A revision file is taken only for the project and the number that it states itself."
+
+[[file]]
+path = "tests/test_synapse_engine_parity.py"
+rationale = "Short-term, dopamine and triplet synapses of the engine against the Python classes on the same random spikes."
+
+[[file]]
+path = "tests/test_synapse_exact_steps.py"
+rationale = "Short-term plasticity and dopamine synapses against the closed solutions of their equations, for steps below and above the time constants."
 
 [[file]]
 path = "tests/test_tensor_archive.py"

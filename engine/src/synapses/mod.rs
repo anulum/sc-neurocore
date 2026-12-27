@@ -251,7 +251,9 @@ pub struct TripletStdpSynapse {
 
 impl TripletStdpSynapse {
     /// Create a synapse with the given weight and bounds, empty traces, the time constants
-    /// 16.8, 33.7, 101 and 125 ms, the amplitudes 0.005, 0.007, 0.006 and 0.002, and `dt` 1 ms.
+    /// 16.8, 33.7, 101 and 125 ms, the amplitudes 5e-10, 7e-3, 6.2e-3 and 2.3e-4, and `dt` 1 ms.
+    /// The constants are those of the full model with all-to-all interactions for visual cortex in
+    /// Table 3 of Pfister & Gerstner.
     pub fn new(weight: f64, w_min: f64, w_max: f64) -> Self {
         Self {
             weight,
@@ -265,10 +267,10 @@ impl TripletStdpSynapse {
             tau_minus: 33.7,
             tau_x: 101.0,
             tau_y: 125.0,
-            a2_plus: 0.005,
-            a2_minus: 0.007,
-            a3_plus: 0.006,
-            a3_minus: 0.002,
+            a2_plus: 5e-10,
+            a2_minus: 7.0e-3,
+            a3_plus: 6.2e-3,
+            a3_minus: 2.3e-4,
             dt: 1.0,
         }
     }
@@ -327,7 +329,7 @@ pub struct ShortTermPlasticitySynapse {
     pub tau_f: f64,
     /// Scale `A` of the post-synaptic current.
     pub amplitude: f64,
-    /// Euler step (ms).
+    /// Step (ms).
     pub dt: f64,
 }
 
@@ -360,13 +362,13 @@ impl ShortTermPlasticitySynapse {
 
     /// Step: returns post-synaptic current.
     ///
-    /// `x` recovers and `u` relaxes by one Euler step. A spike then raises `u` by
+    /// `x` and `u` follow the exact solution of their equations. A spike then raises `u` by
     /// `u_base (1 - u)`, returns `amplitude u x` from the raised `u` and the undepleted
     /// `x`, and depletes `x` by `u x`, floored at 0; without a spike the step returns 0.
     pub fn step(&mut self, pre_spike: bool) -> f64 {
         // Recover between spikes.
-        self.x += (1.0 - self.x) / self.tau_d * self.dt;
-        self.u += (self.u_base - self.u) / self.tau_f * self.dt;
+        self.x = 1.0 - (1.0 - self.x) * (-self.dt / self.tau_d).exp();
+        self.u = self.u_base + (self.u - self.u_base) * (-self.dt / self.tau_f).exp();
 
         if pre_spike {
             // Facilitation: increase release probability.
@@ -461,8 +463,8 @@ impl DopamineStdpSynapse {
 
     /// Advance one step with the given reward.
     ///
-    /// The spike traces and the eligibility decay exponentially, and the dopamine takes one
-    /// Euler step of `-DA / tau_da + reward`. A pre spike adds `a_minus * trace_post` to the
+    /// The spike traces and the eligibility decay exponentially, and the dopamine follows the
+    /// exact solution of `-DA / tau_da + reward` for a constant reward. A pre spike adds `a_minus * trace_post` to the
     /// eligibility and 1 to `trace_pre`; a post spike then adds `a_plus * trace_pre` and 1 to
     /// `trace_post`. Every step, spike or not, adds `lr * DA * e * dt` to the weight, which is
     /// then clamped.
@@ -471,7 +473,8 @@ impl DopamineStdpSynapse {
         self.trace_pre *= (-self.dt / self.tau_pre).exp();
         self.trace_post *= (-self.dt / self.tau_post).exp();
         self.eligibility *= (-self.dt / self.tau_e).exp();
-        self.dopamine += (-self.dopamine / self.tau_da + reward) * self.dt;
+        let kept = (-self.dt / self.tau_da).exp();
+        self.dopamine = self.dopamine * kept + reward * self.tau_da * (1.0 - kept);
 
         if pre_spike {
             // LTD from accumulated post-trace.
@@ -713,7 +716,49 @@ mod tests {
         assert_eq!(syn.step(false), 0.0);
     }
 
+    #[test]
+    fn stp_state_stays_in_range_for_a_step_far_above_both_time_constants() {
+        let mut syn = ShortTermPlasticitySynapse::new_facilitating();
+        syn.dt = 5000.0;
+        for spike in [true, true, false, true, false] {
+            let psc = syn.step(spike);
+            assert!((0.0..=1.0).contains(&syn.x) && (0.0..=1.0).contains(&syn.u));
+            assert!((0.0..=1.0).contains(&psc));
+        }
+        assert!((syn.x - 1.0).abs() < 1e-12 && (syn.u - syn.u_base).abs() < 1e-4);
+    }
+
+    #[test]
+    fn stp_recovery_does_not_depend_on_the_step() {
+        let mut coarse = ShortTermPlasticitySynapse::new_depressing();
+        let mut fine = coarse.clone();
+        coarse.step(true);
+        fine.step(true);
+        coarse.dt = 64.0;
+        coarse.step(false);
+        for _ in 0..64 {
+            fine.step(false);
+        }
+        assert!((coarse.x - fine.x).abs() < 1e-12 && (coarse.u - fine.u).abs() < 1e-12);
+    }
+
     // ── DopamineStdpSynapse tests ──────────────────────────────
+
+    #[test]
+    fn da_stdp_dopamine_follows_the_closed_form_for_a_constant_reward() {
+        let mut coarse = DopamineStdpSynapse::new(0.5, 0.0, 1.0);
+        let mut fine = coarse.clone();
+        coarse.dt = 1000.0;
+        coarse.step(false, false, 0.25);
+        for _ in 0..1000 {
+            fine.step(false, false, 0.25);
+        }
+        let expected = 0.25 * 200.0 * (1.0 - (-5.0_f64).exp());
+        assert!((coarse.dopamine - expected).abs() < 1e-9);
+        assert!((fine.dopamine - expected).abs() < 1e-9);
+        coarse.step(false, false, 0.0);
+        assert!(coarse.dopamine > 0.0 && coarse.dopamine < expected * 0.01);
+    }
 
     #[test]
     fn da_stdp_reward_potentiates() {

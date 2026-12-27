@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6078
+    "test_files": 6080
   },
   "documentation": {
     "public_pages": [
@@ -8861,6 +8861,8 @@
       "tests/test_symbolic_spike_gate.py",
       "tests/test_symbolic_spike_register.py",
       "tests/test_symbolic_spike_sorter.py",
+      "tests/test_synapse_engine_parity.py",
+      "tests/test_synapse_exact_steps.py",
       "tests/test_synapses.py",
       "tests/test_synapses_stdp_reward_modulated_stdp_synapse.py",
       "tests/test_synapses_stdp_stochastic_stdp_synapse.py",

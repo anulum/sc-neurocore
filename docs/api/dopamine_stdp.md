@@ -110,7 +110,11 @@ Trace decay (every step):
 $$\text{trace}_{pre} \leftarrow \text{trace}_{pre} \cdot \exp(-dt/\tau_{pre})$$
 $$\text{trace}_{post} \leftarrow \text{trace}_{post} \cdot \exp(-dt/\tau_{post})$$
 $$e \leftarrow e \cdot \exp(-dt/\tau_e)$$
-$$DA \leftarrow DA + (-DA/\tau_{DA} + \text{reward}) \cdot dt$$
+$$DA \leftarrow DA \cdot \exp(-dt/\tau_{DA}) + \text{reward} \cdot \tau_{DA} \cdot (1 - \exp(-dt/\tau_{DA}))$$
+
+The last line is exact for a reward that is constant during the step. Up to release
+4.3.0 the implementation took one Euler step; with a step longer than $\tau_{DA}$ the
+dopamine then became negative after the reward had ended.
 
 Spike events:
 
@@ -419,7 +423,7 @@ Decorated with `@dataclass`. Defined in `src/sc_neurocore/synapses/dopamine_stdp
 | `a_plus` | `float` | `1.0` | LTP amplitude |
 | `a_minus` | `float` | `-1.0` | LTD amplitude (negative) |
 | `lr` | `float` | `0.001` | Learning rate |
-| `dt` | `float` | `1.0` | Integration timestep (ms) |
+| `dt` | `float` | `1.0` | Time step (ms) |
 
 #### State Variables
 
@@ -441,18 +445,8 @@ Decorated with `@dataclass`. Defined in `src/sc_neurocore/synapses/dopamine_stdp
 
 ## 7. Performance Benchmarks
 
-### Python (i5-11600K, single core, CPython 3.12)
-
-| Method | Time per step | Steps/second |
-|--------|--------------|--------------|
-| `step()` (no spikes) | ~1,500 ns | 667,000 |
-| `step()` (with spikes) | 1,706 ns | 586,000 |
-
-Slower than STP due to three `math.exp()` calls for trace decays.
-
-### Rust: ~5 ns/step, ~341× speedup
-
-### Memory: ~250 bytes (Python), 112 bytes (Rust, 14× f64)
+The repository holds no timing record for this synapse. The Rust state takes 120 bytes
+(15 `f64`).
 
 ---
 
@@ -505,13 +499,15 @@ Slower than STP due to three `math.exp()` calls for trace decays.
 
 | Equation | Python | Rust |
 |----------|--------|------|
-| trace_pre decay | `dopamine_stdp.py:88` | `synapses/mod.rs:382` |
-| trace_post decay | `dopamine_stdp.py:89` | `synapses/mod.rs:383` |
-| eligibility decay | `dopamine_stdp.py:90` | `synapses/mod.rs:384` |
-| DA dynamics | `dopamine_stdp.py:91` | `synapses/mod.rs:385` |
-| LTD (pre) | `dopamine_stdp.py:94-95` | `synapses/mod.rs:388-390` |
-| LTP (post) | `dopamine_stdp.py:99-100` | `synapses/mod.rs:393-395` |
-| Weight update | `dopamine_stdp.py:104-105` | `synapses/mod.rs:399-400` |
+| trace_pre decay | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| trace_post decay | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| eligibility decay | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| DA dynamics | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| LTD (pre) | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| LTP (post) | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+| Weight update | `DopamineStdpSynapse.step` | `DopamineStdpSynapse::step` |
+
+`tests/test_synapse_engine_parity.py` runs both implementations on the same spikes and rewards.
 
 ---
 

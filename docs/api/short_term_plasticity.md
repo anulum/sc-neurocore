@@ -38,12 +38,16 @@ where $A$ is the maximum amplitude. The PSC is the product of the release
 probability $u$ and available resources $x$, producing a use-dependent scaling
 of the synaptic strength.
 
-### Discretised implementation (forward Euler)
+### Implementation
 
-Between spikes (continuous recovery):
+Between spikes both equations are solved exactly, so the recovery does not
+depend on the step:
 
-$$x(t+dt) = x(t) + \frac{(1 - x(t)) \cdot dt}{\tau_d}$$
-$$u(t+dt) = u(t) + \frac{(U - u(t)) \cdot dt}{\tau_f}$$
+$$x(t+dt) = 1 - (1 - x(t)) \cdot e^{-dt/\tau_d}$$
+$$u(t+dt) = U + (u(t) - U) \cdot e^{-dt/\tau_f}$$
+
+Up to release 4.3.0 the implementation took one Euler step. With a step longer
+than a time constant, `x` or `u` left the range from 0 to 1.
 
 On a presynaptic spike:
 
@@ -392,7 +396,7 @@ Decorated with `@dataclass`. Defined in
 | `tau_d` | `float` | `200.0` | $> 0$ | Depression recovery time constant (ms) |
 | `tau_f` | `float` | `20.0` | $> 0$ | Facilitation decay time constant (ms) |
 | `amplitude` | `float` | `1.0` | $> 0$ | Maximum PSC amplitude $A$ |
-| `dt` | `float` | `1.0` | $> 0$ | Integration timestep (ms) |
+| `dt` | `float` | `1.0` | $> 0$ | Time step (ms) |
 
 #### State Variables
 
@@ -412,8 +416,8 @@ Decorated with `@dataclass`. Defined in
 
 | Operation | Python | Rust |
 |-----------|--------|------|
-| x recovery | `x += (1-x)/tau_d * dt` | `self.x += (1.0-self.x)/self.tau_d * self.dt` |
-| u recovery | `u += (U-u)/tau_f * dt` | `self.u += (self.u_base-self.u)/self.tau_f * self.dt` |
+| x recovery | `x = 1 - (1-x) * exp(-dt/tau_d)` | `self.x = 1.0 - (1.0-self.x) * (-self.dt/self.tau_d).exp()` |
+| u recovery | `u = U + (u-U) * exp(-dt/tau_f)` | `self.u = self.u_base + (self.u-self.u_base) * (-self.dt/self.tau_f).exp()` |
 | u facilitation | `u += U*(1-u)` | `self.u += self.u_base*(1.0-self.u)` |
 | PSC | `A * u * x` | `self.amplitude * self.u * self.x` |
 | x depression | `x -= u*x; x = max(x,0)` | `self.x -= self.u*self.x; self.x = self.x.max(0.0)` |
@@ -422,18 +426,8 @@ Decorated with `@dataclass`. Defined in
 
 ## 7. Performance Benchmarks
 
-### Python (i5-11600K, single core, CPython 3.12)
-
-| Method | Time per step | Steps/second |
-|--------|--------------|--------------|
-| `step()` (no spike) | ~700 ns | 1,430,000 |
-| `step()` (with spike) | 838 ns | 1,193,000 |
-
-Fastest of all 11 gap models — no `math.exp()`, pure arithmetic.
-
-### Rust: ~3 ns/step, ~280× speedup
-
-### Memory: ~120 bytes (Python), 56 bytes (Rust, 7× f64)
+The repository holds no timing record for this synapse. The Rust state takes 56 bytes
+(seven `f64`).
 
 ---
 
@@ -481,11 +475,13 @@ Fastest of all 11 gap models — no `math.exp()`, pure arithmetic.
 
 | Equation | Python | Rust |
 |----------|--------|------|
-| $dx/dt = (1-x)/\tau_d$ | `short_term_plasticity.py:89` | `synapses/mod.rs:306` |
-| $du/dt = (U-u)/\tau_f$ | `short_term_plasticity.py:90` | `synapses/mod.rs:307` |
-| $u \leftarrow u + U(1-u)$ | `short_term_plasticity.py:93` | `synapses/mod.rs:311` |
-| $PSC = A \cdot u \cdot x$ | `short_term_plasticity.py:95` | `synapses/mod.rs:313` |
-| $x \leftarrow x - ux$ | `short_term_plasticity.py:97` | `synapses/mod.rs:315` |
+| $dx/dt = (1-x)/\tau_d$ | `ShortTermPlasticitySynapse.step` | `ShortTermPlasticitySynapse::step` |
+| $du/dt = (U-u)/\tau_f$ | `ShortTermPlasticitySynapse.step` | `ShortTermPlasticitySynapse::step` |
+| $u \leftarrow u + U(1-u)$ | `ShortTermPlasticitySynapse.step` | `ShortTermPlasticitySynapse::step` |
+| $PSC = A \cdot u \cdot x$ | `ShortTermPlasticitySynapse.step` | `ShortTermPlasticitySynapse::step` |
+| $x \leftarrow x - ux$ | `ShortTermPlasticitySynapse.step` | `ShortTermPlasticitySynapse::step` |
+
+`tests/test_synapse_engine_parity.py` runs both implementations on the same spikes.
 
 ---
 
@@ -504,9 +500,8 @@ x would be reduced before computing output.
 
 ### Why clamp x >= 0?
 
-Without clamping, strong facilitation can drive x negative:
-$x \leftarrow x - u \cdot x$. When $u > 1$ (possible after many rapid facilitating
-updates), $u \cdot x > x$. The clamp prevents unphysical negative resources.
+A spike moves $u$ to $u + U(1-u)$, which never exceeds 1, so $x - u \cdot x$ is not
+negative. The clamp is a guard for a state that a caller has set by hand.
 
 ### Implementation of recovery and spike in single step
 

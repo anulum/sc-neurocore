@@ -36,30 +36,38 @@ from dataclasses import dataclass
 class DopamineStdpSynapse:
     """Dopamine-gated STDP synapse (Izhikevich 2007).
 
-    Parameters
+    Attributes
     ----------
-    weight : float
-        Synaptic weight. Default: 0.5.
-    w_min : float
-        Minimum weight. Default: 0.0.
-    w_max : float
-        Maximum weight. Default: 1.0.
-    tau_e : float
-        Eligibility trace time constant (ms). Default: 1000.0.
-    tau_da : float
-        Dopamine decay time constant (ms). Default: 200.0.
-    tau_pre : float
-        Pre-synaptic trace time constant (ms). Default: 20.0.
-    tau_post : float
-        Post-synaptic trace time constant (ms). Default: 20.0.
-    a_plus : float
-        LTP amplitude. Default: 1.0.
-    a_minus : float
-        LTD amplitude (negative). Default: -1.0.
-    lr : float
-        Learning rate. Default: 0.001.
-    dt : float
-        Integration timestep (ms). Default: 1.0.
+    weight : float, default=0.5
+        Synaptic weight.
+    w_min : float, default=0.0
+        Minimum weight.
+    w_max : float, default=1.0
+        Maximum weight.
+    tau_e : float, default=1000.0
+        Time constant of the eligibility trace (ms).
+    tau_da : float, default=200.0
+        Decay time constant of the dopamine (ms).
+    tau_pre : float, default=20.0
+        Time constant of the presynaptic trace (ms).
+    tau_post : float, default=20.0
+        Time constant of the postsynaptic trace (ms).
+    a_plus : float, default=1.0
+        Amplitude of potentiation.
+    a_minus : float, default=-1.0
+        Amplitude of depression; zero or negative.
+    lr : float, default=0.001
+        Learning rate.
+    dt : float, default=1.0
+        Time step (ms), over which the reward is constant.
+    eligibility : float, default=0.0
+        Eligibility trace.
+    dopamine : float, default=0.0
+        Dopamine level.
+    trace_pre : float, default=0.0
+        Presynaptic trace; a presynaptic spike adds 1.
+    trace_post : float, default=0.0
+        Postsynaptic trace; a postsynaptic spike adds 1.
     """
 
     weight: float = 0.5
@@ -80,6 +88,7 @@ class DopamineStdpSynapse:
     trace_post: float = 0.0
 
     def __post_init__(self) -> None:
+        """Check the state and the parameters."""
         for name in ("tau_e", "tau_da", "tau_pre", "tau_post", "dt"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0.0:
@@ -118,7 +127,30 @@ class DopamineStdpSynapse:
     def step(self, pre_spike: bool, post_spike: bool, reward: float) -> float:
         """Advance one timestep with spike indicators and reward signal.
 
-        Returns the current weight after update.
+        The traces, the eligibility and the dopamine follow the exact solution of their
+        equations. The weight then moves by ``lr * dopamine * eligibility * dt``, with the
+        values at the end of the step, and stays within its bounds.
+
+        Parameters
+        ----------
+        pre_spike : bool
+            Whether the presynaptic neuron spikes at the end of the step.
+        post_spike : bool
+            Whether the postsynaptic neuron spikes at the end of the step.
+        reward : float
+            Reward per millisecond during the step.
+
+        Returns
+        -------
+        float
+            The weight after the step.
+
+        Raises
+        ------
+        TypeError
+            If a spike is not a ``bool``.
+        ValueError
+            If the reward is not finite.
         """
         if type(pre_spike) is not bool or type(post_spike) is not bool:
             raise TypeError("pre_spike and post_spike must be bool")
@@ -129,7 +161,9 @@ class DopamineStdpSynapse:
         self.trace_pre *= math.exp(-self.dt / self.tau_pre)
         self.trace_post *= math.exp(-self.dt / self.tau_post)
         self.eligibility *= math.exp(-self.dt / self.tau_e)
-        self.dopamine += (-self.dopamine / self.tau_da + reward) * self.dt
+        # Exact for a reward that is constant during the step.
+        kept = math.exp(-self.dt / self.tau_da)
+        self.dopamine = self.dopamine * kept + reward * self.tau_da * (1.0 - kept)
 
         if pre_spike:
             # LTD from accumulated post-trace.
