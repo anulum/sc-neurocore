@@ -48,6 +48,21 @@ class AERTransfer:
     from timestamp_origin. The UDP datagrams carry only active events and
     their sequence numbers. Share this descriptor through the controlling
     application before receiving the packet batch.
+
+    Attributes
+    ----------
+    rows : int
+        Number of samples, below 2**32.
+    channels : int
+        Number of raster columns, at most 65,536.
+    first_sequence : int
+        Sequence number of the first datagram.
+    packet_count : int
+        Number of datagrams, below 32,768.
+    timestamp_origin : int, default=0
+        Tick of the first row.
+    ticks_per_sample : int, default=1
+        Ticks from one row to the next.
     """
 
     rows: int
@@ -71,7 +86,15 @@ class AERTransfer:
 
 @dataclass(frozen=True, slots=True)
 class ReceivedAERPacket:
-    """Reconstructed raster packet and the number of reordered datagrams."""
+    """Reconstructed raster packet and the number of reordered datagrams.
+
+    Attributes
+    ----------
+    packet : bytes
+        The compressed raster.
+    reordered_datagrams : int
+        How many datagrams arrived ahead of a gap.
+    """
 
     packet: bytes
     reordered_datagrams: int
@@ -95,14 +118,16 @@ def send_aer_packet(
         UDP sender reserved for this transfer until the call returns.
     packet : bytes
         Complete compressed raster packet.
-    codec : AERSpikeCodec or None
+    codec : AERSpikeCodec | None, default=None
         Decoder to use. None selects the automatic backend.
-    timestamp_origin, ticks_per_sample : int
-        Map raster row zero and each subsequent row to absolute UDP ticks.
-    announce : callable or None
+    timestamp_origin : int, default=0
+        Tick of raster row zero.
+    ticks_per_sample : int, default=1
+        Ticks from one row to the next.
+    announce : Callable[[AERTransfer], None] | None, default=None
         Optional application callback to publish the transfer descriptor
         before the first data datagram is sent.
-    max_raster_cells : int
+    max_raster_cells : int, default=DEFAULT_MAX_RASTER_CELLS
         Maximum raster cells admitted before decompression. The default
         bounds the materialised int8 raster at 64 MiB.
 
@@ -110,6 +135,12 @@ def send_aer_packet(
     -------
     AERTransfer
         Batch shape, sequence window and clock for the receiving application.
+
+    Raises
+    ------
+    ValueError
+        If the raster exceeds the cell limit, 65,536 channels, the clock of 32 bits or
+        32,767 datagrams.
 
     Notes
     -----
@@ -158,9 +189,9 @@ def receive_aer_packet(
         UDP receiver exclusively assigned to this transfer.
     transfer : AERTransfer
         Shape, clock and sequence window supplied by the controlling application.
-    codec : AERSpikeCodec or None
+    codec : AERSpikeCodec | None, default=None
         Encoder to use. Match the sending codec settings for the same wire bytes.
-    max_raster_cells : int
+    max_raster_cells : int, default=DEFAULT_MAX_RASTER_CELLS
         Maximum raster cells admitted before allocating the receive buffer.
 
     Returns

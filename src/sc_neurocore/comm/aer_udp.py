@@ -15,7 +15,8 @@ Packet format::
 
   Header: magic(16) | seq(16) | n_events(16) | reserved(16) = 8 bytes
   Events: timestamp(32) | neuron_id(16) | data(16) = 8 bytes each
-  Datagram payloads are capped at 1500 bytes by the sender.
+  The sender puts at most 183 events into a datagram, so that with the headers
+  of IPv4 and UDP it fits an Ethernet frame of 1500 bytes undivided.
 """
 
 from __future__ import annotations
@@ -32,12 +33,24 @@ HEADER_FMT = "!HHHH"  # magic, seq, n_events, reserved
 EVENT_FMT = "!IHH"  # timestamp, neuron_id, data
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 EVENT_SIZE = struct.calcsize(EVENT_FMT)
-MAX_EVENTS_PER_PACKET = (1500 - HEADER_SIZE) // EVENT_SIZE
+#: Bytes of an Ethernet frame that the headers of IPv4 (20) and UDP (8) leave for the payload.
+MAX_PAYLOAD = 1500 - 20 - 8
+MAX_EVENTS_PER_PACKET = (MAX_PAYLOAD - HEADER_SIZE) // EVENT_SIZE
 
 
 @dataclass
 class AEREvent:
-    """Single AER spike event."""
+    """One spike of an address-event stream.
+
+    Attributes
+    ----------
+    timestamp : int
+        Time in ticks of the application, below 2**32.
+    neuron_id : int
+        Number of the neuron, below 65,536.
+    data : int, default=0
+        A value of the application, below 65,536.
+    """
 
     timestamp: int
     neuron_id: int
@@ -46,11 +59,32 @@ class AEREvent:
 
 @dataclass(frozen=True, slots=True)
 class AERDatagram:
-    """One strictly validated datagram and its unsigned 16-bit sequence."""
+    """One strictly validated datagram and its unsigned 16-bit sequence.
+
+    Attributes
+    ----------
+    sequence : int
+        Number that the sender gave the datagram, modulo 65,536.
+    events : tuple[AEREvent, ...]
+        The events in the order of the datagram.
+    source : tuple[str, int]
+        Address and port of the sender.
+    """
 
     sequence: int
     events: tuple[AEREvent, ...]
     source: tuple[str, int]
+
+
+def _packed(event: AEREvent) -> bytes:
+    """Pack one event, or name the event whose numbers do not fit the fields."""
+    try:
+        return struct.pack(EVENT_FMT, event.timestamp, event.neuron_id, event.data)
+    except struct.error:
+        raise ValueError(
+            f"{event} does not fit an AER datagram: the timestamp has 32 bits, "
+            "the neuron and the data 16 bits each"
+        ) from None
 
 
 class AERSender:
@@ -58,13 +92,13 @@ class AERSender:
 
     Parameters
     ----------
-    host : str
+    host : str, default="127.0.0.1"
         Destination IP address.
-    port : int
+    port : int, default=9000
         Destination UDP port.
     """
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 9000):
+    def __init__(self, host: str = "127.0.0.1", port: int = 9000) -> None:
         self.host = host
         self.port = port
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -76,30 +110,52 @@ class AERSender:
         return self._seq & 0xFFFF
 
     def send(self, events: list[AEREvent]) -> int:
-        """Send a batch of AER events. Returns number of packets sent."""
+        """Send events, in several datagrams when they do not fit one.
+
+        Parameters
+        ----------
+        events : list[AEREvent]
+            The events, in the order in which they are to be sent.
+
+        Returns
+        -------
+        int
+            Number of datagrams sent, zero for an empty list.
+
+        Raises
+        ------
+        ValueError
+            If a number does not fit its field. Nothing is sent then. For a clock
+            that is to start anew after 2**32 ticks pass the timestamp modulo 2**32.
+        """
+        packed = [_packed(event) for event in events]
         packets_sent = 0
-        for i in range(0, len(events), MAX_EVENTS_PER_PACKET):
-            batch = events[i : i + MAX_EVENTS_PER_PACKET]
+        for i in range(0, len(packed), MAX_EVENTS_PER_PACKET):
+            batch = packed[i : i + MAX_EVENTS_PER_PACKET]
             header = struct.pack(HEADER_FMT, MAGIC, self._seq & 0xFFFF, len(batch), 0)
-            body = b"".join(
-                struct.pack(
-                    EVENT_FMT, e.timestamp & 0xFFFFFFFF, e.neuron_id & 0xFFFF, e.data & 0xFFFF
-                )
-                for e in batch
-            )
-            self._sock.sendto(header + body, (self.host, self.port))
+            self._sock.sendto(header + b"".join(batch), (self.host, self.port))
             self._seq += 1
             packets_sent += 1
         return packets_sent
 
     def send_spikes(self, spike_vector: np.ndarray[Any, Any], timestamp: int) -> int:
-        """Convert a binary spike vector to AER events and send."""
-        events = [
-            AEREvent(timestamp=timestamp, neuron_id=int(i)) for i in np.nonzero(spike_vector)[0]
-        ]
-        if events:
-            return self.send(events)
-        return 0
+        """Send the active neurons of one step.
+
+        Parameters
+        ----------
+        spike_vector : np.ndarray[Any, Any]
+            One entry for each neuron, not zero where it fired.
+        timestamp : int
+            Time of the step in ticks, below 2**32.
+
+        Returns
+        -------
+        int
+            Number of datagrams sent, zero when no neuron fired.
+        """
+        return self.send(
+            [AEREvent(timestamp=timestamp, neuron_id=int(i)) for i in np.nonzero(spike_vector)[0]]
+        )
 
     def close(self) -> None:
         """Close the sending socket."""
@@ -111,15 +167,15 @@ class AERReceiver:
 
     Parameters
     ----------
-    host : str
-        Bind address.
-    port : int
-        Listen port.
-    timeout : float
-        Socket timeout in seconds.
+    host : str, default="127.0.0.1"
+        Address of this computer to listen on; "0.0.0.0" for all of them.
+    port : int, default=9000
+        Port to listen on; 0 lets the system choose a free one.
+    timeout : float, default=1.0
+        Longest wait for a datagram, in seconds.
     """
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 9000, timeout: float = 1.0):
+    def __init__(self, host: str = "127.0.0.1", port: int = 9000, timeout: float = 1.0) -> None:
         self.host = host
         self.port = port
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -133,6 +189,12 @@ class AERReceiver:
 
     def receive_packet(self) -> AERDatagram | None:
         """Receive one complete datagram and its sequence, or None on timeout.
+
+        Returns
+        -------
+        AERDatagram | None
+            The datagram, also one with more events than :class:`AERSender` puts
+            into one, or None when none came in time.
 
         Raises
         ------
@@ -150,40 +212,40 @@ class AERReceiver:
         if magic != MAGIC or reserved:
             raise ValueError("invalid AER UDP header")
         body = memoryview(packet)[HEADER_SIZE:]
-        if count > MAX_EVENTS_PER_PACKET or len(body) != count * EVENT_SIZE:
+        if len(body) != count * EVENT_SIZE:
             raise ValueError("invalid AER UDP event body length")
         events = tuple(AEREvent(*fields) for fields in struct.iter_unpack(EVENT_FMT, body))
         return AERDatagram(sequence, events, (str(endpoint[0]), int(endpoint[1])))
 
     def receive(self) -> list[AEREvent]:
-        """Receive one packet of AER events. Returns empty list on timeout."""
+        """Receive the events of one datagram and drop a damaged one.
+
+        Returns
+        -------
+        list[AEREvent]
+            The events, or an empty list when no datagram came in time or the one
+            that came is not a complete AER datagram. :meth:`receive_packet` tells
+            these cases apart.
+        """
         try:
-            data, addr = self._sock.recvfrom(2048)
-        except TimeoutError:
+            datagram = self.receive_packet()
+        except ValueError:
             return []
-
-        if len(data) < HEADER_SIZE:
-            return []
-
-        magic, seq, n_events, _ = struct.unpack(HEADER_FMT, data[:HEADER_SIZE])
-        if magic != MAGIC:
-            return []
-
-        events = []
-        offset = HEADER_SIZE
-        for _ in range(n_events):
-            if offset + EVENT_SIZE > len(data):
-                break
-            ts, nid, d = struct.unpack(EVENT_FMT, data[offset : offset + EVENT_SIZE])
-            events.append(AEREvent(timestamp=ts, neuron_id=nid, data=d))
-            offset += EVENT_SIZE
-
-        return events
+        return [] if datagram is None else list(datagram.events)
 
     def receive_as_vector(self, n_neurons: int) -> tuple[np.ndarray[Any, Any], int]:
-        """Receive and convert to binary spike vector.
+        """Receive the spikes of one datagram as a vector.
 
-        Returns (spike_vector, timestamp) or (zeros, -1) on timeout.
+        Parameters
+        ----------
+        n_neurons : int
+            Length of the vector. Events of neurons beyond it are left out.
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], int]
+            One for each neuron that fired and zero for the others, and the timestamp of
+            the last event, or zeros and -1 when :meth:`receive` gives no event.
         """
         events = self.receive()
         vector = np.zeros(n_neurons, dtype=np.int8)

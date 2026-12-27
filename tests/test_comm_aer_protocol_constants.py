@@ -33,6 +33,8 @@ class TestProtocolConstants:
         """Each event is eight bytes."""
         assert EVENT_SIZE == 8
 
-    def test_max_events_fits_mtu(self) -> None:
-        """A full packet fits in the network MTU."""
-        assert MAX_EVENTS_PER_PACKET * EVENT_SIZE + HEADER_SIZE <= 1500
+    def test_a_full_packet_fits_an_ethernet_frame(self) -> None:
+        """The largest packet with its IPv4 and UDP headers takes at most 1500 bytes, one more not."""
+        headers = 20 + 8
+        assert headers + HEADER_SIZE + MAX_EVENTS_PER_PACKET * EVENT_SIZE <= 1500
+        assert headers + HEADER_SIZE + (MAX_EVENTS_PER_PACKET + 1) * EVENT_SIZE > 1500

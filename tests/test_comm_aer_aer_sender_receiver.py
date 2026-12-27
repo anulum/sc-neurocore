@@ -6,197 +6,160 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAERSenderReceiver from former test_comm_aer.py
 
-"""Focused suite: TestAERSenderReceiver from former test_comm_aer.py."""
+"""Sending and receiving address events in real UDP datagrams on this computer."""
 
 from __future__ import annotations
 
-import numpy as np
+import socket
 import struct
+from collections.abc import Iterator
+from contextlib import closing
+
+import numpy as np
+import pytest
+
 from sc_neurocore.comm.aer_udp import (
-    AEREvent,
-    AERReceiver,
-    AERSender,
     EVENT_FMT,
     HEADER_FMT,
     MAGIC,
     MAX_EVENTS_PER_PACKET,
+    AEREvent,
+    AERReceiver,
+    AERSender,
 )
+from tools.host_limits import time_limit
+
+
+@pytest.fixture()
+def link() -> Iterator[tuple[AERSender, AERReceiver]]:
+    """Yield a sender and a receiver on a port that the system chose."""
+    with (
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
+        closing(AERSender(port=receiver.bound_port)) as sender,
+    ):
+        yield sender, receiver
 
 
 class TestAERSenderReceiver:
     """Sending and receiving AER packets over UDP."""
 
-    def test_send_receive_roundtrip(self) -> None:
-        """Three events arrive in one packet with their times."""
-        port = 19876
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=2.0)
-        sender = AERSender(host="127.0.0.1", port=port)
-
+    def test_send_receive_roundtrip(self, link: tuple[AERSender, AERReceiver]) -> None:
+        """Three events arrive in one packet as they were sent."""
+        sender, receiver = link
         events = [
             AEREvent(timestamp=100, neuron_id=1, data=10),
             AEREvent(timestamp=100, neuron_id=5, data=20),
             AEREvent(timestamp=100, neuron_id=10, data=30),
         ]
+        assert sender.send(events) == 1
+        assert receiver.receive() == events
 
-        try:
-            sent = sender.send(events)
-            assert sent == 1
-
-            received = receiver.receive()
-            assert len(received) == 3
-            assert received[0].timestamp == 100
-            assert received[0].neuron_id == 1
-            assert received[0].data == 10
-            assert received[2].neuron_id == 10
-        finally:
-            sender.close()
-            receiver.close()
-
-    def test_send_spikes_vector(self) -> None:
+    def test_send_spikes_vector(self, link: tuple[AERSender, AERReceiver]) -> None:
         """A spike vector is sent as events for its active neurons."""
-        port = 19877
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=2.0)
-        sender = AERSender(host="127.0.0.1", port=port)
+        sender, receiver = link
+        assert sender.send_spikes(np.array([0, 1, 0, 1, 0, 0, 1, 0]), timestamp=42) == 1
+        assert receiver.receive() == [AEREvent(42, 1), AEREvent(42, 3), AEREvent(42, 6)]
 
-        try:
-            spike_vector = np.array([0, 1, 0, 1, 0, 0, 1, 0])
-            sent = sender.send_spikes(spike_vector, timestamp=42)
-            assert sent == 1
-
-            received = receiver.receive()
-            assert len(received) == 3
-            neuron_ids = {e.neuron_id for e in received}
-            assert neuron_ids == {1, 3, 6}
-            assert all(e.timestamp == 42 for e in received)
-        finally:
-            sender.close()
-            receiver.close()
-
-    def test_send_empty_spikes(self) -> None:
-        """An empty spike vector sends no packet."""
-        sender = AERSender(host="127.0.0.1", port=19878)
-        try:
-            sent = sender.send_spikes(np.zeros(10), timestamp=0)
-            assert sent == 0
-        finally:
-            sender.close()
+    def test_send_empty_spikes(self, link: tuple[AERSender, AERReceiver]) -> None:
+        """A step without a spike sends no packet and uses no sequence number."""
+        sender, _ = link
+        assert sender.send_spikes(np.zeros(10), timestamp=0) == 0
+        assert sender.next_sequence == 0
 
     def test_receive_timeout(self) -> None:
-        """A receive that times out returns no event."""
-        receiver = AERReceiver(host="127.0.0.1", port=19879, timeout=0.1)
-        try:
-            events = receiver.receive()
-            assert events == []
-        finally:
-            receiver.close()
+        """A receive that times out returns no event, and a vector of zeros with time -1."""
+        with closing(AERReceiver(port=0, timeout=0.05)) as receiver:  # expires: nothing is sent
+            assert receiver.receive() == []
+            assert receiver.receive_packet() is None
+            vector, timestamp = receiver.receive_as_vector(n_neurons=10)
+        np.testing.assert_array_equal(vector, np.zeros(10))
+        assert timestamp == -1
 
-    def test_receive_as_vector(self) -> None:
-        """Received events form a spike vector."""
-        port = 19880
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=2.0)
-        sender = AERSender(host="127.0.0.1", port=port)
+    def test_receive_as_vector(self, link: tuple[AERSender, AERReceiver]) -> None:
+        """Received events form a spike vector, without the neurons beyond its end."""
+        sender, receiver = link
+        sender.send([AEREvent(7, 2), AEREvent(7, 4), AEREvent(7, 999)])
+        vector, timestamp = receiver.receive_as_vector(n_neurons=8)
+        np.testing.assert_array_equal(vector, [0, 0, 1, 0, 1, 0, 0, 0])
+        assert timestamp == 7
 
-        try:
-            events = [AEREvent(timestamp=7, neuron_id=2), AEREvent(timestamp=7, neuron_id=4)]
-            sender.send(events)
-            vec, ts = receiver.receive_as_vector(n_neurons=8)
-            assert vec[2] == 1
-            assert vec[4] == 1
-            assert vec[0] == 0
-            assert ts == 7
-        finally:
-            sender.close()
-            receiver.close()
+    @pytest.mark.parametrize(
+        ("packet", "message"),
+        [
+            (struct.pack(HEADER_FMT, 0xDEAD, 0, 1, 0), "invalid AER UDP header"),
+            (b"\x00\x01\x02", "truncated AER UDP header"),
+            (
+                struct.pack(HEADER_FMT, MAGIC, 0, 5, 0) + struct.pack(EVENT_FMT, 100, 1, 0),
+                "invalid AER UDP event body length",
+            ),
+        ],
+    )
+    def test_a_damaged_packet_is_dropped_whole(self, packet: bytes, message: str) -> None:
+        """A foreign or cut packet gives no event, also not those before the cut, or an error."""
+        with (
+            closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock,
+        ):
+            sock.sendto(packet, ("127.0.0.1", receiver.bound_port))
+            assert receiver.receive() == []
+            sock.sendto(packet, ("127.0.0.1", receiver.bound_port))
+            with pytest.raises(ValueError, match=message):
+                receiver.receive_packet()
 
-    def test_receive_as_vector_timeout(self) -> None:
-        """A timed-out vector receive is all zeros with time -1."""
-        receiver = AERReceiver(host="127.0.0.1", port=19881, timeout=0.1)
-        try:
-            vec, ts = receiver.receive_as_vector(n_neurons=10)
-            assert np.all(vec == 0)
-            assert ts == -1
-        finally:
-            receiver.close()
+    def test_a_packet_longer_than_ours_arrives_whole(self) -> None:
+        """A sender that puts more events into a packet than this one is understood."""
+        count = 1000
+        packet = struct.pack(HEADER_FMT, MAGIC, 0, count, 0) + b"".join(
+            struct.pack(EVENT_FMT, i, i, 0) for i in range(count)
+        )
+        with (
+            closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock,
+        ):
+            sock.sendto(packet, ("127.0.0.1", receiver.bound_port))
+            assert receiver.receive() == [AEREvent(i, i) for i in range(count)]
 
-    def test_receive_bad_magic(self) -> None:
-        """A packet with a bad magic is dropped."""
-        import socket
+    @pytest.mark.parametrize(
+        "event",
+        [
+            AEREvent(timestamp=2**32, neuron_id=0),
+            AEREvent(timestamp=-1, neuron_id=0),
+            AEREvent(timestamp=0, neuron_id=65_536),
+            AEREvent(timestamp=0, neuron_id=0, data=65_536),
+        ],
+    )
+    def test_a_number_beyond_its_field_is_refused_before_anything_is_sent(
+        self, event: AEREvent
+    ) -> None:
+        """An event that the packet cannot hold is named, and no packet of the batch leaves."""
+        good = [AEREvent(timestamp=1, neuron_id=2)] * MAX_EVENTS_PER_PACKET
+        with (
+            closing(AERReceiver(port=0, timeout=0.1)) as receiver,  # expires: nothing is sent
+            closing(AERSender(port=receiver.bound_port)) as sender,
+        ):
+            with pytest.raises(ValueError, match="does not fit an AER datagram") as refusal:
+                sender.send([*good, event])
+            assert str(event) in str(refusal.value)
+            assert sender.next_sequence == 0
+            assert receiver.receive_packet() is None
 
-        port = 19882
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=1.0)
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            bad_header = struct.pack(HEADER_FMT, 0xDEAD, 0, 1, 0)
-            bad_event = struct.pack(EVENT_FMT, 100, 5, 0)
-            sock.sendto(bad_header + bad_event, ("127.0.0.1", port))
-            events = receiver.receive()
-            assert events == []
-        finally:
-            sock.close()
-            receiver.close()
+    def test_the_largest_numbers_of_each_field_arrive(self) -> None:
+        """The ends of the three fields are kept as they are."""
+        event = AEREvent(timestamp=2**32 - 1, neuron_id=65_535, data=65_535)
+        with (
+            closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
+            closing(AERSender(port=receiver.bound_port)) as sender,
+        ):
+            sender.send([event])
+            assert receiver.receive() == [event]
 
-    def test_receive_truncated_packet(self) -> None:
-        """A truncated packet is dropped."""
-        import socket
-
-        port = 19883
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=1.0)
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            sock.sendto(b"\x00\x01\x02", ("127.0.0.1", port))
-            events = receiver.receive()
-            assert events == []
-        finally:
-            sock.close()
-            receiver.close()
-
-    def test_receive_truncated_events(self) -> None:
-        """Only the whole events of a truncated payload are kept."""
-        import socket
-
-        port = 19886
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=1.0)
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            # Header claims 5 events but only 1 event in data
-            header = struct.pack(HEADER_FMT, MAGIC, 0, 5, 0)
-            one_event = struct.pack(EVENT_FMT, 100, 1, 0)
-            sock.sendto(header + one_event, ("127.0.0.1", port))
-            events = receiver.receive()
-            assert len(events) == 1
-        finally:
-            sock.close()
-            receiver.close()
-
-    def test_receive_as_vector_out_of_range_neuron(self) -> None:
-        """An event for an out-of-range neuron is ignored."""
-        port = 19884
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=2.0)
-        sender = AERSender(host="127.0.0.1", port=port)
-        try:
-            events = [AEREvent(timestamp=1, neuron_id=999)]
-            sender.send(events)
-            vec, ts = receiver.receive_as_vector(n_neurons=5)
-            assert np.all(vec == 0)
-        finally:
-            sender.close()
-            receiver.close()
-
-    def test_large_batch_multiple_packets(self) -> None:
-        """A large batch is split over two packets."""
-        port = 19885
-        receiver = AERReceiver(host="127.0.0.1", port=port, timeout=2.0)
-        sender = AERSender(host="127.0.0.1", port=port)
-        try:
-            n = MAX_EVENTS_PER_PACKET + 10
-            events = [AEREvent(timestamp=i, neuron_id=i % 100) for i in range(n)]
-            sent = sender.send(events)
-            assert sent == 2
-
-            first_batch = receiver.receive()
-            assert len(first_batch) == MAX_EVENTS_PER_PACKET
-            second_batch = receiver.receive()
-            assert len(second_batch) == 10
-        finally:
-            sender.close()
-            receiver.close()
+    def test_large_batch_multiple_packets(self, link: tuple[AERSender, AERReceiver]) -> None:
+        """A large batch is split over two packets, in order."""
+        sender, receiver = link
+        events = [AEREvent(i, i % 100) for i in range(MAX_EVENTS_PER_PACKET + 10)]
+        assert sender.send(events) == 2
+        first, second = receiver.receive_packet(), receiver.receive_packet()
+        assert first is not None and second is not None
+        assert (first.sequence, second.sequence) == (0, 1)
+        assert list(first.events) == events[:MAX_EVENTS_PER_PACKET]
+        assert list(second.events) == events[MAX_EVENTS_PER_PACKET:]

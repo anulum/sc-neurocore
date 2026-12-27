@@ -58,7 +58,7 @@ others, give it `host="0.0.0.0"` or the address of the network card.
 header, 8 bytes
   0-1  0xAE01
   2-3  number of the packet
-  4-5  number of events, at most 186
+  4-5  number of events
   6-7  zero
 each event, 8 bytes
   0-3  timestamp
@@ -66,28 +66,30 @@ each event, 8 bytes
   6-7  data, zero unless you set it
 ```
 
-All numbers have the high byte first. A packet holds at most 1500 bytes. With the headers of IP and UDP it is then
-longer than an ordinary Ethernet frame, so the network splits a full packet in two. `send` cuts a longer list into
-several packets:
+All numbers have the high byte first. `send` puts at most 183 events into a packet, 1472 bytes. With the 28 bytes of the
+IPv4 and UDP headers that is an ordinary Ethernet frame of 1500 bytes, which the network does not have to split. A longer
+list goes out in several packets:
 
 ```python
 events = [AEREvent(timestamp=t, neuron_id=t % 100) for t in range(400)]
 print("packets sent:", sender.send(events))
 print("events in each:", [len(receiver.receive_packet().events) for _ in range(3)])
 
-small = AEREvent(timestamp=2**32 + 7, neuron_id=65_536 + 3)
-sender.send([small])
-print("too large for the field:", receiver.receive()[0])
+try:
+    sender.send([AEREvent(timestamp=0, neuron_id=65_536)])
+except ValueError as refusal:
+    print(refusal)
 ```
 
 ```text
 packets sent: 3
-events in each: [186, 186, 28]
-too large for the field: AEREvent(timestamp=7, neuron_id=3, data=0)
+events in each: [183, 183, 34]
+AEREvent(timestamp=0, neuron_id=65536, data=0) does not fit an AER datagram: the timestamp has 32 bits, the neuron and the data 16 bits each
 ```
 
-Numbers that do not fit are cut to the width of the field without an error, so keep neurons below 65,536.
-`receive_packet` returns the number of the packet as well and refuses a damaged one; `receive` drops it.
+When one number does not fit its field, `send` refuses the whole list and sends nothing. A clock that runs beyond 32 bits
+can start anew: pass `timestamp % 2**32`. `receive_packet` returns the number of the packet as well and refuses a
+damaged one; `receive` drops it whole.
 
 UDP does not promise that a packet arrives, nor in which order. Nothing here sends a lost packet again.
 

@@ -2576,6 +2576,8 @@
         "requirements/studio-assembly-runtime-linux-x86_64.txt",
         "requirements/wheels-test.txt",
         "src/sc_neurocore/accel/shd_recordings.py",
+        "src/sc_neurocore/comm/aer_raster.py",
+        "src/sc_neurocore/comm/aer_udp.py",
         "src/sc_neurocore/spike_codec/aer_codec.py"
       ],
       "currency": "outdated",

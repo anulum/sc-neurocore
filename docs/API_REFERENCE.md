@@ -14072,11 +14072,33 @@ from timestamp_origin. The UDP datagrams carry only active events and
 their sequence numbers. Share this descriptor through the controlling
 application before receiving the packet batch.
 
+Attributes
+----------
+rows : int
+    Number of samples, below 2**32.
+channels : int
+    Number of raster columns, at most 65,536.
+first_sequence : int
+    Sequence number of the first datagram.
+packet_count : int
+    Number of datagrams, below 32,768.
+timestamp_origin : int, default=0
+    Tick of the first row.
+ticks_per_sample : int, default=1
+    Ticks from one row to the next.
+
 - **__post_init__**()
   - Validate dimensions, clock and the unambiguous sequence range.
 
 ### Class `ReceivedAERPacket`
 Reconstructed raster packet and the number of reordered datagrams.
+
+Attributes
+----------
+packet : bytes
+    The compressed raster.
+reordered_datagrams : int
+    How many datagrams arrived ahead of a gap.
 
 
 ### Function `send_aer_packet(sender, packet, *, codec, timestamp_origin, ticks_per_sample, announce, max_raster_cells)`
@@ -14088,14 +14110,16 @@ sender : AERSender
     UDP sender reserved for this transfer until the call returns.
 packet : bytes
     Complete compressed raster packet.
-codec : AERSpikeCodec or None
+codec : AERSpikeCodec | None, default=None
     Decoder to use. None selects the automatic backend.
-timestamp_origin, ticks_per_sample : int
-    Map raster row zero and each subsequent row to absolute UDP ticks.
-announce : callable or None
+timestamp_origin : int, default=0
+    Tick of raster row zero.
+ticks_per_sample : int, default=1
+    Ticks from one row to the next.
+announce : Callable&#91;&#91;AERTransfer&#93;, None&#93; | None, default=None
     Optional application callback to publish the transfer descriptor
     before the first data datagram is sent.
-max_raster_cells : int
+max_raster_cells : int, default=DEFAULT_MAX_RASTER_CELLS
     Maximum raster cells admitted before decompression. The default
     bounds the materialised int8 raster at 64 MiB.
 
@@ -14103,6 +14127,12 @@ Returns
 -------
 AERTransfer
     Batch shape, sequence window and clock for the receiving application.
+
+Raises
+------
+ValueError
+    If the raster exceeds the cell limit, 65,536 channels, the clock of 32 bits or
+    32,767 datagrams.
 
 Notes
 -----
@@ -14118,9 +14148,9 @@ receiver : AERReceiver
     UDP receiver exclusively assigned to this transfer.
 transfer : AERTransfer
     Shape, clock and sequence window supplied by the controlling application.
-codec : AERSpikeCodec or None
+codec : AERSpikeCodec | None, default=None
     Encoder to use. Match the sending codec settings for the same wire bytes.
-max_raster_cells : int
+max_raster_cells : int, default=DEFAULT_MAX_RASTER_CELLS
     Maximum raster cells admitted before allocating the receive buffer.
 
 Returns
@@ -14147,11 +14177,29 @@ Repeated occurrences of the same spike remain one binary position.
 ## Module `comm.aer_udp`
 
 ### Class `AEREvent`
-Single AER spike event.
+One spike of an address-event stream.
+
+Attributes
+----------
+timestamp : int
+    Time in ticks of the application, below 2**32.
+neuron_id : int
+    Number of the neuron, below 65,536.
+data : int, default=0
+    A value of the application, below 65,536.
 
 
 ### Class `AERDatagram`
 One strictly validated datagram and its unsigned 16-bit sequence.
+
+Attributes
+----------
+sequence : int
+    Number that the sender gave the datagram, modulo 65,536.
+events : tuple&#91;AEREvent, ...&#93;
+    The events in the order of the datagram.
+source : tuple&#91;str, int&#93;
+    Address and port of the sender.
 
 
 ### Class `AERSender`
@@ -14159,18 +14207,18 @@ Send AER spike events over UDP.
 
 Parameters
 ----------
-host : str
+host : str, default="127.0.0.1"
     Destination IP address.
-port : int
+port : int, default=9000
     Destination UDP port.
 
 - **__init__**(host, port)
 - **next_sequence**()
   - Return the sequence that the next nonempty send will use.
 - **send**(events)
-  - Send a batch of AER events. Returns number of packets sent.
+  - Send events, in several datagrams when they do not fit one.
 - **send_spikes**(spike_vector, timestamp)
-  - Convert a binary spike vector to AER events and send.
+  - Send the active neurons of one step.
 - **close**()
   - Close the sending socket.
 
@@ -14179,12 +14227,12 @@ Receive AER spike events over UDP.
 
 Parameters
 ----------
-host : str
-    Bind address.
-port : int
-    Listen port.
-timeout : float
-    Socket timeout in seconds.
+host : str, default="127.0.0.1"
+    Address of this computer to listen on; "0.0.0.0" for all of them.
+port : int, default=9000
+    Port to listen on; 0 lets the system choose a free one.
+timeout : float, default=1.0
+    Longest wait for a datagram, in seconds.
 
 - **__init__**(host, port, timeout)
 - **bound_port**()
@@ -14192,9 +14240,9 @@ timeout : float
 - **receive_packet**()
   - Receive one complete datagram and its sequence, or None on timeout.
 - **receive**()
-  - Receive one packet of AER events. Returns empty list on timeout.
+  - Receive the events of one datagram and drop a damaged one.
 - **receive_as_vector**(n_neurons)
-  - Receive and convert to binary spike vector.
+  - Receive the spikes of one datagram as a vector.
 - **close**()
   - Close the receiving socket.
 

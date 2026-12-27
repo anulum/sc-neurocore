@@ -246,9 +246,11 @@ The application shares the raster shape, clock and sequence window using
 the adapter's transfer descriptor. Sequence numbers wrap at uint16.
 The receiver accepts reordering inside the described window, reports
 missing packets on timeout, and refuses duplicate datagrams or inconsistent
-sources. Repeated events at the same raster coordinate coalesce. Sender
-payloads are capped at 1500 bytes. UDP delivery and physical device
-interoperability require separate application and device validation.
+sources. Repeated events at the same raster coordinate coalesce. The
+sender puts at most 183 events into a datagram, 1472 bytes, so that it
+fits an Ethernet frame with its IPv4 and UDP headers. UDP delivery and
+physical device interoperability require separate application and device
+validation.
 See the [simulation loopback example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback)
 for the conversion from absolute monitor steps to transport ticks.
 The receiver derives per-channel spike times and firing rates locally.
