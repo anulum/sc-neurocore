@@ -5369,7 +5369,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map_neuron.jl",
-      "sha256": "34dc278f48f0ceb4f8384a835b551f8032802b94e573fa0e0aed6658c05c8850",
+      "sha256": "ac6360d4648245e849c4939d6762e1d482bac53e46b1fb34d418e9f61073cd77",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9182,19 +9182,19 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py",
-      "line": 31,
+      "line": 22,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/aihara_map.py",
-      "line": 31,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/aihara_map_neuron.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/alpha.py",
-      "line": 31,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/alpha.jl"
     },
@@ -9278,7 +9278,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/nagumo_sato_map.py",
-      "line": 31,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/nagumo_sato_map_neuron.jl"
     },
@@ -9308,13 +9308,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/sc_adaptive_threshold_map.py",
-      "line": 31,
+      "line": 21,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_adaptive_threshold_map_neuron.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map.py",
-      "line": 28,
+      "line": 19,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map_neuron.jl"
     },

@@ -96,6 +96,19 @@ def test_the_named_command_builds_the_lane(
     assert lane not in report["refusals"]
 
 
+def test_an_engine_without_the_function_is_an_absent_lane(host: BareHost) -> None:
+    """An engine of another version is installed, and the models that it does not know run on."""
+    engine = host.source / "sc_neurocore_engine.py"
+    engine.write_text('"""An engine of another version."""\n', encoding="utf-8")
+    try:
+        report = _report(host)
+    finally:
+        engine.unlink()
+    assert report["available"] == ["python"]
+    assert report["chosen"] == "python"
+    assert report["refusals"]["rust"].endswith(" backend is unavailable")
+
+
 #: Final values that a kernel writes, and the same passage of one that reports another value than its trace ends with.
 _FINAL_VALUES = {
     "adaptive_threshold_if": ("*vFinal = C.double(v)", "*vFinal = C.double(v + 1.0)"),

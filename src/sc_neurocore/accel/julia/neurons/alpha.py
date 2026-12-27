@@ -10,40 +10,15 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
-from ._runtime import is_julia_error
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_LOADED = False
-
-
-def _ensure_loaded() -> Any:
-    """Include the maintained alpha-synapse kernel on first use."""
-    global _LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _LOADED:
-        jl_path = _KERNEL_DIR / "alpha.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"alpha.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _LOADED = True
-    return _jl.AlphaAccel
-
-
-def _as_input(current: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    """Convert one alpha drive into a finite one-dimensional vector."""
-    drive = np.ascontiguousarray(current, dtype=np.float64)
-    if drive.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {drive.shape}")
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
-    return drive
+_KERNEL = JuliaKernel(KERNEL_DIR / "alpha.jl", "AlphaAccel")
+_ensure_loaded = _KERNEL.require
 
 
 def simulate_alpha(
@@ -62,9 +37,8 @@ def simulate_alpha(
     inh_current: npt.ArrayLike,
 ) -> dict[str, npt.NDArray[np.float64] | float | int]:
     """Run the Julia exact-flow recurrence with typed failure translation."""
-    exc_drive = _as_input(exc_current)
-    inh_drive = _as_input(inh_current)
-    module = _ensure_loaded()
+    exc_drive = finite_vector(exc_current, "exc_current")
+    inh_drive = finite_vector(inh_current, "inh_current")
     size = exc_drive.size
     if inh_drive.size != size:
         raise ValueError("inh_current length mismatch")
@@ -74,44 +48,35 @@ def simulate_alpha(
     a_inh_out = np.empty(size, dtype=np.float64)
     i_inh_out = np.empty(size, dtype=np.float64)
     spikes_out = np.empty(size, dtype=np.float64)
-    try:
-        (
-            v_final,
-            a_exc_final,
-            i_exc_final,
-            a_inh_final,
-            i_inh_final,
-            spike_count,
-        ) = module.simulate_alpha_b(
-            v_init,
-            a_exc_init,
-            i_exc_init,
-            a_inh_init,
-            i_inh_init,
-            v_rest,
-            v_threshold,
-            tau_v,
-            tau_exc,
-            tau_inh,
-            dt,
-            exc_drive,
-            inh_drive,
-            v_out,
-            a_exc_out,
-            i_exc_out,
-            a_inh_out,
-            i_inh_out,
-            spikes_out,
-        )
-    except Exception as exc:
-        if not is_julia_error(exc):
-            raise
-        julia_exception = getattr(exc, "exception", None)
-        if module.is_configuration_error(julia_exception):
-            raise ValueError(str(exc)) from exc
-        if module.is_candidate_error(julia_exception):
-            raise FloatingPointError(str(exc)) from exc
-        raise
+    (
+        v_final,
+        a_exc_final,
+        i_exc_final,
+        a_inh_final,
+        i_inh_final,
+        spike_count,
+    ) = _KERNEL.run(
+        "simulate_alpha_b",
+        v_init,
+        a_exc_init,
+        i_exc_init,
+        a_inh_init,
+        i_inh_init,
+        v_rest,
+        v_threshold,
+        tau_v,
+        tau_exc,
+        tau_inh,
+        dt,
+        exc_drive,
+        inh_drive,
+        v_out,
+        a_exc_out,
+        i_exc_out,
+        a_inh_out,
+        i_inh_out,
+        spikes_out,
+    )
     return {
         "v": v_out,
         "a_exc": a_exc_out,

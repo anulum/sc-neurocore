@@ -7,11 +7,21 @@
 // SC-NeuroCore — preserved SC chaotic-map PyO3 binding
 
 use numpy::{IntoPyArray, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyFloatingPointError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
+use crate::neurons::sc_chaotic_map::SC_CHAOTIC_MAP_CANDIDATE;
 use crate::neurons::{simulate_sc_chaotic_map, SCChaoticMapNeuron};
+
+/// A computed state out of range is a `FloatingPointError`, a refused argument a `ValueError`.
+fn map_error(error: &'static str) -> PyErr {
+    if error == SC_CHAOTIC_MAP_CANDIDATE {
+        PyFloatingPointError::new_err(error)
+    } else {
+        PyValueError::new_err(error)
+    }
+}
 
 #[pyclass(
     name = "SCChaoticMapNeuron",
@@ -32,7 +42,7 @@ impl PySCChaoticMapNeuron {
     }
 
     fn step(&mut self, current: f64) -> PyResult<i32> {
-        self.inner.try_step(current).map_err(PyValueError::new_err)
+        self.inner.try_step(current).map_err(map_error)
     }
 
     fn reset(&mut self) {
@@ -76,7 +86,7 @@ fn py_sc_chaotic_map_simulate<'py>(
         x_threshold,
         current.as_slice()?,
     )
-    .map_err(PyValueError::new_err)?;
+    .map_err(map_error)?;
     let mapping = PyDict::new(py);
     mapping.set_item("x", result.x.into_pyarray(py))?;
     mapping.set_item("y", result.y.into_pyarray(py))?;

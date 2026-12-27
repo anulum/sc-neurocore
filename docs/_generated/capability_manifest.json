@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6037
+    "test_files": 6035
   },
   "documentation": {
     "public_pages": [
@@ -3919,7 +3919,6 @@
       "tests/test_adaptive_runtime_precision_multi_state_variable.py",
       "tests/test_adaptive_runtime_precision_precision_strings.py",
       "tests/test_adaptive_runtime_precision_validation.py",
-      "tests/test_adaptive_threshold_if_backend_selection.py",
       "tests/test_adaptive_threshold_if_backends.py",
       "tests/test_adaptive_threshold_if_dynamics.py",
       "tests/test_adaptive_threshold_if_engine_binding.py",
@@ -3980,7 +3979,6 @@
       "tests/test_aihara_julia_buffer_contracts.py",
       "tests/test_aihara_map_backends.py",
       "tests/test_aihara_native_buffer_contracts.py",
-      "tests/test_alpha_accel_backend_selection.py",
       "tests/test_alpha_accel_input_validation.py",
       "tests/test_alpha_accel_result_validation.py",
       "tests/test_alpha_backends.py",
@@ -6019,6 +6017,7 @@
       "tests/test_magnitude_function_units.py",
       "tests/test_mainen_sejnowski_backends.py",
       "tests/test_maintainers.py",
+      "tests/test_map_model_results.py",
       "tests/test_mat_backend_configuration.py",
       "tests/test_mat_backend_dispatch.py",
       "tests/test_mat_engine_binding.py",
@@ -7620,7 +7619,6 @@
       "tests/test_resilience_report_without_layer_results.py",
       "tests/test_resonate_and_fire_accel_selection.py",
       "tests/test_resonate_and_fire_backends.py",
-      "tests/test_resonate_and_fire_c_facade.py",
       "tests/test_resonate_and_fire_dynamics.py",
       "tests/test_resonate_and_fire_go_parity.py",
       "tests/test_resonate_and_fire_julia_parity.py",

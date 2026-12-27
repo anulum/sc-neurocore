@@ -9,7 +9,32 @@
 """Bounded two-state SC engineering map with no publication attribution."""
 module SCChaoticMapNeuronAccel
 
-export step!, simulate, simulate_sc_chaotic_map, validate, SCChaoticMapNeuronState
+export is_candidate_error,
+    is_configuration_error,
+    simulate,
+    simulate_sc_chaotic_map,
+    step!,
+    validate,
+    SCChaoticMapNeuronState
+
+"""Failure caused by a state, parameters, or a drive outside the project contract."""
+struct SCChaoticMapConfigurationError <: Exception
+    message::String
+end
+
+"""Failure caused by a next state that is not finite."""
+struct SCChaoticMapCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::Union{SCChaoticMapConfigurationError,SCChaoticMapCandidateError}) =
+    print(io, error.message)
+
+"""Return whether `error` refuses an argument."""
+is_configuration_error(error)::Bool = error isa SCChaoticMapConfigurationError
+
+"""Return whether `error` refuses a computed state."""
+is_candidate_error(error)::Bool = error isa SCChaoticMapCandidateError
 
 """Mutable project-model state and its numerical parameters."""
 mutable struct SCChaoticMapNeuronState
@@ -92,8 +117,8 @@ function simulate_sc_chaotic_map(
     current::AbstractVector,
 )
     state = SCChaoticMapNeuronState(Float64.((x, y, k_f, k_s, alpha, delta, x_threshold))...)
-    validate(state) || throw(ArgumentError("invalid SC chaotic-map configuration"))
-    all(isfinite, current) || throw(ArgumentError("current must contain only finite values"))
+    validate(state) || throw(SCChaoticMapConfigurationError("invalid SC chaotic-map configuration"))
+    all(isfinite, current) || throw(SCChaoticMapConfigurationError("current must contain only finite values"))
     steps = length(current)
     x_trace = Vector{Float64}(undef, steps)
     y_trace = Vector{Float64}(undef, steps)
@@ -101,7 +126,7 @@ function simulate_sc_chaotic_map(
     count = 0
     @inbounds for index in 1:steps
         event = step!(state, Float64(current[index]))
-        event >= 0 || throw(ArgumentError("invalid SC chaotic-map candidate"))
+        event >= 0 || throw(SCChaoticMapCandidateError("SC chaotic map candidate must be finite"))
         x_trace[index] = state.x
         y_trace[index] = state.y
         spikes[index] = Float64(event)

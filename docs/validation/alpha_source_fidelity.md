@@ -73,7 +73,7 @@ all five states) matches at `1e-12` absolute.
 | Julia (juliacall) | `tests/test_alpha_julia_parity.py` | within `1e-12`; typed buffer failures atomic |
 | Go (C ABI) | `tests/test_alpha_go_parity.py`, `tests/test_alpha_native_abi.py` | within `1e-12`; all overlap/null/status classes rejected without writes |
 | Mojo (C ABI) | `tests/test_alpha_mojo_parity.py`, `tests/test_alpha_native_abi.py` | within `1e-10`; identical ABI classes |
-| Dispatch contracts | `tests/test_alpha_accel_input_validation.py`, `tests/test_alpha_accel_backend_selection.py`, `tests/test_alpha_accel_result_validation.py`, `tests/test_single_neuron_model_{lanes,wrappers}.py` | selection, validation, reload, malformed-result boundaries; absent, damaged, foreign and newly built Go and Mojo libraries, and every status of the kernel |
+| Dispatch contracts | `tests/test_alpha_accel_input_validation.py`, `tests/test_alpha_accel_result_validation.py`, `tests/test_single_neuron_model_{lanes,wrappers}.py` | selection, validation, reload, malformed-result boundaries; absent, damaged, foreign and newly built Go and Mojo libraries, and every status of the kernel |
 
 ## Paired schema and Q32.32 co-simulation
 
@@ -139,7 +139,6 @@ python -m pytest \
   tests/test_alpha_mojo_parity.py \
   tests/test_alpha_native_abi.py \
   tests/test_alpha_accel_input_validation.py \
-  tests/test_alpha_accel_backend_selection.py \
   tests/test_alpha_accel_result_validation.py \
   tests/test_single_neuron_model_lanes.py \
   tests/test_single_neuron_model_wrappers.py \

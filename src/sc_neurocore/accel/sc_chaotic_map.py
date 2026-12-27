@@ -74,10 +74,6 @@ def backend_available(backend: str) -> bool:
             module._ensure_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -89,6 +85,7 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the first lane of the measured order that this host has, with Python as the last."""
     order = select_backend_order(KERNEL, static=_AUTO_BACKENDS)
     return next((backend for backend in order if backend_available(backend)), "python")
 
@@ -179,6 +176,34 @@ def simulate_python(
     x_threshold: float,
     current: npt.ArrayLike,
 ) -> SCChaoticMapResult:
+    """Run the complete batch through the Python model.
+
+    An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
+    Parameters
+    ----------
+    x : float
+        Initial fast state.
+    y : float
+        Initial slow state.
+    k_f : float
+        Gain of the fast state; not negative.
+    k_s : float
+        Share of the slow state that a step keeps.
+    alpha : float
+        Offset of the logistic function.
+    delta : float
+        Coupling of the fast into the slow state; not negative.
+    x_threshold : float
+        Value of the fast state whose upward crossing is a spike.
+    current : npt.ArrayLike
+        One finite value for each step.
+
+    Returns
+    -------
+    SCChaoticMapResult
+        Traces of both states and the spikes, the final states and the number of spikes.
+    """
     unit = _unit(x, y, k_f, k_s, alpha, delta, x_threshold)
     drive = _input(current)
     x_trace = np.empty(drive.size, dtype=np.float64)
@@ -211,10 +236,11 @@ def _simulate_julia(*args: object) -> dict[str, object]:
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust SC chaotic-map backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} SC chaotic-map backend is unavailable")
     if backend == "julia":
         return cast(_BatchRunner, _simulate_julia)
     return cast(_BatchRunner, _native_module(backend).simulate_sc_chaotic_map)
@@ -232,6 +258,42 @@ def simulate_sc_chaotic_map(
     *,
     backend: str = "auto",
 ) -> SCChaoticMapResult:
+    """Run one complete batch on a selected execution lane.
+
+    An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+    computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
+    Parameters
+    ----------
+    x : float, default=0.0
+        Initial fast state.
+    y : float, default=0.0
+        Initial slow state.
+    k_f : float, default=0.7
+        Gain of the fast state; not negative.
+    k_s : float, default=0.95
+        Share of the slow state that a step keeps.
+    alpha : float, default=2.0
+        Offset of the logistic function.
+    delta : float, default=0.05
+        Coupling of the fast into the slow state; not negative.
+    x_threshold : float, default=0.5
+        Value of the fast state whose upward crossing is a spike.
+    current : npt.ArrayLike, default=()
+        One finite value for each step.
+    backend : str, default='auto'
+        ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+    Returns
+    -------
+    SCChaoticMapResult
+        Traces of both states and the spikes, the final states and the number of spikes.
+
+    Raises
+    ------
+    ValueError
+        If the name of the backend is unknown.
+    """
     unit = _unit(x, y, k_f, k_s, alpha, delta, x_threshold)
     drive = _input(current)
     selected = auto_backend() if backend == "auto" else backend
@@ -240,8 +302,6 @@ def simulate_sc_chaotic_map(
     args = (unit.x, unit.y, unit.k_f, unit.k_s, unit.alpha, unit.delta, unit.x_threshold, drive)
     if selected == "python":
         return simulate_python(*args)
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} SC chaotic-map backend is unavailable")
     return normalise_result(
         _native_runner(selected)(*args),
         n_steps=drive.size,

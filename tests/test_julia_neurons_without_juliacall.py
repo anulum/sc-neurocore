@@ -54,6 +54,17 @@ _PARAMETERS = {
     "wilson_cowan": [0.1, 0.05, 10.0, 6.0, 10.0, 1.0, 1.0, 2.0, 1.2, 2.8, 0.1],
     "ermentrout_kopell_pop": [0.1, -2.0, 1.0, 1.0, -5.0, 15.0, 0.01],
     "resonate_and_fire": [0.0, 0.0, -1.0, 10.0, 1.0, 0.01],
+    "adaptive_threshold_if": [-65.0, -50.0, -65.0, -65.0, -50.0, 5.0, 10.0, 50.0, 0.1],
+    "alpha": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 20.0, 5.0, 10.0, 1.0],
+    "aihara_map": [0.1, 0.7, 1.0, 0.3968, 0.01],
+    "nagumo_sato_map": [0.1, 0.6, 1.0, 0.2],
+    "sc_adaptive_threshold_map": [0.0, 0.0, 1.5, 0.95, 0.3, 0.8, 0.8],
+    "sc_chaotic_map": [0.0, 0.0, 0.7, 0.95, 2.0, 0.05, 0.5],
+}
+#: Models whose source is not called like them.
+_SOURCES = {
+    name: f"{name}_neuron"
+    for name in ("aihara_map", "nagumo_sato_map", "sc_adaptive_threshold_map", "sc_chaotic_map")
 }
 _REFUSALS = """
 import importlib, json, sys
@@ -61,9 +72,10 @@ from sc_neurocore.accel.julia import neurons
 parameters = json.loads(sys.argv[1])
 refusals = {}
 for name, values in parameters.items():
-    traces = [[], [], []] if name == "wong_wang" else [[]]
+    traces = [[]] * {"wong_wang": 3, "alpha": 2}.get(name, 1)
+    wrapper = importlib.import_module("sc_neurocore.accel.julia.neurons." + name)
     try:
-        getattr(neurons, "simulate_" + name)(*values, *traces)
+        getattr(wrapper, "simulate_" + name)(*values, *traces)
     except (ImportError, FileNotFoundError) as error:
         refusals[name] = f"{type(error).__name__}: {error}"
 try:
@@ -163,15 +175,18 @@ def test_a_julia_that_does_not_start_is_an_absent_lane(tmp_path: Path) -> None:
 
 def test_a_package_without_the_julia_sources_names_the_missing_file(tmp_path: Path) -> None:
     """The wheel does not ship the sources; each model names its own file and its folder."""
-    names = [*_PARAMETERS, "rk4_neurons"]
+    names = {name: _SOURCES.get(name, name) for name in [*_PARAMETERS, "rk4_neurons"]}
     source = linked_installation(
         tmp_path / "installed",
         real_files=[f"{_PACKAGE}/_runtime.py"],
-        withheld=[f"{_PACKAGE}/{name}.jl" for name in names],
+        withheld=[f"{_PACKAGE}/{source}.jl" for source in names.values()],
     )
     answer = run_in_installation(source, _REFUSALS, json.dumps(_PARAMETERS))
     folder = source / "sc_neurocore" / _PACKAGE
     assert answer == {
-        "refusals": {n: f"FileNotFoundError: {n}.jl is missing at {folder}" for n in names},
+        "refusals": {
+            name: f"FileNotFoundError: {file}.jl is missing at {folder}"
+            for name, file in names.items()
+        },
         "available": [],
     }

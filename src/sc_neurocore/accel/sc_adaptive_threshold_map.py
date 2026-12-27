@@ -76,10 +76,6 @@ def backend_available(backend: str) -> bool:
             module._ensure_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -208,10 +204,11 @@ def _simulate_julia(*args: object) -> dict[str, object]:
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust SC adaptive-map backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} SC adaptive-map backend is unavailable")
     if backend == "julia":
         return cast(_BatchRunner, _simulate_julia)
     return cast(_BatchRunner, _native_module(backend).simulate_sc_adaptive_threshold_map)
@@ -247,8 +244,6 @@ def simulate_sc_adaptive_threshold_map(
     )
     if selected == "python":
         return simulate_python(*args)
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} SC adaptive-map backend is unavailable")
     return normalise_result(
         _native_runner(selected)(*args),
         n_steps=drive.size,

@@ -15,35 +15,12 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
-from ._runtime import is_julia_error
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR, is_julia_error
 
-_LOADED = False
-
-
-def _ensure_loaded() -> Any:
-    """Include the maintained adaptive-threshold kernel on first use."""
-    global _LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _LOADED:
-        jl_path = _KERNEL_DIR / "adaptive_threshold_if.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"adaptive_threshold_if.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _LOADED = True
-    return _jl.AdaptiveThresholdIFAccel
-
-
-def _as_input(current: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    """Convert adaptive-threshold drive into a finite one-dimensional vector."""
-    drive = np.ascontiguousarray(current, dtype=np.float64)
-    if drive.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {drive.shape}")
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
-    return drive
+_KERNEL = JuliaKernel(KERNEL_DIR / "adaptive_threshold_if.jl", "AdaptiveThresholdIFAccel")
+_ensure_loaded = _KERNEL.require
 
 
 def simulate_adaptive_threshold_if(
@@ -60,44 +37,56 @@ def simulate_adaptive_threshold_if(
 ) -> dict[str, npt.NDArray[np.float64] | float | int]:
     """Run the Julia exact-relaxation batch with typed failure translation.
 
+    The kernel checks the configuration. An invalid one and an invalid drive are a ``ValueError``, a candidate that is
+    not finite a ``FloatingPointError``, an absent Julia an ``ImportError`` and an absent source a
+    ``FileNotFoundError``.
+
     Parameters
     ----------
-    v_init, theta_init : float
-        Initial membrane potential and adaptive threshold.
-    v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt : float
-        Complete finite numerical configuration, validated by the Julia kernel.
-    current : ArrayLike
+    v_init : float
+        Initial membrane potential in millivolts.
+    theta_init : float
+        Initial adaptive threshold in millivolts.
+    v_rest : float
+        Leak reversal potential in millivolts.
+    v_reset : float
+        Post-spike membrane reset in millivolts.
+    theta_rest : float
+        Baseline threshold in millivolts.
+    delta_theta : float
+        Post-spike threshold shift in millivolts.
+    tau_m : float
+        Membrane time constant in milliseconds.
+    tau_theta : float
+        Threshold relaxation time constant in milliseconds.
+    dt : float
+        Sampling interval in milliseconds.
+    current : npt.ArrayLike
         Finite one-dimensional drive, converted to contiguous float64 without
         changing caller storage.
 
     Returns
     -------
-    dict
+    dict[str, npt.NDArray[np.float64] | float | int]
         Complete voltage, threshold and spike traces, both final states and
         spike count. Empty batches retain their supplied initial states.
 
     Raises
     ------
-    ValueError
-        If the drive or native configuration is invalid.
-    FloatingPointError
-        If an exact-relaxation candidate is non-finite.
     MemoryError
         If NumPy output allocation or Julia trace allocation fails. A real
         Julia OutOfMemoryError becomes an authored Python MemoryError while
         preserving the input and allowing a later valid batch.
-    ImportError
-        If the Julia bridge is unavailable.
-    FileNotFoundError
-        If the maintained Julia kernel source is unavailable.
+    Exception
+        If the batch fails in another way; that error is passed on as it is.
     """
-    drive = _as_input(current)
-    module = _ensure_loaded()
+    drive = finite_vector(current, "current")
     v_out = np.empty(drive.size, dtype=np.float64)
     theta_out = np.empty(drive.size, dtype=np.float64)
     spikes_out = np.empty(drive.size, dtype=np.float64)
     try:
-        v_final, theta_final, spike_count = module.simulate_adaptive_threshold_if_b(
+        v_final, theta_final, spike_count = _KERNEL.run(
+            "simulate_adaptive_threshold_if_b",
             v_init,
             theta_init,
             v_rest,
@@ -112,16 +101,10 @@ def simulate_adaptive_threshold_if(
             theta_out,
             spikes_out,
         )
-    except Exception as exc:
-        if not is_julia_error(exc):
-            raise
-        julia_exception = getattr(exc, "exception", None)
-        if module.is_memory_error(julia_exception):
-            raise MemoryError("adaptive-threshold trace buffers cannot be allocated") from exc
-        if module.is_configuration_error(julia_exception):
-            raise ValueError(str(exc)) from exc
-        if module.is_candidate_error(julia_exception):
-            raise FloatingPointError(str(exc)) from exc
+    except Exception as error:
+        failure: Any = error
+        if is_julia_error(error) and _KERNEL.require().is_memory_error(failure.exception):
+            raise MemoryError("adaptive-threshold trace buffers cannot be allocated") from error
         raise
     return {
         "v": v_out,

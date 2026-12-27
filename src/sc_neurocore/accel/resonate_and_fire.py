@@ -107,10 +107,6 @@ def backend_available(backend: str) -> bool:
             _ensure_julia_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -202,7 +198,7 @@ def normalise_result(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    ResonateAndFireResult
         Contiguous finite trajectories and mutually consistent final receipts.
 
     Raises
@@ -274,26 +270,29 @@ def simulate_python(
 ) -> ResonateAndFireResult:
     """Run the complete batch through the Python golden model.
 
+    An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
     Parameters
     ----------
-    x, y : float
-        Initial current-like and voltage-like state coordinates.
-    b, omega, threshold, dt : float
-        Complete exact-flow configuration.
-    current : ArrayLike
+    x : float
+        Initial current-like state coordinate.
+    y : float
+        Initial voltage-like state coordinate.
+    b : float
+        Radial damping or growth coefficient.
+    omega : float
+        Positive angular resonance frequency.
+    threshold : float
+        Positive spike threshold on ``y``.
+    dt : float
+        Positive sampling interval.
+    current : npt.ArrayLike
         One finite real piecewise-constant current per maintained step.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    ResonateAndFireResult
         Complete post-update traces, final states, and sampled crossing count.
-
-    Raises
-    ------
-    ValueError
-        If the configuration or current vector violates the public contract.
-    FloatingPointError
-        If an exact-flow candidate or returned receipt is non-finite.
     """
     unit = _unit(x, y, b, omega, threshold, dt)
     drive = _input(current)
@@ -348,10 +347,11 @@ def _simulate_julia(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust resonate-and-fire backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} resonate-and-fire backend is unavailable")
     if backend == "julia":
         return _simulate_julia
     module = _native_module(backend)
@@ -371,36 +371,37 @@ def simulate_resonate_and_fire(
 ) -> ResonateAndFireResult:
     """Run one complete exact-flow batch on a selected execution lane.
 
+    An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+    computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
     Parameters
     ----------
-    x, y : float, default: 0.0
-        Initial current-like and voltage-like state coordinates.
-    b : float, default: -1.0
+    x : float, default=0.0
+        Initial current-like state coordinate.
+    y : float, default=0.0
+        Initial voltage-like state coordinate.
+    b : float, default=-1.0
         Radial damping or growth coefficient.
-    omega : float, default: 10.0
+    omega : float, default=10.0
         Positive angular resonance frequency.
-    threshold : float, default: 1.0
+    threshold : float, default=1.0
         Positive spike threshold on the voltage-like ``y`` coordinate.
-    dt : float, default: 0.01
+    dt : float, default=0.01
         Positive piecewise-constant-input sampling interval.
-    current : ArrayLike
+    current : npt.ArrayLike, default=()
         One finite real current value per maintained step.
-    backend : str, default: "auto"
+    backend : str, default='auto'
         ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    ResonateAndFireResult
         Complete state/spike trajectories and final receipts.
 
     Raises
     ------
     ValueError
-        If the configuration, current, or backend name is invalid.
-    RuntimeError
-        If an explicitly requested maintained backend is unavailable.
-    FloatingPointError
-        If a numerical candidate or backend result violates the contract.
+        If the name of the backend is unknown.
     """
     unit = _unit(x, y, b, omega, threshold, dt)
     drive = _input(current)
@@ -409,8 +410,6 @@ def simulate_resonate_and_fire(
         raise ValueError(f"unknown resonate-and-fire backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, drive))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} resonate-and-fire backend is unavailable")
     result = _native_runner(selected)(*_arguments(unit, drive))
     return normalise_result(
         result,

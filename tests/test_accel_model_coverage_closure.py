@@ -20,7 +20,6 @@ import sys
 from types import ModuleType
 from typing import cast
 
-import numpy as np
 import numpy.typing as npt
 import pytest
 
@@ -33,8 +32,6 @@ from sc_neurocore.accel import (
     resonate_and_fire,
 )
 from sc_neurocore.accel.go import alpha as go_alpha
-from sc_neurocore.accel.julia.neurons import adaptive_threshold_if as julia_adaptive
-from sc_neurocore.accel.julia.neurons import alpha as julia_alpha
 from sc_neurocore.accel.mojo import alpha as mojo_alpha
 
 
@@ -147,22 +144,10 @@ def test_remaining_native_facades_reject_unavailable_backends(
         function(*arguments)
 
 
-def test_model_backend_inventory_handles_absent_julia_and_unknown_names(
+def test_model_backend_inventory_handles_unknown_names(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Model availability probes convert known runtime absence to false."""
-    monkeypatch.setattr(
-        adaptive_threshold_if,
-        "_ensure_julia_loaded",
-        lambda: (_ for _ in ()).throw(ImportError("missing")),
-    )
-    monkeypatch.setattr(
-        resonate_and_fire,
-        "_ensure_julia_loaded",
-        lambda: (_ for _ in ()).throw(FileNotFoundError("missing")),
-    )
-    assert adaptive_threshold_if.backend_available("julia") is False
-    assert resonate_and_fire.backend_available("julia") is False
+    """A name that is no backend is not available."""
 
     def fail_import(_name: str) -> ModuleType:
         raise ImportError("missing")
@@ -253,97 +238,6 @@ def test_alpha_native_facades_reject_mismatched_inhibitory_drive(module: ModuleT
     """Alpha facades require scalar or exact-length inhibitory current."""
     with pytest.raises(ValueError, match="scalar or match"):
         module.simulate_alpha(*([0.0] * 11), [], [1.0])
-
-
-@pytest.mark.parametrize("module", (julia_adaptive, julia_alpha))
-def test_julia_model_facades_reject_missing_runtime_source_and_bad_input(
-    monkeypatch: pytest.MonkeyPatch, module: ModuleType
-) -> None:
-    """Julia facades reject missing runtime/source and malformed input arrays."""
-    monkeypatch.setattr(module, "_jl", None)
-    with pytest.raises(ImportError, match="juliacall"):
-        module._ensure_loaded()
-
-    class MissingPath:
-        def __truediv__(self, _name: str) -> "MissingPath":
-            return self
-
-        def is_file(self) -> bool:
-            return False
-
-    monkeypatch.setattr(module, "_jl", object())
-    monkeypatch.setattr(module, "_LOADED", False)
-    monkeypatch.setattr(module, "_KERNEL_DIR", MissingPath())
-    with pytest.raises(FileNotFoundError, match="missing"):
-        module._ensure_loaded()
-    with pytest.raises(ValueError, match="one-dimensional"):
-        module._as_input([[0.0]])
-    with pytest.raises(ValueError, match="finite"):
-        module._as_input([math.nan])
-
-
-def test_julia_alpha_rejects_mismatched_drive_lengths(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The Julia alpha facade validates paired drive lengths before allocation."""
-    monkeypatch.setattr(julia_alpha, "_ensure_loaded", lambda: object())
-    with pytest.raises(ValueError, match="inh_current length mismatch"):
-        julia_alpha.simulate_alpha(
-            v_init=0.0,
-            a_exc_init=0.0,
-            i_exc_init=0.0,
-            a_inh_init=0.0,
-            i_inh_init=0.0,
-            v_rest=0.0,
-            v_threshold=0.0,
-            tau_v=0.0,
-            tau_exc=0.0,
-            tau_inh=0.0,
-            dt=0.0,
-            exc_current=[],
-            inh_current=[0.0],
-        )
-
-
-@pytest.mark.parametrize(
-    ("module", "function_name", "native_name", "array_count"),
-    [
-        (julia_adaptive, "simulate_adaptive_threshold_if", "simulate_adaptive_threshold_if_b", 1),
-        (julia_alpha, "simulate_alpha", "simulate_alpha_b", 2),
-    ],
-)
-@pytest.mark.parametrize("failure_kind", ("foreign", "configuration", "unknown_julia"))
-def test_julia_model_facades_translate_only_classified_failures(
-    monkeypatch: pytest.MonkeyPatch,
-    module: ModuleType,
-    function_name: str,
-    native_name: str,
-    array_count: int,
-    failure_kind: str,
-) -> None:
-    """Julia errors translate only when the runtime classifies their category."""
-
-    class FakeJuliaModule:
-        def __getattr__(self, name: str) -> object:
-            if name == native_name:
-                return lambda *_args: (_ for _ in ()).throw(RuntimeError("native failure"))
-            if name == "is_memory_error":
-                return lambda _exc: False
-            if name == "is_configuration_error":
-                return lambda _exc: failure_kind == "configuration"
-            if name == "is_candidate_error":
-                return lambda _exc: False
-            raise AttributeError(name)
-
-    monkeypatch.setattr(module, "_ensure_loaded", lambda: FakeJuliaModule())
-    monkeypatch.setattr(module, "is_julia_error", lambda _exc: failure_kind != "foreign")
-    function = getattr(module, function_name)
-    scalar_count = len(inspect.signature(function).parameters) - array_count
-    arguments = [0.0] * scalar_count + [np.empty(0)] * array_count
-    expected = ValueError if failure_kind == "configuration" else RuntimeError
-
-    with pytest.raises(expected, match="native failure"):
-        function(*arguments)
 
 
 def test_gpu_runtime_failure_is_latched_and_warned(monkeypatch: pytest.MonkeyPatch) -> None:

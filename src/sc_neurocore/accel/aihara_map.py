@@ -87,10 +87,6 @@ def backend_available(backend: str) -> bool:
             _ensure_julia_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -233,10 +229,11 @@ def _simulate_julia(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust aihara backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} aihara backend is unavailable")
     if backend == "julia":
         return _simulate_julia
     return cast(_BatchRunner, _native_module(backend).simulate_aihara_map)
@@ -261,8 +258,6 @@ def simulate_aihara_map(
     arguments = (unit.y, unit.k, unit.alpha, unit.bias, unit.epsilon, drive)
     if selected == "python":
         return simulate_python(*arguments)
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} aihara backend is unavailable")
     return normalise_result(
         _native_runner(selected)(*arguments),
         n_steps=drive.size,

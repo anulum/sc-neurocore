@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 25,
-    "outdated": 151,
+    "current": 24,
+    "outdated": 152,
     "reviewed": 0,
     "unbound": 175
   },
@@ -55,6 +55,7 @@
             "engine/src/bindings/adaptive_threshold_if.rs",
             "engine/src/neurons/trivial/adaptive_threshold_if.rs",
             "pyproject.toml",
+            "src/sc_neurocore/accel/adaptive_threshold_if.py",
             "src/sc_neurocore/accel/go/adaptive_threshold_if/__init__.py",
             "src/sc_neurocore/accel/go/adaptive_threshold_if/adaptive_threshold_if.go",
             "src/sc_neurocore/accel/go/go.mod",
@@ -112,6 +113,7 @@
             "benchmarks/bench_model_alpha.py",
             "engine/Cargo.toml",
             "pyproject.toml",
+            "src/sc_neurocore/accel/alpha.py",
             "src/sc_neurocore/accel/go/alpha/__init__.py",
             "src/sc_neurocore/accel/go/go.mod",
             "src/sc_neurocore/accel/julia/neurons/__init__.py",
@@ -1698,6 +1700,7 @@
             "src/sc_neurocore/accel/mojo/pixi.toml",
             "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py",
             "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo",
+            "src/sc_neurocore/accel/resonate_and_fire.py",
             "tools/build_accel_backends.py"
           ],
           "currency": "outdated",
@@ -2519,7 +2522,8 @@
     },
     {
       "changed": [
-        "engine/src/neurons/aihara_map.rs"
+        "engine/src/neurons/aihara_map.rs",
+        "src/sc_neurocore/accel/aihara_map.py"
       ],
       "currency": "outdated",
       "name": "bench_aihara_map.json"
@@ -2631,7 +2635,11 @@
       "name": "bench_learning_bridge.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/accel/nagumo_sato_map.py",
+        "src/sc_neurocore/accel/sc_adaptive_threshold_map.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
@@ -2676,6 +2684,8 @@
     },
     {
       "changed": [
+        "engine/src/neurons/sc_chaotic_map.rs",
+        "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map_neuron.jl",
         "src/sc_neurocore/accel/sc_chaotic_map.py"
       ],
       "currency": "outdated",

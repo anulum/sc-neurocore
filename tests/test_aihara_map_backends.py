@@ -5,6 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Aihara polyglot parity contracts
+"""The lanes of the Aihara map agree, and a result that contradicts the model is refused."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ def _drive() -> np.ndarray:
 
 @pytest.mark.parametrize("backend", _BACKENDS)
 def test_complete_trace_parity(backend: str) -> None:
+    """Every lane gives the states, events and final values of the Python model."""
     if not aihara_map.backend_available(backend):
         pytest.skip(f"{backend} Aihara backend unavailable")
     expected = aihara_map.simulate_aihara_map(current=_drive(), backend="python")
@@ -50,6 +52,7 @@ def test_short_horizon_equation_parity_is_tight(backend: str) -> None:
 
 
 def test_empty_and_single_step_receipts() -> None:
+    """No step keeps the state, and one step is the step of the model."""
     empty = aihara_map.simulate_aihara_map(current=[], backend="python")
     assert empty["y_final"] == 0.1
     assert empty["spike_count"] == 0
@@ -60,18 +63,12 @@ def test_empty_and_single_step_receipts() -> None:
     assert single["spike_count"] == expected_event
 
 
-def test_explicit_unavailable_backend_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(aihara_map, "_HAS_RUST", False)
-    monkeypatch.setattr(aihara_map, "_engine_simulate", None)
-    with pytest.raises(RuntimeError, match="Rust aihara backend is unavailable"):
-        aihara_map.simulate_aihara_map(current=[0.0], backend="rust")
-
-
 def test_result_guard_rejects_crossing_semantics() -> None:
+    """An event of this map is a level; a result that counts crossings is refused."""
     result = aihara_map.simulate_aihara_map(
         y=-0.1, k=0.0, alpha=0.01, bias=0.2, current=[0.0, 0.0], backend="python"
     )
-    forged = dict(result)
+    forged: dict[str, object] = dict(result)
     forged["spikes"] = np.array([1.0, 0.0])
     forged["spike_count"] = 1
     with pytest.raises(FloatingPointError, match="waveform shaper"):

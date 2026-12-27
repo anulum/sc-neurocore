@@ -114,10 +114,6 @@ def backend_available(backend: str) -> bool:
             _ensure_julia_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -230,7 +226,7 @@ def normalise_result(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    AdaptiveThresholdIFResult
         Contiguous finite trajectories and mutually consistent final receipts.
 
     Raises
@@ -313,26 +309,35 @@ def simulate_python(
 ) -> AdaptiveThresholdIFResult:
     """Run the complete batch through the Python golden model.
 
+    An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
     Parameters
     ----------
-    v, theta : float
-        Initial membrane potential and adaptive threshold.
-    v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt : float
-        Complete exact-relaxation configuration.
-    current : ArrayLike
+    v : float
+        Initial membrane potential in millivolts.
+    theta : float
+        Initial adaptive threshold in millivolts.
+    v_rest : float
+        Leak reversal potential in millivolts.
+    v_reset : float
+        Post-spike membrane reset in millivolts.
+    theta_rest : float
+        Baseline threshold in millivolts.
+    delta_theta : float
+        Post-spike threshold shift in millivolts.
+    tau_m : float
+        Membrane time constant in milliseconds.
+    tau_theta : float
+        Threshold relaxation time constant in milliseconds.
+    dt : float
+        Sampling interval in milliseconds.
+    current : npt.ArrayLike
         One finite real piecewise-constant current per maintained step.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    AdaptiveThresholdIFResult
         Complete post-update traces, final states, and spike count.
-
-    Raises
-    ------
-    ValueError
-        If the configuration or current vector violates the public contract.
-    FloatingPointError
-        If a candidate or returned receipt is non-finite.
     """
     unit = _unit(v, theta, v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt)
     drive = _input(current)
@@ -397,10 +402,11 @@ def _simulate_julia(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust adaptive-threshold backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} adaptive-threshold backend is unavailable")
     if backend == "julia":
         return _simulate_julia
     module = _native_module(backend)
@@ -423,44 +429,43 @@ def simulate_adaptive_threshold_if(
 ) -> AdaptiveThresholdIFResult:
     """Run one complete exact-relaxation batch on a selected execution lane.
 
+    An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+    computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
     Parameters
     ----------
-    v : float, default: -65.0
+    v : float, default=-65.0
         Initial membrane potential in millivolts.
-    theta : float, default: -50.0
+    theta : float, default=-50.0
         Initial adaptive threshold in millivolts.
-    v_rest : float, default: -65.0
+    v_rest : float, default=-65.0
         Leak reversal potential in millivolts.
-    v_reset : float, default: -65.0
+    v_reset : float, default=-65.0
         Post-spike membrane reset in millivolts.
-    theta_rest : float, default: -50.0
+    theta_rest : float, default=-50.0
         Baseline threshold in millivolts; must exceed ``v_rest`` and ``v_reset``.
-    delta_theta : float, default: 5.0
+    delta_theta : float, default=5.0
         Fixed non-negative post-spike threshold shift in millivolts.
-    tau_m : float, default: 10.0
+    tau_m : float, default=10.0
         Positive membrane time constant in milliseconds.
-    tau_theta : float, default: 50.0
+    tau_theta : float, default=50.0
         Positive threshold relaxation time constant in milliseconds.
-    dt : float, default: 0.1
+    dt : float, default=0.1
         Positive piecewise-constant-input sampling interval in milliseconds.
-    current : ArrayLike
+    current : npt.ArrayLike, default=()
         One finite real current value per maintained step.
-    backend : str, default: "auto"
+    backend : str, default='auto'
         ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    AdaptiveThresholdIFResult
         Complete state/spike trajectories and final receipts.
 
     Raises
     ------
     ValueError
-        If the configuration, current, or backend name is invalid.
-    RuntimeError
-        If an explicitly requested maintained backend is unavailable.
-    FloatingPointError
-        If a numerical candidate or backend result violates the contract.
+        If the name of the backend is unknown.
     """
     unit = _unit(v, theta, v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt)
     drive = _input(current)
@@ -469,8 +474,6 @@ def simulate_adaptive_threshold_if(
         raise ValueError(f"unknown adaptive-threshold backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, drive))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} adaptive-threshold backend is unavailable")
     result = _native_runner(selected)(*_arguments(unit, drive))
     return normalise_result(
         result,

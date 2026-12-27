@@ -5,32 +5,19 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — dedicated Julia facade for the SC two-state chaotic map
+"""Run the two-state chaotic map of the project in Julia."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
-from ._runtime import is_julia_error
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_LOADED = False
-
-
-def _ensure_loaded() -> Any:
-    global _LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _LOADED:
-        path = _KERNEL_DIR / "sc_chaotic_map_neuron.jl"
-        if not path.is_file():
-            raise FileNotFoundError(f"SC chaotic-map Julia kernel missing at {path}")
-        _jl.include(str(path))
-        _LOADED = True
-    return _jl.SCChaoticMapNeuronAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "sc_chaotic_map_neuron.jl", "SCChaoticMapNeuronAccel")
+_ensure_loaded = _KERNEL.require
 
 
 def simulate_sc_chaotic_map(
@@ -43,16 +30,11 @@ def simulate_sc_chaotic_map(
     x_threshold: float,
     current: npt.ArrayLike,
 ) -> dict[str, object]:
-    drive = np.ascontiguousarray(current, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("current must be a finite one-dimensional array")
-    module = _ensure_loaded()
-    try:
-        result = module.simulate_sc_chaotic_map(x, y, k_f, k_s, alpha, delta, x_threshold, drive)
-    except Exception as exc:
-        if is_julia_error(exc):
-            raise ValueError(str(exc)) from exc
-        raise
+    """Run a checked Julia batch and translate typed numerical failures."""
+    drive = finite_vector(current, "current")
+    result = _KERNEL.run(
+        "simulate_sc_chaotic_map", x, y, k_f, k_s, alpha, delta, x_threshold, drive
+    )
     return {
         "x": np.asarray(result[0], dtype=np.float64),
         "y": np.asarray(result[1], dtype=np.float64),

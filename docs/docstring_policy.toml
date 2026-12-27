@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6411
+expected_file_count = 6428
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25409,8 +25409,76 @@ path = "tests/test_batch_status.py"
 rationale = "Every status of a native batch is an error of its kind."
 
 [[file]]
-path = "tests/test_resonate_and_fire_c_facade.py"
-rationale = "The engine lane without an engine."
+path = "src/sc_neurocore/accel/adaptive_threshold_if.py"
+rationale = "Chooses a backend for a batch of the adaptive-threshold neuron and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/aihara_map.py"
+rationale = "Chooses a backend for a batch of the Aihara map and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/alpha.py"
+rationale = "Chooses a backend for a batch of the alpha-synapse neuron and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/nagumo_sato_map.py"
+rationale = "Chooses a backend for a batch of the Nagumo-Sato map and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/resonate_and_fire.py"
+rationale = "Chooses a backend for a batch of the resonate-and-fire neuron and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_adaptive_threshold_map.py"
+rationale = "Chooses a backend for a batch of the adaptive map and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_chaotic_map.py"
+rationale = "Chooses a backend for a batch of the chaotic map and checks its result."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/aihara_map.py"
+rationale = "Runs a batch of the Aihara map in Julia."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/alpha.py"
+rationale = "Runs a batch of the alpha-synapse neuron in Julia."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/nagumo_sato_map.py"
+rationale = "Runs a batch of the Nagumo-Sato map in Julia."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/sc_adaptive_threshold_map.py"
+rationale = "Runs a batch of the adaptive map in Julia."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/sc_chaotic_map.py"
+rationale = "Runs a batch of the chaotic map in Julia."
+
+[[file]]
+path = "tests/test_adaptive_threshold_if_input_validation.py"
+rationale = "Gives the adaptive-threshold neuron wrong drives, parameters and backends."
+
+[[file]]
+path = "tests/test_aihara_map_backends.py"
+rationale = "Compares the backends of the Aihara map with its Python model."
+
+[[file]]
+path = "tests/test_alpha_accel_input_validation.py"
+rationale = "Gives the alpha-synapse neuron wrong drives, parameters and backends."
+
+[[file]]
+path = "tests/test_map_model_results.py"
+rationale = "Gives the map models wrong drives, and results that contradict themselves."
+
+[[file]]
+path = "tests/test_resonate_and_fire_accel_selection.py"
+rationale = "Chooses backends of the resonate-and-fire neuron on this host."
+
+[[file]]
+path = "tests/test_sc_chaotic_map_backends.py"
+rationale = "Compares the backends of the chaotic map and what they refuse."
 
 [[file]]
 path = "tests/test_fidelity_accel_coverage_closure.py"

@@ -10,30 +10,15 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
-from ._runtime import is_julia_error
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_LOADED = False
-
-
-def _ensure_loaded() -> Any:
-    """Include the source-faithful Julia kernel on first use."""
-    global _LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _LOADED:
-        path = _KERNEL_DIR / "aihara_map_neuron.jl"
-        if not path.is_file():
-            raise FileNotFoundError(f"Aihara Julia kernel missing at {path}")
-        _jl.include(str(path))
-        _LOADED = True
-    return _jl.AiharaMapNeuronAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "aihara_map_neuron.jl", "AiharaMapNeuronAccel")
+_ensure_loaded = _KERNEL.require
 
 
 def simulate_aihara_map(
@@ -45,26 +30,11 @@ def simulate_aihara_map(
     current: npt.ArrayLike,
 ) -> dict[str, object]:
     """Run a checked Julia batch and translate typed numerical failures."""
-    drive = np.ascontiguousarray(current, dtype=np.float64)
-    if drive.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {drive.shape}")
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
+    drive = finite_vector(current, "current")
     traces = [np.empty(drive.size, dtype=np.float64) for _ in range(3)]
-    module = _ensure_loaded()
-    try:
-        y_final, x_final, spike_count = module.simulate_aihara_map_b(
-            y, k, alpha, bias, epsilon, drive, *traces
-        )
-    except Exception as exc:
-        if not is_julia_error(exc):
-            raise
-        julia_exception = getattr(exc, "exception", None)
-        if module.is_configuration_error(julia_exception):
-            raise ValueError(str(exc)) from exc
-        if module.is_candidate_error(julia_exception):
-            raise FloatingPointError(str(exc)) from exc
-        raise
+    y_final, x_final, spike_count = _KERNEL.run(
+        "simulate_aihara_map_b", y, k, alpha, bias, epsilon, drive, *traces
+    )
     return {
         "y": traces[0],
         "x": traces[1],

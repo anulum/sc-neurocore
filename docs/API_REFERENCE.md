@@ -450,7 +450,7 @@ dt : float
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+AdaptiveThresholdIFResult
     Contiguous finite trajectories and mutually consistent final receipts.
 
 Raises
@@ -462,68 +462,76 @@ FloatingPointError
 ### Function `simulate_python(v, theta, v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt, current)`
 Run the complete batch through the Python golden model.
 
+An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
 Parameters
 ----------
-v, theta : float
-    Initial membrane potential and adaptive threshold.
-v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt : float
-    Complete exact-relaxation configuration.
-current : ArrayLike
+v : float
+    Initial membrane potential in millivolts.
+theta : float
+    Initial adaptive threshold in millivolts.
+v_rest : float
+    Leak reversal potential in millivolts.
+v_reset : float
+    Post-spike membrane reset in millivolts.
+theta_rest : float
+    Baseline threshold in millivolts.
+delta_theta : float
+    Post-spike threshold shift in millivolts.
+tau_m : float
+    Membrane time constant in milliseconds.
+tau_theta : float
+    Threshold relaxation time constant in milliseconds.
+dt : float
+    Sampling interval in milliseconds.
+current : npt.ArrayLike
     One finite real piecewise-constant current per maintained step.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+AdaptiveThresholdIFResult
     Complete post-update traces, final states, and spike count.
-
-Raises
-------
-ValueError
-    If the configuration or current vector violates the public contract.
-FloatingPointError
-    If a candidate or returned receipt is non-finite.
 
 ### Function `simulate_adaptive_threshold_if(v, theta, v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt, current, *, backend)`
 Run one complete exact-relaxation batch on a selected execution lane.
 
+An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
 Parameters
 ----------
-v : float, default: -65.0
+v : float, default=-65.0
     Initial membrane potential in millivolts.
-theta : float, default: -50.0
+theta : float, default=-50.0
     Initial adaptive threshold in millivolts.
-v_rest : float, default: -65.0
+v_rest : float, default=-65.0
     Leak reversal potential in millivolts.
-v_reset : float, default: -65.0
+v_reset : float, default=-65.0
     Post-spike membrane reset in millivolts.
-theta_rest : float, default: -50.0
+theta_rest : float, default=-50.0
     Baseline threshold in millivolts; must exceed ``v_rest`` and ``v_reset``.
-delta_theta : float, default: 5.0
+delta_theta : float, default=5.0
     Fixed non-negative post-spike threshold shift in millivolts.
-tau_m : float, default: 10.0
+tau_m : float, default=10.0
     Positive membrane time constant in milliseconds.
-tau_theta : float, default: 50.0
+tau_theta : float, default=50.0
     Positive threshold relaxation time constant in milliseconds.
-dt : float, default: 0.1
+dt : float, default=0.1
     Positive piecewise-constant-input sampling interval in milliseconds.
-current : ArrayLike
+current : npt.ArrayLike, default=()
     One finite real current value per maintained step.
-backend : str, default: "auto"
+backend : str, default='auto'
     ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+AdaptiveThresholdIFResult
     Complete state/spike trajectories and final receipts.
 
 Raises
 ------
 ValueError
-    If the configuration, current, or backend name is invalid.
-RuntimeError
-    If an explicitly requested maintained backend is unavailable.
-FloatingPointError
-    If a numerical candidate or backend result violates the contract.
+    If the name of the backend is unknown.
 
 ---
 
@@ -690,7 +698,7 @@ v_rest : float
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+AlphaResult
     Contiguous finite trajectories and mutually consistent final receipts.
 
 Raises
@@ -705,40 +713,49 @@ Run the complete batch through the Python golden model.
 ### Function `simulate_alpha(v, a_exc, i_exc, a_inh, i_inh, v_rest, v_threshold, tau_v, tau_exc, tau_inh, dt, exc_current, inh_current, *, backend)`
 Run one complete exact-flow batch on a selected execution lane.
 
+An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
 Parameters
 ----------
-v, a_exc, i_exc, a_inh, i_inh : float, default: 0.0
-    Initial membrane potential and synaptic cascade states.
-v_rest : float, default: 0.0
+v : float, default=0.0
+    Initial membrane potential.
+a_exc : float, default=0.0
+    Initial excitatory cascade state.
+i_exc : float, default=0.0
+    Initial excitatory current.
+a_inh : float, default=0.0
+    Initial inhibitory cascade state.
+i_inh : float, default=0.0
+    Initial inhibitory current.
+v_rest : float, default=0.0
     Leak reversal potential, also the somatic spike reset.
-v_threshold : float, default: 1.0
+v_threshold : float, default=1.0
     Spike threshold; must exceed ``v_rest``.
-tau_v : float, default: 20.0
+tau_v : float, default=20.0
     Positive membrane time constant.
-tau_exc, tau_inh : float, default: 5.0 / 10.0
-    Positive excitatory and inhibitory alpha time constants.
-dt : float, default: 1.0
+tau_exc : float, default=5.0
+    Positive excitatory alpha time constant.
+tau_inh : float, default=10.0
+    Positive inhibitory alpha time constant.
+dt : float, default=1.0
     Positive piecewise-constant-input sampling interval.
-exc_current : ArrayLike
+exc_current : npt.ArrayLike, default=()
     One finite real excitatory drive value per maintained step.
-inh_current : ArrayLike or float, default: 0.0
+inh_current : npt.ArrayLike | float, default=0.0
     Inhibitory drive, scalar or matching the excitatory length.
-backend : str, default: "auto"
+backend : str, default='auto'
     ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+AlphaResult
     Complete state/spike trajectories and final receipts.
 
 Raises
 ------
 ValueError
-    If the configuration, currents, or backend name is invalid.
-RuntimeError
-    If an explicitly requested maintained backend is unavailable.
-FloatingPointError
-    If a numerical candidate or backend result violates the contract.
+    If the name of the backend is unknown.
 
 ---
 
@@ -1916,36 +1933,48 @@ Return whether ``error`` is the maintained Julia bridge exception.
 ### Function `simulate_adaptive_threshold_if(v_init, theta_init, v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt, current)`
 Run the Julia exact-relaxation batch with typed failure translation.
 
+The kernel checks the configuration. An invalid one and an invalid drive are a ``ValueError``, a candidate that is
+not finite a ``FloatingPointError``, an absent Julia an ``ImportError`` and an absent source a
+``FileNotFoundError``.
+
 Parameters
 ----------
-v_init, theta_init : float
-    Initial membrane potential and adaptive threshold.
-v_rest, v_reset, theta_rest, delta_theta, tau_m, tau_theta, dt : float
-    Complete finite numerical configuration, validated by the Julia kernel.
-current : ArrayLike
+v_init : float
+    Initial membrane potential in millivolts.
+theta_init : float
+    Initial adaptive threshold in millivolts.
+v_rest : float
+    Leak reversal potential in millivolts.
+v_reset : float
+    Post-spike membrane reset in millivolts.
+theta_rest : float
+    Baseline threshold in millivolts.
+delta_theta : float
+    Post-spike threshold shift in millivolts.
+tau_m : float
+    Membrane time constant in milliseconds.
+tau_theta : float
+    Threshold relaxation time constant in milliseconds.
+dt : float
+    Sampling interval in milliseconds.
+current : npt.ArrayLike
     Finite one-dimensional drive, converted to contiguous float64 without
     changing caller storage.
 
 Returns
 -------
-dict
+dict&#91;str, npt.NDArray&#91;np.float64&#93; | float | int&#93;
     Complete voltage, threshold and spike traces, both final states and
     spike count. Empty batches retain their supplied initial states.
 
 Raises
 ------
-ValueError
-    If the drive or native configuration is invalid.
-FloatingPointError
-    If an exact-relaxation candidate is non-finite.
 MemoryError
     If NumPy output allocation or Julia trace allocation fails. A real
     Julia OutOfMemoryError becomes an authored Python MemoryError while
     preserving the input and allowing a later valid batch.
-ImportError
-    If the Julia bridge is unavailable.
-FileNotFoundError
-    If the maintained Julia kernel source is unavailable.
+Exception
+    If the batch fails in another way; that error is passed on as it is.
 
 ---
 
@@ -2197,6 +2226,8 @@ Run a checked Julia batch and translate typed numerical failures.
 ## Module `accel.julia.neurons.sc_chaotic_map`
 
 ### Function `simulate_sc_chaotic_map(x, y, k_f, k_s, alpha, delta, x_threshold, current)`
+Run a checked Julia batch and translate typed numerical failures.
+
 ---
 
 ## Module `accel.julia.neurons.sigma_delta`
@@ -2937,7 +2968,7 @@ threshold : float
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+ResonateAndFireResult
     Contiguous finite trajectories and mutually consistent final receipts.
 
 Raises
@@ -2949,60 +2980,64 @@ FloatingPointError
 ### Function `simulate_python(x, y, b, omega, threshold, dt, current)`
 Run the complete batch through the Python golden model.
 
+An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
 Parameters
 ----------
-x, y : float
-    Initial current-like and voltage-like state coordinates.
-b, omega, threshold, dt : float
-    Complete exact-flow configuration.
-current : ArrayLike
+x : float
+    Initial current-like state coordinate.
+y : float
+    Initial voltage-like state coordinate.
+b : float
+    Radial damping or growth coefficient.
+omega : float
+    Positive angular resonance frequency.
+threshold : float
+    Positive spike threshold on ``y``.
+dt : float
+    Positive sampling interval.
+current : npt.ArrayLike
     One finite real piecewise-constant current per maintained step.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+ResonateAndFireResult
     Complete post-update traces, final states, and sampled crossing count.
-
-Raises
-------
-ValueError
-    If the configuration or current vector violates the public contract.
-FloatingPointError
-    If an exact-flow candidate or returned receipt is non-finite.
 
 ### Function `simulate_resonate_and_fire(x, y, b, omega, threshold, dt, current, *, backend)`
 Run one complete exact-flow batch on a selected execution lane.
 
+An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
 Parameters
 ----------
-x, y : float, default: 0.0
-    Initial current-like and voltage-like state coordinates.
-b : float, default: -1.0
+x : float, default=0.0
+    Initial current-like state coordinate.
+y : float, default=0.0
+    Initial voltage-like state coordinate.
+b : float, default=-1.0
     Radial damping or growth coefficient.
-omega : float, default: 10.0
+omega : float, default=10.0
     Positive angular resonance frequency.
-threshold : float, default: 1.0
+threshold : float, default=1.0
     Positive spike threshold on the voltage-like ``y`` coordinate.
-dt : float, default: 0.01
+dt : float, default=0.01
     Positive piecewise-constant-input sampling interval.
-current : ArrayLike
+current : npt.ArrayLike, default=()
     One finite real current value per maintained step.
-backend : str, default: "auto"
+backend : str, default='auto'
     ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
 Returns
 -------
-dict&#91;str, numpy.ndarray | float | int&#93;
+ResonateAndFireResult
     Complete state/spike trajectories and final receipts.
 
 Raises
 ------
 ValueError
-    If the configuration, current, or backend name is invalid.
-RuntimeError
-    If an explicitly requested maintained backend is unavailable.
-FloatingPointError
-    If a numerical candidate or backend result violates the contract.
+    If the name of the backend is unknown.
 
 ---
 
@@ -3115,11 +3150,77 @@ Run one complete retained-project-model batch on a selected lane.
 Return whether one executable SC-map lane is available.
 
 ### Function `auto_backend()`
+Return the first lane of the measured order that this host has, with Python as the last.
+
 ### Function `normalise_result(result, *, n_steps, initial_x, initial_y, threshold)`
 Validate complete traces, edge events, and final receipts.
 
 ### Function `simulate_python(x, y, k_f, k_s, alpha, delta, x_threshold, current)`
+Run the complete batch through the Python model.
+
+An invalid configuration or input is a ``ValueError``, a state that is not finite a ``FloatingPointError``.
+
+Parameters
+----------
+x : float
+    Initial fast state.
+y : float
+    Initial slow state.
+k_f : float
+    Gain of the fast state; not negative.
+k_s : float
+    Share of the slow state that a step keeps.
+alpha : float
+    Offset of the logistic function.
+delta : float
+    Coupling of the fast into the slow state; not negative.
+x_threshold : float
+    Value of the fast state whose upward crossing is a spike.
+current : npt.ArrayLike
+    One finite value for each step.
+
+Returns
+-------
+SCChaoticMapResult
+    Traces of both states and the spikes, the final states and the number of spikes.
+
 ### Function `simulate_sc_chaotic_map(x, y, k_f, k_s, alpha, delta, x_threshold, current, *, backend)`
+Run one complete batch on a selected execution lane.
+
+An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
+Parameters
+----------
+x : float, default=0.0
+    Initial fast state.
+y : float, default=0.0
+    Initial slow state.
+k_f : float, default=0.7
+    Gain of the fast state; not negative.
+k_s : float, default=0.95
+    Share of the slow state that a step keeps.
+alpha : float, default=2.0
+    Offset of the logistic function.
+delta : float, default=0.05
+    Coupling of the fast into the slow state; not negative.
+x_threshold : float, default=0.5
+    Value of the fast state whose upward crossing is a spike.
+current : npt.ArrayLike, default=()
+    One finite value for each step.
+backend : str, default='auto'
+    ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
+
+Returns
+-------
+SCChaoticMapResult
+    Traces of both states and the spikes, the final states and the number of spikes.
+
+Raises
+------
+ValueError
+    If the name of the backend is unknown.
+
 ---
 
 ## Module `accel.sc_inference`

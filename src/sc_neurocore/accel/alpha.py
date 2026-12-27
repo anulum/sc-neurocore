@@ -116,10 +116,6 @@ def backend_available(backend: str) -> bool:
             _ensure_julia_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend in {"go", "mojo"}:
         try:
@@ -243,7 +239,7 @@ def normalise_result(
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    AlphaResult
         Contiguous finite trajectories and mutually consistent final receipts.
 
     Raises
@@ -387,10 +383,11 @@ def _simulate_julia(
 
 
 def _native_runner(backend: str) -> _BatchRunner:
-    if backend == "rust":
-        if _engine_simulate is None:
-            raise RuntimeError("Rust alpha backend is unavailable")
+    """Return the batch function of a lane beside Python, or refuse one that this host does not have."""
+    if backend == "rust" and _engine_simulate is not None:
         return _engine_simulate
+    if not backend_available(backend):
+        raise RuntimeError(f"{backend.title()} alpha backend is unavailable")
     if backend == "julia":
         return _simulate_julia
     module = _native_module(backend)
@@ -416,40 +413,49 @@ def simulate_alpha(
 ) -> AlphaResult:
     """Run one complete exact-flow batch on a selected execution lane.
 
+    An invalid configuration or input is a ``ValueError``, a lane that this host does not have a ``RuntimeError``, and a
+    computed state or a result of a backend out of its contract a ``FloatingPointError``.
+
     Parameters
     ----------
-    v, a_exc, i_exc, a_inh, i_inh : float, default: 0.0
-        Initial membrane potential and synaptic cascade states.
-    v_rest : float, default: 0.0
+    v : float, default=0.0
+        Initial membrane potential.
+    a_exc : float, default=0.0
+        Initial excitatory cascade state.
+    i_exc : float, default=0.0
+        Initial excitatory current.
+    a_inh : float, default=0.0
+        Initial inhibitory cascade state.
+    i_inh : float, default=0.0
+        Initial inhibitory current.
+    v_rest : float, default=0.0
         Leak reversal potential, also the somatic spike reset.
-    v_threshold : float, default: 1.0
+    v_threshold : float, default=1.0
         Spike threshold; must exceed ``v_rest``.
-    tau_v : float, default: 20.0
+    tau_v : float, default=20.0
         Positive membrane time constant.
-    tau_exc, tau_inh : float, default: 5.0 / 10.0
-        Positive excitatory and inhibitory alpha time constants.
-    dt : float, default: 1.0
+    tau_exc : float, default=5.0
+        Positive excitatory alpha time constant.
+    tau_inh : float, default=10.0
+        Positive inhibitory alpha time constant.
+    dt : float, default=1.0
         Positive piecewise-constant-input sampling interval.
-    exc_current : ArrayLike
+    exc_current : npt.ArrayLike, default=()
         One finite real excitatory drive value per maintained step.
-    inh_current : ArrayLike or float, default: 0.0
+    inh_current : npt.ArrayLike | float, default=0.0
         Inhibitory drive, scalar or matching the excitatory length.
-    backend : str, default: "auto"
+    backend : str, default='auto'
         ``auto``, ``python``, ``rust``, ``julia``, ``go``, or ``mojo``.
 
     Returns
     -------
-    dict[str, numpy.ndarray | float | int]
+    AlphaResult
         Complete state/spike trajectories and final receipts.
 
     Raises
     ------
     ValueError
-        If the configuration, currents, or backend name is invalid.
-    RuntimeError
-        If an explicitly requested maintained backend is unavailable.
-    FloatingPointError
-        If a numerical candidate or backend result violates the contract.
+        If the name of the backend is unknown.
     """
     unit = _unit(v, a_exc, i_exc, a_inh, i_inh, v_rest, v_threshold, tau_v, tau_exc, tau_inh, dt)
     exc_drive, inh_drive = _input(exc_current, inh_current)
@@ -458,8 +464,6 @@ def simulate_alpha(
         raise ValueError(f"unknown alpha backend: {selected}")
     if selected == "python":
         return simulate_python(*_arguments(unit, exc_drive, inh_drive))
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected.title()} alpha backend is unavailable")
     result = _native_runner(selected)(*_arguments(unit, exc_drive, inh_drive))
     return normalise_result(
         result,

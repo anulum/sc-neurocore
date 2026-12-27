@@ -146,7 +146,6 @@ python -m pytest \
   tests/test_adaptive_threshold_if_mojo_parity.py \
   tests/test_adaptive_threshold_if_native_abi.py \
   tests/test_adaptive_threshold_if_input_validation.py \
-  tests/test_adaptive_threshold_if_backend_selection.py \
   tests/test_adaptive_threshold_if_result_validation.py \
   tests/test_single_neuron_model_lanes.py \
   tests/test_single_neuron_model_wrappers.py \

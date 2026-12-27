@@ -10,6 +10,9 @@
 
 #![warn(missing_docs)]
 
+/// Refusal of an update whose new state is not finite; every other refusal is about an argument.
+pub(crate) const SC_CHAOTIC_MAP_CANDIDATE: &str = "SC chaotic map candidate must be finite";
+
 /// State and parameters of the bounded two-state SC engineering map.
 #[derive(Clone, Debug)]
 pub struct SCChaoticMapNeuron {
@@ -83,7 +86,7 @@ impl SCChaoticMapNeuron {
         let x_next = self.k_f * self.x * Self::sigmoid(self.x + self.alpha) - self.y + current;
         let y_next = self.k_s * self.y + self.delta * self.x;
         if !x_next.is_finite() || !y_next.is_finite() {
-            return Err("non-finite SC chaotic map candidate");
+            return Err(SC_CHAOTIC_MAP_CANDIDATE);
         }
         self.x = x_next.clamp(-10.0, 10.0);
         self.y = y_next.clamp(-10.0, 10.0);
@@ -195,6 +198,24 @@ mod tests {
         let mut neuron = SCChaoticMapNeuron::new();
         assert!(neuron.try_step(f64::NAN).is_err());
         assert_eq!((neuron.x, neuron.y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_state_beyond_the_range_is_told_from_a_wrong_argument() {
+        let refusal =
+            |k_f| simulate_sc_chaotic_map(10.0, 0.0, k_f, 0.95, 2.0, 0.05, 0.5, &[0.0]).err();
+        assert_eq!(refusal(f64::MAX), Some(SC_CHAOTIC_MAP_CANDIDATE));
+        assert_eq!(
+            refusal(-1.0),
+            Some("invalid SC chaotic map state or parameters")
+        );
+        let mut neuron = SCChaoticMapNeuron {
+            x: 10.0,
+            k_f: f64::MAX,
+            ..Default::default()
+        };
+        assert_eq!(neuron.try_step(0.0), Err(SC_CHAOTIC_MAP_CANDIDATE));
+        assert_eq!((neuron.x, neuron.y), (10.0, 0.0));
     }
 
     #[test]
