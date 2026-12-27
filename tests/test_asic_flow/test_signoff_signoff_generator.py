@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSignoffGenerator from former test_signoff.py
+# SC-NeuroCore — Judge of the signoff reports
 
-"""Focused suite: TestSignoffGenerator from former test_signoff.py."""
+"""Judge the reports of the signoff tools, and read what the scripts ask of them."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import pytest
 
 from sc_neurocore.asic_flow.asic_flow import (
     DesignParams,
+    DRCViolation,
     PDKConfig,
     PDKType,
     SignoffGenerator,
@@ -88,6 +89,18 @@ class TestSignoffGenerator:
         assert not result.passed
         assert result.details == f"the report states no value for {unread}"
         assert math.isnan(result.metric)
+
+    def test_the_broken_design_rules_are_listed(self) -> None:
+        """A rule stands with its number of violations; other lines of the report do not count."""
+        report = (
+            "rules_checked 239\nrules_broken 2\nviolations 3\n"
+            "violation m1.1 2\nviolation via.4a 1\nleft_out antennas\n"
+        )
+        assert SignoffGenerator.drc_violations(report) == [
+            DRCViolation("m1.1", 2),
+            DRCViolation("via.4a", 1),
+        ]
+        assert SignoffGenerator.drc_violations("rules_checked 239\nviolations 0\n") == []
 
     @pytest.mark.parametrize(
         ("counts", "passed"),

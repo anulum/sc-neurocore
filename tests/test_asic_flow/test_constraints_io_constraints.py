@@ -86,3 +86,18 @@ def test_what_cannot_be_a_place_is_refused(pin: IOPin, said: str) -> None:
         IOConstraintGenerator.generate([IOPin("clk", "input"), pin], DesignParams())
 
     assert str(refused.value) == said
+
+
+def test_the_script_lists_every_place() -> None:
+    """Give the tool the name, direction, side, layer and distance of each pin."""
+    pins = [IOPin("clk", "input", "N", 100.0, "met2"), IOPin("spikes[3]", "", "E", 40.5)]
+
+    script = IOConstraintGenerator.generate(pins, DesignParams(top_module="bridge"))
+
+    assert script.startswith("# SC-NeuroCore pins of bridge — OpenROAD, run by floorplan.tcl\n")
+    assert script.endswith(
+        "\nplace_stated_pins bridge {\n"
+        "    {clk {input} N met2 100}\n"
+        "    {spikes[3] {} E met3 40.5}\n"
+        "}\n"
+    )

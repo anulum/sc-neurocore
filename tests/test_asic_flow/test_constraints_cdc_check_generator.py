@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestCDCCheckGenerator from former test_constraints.py
+# SC-NeuroCore — Judge of the report about crossings between clocks
 
 """Focused suite: the judge of the report, and what the script takes from its arguments."""
 
@@ -75,3 +75,14 @@ def test_the_script_states_clocks_and_patterns() -> None:
     assert "set independent [list {level\\[*}]\n" in script
     assert "read_verilog synth_bridge.v\n" in script
     assert "read_liberty /opt/pdk/sky130A/" in script
+
+
+@pytest.mark.parametrize("pdk", [None, PDKConfig(PDKType.SKY130)])
+def test_a_process_without_cells_gives_a_script_that_only_refuses(pdk: PDKConfig | None) -> None:
+    """Without a Liberty file the script reads no netlist and writes no report."""
+    script = CDCCheckGenerator.generate(DesignParams(top_module="bridge"), pdk=pdk)
+    assert script == (
+        "# SC-NeuroCore clock crossings of bridge — OpenSTA, run with: sta -exit\n"
+        "puts stderr {error: the check needs a process with a Liberty file}\n"
+        "exit 1\n"
+    )
