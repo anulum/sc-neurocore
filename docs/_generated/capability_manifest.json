@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6064
+    "test_files": 6065
   },
   "documentation": {
     "public_pages": [
@@ -5448,7 +5448,6 @@
       "tests/test_federation/test_studio_manifest_check.py",
       "tests/test_federation/test_studio_remote_bundle.py",
       "tests/test_few_shot.py",
-      "tests/test_fidelity_accel_coverage_closure.py",
       "tests/test_fidelity_model_lanes.py",
       "tests/test_fidelity_model_refusals.py",
       "tests/test_fidelity_model_wrappers.py",
@@ -7738,7 +7737,9 @@
       "tests/test_sc_compte_wm_drive.py",
       "tests/test_sc_compte_wm_go_network.py",
       "tests/test_sc_compte_wm_julia_network.py",
+      "tests/test_sc_compte_wm_mojo_library.py",
       "tests/test_sc_compte_wm_mojo_network.py",
+      "tests/test_sc_compte_wm_mojo_refusals.py",
       "tests/test_sc_compte_wm_network.py",
       "tests/test_sc_compte_wm_network_schema.py",
       "tests/test_sc_compte_wm_network_spec.py",

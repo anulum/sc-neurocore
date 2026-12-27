@@ -25,6 +25,9 @@ from typing import Any, cast
 
 import numpy as np
 
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
+from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.network.sc_compte_wm import (
     SCCompteWMNetworkSpec,
     summarize_activity,
@@ -38,7 +41,6 @@ from sc_neurocore.network.sc_compte_wm_network import (
     SCCompteWMWindowReceipt,
     sc_compte_wm_run_steps,
 )
-from sc_neurocore.accel.mojo.native_library import load_mojo_library
 
 FloatArray = np.ndarray[Any, Any]
 IntArray = np.ndarray[Any, Any]
@@ -46,39 +48,49 @@ IntArray = np.ndarray[Any, Any]
 LIBRARY_PATH = Path(__file__).with_name("libsc_compte_wm_network.so")
 SOURCE_PATH = Path(__file__).with_name("sc_compte_wm_network.mojo")
 
-_LIBRARY: ctypes.CDLL | None
-try:
-    _LIBRARY = load_mojo_library(str(LIBRARY_PATH))
-except OSError:
-    _LIBRARY = None
-
-_HAS_MOJO_SC_COMPTE_WM_NETWORK = _LIBRARY is not None
+_BUILD = (
+    f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} "
+    "-o libsc_compte_wm_network.so sc_compte_wm_network.mojo"
+)
+# The build tool finds the library by the path that this first call writes out.
+_SPECTRUM_KERNEL = open_native_kernel(
+    Path(__file__).with_name("libsc_compte_wm_network.so"),
+    "sc_compte_wm_network_kernel_spectrum_c",
+    [ctypes.c_double, ctypes.c_double, ctypes.c_int64, ctypes.c_int64],
+    build=_BUILD,
+    load=load_mojo_library,
+    restype=ctypes.c_int32,
+)
+_COUNTER_KERNEL = open_native_kernel(
+    LIBRARY_PATH,
+    "sc_compte_wm_network_counter_poisson_c",
+    [
+        ctypes.c_int64,
+        ctypes.c_double,
+        ctypes.c_double,
+        ctypes.c_uint64,
+        ctypes.c_uint64,
+        ctypes.c_uint64,
+        ctypes.c_int64,
+    ],
+    build=_BUILD,
+    load=load_mojo_library,
+    restype=ctypes.c_int32,
+)
+_STEP_KERNEL = open_native_kernel(
+    LIBRARY_PATH,
+    "sc_compte_wm_network_step_c",
+    [*([ctypes.c_int64] * 15), ctypes.c_double, *([ctypes.c_int64] * 6)],
+    build=_BUILD,
+    load=load_mojo_library,
+    restype=ctypes.c_int32,
+)
+_KERNELS = (_SPECTRUM_KERNEL, _COUNTER_KERNEL, _STEP_KERNEL)
+_FIRST_ABSENT = next((kernel for kernel in _KERNELS if not kernel.available), _STEP_KERNEL)
+#: Why the lane cannot run here and the command that builds the library; empty where it can.
+ABSENCE = _FIRST_ABSENT.absence
+_HAS_MOJO_SC_COMPTE_WM_NETWORK = not ABSENCE
 _SPECTRUM_CACHE: dict[tuple[float, float], tuple[FloatArray, FloatArray]] = {}
-
-if _LIBRARY is not None:
-    _LIBRARY.sc_compte_wm_network_kernel_spectrum_c.argtypes = [
-        ctypes.c_double,
-        ctypes.c_double,
-        ctypes.c_int64,
-        ctypes.c_int64,
-    ]
-    _LIBRARY.sc_compte_wm_network_kernel_spectrum_c.restype = ctypes.c_int32
-    _LIBRARY.sc_compte_wm_network_counter_poisson_c.argtypes = [
-        ctypes.c_int64,
-        ctypes.c_double,
-        ctypes.c_double,
-        ctypes.c_uint64,
-        ctypes.c_uint64,
-        ctypes.c_uint64,
-        ctypes.c_int64,
-    ]
-    _LIBRARY.sc_compte_wm_network_counter_poisson_c.restype = ctypes.c_int32
-    _LIBRARY.sc_compte_wm_network_step_c.argtypes = [
-        *([ctypes.c_int64] * 15),
-        ctypes.c_double,
-        *([ctypes.c_int64] * 6),
-    ]
-    _LIBRARY.sc_compte_wm_network_step_c.restype = ctypes.c_int32
 
 
 def _array_digest(hasher: Any, values: np.ndarray[Any, Any], dtype: str) -> None:
@@ -147,8 +159,8 @@ class SCCompteWMMojoNetwork:
         *,
         state: SCCompteWMNetworkState | None = None,
     ) -> None:
-        if _LIBRARY is None:
-            raise RuntimeError("the repository-local Mojo SC Compte shared library is unavailable")
+        if ABSENCE:
+            raise RuntimeError(ABSENCE) from _FIRST_ABSENT.cause
         self.spec = SCCompteWMNetworkSpec() if spec is None else spec
         baseline = SCCompteWMNetworkSpec()
         changed = [
@@ -188,12 +200,7 @@ class SCCompteWMMojoNetwork:
             return cached
         real = np.empty(self.spec.n_excitatory, dtype=np.float64)
         imag = np.empty(self.spec.n_excitatory, dtype=np.float64)
-        assert _LIBRARY is not None
-        status = int(
-            _LIBRARY.sc_compte_wm_network_kernel_spectrum_c(
-                j_plus, sigma_deg, _address(real), _address(imag)
-            )
-        )
+        status = _SPECTRUM_KERNEL.require()(j_plus, sigma_deg, _address(real), _address(imag))
         if status != 0:
             raise RuntimeError(f"Mojo footprint construction failed with status {status}")
         real.flags.writeable = False
@@ -295,17 +302,14 @@ class SCCompteWMMojoNetwork:
         self, population_size: int, step_index: int, stream: int
     ) -> tuple[IntArray, CounterPoissonReceipt]:
         events = np.empty(population_size, dtype=np.uint64)
-        assert _LIBRARY is not None
-        status = int(
-            _LIBRARY.sc_compte_wm_network_counter_poisson_c(
-                population_size,
-                self.spec.external_rate_hz,
-                self.spec.dt_ms,
-                self.spec.seed,
-                stream,
-                step_index,
-                _address(events),
-            )
+        status = _COUNTER_KERNEL.require()(
+            population_size,
+            self.spec.external_rate_hz,
+            self.spec.dt_ms,
+            self.spec.seed,
+            stream,
+            step_index,
+            _address(events),
         )
         if status != 0:
             raise RuntimeError(f"Mojo counter-Poisson sampling failed with status {status}")
@@ -344,32 +348,29 @@ class SCCompteWMMojoNetwork:
         exc_spikes_i64 = np.empty(2048, dtype=np.int64)
         inh_spikes_i64 = np.empty(512, dtype=np.int64)
         state = self._state
-        assert _LIBRARY is not None
-        status = int(
-            _LIBRARY.sc_compte_wm_network_step_c(
-                int(self.spec.structured_ei),
-                int(self.spec.modulated),
-                int(self.spec.allow_recurrent_autapses),
-                _address(state.v_exc_mv),
-                _address(state.v_inh_mv),
-                _address(state.refractory_exc_ms),
-                _address(state.refractory_inh_ms),
-                _address(state.external_ampa_exc),
-                _address(state.external_ampa_inh),
-                _address(state.recurrent_nmda),
-                _address(state.recurrent_nmda_rise),
-                _address(state.recurrent_gabaa),
-                _address(current),
-                _address(exc_events),
-                _address(inh_events),
-                self._ee_kernel_zero,
-                _address(self._ee_spectrum_real),
-                _address(self._ee_spectrum_imag),
-                _address(self._ei_spectrum_real),
-                _address(self._ei_spectrum_imag),
-                _address(exc_spikes_i64),
-                _address(inh_spikes_i64),
-            )
+        status = _STEP_KERNEL.require()(
+            int(self.spec.structured_ei),
+            int(self.spec.modulated),
+            int(self.spec.allow_recurrent_autapses),
+            _address(state.v_exc_mv),
+            _address(state.v_inh_mv),
+            _address(state.refractory_exc_ms),
+            _address(state.refractory_inh_ms),
+            _address(state.external_ampa_exc),
+            _address(state.external_ampa_inh),
+            _address(state.recurrent_nmda),
+            _address(state.recurrent_nmda_rise),
+            _address(state.recurrent_gabaa),
+            _address(current),
+            _address(exc_events),
+            _address(inh_events),
+            self._ee_kernel_zero,
+            _address(self._ee_spectrum_real),
+            _address(self._ee_spectrum_imag),
+            _address(self._ei_spectrum_real),
+            _address(self._ei_spectrum_imag),
+            _address(exc_spikes_i64),
+            _address(inh_spikes_i64),
         )
         if status != 0:
             raise ValueError(f"Mojo atomic network step rejected candidate with status {status}")
@@ -471,6 +472,7 @@ class SCCompteWMMojoNetwork:
 
 
 __all__ = [
+    "ABSENCE",
     "LIBRARY_PATH",
     "MojoRuntimeProvenance",
     "SCCompteWMMojoNetwork",

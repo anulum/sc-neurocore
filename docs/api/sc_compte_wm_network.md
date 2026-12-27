@@ -144,8 +144,13 @@ currents, window statistics, and canonical receipts; it never substitutes the
 Python network recurrence. Native comments document every ABI address, scalar,
 status, ownership, and invalid-output boundary.
 
-The lane loads the shared library present beside its Python facade. Each new
-five-runtime benchmark records that file's SHA-256 separately from any Mojo
+The lane loads the shared library present beside its Python facade. Where that
+file is missing, cannot be loaded or was built from other sources, the lane is
+unavailable; `sc_compte_wm_backend_status()` and the refusal of
+`SCCompteWMMojoNetwork` then name the reason and the command that builds the
+library.
+
+Each new five-runtime benchmark records that file's SHA-256 separately from any Mojo
 compiler currently on `PATH`; a compiler version observation does not establish
 the library's build provenance. The source-bound three-repeat 1,000-step receipt
 exactly matches the Python, Rust, Julia, and Go input digest, spike digest, and population spike

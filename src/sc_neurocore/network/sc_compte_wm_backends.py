@@ -108,9 +108,7 @@ def _require_runtime_executable(name: str) -> str:
 
 def sc_compte_wm_backend_status() -> tuple[SCCompteWMBackendStatus, ...]:
     """Return deterministic availability details for all five runtimes."""
-    from sc_neurocore.accel.mojo.sc_compte_wm_network import (
-        _HAS_MOJO_SC_COMPTE_WM_NETWORK,
-    )
+    from sc_neurocore.accel.mojo.sc_compte_wm_network import ABSENCE
 
     checks: dict[SCCompteWMBackend, tuple[bool, str, str | None]] = {
         "python": (True, "in-process", None),
@@ -130,15 +128,16 @@ def sc_compte_wm_backend_status() -> tuple[SCCompteWMBackendStatus, ...]:
             None,
         ),
         "mojo": (
-            _HAS_MOJO_SC_COMPTE_WM_NETWORK,
+            not ABSENCE,
             "in-process-shared-library",
-            None,
+            ABSENCE or None,
         ),
     }
     statuses = []
     for backend in _BACKENDS:
-        available, mode, _ = checks[backend]
-        reason = None if available else f"repository-local {backend} runtime is unavailable"
+        available, mode, reason = checks[backend]
+        if not available and reason is None:
+            reason = f"repository-local {backend} runtime is unavailable"
         statuses.append(SCCompteWMBackendStatus(backend, available, mode, reason))
     return tuple(statuses)
 

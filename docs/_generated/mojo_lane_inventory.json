@@ -6,7 +6,7 @@
     "translated_stub": 308,
     "implementation_fn": 34,
     "implementation_def": 136,
-    "built_by_builder": 69,
+    "built_by_builder": 70,
     "implementation_fn_built_by_builder": 0,
     "translated_stub_declared_mirror": 308,
     "transcription_rule_header_source_of_truth": 0,
@@ -16,7 +16,7 @@
     "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
-    "library_literals_attributed_to_mojo": 69,
+    "library_literals_attributed_to_mojo": 70,
     "models": 177,
     "models_selector": 23,
     "models_fixed_order": 10,
@@ -5350,8 +5350,10 @@
       "path": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo",
       "class": "implementation_def",
       "declared": null,
-      "built_by_builder": false,
-      "loaders": [],
+      "built_by_builder": true,
+      "loaders": [
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py"
+      ],
       "transcribed_module": null,
       "transcription_rule": "not_a_transcript",
       "verbatim_line_share": null,
@@ -5774,7 +5776,7 @@
     {
       "python": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
       "library": "libsc_compte_wm_network.so",
-      "builder_mojo_source": null
+      "builder_mojo_source": "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo"
     },
     {
       "python": "src/sc_neurocore/accel/mojo/sc_non_resetting_adaptive_lif/__init__.py",
