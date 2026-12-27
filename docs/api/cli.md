@@ -756,11 +756,18 @@ sc-neurocore benchmark
 sc-neurocore preflight
 ```
 
-These commands delegate to the repository benchmark and preflight tools and
-return their subprocess status unchanged. `sc-neurocore preflight` runs
+These commands run the benchmark and preflight tools of a source checkout and
+return the status of the tool unchanged. They have to be started in the root of
+the checkout; elsewhere they say so and return 2. `sc-neurocore benchmark` runs
+the quick mode of `benchmarks/benchmark_suite.py`, which prints its timings and
+stores nothing; the script itself takes `--full`, `--markdown` and `--json`.
+`sc-neurocore preflight` runs
 `tools/preflight.py --full-suite --all-gates`: every gate and the whole test
 suite, as it always has. For the gates that guard what a change touched, and no
 test suite, run `make preflight` (see the contributor guide).
+
+*Correction, 27 December 2026.* Up to release 4.3.0 `sc-neurocore benchmark` ended
+with a usage error of pytest and measured nothing.
 
 ## Package architecture
 

@@ -11830,7 +11830,7 @@ subparsers : argparse._SubParsersAction&#91;argparse.ArgumentParser&#93;
     Top-level command registry.
 
 ### Function `run_benchmark(args)`
-Run the repository benchmark suite in a child interpreter.
+Run the quick mode of the repository benchmark suite in a child interpreter.
 
 Parameters
 ----------
@@ -11840,7 +11840,7 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Child process exit status.
+    Child process exit status, or two outside a source checkout.
 
 ### Function `run_preflight(args)`
 Run the repository preflight script in a child interpreter, every gate and the suite.
@@ -11853,7 +11853,7 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Child process exit status.
+    Child process exit status, or two outside a source checkout.
 
 ---
 

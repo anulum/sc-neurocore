@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from pathlib import Path
 
 
 def add_maintenance_commands(
@@ -28,7 +29,7 @@ def add_maintenance_commands(
     benchmark = subparsers.add_parser(
         "benchmark",
         help="Run the repository benchmark suite",
-        description="Delegate to the repository pytest-benchmark suite.",
+        description="Run benchmarks/benchmark_suite.py of a source checkout in its quick mode.",
     )
     benchmark.set_defaults(handler=run_benchmark)
 
@@ -44,7 +45,7 @@ def add_maintenance_commands(
 
 
 def run_benchmark(args: argparse.Namespace) -> int:
-    """Run the repository benchmark suite in a child interpreter.
+    """Run the quick mode of the repository benchmark suite in a child interpreter.
 
     Parameters
     ----------
@@ -54,13 +55,10 @@ def run_benchmark(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Child process exit status.
+        Child process exit status, or two outside a source checkout.
     """
     del args
-    return subprocess.run(
-        [sys.executable, "-m", "pytest", "benchmarks/benchmark_suite.py", "--benchmark-only"],
-        check=False,
-    ).returncode
+    return _run_from_checkout("benchmarks/benchmark_suite.py")
 
 
 def run_preflight(args: argparse.Namespace) -> int:
@@ -74,10 +72,32 @@ def run_preflight(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Child process exit status.
+        Child process exit status, or two outside a source checkout.
     """
     del args
-    return subprocess.run(
-        [sys.executable, "tools/preflight.py", "--full-suite", "--all-gates"],
-        check=False,
-    ).returncode
+    return _run_from_checkout("tools/preflight.py", "--full-suite", "--all-gates")
+
+
+def _run_from_checkout(script: str, *options: str) -> int:
+    """Run a script of the checkout that is the working directory.
+
+    Parameters
+    ----------
+    script : str
+        Path of the script below the root of a source checkout.
+    *options : str
+        Options of the script.
+
+    Returns
+    -------
+    int
+        Exit status of the script, or two where the script is not there.
+    """
+    if not Path(script).is_file():
+        print(
+            f"Error: {script} is not below this directory. "
+            "Run the command in the root of a source checkout of SC-NeuroCore.",
+            file=sys.stderr,
+        )
+        return 2
+    return subprocess.run([sys.executable, script, *options], check=False).returncode
