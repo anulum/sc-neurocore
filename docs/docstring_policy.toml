@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6601
+expected_file_count = 6602
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -707,6 +707,10 @@ rationale = "Merging averages the sessions of one identity substrate and refuses
 [[file]]
 path = "tests/test_identity_substrate_feedback_and_restore.py"
 rationale = "All six projections of the identity substrate have an effect, and a restored checkpoint continues exactly."
+
+[[file]]
+path = "tests/test_information_engine_binding.py"
+rationale = "Compare mutual information, transfer entropy and word entropies of the engine with Python."
 
 [[file]]
 path = "tests/test_intelligence_hdl_toolbox.py"

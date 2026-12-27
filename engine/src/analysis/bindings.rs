@@ -744,74 +744,133 @@ fn py_spike_distance_matrix(
 
 // ── Information PyO3 wrappers (P0-A: spike_stats/information) ────
 
+fn require_bin_size(bin_size: i64) -> PyResult<usize> {
+    let message = format!("bin_size must be a positive integer, got {bin_size}");
+    require(bin_size >= 1, message)?;
+    Ok(bin_size as usize)
+}
+
+/// Return the mutual information of the spike counts of two trains in bits.
+/// A `bin_size` below 1 is refused.
 #[pyfunction]
 #[pyo3(signature = (train_a, train_b, bin_size=10))]
 fn py_mutual_information(
     train_a: PyReadonlyArray1<'_, i32>,
     train_b: PyReadonlyArray1<'_, i32>,
-    bin_size: usize,
-) -> f64 {
-    let a = train_a.as_slice().unwrap();
-    let b = train_b.as_slice().unwrap();
-    analysis::information::mutual_information(a, b, bin_size)
+    bin_size: i64,
+) -> PyResult<f64> {
+    let a = contiguous(&train_a, "train_a")?;
+    let b = contiguous(&train_b, "train_b")?;
+    let bin_size = require_bin_size(bin_size)?;
+    Ok(analysis::information::mutual_information(a, b, bin_size))
 }
 
+/// Return the transfer entropy from the source to the target in bits.
+/// A `bin_size` and a `lag` below 1 are refused.
 #[pyfunction]
 #[pyo3(signature = (source, target, bin_size=10, lag=1))]
 fn py_transfer_entropy(
     source: PyReadonlyArray1<'_, i32>,
     target: PyReadonlyArray1<'_, i32>,
-    bin_size: usize,
-    lag: usize,
-) -> f64 {
-    let s = source.as_slice().unwrap();
-    let t = target.as_slice().unwrap();
-    analysis::information::transfer_entropy(s, t, bin_size, lag)
+    bin_size: i64,
+    lag: i64,
+) -> PyResult<f64> {
+    let s = contiguous(&source, "source")?;
+    let t = contiguous(&target, "target")?;
+    let bin_size = require_bin_size(bin_size)?;
+    require(lag >= 1, format!("lag must be at least 1, got {lag}"))?;
+    Ok(analysis::information::transfer_entropy(
+        s,
+        t,
+        bin_size,
+        lag as usize,
+    ))
 }
 
+/// Return the entropy of the binary words of a train in bits per word.
+/// A `word_length` outside 1 to 64 and a `bin_size` below 1 are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, bin_size=10, word_length=4))]
 fn py_spike_train_entropy(
     binary_train: PyReadonlyArray1<'_, i32>,
-    bin_size: usize,
-    word_length: usize,
-) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::information::spike_train_entropy(data, bin_size, word_length)
+    bin_size: i64,
+    word_length: i64,
+) -> PyResult<f64> {
+    require(
+        (1..=64).contains(&word_length),
+        format!("word_length must be between 1 and 64, got {word_length}"),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    let bin_size = require_bin_size(bin_size)?;
+    Ok(analysis::information::spike_train_entropy(
+        train,
+        bin_size,
+        word_length as usize,
+    ))
 }
 
+/// Return the entropy that the words keep over `n_trials` repeats of one stimulus, in bits per word.
+/// Fewer than two repeats and a `word_length` and `bin_size` below 1 are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, n_trials=10, bin_size=10, word_length=4))]
 fn py_noise_entropy(
     binary_train: PyReadonlyArray1<'_, i32>,
-    n_trials: usize,
-    bin_size: usize,
-    word_length: usize,
-) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::information::noise_entropy(data, n_trials, bin_size, word_length)
+    n_trials: i64,
+    bin_size: i64,
+    word_length: i64,
+) -> PyResult<f64> {
+    require(
+        n_trials >= 2 && word_length >= 1,
+        format!(
+            "n_trials must be at least 2 and word_length at least 1, got {n_trials}, {word_length}"
+        ),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    let bin_size = require_bin_size(bin_size)?;
+    Ok(analysis::information::noise_entropy(
+        train,
+        n_trials as usize,
+        bin_size,
+        word_length as usize,
+    ))
 }
 
+/// Return for each stimulus, in the order of their numbers, the bits that its responses tell about
+/// which stimulus it was. Arrays of different lengths are refused.
 #[pyfunction]
 fn py_stimulus_specific_information(
+    py: Python<'_>,
     spike_counts: PyReadonlyArray1<'_, f64>,
     stimulus_ids: PyReadonlyArray1<'_, i64>,
-) -> f64 {
-    let counts = spike_counts.as_slice().unwrap();
-    let ids = stimulus_ids.as_slice().unwrap();
-    analysis::information::stimulus_specific_information(counts, ids)
+) -> PyResult<Py<PyArray1<f64>>> {
+    let counts = contiguous(&spike_counts, "spike_counts")?;
+    let ids = contiguous(&stimulus_ids, "stimulus_ids")?;
+    require(
+        counts.len() == ids.len(),
+        "spike_counts and stimulus_ids must hold one entry per trial".to_string(),
+    )?;
+    let bits = analysis::information::stimulus_specific_information(counts, ids);
+    Ok(bits.into_pyarray(py).into())
 }
 
+/// Return the first estimator of the mutual information of Kraskov et al. (2004) in nats.
+/// A `k` below 1 and samples that are not finite are refused.
 #[pyfunction]
 #[pyo3(signature = (x, y, k=3))]
 fn py_kozachenko_leonenko_mi(
     x: PyReadonlyArray1<'_, f64>,
     y: PyReadonlyArray1<'_, f64>,
-    k: usize,
-) -> f64 {
-    let xd = x.as_slice().unwrap();
-    let yd = y.as_slice().unwrap();
-    analysis::information::kozachenko_leonenko_mi(xd, yd, k)
+    k: i64,
+) -> PyResult<f64> {
+    require(k >= 1, format!("k must be at least 1, got {k}"))?;
+    let k = k as usize;
+    let (x, y) = (contiguous(&x, "x")?, contiguous(&y, "y")?);
+    let used = x.iter().zip(y);
+    require(
+        used.len() <= k || used.clone().all(|(a, b)| a.is_finite() && b.is_finite()),
+        "the samples must be finite".to_string(),
+    )?;
+    Ok(analysis::information::kozachenko_leonenko_mi(x, y, k))
 }
 
 // ── Network PyO3 wrappers (P0-A: spike_stats/network) ───────────

@@ -6,505 +6,454 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Information-theoretic measures for spike trains
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
+
+use rand::prelude::*;
+use rand_chacha::ChaCha8Rng;
+use rand_distr::StandardNormal;
 
 use super::basic::bin_spike_train;
 
-/// Digamma function approximation (Stirling series, accurate to ~1e-10 for x > 6).
-fn digamma(mut x: f64) -> f64 {
-    // Shift x up if small, using ψ(x) = ψ(x+1) - 1/x
-    let mut result = 0.0;
-    while x < 6.0 {
-        result -= 1.0 / x;
-        x += 1.0;
+/// Shannon entropy in bits of a distribution in which each value is as likely as it is frequent.
+fn entropy<T: Ord>(values: impl IntoIterator<Item = T>) -> f64 {
+    let mut counts = BTreeMap::new();
+    for value in values {
+        *counts.entry(value).or_insert(0_usize) += 1;
     }
-    // Asymptotic expansion for large x
-    let inv_x = 1.0 / x;
-    let inv_x2 = inv_x * inv_x;
-    result += x.ln()
-        - 0.5 * inv_x
-        - inv_x2 * (1.0 / 12.0 - inv_x2 * (1.0 / 120.0 - inv_x2 * (1.0 / 252.0 - inv_x2 / 240.0)));
-    result
+    let total = counts.values().sum::<usize>() as f64;
+    let shares = counts.values().map(|&count| count as f64 / total);
+    shares.map(|share| share * (1.0 / share).log2()).sum()
 }
 
-fn entropy_from_counts(counts: &[usize], total: usize) -> f64 {
-    if total == 0 {
-        return 0.0;
-    }
-    let n_inv = 1.0 / total as f64;
-    let mut h = 0.0_f64;
-
-    let (chunks, remainder) = counts.as_chunks::<4>();
-    for chunk in chunks {
-        for &c in chunk {
-            if c > 0 {
-                let p = c as f64 * n_inv;
-                h -= p * (p + 1e-30).log2();
-            }
-        }
-    }
-    for &c in remainder {
-        if c > 0 {
-            let p = c as f64 * n_inv;
-            h -= p * (p + 1e-30).log2();
-        }
-    }
-    h
-}
-
-fn count_values(data: &[i64]) -> Vec<usize> {
-    let mut map: HashMap<i64, usize> = HashMap::new();
-    for &v in data {
-        *map.entry(v).or_insert(0) += 1;
-    }
-    map.into_values().collect()
-}
-
-/// Mutual information between two binned spike trains (bits).
+/// Mutual information in bits of the spike counts of two trains, `H(A) + H(B) - H(A, B)`.
+///
+/// The bins that only the longer train has are not used. NaN for bins without steps.
 pub fn mutual_information(train_a: &[i32], train_b: &[i32], bin_size: usize) -> f64 {
-    let ca = bin_spike_train(train_a, bin_size);
-    let cb = bin_spike_train(train_b, bin_size);
-    let n = ca.len().min(cb.len());
-    if n == 0 {
-        return 0.0;
+    if bin_size == 0 {
+        return f64::NAN;
     }
-
-    let ha = entropy_from_counts(&count_values(&ca[..n]), n);
-    let hb = entropy_from_counts(&count_values(&cb[..n]), n);
-
-    // Joint: encode as ca[i] * (max_b + 1) + cb[i]
-    let max_b = cb[..n].iter().copied().max().unwrap_or(0);
-    let joint: Vec<i64> = (0..n).map(|i| ca[i] * (max_b + 1) + cb[i]).collect();
-    let hab = entropy_from_counts(&count_values(&joint), n);
-
-    (ha + hb - hab).max(0.0)
+    let (a, b) = (
+        bin_spike_train(train_a, bin_size),
+        bin_spike_train(train_b, bin_size),
+    );
+    let n = a.len().min(b.len());
+    let (a, b) = (&a[..n], &b[..n]);
+    (entropy(a) + entropy(b) - entropy(a.iter().zip(b))).max(0.0)
 }
 
-/// Transfer entropy from source to target spike train (bits).
+/// Transfer entropy in bits from the source to the target (Schreiber 2000,
+/// doi:10.1103/PhysRevLett.85.461) with one bin of the past of each.
+///
+/// It is `H(T | T') - H(T | T', S')` for the spike count `T` of the target in a bin and the counts
+/// `T'` of the target and `S'` of the source `lag` bins before. 0 for trains of `lag` bins or fewer,
+/// NaN for bins without steps.
 pub fn transfer_entropy(source: &[i32], target: &[i32], bin_size: usize, lag: usize) -> f64 {
-    let cs = bin_spike_train(source, bin_size);
-    let ct = bin_spike_train(target, bin_size);
-    let n = cs.len().min(ct.len());
+    if bin_size == 0 {
+        return f64::NAN;
+    }
+    let source = bin_spike_train(source, bin_size);
+    let target = bin_spike_train(target, bin_size);
+    let n = source.len().min(target.len());
     if n <= lag {
         return 0.0;
     }
-
-    let t_past = &ct[..n - lag];
-    let t_future = &ct[lag..n];
-    let s_past = &cs[..n - lag];
-    let n_pts = t_past.len();
-
-    // H(t_future | t_past) = H(t_future, t_past) - H(t_past)
-    let max_tp = t_past.iter().copied().max().unwrap_or(0) + 1;
-    let joint_ft: Vec<i64> = (0..n_pts)
-        .map(|i| t_future[i] * max_tp + t_past[i])
-        .collect();
-    let h_ft = entropy_from_counts(&count_values(&joint_ft), n_pts);
-    let h_tp = entropy_from_counts(&count_values(t_past), n_pts);
-    let h1 = h_ft - h_tp;
-
-    // H(t_future | t_past, s_past) = H(t_future, t_past, s_past) - H(t_past, s_past)
-    let max_sp = s_past.iter().copied().max().unwrap_or(0) + 1;
-    let past_joint: Vec<i64> = (0..n_pts).map(|i| t_past[i] * max_sp + s_past[i]).collect();
-    let max_pj = past_joint.iter().copied().max().unwrap_or(0) + 1;
-    let joint_fts: Vec<i64> = (0..n_pts)
-        .map(|i| t_future[i] * max_pj + past_joint[i])
-        .collect();
-    let h_fts = entropy_from_counts(&count_values(&joint_fts), n_pts);
-    let h_ps = entropy_from_counts(&count_values(&past_joint), n_pts);
-    let h2 = h_fts - h_ps;
-
-    (h1 - h2).max(0.0)
+    let (future, past, driver) = (&target[lag..n], &target[..n - lag], &source[..n - lag]);
+    let own = entropy(future.iter().zip(past)) - entropy(past);
+    let both = past.iter().zip(driver);
+    let driven = entropy(future.iter().zip(both.clone())) - entropy(both);
+    (own - driven).max(0.0)
 }
 
-/// Spike train entropy via binary word analysis (Strong et al. 1998). Returns bits.
+/// Whether there is a spike in each bin.
+fn spiking_bins(binary_train: &[i32], bin_size: usize) -> Vec<bool> {
+    let counts = bin_spike_train(binary_train, bin_size);
+    counts.into_iter().map(|count| count > 0).collect()
+}
+
+/// Entropy in bits of the binary words of a train (Strong et al. 1998,
+/// doi:10.1103/PhysRevLett.80.197, equation 1).
+///
+/// A bin with a spike is a 1 and a bin without one a 0; a word of `word_length` neighbouring bins
+/// begins at each bin. A short train holds few of the possible words, so its entropy comes out too
+/// low. NaN for a train shorter than a word, and for bins or words without a length.
 pub fn spike_train_entropy(binary_train: &[i32], bin_size: usize, word_length: usize) -> f64 {
-    let binned: Vec<i64> = bin_spike_train(binary_train, bin_size)
-        .iter()
-        .map(|&v| if v > 0 { 1_i64 } else { 0_i64 })
-        .collect();
-    let n = binned.len();
-    if n < word_length {
+    if bin_size == 0 || word_length == 0 {
         return f64::NAN;
     }
-    let n_words = n - word_length + 1;
-    let mut words = Vec::with_capacity(n_words);
-    for i in 0..n_words {
-        let mut w = 0_i64;
-        for j in 0..word_length {
-            w = w * 2 + binned[i + j];
-        }
-        words.push(w);
+    let bins = spiking_bins(binary_train, bin_size);
+    if bins.len() < word_length {
+        return f64::NAN;
     }
-    entropy_from_counts(&count_values(&words), n_words)
+    entropy(bins.windows(word_length))
 }
 
-/// Noise entropy via pseudo-trials (de Ruyter van Steveninck et al. 1997). Returns bits.
+/// Entropy in bits that the words keep when the stimulus is the same (de Ruyter van Steveninck et
+/// al. 1997, doi:10.1126/science.275.5307.1805; Strong et al. 1998, equation 9).
+///
+/// The train holds `n_trials` repeats of one stimulus, one after the other and equally long. The
+/// words that the repeats have at the same time after their start give one entropy, and the result is
+/// the mean over these times. It is at most `log2(n_trials)`. NaN when a repeat is shorter than a
+/// word, for fewer than two repeats, and for bins or words without a length.
 pub fn noise_entropy(
     binary_train: &[i32],
     n_trials: usize,
     bin_size: usize,
     word_length: usize,
 ) -> f64 {
-    let n = binary_train.len();
-    let trial_len = n / n_trials;
-    if trial_len < bin_size * word_length {
+    if n_trials < 2 || bin_size == 0 || word_length == 0 {
         return f64::NAN;
     }
-    let mut sum = 0.0_f64;
-    let mut count = 0_usize;
-    for t in 0..n_trials {
-        let start = t * trial_len;
-        let end = start + trial_len;
-        let h = spike_train_entropy(&binary_train[start..end], bin_size, word_length);
-        if !h.is_nan() {
-            sum += h;
-            count += 1;
-        }
-    }
-    if count == 0 {
+    let steps = binary_train.len() / n_trials;
+    if steps / bin_size < word_length {
         return f64::NAN;
     }
-    sum / count as f64
+    let repeats: Vec<Vec<bool>> = binary_train
+        .chunks_exact(steps)
+        .take(n_trials)
+        .map(|repeat| spiking_bins(repeat, bin_size))
+        .collect();
+    let times = steps / bin_size - word_length + 1;
+    let at = |t: usize| entropy(repeats.iter().map(|bins| &bins[t..t + word_length]));
+    (0..times).map(at).sum::<f64>() / times as f64
 }
 
-/// Stimulus-specific information (Butts 2003). Returns bits.
-pub fn stimulus_specific_information(spike_counts: &[f64], stimulus_ids: &[i64]) -> f64 {
-    let n_total = spike_counts.len().min(stimulus_ids.len());
-    if n_total == 0 {
-        return 0.0;
+/// Stimulus-specific information in bits (Butts 2003, doi:10.1088/0954-898X_14_2_301), one value
+/// per stimulus in the order of their numbers.
+///
+/// A response `r` narrows the choice of the stimulus by `H(S) - H(S|r)`, and the value of a stimulus
+/// is the mean of this over its trials. Weighted with the shares of the stimuli the values add up to
+/// the mutual information of stimulus and response. Equal numbers are the same response. The trials
+/// that only the longer slice has are not used.
+pub fn stimulus_specific_information(spike_counts: &[f64], stimulus_ids: &[i64]) -> Vec<f64> {
+    let n = spike_counts.len().min(stimulus_ids.len());
+    let mut stimuli_of_response: BTreeMap<u64, Vec<i64>> = BTreeMap::new();
+    for (response, &stimulus) in spike_counts.iter().zip(stimulus_ids) {
+        // Adding zero turns -0.0 into 0.0.
+        let key = (response + 0.0).to_bits();
+        stimuli_of_response.entry(key).or_default().push(stimulus);
     }
-
-    let overall_mean: f64 = spike_counts[..n_total].iter().sum::<f64>() / n_total as f64;
-    if overall_mean <= 0.0 {
-        return 0.0;
-    }
-
-    // Group by stimulus
-    let mut groups: HashMap<i64, Vec<f64>> = HashMap::new();
-    for i in 0..n_total {
-        groups
-            .entry(stimulus_ids[i])
-            .or_default()
-            .push(spike_counts[i]);
-    }
-
-    let mut ssi = 0.0_f64;
-    for counts in groups.values() {
-        let n_s = counts.len() as f64;
-        let p_s = n_s / n_total as f64;
-        let mean_s: f64 = counts.iter().sum::<f64>() / n_s;
-        if mean_s > 0.0 {
-            ssi += p_s * mean_s * (mean_s / overall_mean).log2() / overall_mean;
+    let before = entropy(&stimulus_ids[..n]);
+    let mut told: BTreeMap<i64, Vec<f64>> = BTreeMap::new();
+    for stimuli in stimuli_of_response.values() {
+        let bits = before - entropy(stimuli);
+        for &stimulus in stimuli {
+            told.entry(stimulus).or_default().push(bits);
         }
     }
-    ssi.max(0.0)
+    let mean = |bits: &Vec<f64>| bits.iter().sum::<f64>() / bits.len() as f64;
+    told.values().map(mean).collect()
 }
 
-/// Kozachenko-Leonenko k-NN mutual information estimator (Kraskov et al. 2004).
-/// Returns MI in nats.
+/// The values from zero on with noise of 1e-10 of their range, so that no two are equal.
+fn without_ties(values: &[f64], rng: &mut ChaCha8Rng) -> Vec<f64> {
+    let first = values.iter().copied().fold(f64::INFINITY, f64::min);
+    let last = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let spread = if last > first { last - first } else { 1.0 };
+    values
+        .iter()
+        .map(|value| value - first + 1e-10 * spread * rng.sample::<f64, _>(StandardNormal))
+        .collect()
+}
+
+/// First estimator of the mutual information of Kraskov et al. (2004,
+/// doi:10.1103/PhysRevE.69.066138, equation 8), in nats.
+///
+/// `I = psi(k) + psi(N) - < psi(n_x + 1) + psi(n_y + 1) >`, where `n_x` counts the points whose `x`
+/// is closer than the `k`-th neighbour of a point in the larger of the two distances and `n_y` those
+/// whose `y` is. The digamma function `psi` of a whole number is a harmonic number minus a constant,
+/// and the constant cancels.
+///
+/// The estimator needs values without repeats, so noise of 1e-10 of the range, always the same, is
+/// added. An estimate below zero is returned as zero. The samples that only the longer slice has are
+/// not used. NaN for `k` samples or fewer, a sample that is not finite and a `k` of 0.
 pub fn kozachenko_leonenko_mi(x: &[f64], y: &[f64], k: usize) -> f64 {
     let n = x.len().min(y.len());
-    if n < k + 1 {
-        return 0.0;
+    let (x, y) = (&x[..n], &y[..n]);
+    if k == 0 || n <= k || !x.iter().chain(y).all(|v| v.is_finite()) {
+        return f64::NAN;
     }
-
-    let psi_k = digamma(k as f64);
-    let psi_n = digamma(n as f64);
-
-    let mut nx_sum = 0.0_f64;
-    let mut ny_sum = 0.0_f64;
-
-    for i in 0..n {
-        // Chebyshev (max-norm) k-th neighbour distance in joint space
-        let mut dists: Vec<f64> = (0..n)
-            .filter(|&j| j != i)
-            .map(|j| (x[i] - x[j]).abs().max((y[i] - y[j]).abs()))
-            .collect();
-        dists.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let eps = dists[k - 1];
-
-        // Count neighbours within eps in marginal spaces
-        let nx = (0..n)
-            .filter(|&j| j != i && (x[i] - x[j]).abs() < eps)
-            .count();
-        let ny = (0..n)
-            .filter(|&j| j != i && (y[i] - y[j]).abs() < eps)
-            .count();
-
-        nx_sum += digamma((nx + 1) as f64);
-        ny_sum += digamma((ny + 1) as f64);
+    let mut rng = ChaCha8Rng::seed_from_u64(0);
+    let (x, y) = (without_ties(x, &mut rng), without_ties(y, &mut rng));
+    let mut harmonic = vec![0.0_f64];
+    for i in 1..n {
+        harmonic.push(harmonic[i - 1] + 1.0 / i as f64);
     }
-
-    (psi_k + psi_n - nx_sum / n as f64 - ny_sum / n as f64).max(0.0)
+    let mut total = 0.0;
+    for (xi, yi) in x.iter().zip(&y) {
+        let dx: Vec<f64> = x.iter().map(|v| (v - xi).abs()).collect();
+        let dy: Vec<f64> = y.iter().map(|v| (v - yi).abs()).collect();
+        let mut distances: Vec<f64> = dx.iter().zip(&dy).map(|(a, b)| a.max(*b)).collect();
+        // The point itself comes first at distance 0, and it is not one of the points counted.
+        let radius = *distances.select_nth_unstable_by(k, f64::total_cmp).1;
+        let closer = |d: &[f64]| d.iter().filter(|&&v| v < radius).count().saturating_sub(1);
+        total += harmonic[closer(&dx)] + harmonic[closer(&dy)];
+    }
+    (harmonic[k - 1] + harmonic[n - 1] - total / n as f64).max(0.0)
 }
 
-/// Time-rescaling KS test for point process goodness-of-fit (Brown et al. 2002).
-/// rate_func(t) -> conditional intensity. Returns (ks_statistic, passes_at_95pct).
+/// Test whether a rate explains the times of the spikes (Brown et al. 2002,
+/// doi:10.1162/08997660252741149, equations 2.16 and 2.17).
+///
+/// With the right rate the integrals of the rate between neighbouring spikes, `tau_k`, are
+/// exponential with mean 1, and `z_k = 1 - exp(-tau_k)` is uniform on 0 to 1. The first value is the
+/// Kolmogorov-Smirnov statistic of the ordered `z_k`, `max_k max(k/n - z_k, z_k - (k - 1)/n)`; the
+/// second says whether it is below `1.36 / sqrt(n)`, which a right rate exceeds in 5 % of the cases.
+///
+/// `rate_func` gives the rate in Hz at a time in seconds. Its integral is taken with 20 points
+/// between two spikes. The statistic is NaN and the test not passed with fewer than five spikes from
+/// `t_start` to `t_end` and with a rate that is not a number.
 pub fn time_rescaling_ks_test(
     times: &[f64],
-    rate_func: fn(f64) -> f64,
+    rate_func: impl Fn(f64) -> f64,
     t_start: f64,
     t_end: f64,
 ) -> (f64, bool) {
-    let mut sorted: Vec<f64> = times
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = sorted.len();
+    const POINTS: usize = 20;
+    let recorded = |t: &f64| (t_start..=t_end).contains(t);
+    let mut spikes: Vec<f64> = times.iter().copied().filter(recorded).collect();
+    spikes.sort_by(f64::total_cmp);
+    let n = spikes.len();
     if n < 5 {
-        return (1.0, false);
+        return (f64::NAN, false);
     }
-
-    let n_quad = 20_usize;
-    let mut rescaled = Vec::with_capacity(n);
-    for i in 0..n {
-        let lo = if i == 0 { t_start } else { sorted[i - 1] };
-        let hi = sorted[i];
-        // Trapezoidal integration
-        let step = (hi - lo) / (n_quad - 1).max(1) as f64;
-        let mut integral = 0.0_f64;
-        for q in 0..n_quad {
-            let t = lo + q as f64 * step;
-            let w = if q == 0 || q == n_quad - 1 { 0.5 } else { 1.0 };
-            integral += w * rate_func(t) * step;
-        }
-        rescaled.push(integral);
+    let mut z = Vec::with_capacity(n);
+    let mut before = t_start;
+    for &spike in &spikes {
+        let step = (spike - before) / (POINTS - 1) as f64;
+        let rates: Vec<f64> = (0..POINTS)
+            .map(|i| rate_func(before + i as f64 * step))
+            .collect();
+        let integral = rates.windows(2).map(|r| 0.5 * (r[0] + r[1]) * step);
+        z.push(-(-integral.sum::<f64>()).exp_m1());
+        before = spike;
     }
-
-    let mut transformed: Vec<f64> = rescaled.iter().map(|&r| 1.0 - (-r).exp()).collect();
-    transformed.sort_by(|a, b| a.partial_cmp(b).unwrap());
-
-    let mut ks = 0.0_f64;
-    for i in 0..n {
-        let ecdf = (i + 1) as f64 / n as f64;
-        ks = ks.max((ecdf - transformed[i]).abs());
+    if z.iter().any(|v| v.is_nan()) {
+        return (f64::NAN, false);
     }
-
-    let critical_95 = 1.36 / (n as f64).sqrt();
-    (ks, ks < critical_95)
+    z.sort_by(f64::total_cmp);
+    let distance = |(i, v): (usize, &f64)| {
+        let (below, above) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+        (above - v).max(v - below)
+    };
+    let statistic = z.iter().enumerate().map(distance).fold(0.0, f64::max);
+    (statistic, statistic < 1.36 / (n as f64).sqrt())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn make_train(spikes: &[usize], len: usize) -> Vec<i32> {
-        let mut t = vec![0i32; len];
-        for &s in spikes {
-            t[s] = 1;
-        }
-        t
+    /// Entropy of a choice with the chances 1/4 and 3/4.
+    const QUARTER: f64 = 0.811_278_124_459_132_8;
+
+    fn assert_near(value: f64, wanted: f64) {
+        assert!((value - wanted).abs() < 1e-12, "{value} is not {wanted}");
     }
 
-    // ── digamma ─────────────────────────────────────────────────────
-
     #[test]
-    fn test_digamma_known_values() {
-        // ψ(1) = -γ ≈ -0.5772156649
-        assert!((digamma(1.0) + std::f64::consts::EULER_GAMMA).abs() < 1e-8);
-        // ψ(2) = 1 - γ ≈ 0.4227843351
-        assert!((digamma(2.0) - 0.4227843351).abs() < 1e-8);
-        // ψ(0.5) = -γ - 2 ln 2 ≈ -1.9635100260
-        assert!((digamma(0.5) - (-1.9635100260)).abs() < 1e-7);
+    fn entropy_of_shares_by_hand() {
+        assert_near(entropy([5, 5, 5]), 0.0);
+        assert_near(entropy(["a", "b", "c", "d"]), 2.0);
+        assert_near(entropy([1, 1, 1, 0]), QUARTER);
+        assert_near(entropy::<i32>([]), 0.0);
     }
 
     // ── mutual_information ──────────────────────────────────────────
 
     #[test]
-    fn test_mi_identical() {
-        let train = make_train(&[0, 1, 2, 10, 11, 12, 20, 21, 22], 30);
-        let mi = mutual_information(&train, &train, 5);
-        assert!(mi > 0.0, "identical trains → positive MI, got {mi}");
+    fn mutual_information_of_equal_and_of_independent_counts() {
+        let (a, b) = ([0, 0, 1, 1], [0, 1, 0, 1]);
+        assert_near(mutual_information(&a, &a, 1), 1.0);
+        assert_near(mutual_information(&a, &b, 1), 0.0);
+        assert_near(mutual_information(&a, &[1, 1, 0, 0, 1, 0], 1), 1.0);
+        // Counts of 0 and 2 against 1 and 1.
+        assert_near(mutual_information(&a, &b, 2), 0.0);
     }
 
     #[test]
-    fn test_mi_non_negative() {
-        let a = make_train(&[5, 15, 25], 30);
-        let b = make_train(&[0, 10, 20], 30);
-        let mi = mutual_information(&a, &b, 5);
-        assert!(mi >= 0.0, "MI must be non-negative");
-    }
-
-    #[test]
-    fn test_mi_zero_constant() {
-        // Both trains have same bin counts → H(A,B) = H(A) → MI = H(B) which is 0 for constant
-        let a = vec![0i32; 50];
-        let b = vec![0i32; 50];
-        let mi = mutual_information(&a, &b, 10);
-        assert!(mi.abs() < 1e-10, "constant trains → MI ≈ 0, got {mi}");
+    fn mutual_information_of_useless_input() {
+        assert_near(mutual_information(&[], &[1, 0], 1), 0.0);
+        assert_near(mutual_information(&[1, 0], &[1, 0], 9), 0.0);
+        assert!(mutual_information(&[1, 0], &[1, 0], 0).is_nan());
     }
 
     // ── transfer_entropy ────────────────────────────────────────────
 
+    /// The target repeats the source one step later. Its future and past are 00, 00, 10 and 11 with
+    /// 1.5 bits together and `QUARTER` for the past; the source leaves nothing open.
     #[test]
-    fn test_te_non_negative() {
-        let source = make_train(&[5, 15, 25, 35, 45], 50);
-        let target = make_train(&[7, 17, 27, 37, 47], 50);
-        let te = transfer_entropy(&source, &target, 5, 1);
-        assert!(te >= 0.0, "TE must be non-negative");
+    fn transfer_entropy_of_a_copy_by_hand() {
+        let (source, target) = ([0, 0, 1, 1, 0], [0, 0, 0, 1, 1]);
+        assert_near(transfer_entropy(&source, &target, 1, 1), 1.5 - QUARTER);
+        assert_near(transfer_entropy(&target, &target, 1, 1), 0.0);
+        assert_near(transfer_entropy(&[1; 5], &target, 1, 1), 0.0);
     }
 
     #[test]
-    fn test_te_short_returns_zero() {
-        let source = make_train(&[1], 5);
-        let target = make_train(&[2], 5);
-        let te = transfer_entropy(&source, &target, 5, 10);
-        assert_eq!(te, 0.0, "n <= lag → 0");
-    }
-
-    #[test]
-    fn test_te_self_zero() {
-        // TE(X→X) should be 0 (no additional info from knowing past of X beyond X's own past)
-        let train = make_train(&[5, 15, 25, 35, 45], 50);
-        let te = transfer_entropy(&train, &train, 5, 1);
-        assert!(te < 1e-10, "TE(X→X) should be ~0, got {te}");
+    fn transfer_entropy_of_useless_input() {
+        assert_eq!(transfer_entropy(&[1, 0], &[0, 1], 1, 2), 0.0);
+        assert_near(transfer_entropy(&[1, 0], &[0, 1], 1, 0), 0.0);
+        assert!(transfer_entropy(&[1, 0], &[0, 1], 0, 1).is_nan());
     }
 
     // ── spike_train_entropy ─────────────────────────────────────────
 
+    /// The words 10, 01, 10, 01; and the bins 1, 0, 1 with two steps each.
     #[test]
-    fn test_entropy_constant() {
-        let train = vec![0i32; 100];
-        let h = spike_train_entropy(&train, 10, 4);
-        assert!(h.abs() < 1e-10, "constant → entropy 0, got {h}");
+    fn entropy_of_words_by_hand() {
+        assert_near(spike_train_entropy(&[1, 0, 1, 0, 1], 1, 2), 1.0);
+        let thirds = 3.0_f64.log2() - 2.0 / 3.0;
+        assert_near(spike_train_entropy(&[1, 0, 0, 0, 1, 1], 2, 1), thirds);
+        assert_near(spike_train_entropy(&[1; 100], 10, 4), 0.0);
+    }
+
+    /// Two words that differ only in their first of 70 bins.
+    #[test]
+    fn long_words_are_told_apart_by_every_bin() {
+        let mut train = vec![0; 71];
+        train[0] = 1;
+        assert_near(spike_train_entropy(&train, 1, 70), 1.0);
     }
 
     #[test]
-    fn test_entropy_all_ones_binary() {
-        // All bins active → single word type → entropy 0
-        let train = vec![1i32; 100];
-        let h = spike_train_entropy(&train, 10, 4);
-        assert!(h.abs() < 1e-10, "uniform → entropy 0, got {h}");
-    }
-
-    #[test]
-    fn test_entropy_non_negative() {
-        let train = make_train(&[5, 15, 25, 45, 55, 85], 100);
-        let h = spike_train_entropy(&train, 10, 4);
-        assert!(h >= 0.0 || h.is_nan(), "entropy must be non-negative");
-    }
-
-    #[test]
-    fn test_entropy_short_nan() {
-        let train = make_train(&[0, 1], 5);
-        let h = spike_train_entropy(&train, 10, 4);
-        assert!(h.is_nan(), "too short → NaN");
+    fn words_need_a_length_and_a_train() {
+        assert!(spike_train_entropy(&[1, 0, 1], 1, 4).is_nan());
+        assert!(spike_train_entropy(&[1, 0, 1], 1, 0).is_nan());
+        assert!(spike_train_entropy(&[1, 0, 1], 0, 1).is_nan());
     }
 
     // ── noise_entropy ───────────────────────────────────────────────
 
+    /// The repeats 1 1 0 and 0 1 0 differ in one of three bins, and in one of two words of two.
     #[test]
-    fn test_noise_entropy_constant() {
-        let train = vec![0i32; 500];
-        let h = noise_entropy(&train, 5, 10, 4);
-        assert!(h.abs() < 1e-10 || h.is_nan(), "constant → 0 or NaN");
+    fn noise_entropy_compares_the_repeats_at_the_same_time() {
+        let train = [1, 1, 0, 0, 1, 0, 1];
+        assert_near(noise_entropy(&train, 2, 1, 1), 1.0 / 3.0);
+        assert_near(noise_entropy(&train, 2, 1, 2), 0.5);
+        // A lively train that is the same in all repeats has no noise.
+        assert_near(noise_entropy(&[1, 0, 0, 1, 1, 0].repeat(4), 4, 1, 2), 0.0);
     }
 
     #[test]
-    fn test_noise_entropy_too_short() {
-        let train = vec![0i32; 10];
-        let h = noise_entropy(&train, 10, 10, 4);
-        assert!(h.is_nan(), "too short → NaN");
+    fn noise_entropy_needs_repeats_of_a_word() {
+        let train = [1; 20];
+        for (trials, bin_size, length) in [(1, 1, 1), (2, 0, 1), (2, 1, 0), (2, 5, 3), (21, 1, 1)] {
+            assert!(noise_entropy(&train, trials, bin_size, length).is_nan());
+        }
     }
 
     // ── stimulus_specific_information ───────────────────────────────
 
+    /// Response 0 names stimulus 3 and tells 1 bit. Response 7 leaves one chance in three and tells
+    /// `1 - H(1/3)`.
     #[test]
-    fn test_ssi_uniform() {
-        // All stimuli produce same response → SSI = 0
-        let counts = vec![5.0, 5.0, 5.0, 5.0];
-        let stim = vec![0_i64, 1, 0, 1];
-        let ssi = stimulus_specific_information(&counts, &stim);
-        assert!(ssi.abs() < 1e-10, "uniform response → SSI 0, got {ssi}");
+    fn stimulus_specific_information_by_hand() {
+        let left = 3.0_f64.log2() - 2.0 / 3.0;
+        let bits = stimulus_specific_information(&[7.0, 7.0, 0.0, 7.0], &[8, 3, 3, 8]);
+        assert_eq!(bits.len(), 2);
+        assert_near(bits[0], (1.0 + 1.0 - left) / 2.0);
+        assert_near(bits[1], 1.0 - left);
+        // The mean is the mutual information H(S) + H(R) - H(S, R).
+        assert_near((bits[0] + bits[1]) / 2.0, 1.0 + QUARTER - 1.5);
     }
 
     #[test]
-    fn test_ssi_selective() {
-        // Stim 0 → high rate, stim 1 → low rate
-        let counts = vec![10.0, 1.0, 10.0, 1.0];
-        let stim = vec![0_i64, 1, 0, 1];
-        let ssi = stimulus_specific_information(&counts, &stim);
-        assert!(ssi > 0.0, "selective response → positive SSI, got {ssi}");
-    }
-
-    #[test]
-    fn test_ssi_empty() {
-        let ssi = stimulus_specific_information(&[], &[]);
-        assert_eq!(ssi, 0.0);
+    fn stimulus_specific_information_of_equal_responses_is_zero() {
+        let bits = stimulus_specific_information(&[0.0, -0.0, 0.0, -0.0], &[1, 2, 2, 1]);
+        assert_eq!(bits.len(), 2);
+        bits.iter().for_each(|&value| assert_near(value, 0.0));
+        assert!(stimulus_specific_information(&[], &[]).is_empty());
     }
 
     // ── kozachenko_leonenko_mi ──────────────────────────────────────
 
+    /// The noise makes one of the two distances to the nearest neighbour the larger one, so the
+    /// neighbour is counted once for each point: `H(0) + H(2) - H(1)` with harmonic numbers.
     #[test]
-    fn test_kl_mi_identical() {
-        let x: Vec<f64> = (0..50).map(|i| i as f64 * 0.1).collect();
-        let y = x.clone();
-        let mi = kozachenko_leonenko_mi(&x, &y, 3);
-        assert!(mi > 0.0, "identical signals → positive MI, got {mi}");
+    fn neighbours_of_three_points_by_hand() {
+        let x = [0.0, 1.0, 3.0];
+        assert_near(kozachenko_leonenko_mi(&x, &x, 1), 0.5);
+        assert_near(kozachenko_leonenko_mi(&[x[0], x[1], x[2], 9.0], &x, 1), 0.5);
+    }
+
+    /// Normal variables with the correlation `r` have `-ln(1 - r^2) / 2` nats. The estimate from
+    /// 1000 independent samples scatters by 0.02, and the limit is five times that.
+    #[test]
+    fn mutual_information_of_normal_variables() {
+        let mut rng = ChaCha8Rng::seed_from_u64(7);
+        let mut draw = || -> Vec<f64> {
+            let normal = |_| rng.sample::<f64, _>(StandardNormal);
+            (0..1000).map(normal).collect()
+        };
+        let (x, noise) = (draw(), draw());
+        for r in [0.0_f64, 0.6, 0.9] {
+            let pairs = x.iter().zip(&noise);
+            let y: Vec<f64> = pairs
+                .map(|(a, b)| r * a + (1.0 - r * r).sqrt() * b)
+                .collect();
+            let wanted = -0.5 * (1.0 - r * r).ln();
+            let nats = kozachenko_leonenko_mi(&x, &y, 3);
+            assert!((nats - wanted).abs() < 0.1, "{nats} is not {wanted}");
+        }
+    }
+
+    /// Two values that come in equal pairs tell one bit. The estimate from 1000 of them scatters by
+    /// 0.02, and the limit is five times that.
+    #[test]
+    fn mutual_information_of_values_that_repeat() {
+        let x: Vec<f64> = (0..1000).map(|i| f64::from(i % 2)).collect();
+        let nats = kozachenko_leonenko_mi(&x, &x, 3);
+        assert!((nats - 2.0_f64.ln()).abs() < 0.1, "{nats}");
     }
 
     #[test]
-    fn test_kl_mi_independent() {
-        // Independent data: interleaved patterns, should have low MI
-        let x: Vec<f64> = (0..100).map(|i| (i % 7) as f64).collect();
-        let y: Vec<f64> = (0..100).map(|i| (i % 11) as f64).collect();
-        let mi = kozachenko_leonenko_mi(&x, &y, 3);
-        // MI for independent should be near 0 (with some estimation noise)
-        assert!(mi < 1.0, "roughly independent → low MI, got {mi}");
-    }
-
-    #[test]
-    fn test_kl_mi_too_few() {
-        let x = vec![1.0, 2.0];
-        let y = vec![3.0, 4.0];
-        assert_eq!(kozachenko_leonenko_mi(&x, &y, 3), 0.0, "n < k+1 → 0");
+    fn neighbours_need_enough_finite_samples() {
+        let x = [0.0, 1.0, 3.0];
+        assert!(kozachenko_leonenko_mi(&x, &x, 3).is_nan());
+        assert!(kozachenko_leonenko_mi(&x, &x, 0).is_nan());
+        assert!(kozachenko_leonenko_mi(&x, &[0.0, f64::NAN, 1.0], 1).is_nan());
+        assert!(kozachenko_leonenko_mi(&[4.0; 9], &[4.0; 9], 1).is_finite());
     }
 
     // ── time_rescaling_ks_test ──────────────────────────────────────
 
+    /// Integrals of 1 between all spikes put every `z` at `1 - 1/e`, which is farthest from the
+    /// start of the distribution. The rate `2 t` reaches them at the roots of whole numbers.
     #[test]
-    fn test_ks_constant_rate() {
-        fn rate(_t: f64) -> f64 {
-            100.0
-        }
-        // Regular spikes at constant rate: should pass
-        let times: Vec<f64> = (0..50).map(|i| i as f64 * 0.02).collect();
-        let (ks, _passes) = time_rescaling_ks_test(&times, rate, 0.0, 1.0);
-        assert!((0.0..=1.0).contains(&ks), "KS stat in [0,1], got {ks}");
-    }
-
-    #[test]
-    fn test_ks_too_few_spikes() {
-        fn rate(_t: f64) -> f64 {
-            100.0
-        }
-        let (ks, passes) = time_rescaling_ks_test(&[0.5], rate, 0.0, 1.0);
-        assert_eq!(ks, 1.0);
+    fn rescaled_times_of_a_clock() {
+        let wanted = 1.0 - (-1.0_f64).exp();
+        let even: Vec<f64> = (1..=10).map(|k| f64::from(k) * 0.01).collect();
+        let (statistic, passes) = time_rescaling_ks_test(&even, |_| 100.0, 0.0, 1.0);
+        assert_near(statistic, wanted);
         assert!(!passes);
+        let roots: Vec<f64> = (1..=10).rev().map(|k| f64::from(k).sqrt()).collect();
+        assert_near(
+            time_rescaling_ks_test(&roots, |t| 2.0 * t, 0.0, 4.0).0,
+            wanted,
+        );
     }
 
-    // ── entropy_from_counts ─────────────────────────────────────────
-
+    /// Intervals at the middle of each tenth of the exponential distribution are half a step away.
     #[test]
-    fn test_entropy_single_symbol() {
-        let h = entropy_from_counts(&[10], 10);
-        assert!(h.abs() < 1e-10, "single symbol → entropy 0");
+    fn rescaled_times_that_fill_the_distribution() {
+        let mut time = 0.0;
+        let times: Vec<f64> = (0..10)
+            .map(|k| {
+                time -= (1.0 - (f64::from(k) + 0.5) / 10.0).ln();
+                time
+            })
+            .collect();
+        let (statistic, passes) = time_rescaling_ks_test(&times, |_| 1.0, 0.0, 100.0);
+        assert_near(statistic, 0.05);
+        assert!(passes);
     }
 
     #[test]
-    fn test_entropy_uniform_two() {
-        // 50/50 → 1 bit
-        let h = entropy_from_counts(&[5, 5], 10);
-        assert!((h - 1.0).abs() < 1e-10, "uniform binary → 1 bit, got {h}");
-    }
-
-    #[test]
-    fn test_entropy_uniform_four() {
-        // 4 equally likely → 2 bits
-        let h = entropy_from_counts(&[25, 25, 25, 25], 100);
-        assert!((h - 2.0).abs() < 1e-10, "uniform 4-ary → 2 bits, got {h}");
+    fn rescaling_needs_five_spikes_and_a_rate() {
+        let times = [0.1, 0.2, 0.3, 0.4, 5.0, f64::NAN];
+        let (statistic, passes) = time_rescaling_ks_test(&times, |_| 9.0, 0.0, 1.0);
+        assert!(statistic.is_nan() && !passes);
+        let (statistic, passes) = time_rescaling_ks_test(&times, |_| f64::NAN, 0.0, 9.0);
+        assert!(statistic.is_nan() && !passes);
     }
 }
