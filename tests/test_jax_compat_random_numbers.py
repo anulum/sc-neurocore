@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -37,7 +39,7 @@ def test_a_function_is_compiled_once_for_a_shape() -> None:
     traced: list[tuple[int, ...]] = []
 
     @_jax_compat.maybe_jit
-    def doubled(values: jax.Array) -> jax.Array:
+    def doubled(values: Any) -> Any:
         traced.append(values.shape)
         return 2.0 * values
 

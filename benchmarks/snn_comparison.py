@@ -28,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -68,7 +69,7 @@ class VariantResult:
     brian2_rate_hz: float = 0.0
     rate_ratio: float = 0.0
     metric_note: str = ""
-    params: dict | None = None
+    params: dict[str, Any] | None = None
     domain: str = "spike"
     mean_output_prob: float | None = None
     status: str = "ok"
@@ -90,7 +91,7 @@ def _brunel_ext_lambda(bp: BrunelParams) -> float:
         return 0.0
     nu_thr = bp.v_threshold / (bp.weight_exc * c_e * bp.tau_mem * 1e-3)
     nu_ext = _ETA * nu_thr
-    return c_e * nu_ext * bp.dt / 1000.0
+    return float(c_e * nu_ext * bp.dt / 1000.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1082,8 +1083,18 @@ def run_v18_numba(bp: BrunelParams) -> VariantResult:
 
         @njit(cache=True)
         def _run_loop(
-            v, weights, alpha, v_rest, v_threshold, v_reset, ext_weight, ext_rate_dt, n, steps, seed
-        ):
+            v: Any,
+            weights: Any,
+            alpha: Any,
+            v_rest: Any,
+            v_threshold: Any,
+            v_reset: Any,
+            ext_weight: Any,
+            ext_rate_dt: Any,
+            n: Any,
+            steps: Any,
+            seed: Any,
+        ) -> Any:
             np.random.seed(seed)
             spike_count = 0
             prev_spikes = np.zeros(n, dtype=np.bool_)
@@ -1321,20 +1332,20 @@ def run_v21_sparse_numba(bp: BrunelParams) -> VariantResult:
 
     @njit(cache=True)
     def _run_sparse(
-        v,
-        indptr,
-        indices,
-        data,
-        alpha,
-        v_rest,
-        v_threshold,
-        v_reset,
-        ext_weight,
-        ext_rate_dt,
-        n,
-        steps,
-        seed,
-    ):
+        v: Any,
+        indptr: Any,
+        indices: Any,
+        data: Any,
+        alpha: Any,
+        v_rest: Any,
+        v_threshold: Any,
+        v_reset: Any,
+        ext_weight: Any,
+        ext_rate_dt: Any,
+        n: Any,
+        steps: Any,
+        seed: Any,
+    ) -> Any:
         np.random.seed(seed)
         spike_count = 0
         prev_spikes = np.zeros(n, dtype=np.bool_)
@@ -1413,7 +1424,7 @@ VARIANTS = {
 }
 
 
-def _serialize(obj):
+def _serialize(obj: Any) -> int | float:
     """Return a NumPy number as the number that JSON knows."""
     if isinstance(obj, (np.integer,)):
         return int(obj)

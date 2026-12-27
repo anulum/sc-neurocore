@@ -8,6 +8,8 @@
 
 """Verify JAX LIF state updates and scalar/array validation."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -40,9 +42,9 @@ def test_jax_lif_step_updates_voltage_and_spikes() -> None:
         ({"v_threshold": np.nan}, "v_threshold"),
     ],
 )
-def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs, match) -> None:
+def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs: dict[str, Any], match: str) -> None:
     """The refusal names the parameter."""
-    params = {
+    params: dict[str, Any] = {
         "v_rest": 0.0,
         "v_reset": 0.0,
         "v_threshold": 1.0,
@@ -83,7 +85,9 @@ def test_jax_lif_step_rejects_invalid_scalar_parameters(kwargs, match) -> None:
         ),
     ],
 )
-def test_jax_lif_step_rejects_invalid_array_contracts(v, current, noise, match) -> None:
+def test_jax_lif_step_rejects_invalid_array_contracts(
+    v: Any, current: Any, noise: Any, match: str
+) -> None:
     """The refusal says what is wrong with the array."""
     with pytest.raises(ValueError, match=match):
         jax_lif_step(

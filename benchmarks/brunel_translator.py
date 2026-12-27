@@ -15,6 +15,7 @@ potential at once, to 20 variants of SC-NeuroCore neurons, synapses and layers.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -48,7 +49,7 @@ class BrunelParams:
         return self.g_inh * self.weight_exc
 
 
-def translate_v1_stochastic_lif(bp: BrunelParams) -> dict:
+def translate_v1_stochastic_lif(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to StochasticLIFNeuron with delta-PSC semantics.
 
     Key fixes vs old benchmark:
@@ -74,7 +75,7 @@ def translate_v1_stochastic_lif(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v2_rate_matched(bp: BrunelParams) -> dict:
+def translate_v2_rate_matched(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to VectorizedSCLayer probability-domain params.
 
     Weight probability = w / v_threshold (fraction of threshold per spike).
@@ -94,7 +95,7 @@ def translate_v2_rate_matched(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v3_fixed_point(bp: BrunelParams) -> dict:
+def translate_v3_fixed_point(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to FixedPointLIFNeuron Q8.8 representation.
 
     Every value becomes the nearest multiple of 1/256. The leak of 0.1 ms in 20 ms is 1.28 of 256
@@ -130,7 +131,7 @@ def translate_v3_fixed_point(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v4_hybrid(bp: BrunelParams) -> dict:
+def translate_v4_hybrid(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to BitstreamSynapse AND + StochasticLIFNeuron hybrid.
 
     A spike is a bitstream of ones, so the AND gate lets the weight bitstream through. Its number
@@ -164,7 +165,7 @@ def translate_v4_hybrid(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v5_izhikevich(bp: BrunelParams) -> dict:
+def translate_v5_izhikevich(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 LIF to Izhikevich regular-spiking params.
 
     Izhikevich dynamics: v'=0.04v²+5v+140-u+I, fires at v>=30.
@@ -192,7 +193,7 @@ def translate_v5_izhikevich(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v6_homeostatic(bp: BrunelParams) -> dict:
+def translate_v6_homeostatic(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to HomeostaticLIFNeuron.
 
     target_rate derived from expected Brian2 mean firing rate (~30 Hz → 0.03
@@ -219,28 +220,28 @@ def translate_v6_homeostatic(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v7_noisy(bp: BrunelParams) -> dict:
+def translate_v7_noisy(bp: BrunelParams) -> dict[str, Any]:
     """V1 + Gaussian membrane noise (noise_std=1.0 mV)."""
     base = translate_v1_stochastic_lif(bp)
     base["neuron_kwargs"]["noise_std"] = 1.0
     return base
 
 
-def translate_v8_refractory(bp: BrunelParams) -> dict:
+def translate_v8_refractory(bp: BrunelParams) -> dict[str, Any]:
     """V1 + refractory period of 5 steps (0.5 ms at dt=0.1)."""
     base = translate_v1_stochastic_lif(bp)
     base["neuron_kwargs"]["refractory_period"] = 5
     return base
 
 
-def translate_v9_post_kick(bp: BrunelParams) -> dict:
+def translate_v9_post_kick(bp: BrunelParams) -> dict[str, Any]:
     """V1 but delta-PSC applied AFTER step() to match Brian2 timing."""
     base = translate_v1_stochastic_lif(bp)
     base["kick_after_step"] = True
     return base
 
 
-def translate_v10_exact_leak(bp: BrunelParams) -> dict:
+def translate_v10_exact_leak(bp: BrunelParams) -> dict[str, Any]:
     """V1 but using exact exponential leak exp(-dt/tau) instead of Euler."""
     base = translate_v1_stochastic_lif(bp)
     base["exact_leak"] = True
@@ -248,7 +249,7 @@ def translate_v10_exact_leak(bp: BrunelParams) -> dict:
     return base
 
 
-def translate_v11_q16(bp: BrunelParams) -> dict:
+def translate_v11_q16(bp: BrunelParams) -> dict[str, Any]:
     """Map Brian2 params to FixedPointLIFNeuron Q16.12 (12 fractional bits, 32-bit).
 
     Higher precision than V3 Q8.8 with wider data path to avoid overflow.
@@ -280,7 +281,7 @@ def translate_v11_q16(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v12_stdp(bp: BrunelParams) -> dict:
+def translate_v12_stdp(bp: BrunelParams) -> dict[str, Any]:
     """V1 + StochasticSTDPSynapse for online weight learning."""
     base = translate_v1_stochastic_lif(bp)
     base["stdp"] = True
@@ -295,7 +296,7 @@ def translate_v12_stdp(bp: BrunelParams) -> dict:
     return base
 
 
-def translate_v13_dot_product(bp: BrunelParams) -> dict:
+def translate_v13_dot_product(bp: BrunelParams) -> dict[str, Any]:
     """Map to BitstreamDotProduct multi-channel SC summation."""
     w_prob = np.clip(bp.weight_exc / bp.v_threshold, 0.001, 0.999)
     return dict(
@@ -316,14 +317,14 @@ def translate_v13_dot_product(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v14_sobol(bp: BrunelParams) -> dict:
+def translate_v14_sobol(bp: BrunelParams) -> dict[str, Any]:
     """V4 hybrid but with Sobol low-discrepancy bitstream encoding."""
     base = translate_v4_hybrid(bp)
     base["encoding_mode"] = "sobol"
     return base
 
 
-def translate_v15_jax(bp: BrunelParams) -> dict:
+def translate_v15_jax(bp: BrunelParams) -> dict[str, Any]:
     """Map to JaxSCDenseLayer params; without the time step its leak would be that of 1 ms."""
     return dict(
         n_neurons=bp.n_total,
@@ -346,7 +347,7 @@ def translate_v15_jax(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v16_recurrent(bp: BrunelParams) -> dict:
+def translate_v16_recurrent(bp: BrunelParams) -> dict[str, Any]:
     """Map to SCRecurrentLayer reservoir computing params."""
     return dict(
         n_inputs=bp.n_total,
@@ -359,7 +360,7 @@ def translate_v16_recurrent(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v17_memristive(bp: BrunelParams) -> dict:
+def translate_v17_memristive(bp: BrunelParams) -> dict[str, Any]:
     """Map to MemristiveDenseLayer with device defects."""
     return dict(
         n_inputs=bp.n_total,
@@ -374,14 +375,14 @@ def translate_v17_memristive(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v18_numba(bp: BrunelParams) -> dict:
+def translate_v18_numba(bp: BrunelParams) -> dict[str, Any]:
     """V1 params with numba JIT flag for inner loop."""
     base = translate_v1_stochastic_lif(bp)
     base["numba_jit"] = True
     return base
 
 
-def translate_v19_pytorch_cuda(bp: BrunelParams) -> dict:
+def translate_v19_pytorch_cuda(bp: BrunelParams) -> dict[str, Any]:
     """Map to PyTorch CUDA tensors for GPU LIF simulation."""
     return dict(
         v_threshold=bp.v_threshold,
@@ -399,7 +400,7 @@ def translate_v19_pytorch_cuda(bp: BrunelParams) -> dict:
     )
 
 
-def translate_v20_vectorized_numpy(bp: BrunelParams) -> dict:
+def translate_v20_vectorized_numpy(bp: BrunelParams) -> dict[str, Any]:
     """V1 params for batch NumPy neuron update (no per-neuron loop)."""
     return dict(
         v_threshold=bp.v_threshold,

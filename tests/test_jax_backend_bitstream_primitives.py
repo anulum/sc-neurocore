@@ -8,6 +8,8 @@
 
 """Verify JAX bitstream packing, popcount values, and input validation."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -41,7 +43,7 @@ def test_jax_pack_bitstream_2d_binary_matrix() -> None:
         np.array([True, False, True, False], dtype=np.bool_),
     ],
 )
-def test_jax_pack_bitstream_rejects_non_uint8_binary_streams(bits) -> None:
+def test_jax_pack_bitstream_rejects_non_uint8_binary_streams(bits: Any) -> None:
     """Only zeros and ones of the type uint8 are a stream."""
     with pytest.raises(ValueError, match="uint8 binary"):
         jax_pack_bitstream(bits)
@@ -87,7 +89,7 @@ def test_jax_popcount() -> None:
         np.array([], dtype=np.uint64),
     ],
 )
-def test_jax_popcount_rejects_non_uint64_or_empty_inputs(packed) -> None:
+def test_jax_popcount_rejects_non_uint64_or_empty_inputs(packed: Any) -> None:
     """Only words of the type uint64 are counted."""
     with pytest.raises(ValueError, match="uint64"):
         jax_popcount(packed)

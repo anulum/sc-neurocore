@@ -8,6 +8,8 @@
 
 """Verify multilayer output shapes and forward-pass validation."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -90,9 +92,11 @@ def test_jax_forward_pass_leaks_to_rest_and_resets_after_a_spike(
         ),
     ],
 )
-def test_jax_forward_pass_rejects_invalid_contracts(weights, x, kwargs, match) -> None:
+def test_jax_forward_pass_rejects_invalid_contracts(
+    weights: Any, x: Any, kwargs: dict[str, Any], match: str
+) -> None:
     """The refusal names the argument."""
-    params = {
+    params: dict[str, Any] = {
         "n_steps": 2,
         "v_rest": 0.0,
         "v_reset": 0.0,

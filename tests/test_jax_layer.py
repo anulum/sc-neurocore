@@ -8,8 +8,10 @@
 
 """The dense layer on JAX: its arguments, its weights and its steps."""
 
-import pytest
+from typing import Any
+
 import numpy as np
+import pytest
 
 pytest.importorskip("jax")
 
@@ -18,7 +20,7 @@ from sc_neurocore.layers.jax_dense_layer import JaxSCDenseLayer
 from sc_neurocore.neurons.stochastic_lif import StochasticLIFNeuron
 
 
-def test_jax_dense_layer_init():
+def test_jax_dense_layer_init() -> None:
     """Every neuron starts at rest."""
     layer = JaxSCDenseLayer(n_neurons=10, n_inputs=5, seed=42)
     assert layer.v.shape == (10,)
@@ -37,7 +39,7 @@ def test_jax_dense_layer_init():
         ({"n_neurons": 4, "n_inputs": 2, "neuron_params": {"v_threshold": np.nan}}, "v_threshold"),
     ],
 )
-def test_jax_dense_layer_rejects_invalid_configuration(kwargs, match):
+def test_jax_dense_layer_rejects_invalid_configuration(kwargs: dict[str, Any], match: str) -> None:
     """The refusal names the argument that is out of its range."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(**kwargs)
@@ -52,13 +54,15 @@ def test_jax_dense_layer_rejects_invalid_configuration(kwargs, match):
         ({"n_neurons": 4, "n_inputs": 2, "seed": 2**32}, "seed"),
     ],
 )
-def test_jax_dense_layer_rejects_unknown_params_and_invalid_seed(kwargs, match):
+def test_jax_dense_layer_rejects_unknown_params_and_invalid_seed(
+    kwargs: dict[str, Any], match: str
+) -> None:
     """A misspelt parameter is not ignored, and a seed fits the generator of JAX."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(**kwargs)
 
 
-def test_jax_dense_layer_preserves_zero_seed_reproducibly():
+def test_jax_dense_layer_preserves_zero_seed_reproducibly() -> None:
     """Zero is a seed like any other."""
     layer_a = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=0)
     layer_b = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=0)
@@ -67,7 +71,7 @@ def test_jax_dense_layer_preserves_zero_seed_reproducibly():
     assert np.array_equal(to_host(layer_a.step(current)), to_host(layer_b.step(current)))
 
 
-def test_jax_dense_layers_without_a_seed_differ():
+def test_jax_dense_layers_without_a_seed_differ() -> None:
     """Each one draws its own weights and noise, as the other layers do."""
     first, second = (JaxSCDenseLayer(n_neurons=6, n_inputs=4) for _ in range(2))
     assert first.seed is None
@@ -77,7 +81,7 @@ def test_jax_dense_layers_without_a_seed_differ():
     assert not np.any(to_host(first.v) == to_host(second.v))
 
 
-def test_jax_dense_layer_projects_input_vector_through_dense_weights():
+def test_jax_dense_layer_projects_input_vector_through_dense_weights() -> None:
     """Two inputs reach four neurons through the weights."""
     weights = np.array(
         [
@@ -104,13 +108,13 @@ def test_jax_dense_layer_projects_input_vector_through_dense_weights():
         (np.array([[np.nan, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]], dtype=np.float32), "finite"),
     ],
 )
-def test_jax_dense_layer_rejects_invalid_dense_weights(weights, match):
+def test_jax_dense_layer_rejects_invalid_dense_weights(weights: Any, match: str) -> None:
     """The weights have one row for each neuron and one column for each input."""
     with pytest.raises(ValueError, match=match):
         JaxSCDenseLayer(n_neurons=4, n_inputs=2, weights=weights)
 
 
-def test_jax_dense_layer_step():
+def test_jax_dense_layer_step() -> None:
     """A vector with one value for each neuron is its current."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
 
@@ -139,7 +143,7 @@ def test_jax_dense_layer_step():
         (np.zeros(0), "non-empty"),
     ],
 )
-def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
+def test_jax_dense_layer_step_rejects_invalid_currents(current: Any, match: str) -> None:
     """The refusal says what is wrong with the vector."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
 
@@ -147,7 +151,7 @@ def test_jax_dense_layer_step_rejects_invalid_currents(current, match):
         layer.step(current)
 
 
-def test_jax_dense_layer_with_as_many_inputs_as_neurons_does_not_guess():
+def test_jax_dense_layer_with_as_many_inputs_as_neurons_does_not_guess() -> None:
     """The weights are neither left out nor applied without a word."""
     swap = np.array([[0.0, 1.0], [1.0, 0.0]])
     values = np.array([2.0, 0.0])
@@ -162,21 +166,22 @@ def test_jax_dense_layer_with_as_many_inputs_as_neurons_does_not_guess():
     assert to_host(layer.step(values, values="currents")).tolist() == [1, 0]
 
 
-def test_jax_dense_layer_takes_the_stated_kind_of_values_only():
+def test_jax_dense_layer_takes_the_stated_kind_of_values_only() -> None:
     """A statement that does not fit the number of values is refused."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, seed=123)
     with pytest.raises(ValueError, match="I_t shape does not fit: 4 values for 2 inputs"):
         layer.step(np.zeros(4), values="inputs")
     with pytest.raises(ValueError, match="currents shape does not fit: 2 values"):
         layer.run(np.zeros((1, 2)), values="currents")
+    unknown: Any = "weights"
     with pytest.raises(ValueError, match="values must be 'inputs', 'currents' or None"):
-        layer.step(np.zeros(4), values="weights")
+        layer.step(np.zeros(4), values=unknown)
 
 
 @pytest.mark.parametrize("dt_ms", [0.1, 0.5, 1.0, 2.0])
-def test_jax_dense_layer_takes_the_steps_of_the_reference_neuron(dt_ms):
+def test_jax_dense_layer_takes_the_steps_of_the_reference_neuron(dt_ms: float) -> None:
     """Leak, input and reset follow the time of a step as in the single neuron."""
-    params = {"v_rest": 0.1, "v_reset": -0.2, "v_threshold": 0.9, "tau_mem": 8.0}
+    params: dict[str, Any] = {"v_rest": 0.1, "v_reset": -0.2, "v_threshold": 0.9, "tau_mem": 8.0}
     params |= {"resistance": 1.5, "noise_std": 0.0}
     layer = JaxSCDenseLayer(3, 2, dt_ms=dt_ms, neuron_params=params, seed=1)
     neurons = [StochasticLIFNeuron(dt=dt_ms, **params) for _ in range(3)]
@@ -191,7 +196,7 @@ def test_jax_dense_layer_takes_the_steps_of_the_reference_neuron(dt_ms):
     assert fired > 0
 
 
-def test_jax_dense_layer_noise_grows_with_the_root_of_the_time_of_a_step():
+def test_jax_dense_layer_noise_grows_with_the_root_of_the_time_of_a_step() -> None:
     """From rest and without input the first step is the noise alone."""
     whole, quarter = (
         JaxSCDenseLayer(50, 2, dt_ms=dt_ms, neuron_params={"noise_std": 0.02}, seed=3)
@@ -203,7 +208,7 @@ def test_jax_dense_layer_noise_grows_with_the_root_of_the_time_of_a_step():
     np.testing.assert_allclose(to_host(quarter.v), 0.5 * to_host(whole.v), rtol=1e-12)
 
 
-def test_jax_dense_layer_reset_returns_every_neuron_to_rest():
+def test_jax_dense_layer_reset_returns_every_neuron_to_rest() -> None:
     """The voltages start again; the weights stay."""
     layer = JaxSCDenseLayer(n_neurons=4, n_inputs=2, neuron_params={"v_rest": 0.25}, seed=123)
     weights = to_host(layer.weights).copy()
@@ -214,7 +219,7 @@ def test_jax_dense_layer_reset_returns_every_neuron_to_rest():
     assert np.array_equal(to_host(layer.weights), weights)
 
 
-def test_jax_dense_layer_run():
+def test_jax_dense_layer_run() -> None:
     """Only the neuron with a current spikes."""
     layer = JaxSCDenseLayer(n_neurons=2, n_inputs=2, seed=456)
 
@@ -233,7 +238,7 @@ def test_jax_dense_layer_run():
     assert np.sum(all_spikes_np[:, 1]) == 0
 
 
-def test_jax_dense_layer_run_projects_input_sequence_through_dense_weights():
+def test_jax_dense_layer_run_projects_input_sequence_through_dense_weights() -> None:
     """Each row of a sequence goes through the weights."""
     weights = np.array(
         [
@@ -273,7 +278,7 @@ def test_jax_dense_layer_run_projects_input_sequence_through_dense_weights():
         (np.array([[2.0, np.inf]], dtype=np.float32), "finite"),
     ],
 )
-def test_jax_dense_layer_run_rejects_invalid_currents(currents, match):
+def test_jax_dense_layer_run_rejects_invalid_currents(currents: Any, match: str) -> None:
     """The refusal says what is wrong with the sequence."""
     layer = JaxSCDenseLayer(n_neurons=2, n_inputs=2, seed=456)
 
