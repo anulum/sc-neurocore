@@ -25,8 +25,9 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.studio.desktop import DesktopStartRefused
-from sc_neurocore.studio.desktop.runtime import DesktopBackend
+from sc_neurocore.studio.desktop.runtime import DesktopBackend, DesktopInstance
 from tests.studio_desktop_owner_support import DesktopOwner, backend_of
+from tools.host_limits import time_limit
 
 
 def _environment(root: Path) -> dict[str, str]:
@@ -53,6 +54,11 @@ def _environment(root: Path) -> dict[str, str]:
     return env
 
 
+def _started(backend: DesktopBackend) -> DesktopInstance:
+    """Start a backend; the block that closes it begins after this, so a refusal stays visible."""
+    return backend.start(timeout_seconds=time_limit(30.0))
+
+
 def _request(origin: str, path: str, body: dict[str, object] | None = None) -> object:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     request = urllib.request.Request(
@@ -60,7 +66,7 @@ def _request(origin: str, path: str, body: dict[str, object] | None = None) -> o
         data=None if body is None else json.dumps(body).encode(),
         headers={"Origin": origin, "Content-Type": "application/json"},
     )
-    with opener.open(request, timeout=5) as response:
+    with opener.open(request, timeout=time_limit(5.0)) as response:
         result: object = json.loads(response.read(1_048_577))
     return result
 
@@ -88,8 +94,9 @@ def test_backend_keeps_scientific_application_in_its_owned_child(tmp_path: Path)
         assert hashlib.sha256(source.read_bytes()).hexdigest() == sys.argv[2]
         assert 'sc_neurocore.studio.app' not in sys.modules
         backend = DesktopBackend()
+        limit = float(sys.argv[3])
+        instance = backend.start(timeout_seconds=6 * limit)
         try:
-            instance = backend.start()
             request = urllib.request.Request(
                 instance.origin + '/api/models/simulate',
                 data=json.dumps({
@@ -101,7 +108,7 @@ def test_backend_keeps_scientific_application_in_its_owned_child(tmp_path: Path)
                 headers={'Origin': instance.origin, 'Content-Type': 'application/json'},
             )
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(request, timeout=5) as response:
+            with opener.open(request, timeout=limit) as response:
                 result = json.loads(response.read(1048577))
             assert result['model_name'] == 'SCStochasticRateAdaptationNeuron', result
             assert result['n_steps'] == 40, result
@@ -124,11 +131,12 @@ def test_backend_keeps_scientific_application_in_its_owned_child(tmp_path: Path)
             command,
             str(Path(inspect.getfile(DesktopBackend)).resolve()),
             hashlib.sha256(Path(inspect.getfile(DesktopBackend)).read_bytes()).hexdigest(),
+            str(time_limit(5.0)),
         ],
         env=_environment(tmp_path),
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90.0),
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -144,8 +152,8 @@ def test_backend_retains_actual_projects_and_origin_across_restart(tmp_path: Pat
     env = _environment(tmp_path)
     backend = DesktopBackend(env)
     assert backend.returncode is None and backend.close() is None
+    first = _started(backend)
     try:
-        first = backend.start()
         assert _request(first.origin, "/api/health") == {"status": "ok"}
         state = {"seed": "9223372036854775807", "equations": ["dv/dt = -v / 10"]}
         _request(first.origin, "/api/project/save", {"name": "desktop", "state": state})
@@ -162,8 +170,8 @@ def test_backend_retains_actual_projects_and_origin_across_restart(tmp_path: Pat
     with pytest.raises(ValueError, match="only be started once"):
         backend.start()
     resumed = DesktopBackend(env)
+    second = _started(resumed)
     try:
-        second = resumed.start()
         assert second.origin == first.origin
         assert second.pid != first.pid
         assert second.ui_sha256 == first.ui_sha256
@@ -188,8 +196,8 @@ def test_busy_profile_and_occupied_saved_port_preserve_other_server(tmp_path: Pa
     """
     env = _environment(tmp_path)
     backend = DesktopBackend(env)
+    instance = _started(backend)
     try:
-        instance = backend.start()
         before = (backend.paths.config / "desktop.json").read_bytes()
         with pytest.raises(DesktopStartRefused, match="already running"):
             DesktopBackend(env).start()
@@ -221,8 +229,8 @@ def test_leading_dash_readiness_nonce_reaches_actual_backend(tmp_path: Path) -> 
     """
     env = _environment(tmp_path)
     owner = DesktopBackend(env)
+    instance = _started(owner)
     try:
-        instance = owner.start()
         started = backend_of(os.getpid())
         assert started is not None and started.pid == instance.pid
     finally:
@@ -258,7 +266,7 @@ def test_leading_dash_readiness_nonce_reaches_actual_backend(tmp_path: Path) -> 
             assert _request(origin, "/api/health") == {"status": "ok"}
         finally:
             backend.terminate()
-            assert backend.wait(timeout=60) == 0
+            assert backend.wait(timeout=time_limit(60.0)) == 0
 
 
 @pytest.mark.parametrize(
@@ -308,8 +316,8 @@ def test_corrupted_readiness_collects_the_real_backend_and_allows_retry(
     with (backend.paths.state / "backend.lock").open("a+b") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     resumed = DesktopBackend(env)
+    instance = _started(resumed)
     try:
-        instance = resumed.start()
         assert _request(instance.origin, "/api/health") == {"status": "ok"}
         assert retained.read_bytes() == b"preserve work through readiness refusal\n"
     finally:
