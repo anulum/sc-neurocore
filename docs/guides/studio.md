@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Guide to the visual design studio -->
+
 # Visual SNN Design Studio
 
 The Studio is a web-based research workbench for designing, simulating, and
@@ -924,7 +932,7 @@ experiment and keeps them apart:
 - `float_result` — the float64 explicit-Euler playground run;
 - `fixed_result` — the **bit-true fixed-point run**: the generated C kernel
   of the equation system (`sc_neurocore.compiler.intelligence.bit_true_kernel`,
-  proven bit-identical to the emitted RTL by the Icarus co-simulation),
+  compared word by word with the emitted RTL in Icarus co-simulations),
   compiled with the host C compiler and driven with one encoded input word
   per step. Its `words` block holds the raw integer state words; `arithmetic`
   states the value encoding, multiply width collapse and rounding, accumulate

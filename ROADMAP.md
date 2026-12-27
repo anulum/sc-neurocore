@@ -245,9 +245,9 @@ Feature-gated wgpu backend for DenseLayer stochastic computing:
 
 ### ~~Project Zenith: Autonomous Learning Subsystem~~ ✓
 
-- Exact bit-identical parity mapped bridging `PyTorch Surrogate Autograd` and `Rust Spintronic Emulation`.
-- `sc_neurocore.plasticity.create_plasticity_layer` fully integrates supervised biological convergence loops mapped securely to deterministic `SymbiYosys` formal proofs.
-- 4 Metaplasticity rules (STDP, BCM, R-STDP, ELIGENT).
+- Four plasticity rules (STDP, BCM, R-STDP, ELIGENT).
+- `sc_neurocore.plasticity.create_plasticity_layer` builds a layer with one of them on PyTorch, on the Rust engine
+  or on WebGPU. [Autonomous learning](docs/api/autonomous_learning.md) describes the three.
 
 ### Model documentation upgrade — in progress
 
