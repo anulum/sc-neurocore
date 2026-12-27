@@ -5,8 +5,8 @@
 Generate standardised evaluation reports compatible with the
 [NeuroBench](https://neurobench.ai/) framework for fair comparison
 with other neuromorphic systems. A report holds accuracy, parameter
-count, spike count, activation sparsity and synaptic operations.
-Latency and energy have a place in it too; nothing estimates them, so
+count and spike count, and activation sparsity and synaptic operations
+when you give what they need. Latency and energy have a place in it too; nothing estimates them, so
 they stay zero until you give a measured value.
 
 ## Why NeuroBench
@@ -22,14 +22,18 @@ import numpy as np
 from sc_neurocore.benchmarks import compute_metrics
 
 rng = np.random.default_rng(42)
+weights = rng.standard_normal((128, 64)).astype(np.float32)  # 64 inputs, 128 neurons
+arrivals = rng.integers(20, 60, size=64)  # spikes of every input, all samples together
 
 result = compute_metrics(
     predictions=np.array([0, 1, 2, 0, 1, 2, 0, 1, 2, 0]),
     targets=np.array([0, 1, 2, 0, 0, 2, 0, 1, 2, 1]),
     spike_counts=rng.integers(10, 50, size=10),
-    weights=[rng.standard_normal((128, 64)).astype(np.float32)],
+    weights=[weights],
     timesteps=16,
     task="mnist",
+    neurons=128,
+    connections=[(weights, arrivals)],
 )
 
 print(result.summary())
@@ -39,12 +43,24 @@ print(result.summary())
 NeuroBench Result: mnist / sc_neurocore
   Accuracy:          0.8000
   Parameters:        8,192
-  Synaptic ops:      137,216
-  Sparsity:          99.98%
-  Total spikes:      268
+  Synaptic ops:      33,830.4 per sample
+  Sparsity:          98.42%
+  Total spikes:      323
   Timesteps:         16
   Latency:           0.00 ms
 ```
+
+Two values follow NeuroBench's definitions and need an argument of
+their own; without it the report leaves them out:
+
+- **Activation sparsity** is the share of silent neurons over all time
+  steps and samples. `neurons` says how many neurons `spike_counts`
+  covers.
+- **Synaptic operations** are the weights other than zero that met an
+  input other than zero, per sample. `connections` pairs every weight
+  matrix, in the shape (outputs, inputs), with the number of times each
+  input was not zero. NeuroBench lists the operations of spikes and of
+  graded inputs apart; the report gives their sum.
 
 Predictions and targets need the same shape. Flatten a column of
 predictions first (`predictions.ravel()`); other shapes are refused.
@@ -69,9 +85,9 @@ print(json_report)
     },
     "complexity": {
       "total_parameters": 8192,
-      "synaptic_operations": 137216,
-      "activation_sparsity": 0.9997955322265625,
-      "total_spikes": 268,
+      "synaptic_operations": 33830.4,
+      "activation_sparsity": 0.984228515625,
+      "total_spikes": 323,
       "timesteps": 16
     },
     "system": {
@@ -134,13 +150,16 @@ loader = DataLoader(train_set, batch_size=20, shuffle=True)
 for _ in range(5):
     train_epoch(model, loader, optimizer, n_timesteps=25, device=device)
 
-# 3. Classify the rest and count the spikes of every sample over all layers.
+# 3. Classify the rest and record every layer: time steps x samples x neurons.
 model.eval()
 monitor = SpikeMonitor(model)
+inputs = images[200:].expand(25, -1, -1).to(device)
 with torch.no_grad():
-    counts, _ = model(images[200:].expand(25, -1, -1).to(device))
-spikes = sum(monitor.get(name).sum(dim=(0, 2)) for name in monitor.layer_names)
+    counts, _ = model(inputs)
+layers = [monitor.get(name) for name in monitor.layer_names]
 monitor.remove()
+spikes = sum(layer.sum(dim=(0, 2)) for layer in layers)
+arrivals = [(layer != 0).sum(dim=(0, 1)) for layer in [inputs, *layers[:-1]]]
 
 # 4. Write the NeuroBench report.
 result = compute_metrics(
@@ -150,6 +169,11 @@ result = compute_metrics(
     weights=[p.detach().cpu().numpy() for p in model.parameters()],
     timesteps=25,
     task="four_patterns",
+    neurons=sum(layer.shape[2] for layer in layers),
+    connections=[
+        (linear.weight.detach().cpu().numpy(), arrived.cpu().numpy())
+        for linear, arrived in zip(model.linears, arrivals)
+    ],
 )
 
 print(result.summary())
