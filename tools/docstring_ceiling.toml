@@ -105,7 +105,6 @@
 "src/sc_neurocore/accel/julia/bridges/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/chiplet/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/compiler/__init__.py" = { D104 = 1 }
-"src/sc_neurocore/accel/julia/contrastive/ssl.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/julia/control/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/datasets/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/energy/__init__.py" = { D104 = 1 }
@@ -133,7 +132,6 @@
 "src/sc_neurocore/accel/julia/synapses/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/transfer/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/mojo/__init__.py" = { DOC301 = 1 }
-"src/sc_neurocore/accel/mojo/contrastive_ssl/__init__.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/kernels/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/mojo/native_library.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/accel/mojo/runner.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3 }

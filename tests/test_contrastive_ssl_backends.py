@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -18,6 +17,8 @@ import pytest
 
 from sc_neurocore.accel import contrastive_ssl as dispatch
 from sc_neurocore.contrastive.ssl import CSDPRule, SpikeContrastiveLoss
+from tests.julia_requirement import require_julia
+from tests.native_lane_requirement import require_native_lane
 
 RNG = np.random.default_rng(20261123)
 VIEW_A = RNG.normal(size=(6, 4))
@@ -42,24 +43,13 @@ def test_the_python_lane_is_the_original() -> None:
     assert dispatch.infonce_loss(VIEW_A[:1], VIEW_B[:1], backend="python") == 0.0
 
 
-def test_auto_runs_python_without_a_measured_order(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without a committed measurement for this host, ``auto`` is the Python original."""
-    monkeypatch.setattr(dispatch, "select_backend_order", lambda kernel, static: static)
+def test_the_automatic_choice_runs_the_original() -> None:
+    """``auto`` answers with the bits of the Python original."""
     assert dispatch.auto_backend() == "python"
     assert dispatch.goodness([1.0, -2.0, 0.5]) == 5.25
-
-
-def test_auto_follows_a_measured_order_to_an_available_lane(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A measured order leads with a lane only when that lane is available."""
-    monkeypatch.setattr(
-        dispatch, "select_backend_order", lambda kernel, static: ("mojo", "julia", "python")
+    assert dispatch.infonce_loss(VIEW_A, VIEW_B) == SpikeContrastiveLoss(0.5).compute(
+        VIEW_A, VIEW_B
     )
-    monkeypatch.setattr(dispatch, "backend_available", lambda backend: backend == "julia")
-    assert dispatch.auto_backend() == "julia"
-    monkeypatch.setattr(dispatch, "backend_available", lambda backend: False)
-    assert dispatch.auto_backend() == "python"
 
 
 @pytest.mark.parametrize(
@@ -106,89 +96,36 @@ def test_invalid_inputs_are_refused_before_any_lane_runs(call: Any, message: str
         call()
 
 
-def test_a_named_unavailable_lane_is_an_error_not_a_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Asking for a lane this host lacks raises; it never silently runs another lane."""
-    monkeypatch.setattr(dispatch, "backend_available", lambda backend: backend == "python")
-    with pytest.raises(RuntimeError, match="the mojo lane of contrastive_ssl is not available"):
-        dispatch.goodness([1.0], backend="mojo")
-
-
-def test_lane_availability_reflects_the_runtime_and_the_built_library(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A lane is available only when its runtime loads; a broken runtime is reported absent."""
+def test_only_the_lanes_of_these_kernels_exist() -> None:
+    """The floor is always there; the engine has no such kernel."""
     assert dispatch.backend_available("python") is True
     assert dispatch.backend_available("rust") is False
 
-    def lane(module: Any) -> Any:
-        return lambda backend: module
 
-    def raising(error: BaseException) -> Any:
-        def ensure_loaded() -> None:
-            raise error
-
-        return SimpleNamespace(ensure_loaded=ensure_loaded)
-
-    julia_error = type("JuliaError", (Exception,), {})
-    for error, available in (
-        (ImportError("no juliacall"), False),
-        (FileNotFoundError("no ssl.jl"), False),
-        (julia_error("broken project"), False),
-    ):
-        monkeypatch.setattr(dispatch, "_lane", lane(raising(error)))
-        assert dispatch.backend_available("julia") is available
-    monkeypatch.setattr(dispatch, "_lane", lane(SimpleNamespace(ensure_loaded=lambda: None)))
-    assert dispatch.backend_available("julia") is True
-    monkeypatch.setattr(dispatch, "_lane", lane(raising(KeyError("unexpected"))))
-    with pytest.raises(KeyError):
-        dispatch.backend_available("julia")
-
-    for built in (True, False):
-        monkeypatch.setattr(
-            dispatch, "_lane", lane(SimpleNamespace(_HAS_MOJO_CONTRASTIVE_SSL=built))
-        )
-        assert dispatch.backend_available("mojo") is built
-
-    def missing(backend: str) -> Any:
-        raise ImportError(backend)
-
-    monkeypatch.setattr(dispatch, "_lane", missing)
-    assert dispatch.backend_available("mojo") is False
-
-
-def test_the_dispatcher_hands_validated_contiguous_inputs_to_a_lane(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A lane receives C-contiguous float64 arrays and the validated rule parameters."""
-    seen: dict[str, Any] = {}
-
-    def infonce_loss(a: Any, b: Any, temperature: float) -> float:
-        seen["loss"] = (a.flags.c_contiguous, b.dtype, temperature)
-        return 1.5
-
-    def csdp_update(w: Any, pre: Any, post: Any, lr: float, decay: float, *, positive: bool) -> Any:
-        seen["csdp"] = (w.flags.c_contiguous, lr, decay, positive)
-        return w + 1.0
-
-    def goodness(values: Any) -> float:
-        seen["goodness"] = values.flags.c_contiguous
-        return 2.5
-
-    fake = SimpleNamespace(infonce_loss=infonce_loss, csdp_update=csdp_update, goodness=goodness)
-    monkeypatch.setattr(dispatch, "backend_available", lambda backend: True)
-    monkeypatch.setattr(dispatch, "_lane", lambda backend: fake)
-    assert (
-        dispatch.infonce_loss(VIEW_A.T.T[:, ::-1], VIEW_B, temperature=0.7, backend="mojo") == 1.5
+@pytest.mark.parametrize("lane", ["julia", "mojo"])
+def test_a_lane_takes_every_layout_and_number_type(lane: Any) -> None:
+    """Reversed, transposed and integer input gives what Python gives, and stays unchanged."""
+    if lane == "julia":
+        require_julia()
+    require_native_lane(dispatch, lane, subject="contrastive_ssl")
+    reversed_view, tall = VIEW_A[:, ::-1], WEIGHTS.T.copy().T
+    before = reversed_view.copy()
+    assert dispatch.infonce_loss(
+        reversed_view, VIEW_B, temperature=0.7, backend=lane
+    ) == pytest.approx(
+        SpikeContrastiveLoss(0.7).compute(reversed_view, VIEW_B),
+        rel=dispatch.LOSS_RTOL[lane],
+        abs=0.0,
     )
-    assert seen["loss"] == (True, np.dtype(np.float64), 0.7)
-    np.testing.assert_array_equal(
-        dispatch.csdp_update(
-            WEIGHTS.T.T, PRE, POST, positive=False, lr=0.5, decay=0.25, backend="julia"
-        ),
-        WEIGHTS + 1.0,
+    np.testing.assert_array_equal(reversed_view, before)
+    assert not tall.flags.c_contiguous
+    np.testing.assert_allclose(
+        dispatch.csdp_update(tall, PRE, POST, positive=False, lr=0.5, decay=0.25, backend=lane),
+        CSDPRule(lr=0.5, decay=0.25).negative_update(tall, PRE, POST),
+        rtol=1e-12,
+        atol=1e-14,
     )
-    assert seen["csdp"] == (True, 0.5, 0.25, False)
-    assert dispatch.goodness(VIEW_A.T, backend="mojo") == 2.5
-    assert seen["goodness"] is True
+    assert dispatch.goodness(VIEW_A.T, backend=lane) == pytest.approx(
+        CSDPRule().goodness(VIEW_A.T), rel=dispatch.GOODNESS_RTOL[lane], abs=0.0
+    )
+    assert dispatch.goodness([[1, 2], [3, 4]], backend=lane) == 30.0

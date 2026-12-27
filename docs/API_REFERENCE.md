@@ -1183,6 +1183,8 @@ str
 ### Function `infonce_loss(view_a, view_b, *, temperature, backend)`
 Return the mean InfoNCE loss of two spike-rate views.
 
+A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
+
 Parameters
 ----------
 view_a : npt.ArrayLike
@@ -1192,7 +1194,7 @@ view_b : npt.ArrayLike
 temperature : float, default=0.5
     Contrastive temperature; finite and positive.
 backend : Backend, default="auto"
-    The execution lane.
+    The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
 Returns
 -------
@@ -1204,11 +1206,11 @@ Raises
 ValueError
     If an input is invalid, as :meth:`SpikeContrastiveLoss.compute` refuses
     it, or ``backend`` is unknown.
-RuntimeError
-    If an explicitly named lane is not available.
 
 ### Function `csdp_update(weights, pre_spikes, post_spikes, *, positive, lr, decay, threshold, backend)`
 Return one CSDP phase applied to ``weights``.
+
+A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
 
 Parameters
 ----------
@@ -1228,7 +1230,7 @@ decay : float, default=0.001
 threshold : float, default=10.0
     Goodness at which a sample counts as real with a probability of one half.
 backend : Backend, default="auto"
-    The execution lane.
+    The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
 Returns
 -------
@@ -1240,18 +1242,18 @@ Raises
 ValueError
     If an input is invalid, as :class:`CSDPRule` refuses it, or ``backend``
     is unknown.
-RuntimeError
-    If an explicitly named lane is not available.
 
 ### Function `goodness(activations, *, backend)`
 Return the goodness score (sum of squared activations).
+
+A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
 
 Parameters
 ----------
 activations : npt.ArrayLike
     Activations of any shape.
 backend : Backend, default="auto"
-    The execution lane.
+    The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
 Returns
 -------
@@ -1262,8 +1264,6 @@ Raises
 ------
 ValueError
     If an activation is not finite, or ``backend`` is unknown.
-RuntimeError
-    If an explicitly named lane is not available.
 
 ---
 
@@ -2096,25 +2096,23 @@ outputs : numpy.ndarray of shape (n_neurons,)
 ### Function `ensure_loaded()`
 Include ``ssl.jl`` on first use and return its ``SslAccel`` module.
 
+An :class:`ImportError` says that juliacall is not installed, that Julia does not start or that it does not take
+``ssl.jl``, a :class:`FileNotFoundError` that ``ssl.jl`` is missing.
+
 Returns
 -------
 Any
     The Julia module object.
-
-Raises
-------
-ImportError
-    If juliacall is not installed.
-FileNotFoundError
-    If ``ssl.jl`` is missing.
 
 ### Function `infonce_loss(view_a, view_b, temperature)`
 Return the Julia mean InfoNCE loss of two validated views.
 
 Parameters
 ----------
-view_a, view_b : ndarray of shape (batch, features), float64
-    Finite views of the same shape.
+view_a : npt.NDArray&#91;np.float64&#93;
+    First view of shape (batch, features), finite.
+view_b : npt.NDArray&#91;np.float64&#93;
+    Second view, alike.
 temperature : float
     Finite, positive temperature.
 
@@ -2128,26 +2126,30 @@ Return one Julia CSDP phase applied to validated weights.
 
 Parameters
 ----------
-weights : ndarray of shape (n_post, n_pre), float64
-    Finite weights.
-pre, post : ndarray of shape (n_pre,) and (n_post,), float64
-    Finite spike-rate vectors.
-lr, decay : float
-    Finite, non-negative rule parameters.
+weights : npt.NDArray&#91;np.float64&#93;
+    Finite weights of shape (n_post, n_pre).
+pre : npt.NDArray&#91;np.float64&#93;
+    Finite presynaptic spike rates of shape (n_pre,).
+post : npt.NDArray&#91;np.float64&#93;
+    Finite postsynaptic spike rates of shape (n_post,).
+lr : float
+    Learning rate, finite and not negative.
+decay : float
+    Weight decay, finite and not negative.
 positive : bool
     ``True`` for the Hebbian phase, ``False`` for the anti-Hebbian phase.
 
 Returns
 -------
-ndarray of shape (n_post, n_pre)
-    The updated weights.
+npt.NDArray&#91;np.float64&#93;
+    The updated weights of shape (n_post, n_pre).
 
 ### Function `goodness(values)`
 Return the Julia sum of squared validated activations.
 
 Parameters
 ----------
-values : ndarray, float64
+values : npt.NDArray&#91;np.float64&#93;
     Finite activations of any shape.
 
 Returns

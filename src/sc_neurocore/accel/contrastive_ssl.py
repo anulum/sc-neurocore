@@ -96,10 +96,6 @@ def backend_available(backend: str) -> bool:
             _lane("julia").ensure_loaded()
         except (ImportError, FileNotFoundError):
             return False
-        except Exception as exc:
-            if exc.__class__.__name__ == "JuliaError":
-                return False
-            raise
         return True
     if backend == "mojo":
         try:
@@ -141,6 +137,8 @@ def infonce_loss(
 ) -> float:
     """Return the mean InfoNCE loss of two spike-rate views.
 
+    A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
+
     Parameters
     ----------
     view_a : npt.ArrayLike
@@ -150,7 +148,7 @@ def infonce_loss(
     temperature : float, default=0.5
         Contrastive temperature; finite and positive.
     backend : Backend, default="auto"
-        The execution lane.
+        The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
     Returns
     -------
@@ -162,8 +160,6 @@ def infonce_loss(
     ValueError
         If an input is invalid, as :meth:`SpikeContrastiveLoss.compute` refuses
         it, or ``backend`` is unknown.
-    RuntimeError
-        If an explicitly named lane is not available.
     """
     loss = SpikeContrastiveLoss(temperature)
     a = _as_float_matrix(np.asarray(view_a), "view_a")
@@ -191,6 +187,8 @@ def csdp_update(
 ) -> npt.NDArray[np.float64]:
     """Return one CSDP phase applied to ``weights``.
 
+    A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
+
     Parameters
     ----------
     weights : npt.ArrayLike
@@ -209,7 +207,7 @@ def csdp_update(
     threshold : float, default=10.0
         Goodness at which a sample counts as real with a probability of one half.
     backend : Backend, default="auto"
-        The execution lane.
+        The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
     Returns
     -------
@@ -221,8 +219,6 @@ def csdp_update(
     ValueError
         If an input is invalid, as :class:`CSDPRule` refuses it, or ``backend``
         is unknown.
-    RuntimeError
-        If an explicitly named lane is not available.
     """
     rule = CSDPRule(lr=lr, decay=decay, threshold=threshold)
     w = _as_weight_matrix(np.asarray(weights))
@@ -248,12 +244,14 @@ def csdp_update(
 def goodness(activations: npt.ArrayLike, *, backend: Backend = "auto") -> float:
     """Return the goodness score (sum of squared activations).
 
+    A :class:`RuntimeError` says that a lane asked for by name is not available on this host.
+
     Parameters
     ----------
     activations : npt.ArrayLike
         Activations of any shape.
     backend : Backend, default="auto"
-        The execution lane.
+        The execution lane: ``"auto"``, ``"python"``, ``"julia"`` or ``"mojo"``.
 
     Returns
     -------
@@ -264,8 +262,6 @@ def goodness(activations: npt.ArrayLike, *, backend: Backend = "auto") -> float:
     ------
     ValueError
         If an activation is not finite, or ``backend`` is unknown.
-    RuntimeError
-        If an explicitly named lane is not available.
     """
     values = np.asarray(activations, dtype=np.float64)
     if not np.all(np.isfinite(values)):

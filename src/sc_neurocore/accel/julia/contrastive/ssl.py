@@ -20,36 +20,23 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from sc_neurocore.accel.julia.neurons._runtime import JULIA_MAIN as _jl
+from sc_neurocore.accel.julia.kernel import JuliaKernel
 
-_SOURCE = Path(__file__).with_name("ssl.jl")
-_LOADED = False
+_KERNEL = JuliaKernel(Path(__file__).resolve().parent / "ssl.jl", "SslAccel")
 
 
 def ensure_loaded() -> Any:
     """Include ``ssl.jl`` on first use and return its ``SslAccel`` module.
 
+    An :class:`ImportError` says that juliacall is not installed, that Julia does not start or that it does not take
+    ``ssl.jl``, a :class:`FileNotFoundError` that ``ssl.jl`` is missing.
+
     Returns
     -------
     Any
         The Julia module object.
-
-    Raises
-    ------
-    ImportError
-        If juliacall is not installed.
-    FileNotFoundError
-        If ``ssl.jl`` is missing.
     """
-    global _LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _LOADED:
-        if not _SOURCE.is_file():
-            raise FileNotFoundError(f"ssl.jl missing at {_SOURCE}")
-        _jl.include(str(_SOURCE))
-        _LOADED = True
-    return _jl.SslAccel
+    return _KERNEL.require()
 
 
 def infonce_loss(
@@ -61,8 +48,10 @@ def infonce_loss(
 
     Parameters
     ----------
-    view_a, view_b : ndarray of shape (batch, features), float64
-        Finite views of the same shape.
+    view_a : npt.NDArray[np.float64]
+        First view of shape (batch, features), finite.
+    view_b : npt.NDArray[np.float64]
+        Second view, alike.
     temperature : float
         Finite, positive temperature.
 
@@ -88,19 +77,23 @@ def csdp_update(
 
     Parameters
     ----------
-    weights : ndarray of shape (n_post, n_pre), float64
-        Finite weights.
-    pre, post : ndarray of shape (n_pre,) and (n_post,), float64
-        Finite spike-rate vectors.
-    lr, decay : float
-        Finite, non-negative rule parameters.
+    weights : npt.NDArray[np.float64]
+        Finite weights of shape (n_post, n_pre).
+    pre : npt.NDArray[np.float64]
+        Finite presynaptic spike rates of shape (n_pre,).
+    post : npt.NDArray[np.float64]
+        Finite postsynaptic spike rates of shape (n_post,).
+    lr : float
+        Learning rate, finite and not negative.
+    decay : float
+        Weight decay, finite and not negative.
     positive : bool
         ``True`` for the Hebbian phase, ``False`` for the anti-Hebbian phase.
 
     Returns
     -------
-    ndarray of shape (n_post, n_pre)
-        The updated weights.
+    npt.NDArray[np.float64]
+        The updated weights of shape (n_post, n_pre).
     """
     module = ensure_loaded()
     state = module.CSDPRuleState(lr, decay)
@@ -114,7 +107,7 @@ def goodness(values: npt.NDArray[np.float64]) -> float:
 
     Parameters
     ----------
-    values : ndarray, float64
+    values : npt.NDArray[np.float64]
         Finite activations of any shape.
 
     Returns

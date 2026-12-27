@@ -2265,7 +2265,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/bitstream_drive.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "36/50",
+      "verbatim_line_share": "12/50",
       "transcription_candidates": []
     },
     {
@@ -2391,7 +2391,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "30/39",
+      "verbatim_line_share": "5/39",
       "transcription_candidates": []
     },
     {
@@ -2503,7 +2503,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/tcbo_demo_engine.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "39/220",
+      "verbatim_line_share": "25/220",
       "transcription_candidates": []
     },
     {
