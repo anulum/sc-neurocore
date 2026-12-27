@@ -97,7 +97,7 @@ def analyse_window(
         transfer.timestamp_origin,
         transfer.ticks_per_sample,
     )
-    if any(isinstance(value, (bool, np.bool_)) for value in geometry):
+    if any(isinstance(value, bool) for value in geometry):
         raise ValueError("expected integer dimensions and clock values")
     if raster.shape != (transfer.rows, transfer.channels):
         raise ValueError("received raster shape differs from the AER transfer")

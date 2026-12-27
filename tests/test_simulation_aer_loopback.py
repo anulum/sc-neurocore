@@ -13,7 +13,7 @@ from __future__ import annotations
 from contextlib import closing
 import json
 from pathlib import Path
-import runpy
+import subprocess
 import sys
 from typing import Any
 
@@ -24,16 +24,14 @@ from examples.simulation_aer_loopback import EventRecorder, analyse_window
 from sc_neurocore.comm import AERSender, AERTransfer, receive_aer_packet, send_aer_packet
 from sc_neurocore.spike_codec import AERSpikeCodec
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples/simulation_aer_loopback.py"
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_example_preserves_absolute_ticks_and_silence(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_example_preserves_absolute_ticks_and_silence() -> None:
     """Verify actual complete, late and silent captures from the default command."""
-    monkeypatch.setattr(sys, "argv", [str(EXAMPLE)])
-    runpy.run_path(str(EXAMPLE), run_name="__main__")
-    reports = json.loads(capsys.readouterr().out)
+    command = [sys.executable, "-P", "examples/simulation_aer_loopback.py"]
+    ran = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+    reports = json.loads(ran.stdout)
     assert [report["window"] for report in reports] == ["full", "late", "silent"]
     for report in reports:
         assert report["sender"] == report["receiver"] == "python"
@@ -128,12 +126,16 @@ def test_missing_channel_sample_requires_recovery(hidden: int) -> None:
     assert rates == pytest.approx([15000 * (1 + hidden)])
 
 
+@pytest.mark.parametrize("flag", [True, np.True_], ids=["python", "numpy"])
 @pytest.mark.parametrize("field", [0, 1, 4, 5])
-def test_transfer_flags_are_not_measurements(field: int) -> None:
-    """Reject boolean row counts, channel counts, origins and strides."""
-    fields = [1, 1, 0, 1, 1, 1]
-    fields[field] = True
-    with pytest.raises(ValueError, match="integer"):
+def test_transfer_flags_are_not_measurements(field: int, flag: Any) -> None:
+    """Reject boolean row counts, channel counts, origins and strides.
+
+    A transfer itself refuses NumPy's flags; Python's are integers to it, so the example does.
+    """
+    fields: list[Any] = [1, 1, 0, 1, 1, 1]
+    fields[field] = flag
+    with pytest.raises((TypeError, ValueError), match="integer"):
         analyse_window(np.ones((1, 1), dtype=np.int8), AERTransfer(*fields))
 
 
