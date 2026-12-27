@@ -9430,7 +9430,7 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Zero after a clean server shutdown, otherwise one for invalid input.
+    Zero after Ctrl-C has stopped the server, otherwise one for invalid input.
 
 ---
 

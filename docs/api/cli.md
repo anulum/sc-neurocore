@@ -430,6 +430,8 @@ sc-neurocore map-nir model.nir \
   --output build/silicon-map
 ```
 
+`serve` answers until Ctrl-C ends it; it then says so and exits with zero.
+
 ### Stochastic design-space sweep
 
 `evidence-packet sweep` compiles a unipolar dot-product workload for each

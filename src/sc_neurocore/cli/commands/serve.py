@@ -48,7 +48,7 @@ def run_serve(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Zero after a clean server shutdown, otherwise one for invalid input.
+        Zero after Ctrl-C has stopped the server, otherwise one for invalid input.
     """
     if not args.model:
         print("Error: serve requires a model file. Usage: sc-neurocore serve model.nir --port 8001")
@@ -65,5 +65,8 @@ def run_serve(args: argparse.Namespace) -> int:
     network = from_nir(model_path, dt=args.dt)
     print(f"Loaded NIR graph with {len(network.topo_order)} nodes")
     server = SpikeServer(network, port=int(args.port))
-    server.start(blocking=True)
+    try:
+        server.start(blocking=True)
+    except KeyboardInterrupt:
+        print("Server stopped")
     return 0
