@@ -31,6 +31,12 @@ from .vectorized_layer import VectorizedSCLayer
 class HardwareAwareSCLayer:
     """SC layer with memristive hardware defect injection.
 
+    The layer keeps the weights that were programmed and derives from them the weights that the
+    devices show: a stuck device shows 0 or 1, every other device its programmed weight plus an
+    error of its own, clipped to ``[0, 1]``. The defects and errors are drawn once from ``seed``
+    and stay with the device. The first weights and the bit streams come from NumPy's global
+    generator.
+
     Parameters
     ----------
     n_inputs : int
@@ -42,7 +48,7 @@ class HardwareAwareSCLayer:
     stuck_rate : float
         Fraction of synapses with stuck-at faults (0 or 1). Default 0.05.
     variability : float
-        Additive weight noise std. Default 0.02.
+        Standard deviation of the additive error of a device. Default 0.02.
     seed : int
         Random seed for defect generation.
     """
@@ -62,6 +68,7 @@ class HardwareAwareSCLayer:
             length=self.length,
             use_gpu=False,
         )
+        self._programmed = self._layer.weights.copy()
         rng = np.random.RandomState(self.seed)
         shape = (self.n_neurons, self.n_inputs)
 
@@ -69,17 +76,18 @@ class HardwareAwareSCLayer:
         self.stuck_mask = rng.random(shape) < self.stuck_rate
         self.stuck_values = rng.choice([0.0, 1.0], size=shape)
 
-        # Apply stuck-at defects to initial weights
+        # The error of each device; it stays the same for every weight programmed into it.
+        self._device_error = (
+            np.random.RandomState(self.seed + 1).normal(0, self.variability, shape)
+            if self.variability > 0
+            else np.zeros(shape)
+        )
         self._apply_defects()
 
     def _apply_defects(self) -> None:
-        self._layer.weights[self.stuck_mask] = self.stuck_values[self.stuck_mask]
-        if self.variability > 0:
-            noise = np.random.RandomState(self.seed + 1).normal(
-                0, self.variability, self._layer.weights.shape
-            )
-            mask = ~self.stuck_mask
-            self._layer.weights[mask] = np.clip(self._layer.weights[mask] + noise[mask], 0.0, 1.0)
+        """Set the weights of the backing layer to what the devices show."""
+        shown = np.clip(self._programmed + self._device_error, 0.0, 1.0)
+        self._layer.weights = np.where(self.stuck_mask, self.stuck_values, shown)
         self._layer._refresh_packed_weights()
 
     def forward(self, input_values: list[float] | np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -87,15 +95,14 @@ class HardwareAwareSCLayer:
         return self._layer.forward(input_values)
 
     def update_weights(self, gradient: np.ndarray[Any, Any], lr: float = 0.01) -> None:
-        """Update weights with gradient, respecting stuck-at mask.
+        """Program new weights: one step of ``lr`` times ``gradient`` down from the old ones.
 
-        Stuck synapses receive zero gradient — the network learns
-        around the defects.
+        Stuck synapses receive zero gradient, so the network learns around the defects.
+        The programmed weights are clipped to ``[0, 1]``.
         """
         masked_gradient = gradient.copy()
         masked_gradient[self.stuck_mask] = 0.0
-        self._layer.weights -= lr * masked_gradient
-        self._layer.weights = np.clip(self._layer.weights, 0.0, 1.0)
+        self._programmed = np.clip(self._programmed - lr * masked_gradient, 0.0, 1.0)
         self._apply_defects()
 
     @property

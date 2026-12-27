@@ -34841,6 +34841,12 @@ Example
 ### Class `HardwareAwareSCLayer`
 SC layer with memristive hardware defect injection.
 
+The layer keeps the weights that were programmed and derives from them the weights that the
+devices show: a stuck device shows 0 or 1, every other device its programmed weight plus an
+error of its own, clipped to ``&#91;0, 1&#93;``. The defects and errors are drawn once from ``seed``
+and stay with the device. The first weights and the bit streams come from NumPy's global
+generator.
+
 Parameters
 ----------
 n_inputs : int
@@ -34852,7 +34858,7 @@ length : int
 stuck_rate : float
     Fraction of synapses with stuck-at faults (0 or 1). Default 0.05.
 variability : float
-    Additive weight noise std. Default 0.02.
+    Standard deviation of the additive error of a device. Default 0.02.
 seed : int
     Random seed for defect generation.
 
@@ -34861,7 +34867,7 @@ seed : int
 - **forward**(input_values)
   - Run a forward pass through the defect-injected stochastic layer.
 - **update_weights**(gradient, lr)
-  - Update weights with gradient, respecting stuck-at mask.
+  - Program new weights: one step of ``lr`` times ``gradient`` down from the old ones.
 - **weights**()
   - Return the current defect-affected weight matrix.
 - **n_stuck**()
@@ -80182,6 +80188,9 @@ power-of-two length ``L`` within ``&#91;min_length, max_length&#93;`` satisfying
 bits are needed, it returns ``max_length`` with a ``RuntimeWarning`` that names the
 error which that many bits keep.
 
+``"variance"`` asks for one standard deviation of at most ``epsilon`` and does not use
+``confidence``: about two of three streams of that length stay within ``epsilon``.
+
 The bounds hold for independent bits. The output of :func:`sc_divide` holds its bit
 while the denominator is silent; for a denominator of the density ``d`` it needs
 ``(2 - d) / d`` times the length of ``"chebyshev"`` or ``"variance"``.
@@ -80193,7 +80202,7 @@ p : float
 epsilon : float, default=0.01
     Maximum acceptable absolute error (strictly positive).
 confidence : float, default=0.95
-    Confidence level in ``(0, 1)``.
+    Confidence level in ``(0, 1)``, used by ``"hoeffding"`` and ``"chebyshev"``.
 method : str, default='hoeffding'
     Bound type: ``"hoeffding"``, ``"chebyshev"``, or ``"variance"``.
 min_length : int, default=64

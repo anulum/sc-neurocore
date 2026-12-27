@@ -127,7 +127,9 @@ the text says which of the two it is.
 memristive-defect injection. A seeded `stuck_mask` selects defective
 synapses, each defective synapse is forced to a sampled stuck-at value
 (`0.0` or `1.0`), and `update_weights(...)` masks gradients at those
-locations so training can only adapt the remaining synapses.
+locations so training can only adapt the remaining synapses. Every other
+synapse shows its programmed weight plus an error of standard deviation
+`variability` that belongs to the device and does not change during training.
 
 The public contract is tested as follows:
 
@@ -135,6 +137,7 @@ The public contract is tested as follows:
 - non-zero `stuck_rate` creates observable stuck synapses;
 - stuck weights remain unchanged after gradient updates;
 - non-stuck weights update when gradients are applied;
+- the error of a device stays the same however often weights are updated;
 - all weights stay clipped to `[0, 1]`;
 - `stuck_rate=0.0` produces no stuck synapses.
 

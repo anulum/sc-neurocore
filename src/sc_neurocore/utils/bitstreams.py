@@ -347,6 +347,9 @@ def adaptive_length(
     bits are needed, it returns ``max_length`` with a ``RuntimeWarning`` that names the
     error which that many bits keep.
 
+    ``"variance"`` asks for one standard deviation of at most ``epsilon`` and does not use
+    ``confidence``: about two of three streams of that length stay within ``epsilon``.
+
     The bounds hold for independent bits. The output of :func:`sc_divide` holds its bit
     while the denominator is silent; for a denominator of the density ``d`` it needs
     ``(2 - d) / d`` times the length of ``"chebyshev"`` or ``"variance"``.
@@ -358,7 +361,7 @@ def adaptive_length(
     epsilon : float, default=0.01
         Maximum acceptable absolute error (strictly positive).
     confidence : float, default=0.95
-        Confidence level in ``(0, 1)``.
+        Confidence level in ``(0, 1)``, used by ``"hoeffding"`` and ``"chebyshev"``.
     method : str, default='hoeffding'
         Bound type: ``"hoeffding"``, ``"chebyshev"``, or ``"variance"``.
     min_length : int, default=64
