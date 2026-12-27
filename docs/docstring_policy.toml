@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6597
+expected_file_count = 6598
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -767,6 +767,10 @@ rationale = "Mapped NIR nodes keep a given state, spread only single values, rea
 [[file]]
 path = "tests/test_online_o1_rule.py"
 rationale = "New test file: the fixed-point learning rule as its documentation states it."
+
+[[file]]
+path = "tests/test_patterns_engine_binding.py"
+rationale = "Each case says which property of the published method it holds."
 
 [[file]]
 path = "tests/test_precision_envelope_guard_hdl.py"

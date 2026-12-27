@@ -8,95 +8,128 @@
 
 use rayon::prelude::*;
 
-/// Spike directionality (Kreuz et al. 2015).
-/// Returns asymmetry in [-1, 1]. Positive: A leads B.
-///
-/// Each spike of A in `[t_start, t_end]` with a spike of B on both sides counts for B when
-/// the nearer of those two B spikes precedes it, and for A otherwise (ties count for A). The
-/// result is `(A - B) / counted`, or 0 when nothing is counted.
-pub fn spike_directionality(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) -> f64 {
-    let mut ta: Vec<f64> = times_a
+/// The sorted spike times inside the recording.
+fn in_window(times: &[f64], t_start: f64, t_end: f64) -> Result<Vec<f64>, String> {
+    let length = t_end - t_start;
+    if length.is_nan() || length <= 0.0 {
+        return Err("t_end must be later than t_start".to_string());
+    }
+    if !times.iter().all(|t| t.is_finite()) {
+        return Err("spike times must be finite".to_string());
+    }
+    let mut kept: Vec<f64> = times
         .iter()
         .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
+        .filter(|t| (t_start..=t_end).contains(t))
         .collect();
-    let tb: Vec<f64> = times_b
-        .iter()
-        .copied()
-        .filter(|&t| t >= t_start && t <= t_end)
-        .collect();
-    ta.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    kept.sort_unstable_by(f64::total_cmp);
+    Ok(kept)
+}
 
-    if ta.is_empty() || tb.is_empty() {
+/// The shorter interval next to a spike. A missing neighbour is as far as the recording is long.
+fn shortest_interval(train: &[f64], spike: usize, length: f64) -> f64 {
+    let before = if spike > 0 {
+        train[spike] - train[spike - 1]
+    } else {
+        length
+    };
+    let after = train
+        .get(spike + 1)
+        .map_or(length, |next| next - train[spike]);
+    before.min(after)
+}
+
+/// Count the coincidences in which a sorted train comes first, minus those in which it is last.
+///
+/// Two spikes coincide when they are closer than half of the shortest interval next to them.
+fn lead(own: &[f64], other: &[f64], length: f64) -> f64 {
+    if other.is_empty() {
         return 0.0;
     }
-
-    let mut lead_a = 0_usize;
-    let mut lead_b = 0_usize;
-
-    // Ensure tb is sorted for binary search
-    let mut tb_sorted = tb.clone();
-    tb_sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-
-    for &t in &ta {
-        let idx = tb_sorted.partition_point(|&x| x < t);
-
-        let nearest_after = if idx < tb_sorted.len() {
-            Some(tb_sorted[idx] - t)
+    let mut leads = 0_i64;
+    for (i, &spike) in own.iter().enumerate() {
+        let after = other.partition_point(|&t| t < spike).min(other.len() - 1);
+        let before = after.saturating_sub(1);
+        let nearest = if spike - other[before] <= other[after] - spike {
+            before
         } else {
-            None
+            after
         };
-
-        let nearest_before = if idx > 0 {
-            Some(t - tb_sorted[idx - 1])
-        } else {
-            None
-        };
-
-        if let (Some(nb), Some(na)) = (nearest_before, nearest_after) {
-            if nb < na {
-                lead_b += 1;
-            } else {
-                lead_a += 1;
-            }
+        let partner = other[nearest];
+        let window =
+            shortest_interval(own, i, length).min(shortest_interval(other, nearest, length)) / 2.0;
+        if (spike - partner).abs() < window {
+            leads += i64::from(spike < partner) - i64::from(spike > partner);
         }
     }
-
-    let total = lead_a + lead_b;
-    if total == 0 {
-        return 0.0;
-    }
-    (lead_a as f64 - lead_b as f64) / total as f64
+    leads as f64
 }
 
-/// Spike train order matrix (Kreuz et al. 2017).
-/// Returns n×n matrix (flat, row-major) of pairwise directionality.
-pub fn spike_train_order(times_list: &[&[f64]], t_start: f64, t_end: f64) -> Vec<f64> {
-    let n = times_list.len();
-    let mut mat = vec![0.0_f64; n * n];
-    mat.par_chunks_exact_mut(n)
+/// How far the first train leads the second one (Kreuz et al. 2017).
+///
+/// A spike of A counts 1 when it comes before its coincident spike in B, -1 when it comes after it,
+/// and 0 at the same time or without a partner: equation 7 of doi:10.1088/1367-2630/aa68c3. The
+/// result is the mean over the spikes of A between `t_start` and `t_end` (s): between -1 and 1,
+/// above 0 when A leads, and 0 when a train has no spike. A recording that does not end after its
+/// start and spike times that are not finite are refused.
+pub fn spike_directionality(
+    times_a: &[f64],
+    times_b: &[f64],
+    t_start: f64,
+    t_end: f64,
+) -> Result<f64, String> {
+    let a = in_window(times_a, t_start, t_end)?;
+    let b = in_window(times_b, t_start, t_end)?;
+    Ok(lead(&a, &b, t_end - t_start) / a.len().max(1) as f64)
+}
+
+/// Spike Train Order of all pairs of trains (Kreuz et al. 2017).
+///
+/// For the trains `n` and `m` it is the mean over the spikes of both, where the two spikes of a
+/// coincidence count 1 when that of `n` comes first and -1 when it comes last: equations 9 to 11 of
+/// doi:10.1088/1367-2630/aa68c3. Returns the matrix row by row; row `n`, column `m` is above 0 when
+/// `n` leads `m`, and row `m`, column `n` has the opposite sign. The input is refused as in
+/// [`spike_directionality`].
+pub fn spike_train_order(
+    times_list: &[&[f64]],
+    t_start: f64,
+    t_end: f64,
+) -> Result<Vec<f64>, String> {
+    let trains = times_list
+        .iter()
+        .map(|times| in_window(times, t_start, t_end))
+        .collect::<Result<Vec<_>, _>>()?;
+    let n = trains.len();
+    let mut order = vec![0.0_f64; n * n];
+    if n < 2 {
+        return Ok(order);
+    }
+    order
+        .par_chunks_exact_mut(n)
+        .zip(&trains)
         .enumerate()
-        .for_each(|(i, row)| {
-            for j in 0..n {
-                if i == j {
-                    continue;
-                }
-                // Note: full matrix computation simplifies parallel dispatch
-                // even though directionality is antisymmetric.
-                if j > i {
-                    let d = spike_directionality(times_list[i], times_list[j], t_start, t_end);
-                    row[j] = d;
-                } else {
-                    let d = spike_directionality(times_list[j], times_list[i], t_start, t_end);
-                    row[j] = -d;
-                }
+        .for_each(|(i, (row, first))| {
+            for (value, second) in row.iter_mut().zip(&trains[..i]) {
+                let leads = lead(first, second, t_end - t_start);
+                *value = 2.0 * leads / (first.len() + second.len()).max(1) as f64;
             }
         });
-    mat
+    for i in 0..n {
+        for j in 0..i {
+            order[j * n + i] = 0.0 - order[i * n + j];
+        }
+    }
+    Ok(order)
 }
 
-/// Third-order cumulant C3(tau1, tau2) (Nikias & Petropulu 1993).
-/// Returns max_lag × max_lag matrix (flat, row-major).
+/// Third-order cumulant of a train.
+///
+/// `C(j, k)` is the mean of `x(t) * x(t + j) * x(t + k)` over the steps `t` for which all three
+/// exist, with `x` the train without its mean. Its two-dimensional Fourier transform is the
+/// bispectrum (Nikias and Mendel 1993, doi:10.1109/79.221324), which is not computed here.
+///
+/// Returns the symmetric matrix of the lags from 0 to `max_lag - 1` row by row; 0 for a lag that the
+/// train does not reach. `dt` is not used: the lags are numbers of steps.
 pub fn cubic_higher_order(binary_train: &[i32], dt: f64, max_lag: usize) -> Vec<f64> {
     let _ = dt;
     let n = binary_train.len();
@@ -104,7 +137,7 @@ pub fn cubic_higher_order(binary_train: &[i32], dt: f64, max_lag: usize) -> Vec<
     let x: Vec<f64> = binary_train.iter().map(|&v| v as f64 - mean).collect();
 
     let mut c3 = vec![0.0_f64; max_lag * max_lag];
-    c3.par_chunks_exact_mut(max_lag)
+    c3.par_chunks_exact_mut(max_lag.max(1))
         .enumerate()
         .for_each(|(t1, row)| {
             for t2 in 0..max_lag {
@@ -135,87 +168,131 @@ pub fn cubic_higher_order(binary_train: &[i32], dt: f64, max_lag: usize) -> Vec<
 mod tests {
     use super::*;
 
+    /// The trains and the values of the tests of PySpike, the package of the authors of the method.
+    const FIRST: [f64; 3] = [100.0, 200.0, 300.0];
+    const SECOND: [f64; 3] = [105.0, 205.0, 300.0];
+    const THIRD: [f64; 3] = [105.0, 195.0, 500.0];
+
+    fn assert_close(got: &[f64], wanted: &[f64]) {
+        assert_eq!(got.len(), wanted.len());
+        for (one, other) in got.iter().zip(wanted) {
+            assert!((one - other).abs() < 1e-12, "{got:?} is not {wanted:?}");
+        }
+    }
+
     // ── spike_directionality ────────────────────────────────────────
 
     #[test]
-    fn test_directionality_a_leads() {
-        // A fires before B consistently
-        let ta = vec![0.1, 0.3, 0.5, 0.7];
-        let tb = vec![0.15, 0.35, 0.55, 0.75];
-        let d = spike_directionality(&ta, &tb, 0.0, 1.0);
-        assert!(d > 0.0, "A leads B → positive, got {d}");
+    fn directionality_has_the_published_values() {
+        // Two of three spikes lead and the third pair is simultaneous; one lead and one lag cancel.
+        let direction = |a, b| spike_directionality(a, b, 0.0, 1000.0).unwrap();
+        assert_close(&[direction(&FIRST, &SECOND)], &[2.0 / 3.0]);
+        assert_close(&[direction(&SECOND, &FIRST)], &[-2.0 / 3.0]);
+        assert_eq!(direction(&FIRST, &THIRD), 0.0);
     }
 
     #[test]
-    fn test_directionality_b_leads() {
-        let ta = vec![0.15, 0.35, 0.55, 0.75];
-        let tb = vec![0.1, 0.3, 0.5, 0.7];
-        let d = spike_directionality(&ta, &tb, 0.0, 1.0);
-        assert!(d < 0.0, "B leads A → negative, got {d}");
+    fn only_coincident_spikes_count() {
+        // Half of the interval of 0.1 beside the partner is 0.05: a gap of 0.1 is too long, one of
+        // 0.01 is not.
+        let direction = |b: &[f64]| spike_directionality(&[0.5], b, 0.0, 1.0).unwrap();
+        assert_eq!(direction(&[0.6, 0.7]), 0.0);
+        assert_eq!(direction(&[0.3, 0.4]), 0.0);
+        assert_eq!(direction(&[0.51, 0.9]), 1.0);
+        assert_eq!(direction(&[0.1, 0.49]), -1.0);
+        // Without a second spike the window is half of the recording.
+        assert_eq!(direction(&[0.99]), 1.0);
+        assert_eq!(direction(&[1.0]), 0.0);
     }
 
     #[test]
-    fn test_directionality_empty() {
-        assert_eq!(spike_directionality(&[], &[0.5], 0.0, 1.0), 0.0);
+    fn the_mean_is_over_the_first_train() {
+        // One spike before one of four.
+        let (one, four) = ([0.5], [0.9, 0.2, 0.51, 0.7]);
+        assert_eq!(spike_directionality(&one, &four, 0.0, 1.0), Ok(1.0));
+        assert_eq!(spike_directionality(&four, &one, 0.0, 1.0), Ok(-0.25));
     }
 
     #[test]
-    fn test_directionality_antisymmetric() {
-        let ta = vec![0.1, 0.3, 0.5];
-        let tb = vec![0.15, 0.35, 0.55];
-        let d_ab = spike_directionality(&ta, &tb, 0.0, 1.0);
-        let d_ba = spike_directionality(&tb, &ta, 0.0, 1.0);
-        // Not exactly antisymmetric due to algorithm, but should have opposite signs
-        assert!(d_ab > 0.0 && d_ba < 0.0, "should have opposite signs");
+    fn spikes_outside_of_the_recording_do_not_count() {
+        let (a, b) = ([1.52, 0.5], [1.51, 0.51]);
+        assert_eq!(spike_directionality(&a, &b, 0.0, 1.0), Ok(1.0));
+        assert_eq!(spike_directionality(&a, &b, 0.0, 2.0), Ok(0.0));
+        assert_eq!(spike_directionality(&a, &b, 0.0, 0.1), Ok(0.0));
+    }
+
+    #[test]
+    fn silent_trains_have_no_order() {
+        let (silent, active): (&[f64], &[f64]) = (&[], &[0.1]);
+        for (a, b) in [(silent, active), (active, silent), (silent, silent)] {
+            assert_eq!(spike_directionality(a, b, 0.0, 1.0), Ok(0.0));
+            assert_eq!(spike_train_order(&[a, b], 0.0, 1.0), Ok(vec![0.0; 4]));
+        }
+    }
+
+    #[test]
+    fn the_recording_and_the_times_are_checked() {
+        let later = Err("t_end must be later than t_start".to_string());
+        let finite = Err("spike times must be finite".to_string());
+        for t_end in [0.0, -1.0, f64::NAN] {
+            assert_eq!(spike_directionality(&[0.1], &[0.1], 0.0, t_end), later);
+        }
+        assert_eq!(spike_directionality(&[f64::NAN], &[0.1], 0.0, 1.0), finite);
+        assert_eq!(
+            spike_directionality(&[0.1], &[f64::INFINITY], 0.0, 1.0),
+            finite
+        );
+        assert!(spike_train_order(&[&[0.1]], 0.0, 0.0).is_err());
+        assert!(spike_train_order(&[&[0.1], &[f64::NAN]], 0.0, 1.0).is_err());
     }
 
     // ── spike_train_order ───────────────────────────────────────────
 
     #[test]
-    fn test_order_antisymmetric() {
-        let ta = vec![0.1, 0.3, 0.5];
-        let tb = vec![0.15, 0.35, 0.55];
-        let trains: Vec<&[f64]> = vec![&ta, &tb];
-        let mat = spike_train_order(&trains, 0.0, 1.0);
-        assert!((mat[1] + mat[2]).abs() < 1e-10, "antisymmetric");
-        assert_eq!(mat[0], 0.0, "diagonal = 0");
+    fn the_order_of_three_trains_has_the_published_values() {
+        let order = spike_train_order(&[&FIRST, &SECOND, &THIRD], 0.0, 1000.0).unwrap();
+        let sums = [0.0, 2.0, 0.0, -2.0, 0.0, -1.0, 0.0, 1.0, 0.0];
+        assert_close(&order, &sums.map(|sum| sum / 3.0));
     }
 
     #[test]
-    fn test_order_shape() {
-        let ta = vec![0.1];
-        let tb = vec![0.2];
-        let tc = vec![0.3];
-        let trains: Vec<&[f64]> = vec![&ta, &tb, &tc];
-        let mat = spike_train_order(&trains, 0.0, 1.0);
-        assert_eq!(mat.len(), 9);
+    fn the_order_is_a_mean_over_the_spikes_of_both_trains() {
+        // One coincidence, two of the five spikes.
+        let order = spike_train_order(&[&[0.5], &[0.2, 0.51, 0.7, 0.9]], 0.0, 1.0).unwrap();
+        assert_close(&order, &[0.0, 0.4, -0.4, 0.0]);
+    }
+
+    #[test]
+    fn fewer_than_two_trains_have_no_pair() {
+        assert_eq!(spike_train_order(&[], 0.0, 1.0), Ok(vec![]));
+        assert_eq!(spike_train_order(&[&[0.1]], 0.0, 1.0), Ok(vec![0.0]));
     }
 
     // ── cubic_higher_order ──────────────────────────────────────────
 
     #[test]
-    fn test_c3_shape() {
-        let train = vec![0i32, 1, 0, 1, 0, 0, 1, 0, 1, 0];
-        let c3 = cubic_higher_order(&train, 0.001, 5);
-        assert_eq!(c3.len(), 25);
+    fn the_cumulant_has_the_values_by_hand() {
+        // Without its mean the train is (-1, -1, -1, 3) / 4. C(0, 1) is the mean of -1, -1 and 3
+        // over 64, C(1, 1) that of -1, -1 and -9, C(1, 2) that of -1 and 3.
+        let c3 = cubic_higher_order(&[0, 0, 0, 1], 0.001, 5);
+        let (c00, c01, c02, c03) = (24.0 / 256.0, 1.0 / 192.0, 2.0 / 128.0, 3.0 / 64.0);
+        let (c11, c12, c13) = (-11.0 / 192.0, 2.0 / 128.0, 3.0 / 64.0);
+        let (c22, c23, c33) = (-10.0 / 128.0, 3.0 / 64.0, -9.0 / 64.0);
+        #[rustfmt::skip]
+        let wanted = [
+            c00, c01, c02, c03, 0.0,
+            c01, c11, c12, c13, 0.0,
+            c02, c12, c22, c23, 0.0,
+            c03, c13, c23, c33, 0.0,
+            0.0, 0.0, 0.0, 0.0, 0.0,
+        ];
+        assert_close(&c3, &wanted);
     }
 
     #[test]
-    fn test_c3_zero_lag_positive() {
-        // C3(0,0) = E[x^3] which is positive for sparse spikes (skewed)
-        let train = vec![0i32, 0, 0, 0, 0, 0, 0, 0, 0, 1];
-        let c3 = cubic_higher_order(&train, 0.001, 3);
-        assert!(
-            c3[0] > 0.0,
-            "C3(0,0) should be positive for skewed data, got {}",
-            c3[0]
-        );
-    }
-
-    #[test]
-    fn test_c3_constant_zero() {
-        let train = vec![0i32; 100];
-        let c3 = cubic_higher_order(&train, 0.001, 5);
-        assert!(c3.iter().all(|&v| v.abs() < 1e-10), "constant → C3 = 0");
+    fn a_constant_or_empty_train_has_no_cumulant() {
+        assert_close(&cubic_higher_order(&[1; 100], 0.001, 5), &[0.0; 25]);
+        assert_close(&cubic_higher_order(&[], 0.001, 5), &[0.0; 25]);
+        assert!(cubic_higher_order(&[0, 1], 0.001, 0).is_empty());
     }
 }

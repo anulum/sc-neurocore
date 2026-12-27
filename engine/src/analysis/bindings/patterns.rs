@@ -9,13 +9,14 @@
 //! Checked directionality and matrix outputs without zero-width Rayon chunks.
 
 use numpy::{PyArray1, PyArray2, PyArrayMethods};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::arrays::{contiguous, matrix_size, readonly};
 use crate::runtime_control_binding::ensure_parallel_runtime;
 use crate::{analysis::patterns, fixed_point_lif_binding::array_allocation::zeros_2d};
 
-/// Register the existing directionality, order and cumulant functions.
+/// Register the directionality, order and cumulant functions.
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(py_spike_directionality, module)?)?;
     module.add_function(wrap_pyfunction!(py_spike_train_order, module)?)?;
@@ -23,9 +24,8 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-/// Return the serial original nearest-before/after directionality statistic.
-/// Contiguous float64 timestamps are filtered inclusively by the given bounds.
-/// Readonly input and unsorted timestamps retain the original acceptance.
+/// Return how far the first train leads the second one, from arrays of spike times (s).
+/// Times that are not finite and a recording without a length are refused.
 #[pyfunction]
 #[pyo3(signature = (times_a, times_b, t_start=0.0, t_end=1.0))]
 fn py_spike_directionality(
@@ -36,17 +36,18 @@ fn py_spike_directionality(
 ) -> PyResult<f64> {
     let a = readonly(times_a, "times_a")?;
     let b = readonly(times_b, "times_b")?;
-    Ok(patterns::spike_directionality(
+    patterns::spike_directionality(
         contiguous(&a, "times_a")?,
         contiguous(&b, "times_b")?,
         t_start,
         t_end,
-    ))
+    )
+    .map_err(PyValueError::new_err)
 }
 
-/// Return the original antisymmetric train-order matrix from float64 timestamps.
-/// Empty and single-train matrices stay lazy; multiple rows use shared workers.
-/// Allocate final output before workers and preserve original upper-pair ordering.
+/// Return the Spike Train Order of all pairs of trains, from arrays of spike times (s).
+/// Times that are not finite and a recording without a length are refused.
+/// The output is allocated before the workers start; fewer than two trains need no workers.
 #[pyfunction]
 #[pyo3(signature = (times_list, t_start=0.0, t_end=1.0))]
 fn py_spike_train_order(
@@ -66,11 +67,11 @@ fn py_spike_train_order(
     let n = refs.len();
     matrix_size(n, n)?;
     let output = zeros_2d::<f64>(py, n, n)?;
-    if n <= 1 {
-        return Ok(output.unbind());
+    if n > 1 {
+        ensure_parallel_runtime()?;
     }
-    ensure_parallel_runtime()?;
-    let values = patterns::spike_train_order(&refs, t_start, t_end);
+    let values =
+        patterns::spike_train_order(&refs, t_start, t_end).map_err(PyValueError::new_err)?;
     output
         .try_readwrite()?
         .as_slice_mut()?
@@ -78,9 +79,9 @@ fn py_spike_train_order(
     Ok(output.unbind())
 }
 
-/// Return the original third-order cumulant matrix for contiguous int32 samples.
-/// Zero lag width and empty samples return zero matrices without workers.
-/// The existing kernel ignores dt and uses the full sample mean and valid lags.
+/// Return the third-order cumulant matrix of a contiguous int32 train.
+/// Without a lag or a sample the matrix is zero and needs no workers.
+/// `dt` is not used: the lags are numbers of steps.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, max_lag=20))]
 fn py_cubic_higher_order(

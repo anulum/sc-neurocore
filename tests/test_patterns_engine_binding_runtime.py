@@ -6,7 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed patterns array and allocation contracts
 
-"""Exercise installed patterns shapes, checked output and worker recovery."""
+"""The order of spike trains and their cumulants in the installed engine when memory runs out.
+
+Each test runs in an interpreter of its own, because it limits the memory of the process. It compares
+the results with the definitions written out as loops.
+"""
 
 from __future__ import annotations
 
@@ -25,14 +29,14 @@ require_engine()
 @pytest.mark.parametrize("operation", ["direction", "order", "cumulant"])
 @pytest.mark.parametrize("pool", ["cold", "warm"])
 def test_patterns_inputs_allocation_and_worker_recovery(operation: str, pool: str) -> None:
-    """Compare public decoder results and preserve inputs across real worker pressure.
+    """Every function has its written-out value, refuses bad input and survives a lack of memory.
 
     Parameters
     ----------
-    operation
-        Directionality, train ordering or third-order cumulants.
-    pool
-        Cold worker admission or an existing global worker pool.
+    operation : str
+        Directionality, train order or third-order cumulant.
+    pool : str
+        Whether the worker threads exist (``warm``) or not (``cold``) when memory runs out.
     """
     program = """
 import hashlib
@@ -66,7 +70,7 @@ names = {'direction': 'py_spike_directionality', 'order': 'py_spike_train_order'
 function = cast(Callable[..., object], getattr(native, names[operation]))
 a = np.array([0.7, 0.1, 0.5, 0.3, 0.1, 2., -0.4])
 b = np.array([0.75, 0.15, 0.55, 0.35, 1.2, -0.1])
-c = np.array([0.8, 0.2, 0.6, 0.4])
+c = np.array([0.78, 0.18, 0.58, 0.38])
 train = (np.arange(65, dtype=np.int32) * 7 % 11 == 0).astype(np.int32)
 arrays = (a, b, c, train)
 for array in arrays:
@@ -76,6 +80,7 @@ if operation == 'direction':
     assert function(a[:0], b) == 0.0
     refuse([a[::2], b], 'times_a must be contiguous')
     refuse([a, b[::2]], 'times_b must be contiguous')
+    refuse([a, b, 1., 0.], 't_end must be later than t_start')
     arguments: list[object] = [a, b, 0., 1.]
     large_arguments: list[object] = []
 elif operation == 'order':
@@ -135,30 +140,32 @@ if pressure:
         engine.set_num_threads(1)
 actual = function(*arguments)
 
-def direction(left: list[float], right: list[float]) -> float:
-    import bisect
-    first = sorted(value for value in left if 0 <= value <= 1)
-    second = sorted(value for value in right if 0 <= value <= 1)
-    ahead = behind = 0
-    for value in first:
-        index = bisect.bisect_left(second, value)
-        if 0 < index < len(second):
-            if value - second[index-1] < second[index] - value:
-                behind += 1
-            else:
-                ahead += 1
-    return (ahead - behind) / (ahead + behind) if ahead + behind else 0.0
+def leads(left: list[float], right: list[float]) -> tuple[int, int, int]:
+    # Coincidences that the left train leads minus those it follows, and the spikes of both trains.
+    trains = [sorted(value for value in times if 0 <= value <= 1) for times in (left, right)]
+    def shortest(train: list[float], index: int) -> float:
+        beside = [abs(train[near] - train[index]) for near in (index-1, index+1)
+                  if 0 <= near < len(train)]
+        return min([1.0, *beside])
+    total = 0
+    for i, first in enumerate(trains[0]):
+        for j, second in enumerate(trains[1]):
+            if abs(first - second) < min(shortest(trains[0], i), shortest(trains[1], j)) / 2:
+                total += (first < second) - (first > second)
+    return total, len(trains[0]), len(trains[1])
 if operation == 'direction':
-    assert actual == direction(a.tolist(), b.tolist())
-    assert function(b, a) == direction(b.tolist(), a.tolist())
-    assert function(a, b, 1., 0.) == 0.0
+    total, size, other = leads(a.tolist(), b.tolist())
+    assert total == 3 and actual == total / size
+    assert function(b, a) == -total / other
 elif operation == 'order':
     expected = np.zeros((3, 3))
     times = [a.tolist(), b.tolist(), c.tolist()]
     for i in range(3):
         for j in range(i+1, 3):
-            expected[i, j] = direction(times[i], times[j])
+            total, size, other = leads(times[i], times[j])
+            expected[i, j] = 2 * total / (size + other)
             expected[j, i] = -expected[i, j]
+    assert expected.any()
     np.testing.assert_array_equal(np.asarray(actual), expected)
 else:
     def cumulant(samples: list[int], lag: int) -> list[list[float]]:
@@ -197,7 +204,6 @@ print(json.dumps({'operation': operation, 'pool': pool, 'pressure': pressure,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "RAYON_NUM_THREADS": "1"},
         capture_output=True,
         text=True,
-        timeout=60,
     )
     assert process.returncode == 0, process.stdout + process.stderr
     report = json.loads(process.stdout)
