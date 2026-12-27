@@ -4872,7 +4872,7 @@
           "numpy calls",
           "pure numeric calls with multiplicative operators"
         ],
-        "operators": 4,
+        "operators": 6,
         "basis": "a"
       },
       "stubs": [
@@ -4880,7 +4880,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/jax_dense_layer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "7/22",
+          "verbatim_line_share": "4/22",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4889,7 +4889,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/layers/jax_dense_layer.jl",
           "rule": "header",
-          "verbatim_line_share": "7/40",
+          "verbatim_line_share": "4/40",
           "loaders": [],
           "named_by": [],
           "declared": null

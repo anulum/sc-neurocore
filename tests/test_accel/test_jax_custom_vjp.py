@@ -104,6 +104,7 @@ def test_jax_surrogate_loss_rejects_shape_mismatches_before_jax_matmul():
         ([np.ones((2, 2))], np.ones(2), np.ones((1, 2)), "x must be 2-D, got 1-D"),
         ([np.ones((2, 2))], np.ones((1, 2)), np.ones(2), "targets must be 2-D, got 1-D"),
         ([np.ones((2, 2))], np.ones((3, 2)), np.ones((1, 2)), "does not match x batch"),
+        ([np.ones((2, 2))], np.ones((0, 2)), np.ones((0, 2)), "x must not have empty dimensions"),
         ([np.ones(2)], np.ones((1, 2)), np.ones((1, 2)), "must be 2-D, got 1-D"),
         ([np.ones((0, 2))], np.ones((1, 2)), np.ones((1, 2)), "must not have empty dimensions"),
         ([np.ones((2, 2))], np.ones((1, 2)), np.ones((1, 3)), "targets output dimension 3"),
@@ -133,6 +134,12 @@ def test_jax_surrogate_gradient_step_rejects_invalid_learning_rate():
 
     with pytest.raises(ValueError, match="lr"):
         jax_surrogate_gradient_step(weights, x, targets, lr=np.nan)
+
+
+def test_jax_surrogate_gradient_step_rejects_an_empty_batch():
+    """The mean loss of no samples is not a number, and no weight learns from it."""
+    with pytest.raises(ValueError, match="x must not have empty dimensions"):
+        jax_surrogate_gradient_step([np.ones((2, 2))], np.ones((0, 2)), np.ones((0, 2)))
 
 
 def test_custom_vjp_path_supports_jit_vmap_grad():

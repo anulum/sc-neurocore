@@ -21,7 +21,6 @@ max_complexity = 10
 "src/sc_neurocore/accel/ermentrout_kopell_pop.py::normalise_result" = 11
 "src/sc_neurocore/accel/event_recordings.py::decode_nmnist_recording" = 12
 "src/sc_neurocore/accel/go/alpha/__init__.py::simulate_alpha" = 11
-"src/sc_neurocore/accel/jax_backend.py::_validate_surrogate_inputs" = 11
 "src/sc_neurocore/accel/mojo/alpha/__init__.py::simulate_alpha" = 11
 "src/sc_neurocore/accel/resonate_and_fire.py::normalise_result" = 16
 "src/sc_neurocore/accel/sc_adaptive_threshold_map.py::normalise_result" = 12

@@ -155,79 +155,8 @@ if HAS_JAX:
         if not np.isfinite(arr).all():
             raise ValueError(f"{name} must contain only finite values")
 
-    def _validate_surrogate_inputs(
-        weights: list[jax.Array],
-        x: jax.Array,
-        targets: jax.Array,
-        n_steps: int,
-        beta: float,
-        threshold: float,
-        surrogate_path: str,
-    ) -> tuple[list[jax.Array], jax.Array, jax.Array]:
-        _validate_positive_int("n_steps", n_steps)
-        _validate_positive_finite_scalar("beta", beta)
-        _validate_finite_scalar("threshold", threshold)
-
-        if surrogate_path not in JAX_SURROGATE_PATHS:
-            valid = ", ".join(JAX_SURROGATE_PATHS)
-            raise ValueError(f"Unknown surrogate_path {surrogate_path!r}; expected one of: {valid}")
-
-        if len(weights) == 0:
-            raise ValueError("weights must contain at least one layer")
-
-        x_arr = _validate_floating_array("x", x)
-        targets_arr = _validate_floating_array("targets", targets)
-        if x_arr.ndim != 2:
-            raise ValueError(f"x must be 2-D, got {x_arr.ndim}-D")
-        if targets_arr.ndim != 2:
-            raise ValueError(f"targets must be 2-D, got {targets_arr.ndim}-D")
-        if x_arr.shape[0] != targets_arr.shape[0]:
-            raise ValueError(
-                f"targets batch dimension {targets_arr.shape[0]} does not match x batch "
-                f"dimension {x_arr.shape[0]}"
-            )
-        _validate_concrete_finite_array("x", x_arr)
-        _validate_concrete_finite_array("targets", targets_arr)
-
-        validated_weights = []
-        expected_input_dim = x_arr.shape[1]
-        for idx, weight in enumerate(weights):
-            weight_arr = _validate_floating_array(f"weights[{idx}]", weight)
-            if weight_arr.ndim != 2:
-                raise ValueError(f"weights[{idx}] must be 2-D, got {weight_arr.ndim}-D")
-            if 0 in weight_arr.shape:
-                raise ValueError(f"weights[{idx}] must not have empty dimensions")
-            if weight_arr.shape[1] != expected_input_dim:
-                raise ValueError(
-                    f"weights[{idx}] input dimension {weight_arr.shape[1]} does not match "
-                    f"previous layer dimension {expected_input_dim}"
-                )
-            _validate_concrete_finite_array(f"weights[{idx}]", weight_arr)
-            validated_weights.append(weight_arr)
-            expected_input_dim = weight_arr.shape[0]
-
-        if targets_arr.shape[1] != expected_input_dim:
-            raise ValueError(
-                f"targets output dimension {targets_arr.shape[1]} does not match final "
-                f"layer dimension {expected_input_dim}"
-            )
-
-        return validated_weights, x_arr, targets_arr
-
-    def _validate_forward_inputs(
-        weights: list[jax.Array],
-        x: Any,
-        n_steps: int,
-        v_rest: float,
-        v_reset: float,
-        v_threshold: float,
-        alpha: float,
-    ) -> tuple[list[jax.Array], jax.Array]:
-        _validate_positive_int("n_steps", n_steps)
-        _validate_finite_scalar("v_rest", v_rest)
-        _validate_finite_scalar("v_reset", v_reset)
-        _validate_finite_scalar("v_threshold", v_threshold)
-        _validate_positive_finite_scalar("alpha", alpha)
+    def _validate_layers(weights: list[jax.Array], x: Any) -> tuple[list[jax.Array], jax.Array]:
+        """Return the matrices and the input when each one fits the one before."""
         if len(weights) == 0:
             raise ValueError("weights must contain at least one layer")
 
@@ -254,8 +183,59 @@ if HAS_JAX:
             _validate_concrete_finite_array(f"weights[{idx}]", weight_arr)
             validated_weights.append(weight_arr)
             expected_input_dim = weight_arr.shape[0]
-
         return validated_weights, x_arr
+
+    def _validate_surrogate_inputs(
+        weights: list[jax.Array],
+        x: jax.Array,
+        targets: jax.Array,
+        n_steps: int,
+        beta: float,
+        threshold: float,
+        surrogate_path: str,
+    ) -> tuple[list[jax.Array], jax.Array, jax.Array]:
+        _validate_positive_int("n_steps", n_steps)
+        _validate_positive_finite_scalar("beta", beta)
+        _validate_finite_scalar("threshold", threshold)
+
+        if surrogate_path not in JAX_SURROGATE_PATHS:
+            valid = ", ".join(JAX_SURROGATE_PATHS)
+            raise ValueError(f"Unknown surrogate_path {surrogate_path!r}; expected one of: {valid}")
+
+        validated_weights, x_arr = _validate_layers(weights, x)
+        targets_arr = _validate_floating_array("targets", targets)
+        if targets_arr.ndim != 2:
+            raise ValueError(f"targets must be 2-D, got {targets_arr.ndim}-D")
+        if x_arr.shape[0] != targets_arr.shape[0]:
+            raise ValueError(
+                f"targets batch dimension {targets_arr.shape[0]} does not match x batch "
+                f"dimension {x_arr.shape[0]}"
+            )
+        _validate_concrete_finite_array("targets", targets_arr)
+        outputs = validated_weights[-1].shape[0]
+        if targets_arr.shape[1] != outputs:
+            raise ValueError(
+                f"targets output dimension {targets_arr.shape[1]} does not match final "
+                f"layer dimension {outputs}"
+            )
+
+        return validated_weights, x_arr, targets_arr
+
+    def _validate_forward_inputs(
+        weights: list[jax.Array],
+        x: Any,
+        n_steps: int,
+        v_rest: float,
+        v_reset: float,
+        v_threshold: float,
+        alpha: float,
+    ) -> tuple[list[jax.Array], jax.Array]:
+        _validate_positive_int("n_steps", n_steps)
+        _validate_finite_scalar("v_rest", v_rest)
+        _validate_finite_scalar("v_reset", v_reset)
+        _validate_finite_scalar("v_threshold", v_threshold)
+        _validate_positive_finite_scalar("alpha", alpha)
+        return _validate_layers(weights, x)
 
     def _fast_sigmoid_grad(v: jax.Array, beta: jax.Array, threshold: jax.Array) -> jax.Array:
         centered = v - threshold
