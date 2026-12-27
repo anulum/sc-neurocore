@@ -18,7 +18,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-/// Estimate integrated information from a channel-major time series.
+/// Compute the integrated information of a channel-major time series (Barrett and Seth 2011).
 #[pyfunction]
 fn py_phi_star(data: PyReadonlyArray2<'_, f64>, tau: usize) -> PyResult<f64> {
     if !data.is_c_contiguous() {
@@ -35,5 +35,5 @@ fn py_phi_star(data: PyReadonlyArray2<'_, f64>, tau: usize) -> PyResult<f64> {
     let channels: Vec<Vec<f64>> = (0..n_channels)
         .map(|index| flat[index * n_timesteps..(index + 1) * n_timesteps].to_vec())
         .collect();
-    Ok(crate::phi::phi_star(&channels, tau))
+    crate::phi::phi_star(&channels, tau).map_err(PyValueError::new_err)
 }

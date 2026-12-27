@@ -165,7 +165,6 @@
 "src/sc_neurocore/adapters/importers.py" = { DOC105 = 5, DOC203 = 4 }
 "src/sc_neurocore/adapters/neuroml.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/analysis/explainability.py" = { DOC105 = 1 }
-"src/sc_neurocore/analysis/phi_estimation.py" = { DOC105 = 2 }
 "src/sc_neurocore/analysis/spike_stats/dimensionality.py" = { DOC105 = 3, DOC203 = 3 }
 "src/sc_neurocore/arcane_zenith.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/asic_flow/flow.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }

@@ -5904,46 +5904,65 @@ Map spike-vector activity to human-readable semantic concepts.
 ## Module `analysis.phi_estimation`
 
 ### Function `phi_star(data, tau, backend)`
-Geometric integrated information Phi* (Barrett & Seth 2011).
+Compute the integrated information of a time series (Barrett & Seth, 2011).
 
-``Phi* = MI(past; future) - min_partition Σ_k MI(past_k; future_k)`` under the
-Gaussian assumption, with each mutual information a difference of covariance
-log-determinants (Cholesky form).
+A cut divides the channels into two parts. It loses the information
+``phi(cut) = I(past; present) - sum_k I(past_k; present_k)`` between the states of the
+whole system ``tau`` steps apart, less the same information within the two parts. All
+cuts are compared by ``phi(cut) / K(cut)``, where ``K`` is the smaller entropy of the two
+parts, and the result is ``phi`` of the cut with the smallest ratio (equations 0.28 to
+0.34 of the paper). A system whose parts do not influence each other gives 0, whatever the
+order of its channels.
+
+Every information and entropy is that of a Gaussian with the covariance of the data. The
+entropy depends on the unit of the data, so the choice of the cut does too. Data in which a
+part has no entropy above zero are refused when there are more than two channels: one
+channel needs a variance above ``1 / (2 pi e) = 0.0585``.
 
 Parameters
 ----------
-data : numpy.ndarray
-    Shape ``(n_channels, n_timesteps)`` — spike counts or continuous signals.
-tau : int, optional
-    Time lag for the past→future mapping.
-backend : str, optional
-    ``"auto"`` selects the fastest available backend (Rust engine when present,
-    otherwise the NumPy reference); ``"python"``, ``"rust"``, ``"julia"``,
-    ``"go"`` and ``"mojo"`` force a specific path.
+data : np.ndarray&#91;Any, Any&#93;
+    Spike counts or continuous signals, shape ``(n_channels, n_timesteps)``, with at most
+    32 channels. There are ``2 ** (n_channels - 1) - 1`` cuts, so every channel doubles
+    the time.
+tau : int, default=1
+    Number of steps between the past and the present state.
+backend : str, default="auto"
+    ``"python"``, ``"rust"``, ``"julia"``, ``"go"`` or ``"mojo"``; ``"auto"`` takes the Rust
+    engine where it is installed and NumPy otherwise.
 
 Returns
 -------
 float
-    Phi* estimate in nats. Non-negative; ``0`` means fully reducible.
+    Integrated information (nats). It is 0 for fewer than two channels, for
+    ``2 * tau`` steps or fewer, for a channel that does not vary, and where the parts tell
+    more than the whole.
+
+Raises
+------
+ValueError
+    ``tau`` is below one, a value is not finite, there are more than 32 channels, the
+    entropy of a part is not above zero, or the backend is unknown.
 
 ### Function `phi_from_spike_trains(spikes, bin_size, tau, backend)`
-Compute Phi* from binary spike trains by binning into spike counts.
+Compute the integrated information of spike trains from their counts in bins.
 
 Parameters
 ----------
-spikes : numpy.ndarray
-    Shape ``(n_neurons, n_timesteps)``, binary ``{0, 1}``.
-bin_size : int, optional
-    Number of timesteps per bin.
-tau : int, optional
-    Time lag in bins.
-backend : str, optional
-    Forwarded to :func:`phi_star`.
+spikes : np.ndarray&#91;Any, Any&#93;
+    Binary trains, shape ``(n_neurons, n_timesteps)``.
+bin_size : int, default=10
+    Number of time steps per bin. Steps after the last whole bin are left out.
+tau : int, default=1
+    Number of bins between the past and the present state.
+backend : str, default="auto"
+    See :func:`phi_star`.
 
 Returns
 -------
 float
-    Phi* in nats.
+    :func:`phi_star` of the counts (nats), 0 with fewer than ``2 * tau + 2`` bins. Rare
+    spikes in narrow bins are refused there, because their counts hardly vary.
 
 ---
 

@@ -6,59 +6,94 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Phi* integrated information estimation in Rust
 
-//! Barrett & Seth 2011 geometric Phi under Gaussian assumption.
-//! Phi* = MI(past; future) - max_partition sum MI(past_k; future_k)
+//! Integrated information of a time series after Barrett and Seth (2011),
+//! doi:10.1371/journal.pcbi.1001052, under the Gaussian assumption.
 
 use nalgebra::DMatrix;
 
-/// Compute Phi* for a multi-channel time series.
-/// data: `[n_channels][n_timesteps]`, row-major.
-pub fn phi_star(data: &[Vec<f64>], tau: usize) -> f64 {
-    let n = data.len();
-    if n < 2 || data[0].len() <= 2 * tau {
-        return 0.0;
+const JITTER: f64 = 1e-10;
+const MOST_CHANNELS: usize = 32;
+const NO_ENTROPY: &str =
+    "the entropy of a part is not above zero, so the cuts cannot be compared: \
+     take larger units or wider bins, and leave out channels that repeat others";
+
+/// Integrated information (nats) of the channels `data[channel][step]`.
+///
+/// A cut divides the channels into two parts and loses
+/// `phi = I(past; present) - sum_k I(past_k; present_k)` for states `tau` steps apart. The result
+/// is `phi` of the cut with the smallest `phi / K`, where `K` is the smaller entropy of the two
+/// parts (equations 0.28 to 0.34 of the paper), and 0 where the parts tell more than the whole.
+/// Every one of the `2^(n - 1) - 1` cuts is tried.
+///
+/// Fewer than two channels, `2 tau` steps or fewer and a channel that does not vary give 0. A lag
+/// of 0, values that are not finite, more than 32 channels and, for more than two channels, a part
+/// without an entropy above zero are refused.
+pub fn phi_star(data: &[Vec<f64>], tau: usize) -> Result<f64, String> {
+    if tau == 0 {
+        return Err("tau must be a positive integer, got 0".into());
     }
-    let t = data[0].len();
+    if data.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("the data must hold finite numbers".into());
+    }
+    let n = data.len();
+    if n > MOST_CHANNELS {
+        return Err(format!(
+            "at most {MOST_CHANNELS} channels can be cut in every way, got {n}"
+        ));
+    }
+    let t = data.first().map_or(0, Vec::len);
+    let constant = |channel: &Vec<f64>| channel.iter().all(|value| *value == channel[0]);
+    if n < 2 || t <= tau.saturating_mul(2) || data.iter().any(constant) {
+        return Ok(0.0);
+    }
 
-    // Split into past and future
-    let past: Vec<Vec<f64>> = data.iter().map(|ch| ch[..t - tau].to_vec()).collect();
-    let future: Vec<Vec<f64>> = data.iter().map(|ch| ch[tau..].to_vec()).collect();
+    let past = data.iter().map(|channel| channel[..t - tau].to_vec());
+    let present = data.iter().map(|channel| channel[tau..].to_vec());
+    let lagged = covariance_matrix(&past.chain(present).collect::<Vec<_>>(), JITTER);
+    let own = covariance_matrix(data, JITTER);
+    let channels: Vec<usize> = (0..n).collect();
+    let whole = information(&lagged, &channels);
 
-    let mi_whole = gaussian_mi(&past, &future);
-
-    // Minimum information partition: contiguous splits only
-    let mut mi_parts_min = f64::INFINITY;
-    for k in 1..n {
-        let past_a: Vec<Vec<f64>> = past[..k].to_vec();
-        let fut_a: Vec<Vec<f64>> = future[..k].to_vec();
-        let past_b: Vec<Vec<f64>> = past[k..].to_vec();
-        let fut_b: Vec<Vec<f64>> = future[k..].to_vec();
-        let mi_parts = gaussian_mi(&past_a, &fut_a) + gaussian_mi(&past_b, &fut_b);
-        if mi_parts < mi_parts_min {
-            mi_parts_min = mi_parts;
+    let (mut smallest, mut weakest) = (f64::INFINITY, 0.0);
+    for cut in 1..1_u64 << (n - 1) {
+        // Bit c - 1 of the cut puts channel c into the second part; channel 0 stays in the first.
+        let (second, first): (Vec<usize>, Vec<usize>) =
+            channels.iter().partition(|&&c| ((2 * cut) >> c) & 1 == 1);
+        let phi = whole - information(&lagged, &first) - information(&lagged, &second);
+        let (h1, h2) = (entropy(&own, &first), entropy(&own, &second));
+        // Two channels have a single cut, which needs no scale.
+        let scale = if n > 2 { h1.min(h2) } else { 1.0 };
+        if phi.is_nan() || (n > 2 && (h1 + h2).is_nan()) || scale <= 0.0 {
+            return Err(NO_ENTROPY.into());
+        }
+        if phi / scale < smallest {
+            (smallest, weakest) = (phi / scale, phi);
         }
     }
-
-    (mi_whole - mi_parts_min).max(0.0)
+    Ok(weakest.max(0.0))
 }
 
-/// Gaussian mutual information `MI(X;Y) = 0.5 (log|Cov_X| + log|Cov_Y| - log|Cov_XY|)`.
+/// The rows and columns `rows` of a matrix.
+fn block(matrix: &[Vec<f64>], rows: &[usize]) -> Vec<Vec<f64>> {
+    let row = |&i: &usize| rows.iter().map(|&j| matrix[i][j]).collect();
+    rows.iter().map(row).collect()
+}
+
+/// Gaussian mutual information (nats) between the past and the present of the channels `part`.
 ///
-/// The covariances are symmetric positive-definite (regularised with `eps` on the
-/// diagonal), so each log-determinant is taken from a Cholesky factor
-/// (`2 Σ log Lᵢᵢ`). Summing log-determinants is numerically stable where the former
-/// product/ratio of raw determinants would underflow for larger channel counts.
-fn gaussian_mi(x: &[Vec<f64>], y: &[Vec<f64>]) -> f64 {
-    let eps = 1e-10;
-    let cov_x = covariance_matrix(x, eps);
-    let cov_y = covariance_matrix(y, eps);
+/// The first half of the rows of `lagged` holds the past, the second the present. The sums of
+/// logarithms stay finite where the determinants of many channels underflow.
+fn information(lagged: &[Vec<f64>], part: &[usize]) -> f64 {
+    let present: Vec<usize> = part.iter().map(|c| c + lagged.len() / 2).collect();
+    let both = [part, &present[..]].concat();
+    let logdet = |rows: &[usize]| logdet_spd(&block(lagged, rows));
+    0.5 * (logdet(part) + logdet(&present) - logdet(&both))
+}
 
-    let mut xy: Vec<Vec<f64>> = x.to_vec();
-    xy.extend_from_slice(y);
-    let cov_xy = covariance_matrix(&xy, eps);
-
-    let mi = 0.5 * (logdet_spd(&cov_x) + logdet_spd(&cov_y) - logdet_spd(&cov_xy));
-    mi.max(0.0)
+/// Differential entropy (nats) of a Gaussian with the covariance of the channels `part`.
+fn entropy(own: &[Vec<f64>], part: &[usize]) -> f64 {
+    let turn = std::f64::consts::TAU * std::f64::consts::E;
+    0.5 * (part.len() as f64 * turn.ln() + logdet_spd(&block(own, part)))
 }
 
 /// Compute covariance matrix with regularization.
@@ -95,67 +130,101 @@ fn covariance_matrix(data: &[Vec<f64>], eps: f64) -> Vec<Vec<f64>> {
     cov
 }
 
-/// Natural log-determinant of a symmetric positive-definite matrix via Cholesky.
-///
-/// `log|A| = 2 Σ log Lᵢᵢ` where `A = L Lᵀ`. The phi covariances are SPD by
-/// construction (`eps`-regularised), so the Cholesky cannot fail in practice.
+/// Natural log-determinant from a Cholesky factor, NaN unless the matrix is positive definite.
 fn logdet_spd(matrix: &[Vec<f64>]) -> f64 {
     let n = matrix.len();
-    if n == 0 {
-        return 0.0;
-    }
     let flat: Vec<f64> = matrix.iter().flatten().copied().collect();
-    let chol = DMatrix::<f64>::from_row_slice(n, n, &flat)
-        .cholesky()
-        .expect("phi covariance must be symmetric positive-definite");
-    let l = chol.l();
-    2.0 * (0..n).map(|i| l[(i, i)].ln()).sum::<f64>()
+    match DMatrix::<f64>::from_row_slice(n, n, &flat).cholesky() {
+        Some(factor) => 2.0 * factor.l().diagonal().iter().map(|x| x.ln()).sum::<f64>(),
+        None => f64::NAN,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Pseudo-random numbers of unit variance, evenly spread.
+    fn noise(seed: u64, steps: usize) -> Vec<f64> {
+        let mut state = seed;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            ((state >> 11) as f64 / (1_u64 << 53) as f64 - 0.5) * 12.0_f64.sqrt()
+        };
+        (0..steps).map(|_| next()).collect()
+    }
+
+    /// A channel that follows `source` one step later with the correlation 0.6.
+    fn follower(source: &[f64], seed: u64) -> Vec<f64> {
+        let own = noise(seed, source.len());
+        let step = |i: usize| 0.8 * own[i] + if i > 0 { 0.6 * source[i - 1] } else { 0.0 };
+        (0..source.len()).map(step).collect()
+    }
+
+    /// The information of the pair is `-ln(1 - 0.36) / 2`. The error of an estimated coefficient
+    /// is `1 / sqrt(steps)`, which gives 0.005 for the information.
     #[test]
-    fn test_independent_channels_low_phi() {
-        // Independent random channels: Phi should be near zero
-        let data = vec![
-            (0..200).map(|i| (i as f64 * 0.1).sin()).collect(),
-            (0..200).map(|i| (i as f64 * 0.3).cos()).collect(),
-            (0..200).map(|i| (i as f64 * 0.7).sin()).collect(),
-        ];
-        let phi = phi_star(&data, 1);
-        assert!(phi < 0.5, "Expected low Phi for independent, got {phi}");
+    fn two_channels_have_one_cut() {
+        let a = noise(1, 20_000);
+        let b = follower(&a, 2);
+        let phi = phi_star(&[a, b], 1).unwrap();
+        assert!((phi - 0.2231).abs() < 0.02, "{phi}");
+    }
+
+    /// The third channel can be cut off without a loss, wherever it stands.
+    #[test]
+    fn a_channel_of_its_own_leaves_nothing_to_integrate() {
+        let a = noise(1, 20_000);
+        let (b, c) = (follower(&a, 2), noise(3, 20_000));
+        for data in [
+            [a.clone(), b.clone(), c.clone()],
+            [a.clone(), c.clone(), b.clone()],
+            [c, a, b],
+        ] {
+            assert!(phi_star(&data, 1).unwrap() < 0.002);
+        }
+    }
+
+    /// Two pairs that alternate in the order of the channels.
+    #[test]
+    fn parts_need_not_be_neighbours() {
+        let (a, b) = (noise(1, 20_000), noise(2, 20_000));
+        let (c, d) = (follower(&a, 3), follower(&b, 4));
+        assert!(phi_star(&[a, b, c, d], 1).unwrap() < 0.002);
     }
 
     #[test]
-    fn test_correlated_channels_positive_phi() {
-        // Cross-correlated but distinct: Phi should be positive
-        let data = vec![
-            (0..200)
-                .map(|i| (i as f64 * 0.1).sin() + (i as f64 * 0.05).cos() * 0.3)
-                .collect(),
-            (0..200)
-                .map(|i| (i as f64 * 0.1).sin() * 0.8 + (i as f64 * 0.2).sin() * 0.5)
-                .collect(),
-            (0..200)
-                .map(|i| (i as f64 * 0.1).sin() * 0.6 + (i as f64 * 0.15).cos() * 0.7)
-                .collect(),
-        ];
-        let phi = phi_star(&data, 1);
-        assert!(phi >= 0.0, "Expected non-negative Phi, got {phi}");
+    fn systems_without_a_past_or_a_change_give_zero() {
+        assert_eq!(phi_star(&[noise(1, 9)], 1), Ok(0.0));
+        assert_eq!(phi_star(&[], 1), Ok(0.0));
+        assert_eq!(phi_star(&[noise(1, 4), noise(2, 4)], 2), Ok(0.0));
+        let a = noise(1, 50);
+        let b = follower(&a, 2);
+        assert_eq!(phi_star(&[a, b, vec![3.0; 50]], 1), Ok(0.0));
     }
 
     #[test]
-    fn test_single_channel_zero() {
-        let data = vec![vec![1.0, 2.0, 3.0, 4.0, 5.0]];
-        assert_eq!(phi_star(&data, 1), 0.0);
+    fn unusable_data_are_refused() {
+        let data = [noise(1, 50), noise(2, 50), noise(3, 50)];
+        assert!(phi_star(&data, 0).unwrap_err().starts_with("tau must be"));
+        let small = data
+            .each_ref()
+            .map(|c| c.iter().map(|x| 0.1 * x).collect::<Vec<_>>());
+        assert_eq!(phi_star(&small, 1).unwrap_err(), NO_ENTROPY);
+        assert!(phi_star(&small[..2], 1).is_ok());
+        assert!(phi_star(&vec![data[0].clone(); 33], 1)
+            .unwrap_err()
+            .ends_with("got 33"));
+        let [mut a, b, _] = data;
+        a[7] = f64::NAN;
+        assert!(phi_star(&[a, b], 1).unwrap_err().contains("finite"));
     }
 
     #[test]
-    fn test_short_data_zero() {
-        let data = vec![vec![1.0, 2.0], vec![3.0, 4.0]];
-        assert_eq!(phi_star(&data, 1), 0.0);
+    fn a_matrix_that_is_not_positive_definite_has_no_logdet() {
+        assert!(logdet_spd(&[vec![1.0, 2.0], vec![2.0, 1.0]]).is_nan());
     }
 
     #[test]

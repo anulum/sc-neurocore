@@ -389,11 +389,19 @@ benchmark.
 
 `phi_star(...)` and `phi_from_spike_trains(...)` are exported from
 `sc_neurocore.analysis` as the public analysis package surface. `phi_star(...)`
-estimates geometric integrated information following
-Barrett and Seth (2011). It compares Gaussian mutual information between
-past and future whole-system states against contiguous bipartitions and
-returns a non-negative reducibility estimate in nats. This is a tractable
-analysis metric, not a claim about consciousness or intrinsic causal power.
+computes the integrated information that Barrett and Seth (2011) define for
+Gaussian time series. A cut divides the channels into two parts. It loses the
+information that the present of the whole has about its past, less the same
+information of the two parts. All cuts are compared by this loss divided by the
+smaller entropy of the parts, and the result is the loss at the weakest cut in
+nats. It does not depend on the order of the channels. Every channel doubles the
+number of cuts, and at most 32 channels are taken.
+
+The entropy depends on the unit of the data. With more than two channels, data in
+which a part has no entropy above zero are refused; one channel needs a variance
+above 0.0585. Spike counts reach it in wider bins. This is an analysis metric, not
+a claim about consciousness or intrinsic causal power. Oizumi et al. (2016) call
+another measure Phi*.
 
 Each Gaussian mutual information is a difference of covariance
 **log-determinants** taken from Cholesky factors
@@ -403,27 +411,24 @@ determinants underflows for larger channel counts, where the log-determinant for
 stays exact.
 
 `phi_from_spike_trains(...)` bins binary spike trains into spike counts and
-then applies `phi_star(...)` at the requested lag. The estimator is suitable
-for small analysis windows and coarse-grained spike-train diagnostics; it is
-not a full IIT minimum-information-partition search.
+then applies `phi_star(...)` at the requested lag. It searches the weakest cut
+into two parts, not every partition that integrated information theory considers.
 
 **Polyglot chain.** `phi_star(..., backend=...)` runs the same estimator across
 five backends (NumPy / Rust / Julia / Go / Mojo), agreeing to floating-point
-round-off (Rust, Julia, Go ~1e-15; Mojo ~1e-10). `backend="auto"` prefers the
-Rust engine when present, otherwise the NumPy reference. On the reference
-workload (`benchmarks/bench_phi.py`, i5-11600K, shielded cores) every compiled
-backend beats NumPy: Rust ~7x, Julia ~4.4x, Mojo ~3.5x, Go ~3.0x.
+round-off. `backend="auto"` prefers the Rust engine when present, otherwise the
+NumPy reference. `benchmarks/results/bench_phi.json` was recorded with an earlier
+algorithm that tried fewer cuts, so it gives no speed for the present code.
 
 The public contract is tested as follows:
 
-- independent continuous channels produce near-zero Phi* within finite-sample
-  tolerance;
-- correlated channels produce positive Phi*;
-- two-channel results are invariant to channel ordering;
-- single-channel and too-short inputs return `0.0`;
-- Phi* is always non-negative;
-- correlated spike trains pass through the binning adapter;
-- independent random spike trains remain low-Phi under the maintained bound;
+- the loss at the weakest cut equals the one from linear regressions over all cuts;
+- a channel that follows another shares the information of a Gaussian pair;
+- a channel without couplings can be cut off, wherever it stands;
+- the order of the channels does not matter;
+- single-channel, constant and too-short inputs return `0.0`;
+- counts of spike trains give the value of their bins;
+- unusable data are refused with a reason;
 - the Rust, Julia, Go and Mojo backends match the NumPy reference (gated parity
   tests).
 

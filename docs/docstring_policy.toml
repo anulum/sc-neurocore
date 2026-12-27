@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6611
+expected_file_count = 6612
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -799,6 +799,10 @@ rationale = "New test file: the fixed-point learning rule as its documentation s
 [[file]]
 path = "tests/test_patterns_engine_binding.py"
 rationale = "Each case says which property of the published method it holds."
+
+[[file]]
+path = "tests/test_phi_engine_bindings.py"
+rationale = "Check values, shapes and refusals of the integrated information of the engine."
 
 [[file]]
 path = "tests/test_poisson_count_decoders.py"

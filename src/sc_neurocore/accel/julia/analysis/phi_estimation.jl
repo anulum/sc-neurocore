@@ -6,35 +6,43 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Julia acceleration for analysis/phi_estimation
 #
-# Geometric integrated information Phi* (Barrett & Seth 2011) under the Gaussian
+# Integrated information of a time series (Barrett & Seth 2011) under the Gaussian
 # assumption. Mutual information is a difference of covariance log-determinants
-# taken from Cholesky factors (LAPACK via Julia's LinearAlgebra), matching the
-# NumPy reference and the Rust, Go and Mojo backends within float64 round-off.
+# taken from Cholesky factors. The dispatcher checks the data and turns a result of
+# NaN into a refusal.
 
 module PhiAccel
 
 using Statistics, LinearAlgebra
 
-# log|A| for a symmetric positive-definite matrix via Cholesky.
-logdet_spd(cov) = logdet(cholesky(Symmetric(cov)))
-
-# Gaussian mutual information MI(X;Y) = 0.5 (log|Cov_X| + log|Cov_Y| - log|Cov_XY|).
-# Covariances use the unbiased (ddof=1) estimator with a 1e-10 diagonal jitter.
-function gaussian_mi(x, y)
-    eps = 1e-10
-    cov_x = cov(x; dims=2) + eps * I
-    cov_y = cov(y; dims=2) + eps * I
-    cov_xy = cov(vcat(x, y); dims=2) + eps * I
-    mi = 0.5 * (logdet_spd(cov_x) + logdet_spd(cov_y) - logdet_spd(cov_xy))
-    return max(0.0, mi)
+# log|A| from a Cholesky factor, NaN unless A is positive definite.
+function logdet_spd(a)
+    factor = cholesky(Symmetric(a); check=false)
+    return issuccess(factor) ? logdet(factor) : NaN
 end
+
+# Unbiased covariance of the rows with 1e-10 added to every variance.
+covariance(rows) = cov(rows; dims=2) + 1e-10 * I
+
+# Gaussian mutual information between the past and the present of the channels in
+# `part`; the first half of the rows of `lagged` holds the past.
+function information(lagged, part)
+    present = part .+ size(lagged, 1) ÷ 2
+    both = vcat(part, present)
+    return 0.5 * (
+        logdet_spd(lagged[part, part]) + logdet_spd(lagged[present, present]) -
+        logdet_spd(lagged[both, both])
+    )
+end
+
+# Differential entropy of a Gaussian with the covariance of the channels in `part`.
+entropy(own, part) = 0.5 * (length(part) * log(2 * pi * exp(1)) + logdet_spd(own[part, part]))
 
 """
     phi_star(data, tau)
 
-Geometric Phi* for a `(n_channels, n_timesteps)` matrix. Returns a non-negative
-`Float64`; `0` means fully reducible. Bipartitions are the contiguous splits
-`{1..k} | {k+1..n}`.
+`phi` of the cut with the smallest `phi / K` for a `(n_channels, n_timesteps)` matrix, 0 where
+the parts tell more than the whole, and `NaN` where a part has no entropy above zero.
 """
 function phi_star(data_in, tau_in)
     data = Matrix{Float64}(data_in)
@@ -44,18 +52,27 @@ function phi_star(data_in, tau_in)
         return 0.0
     end
 
-    past = data[:, 1:(t - tau)]
-    future = data[:, (1 + tau):t]
+    lagged = covariance(vcat(data[:, 1:(t - tau)], data[:, (1 + tau):t]))
+    own = covariance(data)
+    channels = collect(1:n)
+    whole = information(lagged, channels)
 
-    mi_whole = gaussian_mi(past, future)
-    mi_parts_min = Inf
-    for k in 1:(n - 1)
-        mi_a = gaussian_mi(past[1:k, :], future[1:k, :])
-        mi_b = gaussian_mi(past[(k + 1):n, :], future[(k + 1):n, :])
-        mi_parts_min = min(mi_parts_min, mi_a + mi_b)
+    smallest, weakest = Inf, 0.0
+    for cut in 1:(2^(n - 1) - 1)
+        # Bit c - 2 of the cut puts channel c into the second part; channel 1 stays in the first.
+        second = [((2 * cut) >> (c - 1)) & 1 == 1 for c in channels]
+        parts = (channels[.!second], channels[second])
+        phi = whole - information(lagged, parts[1]) - information(lagged, parts[2])
+        # Two channels have a single cut, which needs no scale.
+        scale = n > 2 ? min(entropy(own, parts[1]), entropy(own, parts[2])) : 1.0
+        if isnan(phi) || !(scale > 0)
+            return NaN
+        end
+        if phi / scale < smallest
+            smallest, weakest = phi / scale, phi
+        end
     end
-
-    return max(0.0, mi_whole - mi_parts_min)
+    return max(0.0, weakest)
 end
 
 end # module PhiAccel

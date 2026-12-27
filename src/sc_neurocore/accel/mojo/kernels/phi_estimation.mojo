@@ -10,10 +10,10 @@
 #   cd src/sc_neurocore/accel/mojo/kernels
 #   mojo build --emit shared-lib -o libphi.so phi_estimation.mojo
 #
-# Geometric integrated information Phi* (Barrett & Seth 2011) under the Gaussian
+# Integrated information of a time series (Barrett & Seth 2011) under the Gaussian
 # assumption. Mutual information is a difference of covariance log-determinants
-# taken from Cholesky factors, matching the NumPy, Rust, Julia and Go backends
-# within float64 round-off. The lone result is returned through an output address
+# taken from Cholesky factors. The dispatcher checks the data and turns a result of
+# NaN into a refusal. The lone result is returned through an output address
 # (Mojo 0.26 @export: every array arg is a raw int64 address).
 
 from std.memory import UnsafePointer, alloc
@@ -60,7 +60,7 @@ def _cholesky(a: F64Ptr, n: Int, l: F64Ptr):
             l[i * n + j] = s * inv
 
 
-# log|A| = 2 Σ log Lᵢᵢ for an SPD matrix via Cholesky.
+# log|A| = 2 Σ log Lᵢᵢ; the square root of a negative pivot makes it NaN.
 def _logdet_spd(a: F64Ptr, n: Int) -> Float64:
     var l = _alloc(n * n)
     _cholesky(a, n, l)
@@ -95,33 +95,71 @@ def _covariance(data: F64Ptr, n_rows: Int, n_cols: Int, eps: Float64, cov_out: F
     _free(means)
 
 
-# Gaussian mutual information MI(X;Y) = 0.5 (log|Cov_X| + log|Cov_Y| - log|Cov_XY|).
-def _gaussian_mi(x: F64Ptr, nx: Int, y: F64Ptr, ny: Int, n_cols: Int) -> Float64:
-    var eps: Float64 = 1e-10
-    var cov_x = _alloc(nx * nx)
-    _covariance(x, nx, n_cols, eps, cov_x)
-    var cov_y = _alloc(ny * ny)
-    _covariance(y, ny, n_cols, eps, cov_y)
+# Log-determinant of the rows and columns `rows` (m of them) of `cov` (n × n).
+def _block_logdet(cov: F64Ptr, n: Int, rows: List[Int]) -> Float64:
+    var m = len(rows)
+    var block = _alloc(m * m)
+    for i in range(m):
+        for j in range(m):
+            block[i * m + j] = cov[rows[i] * n + rows[j]]
+    var logdet = _logdet_spd(block, m)
+    _free(block)
+    return logdet
 
-    var nxy = nx + ny
-    var xy = _alloc(nxy * n_cols)
-    for i in range(nx):
-        for t in range(n_cols):
-            xy[i * n_cols + t] = x[i * n_cols + t]
-    for i in range(ny):
-        for t in range(n_cols):
-            xy[(nx + i) * n_cols + t] = y[i * n_cols + t]
-    var cov_xy = _alloc(nxy * nxy)
-    _covariance(xy, nxy, n_cols, eps, cov_xy)
 
-    var mi = 0.5 * (_logdet_spd(cov_x, nx) + _logdet_spd(cov_y, ny) - _logdet_spd(cov_xy, nxy))
-    _free(cov_x)
-    _free(cov_y)
-    _free(xy)
-    _free(cov_xy)
-    if mi < 0.0:
-        mi = 0.0
-    return mi
+# Gaussian mutual information between the past and the present of the channels in
+# `part`; `lagged` is the covariance (2n × 2n) of all pasts followed by all presents.
+def _information(lagged: F64Ptr, n: Int, part: List[Int]) -> Float64:
+    var present = List[Int]()
+    var both = List[Int]()
+    for i in range(len(part)):
+        both.append(part[i])
+    for i in range(len(part)):
+        present.append(part[i] + n)
+        both.append(part[i] + n)
+    var apart = _block_logdet(lagged, 2 * n, part) + _block_logdet(lagged, 2 * n, present)
+    return 0.5 * (apart - _block_logdet(lagged, 2 * n, both))
+
+
+# Differential entropy of a Gaussian with the covariance of the channels in `part`.
+def _entropy(own: F64Ptr, n: Int, part: List[Int]) -> Float64:
+    var two_pi_e: Float64 = 17.079468445347132
+    return 0.5 * (Float64(len(part)) * log(two_pi_e) + _block_logdet(own, n, part))
+
+
+# phi of the cut with the smallest phi / K from the covariances of the lagged and
+# of the plain data, NaN where a part has no entropy above zero.
+def _weakest_cut(lagged: F64Ptr, own: F64Ptr, n: Int) -> Float64:
+    var channels = List[Int]()
+    for c in range(n):
+        channels.append(c)
+    var whole = _information(lagged, n, channels)
+    var weakest: Float64 = 0.0
+    var smallest: Float64 = 0.0
+    for cut in range(1, 1 << (n - 1)):
+        # Bit c - 1 of the cut puts channel c into the second part; channel 0 stays in the first.
+        var first = List[Int]()
+        var second = List[Int]()
+        for c in range(n):
+            if ((2 * cut) >> c) & 1 == 1:
+                second.append(c)
+            else:
+                first.append(c)
+        var phi = whole - _information(lagged, n, first) - _information(lagged, n, second)
+        # Two channels have a single cut, which needs no scale.
+        var scale: Float64 = 1.0
+        if n > 2:
+            var h1 = _entropy(own, n, first)
+            var h2 = _entropy(own, n, second)
+            scale = h1 if h1 < h2 else h2
+            if h1 != h1 or h2 != h2 or scale <= 0.0:
+                return sqrt(Float64(-1.0))
+        if phi != phi:
+            return phi
+        if cut == 1 or phi / scale < smallest:
+            smallest = phi / scale
+            weakest = phi
+    return weakest if weakest > 0.0 else 0.0
 
 
 @export
@@ -137,28 +175,17 @@ def phi_star_c(
         return
 
     var tp = t_len - tau
-    var past = _alloc(n * tp)
-    var future = _alloc(n * tp)
+    var rows = _alloc(2 * n * tp)
     for i in range(n):
         for c in range(tp):
-            past[i * tp + c] = data[i * t_len + c]
-            future[i * tp + c] = data[i * t_len + tau + c]
-
-    var mi_whole = _gaussian_mi(past, n, future, n, tp)
-    var mi_parts_min: Float64 = 0.0
-    var first = True
-    for k in range(1, n):
-        var mi_a = _gaussian_mi(past, k, future, k, tp)
-        var mi_b = _gaussian_mi(past + k * tp, n - k, future + k * tp, n - k, tp)
-        var mi_parts = mi_a + mi_b
-        if first or mi_parts < mi_parts_min:
-            mi_parts_min = mi_parts
-            first = False
-
-    var phi = mi_whole - mi_parts_min
-    if phi < 0.0:
-        phi = 0.0
-    out[0] = phi
-
-    _free(past)
-    _free(future)
+            rows[i * tp + c] = data[i * t_len + c]
+            rows[(n + i) * tp + c] = data[i * t_len + tau + c]
+    var eps: Float64 = 1e-10
+    var lagged = _alloc(4 * n * n)
+    _covariance(rows, 2 * n, tp, eps, lagged)
+    var own = _alloc(n * n)
+    _covariance(data, n, t_len, eps, own)
+    out[0] = _weakest_cut(lagged, own, n)
+    _free(rows)
+    _free(lagged)
+    _free(own)

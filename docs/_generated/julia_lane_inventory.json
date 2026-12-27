@@ -611,7 +611,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/analysis/phi_estimation.jl",
-      "sha256": "14f6ac6ccc4d5616a28f2f2212bccf1b00e902577f0b9f89da23521dd6d9f530",
+      "sha256": "a8e48a6958e603c0b969bca438e9f8649ea67c3083d04fad7acace92b476848a",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9418,7 +9418,7 @@
     },
     {
       "python": "src/sc_neurocore/analysis/phi_estimation.py",
-      "line": 118,
+      "line": 131,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/phi_estimation.jl"
     },

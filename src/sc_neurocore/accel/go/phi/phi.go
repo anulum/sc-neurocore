@@ -8,10 +8,10 @@
 
 // Package main exposes a C-ABI shared library
 // (`go build -buildmode=c-shared -o libphi.so`) that the Python dispatcher loads
-// via ctypes. phi_star_c computes the geometric integrated information Phi*
+// via ctypes. phi_star_c computes the integrated information of a time series
 // (Barrett & Seth 2011) under the Gaussian assumption: mutual information is a
-// difference of covariance log-determinants taken from Cholesky factors, matching
-// the NumPy, Rust, Julia and Mojo backends within float64 round-off.
+// difference of covariance log-determinants taken from Cholesky factors. The
+// dispatcher checks the data and turns a result of NaN into a refusal.
 package main
 
 /*
@@ -50,11 +50,11 @@ func cholesky(a []float64, n int) ([]float64, bool) {
 	return l, true
 }
 
-// logdetSpd returns log|A| = 2 sum log L_ii for an SPD matrix via Cholesky.
+// logdetSpd returns log|A| = 2 sum log L_ii, NaN unless A is positive definite.
 func logdetSpd(cov []float64, n int) float64 {
 	l, ok := cholesky(cov, n)
 	if !ok {
-		panic("logdetSpd: covariance is not positive definite")
+		return math.NaN()
 	}
 	s := 0.0
 	for i := 0; i < n; i++ {
@@ -91,51 +91,78 @@ func covariance(data []float64, nRows, nCols int, eps float64) []float64 {
 	return cov
 }
 
-// gaussianMI returns MI(X;Y) = 0.5 (log|Cov_X| + log|Cov_Y| - log|Cov_XY|).
-func gaussianMI(x []float64, nx int, y []float64, ny int, nCols int) float64 {
-	eps := 1e-10
-	covX := covariance(x, nx, nCols, eps)
-	covY := covariance(y, ny, nCols, eps)
-
-	nxy := nx + ny
-	xy := make([]float64, nxy*nCols)
-	for i := 0; i < nx; i++ {
-		copy(xy[i*nCols:(i+1)*nCols], x[i*nCols:(i+1)*nCols])
+// blockLogdet returns the log-determinant of the rows and columns in rows of cov (n x n).
+func blockLogdet(cov []float64, n int, rows []int) float64 {
+	m := len(rows)
+	block := make([]float64, m*m)
+	for i, r := range rows {
+		for j, c := range rows {
+			block[i*m+j] = cov[r*n+c]
+		}
 	}
-	for i := 0; i < ny; i++ {
-		copy(xy[(nx+i)*nCols:(nx+i+1)*nCols], y[i*nCols:(i+1)*nCols])
-	}
-	covXY := covariance(xy, nxy, nCols, eps)
-
-	mi := 0.5 * (logdetSpd(covX, nx) + logdetSpd(covY, ny) - logdetSpd(covXY, nxy))
-	return math.Max(0.0, mi)
+	return logdetSpd(block, m)
 }
 
-// phiStar computes geometric Phi* for a flat row-major (n x tLen) matrix.
+// information returns the Gaussian mutual information between the past and the
+// present of the channels in part; lagged is the covariance (2n x 2n) of all
+// pasts followed by all presents.
+func information(lagged []float64, n int, part []int) float64 {
+	present := make([]int, len(part))
+	for i, c := range part {
+		present[i] = c + n
+	}
+	both := append(append([]int{}, part...), present...)
+	return 0.5 * (blockLogdet(lagged, 2*n, part) + blockLogdet(lagged, 2*n, present) -
+		blockLogdet(lagged, 2*n, both))
+}
+
+// entropy returns the differential entropy of a Gaussian with the covariance of
+// the channels in part.
+func entropy(own []float64, n int, part []int) float64 {
+	return 0.5 * (float64(len(part))*math.Log(2*math.Pi*math.E) + blockLogdet(own, n, part))
+}
+
+// phiStar returns phi of the cut with the smallest phi / K for a flat row-major
+// (n x tLen) matrix, and NaN where a part has no entropy above zero.
 func phiStar(data []float64, n, tLen, tau int) float64 {
 	if n < 2 || 2*tau >= tLen {
 		return 0.0
 	}
+	const eps = 1e-10
 	tp := tLen - tau
-	past := make([]float64, n*tp)
-	future := make([]float64, n*tp)
+	rows := make([]float64, 2*n*tp)
+	channels := make([]int, n)
 	for i := 0; i < n; i++ {
-		for c := 0; c < tp; c++ {
-			past[i*tp+c] = data[i*tLen+c]
-			future[i*tp+c] = data[i*tLen+tau+c]
-		}
+		channels[i] = i
+		copy(rows[i*tp:(i+1)*tp], data[i*tLen:i*tLen+tp])
+		copy(rows[(n+i)*tp:(n+i+1)*tp], data[i*tLen+tau:(i+1)*tLen])
 	}
+	lagged := covariance(rows, 2*n, tp, eps)
+	own := covariance(data, n, tLen, eps)
+	whole := information(lagged, n, channels)
 
-	miWhole := gaussianMI(past, n, future, n, tp)
-	miPartsMin := math.Inf(1)
-	for k := 1; k < n; k++ {
-		miA := gaussianMI(past[:k*tp], k, future[:k*tp], k, tp)
-		miB := gaussianMI(past[k*tp:], n-k, future[k*tp:], n-k, tp)
-		if mp := miA + miB; mp < miPartsMin {
-			miPartsMin = mp
+	smallest, weakest := math.Inf(1), 0.0
+	for cut := uint64(1); cut < uint64(1)<<(n-1); cut++ {
+		// Bit c-1 of the cut puts channel c into the second part; channel 0 stays in the first.
+		var parts [2][]int
+		for _, c := range channels {
+			side := (2 * cut >> c) & 1
+			parts[side] = append(parts[side], c)
+		}
+		phi := whole - information(lagged, n, parts[0]) - information(lagged, n, parts[1])
+		// Two channels have a single cut, which needs no scale.
+		scale := 1.0
+		if n > 2 {
+			scale = math.Min(entropy(own, n, parts[0]), entropy(own, n, parts[1]))
+		}
+		if math.IsNaN(phi) || math.IsNaN(scale) || scale <= 0 {
+			return math.NaN()
+		}
+		if phi/scale < smallest {
+			smallest, weakest = phi/scale, phi
 		}
 	}
-	return math.Max(0.0, miWhole-miPartsMin)
+	return math.Max(0.0, weakest)
 }
 
 //export phi_star_c
