@@ -1016,19 +1016,21 @@ fn py_synfire_chain_detection(
 
 // ── Surrogates PyO3 wrappers (P0-A: spike_stats/surrogates) ─────
 
+/// Return the train with the intervals between its spikes in a random order.
 #[pyfunction]
 #[pyo3(signature = (binary_train, seed=0))]
 fn py_surrogate_isi_shuffle(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     seed: u64,
-) -> Py<PyArray1<i32>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::surrogates::surrogate_isi_shuffle(data, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<i32>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let surrogate = analysis::surrogates::surrogate_isi_shuffle(train, seed);
+    Ok(surrogate.into_pyarray(py).into())
 }
 
+/// Return the train with every spike moved by up to `dither_ms` to either side.
+/// A useless duration is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dither_ms=5.0, dt=0.001, seed=0))]
 fn py_surrogate_dither(
@@ -1037,13 +1039,15 @@ fn py_surrogate_dither(
     dither_ms: f64,
     dt: f64,
     seed: u64,
-) -> Py<PyArray1<i32>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::surrogates::surrogate_dither(data, dither_ms, dt, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<i32>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let surrogate = analysis::surrogates::surrogate_dither(train, dither_ms, dt, seed)
+        .map_err(PyValueError::new_err)?;
+    Ok(surrogate.into_pyarray(py).into())
 }
 
+/// Return a Poisson spike train with a constant rate.
+/// A useless duration is refused.
 #[pyfunction]
 #[pyo3(signature = (rate_hz, duration_s, dt=0.001, seed=0))]
 fn py_homogeneous_poisson(
@@ -1052,12 +1056,14 @@ fn py_homogeneous_poisson(
     duration_s: f64,
     dt: f64,
     seed: u64,
-) -> Py<PyArray1<f64>> {
-    analysis::surrogates::homogeneous_poisson(rate_hz, duration_s, dt, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let train = analysis::surrogates::homogeneous_poisson(rate_hz, duration_s, dt, seed)
+        .map_err(PyValueError::new_err)?;
+    Ok(train.into_pyarray(py).into())
 }
 
+/// Return a spike train whose intervals are drawn from a gamma distribution.
+/// A useless duration and a shape that is not above zero are refused.
 #[pyfunction]
 #[pyo3(signature = (rate_hz, shape, duration_s, dt=0.001, seed=0))]
 fn py_gamma_process(
@@ -1067,12 +1073,14 @@ fn py_gamma_process(
     duration_s: f64,
     dt: f64,
     seed: u64,
-) -> Py<PyArray1<f64>> {
-    analysis::surrogates::gamma_process(rate_hz, shape, duration_s, dt, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let train = analysis::surrogates::gamma_process(rate_hz, shape, duration_s, dt, seed)
+        .map_err(PyValueError::new_err)?;
+    Ok(train.into_pyarray(py).into())
 }
 
+/// Return the bursts of a compound Poisson process as a train of single spikes.
+/// A useless duration and a negative or infinite mean burst are refused.
 #[pyfunction]
 #[pyo3(signature = (rate_hz, burst_mean, duration_s, dt=0.001, seed=0))]
 fn py_compound_poisson_process(
@@ -1082,25 +1090,32 @@ fn py_compound_poisson_process(
     duration_s: f64,
     dt: f64,
     seed: u64,
-) -> Py<PyArray1<f64>> {
-    analysis::surrogates::compound_poisson_process(rate_hz, burst_mean, duration_s, dt, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let train =
+        analysis::surrogates::compound_poisson_process(rate_hz, burst_mean, duration_s, dt, seed)
+            .map_err(PyValueError::new_err)?;
+    Ok(train.into_pyarray(py).into())
 }
 
+/// Return the train with every spike moved within the joint distribution of its two intervals.
+/// A useless duration is refused.
 #[pyfunction]
-#[pyo3(signature = (binary_train, seed=0))]
+#[pyo3(signature = (binary_train, seed=0, dither_ms=10.0, dt=0.001))]
 fn py_surrogate_joint_isi(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     seed: u64,
-) -> Py<PyArray1<i32>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::surrogates::surrogate_joint_isi(data, seed)
-        .into_pyarray(py)
-        .into()
+    dither_ms: f64,
+    dt: f64,
+) -> PyResult<Py<PyArray1<i32>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let surrogate = analysis::surrogates::surrogate_joint_isi(train, seed, dither_ms, dt)
+        .map_err(PyValueError::new_err)?;
+    Ok(surrogate.into_pyarray(py).into())
 }
 
+/// Return the train with the steps inside every bin in a random order.
+/// A bin without a step is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, bin_size=10, seed=0))]
 fn py_surrogate_bin_shuffling(
@@ -1108,25 +1123,27 @@ fn py_surrogate_bin_shuffling(
     binary_train: PyReadonlyArray1<'_, i32>,
     bin_size: usize,
     seed: u64,
-) -> Py<PyArray1<i32>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::surrogates::surrogate_bin_shuffling(data, bin_size, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<i32>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let surrogate = analysis::surrogates::surrogate_bin_shuffling(train, bin_size, seed)
+        .map_err(PyValueError::new_err)?;
+    Ok(surrogate.into_pyarray(py).into())
 }
 
+/// Return the train shifted by up to `max_shift` steps to either side, round the end.
+/// A negative shift is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, max_shift=50, seed=0))]
 fn py_surrogate_spike_train_shifting(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
-    max_shift: usize,
+    max_shift: i64,
     seed: u64,
-) -> Py<PyArray1<i32>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::surrogates::surrogate_spike_train_shifting(data, max_shift, seed)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<i32>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let surrogate = analysis::surrogates::surrogate_spike_train_shifting(train, max_shift, seed)
+        .map_err(PyValueError::new_err)?;
+    Ok(surrogate.into_pyarray(py).into())
 }
 
 // ── Temporal PyO3 wrappers (P0-A: spike_stats/temporal) ─────────

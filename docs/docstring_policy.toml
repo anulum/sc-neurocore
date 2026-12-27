@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6619
+expected_file_count = 6620
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1063,6 +1063,10 @@ rationale = "The project list, the history and the next save agree on what is st
 [[file]]
 path = "tests/test_studio_workspace_revision_identity.py"
 rationale = "A revision file is taken only for the project and the number that it states itself."
+
+[[file]]
+path = "tests/test_surrogates_engine_binding.py"
+rationale = "Compare surrogate trains and point processes of the engine with what Python keeps and refuses."
 
 [[file]]
 path = "tests/test_synapse_engine_parity.py"
