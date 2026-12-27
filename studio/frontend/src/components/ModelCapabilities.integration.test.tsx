@@ -9,6 +9,7 @@
 // @vitest-environment happy-dom
 
 import type { Window } from "happy-dom";
+import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { act } from "react";
@@ -35,11 +36,13 @@ let root: Root;
 
 /** The models of the cases: one that goes the whole way, and one whose way ends after the first step. */
 const WHOLE = "LapicqueNeuron", FIRST = "HodgkinHuxleyNeuron";
+/** The targets this host can route: the service offers a target only where its tool is installed. */
+const ROUTED = ["ice40", "ecp5"].filter((target) => spawnSync(`nextpnr-${target}`, ["--version"]).status === 0);
 const WHOLE_ROWS = [
   "✓ compile — map · Q8.8, Q16.16",
   "✓ co-simulate — map Q8.8, map Q16.16",
   "✓ synthesise — ice40, ecp5, gowin, xilinx",
-  "✓ place & route — ice40, ecp5",
+  `✓ place & route — ${ROUTED.join(", ")}`,
   expect.stringMatching(/^✗ formal — not available: the Studio has no route that runs a formal job; .+ \(catalogue job sc_\w+: .+ to depth [0-9]+\)$/),
 ];
 const FIRST_ROWS = [
