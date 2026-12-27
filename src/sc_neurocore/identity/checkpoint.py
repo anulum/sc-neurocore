@@ -29,6 +29,10 @@ _STATE = {
     "inhibitory": ("v", "h", "n"),
     "memory": ("x", "y", "z"),
 }
+#: The six projections, each with weights of its own.
+_PROJECTIONS = ("proj_ee", "proj_ei", "proj_ie", "proj_em", "proj_me", "proj_ii")
+#: Steps of the spike history that a file, and a merged substrate, hold.
+MAX_HISTORY = 2000
 
 
 class Checkpoint:
@@ -68,7 +72,7 @@ class Checkpoint:
         stdp_pre = getattr(substrate.proj_ee, "_pre_trace", np.array([]))
         stdp_post = getattr(substrate.proj_ee, "_post_trace", np.array([]))
 
-        history_len = min(len(substrate.spike_history), 2000)
+        history_len = min(len(substrate.spike_history), MAX_HISTORY)
         if history_len > 0:
             spike_history = np.array(substrate.spike_history[-history_len:], dtype=np.int8)
         else:
@@ -177,45 +181,61 @@ class Checkpoint:
         return substrate
 
     @staticmethod
-    def merge(paths: list[str]) -> Any:
-        """Merge multiple checkpoints by averaging weights and concatenating history."""
+    def merge(paths: list[str]) -> IdentitySubstrate:
+        """Merge sessions of one network by averaging their weights and joining their history.
+
+        The neurons, the traces and the undelivered spikes are those of the first file. The spike
+        history holds the last 2000 steps of all files, and the step counts are added.
+
+        Parameters
+        ----------
+        paths : list[str]
+            Files that :meth:`save` wrote, from substrates with the same sizes and seed.
+
+        Returns
+        -------
+        IdentitySubstrate
+            The merged substrate.
+
+        Raises
+        ------
+        ValueError
+            There is no path, or the files hold networks with different connections, whose
+            weights belong to different synapses.
+        """
         if not paths:
             raise ValueError("No checkpoint paths provided")
-        if len(paths) == 1:
-            return Checkpoint.load(paths[0])
-
         base = Checkpoint.load(paths[0])
-        ee_data_sum = base.proj_ee.data.copy()
-        ei_data_sum = base.proj_ei.data.copy()
-        ie_data_sum = base.proj_ie.data.copy()
-        em_data_sum = base.proj_em.data.copy()
-        me_data_sum = base.proj_me.data.copy()
-        ii_data_sum = base.proj_ii.data.copy()
-        all_history = list(base.spike_history)
+        if len(paths) == 1:
+            return base
 
-        for p in paths[1:]:
-            other = Checkpoint.load(p)
-            ee_data_sum += other.proj_ee.data
-            ei_data_sum += other.proj_ei.data
-            ie_data_sum += other.proj_ie.data
-            em_data_sum += other.proj_em.data
-            me_data_sum += other.proj_me.data
-            ii_data_sum += other.proj_ii.data
-            all_history.extend(other.spike_history)
+        sums = {name: getattr(base, name).data.copy() for name in _PROJECTIONS}
+        history = list(base.spike_history)
+        for path in paths[1:]:
+            other = Checkpoint.load(path)
+            if not _same_connections(base, other):
+                raise ValueError(
+                    f"{path} holds a network with other connections than {paths[0]}; "
+                    "only sessions of a substrate with the same sizes and seed can be merged"
+                )
+            for name in _PROJECTIONS:
+                sums[name] += getattr(other, name).data
+            history.extend(other.spike_history)
+            base._total_steps += other._total_steps
 
-        n = len(paths)
-        base.proj_ee.data[:] = ee_data_sum / n
-        base.proj_ei.data[:] = ei_data_sum / n
-        base.proj_ie.data[:] = ie_data_sum / n
-        base.proj_em.data[:] = em_data_sum / n
-        base.proj_me.data[:] = me_data_sum / n
-        base.proj_ii.data[:] = ii_data_sum / n
-
-        max_history = 2000
-        base._spike_history = all_history[-max_history:]
-        base._total_steps = sum(int(np.load(p, allow_pickle=False)["metadata"][4]) for p in paths)
-
+        for name, total in sums.items():
+            getattr(base, name).data[:] = total / len(paths)
+        base._spike_history = history[-MAX_HISTORY:]
         return base
+
+
+def _same_connections(one: IdentitySubstrate, other: IdentitySubstrate) -> bool:
+    """Tell whether two substrates connect the same neurons, so that their weights correspond."""
+    pairs = [(getattr(one, name), getattr(other, name)) for name in _PROJECTIONS]
+    return all(
+        np.array_equal(a.indptr, b.indptr) and np.array_equal(a.indices, b.indices)
+        for a, b in pairs
+    )
 
 
 def _restore_states(population: Any, states: dict[str, np.ndarray[Any, Any]]) -> None:

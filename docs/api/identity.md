@@ -77,6 +77,9 @@ start empty, and its spike history holds the last 2000 steps.
 Files of earlier versions hold the voltages but not the other state variables. `load` restores their weights,
 traces and history, starts the neurons from rest, and warns about it.
 
+`merge` averages the weights of sessions and joins their spike histories. The sessions must come from substrates
+with the same sizes and seed; files of another network are refused, because their weights belong to other synapses.
+
 ```python
 from sc_neurocore.identity import Checkpoint
 
