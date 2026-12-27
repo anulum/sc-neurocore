@@ -159,7 +159,7 @@ def test_the_caller_hears_that_the_host_was_too_busy(tmp_path: Path, route: str)
             interrupter.finish()
             if answer.status_code == 200:
                 continue
-            (job, *_) = client.get("/api/studio/jobs").json()["jobs"]
+            (*_, job) = client.get("/api/studio/jobs").json()["jobs"]
             assert (answer.status_code, answer.json()) == (
                 503,
                 {

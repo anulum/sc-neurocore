@@ -42,8 +42,9 @@ _SWEEP = {
     "dt": 0.1,
 }
 _HEATMAP = json.dumps({"op": "heatmap", "config": _SWEEP})
-# Each point runs for longer than the second after which the stream sends a heartbeat.
-_SLOW_HEATMAP = json.dumps({"op": "heatmap", "config": {**_SWEEP, "duration": 4000.0}})
+# The stream sends a heartbeat after a second without news. A point of 100,000 steps, the most
+# that one run may take, keeps the worker busy for several seconds.
+_SLOW_HEATMAP = json.dumps({"op": "heatmap", "config": {**_SWEEP, "duration": 10_000.0}})
 
 
 def _said(message: Message) -> str:
