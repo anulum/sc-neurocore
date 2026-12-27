@@ -45,12 +45,17 @@ class TestSbyFormal:
         sby = generate_sby_script("sc_lif", engine="z3")
         assert "smtbmc z3" in sby
 
-    def test_the_design_is_its_own_top_by_default(self) -> None:
-        """Without the options for monitors the script reads Verilog and counts nothing."""
+    def test_a_neuron_and_its_checks_by_default(self) -> None:
+        """Without a top the script opens the registers of the neuron and joins its checks."""
         lines = generate_sby_script("sc_lif").splitlines()
-        assert "read_verilog -formal sc_lif.v" in lines
-        assert "prep -top sc_lif" in lines
-        assert not any(line.startswith("select") for line in lines)
+        assert lines[lines.index("[script]") + 1 : lines.index("[files]") - 1] == [
+            "read_verilog -formal sc_lif.v",
+            "hierarchy -check -top sc_lif",
+            "proc",
+            "expose w:*_reg w:*_raw",
+            "read_verilog -sv -formal sc_lif_sva.sv",
+            "prep -top sc_lif_formal",
+        ]
 
     def test_a_top_that_holds_the_design_and_its_monitors(self) -> None:
         """The script elaborates the named top and stops when an assertion is missing."""

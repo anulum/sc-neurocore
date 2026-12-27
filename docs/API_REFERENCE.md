@@ -23693,10 +23693,12 @@ RtlCompileRefusal
 ## Module `compiler.sby_formal`
 
 ### Function `generate_sby_script(module_name, *, sva_file, depth, mode, solver, engine, top, systemverilog, assertions)`
-Generate a SymbiYosys ``.sby`` formal verification script.
+Generate a SymbiYosys ``.sby`` script for a circuit and its checks.
 
-Enables one-command bounded model checking of compiled neurons
-using open-source formal tools (SymbiYosys + Yosys + solver).
+Without ``top`` the job is for a neuron: it reads ``<module_name>.v`` from
+``compile_to_verilog`` and the file of ``generate_sva``, makes the state registers and
+the next states of the neuron visible and takes ``<module_name>_formal``, which joins
+both, as its top.
 
 Parameters
 ----------
@@ -23713,8 +23715,9 @@ solver : str, default="smtbmc"
 engine : str, default="boolector"
     SMT engine (``"boolector"``, ``"z3"``, ``"yices"``).
 top : str | None, default=None
-    Module that the proof starts from. Defaults to ``module_name``. Name the module
-    that holds the design and its monitors where the monitors are not part of the design.
+    Module that the proof starts from, where another module than ``<module_name>_formal``
+    holds the design and its monitors. The design is then read as it is, with no register
+    made visible.
 systemverilog : bool, default=False
     Read the source of the module as SystemVerilog instead of Verilog.
 assertions : int | None, default=None
@@ -23900,35 +23903,47 @@ str
 
 ## Module `compiler.sva_gen`
 
-### Function `generate_sva(state_vars, *, data_width, fraction, signed, input_bounds, module_name)`
-Generate SystemVerilog Assertions for a compiled neuron module.
+### Function `generate_sva(state_vars, *, data_width, fraction, signed, input_bounds, module_name, raw_width)`
+Generate SystemVerilog checks for a neuron from ``compile_to_verilog``.
 
-Produces three categories of formal properties:
+The file holds four kinds of checks, all at the rising clock edge outside reset:
 
-1. **Overflow assertions** — check that no state variable exceeds
-   the representable range after the next-state update.
-2. **Reachability covers** — prove that spike output is reachable.
-3. **Input assumptions** — constrain external inputs to valid bounds.
+1. **Overflow**: the next state ``<name>_raw``, before it is fitted to the word, lies
+   inside the word. Products and quotients inside the equation are narrowed earlier
+   and are not visible here; ``prove_no_overflow`` covers them.
+2. **Reachability**: the neuron can spike, can stay silent and can leave the state zero.
+3. **Input assumptions**: the inputs stay inside the given bounds.
+4. **Stability**: no state rests at its largest code for 100 cycles.
 
 Parameters
 ----------
 state_vars : list&#91;str&#93;
     Names of state variables (e.g. ``&#91;"v"&#93;``).
-data_width : int
+data_width : int, default=16
     Bit width of the fixed-point format.
-fraction : int
+fraction : int, default=8
     Fractional bits.
-signed : bool
+signed : bool, default=True
     True for signed format.
-input_bounds : dict, optional
-    Mapping from input names to (min_q, max_q) bounds in Q-format integers.
-module_name : str
+input_bounds : dict&#91;str, tuple&#91;float, float&#93;&#93; | None, default=None
+    Mapping from input names to (min, max) bounds, given as whole codes of the format.
+module_name : str, default="sc_equation_neuron"
     Name of the target module.
+raw_width : int | None, default=None
+    Width of the wires ``<name>_raw``. The compiler uses one bit more than the word,
+    which is the default, and twice the word width for a discrete map.
 
 Returns
 -------
 str
-    SystemVerilog bind module with assertions.
+    A module ``<module_name>_sva`` with the checks, a module ``<module_name>_formal``
+    that joins it to the neuron for Yosys, and a ``bind`` line for other tools.
+
+Raises
+------
+ValueError
+    If a name is no plain HDL identifier, or the bounds of an input are not two whole
+    codes of the format, the smaller first.
 
 ---
 

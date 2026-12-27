@@ -339,7 +339,6 @@
 "src/sc_neurocore/compiler/sensitivity_analysis.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/compiler/signed_literals.py" = { DOC203 = 1 }
 "src/sc_neurocore/compiler/slr_placement.py" = { DOC105 = 1, DOC605 = 1 }
-"src/sc_neurocore/compiler/sva_gen.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/synapse_planner.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/synapse_precision.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/testbench_gen.py" = { DOC105 = 3, DOC203 = 2 }

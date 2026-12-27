@@ -6,13 +6,59 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SystemVerilog Assertion (SVA) generation
 
-"""SVA generation utilities for formal verification.
+"""Assertions for a compiled neuron, readable by open and commercial formal tools.
 
-Emits formal verification properties for safety-critical certification
-(DO-254 / IEC 61508).
+The checks are plain clocked statements, because the open edition of Yosys reads
+neither ``default clocking`` nor ``disable iff``. It attaches no module with
+``bind`` either, so for Yosys the file also holds a module that contains the neuron
+and its checks; every other tool gets the ``bind`` line.
 """
 
 from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
+#: Clock cycles after which a state that rests at its largest code is reported.
+_STUCK_CYCLES = 100
+
+
+def _literal(code: int, width: int, signed: bool) -> str:
+    """Return a code as a literal; the sign stands before the width.
+
+    The most negative code has no positive counterpart in its width and is written as bits.
+    """
+    if signed and code == -(1 << (width - 1)):
+        return f"{width}'sh{1 << (width - 1):x}"
+    base = f"{width}'{'sd' if signed else 'd'}{abs(code)}"
+    return f"-{base}" if code < 0 else base
+
+
+def _within(name: str, low: int, high: int, width: int, signed: bool) -> str:
+    """Return the condition that a signal lies in an inclusive range of codes."""
+    upper = f"{name} <= {_literal(high, width, signed)}"
+    return f"{name} >= {_literal(low, width, signed)} && {upper}" if signed or low else upper
+
+
+def _checked_bounds(
+    input_bounds: Mapping[str, tuple[float, float]], word: tuple[int, int]
+) -> dict[str, tuple[int, int]]:
+    """Return the bounds of the inputs as codes, or refuse those that no word can hold."""
+    checked = {}
+    for name, (low, high) in input_bounds.items():
+        if not (word[0] <= low <= high <= word[1] and low == int(low) and high == int(high)):
+            raise ValueError(
+                f"bounds of input {name!r} must be two whole codes from {word[0]} to {word[1]}, "
+                f"the smaller first; got ({low}, {high})"
+            )
+        checked[sanitize_ident(name, context="input")] = (int(low), int(high))
+    return checked
+
+
+def _port_list(declarations: Sequence[str]) -> str:
+    """Return the ports of a module, one to a line."""
+    return ",\n".join(f"    {declaration}" for declaration in declarations)
 
 
 def generate_sva(
@@ -23,135 +69,115 @@ def generate_sva(
     signed: bool = True,
     input_bounds: dict[str, tuple[float, float]] | None = None,
     module_name: str = "sc_equation_neuron",
+    raw_width: int | None = None,
 ) -> str:
-    """Generate SystemVerilog Assertions for a compiled neuron module.
+    """Generate SystemVerilog checks for a neuron from ``compile_to_verilog``.
 
-    Produces three categories of formal properties:
+    The file holds four kinds of checks, all at the rising clock edge outside reset:
 
-    1. **Overflow assertions** — check that no state variable exceeds
-       the representable range after the next-state update.
-    2. **Reachability covers** — prove that spike output is reachable.
-    3. **Input assumptions** — constrain external inputs to valid bounds.
+    1. **Overflow**: the next state ``<name>_raw``, before it is fitted to the word, lies
+       inside the word. Products and quotients inside the equation are narrowed earlier
+       and are not visible here; ``prove_no_overflow`` covers them.
+    2. **Reachability**: the neuron can spike, can stay silent and can leave the state zero.
+    3. **Input assumptions**: the inputs stay inside the given bounds.
+    4. **Stability**: no state rests at its largest code for 100 cycles.
 
     Parameters
     ----------
     state_vars : list[str]
         Names of state variables (e.g. ``["v"]``).
-    data_width : int
+    data_width : int, default=16
         Bit width of the fixed-point format.
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
-    signed : bool
+    signed : bool, default=True
         True for signed format.
-    input_bounds : dict, optional
-        Mapping from input names to (min_q, max_q) bounds in Q-format integers.
-    module_name : str
+    input_bounds : dict[str, tuple[float, float]] | None, default=None
+        Mapping from input names to (min, max) bounds, given as whole codes of the format.
+    module_name : str, default="sc_equation_neuron"
         Name of the target module.
+    raw_width : int | None, default=None
+        Width of the wires ``<name>_raw``. The compiler uses one bit more than the word,
+        which is the default, and twice the word width for a discrete map.
 
     Returns
     -------
     str
-        SystemVerilog bind module with assertions.
-    """
-    if signed:
-        q_max = (1 << (data_width - 1)) - 1
-        q_min = -(1 << (data_width - 1))
-    else:
-        q_max = (1 << data_width) - 1
-        q_min = 0
+        A module ``<module_name>_sva`` with the checks, a module ``<module_name>_formal``
+        that joins it to the neuron for Yosys, and a ``bind`` line for other tools.
 
-    sign_kw = "signed " if signed else ""
+    Raises
+    ------
+    ValueError
+        If a name is no plain HDL identifier, or the bounds of an input are not two whole
+        codes of the format, the smaller first.
+    """
+    module = sanitize_ident(module_name, context="module name")
+    states = [sanitize_ident(name, context="state variable") for name in state_vars]
+    magnitude = data_width - int(signed)
+    word = (-(1 << magnitude) if signed else 0, (1 << magnitude) - 1)
+    bounds = _checked_bounds(input_bounds or {}, word)
+    raw = data_width + 1 if raw_width is None else raw_width
+
+    sign = "signed " if signed else ""
+    inputs = ["clk", "rst_n", *dict.fromkeys(["I_t", *bounds])]
+    widths = {
+        name: "" if name in ("clk", "rst_n") else f"{sign}[{data_width - 1}:0] " for name in inputs
+    }
+    watched = {"spike_out": ""}
+    for name in states:
+        watched[f"{name}_reg"] = f"{sign}[{data_width - 1}:0] "
+        watched[f"{name}_raw"] = f"{sign}[{raw - 1}:0] "
+    signals = widths | watched
+
     lines = [
-        f"// Auto-generated SystemVerilog Assertions for {module_name}",
-        "// SC-NeuroCore static analysis — DO-254 / IEC 61508 compliance",
-        f"// Fixed-point: Q{data_width - fraction - (1 if signed else 0)}.{fraction} "
+        f"// Checks of {module}, generated by SC-NeuroCore",
+        f"// Fixed-point: Q{magnitude - fraction}.{fraction} "
         f"({data_width}-bit {'signed' if signed else 'unsigned'})",
         "",
-        f"module {module_name}_sva (",
-        "    input wire clk,",
-        "    input wire rst_n,",
-        f"    input wire {sign_kw}[{data_width - 1}:0] I_t,",
-        "    input wire spike_out,",
+        f"module {module}_sva (",
+        _port_list([f"input wire {width}{name}" for name, width in signals.items()]),
+        ");",
     ]
+    largest = _literal(word[1], data_width, signed)
+    lines += [f"    reg [6:0] {name}_at_max = 7'd0;" for name in states]
+    lines += ["", "    always @(posedge clk) begin"]
+    for name in states:
+        lines += [
+            f"        if (!rst_n || {name}_reg != {largest}) {name}_at_max <= 7'd0;",
+            f"        else if ({name}_at_max != 7'd{_STUCK_CYCLES}) "
+            f"{name}_at_max <= {name}_at_max + 7'd1;",
+        ]
+    lines.append("        if (rst_n) begin")
+    checks = [
+        f"m_{name}_bound: assume ({_within(name, low, high, data_width, signed)});"
+        for name, (low, high) in bounds.items()
+    ]
+    for name in states:
+        checks += [
+            f"a_no_overflow_{name}: assert ({_within(f'{name}_raw', *word, raw, signed)});",
+            f"a_{name}_not_stuck_max: assert ({name}_at_max != 7'd{_STUCK_CYCLES});",
+            f"c_{name}_nonzero: cover ({name}_reg != {_literal(0, data_width, signed)});",
+        ]
+    checks += ["c_spike_reachable: cover (spike_out);", "c_no_spike: cover (!spike_out);"]
+    lines += [f"            {check}" for check in checks]
+    lines += ["        end", "    end", "endmodule", ""]
 
-    for var in state_vars:
-        lines.append(f"    input wire {sign_kw}[{data_width - 1}:0] {var}_reg,")
-
-    # Remove trailing comma from last port
-    lines[-1] = lines[-1].rstrip(",")
-    lines.append(");")
-    lines.append("")
-
-    # Default clocking block
-    lines.append("    default clocking cb @(posedge clk);")
-    lines.append("    endclocking")
-    lines.append("")
-
-    # 1. Overflow assertions
-    lines.append("    // ── Overflow Assertions ──────────────────────────────────")
-    for var in state_vars:
-        if signed:
-            lines.append(
-                f"    a_no_overflow_{var}: assert property ("
-                f"disable iff (!rst_n) "
-                f"$signed({var}_reg) >= {data_width}'sd{q_min} && "
-                f"$signed({var}_reg) <= {data_width}'sd{q_max}"
-                f') else $error("OVERFLOW: {var}_reg = %0d", {var}_reg);'
-            )
-        else:
-            lines.append(
-                f"    a_no_overflow_{var}: assert property ("
-                f"disable iff (!rst_n) "
-                f"{var}_reg <= {data_width}'d{q_max}"
-                f') else $error("OVERFLOW: {var}_reg = %0d", {var}_reg);'
-            )
-
-    lines.append("")
-
-    # 2. Reachability covers
-    lines.append("    // ── Reachability Covers ─────────────────────────────────")
-    lines.append("    c_spike_reachable: cover property (disable iff (!rst_n) spike_out == 1'b1);")
-    lines.append("    c_no_spike: cover property (disable iff (!rst_n) spike_out == 1'b0);")
-
-    for var in state_vars:
-        lines.append(
-            f"    c_{var}_nonzero: cover property ("
-            f"disable iff (!rst_n) {var}_reg != {data_width}'sd0"
-            f");"
-        )
-
-    lines.append("")
-
-    # 3. Input assumptions
-    if input_bounds:
-        lines.append("    // ── Input Assumptions ──────────────────────────────────")
-        for name, (lo, hi) in input_bounds.items():
-            lines.append(
-                f"    m_{name}_bound: assume property ("
-                f"disable iff (!rst_n) "
-                f"$signed({name}) >= {data_width}'sd{lo} && "
-                f"$signed({name}) <= {data_width}'sd{hi}"
-                f");"
-            )
-        lines.append("")
-
-    # 4. Stability check — membrane voltage should not stay at max for too long
-    lines.append("    // ── Stability Checks ───────────────────────────────────")
-    for var in state_vars:
-        lines.append(
-            f"    a_{var}_not_stuck_max: assert property ("
-            f"disable iff (!rst_n) "
-            f"not ({var}_reg == {data_width}'sd{q_max} [*100])"
-            f') else $warning("{var}_reg stuck at max for 100+ cycles");'
-        )
-
-    lines.append("")
-    lines.append("endmodule")
-    lines.append("")
-
-    # Bind directive
-    lines.append("// Bind to DUT — place in testbench or verification top")
-    lines.append(f"// bind {module_name} {module_name}_sva sva_inst (.*);")
-    lines.append("")
-
+    connected = ", ".join(f".{name}({name})" for name in signals)
+    lines += [
+        "`ifdef YOSYS",
+        "// Yosys attaches no module with bind, so this one holds the neuron and its checks.",
+        f"module {module}_formal (",
+        _port_list([f"input wire {width}{name}" for name, width in widths.items()]),
+        ");",
+        *(f"    wire {width}{name};" for name, width in watched.items()),
+        "    initial assume (!rst_n);",
+        f"    {module} dut ({connected});",
+        f"    {module}_sva checks ({connected});",
+        "endmodule",
+        "`else",
+        f"bind {module} {module}_sva checks ({connected});",
+        "`endif",
+        "",
+    ]
     return "\n".join(lines)

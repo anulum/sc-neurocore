@@ -16,8 +16,8 @@ Provides five capabilities that no other neuromorphic compiler offers:
 2. **Formal overflow proof** — use interval arithmetic on the ODE AST to
    statically prove that no overflow occurs at a given precision.
 
-3. **SystemVerilog Assertion (SVA) generation** — emit formal verification
-   properties for safety-critical certification (DO-254 / IEC 61508).
+3. **Checks for formal tools** — write assertions, reachability statements and
+   input assumptions for a compiled neuron.
 
 4. **Pipeline stage analysis** — compute critical path depth and required
    pipeline stages for high-frequency targets.

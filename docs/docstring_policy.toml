@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6616
+expected_file_count = 6620
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -243,6 +243,14 @@ rationale = "Multi-target compilation utilities."
 [[file]]
 path = "src/sc_neurocore/compiler/resource_estimator.py"
 rationale = "Resource estimation utilities for compiled neuron modules."
+
+[[file]]
+path = "src/sc_neurocore/compiler/static_analysis.py"
+rationale = "Joins the static analyses of the equation compiler."
+
+[[file]]
+path = "src/sc_neurocore/compiler/sva_gen.py"
+rationale = "Writes the checks of a compiled neuron for formal tools and simulators."
 
 [[file]]
 path = "src/sc_neurocore/control/adaptive_loop.py"
@@ -773,6 +781,10 @@ path = "tests/test_gpfa_timescales_and_offsets.py"
 rationale = "Check GPFA against the dense Gaussian model for timescales in ms and offsets."
 
 [[file]]
+path = "tests/test_guide_formal_verification.py"
+rationale = "Follows the formal verification guide with the real tools."
+
+[[file]]
 path = "tests/test_hardware_aware.py"
 rationale = "Defect injection of the hardware-aware layer: stuck synapses, the constant error of a device, exact steps without errors, and training around defects."
 
@@ -1195,6 +1207,14 @@ rationale = "A revision file is taken only for the project and the number that i
 [[file]]
 path = "tests/test_surrogates_engine_binding.py"
 rationale = "Compare surrogate trains and point processes of the engine with what Python keeps and refuses."
+
+[[file]]
+path = "tests/test_sva_checks_formal_run.py"
+rationale = "Decides the generated checks of a neuron with SymbiYosys and reads them with Verilator."
+
+[[file]]
+path = "tests/test_sva_gen.py"
+rationale = "Checks the statements that the generator writes for a neuron."
 
 [[file]]
 path = "tests/test_synapse_engine_parity.py"
@@ -15675,10 +15695,6 @@ rationale = "Exercise SC-NeuroCore: static analysis interval arithmetic."
 [[file]]
 path = "tests/test_static_analysis_overflow_proof.py"
 rationale = "Exercise SC-NeuroCore: static analysis overflow proof."
-
-[[file]]
-path = "tests/test_static_analysis_sva_generation.py"
-rationale = "Exercise SC-NeuroCore: static analysis sva generation."
 
 [[file]]
 path = "tests/test_stochastic_core_properties_bitstream.py"

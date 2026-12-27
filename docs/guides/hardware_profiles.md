@@ -457,7 +457,7 @@ result = prove_no_overflow(
 )
 assert result.proven_safe  # holds for every input inside the bounds
 
-# SystemVerilog Assertions for DO-254 certification
+# Checks of the compiled neuron for formal tools and simulators
 sva = generate_sva(["v", "u"], data_width=16, fraction=8,
                    module_name="sc_izh")
 ```

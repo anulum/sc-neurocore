@@ -42,10 +42,12 @@ def generate_sby_script(
     systemverilog: bool = False,
     assertions: int | None = None,
 ) -> str:
-    """Generate a SymbiYosys ``.sby`` formal verification script.
+    """Generate a SymbiYosys ``.sby`` script for a circuit and its checks.
 
-    Enables one-command bounded model checking of compiled neurons
-    using open-source formal tools (SymbiYosys + Yosys + solver).
+    Without ``top`` the job is for a neuron: it reads ``<module_name>.v`` from
+    ``compile_to_verilog`` and the file of ``generate_sva``, makes the state registers and
+    the next states of the neuron visible and takes ``<module_name>_formal``, which joins
+    both, as its top.
 
     Parameters
     ----------
@@ -62,8 +64,9 @@ def generate_sby_script(
     engine : str, default="boolector"
         SMT engine (``"boolector"``, ``"z3"``, ``"yices"``).
     top : str | None, default=None
-        Module that the proof starts from. Defaults to ``module_name``. Name the module
-        that holds the design and its monitors where the monitors are not part of the design.
+        Module that the proof starts from, where another module than ``<module_name>_formal``
+        holds the design and its monitors. The design is then read as it is, with no register
+        made visible.
     systemverilog : bool, default=False
         Read the source of the module as SystemVerilog instead of Verilog.
     assertions : int | None, default=None
@@ -83,7 +86,11 @@ def generate_sby_script(
         line or a directive to the script.
     """
     module_name = sanitize_ident(module_name, context="module name")
-    top = module_name if top is None else sanitize_ident(top, context="top module name")
+    expose = ""
+    if top is None:
+        top = f"{module_name}_formal"
+        expose = f"hierarchy -check -top {module_name}\nproc\nexpose w:*_reg w:*_raw\n"
+    top = sanitize_ident(top, context="top module name")
     if sva_file is not None and not _SCRIPT_FILE_NAME.fullmatch(sva_file):
         raise ValueError(f"Invalid SVA file name: {sva_file!r}")
     for label, token in (("solver", solver), ("engine", engine)):
@@ -113,6 +120,7 @@ def generate_sby_script(
         f"\n"
         f"[script]\n"
         f"{read_source} {verilog_file}\n"
+        f"{expose}"
         f"read_verilog -sv -formal {sva_file}\n"
         f"prep -top {top}\n"
         f"{count}"

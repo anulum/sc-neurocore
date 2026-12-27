@@ -242,14 +242,15 @@ deployment manifests cannot drift from the standalone static-analysis proof.
 
 ---
 
-## 4. SystemVerilog Assertion (SVA) Generation
+## 4. Checks for Formal Tools and Simulators
 
-For safety-critical designs (DO-254, IEC 61508), simulation coverage is
-not sufficient — you need formal verification properties.
-
-### API
+`generate_sva()` writes checks for a neuron from `compile_to_verilog()`: that the
+update of each state fits the word, that the neuron can spike and can stay silent,
+and that no state rests at its largest code.
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.compiler.static_analysis import generate_sva
 
 sva = generate_sva(
@@ -259,74 +260,15 @@ sva = generate_sva(
     module_name="sc_izh",
     input_bounds={"I_t": (-1000, 25600)},
 )
-
-# Write to file
-with open("sc_izh_sva.sv", "w") as f:
-    f.write(sva)
+Path("sc_izh_sva.sv").write_text(sva)
 ```
 
-### Generated Properties
+The bounds of an input are whole codes of the format: 25600 is 100 in Q8.8. They
+become assumptions, so a proof says nothing about inputs outside them.
 
-The SVA module contains four categories of formal properties:
-
-#### Overflow Assertions
-
-```systemverilog
-a_no_overflow_v: assert property (
-    disable iff (!rst_n)
-    $signed(v_reg) >= 16'sd-32768 && $signed(v_reg) <= 16'sd32767
-) else $error("OVERFLOW: v_reg = %0d", v_reg);
-```
-
-#### Reachability Covers
-
-```systemverilog
-c_spike_reachable: cover property (
-    disable iff (!rst_n) spike_out == 1'b1
-);
-```
-
-Proves that the spike output **can** be reached — a basic sanity check.
-
-#### Input Assumptions
-
-```systemverilog
-m_I_t_bound: assume property (
-    disable iff (!rst_n)
-    $signed(I_t) >= 16'sd-1000 && $signed(I_t) <= 16'sd25600
-);
-```
-
-Constrains formal verification tools to only explore valid input ranges.
-
-#### Stability Checks
-
-```systemverilog
-a_v_not_stuck_max: assert property (
-    disable iff (!rst_n)
-    not (v_reg == 16'sd32767 [*100])
-) else $warning("v_reg stuck at max for 100+ cycles");
-```
-
-Detects latch-up conditions where a state variable saturates permanently.
-
-### Binding
-
-The generated SVA module is bound to the DUT in the testbench:
-
-```systemverilog
-bind sc_izh sc_izh_sva sva_inst (.*);
-```
-
-### Tool Compatibility
-
-| Tool | Support |
-|------|---------|
-| Xilinx Vivado Formal | Full |
-| Synopsys VC Formal | Full |
-| Cadence JasperGold | Full |
-| Mentor Questa Formal | Full |
-| SymbiYosys (open-source) | Partial (assert/cover only) |
+The [formal verification guide](formal_verification.md) lists every statement, runs
+the file with SymbiYosys and reads a proof and a counterexample. Verilator reads the
+same file. No commercial formal tool has been tried.
 
 ---
 
