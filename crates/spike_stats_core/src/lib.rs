@@ -772,6 +772,47 @@ mod tests {
     }
 
     #[test]
+    fn earth_movers_distance_of_one_bin() {
+        // One of two spikes moves by one bin of 1 s, and a train on its own has the full weight.
+        let d = earth_movers_distance(&[0.5, 1.5], &[0.5, 2.5], 0.0, 4.0, 4);
+        assert!((d - 0.5).abs() < EPS, "got {d}");
+        assert_eq!(earth_movers_distance(&[0.5], &[0.5], 0.0, 4.0, 0), 0.0);
+        // Spikes behind the end of the recording fall into no bin.
+        assert_eq!(earth_movers_distance(&[9.0], &[9.0], 0.0, 4.0, 4), 0.0);
+        assert_eq!(earth_movers_distance(&[0.5, 9.0], &[0.5], 0.0, 4.0, 4), 0.0);
+    }
+
+    #[test]
+    fn trains_without_spikes_have_no_common_events() {
+        let one = [0.5];
+        assert_eq!(event_synchronization(&[], &one, 0.01), 0.0);
+        assert_eq!(event_synchronization(&one, &[], 0.01), 0.0);
+        assert_eq!(
+            spike_time_tiling_coefficient(&[], &one, 0.01, 0.0, 1.0),
+            0.0
+        );
+        assert_eq!(
+            spike_time_tiling_coefficient(&one, &one, 0.01, 1.0, 1.0),
+            0.0
+        );
+        assert_eq!(coincidence_index(&[], &one, 0.01), 0.0);
+    }
+
+    #[test]
+    fn tiling_windows_over_the_whole_recording_say_nothing() {
+        // Both windows of 2 s cover the recording of 1 s, and the ratio has no denominator.
+        let c = spike_time_tiling_coefficient(&[0.5], &[0.5], 1.0, 0.0, 1.0);
+        assert_eq!(c, 0.0);
+    }
+
+    #[test]
+    fn permutation_entropy_refuses_an_overflowing_delay() {
+        let data = [0.1, 0.2, 0.3];
+        assert!(permutation_entropy(&data, usize::MAX, 2).is_nan());
+        assert!(permutation_entropy(&data, 3, usize::MAX / 2).is_nan());
+    }
+
+    #[test]
     fn spike_train_entropy_rejects_invalid_word_lengths() {
         let bits = [1u8, 0, 1, 1, 0, 1];
         assert!(spike_train_entropy(&bits, 0).is_nan());
