@@ -46,7 +46,9 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
     """Run the Studio with a job folder of its own."""
     root: Path = tmp_path_factory.mktemp("divergence")
     settings = StudioRuntimeSettings(
-        job_root_path=str(root / "jobs"), audit_log_path=str(root / "audit.jsonl")
+        job_root_path=str(root / "jobs"),
+        audit_log_path=str(root / "audit.jsonl"),
+        job_default_timeout_seconds=time_limit(900),
     )
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}

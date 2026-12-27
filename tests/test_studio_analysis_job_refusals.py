@@ -82,7 +82,11 @@ def _grid(x: Axis, y: Axis) -> dict[str, Any]:
 def client(tmp_path: Path) -> Iterator[TestClient]:
     """Run the actual Studio with its own job ledger."""
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as studio:

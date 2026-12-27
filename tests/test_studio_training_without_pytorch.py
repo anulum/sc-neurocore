@@ -41,7 +41,11 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 
 root, source, run = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
-settings = StudioRuntimeSettings(job_root_path=root + "/jobs", audit_log_path=root + "/audit.jsonl")
+settings = StudioRuntimeSettings(
+    job_root_path=root + "/jobs",
+    audit_log_path=root + "/audit.jsonl",
+    job_default_timeout_seconds=3 * float(sys.argv[4]),
+)
 
 
 def ended(job):
@@ -84,7 +88,9 @@ def answers(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     pytest.importorskip("torch")
     root = tmp_path_factory.mktemp("without_pytorch")
     settings = StudioRuntimeSettings(
-        job_root_path=str(root / "jobs"), audit_log_path=str(root / "audit.jsonl")
+        job_root_path=str(root / "jobs"),
+        audit_log_path=str(root / "audit.jsonl"),
+        job_default_timeout_seconds=time_limit(900),
     )
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}

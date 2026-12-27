@@ -242,7 +242,11 @@ def test_unrepresentable_analysis_clock_never_allocates_a_job(
     """Refuse invalid timing before durable admission of any parameter sweep."""
     root = tmp_path / "jobs"
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(root))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(root), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -263,7 +267,11 @@ def test_macro_step_job_refuses_adjacent_clock_and_runs_exact_profile(tmp_path: 
     """Refuse the near profile before persistence, then complete an actual job."""
     root = tmp_path / "jobs"
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(root))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(root), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -357,7 +365,11 @@ def test_a_job_runs_the_sweep_that_the_direct_route_sends_to_it(
     if analysis == "heatmap":
         payload["equations"] = ["dv/dt = a * I + 0 * b"]
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -408,7 +420,11 @@ def test_a_job_runs_the_long_sweep_of_a_catalogue_model(tmp_path: Path, analysis
         **SWEEPS[analysis],
     }
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -470,7 +486,11 @@ def test_a_sweep_of_the_time_step_is_not_shortened(tmp_path: Path, first: float)
         "y_steps": 3,
     }
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -499,7 +519,11 @@ def test_a_run_above_the_limit_of_a_job_is_refused_before_admission(
     payload = {**LONG_RUN, **SWEEPS.get(analysis, {}), "duration": 200_000.1}
     root = tmp_path / "jobs"
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(root))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(root), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
@@ -551,7 +575,11 @@ def test_over_budget_heatmap_recommends_existing_analysis_jobs_route() -> None:
 def test_process_job_executes_every_complete_decimal_step(tmp_path: Path) -> None:
     """Preserve admission, sampled drive and observation when a job crosses a process boundary."""
     with TestClient(
-        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        create_app(
+            StudioRuntimeSettings(
+                job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(900)
+            )
+        ),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
