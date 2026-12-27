@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 from sc_neurocore.sensors import (
     DVSLoader,
@@ -69,3 +70,57 @@ class TestDVSLoader:
         loader = DVSLoader()
         with pytest.raises(ImportError, match="pip install tonic"):
             loader.from_tonic("nmnist")
+
+    @pytest.mark.parametrize(
+        ("name", "value", "dtype", "field"),
+        [
+            ("x", -0.5, np.float64, "int32"),
+            ("x", 1.7, np.float64, "int32"),
+            ("x", np.nan, np.float64, "int32"),
+            ("x", 2**32 + 1, np.int64, "int32"),
+            ("y", np.inf, np.float64, "int32"),
+            ("t", np.nan, np.float64, "int64"),
+            ("t", 9.3e18, np.float64, "int64"),
+            ("t", 1000.5, np.float64, "int64"),
+            ("t", 2**64 - 1, np.uint64, "int64"),
+            ("p", 0.5, np.float64, "int8"),
+            ("p", 255, np.int64, "int8"),
+        ],
+    )
+    def test_from_numpy_refuses_a_value_that_would_change(
+        self, name: str, value: float, dtype: npt.DTypeLike, field: str
+    ) -> None:
+        """The refusal names the event, the column and the value."""
+        raw = np.array([[3, 2, 1000, 1], [5, 4, 2000, 0]], dtype=dtype)
+        raw[1, "xytp".index(name)] = value
+        with pytest.raises(ValueError, match=rf"event 1 has {name}=.*, which {field} cannot hold"):
+            DVSLoader().from_numpy(raw)
+
+    @pytest.mark.parametrize(
+        ("name", "lowest", "highest", "outside"),
+        [
+            ("x", -(2.0**31), 2.0**31 - 1, (-(2.0**31) - 1, 2.0**31)),
+            ("y", -(2.0**31), 2.0**31 - 1, (-(2.0**31) - 1, 2.0**31)),
+            ("t", -(2.0**63), 2.0**63 - 1024, (-(2.0**63) - 2048, 2.0**63)),
+            ("p", -128.0, 127.0, (-129.0, 128.0)),
+        ],
+    )
+    def test_from_numpy_takes_the_whole_range_of_a_field(
+        self, name: str, lowest: float, highest: float, outside: tuple[float, float]
+    ) -> None:
+        """The first and the last value of the type are kept, their neighbours refused."""
+        raw = np.zeros((2, 4))
+        raw[:, "xytp".index(name)] = lowest, highest
+        assert DVSLoader().from_numpy(raw)[name].tolist() == [int(lowest), int(highest)]
+        for value in outside:
+            with pytest.raises(ValueError, match=f"event 0 has {name}="):
+                DVSLoader().from_numpy(np.where(raw == lowest, value, raw))
+
+    @pytest.mark.filterwarnings("error")
+    @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64, np.longdouble])
+    def test_from_numpy_reads_whole_numbers_from_any_float(self, dtype: npt.DTypeLike) -> None:
+        """Whole numbers pass without a warning in each float type, a fraction in none."""
+        raw = np.array([[3, 2, 1000, 1], [5, 4, 2000, -1]], dtype=dtype)
+        assert DVSLoader().from_numpy(raw).tolist() == [(3, 2, 1000, 1), (5, 4, 2000, -1)]
+        with pytest.raises(ValueError, match=r"event 0 has x=1\.5"):
+            DVSLoader().from_numpy(raw / 2)

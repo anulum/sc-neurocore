@@ -174,7 +174,7 @@ def _read_numpy(path: Path, index: int, maximum: int) -> tuple[npt.NDArray[np.fl
     """Read the same numeric variable-length row contract through h5py."""
     import h5py
 
-    from sc_neurocore._hdf5 import hdf5_dataset
+    from sc_neurocore._hdf5 import hdf5_dataset, hdf5_int64
 
     with h5py.File(path, "r") as handle:
         times = hdf5_dataset(handle, "spikes/times")
@@ -184,21 +184,17 @@ def _read_numpy(path: Path, index: int, maximum: int) -> tuple[npt.NDArray[np.fl
             raise ValueError("SHD datasets must have matching recording counts")
         if index >= len(labels):
             raise ValueError("event sample index is outside the recording file")
-        if labels.dtype.kind not in "iu":
-            raise ValueError("SHD label datatype is incompatible")
+        label = int(hdf5_int64(labels, slice(index, index + 1))[0])
         for vector in (times, units):
             base = h5py.check_vlen_dtype(vector.dtype)
             if base is None or np.dtype(base).kind not in "fiu":
                 raise ValueError("SHD events must use numeric variable-length vectors")
         time = np.asarray(times[index], dtype=np.float64)
         channels = np.asarray(units[index], dtype=np.float64)
-        label = int(labels[index])
     if time.ndim != 1 or channels.shape != time.shape:
         raise ValueError("auditory event times and channels must be matching vectors")
     if time.size > maximum // 32:
         raise ValueError("SHD recording exceeds the event budget")
-    if not -(1 << 63) <= label < (1 << 63):
-        raise ValueError("SHD label cannot be represented as int64")
     events = np.zeros((time.size, 4), dtype=np.float64)
     events[:, 0] = channels
     events[:, 3] = time * 1000.0

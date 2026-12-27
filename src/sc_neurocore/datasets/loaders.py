@@ -231,7 +231,7 @@ def load_shd(
     ValueError
         A recording cannot be placed in a raster: its times and units differ in number,
         a time is negative or not finite in steps of ``dt_ms``, or a unit is outside the
-        700 channels.
+        700 channels. Or the labels are not integers that ``int64`` can hold.
 
     Notes
     -----
@@ -248,14 +248,14 @@ def load_shd(
         raise FileNotFoundError(f"{h5_path.resolve()} not found. Download from {_SHD_URL}")
     import h5py
 
-    from sc_neurocore._hdf5 import hdf5_dataset
+    from sc_neurocore._hdf5 import hdf5_dataset, hdf5_int64
 
     samples: list[np.ndarray[Any, Any]] = []
     with h5py.File(h5_path, "r") as f:
         spike_times = hdf5_dataset(f, "spikes/times")
         spike_units = hdf5_dataset(f, "spikes/units")
-        raw_labels = hdf5_dataset(f, "labels")[:]
-        for i in range(len(raw_labels)):
+        labels = hdf5_int64(hdf5_dataset(f, "labels"), slice(None))
+        for i in range(len(labels)):
             steps = np.asarray(spike_times[i], dtype=np.float64) * 1000.0 / dt_ms
             units = np.asarray(spike_units[i])
             fault = _recording_fault(steps, units)
@@ -274,7 +274,7 @@ def load_shd(
                 train_arr[steps[inside].astype(int), units[inside].astype(int)] = True
             samples.append(train_arr)
 
-    return samples, raw_labels.astype(np.int64)
+    return samples, labels
 
 
 def _recording_fault(steps: np.ndarray[Any, Any], units: np.ndarray[Any, Any]) -> str | None:

@@ -48,7 +48,9 @@ class DVSLoader:
         ----------
         events : np.ndarray[Any, Any]
             Structured array with the fields ``x``, ``y``, ``t`` and ``p``, or a plain array whose
-            first four columns are x, y, time and polarity.
+            first four columns are x, y, time and polarity. A plain array holds whole numbers, also
+            as floats. A fraction of a microsecond points to times in seconds or milliseconds;
+            cutting it off would put a whole recording into the first bin.
 
         Returns
         -------
@@ -58,17 +60,16 @@ class DVSLoader:
         Raises
         ------
         ValueError
-            If the array has neither named fields nor four columns.
+            If the array has neither named fields nor four columns, or if ``int32`` cannot hold an
+            x or y, ``int64`` a time or ``int8`` a polarity of a plain array exactly.
         """
         if events.dtype.names is not None:
             return events
         if events.ndim == 2 and events.shape[1] >= 4:
             dtype = np.dtype([("x", np.int32), ("y", np.int32), ("t", np.int64), ("p", np.int8)])
             structured = np.zeros(events.shape[0], dtype=dtype)
-            structured["x"] = events[:, 0].astype(np.int32)
-            structured["y"] = events[:, 1].astype(np.int32)
-            structured["t"] = events[:, 2].astype(np.int64)
-            structured["p"] = events[:, 3].astype(np.int8)
+            for column, name in enumerate("xytp"):
+                structured[name] = _as_integers(events[:, column], name, dtype[name])
             return structured
         raise ValueError("Events must be structured array or (N, 4+) array with x, y, t, p columns")
 
@@ -110,6 +111,22 @@ class DVSLoader:
         ds = cls(save_to="./data", train=True)  # pragma: no cover
         events, target = ds[index]  # pragma: no cover
         return self.from_numpy(events), target  # pragma: no cover
+
+
+def _as_integers(
+    column: np.ndarray[Any, Any], name: str, dtype: np.dtype[Any]
+) -> np.ndarray[Any, Any]:
+    """Return a column of events in an integer type, or refuse a value that would change."""
+    limits = np.iinfo(dtype)
+    # Bounds as arrays: a Python number would take the type of the column, which may not hold it.
+    lowest, beyond = np.array(limits.min), np.array(limits.max + 1)
+    held = (column >= lowest) & (column < beyond) & (column == np.floor(column))
+    if not held.all():
+        first = int(np.argmin(held))
+        raise ValueError(
+            f"event {first} has {name}={column[first]}, which {dtype} cannot hold exactly"
+        )
+    return column.astype(dtype)
 
 
 def _bin_events(

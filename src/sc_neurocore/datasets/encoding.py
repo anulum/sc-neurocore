@@ -69,7 +69,9 @@ def latency_encode(
         outside ``[0, 1]``. If False, silently clip the resulting
         spike times to ``[0, T-1]`` (the legacy behaviour). The
         clip happens regardless of ``strict``; this flag controls
-        only whether the function raises before clipping.
+        only whether the function raises before clipping. NaN is
+        refused either way: it lies on no side of the interval, so
+        no step is the nearest one.
 
     Returns
     -------
@@ -79,10 +81,11 @@ def latency_encode(
     ------
     ValueError
         If ``strict=True`` (default) and any element of ``values``
-        is outside ``[0, 1]``.
+        is outside ``[0, 1]`` or NaN. In either mode, if a value or
+        ``tau`` makes a spike time NaN.
     """
     values = np.asarray(values, dtype=np.float64)
-    if strict and (values.min() < 0.0 or values.max() > 1.0):
+    if strict and not ((values >= 0.0) & (values <= 1.0)).all():
         bad_min = float(values.min())
         bad_max = float(values.max())
         raise ValueError(
@@ -91,8 +94,10 @@ def latency_encode(
             f"accept the legacy silent-clip behaviour."
         )
     # spike_time = tau * (1 - value); higher value => earlier spike
-    spike_times = np.clip(tau * (1.0 - values), 0, T - 1).astype(int)
+    spike_times = np.clip(tau * (1.0 - values), 0, T - 1)
+    if np.isnan(spike_times).any():
+        raise ValueError("latency_encode: a spike time is NaN; values and tau must be numbers")
     spikes = np.zeros((T, values.shape[0]), dtype=bool)
     neuron_idx = np.arange(values.shape[0])
-    spikes[spike_times, neuron_idx] = True
+    spikes[spike_times.astype(int), neuron_idx] = True
     return spikes

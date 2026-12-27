@@ -22,6 +22,29 @@ Raises
 ValueError
     If the member is not a dataset.
 
+### Function `hdf5_int64(dataset, rows)`
+Read rows of a dataset of integers as ``int64``.
+
+A cast turns NaN, a fraction or a larger ``uint64`` into another number without an
+error; a label read in this way would name a class that the file does not state.
+
+Parameters
+----------
+dataset : h5py.Dataset
+    Dataset of integers of any width and sign.
+rows : slice
+    The rows to read.
+
+Returns
+-------
+npt.NDArray&#91;np.int64&#93;
+    The values of the rows.
+
+Raises
+------
+ValueError
+    If the dataset holds no integers, or if ``int64`` cannot hold one of the rows.
+
 ### Function `hdf5_group(parent, name)`
 Return the group stored under a name; a missing one stays the ``KeyError`` of h5py.
 
@@ -22511,7 +22534,9 @@ strict : bool
     outside ``&#91;0, 1&#93;``. If False, silently clip the resulting
     spike times to ``&#91;0, T-1&#93;`` (the legacy behaviour). The
     clip happens regardless of ``strict``; this flag controls
-    only whether the function raises before clipping.
+    only whether the function raises before clipping. NaN is
+    refused either way: it lies on no side of the interval, so
+    no step is the nearest one.
 
 Returns
 -------
@@ -22521,7 +22546,8 @@ Raises
 ------
 ValueError
     If ``strict=True`` (default) and any element of ``values``
-    is outside ``&#91;0, 1&#93;``.
+    is outside ``&#91;0, 1&#93;`` or NaN. In either mode, if a value or
+    ``tau`` makes a spike time NaN.
 
 ---
 
@@ -22640,7 +22666,7 @@ FileNotFoundError
 ValueError
     A recording cannot be placed in a raster: its times and units differ in number,
     a time is negative or not finite in steps of ``dt_ms``, or a unit is outside the
-    700 channels.
+    700 channels. Or the labels are not integers that ``int64`` can hold.
 
 Notes
 -----

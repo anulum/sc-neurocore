@@ -54,3 +54,24 @@ class TestLatencyEncodeStrict:
         first_a = int(np.argmax(spikes[:, 0]))
         first_b = int(np.argmax(spikes[:, 1]))
         assert first_b < first_a
+
+    @pytest.mark.parametrize("values", [[np.nan], [0.5, np.nan], [np.nan, 0.5]])
+    def test_nan_is_refused_in_both_modes(self, values: list[float]) -> None:
+        """NaN lies on no side of the interval, so clipping has no step for it."""
+        with pytest.raises(ValueError, match=r"\[0, 1\] when strict=True; got min=nan"):
+            latency_encode(values, T=10)
+        with pytest.raises(ValueError, match="a spike time is NaN"):
+            latency_encode(values, T=10, strict=False)
+
+    @pytest.mark.filterwarnings("ignore:invalid value encountered in multiply:RuntimeWarning")
+    @pytest.mark.parametrize("tau", [float("nan"), float("inf")])
+    def test_a_time_constant_without_a_spike_time_is_refused(self, tau: float) -> None:
+        """The largest value has no spike time when ``tau`` is NaN or infinite."""
+        with pytest.raises(ValueError, match="a spike time is NaN"):
+            latency_encode([1.0], T=10, tau=tau)
+
+    @pytest.mark.parametrize("strict", [True, False])
+    def test_no_values_give_an_empty_raster(self, strict: bool) -> None:
+        """Without values no value lies outside the interval."""
+        spikes = latency_encode([], T=10, strict=strict)
+        assert spikes.shape == (10, 0) and spikes.dtype == np.bool_

@@ -43,7 +43,8 @@ print(events.dtype.names, len(events), "events in", (events["t"].max() - events[
 ```
 
 `from_numpy` takes a plain array with the columns x, y, time and polarity, or a structured array
-with these fields.
+with these fields. A plain array may hold floats, but only whole numbers: a value that would change in
+its integer field, such as a time in seconds, is refused.
 
 ## 2. Spike trains
 

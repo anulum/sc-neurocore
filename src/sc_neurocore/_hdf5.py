@@ -10,7 +10,8 @@
 
 A name in an HDF5 file can lead to a dataset, a group or a stored datatype. A
 reader that indexes whatever it finds fails on the wrong kind with an error about
-Python objects. These lookups name the file and the member instead.
+Python objects. These lookups name the file and the member instead. So does the
+reader of integers for a dataset that holds something else.
 
 The module needs h5py, which is optional: import it where a file is read.
 """
@@ -18,6 +19,8 @@ The module needs h5py, which is optional: import it where a file is read.
 from __future__ import annotations
 
 import h5py
+import numpy as np
+import numpy.typing as npt
 
 
 def hdf5_dataset(parent: h5py.Group, name: str) -> h5py.Dataset:
@@ -44,6 +47,39 @@ def hdf5_dataset(parent: h5py.Group, name: str) -> h5py.Dataset:
     if not isinstance(member, h5py.Dataset):
         raise ValueError(f"{parent.file.filename}: {member.name} is not an HDF5 dataset")
     return member
+
+
+def hdf5_int64(dataset: h5py.Dataset, rows: slice) -> npt.NDArray[np.int64]:
+    """Read rows of a dataset of integers as ``int64``.
+
+    A cast turns NaN, a fraction or a larger ``uint64`` into another number without an
+    error; a label read in this way would name a class that the file does not state.
+
+    Parameters
+    ----------
+    dataset : h5py.Dataset
+        Dataset of integers of any width and sign.
+    rows : slice
+        The rows to read.
+
+    Returns
+    -------
+    npt.NDArray[np.int64]
+        The values of the rows.
+
+    Raises
+    ------
+    ValueError
+        If the dataset holds no integers, or if ``int64`` cannot hold one of the rows.
+    """
+    if dataset.dtype.kind not in "iu":
+        raise ValueError(f"{dataset.file.filename}: {dataset.name} does not hold integers")
+    stored = dataset[rows]
+    if (stored > np.iinfo(np.int64).max).any():
+        raise ValueError(
+            f"{dataset.file.filename}: {dataset.name} holds {stored.max()}, which is above int64"
+        )
+    return np.asarray(stored, dtype=np.int64)
 
 
 def hdf5_group(parent: h5py.Group, name: str) -> h5py.Group:

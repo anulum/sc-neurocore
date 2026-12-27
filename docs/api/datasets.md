@@ -277,7 +277,8 @@ Returns `(samples, labels)`:
 
 - `samples`: list of `(T_per_sample, 700)` `bool` arrays (binned spike
   rasters). `T_per_sample` is `min(ceil(times.max() / (dt_ms/1000)) + 1, T)`.
-- `labels`: `int64` array
+- `labels`: `int64` array. Labels that are not integers, or lie above `int64`,
+  are refused.
 
 The real-data path requires `h5py` (declared in extras) and reads
 `root/shd_{train,test}.h5`. The H5 layout is the standard SHD release:
@@ -535,7 +536,8 @@ spike.
 
 A value outside `[0, 1]` raises `ValueError`, which names the smallest and the
 largest value. With `strict=False` such a value is clipped: 1.5 spikes at step
-0 and −0.5 as late as `T` allows.
+0 and −0.5 as late as `T` allows. NaN is refused in both modes, because it lies
+on neither side of the interval and so has no nearest step.
 
 `tau = 5.0` (default) means the latest possible spike (for v=0) is
 at timestep 5. For larger `T`, most timesteps are silent.
