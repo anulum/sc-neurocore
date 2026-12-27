@@ -121,10 +121,10 @@ def _source_hashes() -> dict[str, object]:
         relative: hashlib.sha256((REPOSITORY / relative).read_bytes()).hexdigest()
         for relative in SOURCE_PATHS
     }
-    nested: dict[str, object] = {}
+    nested: dict[str, dict[str, str]] = {}
     for relative, digest in flat.items():
         stem, suffix = relative.rsplit(".", 1)
-        nested[stem] = {suffix: digest}
+        nested.setdefault(stem, {})[suffix] = digest
     return {**flat, **nested}
 
 

@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -143,17 +144,19 @@ def _source_hashes() -> dict[str, object]:
     return {**flat, **nested}
 
 
-def _binary_hashes() -> dict[str, dict[str, str | int]]:
-    """Bind the exact native artifacts loaded by measured dispatchers."""
-    native = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    native_file = getattr(native, "__file__", None)
-    if not isinstance(native_file, str):
-        raise RuntimeError("loaded Rust extension does not expose a filesystem path")
-    binaries = {
-        "rust_extension": Path(native_file),
-        "go_shared_library": GO_LIBRARY,
-        "mojo_shared_library": MOJO_LIBRARY,
-    }
+def _binary_hashes(measured: Collection[str]) -> dict[str, dict[str, str | int]]:
+    """Bind the exact native artifacts that the measured lanes loaded."""
+    binaries: dict[str, Path] = {}
+    if "rust" in measured:
+        native = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
+        native_file = getattr(native, "__file__", None)
+        if not isinstance(native_file, str):
+            raise RuntimeError("loaded Rust extension does not expose a filesystem path")
+        binaries["rust_extension"] = Path(native_file)
+    if "go" in measured:
+        binaries["go_shared_library"] = GO_LIBRARY
+    if "mojo" in measured:
+        binaries["mojo_shared_library"] = MOJO_LIBRARY
     records: dict[str, dict[str, str | int]] = {}
     repository = REPOSITORY.resolve()
     for name, path in binaries.items():
@@ -429,7 +432,7 @@ def main(argv: list[str]) -> int:
         "auto_backend_selection_basis": (
             "same-host measured warm batch order; non-exclusive timings remain diagnostic"
         ),
-        "binary_hashes": _binary_hashes(),
+        "binary_hashes": _binary_hashes(measured_order),
         "source_hashes": _source_hashes(),
         "verification": {"rust_safety": rust_safety},
         "meta": _environment(load_start),

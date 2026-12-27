@@ -221,14 +221,22 @@ def _verify_rust_safety() -> dict[str, Any]:
         "src/sc_neurocore/accel/rust/Cargo.toml",
         "dpi_neuron::tests",
     ]
-    completed = subprocess.run(
-        command,
-        cwd=REPOSITORY,
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=REPOSITORY,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {
+            "command": " ".join(command),
+            "passed": False,
+            "returncode": -1,
+            "output_tail": [str(exc)],
+        }
     repository_prefix = f"{REPOSITORY}/"
     output = [
         line.replace(repository_prefix, "")

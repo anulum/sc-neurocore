@@ -4,328 +4,193 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Theta five-backend benchmark contract tests
-
-"""Production-path tests for the controlled Theta benchmark."""
+# SC-NeuroCore — the benchmark program of the theta neuron, started as a user starts it
+"""What ``benchmarks/bench_model_theta.py`` measures, records and refuses, and the record in the repository."""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import math
-import os
-import platform
-from pathlib import Path
-import shutil
-import subprocess
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pytest
 
+from benchmarks import bench_model_theta as program
+from tests.benchmark_program import BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_reports import (
+    committed_record,
+    expect_measured_lanes,
+    expect_source_digests,
+    expect_this_host,
+)
+from tests.studio_linked_installation import REPOSITORY
 from tools.benchmark_evidence_gate import committed_source_hash_failures
-from benchmarks import bench_model_theta as benchmark
-from sc_neurocore.accel import theta as backends
+
+RECORD = "local_python_2026-06-16_theta_exact_flow.json"
+STEPS = 100_000
+#: At a constant drive I the angle is 2 atan(r tan(r t)) with r = sqrt(I), here for I = 1/2 and steps of 0.01.
+TURN = math.sqrt(0.5) * 0.01 * np.arange(STEPS + 1)
+ATOL = 2.0e-12
 
 
-def test_real_benchmark_writes_complete_parity_evidence(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exercise every measured backend through the real simulation API."""
-    monkeypatch.setattr(benchmark, "N_STEPS", 3)
-    monkeypatch.setattr(benchmark, "N_REPEATS", 1)
-    monkeypatch.setattr(
-        benchmark,
-        "_verify_rust_safety",
-        lambda: {"command": "focused", "passed": True, "returncode": 0, "output_tail": []},
-    )
-    output = tmp_path / "theta.json"
-
-    assert benchmark.main(["--json", str(output), "--allow-unpinned"]) == 0
-    payload = json.loads(output.read_text(encoding="utf-8"))
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["workload"]["n_steps"] == 3
-    assert set(payload["measured_order"]) == {"python", "rust", "julia", "go", "mojo"}
-    assert payload["dispatcher_order"] == list(benchmark.DISPATCH_ORDER)
-    assert all(row["event_count_matches_python"] for row in payload["backends"].values())
-    assert all(row["event_vector_matches_python"] for row in payload["backends"].values())
-    assert payload["verification"]["rust_safety"]["passed"] is True
-    assert set(payload["backends"]["python"]["final_state"]) == {"theta"}
+def _angles() -> npt.NDArray[np.float64]:
+    """Return the angle after every step from the solution in closed form."""
+    angles: npt.NDArray[np.float64] = 2.0 * np.arctan(math.sqrt(0.5) * np.tan(TURN[1:]))
+    return angles
 
 
-def test_source_hashes_cover_declared_implementation_surfaces() -> None:
-    """Pin every declared source digest to the live file bytes."""
-    hashes = benchmark._source_hashes()
-    for relative in benchmark.SOURCE_PATHS:
-        expected = hashlib.sha256((benchmark.REPOSITORY / relative).read_bytes()).hexdigest()
-        assert hashes[relative] == expected
-        assert len(expected) == 64
+def _events() -> npt.NDArray[np.uint8]:
+    """Return the steps in which the solution passes the angle pi: r t passes an odd multiple of pi / 2."""
+    passed = np.floor(TURN / math.pi + 0.5)
+    return np.diff(passed).astype(np.uint8)
 
 
-def test_committed_evidence_matches_live_sources_and_bounded_parity() -> None:
-    """Bind the measured five-lane artefact to current code and Python behaviour."""
-    artifact = (
-        benchmark.REPOSITORY / "benchmarks/results/local_python_2026-06-16_theta_exact_flow.json"
-    )
-    payload = json.loads(artifact.read_text(encoding="utf-8"))
+def _expect_the_flow(row: dict[str, Any]) -> None:
+    """Check a lane against the solution in closed form."""
+    events = _events()
+    assert row["event_count"] == np.count_nonzero(events)
+    assert row["event_count_matches_python"] is True
+    assert row["event_vector_matches_python"] is True
+    assert row["uint8_event_sha256"] == hashlib.sha256(events.tobytes()).hexdigest()
+    assert 0.0 <= row["parity_max_circular_phase_diff"] <= ATOL
+    # 100 000 steps add their rounding errors; the closed form has only one.
+    assert row["final_state"] == {"theta": pytest.approx(_angles()[-1], abs=1.0e-9)}
 
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["workload"] == {
-        "circular_phase_atol": benchmark.PHASE_ATOL,
-        "current": benchmark.CURRENT,
-        "n_steps": benchmark.N_STEPS,
+
+def _expect_the_description(report: dict[str, Any]) -> None:
+    """Check the workload and the order in which the model asks for its lanes."""
+    assert report["workload"] == {
+        "n_steps": STEPS,
+        "repeats": 7,
+        "current": 0.5,
         "parameters": "Theta factory defaults; tangent-half-angle exact constant-current flow",
-        "repeats": benchmark.N_REPEATS,
+        "circular_phase_atol": ATOL,
     }
-    assert set(payload["measured_order"]) == set(benchmark.BACKENDS)
-    assert payload["dispatcher_order"] == list(benchmark.DISPATCH_ORDER)
-    assert payload["verification"]["rust_safety"]["passed"] is True
-
-    reference_events = payload["backends"]["python"]["event_count"]
-    for backend in benchmark.BACKENDS:
-        row = payload["backends"][backend]
-        assert row["available"] is True
-        assert row["used"] is True
-        assert row["event_count"] == reference_events
-        assert row["event_count_matches_python"] is True
-        assert row["event_vector_matches_python"] is True
-        assert len(row["uint8_event_sha256"]) == 64
-        assert row["parity_max_circular_phase_diff"] <= benchmark.PHASE_ATOL
-
-    assert not committed_source_hash_failures(artifact, repo_root=benchmark.REPOSITORY)
+    assert report["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
+    assert report["kernel"] == "theta_tangent_half_angle_exact_constant_current_flow"
+    assert report["dispatcher_order"] == ["go", "julia", "mojo", "rust", "python"]
 
 
-def test_real_rust_safety_gate_executes_enrolled_module() -> None:
-    """Execute the benchmark's real Rust-safety verification command."""
-    result = benchmark._verify_rust_safety()
-    assert result["passed"] is True
-    assert result["returncode"] == 0
-    assert "theta::tests" in result["command"]
-    assert any("11 passed" in line for line in result["output_tail"])
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("theta"), "theta")
 
 
-def test_circular_phase_metric_handles_wrap_boundary() -> None:
-    """Measure shortest-arc error rather than a false two-pi discontinuity."""
-    actual = np.array([-math.pi + 1.0e-9])
-    expected = np.array([math.pi - 1.0e-9])
-    assert benchmark._max_circular_phase_diff(actual, expected) == pytest.approx(2.0e-9)
-    assert benchmark._max_circular_phase_diff(np.array([]), np.array([])) == 0.0
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return host.measure_what_is_here()
 
 
-def test_host_metadata_fallbacks_are_explicit(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.fixture(scope="module")
+def plain(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with Python only, for which a test builds a changed library."""
+    root = tmp_path_factory.mktemp("theta_plain")
+    return benchmark_host(root, "theta", without=("rust", "julia", "go", "mojo"))
+
+
+def test_every_lane_of_the_host_follows_the_exact_flow(measured: ProgramRun) -> None:
+    """Each lane fires in the steps of the closed form and ends at its angle."""
+    assert (measured.returncode, measured.errors) == (0, "")
+    report = measured.written()
+    order = expect_measured_lanes(measured)
+    assert {"python", "rust"} <= set(order)
+    for lane in order:
+        _expect_the_flow(report["backends"][lane])
+    _expect_the_description(report)
+
+
+def test_the_program_prints_what_it_wrote(measured: ProgramRun) -> None:
+    """The text names the lanes in the measured order, each with its difference and its events."""
+    report = measured.written()
+    order = report["measured_order"]
+    lines = measured.output.splitlines()
+    assert lines[0] == "Theta benchmark: 100000 steps x 7 repeats"
+    for line, lane in zip(lines[1:], order, strict=False):
+        difference = report["backends"][lane]["parity_max_circular_phase_diff"]
+        assert line.split(":")[0].strip() == lane
+        assert line.endswith(f"max circular delta={difference:.3e}  events={_events().sum()}")
+    assert f"Measured order: {', '.join(order)}" in lines
+    assert "Rust safety tests: PASS" in lines
+
+
+def test_the_report_binds_its_sources_and_its_host(
+    host: BenchmarkHost, measured: ProgramRun
 ) -> None:
-    """Report unavailable host files and a portable CPU-name fallback."""
-    missing = tmp_path / "missing"
-    assert benchmark._read_optional(missing) == "unavailable"
-
-    def unreadable(_path: Path, *, encoding: str) -> str:
-        assert encoding == "utf-8"
-        raise OSError("host metadata unavailable")
-
-    monkeypatch.setattr(Path, "read_text", unreadable)
-    monkeypatch.setattr(platform, "processor", lambda: "portable-cpu")
-    assert benchmark._cpu_model() == "portable-cpu"
+    """The digests are those of the measured files, and the host is the one that the test finds."""
+    expect_source_digests(host, measured, program.SOURCE_PATHS)
+    expect_this_host(host, measured)
 
 
-def test_runtime_tool_fallbacks_fail_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Resolve an explicit executable fallback and contain probe failures."""
-    fallback = tmp_path / "runtime"
-    fallback.touch()
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    assert benchmark._tool_path("runtime", fallback) == str(fallback)
-    assert benchmark._tool_path("runtime") is None
-    assert benchmark._tool_version([]) == "unavailable"
-
-    def unavailable_run(
-        _command: list[str],
-        **_kwargs: object,
-    ) -> subprocess.CompletedProcess[str]:
-        raise OSError("runtime unavailable")
-
-    monkeypatch.setattr(subprocess, "run", unavailable_run)
-    assert benchmark._tool_version([str(fallback), "--version"]) == "unavailable"
-
-
-def test_unpinned_run_is_rejected_before_measurement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Require explicit acknowledgement for multi-CPU affinity."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
-    assert benchmark.main(["--json", str(tmp_path / "unused.json")]) == 2
-
-
-def test_missing_backend_is_rejected_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Refuse to publish a partial report without an explicit override."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend == "python", "missing" if backend != "python" else ""),
+def test_the_safety_module_is_compiled_and_run(measured: ProgramRun) -> None:
+    """The report keeps the end of the real test run of the crate."""
+    safety = measured.written()["verification"]["rust_safety"]
+    assert (safety["passed"], safety["returncode"]) == (True, 0)
+    assert safety["command"].endswith("accel/rust/Cargo.toml theta::tests")
+    assert any(
+        line.startswith("test result: ok. 11 passed; 0 failed;") for line in safety["output_tail"]
     )
-    assert benchmark.main(["--json", str(tmp_path / "unused.json")]) == 2
-
-
-def test_unavailable_backend_override_records_explicit_evidence(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep acknowledged missing runtimes visible rather than silently dropping them."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python", "mojo"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend == "python", "Mojo runtime unavailable"),
-    )
-    monkeypatch.setattr(benchmark, "_source_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda _load: {})
-    monkeypatch.setattr(
-        benchmark,
-        "_verify_rust_safety",
-        lambda: {"command": "focused", "passed": True, "returncode": 0, "output_tail": []},
-    )
-    monkeypatch.setattr(
-        benchmark,
-        "_measure_backend",
-        lambda _backend: (
-            1.0,
-            1.0,
-            np.array([0.0]),
-            np.array([0], dtype=np.uint8),
-            (0.0,),
-        ),
-    )
-    output = tmp_path / "acknowledged-missing.json"
-
-    assert benchmark.main(["--json", str(output), "--allow-unavailable-backends"]) == 0
-    payload = json.loads(output.read_text(encoding="utf-8"))
-    assert payload["measured_order"] == ["python"]
-    assert payload["backends"]["mojo"] == {
-        "available": False,
-        "unavailable_reason": "Mojo runtime unavailable",
-        "used": False,
-    }
-
-
-def test_compiled_lane_cannot_precede_python_reference(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Fail closed if benchmark lane ordering no longer establishes Python first."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("mojo", "python"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(
-        benchmark,
-        "_measure_backend",
-        lambda _backend: (
-            1.0,
-            1.0,
-            np.array([0.0]),
-            np.array([0], dtype=np.uint8),
-            (0.0,),
-        ),
-    )
-
-    with pytest.raises(RuntimeError, match="Python reference must be measured first"):
-        benchmark.main(["--json", str(tmp_path / "invalid-order.json")])
 
 
 @pytest.mark.parametrize(
-    ("compiled_trace", "compiled_spikes", "expected"),
-    [(np.array([0.0]), 1, 3), (np.array([1.0]), 0, 4)],
+    ("change", "difference"),
+    [("eventTrace[0] = 1", 1), ("eventTrace = append(eventTrace[n-1:], eventTrace[:n-1]...)", 0)],
+    ids=["one event more", "events one step later"],
 )
-def test_parity_contract_failures_have_distinct_exit_codes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    compiled_trace: npt.NDArray[np.float64],
-    compiled_spikes: int,
-    expected: int,
+def test_a_library_with_other_events_ends_the_program_with_the_parity_code(
+    plain: BenchmarkHost, change: str, difference: int
 ) -> None:
-    """Distinguish event failure from bounded-state failure."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python", "mojo"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_source_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda _load: {})
-    monkeypatch.setattr(
-        benchmark,
-        "_verify_rust_safety",
-        lambda: {"command": "focused", "passed": True, "returncode": 0, "output_tail": []},
-    )
-
-    def measured(
-        backend: str,
-    ) -> tuple[
-        float,
-        float,
-        npt.NDArray[np.float64],
-        npt.NDArray[np.uint8],
-        tuple[float],
-    ]:
-        if backend == "python":
-            return 1.0, 1.0, np.array([0.0]), np.array([0], dtype=np.uint8), (0.0,)
-        return (
-            0.5,
-            0.5,
-            compiled_trace,
-            np.array([compiled_spikes], dtype=np.uint8),
-            (0.0,),
-        )
-
-    monkeypatch.setattr(benchmark, "_measure_backend", measured)
-    assert benchmark.main(["--json", str(tmp_path / f"failure-{expected}.json")]) == expected
+    """The number of events and their steps are compared each on their own."""
+    written = "copy(unsafe.Slice((*uint8)(unsafe.Pointer(events)), n), eventTrace)"
+    with plain.other_source("go", written, f"{change}\n\t\t{written}"):
+        plain.build_library("go")
+    run = plain.run("--allow-unavailable-backends")
+    assert run.returncode == 3
+    row = run.written()["backends"]["go"]
+    assert row["event_count"] == np.count_nonzero(_events()) + difference
+    assert row["event_count_matches_python"] is (difference == 0)
+    assert row["event_vector_matches_python"] is False
+    assert row["parity_max_circular_phase_diff"] <= ATOL
 
 
-def test_rust_safety_failure_has_distinct_exit_code(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_library_with_another_angle_ends_the_program_with_the_state_code(
+    plain: BenchmarkHost,
 ) -> None:
-    """Refuse evidence when the actual Rust-safety module fails."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python",))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_source_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda _load: {})
-    monkeypatch.setattr(
-        benchmark,
-        "_measure_backend",
-        lambda _backend: (
-            1.0,
-            1.0,
-            np.array([0.0]),
-            np.array([0], dtype=np.uint8),
-            (0.0,),
-        ),
-    )
-    monkeypatch.setattr(
-        benchmark,
-        "_verify_rust_safety",
-        lambda: {"command": "focused", "passed": False, "returncode": 1, "output_tail": []},
-    )
-    assert benchmark.main(["--json", str(tmp_path / "rust-failure.json")]) == 5
+    """An angle on the other side of pi differs by the short way round the circle, and that is still too much.
+
+    The library mirrors the angle nearest to pi. It leaves the last one, which the model compares with the final state.
+    """
+    written = "copy(stagedPhase, trace)"
+    mirrored = """copy(stagedPhase, trace)
+	farthest := 0
+	for index, angle := range trace[:n-1] {
+		if math.Abs(angle) > math.Abs(trace[farthest]) {
+			farthest = index
+		}
+	}
+	stagedPhase[farthest] = -trace[farthest]"""
+    with plain.other_source("go", written, mirrored):
+        plain.build_library("go")
+    run = plain.run("--allow-unavailable-backends")
+    assert run.returncode == 4
+    row = run.written()["backends"]["go"]
+    assert row["event_vector_matches_python"] is True
+    way = 2.0 * (math.pi - float(np.max(np.abs(_angles()))))
+    assert row["parity_max_circular_phase_diff"] == pytest.approx(way, abs=1.0e-9)
+    assert way < 0.02
 
 
-def test_backend_probes_report_each_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Bind every backend name to its real availability probe."""
-    monkeypatch.setattr(backends, "_HAS_RUST", True)
-    monkeypatch.setattr(backends, "ensure_julia_loaded", lambda: False)
-    monkeypatch.setattr(backends, "ensure_go_loaded", lambda: True)
-    monkeypatch.setattr(backends, "ensure_mojo_loaded", lambda: False)
-    assert benchmark._probe_backend("python") == (True, "")
-    assert benchmark._probe_backend("rust") == (True, "")
-    assert benchmark._probe_backend("julia")[0] is False
-    assert benchmark._probe_backend("go") == (True, "")
-    assert benchmark._probe_backend("mojo")[0] is False
+def test_the_record_in_the_repository_holds_the_flow_and_its_sources() -> None:
+    """The stored measurement has all five lanes, the same events and the sources of its commit."""
+    record = committed_record(RECORD)
+    _expect_the_description(record)
+    assert sorted(record["measured_order"]) == ["go", "julia", "mojo", "python", "rust"]
+    for row in record["backends"].values():
+        assert (row["available"], row["used"]) == (True, True)
+        _expect_the_flow(row)
+    assert record["verification"]["rust_safety"]["passed"] is True
+    path = REPOSITORY / "benchmarks/results" / RECORD
+    assert not committed_source_hash_failures(path, repo_root=REPOSITORY)

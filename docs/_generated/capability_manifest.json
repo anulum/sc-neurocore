@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6058
+    "test_files": 6067
   },
   "documentation": {
     "public_pages": [
@@ -3416,6 +3416,10 @@
       "tests/behavior_probe_support.py",
       "tests/bench_iqif_support.py",
       "tests/benchmark_history_support.py",
+      "tests/benchmark_program.py",
+      "tests/benchmark_program_draws.py",
+      "tests/benchmark_program_rate_reports.py",
+      "tests/benchmark_program_reports.py",
       "tests/bio_chaos_spatial_learning_support.py",
       "tests/bit_true_cosim_support.py",
       "tests/bit_true_drive_support.py",
@@ -4187,6 +4191,11 @@
       "tests/test_benchmark_evidence_docs.py",
       "tests/test_benchmark_evidence_provenance.py",
       "tests/test_benchmark_harness_contracts.py",
+      "tests/test_benchmark_program_failed_safety.py",
+      "tests/test_benchmark_program_maps.py",
+      "tests/test_benchmark_program_python_only.py",
+      "tests/test_benchmark_program_rate_refusals.py",
+      "tests/test_benchmark_program_refusals.py",
       "tests/test_benchmark_repetition_validation.py",
       "tests/test_benchmark_suite_statistical_rigor.py",
       "tests/test_benchmark_toolchain_probe.py",

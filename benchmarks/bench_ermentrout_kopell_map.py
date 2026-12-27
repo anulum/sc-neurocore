@@ -69,10 +69,10 @@ def _sha256(path: Path) -> str:
 
 def _source_hashes() -> dict[str, object]:
     flat: dict[str, object] = {path: _sha256(REPO_ROOT / path) for path in SOURCE_HASH_PATHS}
-    nested: dict[str, object] = {}
+    nested: dict[str, dict[str, object]] = {}
     for path, digest in flat.items():
         stem, suffix = path.rsplit(".", 1)
-        nested[stem] = {suffix: digest}
+        nested.setdefault(stem, {})[suffix] = digest
     return {**flat, **nested}
 
 
@@ -111,6 +111,23 @@ def _run(backend: str) -> tuple[float, float, npt.NDArray[np.float64], int]:
 
 
 def main(argv: list[str]) -> int:
+    """Measure every backend, print the table and write the record.
+
+    Parameters
+    ----------
+    argv : list[str]
+        Command-line arguments without the program's name.
+
+    Returns
+    -------
+    int
+        Exit status: 0, or 2 when a backend is absent and the options do not allow it.
+
+    Raises
+    ------
+    RuntimeError
+        An accelerated backend was measured before the Python reference.
+    """
     parser = argparse.ArgumentParser(description="Ermentrout-Kopell theta map benchmark.")
     parser.add_argument("--json", type=Path, default=None)
     parser.add_argument(

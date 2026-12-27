@@ -8672,7 +8672,7 @@
     },
     {
       "python": "benchmarks/bench_model_mcculloch_pitts.py",
-      "line": 59,
+      "line": 60,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/mcculloch_pitts.jl"
     },
@@ -8894,7 +8894,7 @@
     },
     {
       "python": "benchmarks/bench_model_sigmoid_rate.py",
-      "line": 53,
+      "line": 54,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/sigmoid_rate.jl"
     },
@@ -8960,7 +8960,7 @@
     },
     {
       "python": "benchmarks/bench_model_threshold_linear_rate.py",
-      "line": 55,
+      "line": 56,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/threshold_linear_rate.jl"
     },

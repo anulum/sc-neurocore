@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Collection
 from datetime import datetime, timezone
 import hashlib
 import importlib
@@ -57,6 +58,8 @@ SOURCE_PATHS = (
     "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
     "src/sc_neurocore/neurons/models/sigmoid_rate.py",
 )
+GO_LIBRARY = REPOSITORY / "src/sc_neurocore/accel/go/neurons/sigmoid_rate/libsigmoid_rate.so"
+MOJO_LIBRARY = REPOSITORY / "src/sc_neurocore/accel/mojo/kernels/libsigmoid_rate.so"
 
 
 def _sha256(path: Path) -> str:
@@ -102,19 +105,17 @@ def _binary_record(path: Path) -> dict[str, object]:
     }
 
 
-def _binary_hashes() -> dict[str, dict[str, object]]:
-    """Bind the measured Rust, Go, and Mojo machine-code artifacts."""
-    extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
-    extension_path = Path(str(extension.__file__))
-    return {
-        "rust_extension": _binary_record(extension_path),
-        "go_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/go/neurons/sigmoid_rate/libsigmoid_rate.so"
-        ),
-        "mojo_shared_library": _binary_record(
-            REPOSITORY / "src/sc_neurocore/accel/mojo/kernels/libsigmoid_rate.so"
-        ),
-    }
+def _binary_hashes(measured: Collection[str]) -> dict[str, dict[str, object]]:
+    """Bind the Rust, Go, and Mojo machine-code artifacts of the measured lanes."""
+    binaries: dict[str, Path] = {}
+    if "rust" in measured:
+        extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
+        binaries["rust_extension"] = Path(str(extension.__file__))
+    if "go" in measured:
+        binaries["go_shared_library"] = GO_LIBRARY
+    if "mojo" in measured:
+        binaries["mojo_shared_library"] = MOJO_LIBRARY
+    return {name: _binary_record(path) for name, path in binaries.items()}
 
 
 def _probe_backend(backend: str) -> tuple[bool, str]:
@@ -381,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         "backends": measured,
         "verification": {"rust_safety": rust_safety},
         "source_hashes": _source_hashes(),
-        "binary_hashes": _binary_hashes(),
+        "binary_hashes": _binary_hashes(measured_order),
         "environment": _environment(),
         "meta": {
             "single_cpu_pinned": len(affinity) == 1,

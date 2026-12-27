@@ -4,163 +4,136 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Sigmoid-rate benchmark evidence gates
-
-"""Validate five-backend evidence, source binding, and fail-closed CLI gates."""
+# SC-NeuroCore — the benchmark program of the sigmoid rate unit, started as a user starts it
+"""What ``benchmarks/bench_model_sigmoid_rate.py`` measures and records, and the record in the repository."""
 
 from __future__ import annotations
 
-import hashlib
-import json
-import os
-from pathlib import Path
+import math
+from typing import Any
 
-import numpy as np
-import numpy.typing as npt
 import pytest
 
-from benchmarks import bench_model_sigmoid_rate as benchmark
+from benchmarks import bench_model_sigmoid_rate as program
+from tests.benchmark_program import LIBRARY_LANES, BenchmarkHost, ProgramRun, benchmark_host
+from tests.benchmark_program_rate_reports import expect_rate_host, expect_rate_order
+from tests.benchmark_program_reports import committed_record
+from tests.studio_linked_installation import REPOSITORY
 from tools.benchmark_evidence_gate import committed_source_hash_failures
 
-
-def _passing_safety() -> dict[str, object]:
-    return {"command": ["focused"], "passed": True, "returncode": 0, "output_tail": []}
-
-
-def test_every_public_backend_matches_configured_python_trace() -> None:
-    """Execute a bounded real batch through all five public dispatchers."""
-    reference, reference_final = benchmark._run_backend("python", 64)
-    for backend in benchmark.BACKENDS[1:]:
-        actual, final_rate = benchmark._run_backend(backend, 64)
-        np.testing.assert_allclose(actual, reference, rtol=0.0, atol=benchmark.PARITY_ATOL)
-        assert final_rate == pytest.approx(reference_final, rel=0.0, abs=benchmark.PARITY_ATOL)
+RECORD = "local_python_2026-07-14_sigmoid_rate.json"
+ATOL = 5.0e-12
 
 
-def test_source_hashes_cover_declared_implementation_surfaces() -> None:
-    """Pin every declared source digest to the live file bytes."""
-    hashes = benchmark._source_hashes()
-    for relative in benchmark.SOURCE_PATHS:
-        expected = hashlib.sha256((benchmark.REPOSITORY / relative).read_bytes()).hexdigest()
-        assert hashes[relative] == expected
-        stem, suffix = relative.rsplit(".", 1)
-        assert hashes[stem] == {suffix: expected}
+def _expect_the_relaxation(row: dict[str, Any], steps: int) -> None:
+    """Check a lane against the closed relaxation from 0.25 to 1 / (1 + exp(-2 (3 - 1))) with the time constant 10."""
+    target = 1.0 / (1.0 + math.exp(-4.0))
+    final = target + (0.25 - target) * math.exp(-steps * 0.5 / 10.0)
+    assert row["final_rate"] == pytest.approx(final, rel=0.0, abs=1.0e-11)
+    assert row["final_rate_matches_python"] is True
+    assert (row["trace_matches_python"], row["trace_mismatch_count"]) == (True, 0)
+    assert 0.0 <= row["parity_max_abs_diff"] <= ATOL
 
 
-def test_binary_hashes_bind_loaded_native_artifacts() -> None:
-    """Pin every measured native object to exact local bytes."""
-    records = benchmark._binary_hashes()
-    assert set(records) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
-    for record in records.values():
-        path = Path(str(record["path"]))
-        if not path.is_absolute():
-            path = benchmark.REPOSITORY / path
-        assert record["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
-        assert record["size_bytes"] == path.stat().st_size
+def _expect_the_description(report: dict[str, Any], steps: int, repeats: int) -> None:
+    """Check the workload, the promised parity and that equal traces have equal digests."""
+    assert report["kernel"] == "sigmoid_rate_exact_relaxation_batch"
+    assert report["workload"] == {
+        "n_steps": steps,
+        "repeats": repeats,
+        "warmup_steps": min(steps, 1_000),
+        "current": 3.0,
+        "initial_state": {"r": 0.25, "tau": 10.0, "beta": 2.0, "theta": 1.0, "dt": 0.5},
+    }
+    assert report["parity_contract"]["absolute_tolerance"] == ATOL
+    lanes = report["backends"]
+    for lane in report["measured_order"]:
+        same = lanes[lane]["trace_sha256"] == lanes["python"]["trace_sha256"]
+        assert same is (lanes[lane]["parity_max_abs_diff"] == 0.0)
 
 
-def test_committed_evidence_matches_sources_and_full_parity() -> None:
-    """Bind the published five-lane artifact to current code and behaviour."""
-    artifact = benchmark.DEFAULT_OUTPUT
-    artifact_text = artifact.read_text(encoding="utf-8")
-    assert str(benchmark.REPOSITORY) not in artifact_text
-    payload = json.loads(artifact_text)
-    assert payload["schema_version"] == "sc-neurocore.polyglot-benchmark.v1"
-    assert payload["kernel"] == benchmark.KERNEL
-    assert payload["production_speed_claim"] is False
-    assert payload["hardware_measurement_claimed"] is False
-    assert payload["meta"]["single_cpu_pinned"] is True
-    assert payload["meta"]["exclusive_cpu_isolation_claimed"] is False
-    assert payload["verification"]["rust_safety"]["passed"] is True
-    assert set(payload["measured_order"]) == set(benchmark.BACKENDS)
-    for backend in benchmark.BACKENDS:
-        row = payload["backends"][backend]
-        assert row["available"] is True
-        assert row["used"] is True
-        assert row["trace_matches_python"] is True
-        assert row["trace_mismatch_count"] == 0
-        assert row["parity_max_abs_diff"] <= benchmark.PARITY_ATOL
-        assert row["final_rate_matches_python"] is True
-    assert committed_source_hash_failures(artifact, repo_root=benchmark.REPOSITORY) == []
-    # Native artifacts are rebuilt per environment; their exact bytes are a
-    # reproducible-build property, not part of this local-regression fidelity
-    # claim (evidence_class is local_regression, production_speed_claim is
-    # False). Bind the committed provenance shape and confirm the current tree
-    # still produces the three loadable native lanes, rather than demanding
-    # cross-build byte-for-byte reproducibility (see
-    # test_binary_hashes_bind_loaded_native_artifacts for live self-consistency).
-    committed_binaries = payload["binary_hashes"]
-    live_binaries = benchmark._binary_hashes()
-    assert set(committed_binaries) == set(live_binaries)
-    assert set(live_binaries) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
-    for name in live_binaries:
-        recorded = committed_binaries[name]
-        assert len(str(recorded["sha256"])) == 64
-        assert isinstance(recorded["size_bytes"], int)
-        assert recorded["size_bytes"] > 0
-        assert isinstance(recorded["path"], str)
-        assert recorded["path"]
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> BenchmarkHost:
+    """Lay out a host with every lane that the checkout or its compilers can give."""
+    return benchmark_host(tmp_path_factory.mktemp("sigmoid_rate"), "sigmoid_rate")
 
 
-def test_unpinned_run_is_rejected_before_measurement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.fixture(scope="module")
+def measured(host: BenchmarkHost) -> ProgramRun:
+    """Measure every lane that this host has, once."""
+    return host.measure_what_is_here()
+
+
+def test_every_lane_of_the_host_relaxes_as_the_equation_does(
+    host: BenchmarkHost, measured: ProgramRun
 ) -> None:
-    """Require explicit acknowledgement for multi-CPU affinity."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 1})
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
+    """The engine, Julia and both libraries give the closed solution, and the report binds what was measured."""
+    assert (measured.returncode, measured.errors) == (0, "")
+    report = measured.written()
+    order = expect_rate_order(report, repeats=5)
+    present = {lane for lane in LIBRARY_LANES if host.has_library(lane)}
+    assert set(order) - {"julia"} == {"python", "rust"} | present
+    for lane in order:
+        _expect_the_relaxation(report["backends"][lane], 200_000)
+    _expect_the_description(report, 200_000, 5)
+    expect_rate_host(host, measured, program.SOURCE_PATHS)
+    assert measured.output.startswith("Wrote ")
 
 
-def test_missing_backend_is_rejected_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Refuse to publish a partial report without an explicit override."""
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(
-        benchmark,
-        "_probe_backend",
-        lambda backend: (backend == "python", "missing" if backend != "python" else ""),
+def test_the_safety_module_is_compiled_and_run(measured: ProgramRun) -> None:
+    """The report keeps the end of the real test run."""
+    safety = measured.written()["verification"]["rust_safety"]
+    assert (safety["passed"], safety["returncode"]) == (True, 0)
+    assert "src/sc_neurocore/accel/rust/safety/sigmoid_rate.rs" in safety["command"]
+    assert any(
+        line.startswith("test result: ok. 8 passed; 0 failed;") for line in safety["output_tail"]
     )
-    output = tmp_path / "unused.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 2
-    assert not output.exists()
 
 
-def test_trace_or_final_divergence_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject a native trajectory outside the declared float tolerance."""
-    monkeypatch.setattr(benchmark, "BACKENDS", ("python", "mojo"))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0})
-    monkeypatch.setattr(benchmark, "_probe_backend", lambda _backend: (True, ""))
-    monkeypatch.setattr(benchmark, "_source_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_binary_hashes", lambda: {})
-    monkeypatch.setattr(benchmark, "_environment", lambda: {})
-    monkeypatch.setattr(benchmark, "_verify_rust_safety", _passing_safety)
+def test_a_short_run_on_a_host_with_damaged_libraries_measures_the_rest(tmp_path: Any) -> None:
+    """The sizes of the measurement are options, and a library that does not load is named as absent."""
+    host = benchmark_host(tmp_path, "sigmoid_rate", without=("julia",))
+    for lane in ("go", "mojo"):
+        host.damage_library(lane)
+    run = host.run(
+        "--allow-unpinned",
+        "--allow-unavailable-backends",
+        "--steps",
+        "40",
+        "--repeats",
+        "3",
+        pinned=False,
+    )
+    assert (run.returncode, run.errors) == (0, "")
+    report = run.written()
+    assert expect_rate_order(report, repeats=3) == ["python", "rust"]
+    for lane in ("python", "rust"):
+        _expect_the_relaxation(report["backends"][lane], 40)
+    for lane in ("julia", "go", "mojo"):
+        assert report["backends"][lane] == {
+            "available": False,
+            "used": False,
+            "unavailable_reason": f"{lane} runtime or artifact unavailable",
+        }
+    _expect_the_description(report, 40, 3)
+    expect_rate_host(host, run, program.SOURCE_PATHS)
 
-    def measured(
-        backend: str,
-        _steps: int,
-        _repeats: int,
-    ) -> tuple[list[int], npt.NDArray[np.float64], float]:
-        if backend == "python":
-            return [10], np.asarray([0.25]), 0.25
-        return [5], np.asarray([0.5]), 0.5
 
-    monkeypatch.setattr(benchmark, "_measure_backend", measured)
-    output = tmp_path / "failure.json"
-    assert benchmark.main(["--json", str(output), "--steps", "1", "--repeats", "1"]) == 3
-    assert not output.exists()
-
-
-def test_real_rust_safety_gate_executes_enrolled_module() -> None:
-    """Compile and run the benchmark's real standalone safety tests."""
-    result = benchmark._verify_rust_safety()
-    assert result["passed"] is True
-    assert result["returncode"] == 0
-    output_tail = result["output_tail"]
-    assert isinstance(output_tail, list)
-    assert any(isinstance(line, str) and "8 passed" in line for line in output_tail)
+def test_the_record_in_the_repository_holds_the_relaxation_and_its_sources() -> None:
+    """The stored measurement has all five lanes and the sources of its commit."""
+    path = REPOSITORY / "benchmarks/results" / RECORD
+    assert str(REPOSITORY) not in path.read_text(encoding="utf-8")
+    record = committed_record(RECORD)
+    assert len(expect_rate_order(record, repeats=5)) == 5
+    for row in record["backends"].values():
+        _expect_the_relaxation(row, 200_000)
+    _expect_the_description(record, 200_000, 5)
+    assert record["verification"]["rust_safety"]["passed"] is True
+    assert record["meta"]["single_cpu_pinned"] is True
+    assert not committed_source_hash_failures(path, repo_root=REPOSITORY)
+    binaries = record["binary_hashes"]
+    assert set(binaries) == {"rust_extension", "go_shared_library", "mojo_shared_library"}
+    for binary in binaries.values():
+        assert len(binary["sha256"]) == 64
+        assert binary["size_bytes"] > 0
+        assert binary["path"]
