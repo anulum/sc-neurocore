@@ -67,6 +67,16 @@ def test_jax_dense_layer_preserves_zero_seed_reproducibly():
     assert np.array_equal(to_host(layer_a.step(current)), to_host(layer_b.step(current)))
 
 
+def test_jax_dense_layers_without_a_seed_differ():
+    """Each one draws its own weights and noise, as the other layers do."""
+    first, second = (JaxSCDenseLayer(n_neurons=6, n_inputs=4) for _ in range(2))
+    assert first.seed is None
+    for layer in (first, second):
+        layer.step(np.zeros(6))
+    assert not np.any(to_host(first.weights) == to_host(second.weights))
+    assert not np.any(to_host(first.v) == to_host(second.v))
+
+
 def test_jax_dense_layer_projects_input_vector_through_dense_weights():
     """Two inputs reach four neurons through the weights."""
     weights = np.array(

@@ -32906,7 +32906,7 @@ neuron_params : Optional&#91;dict&#91;str, Any&#93;&#93;, default=None
     ``v_rest``, ``v_reset``, ``v_threshold``, ``tau_mem``, ``resistance`` and
     ``noise_std``; the ones left out have the values of the package.
 seed : Optional&#91;int&#93;, default=None
-    Seed of the weights and of the noise.
+    Seed of the weights and of the noise. Without it each layer draws its own.
 weights : Any, default=None
     Matrix of shape (neurons, inputs); small random weights without it.
 

@@ -9,8 +9,8 @@
 """JAX-accelerated Stochastic Dense Layer.
 
 This module implements a dense layer of LIF neurons using JAX for
-vectorized, JIT-compiled execution. It provides a massive performance
-boost over the loop-based SCDenseLayer and enables native TPU/GPU scaling.
+vectorized, JIT-compiled execution on the processors, GPUs and TPUs that the
+installed JAX finds.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ class JaxSCDenseLayer:
         ``v_rest``, ``v_reset``, ``v_threshold``, ``tau_mem``, ``resistance`` and
         ``noise_std``; the ones left out have the values of the package.
     seed : Optional[int], default=None
-        Seed of the weights and of the noise.
+        Seed of the weights and of the noise. Without it each layer draws its own.
     weights : Any, default=None
         Matrix of shape (neurons, inputs); small random weights without it.
 
@@ -113,7 +113,11 @@ class JaxSCDenseLayer:
         self.alpha = float(self.dt_ms / self.tau_mem)
 
         self.v = jnp.full((self.n_neurons,), self.v_rest)
-        self.rng_key = jax.random.PRNGKey(self.seed if self.seed is not None else 42)
+        if self.seed is None:
+            start = int(np.random.SeedSequence().generate_state(1)[0])
+        else:
+            start = self.seed
+        self.rng_key = jax.random.PRNGKey(start)
         self.weights = self._initialise_weights()
 
     @staticmethod
@@ -158,8 +162,7 @@ class JaxSCDenseLayer:
 
     def _initialise_weights(self) -> Any:
         if self.weights is None:
-            weight_key = jax.random.PRNGKey(self.seed if self.seed is not None else 42)
-            return jax.random.normal(weight_key, (self.n_neurons, self.n_inputs)) * 0.1
+            return jax.random.normal(self.rng_key, (self.n_neurons, self.n_inputs)) * 0.1
 
         arr = jnp.asarray(self.weights)
         if not np.issubdtype(np.dtype(arr.dtype), np.floating):
