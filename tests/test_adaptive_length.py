@@ -9,7 +9,9 @@
 """Tests for adaptive_length(): error-variance model for precision vs speed."""
 
 import re
+import warnings
 
+import numpy as np
 import pytest
 
 from sc_neurocore.utils.bitstreams import (
@@ -69,8 +71,55 @@ class TestAdaptiveLength:
 
     def test_respects_max_length(self) -> None:
         """The length is never above ``max_length``."""
-        L = adaptive_length(0.5, epsilon=0.001, max_length=8192)
-        assert L <= 8192
+        with pytest.warns(RuntimeWarning, match="max_length=8192 is too short"):
+            L = adaptive_length(0.5, epsilon=0.001, max_length=8192)
+        assert L == 8192
+
+    @pytest.mark.parametrize("method", ["hoeffding", "chebyshev", "variance"])
+    def test_the_warning_names_the_error_that_is_kept(self, method: str) -> None:
+        """The named error is the smallest that the longest stream keeps without a warning."""
+        with pytest.warns(RuntimeWarning, match=f"the {method} bound with 65536 bits is ") as said:
+            assert adaptive_length(0.5, epsilon=1e-4, method=method) == 65536
+        assert [entry.filename for entry in said] == [__file__]
+        kept = float(str(said[0].message).rsplit(" ", 1)[1])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert adaptive_length(0.5, epsilon=1.01 * kept, method=method) == 65536
+        with pytest.warns(RuntimeWarning, match="is too short"):
+            adaptive_length(0.5, epsilon=0.99 * kept, method=method)
+
+    @pytest.mark.parametrize("method", ["hoeffding", "chebyshev", "variance"])
+    @pytest.mark.parametrize("epsilon", [1e-155, 1e-200])
+    def test_an_epsilon_whose_square_is_too_small_gets_the_longest(
+        self, method: str, epsilon: float
+    ) -> None:
+        """The needed length is no finite number then; the answer is the cap with its warning."""
+        with pytest.warns(RuntimeWarning, match="is too short"):
+            assert adaptive_length(0.5, epsilon=epsilon, method=method) == 65536
+
+    @pytest.mark.parametrize("p", [0.0, 1.0])
+    @pytest.mark.parametrize("method", ["chebyshev", "variance"])
+    def test_a_stream_without_variance_needs_the_shortest(self, method: str, p: float) -> None:
+        """All bits are the same, whatever error is asked for."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert adaptive_length(p, epsilon=1e-200, method=method) == 64
+
+    def test_a_cap_between_two_powers_that_holds_the_need_keeps_the_promise(self) -> None:
+        """Hoeffding asks for 738 bits here, so 1,000 are enough and nothing is said."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert adaptive_length(0.5, epsilon=0.05, max_length=1000) == 1000
+            assert adaptive_length(0.5, epsilon=0.05, max_length=738) == 738
+        with pytest.warns(RuntimeWarning, match="max_length=737 is too short"):
+            assert adaptive_length(0.5, epsilon=0.05, max_length=737) == 737
+
+    def test_many_requests_beyond_the_cap_warn_with_one_text(self) -> None:
+        """A planner that asks for one error per synapse gets one warning, not thousands."""
+        with pytest.warns(RuntimeWarning) as said:
+            for epsilon in np.linspace(1e-5, 1e-3, 50):
+                adaptive_length(0.5, epsilon=float(epsilon))
+        assert len({str(entry.message) for entry in said}) == 1
 
     def test_invalid_epsilon_raises(self) -> None:
         """A zero epsilon is refused as not finite and positive."""

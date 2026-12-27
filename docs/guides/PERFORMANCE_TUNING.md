@@ -51,6 +51,12 @@ rounded up to a power of two. For `p = 0.5` and a confidence of 0.95 it returns:
 `"variance"` makes the standard deviation equal `epsilon` and ignores the
 confidence level. The other two hold with the stated confidence.
 
+The longest answer is `max_length`, 65,536 bits by default. An `epsilon` below
+about 0.0053 needs more at these settings of `"hoeffding"`; the function then
+returns `max_length` and warns with the error that so many bits keep. The bounds
+hold for independent bits, so the output of the stochastic divider needs
+[longer streams](../hardware/sc_cordiv.md#stream-length).
+
 For a whole network, `sc_neurocore.compiler.adaptive_precision.assign_lengths`
 assigns one length per layer from Hoeffding or sensitivity bounds. See
 [Adaptive Precision](../api/adaptive_precision.md).

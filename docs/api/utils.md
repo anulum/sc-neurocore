@@ -79,6 +79,10 @@ Chebyshev, or variance bounds.
 
 - Supported methods: `hoeffding`, `chebyshev`, `variance`.
 - Output is at least `min_length` and at most `max_length`.
+- When more than `max_length` bits are needed, the function returns `max_length`
+  and warns with a `RuntimeWarning` that names the error these bits keep.
+- The bounds hold for independent bits. The output of `sc_divide` needs longer
+  streams, see [the divider's page](../hardware/sc_cordiv.md#stream-length).
 - Returned length is rounded up to a power of two (Sobol compatibility).
 - Invalid parameters (`epsilon <= 0`, unknown methods, `confidence >= 1`) raise
   `ValueError`.

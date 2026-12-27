@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 from typing import Any, Optional, SupportsInt
 
@@ -318,6 +319,18 @@ def unipolar_prob_to_value(
     return float(lo + p_val * (hi - lo))
 
 
+def _error_spread(method: str, p: float, confidence: float) -> float:
+    """Return what a bound divides by the square of the error to get the number of bits."""
+    if method == "variance":
+        return p * (1.0 - p)
+    if method not in {"chebyshev", "hoeffding"}:
+        raise ValueError(f"Unknown method: {method}. Use 'hoeffding', 'chebyshev', or 'variance'.")
+    delta = 1.0 - confidence
+    if delta <= 0.0 or confidence <= 0.0:
+        raise ValueError("confidence must be in (0.0, 1.0)")
+    return p * (1.0 - p) / delta if method == "chebyshev" else -math.log(delta / 2.0) / 2.0
+
+
 def adaptive_length(
     p: float,
     epsilon: float = 0.01,
@@ -330,7 +343,13 @@ def adaptive_length(
 
     Given probability ``p`` and error tolerance ``epsilon``, returns the smallest
     power-of-two length ``L`` within ``[min_length, max_length]`` satisfying
-    ``|p_hat - p| < epsilon`` at the requested confidence.
+    ``|p_hat - p| < epsilon`` at the requested confidence. When more than ``max_length``
+    bits are needed, it returns ``max_length`` with a ``RuntimeWarning`` that names the
+    error which that many bits keep.
+
+    The bounds hold for independent bits. The output of :func:`sc_divide` holds its bit
+    while the denominator is silent; for a denominator of the density ``d`` it needs
+    ``(2 - d) / d`` times the length of ``"chebyshev"`` or ``"variance"``.
 
     Parameters
     ----------
@@ -345,7 +364,7 @@ def adaptive_length(
     min_length : int, default=64
         Minimum returned length.
     max_length : int, default=65536
-        Maximum returned length (hardware cap).
+        Maximum returned length (hardware cap); returned with a warning when it is too short.
 
     Returns
     -------
@@ -383,23 +402,21 @@ def adaptive_length(
     eps_val = float(epsilon)
     conf_val = float(confidence)
 
-    if method == "variance":
-        var_factor = p_val * (1.0 - p_val)
-        L = var_factor / (eps_val**2)
-    elif method == "chebyshev":
-        delta = 1.0 - conf_val
-        if delta <= 0.0 or conf_val <= 0.0:
-            raise ValueError("confidence must be in (0.0, 1.0)")
-        L = p_val * (1.0 - p_val) / (eps_val**2 * delta)
-    elif method == "hoeffding":
-        delta = 1.0 - conf_val
-        if delta <= 0.0 or conf_val <= 0.0:
-            raise ValueError("confidence must be in (0.0, 1.0)")
-        L = -math.log(delta / 2.0) / (2.0 * eps_val**2)
-    else:
-        raise ValueError(f"Unknown method: {method}. Use 'hoeffding', 'chebyshev', or 'variance'.")
+    spread = _error_spread(method, p_val, conf_val)
+    # All three bounds have the form spread / epsilon**2. The square of a tiny epsilon is zero.
+    square = eps_val**2
+    needed = spread / square if square > 0.0 else math.inf if spread > 0.0 else 0.0
+    if needed > max_length:
+        # The text holds no epsilon, so a planner that asks for many of them warns once.
+        warnings.warn(
+            f"max_length={max_length} is too short for the epsilon that is asked for: the "
+            f"{method} bound with {max_length} bits is {math.sqrt(spread / max_length):.3g}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return max_length
 
-    L_int = max(min_length, int(math.ceil(L)))
+    L_int = max(min_length, int(math.ceil(needed)))
     L_pow2 = 1
     while L_pow2 < L_int:
         L_pow2 *= 2

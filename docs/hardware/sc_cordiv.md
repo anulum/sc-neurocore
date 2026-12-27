@@ -99,6 +99,26 @@ print(bitstream_to_probability(quotient))  # close to 0.6 / 0.9
 For deterministic low-discrepancy streams, choose lengths returned by
 `adaptive_length(...)`; it rounds up to a power of two for Sobol compatibility.
 
+## Stream length
+
+The bounds of `adaptive_length` hold for independent bits. The divider holds its
+output while both inputs are zero, so its bits depend on each other. For a
+denominator of the density `d` the variance of the quotient is `(2 - d) / d` times
+that of independent bits, and the stream has to be longer by the same factor.
+Multiply the length of the methods `"chebyshev"` and `"variance"` by it.
+
+The table shows how often the quotient 0.5 was off by 0.05 or more. The length of
+1,024 bits is the answer of `adaptive_length(0.5, epsilon=0.05)`, which promises at
+most 5 % for independent bits. The runs used random Bernoulli streams with one
+shared random sequence for both inputs, 20,000 at 1,024 bits and 4,000 at the
+longer length.
+
+| Density of the denominator | Factor | Off at 1,024 bits | Off at the longer length |
+|----------------------------|--------|-------------------|--------------------------|
+| 0.5 | 3 | 6.0 % | 0.1 % |
+| 0.25 | 7 | 22 % | 0.2 % |
+| 0.125 | 15 | 41 % | 0.1 % |
+
 ## Replication commands
 
 ```bash

@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.utils.bitstreams import (
     adaptive_length,
+    sc_divide,
 )
 
 
@@ -44,8 +46,9 @@ class TestAdaptiveLength:
 
     def test_respects_max_length(self) -> None:
         """The length is at most the maximum."""
-        L = adaptive_length(0.5, epsilon=0.001, confidence=0.999, max_length=1024)
-        assert L <= 1024
+        with pytest.warns(RuntimeWarning, match="max_length=1024 is too short"):
+            L = adaptive_length(0.5, epsilon=0.001, confidence=0.999, max_length=1024)
+        assert L == 1024
 
     def test_hoeffding_formula(self) -> None:
         """L >= ln(2/delta) / (2*eps^2) for Hoeffding bound."""
@@ -54,3 +57,18 @@ class TestAdaptiveLength:
         expected_min = np.log(2.0 / delta) / (2.0 * eps**2)
         L = adaptive_length(0.5, epsilon=eps, confidence=0.95, max_length=100000)
         assert int(expected_min) - 1 <= L, f"L={L} < Hoeffding {expected_min:.0f}"
+
+    @pytest.mark.parametrize(("density", "factor"), [(0.5, 3), (0.25, 7), (0.125, 15)])
+    def test_a_quotient_spreads_as_far_as_the_page_of_the_divider_says(
+        self, density: float, factor: int
+    ) -> None:
+        """The variance of the quotient is (2 - d) / d times that of independent bits."""
+        assert factor == (2.0 - density) / density
+        length, runs, quotient = 1024, 200, 0.5
+        shared = np.random.default_rng(7).random((runs, length))
+        found = [
+            sc_divide(row < quotient * density, row < density).mean() - quotient for row in shared
+        ]
+        spread = float(np.mean(np.square(found))) * length / (quotient * (1.0 - quotient))
+        # 200 runs know a variance to 10 %; the seed is fixed, three times that is the room.
+        assert spread == pytest.approx(factor, rel=0.3)
