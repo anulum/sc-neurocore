@@ -184,6 +184,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_native_equation_discrete_functions.py",
     "tests/test_native_equation_division.py",
     "tests/test_native_equation_events.py",
+    "tests/test_network_engine_binding.py",
     "tests/test_numeric_predicate_codegen.py",
     "tests/test_native_equation_expressions.py",
     "tests/test_native_equation_functions.py",
@@ -620,7 +621,7 @@ def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
 
 def test_every_pinned_binding_file_gates_before_its_engine_import() -> None:
     """Dominance: an unconditional module-body gate precedes every import."""
-    assert len(_GUARDED_BINDING_FILES) == 249
+    assert len(_GUARDED_BINDING_FILES) == 250
     for relative in _GUARDED_BINDING_FILES:
         analysis = _analyse(_ROOT / relative)
         assert analysis.require_engine_gate_line is not None, (

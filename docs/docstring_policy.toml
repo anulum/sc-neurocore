@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6618
+expected_file_count = 6619
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -779,6 +779,10 @@ rationale = "HDF5 and Julia in one test process"
 [[file]]
 path = "tests/test_network_continue_from.py"
 rationale = "A new network takes over the clock and the undelivered spikes of an earlier one, or refuses."
+
+[[file]]
+path = "tests/test_network_engine_binding.py"
+rationale = "Compare coincidences, assemblies and chains of the engine with Python and with chance."
 
 [[file]]
 path = "tests/test_network_step_observers.py"

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6106
+    "test_files": 6107
   },
   "documentation": {
     "public_pages": [
@@ -7039,6 +7039,7 @@
       "tests/test_network_basic_stimulus.py",
       "tests/test_network_basic_topology.py",
       "tests/test_network_continue_from.py",
+      "tests/test_network_engine_binding.py",
       "tests/test_network_execution_paths_backends_and_features.py",
       "tests/test_network_execution_paths_engine_detection.py",
       "tests/test_network_execution_paths_monitor_and_dispatch.py",

@@ -940,6 +940,8 @@ fn py_kozachenko_leonenko_mi(
 
 // ── Network PyO3 wrappers (P0-A: spike_stats/network) ───────────
 
+/// Return the largest absolute cross-correlation of every pair of trains.
+/// The matrix has 1 on the diagonal. A useless lag or step is refused for two trains or more.
 #[pyfunction]
 #[pyo3(signature = (trains, max_lag_ms=20.0, dt=0.001))]
 fn py_functional_connectivity(
@@ -947,67 +949,69 @@ fn py_functional_connectivity(
     trains: Vec<PyReadonlyArray1<'_, i32>>,
     max_lag_ms: f64,
     dt: f64,
-) -> Py<PyArray2<f64>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let mat = analysis::network::functional_connectivity(&refs, max_lag_ms, dt);
-    let n = refs.len();
-    let rows: Vec<Vec<f64>> = mat.chunks(n).map(|c| c.to_vec()).collect();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [n, n], false))
-        .into()
+) -> PyResult<Py<PyArray2<f64>>> {
+    let mat = analysis::network::functional_connectivity(
+        &all_contiguous(&trains, "trains")?,
+        max_lag_ms,
+        dt,
+    )
+    .map_err(PyValueError::new_err)?;
+    Ok(PyArray2::from_vec2(py, &mat)?.into())
 }
 
+/// Return the bins in which all trains fire together, if chance does not explain their number.
+/// A level outside 0 to 1 and a bin below one step are refused.
 #[pyfunction]
 #[pyo3(signature = (trains, bin_size=5, alpha=0.05))]
 fn py_unitary_events(
     py: Python<'_>,
     trains: Vec<PyReadonlyArray1<'_, i32>>,
-    bin_size: usize,
+    bin_size: i64,
     alpha: f64,
-) -> Py<PyArray1<i64>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let result = analysis::network::unitary_events(&refs, bin_size, alpha);
-    let as_i64: Vec<i64> = result.into_iter().map(|v| v as i64).collect();
-    as_i64.into_pyarray(py).into()
+) -> PyResult<Py<PyArray1<i64>>> {
+    let events =
+        analysis::network::unitary_events(&all_contiguous(&trains, "trains")?, bin_size, alpha)
+            .map_err(PyValueError::new_err)?;
+    let events: Vec<i64> = events.into_iter().map(|bin| bin as i64).collect();
+    Ok(events.into_pyarray(py).into())
 }
 
+/// Return the members of each group of neurons that fire in the same bins.
+/// A bin below one step and no more bins than trains are refused.
 #[pyfunction]
-#[pyo3(signature = (trains, bin_size=5, threshold=2.0))]
+#[pyo3(signature = (trains, bin_size=5, threshold=1.0))]
 fn py_cell_assembly_detection(
     trains: Vec<PyReadonlyArray1<'_, i32>>,
-    bin_size: usize,
+    bin_size: i64,
     threshold: f64,
-) -> Vec<Vec<usize>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    analysis::network::cell_assembly_detection(&refs, bin_size, threshold)
+) -> PyResult<Vec<Vec<usize>>> {
+    analysis::network::cell_assembly_detection(
+        &all_contiguous(&trains, "trains")?,
+        bin_size,
+        threshold,
+    )
+    .map_err(PyValueError::new_err)
 }
 
+/// Return chains of neurons in the order of the delays at which they follow each other.
+/// A level outside 0 to 1 and a useless delay or step are refused.
 #[pyfunction]
-#[pyo3(signature = (trains, dt=0.001, max_delay_ms=20.0, min_chain_length=3))]
+#[pyo3(signature = (trains, dt=0.001, max_delay_ms=20.0, min_chain_length=3, alpha=0.01))]
 fn py_synfire_chain_detection(
     trains: Vec<PyReadonlyArray1<'_, i32>>,
     dt: f64,
     max_delay_ms: f64,
     min_chain_length: usize,
-) -> Vec<Vec<usize>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    analysis::network::synfire_chain_detection(&refs, dt, max_delay_ms, min_chain_length)
+    alpha: f64,
+) -> PyResult<Vec<Vec<usize>>> {
+    analysis::network::synfire_chain_detection(
+        &all_contiguous(&trains, "trains")?,
+        dt,
+        max_delay_ms,
+        min_chain_length,
+        alpha,
+    )
+    .map_err(PyValueError::new_err)
 }
 
 // ── Surrogates PyO3 wrappers (P0-A: spike_stats/surrogates) ─────
