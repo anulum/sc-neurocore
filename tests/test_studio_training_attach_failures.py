@@ -470,15 +470,15 @@ def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path:
 
     log, offset, deadline = b"", 0, time.monotonic() + budget
 
-    def read_until(word: bytes) -> None:
+    def read_until(word: bytes, after: bytes = b"") -> None:
         nonlocal log, offset
-        while word not in log and time.monotonic() < deadline:
+        while word not in log[log.find(after) :] and time.monotonic() < deadline:
             part, offset = manager.read_live_artifact_bytes(
                 target, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=offset
             )
             log += part
             time.sleep(0.0 if part else 0.05)
-        assert word in log
+        assert word in log[log.find(after) :]
 
     given = client.post(
         "/api/studio/training/weight-restore/attach/live",
@@ -488,6 +488,8 @@ def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path:
     read_until(b'"attach"')
     manager.send_control_command(target, command={"action": "attach_weights"})
     read_until(b'"attach_rejected"')
+    # A run that is cancelled within an epoch writes no line for it.
+    read_until(b'"event": "epoch"', after=b'"attach_rejected"')
     manager.cancel(target)
     manager.wait(target, timeout_seconds=budget)
 
