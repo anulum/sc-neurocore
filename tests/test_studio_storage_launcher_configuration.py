@@ -40,6 +40,7 @@ from tests.studio_storage_launcher_support import (
     shutdown,
     start,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture
@@ -71,7 +72,7 @@ def test_launcher_refuses_unsafe_startup(base: Path, fault: str) -> None:
         ],
         env=_process_worker_environment(),
         capture_output=True,
-        timeout=60.0,
+        timeout=time_limit(60.0),
         check=False,
     )
     assert completed.returncode != 0
@@ -204,8 +205,7 @@ def test_service_entry_refuses_missing_configuration(base: Path) -> None:
     from sc_neurocore.studio.platform.storage_launcher_service import main
 
     before = signal.getsignal(signal.SIGTERM)
-    with pytest.raises(FileNotFoundError):
-        main(["--configuration", str(base / "absent.json")])
+    assert main(["--configuration", str(base / "absent.json")]) == 1
     assert signal.getsignal(signal.SIGTERM) is before
 
 

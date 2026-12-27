@@ -14,8 +14,10 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 import signal
+import sys
 from types import FrameType
 
+from sc_neurocore.studio.platform.storage_configuration import configuration_refusal
 from sc_neurocore.studio.platform.storage_launcher_configuration import (
     load_launcher_configuration,
 )
@@ -27,13 +29,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : Sequence[str] or None
+    argv : Sequence[str] | None, default=None
         ``--configuration PATH``; ``None`` reads ``sys.argv``.
 
     Returns
     -------
     int
-        ``0`` after an orderly stop. Startup refusal raises instead.
+        ``0`` after an orderly stop, ``1`` for a configuration file that cannot be used, with
+        the reason in one line on stderr. A refusal after that raises instead.
 
     Notes
     -----
@@ -46,7 +49,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="studio-worker-launcher")
     parser.add_argument("--configuration", required=True)
     args = parser.parse_args(argv)
-    configuration = load_launcher_configuration(Path(args.configuration))
+    path = Path(args.configuration)
+    try:
+        configuration = load_launcher_configuration(path)
+    except (OSError, ValueError) as exc:
+        print(f"{parser.prog} refused: {configuration_refusal(path, exc)}", file=sys.stderr)
+        return 1
     stopping = False
 
     def request_stop(signum: int, frame: FrameType | None) -> None:

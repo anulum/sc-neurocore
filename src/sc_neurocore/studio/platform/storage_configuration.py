@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated
 from typing_extensions import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 _Uid = Annotated[int, Field(gt=0, lt=0xFFFFFFFF)]
 
@@ -94,6 +94,34 @@ class StorageBoundaryConfiguration(BaseModel):
                 if root.is_relative_to(other) or other.is_relative_to(root):
                     raise ValueError("storage, spool and socket parent must not overlap")
         return self
+
+
+def configuration_refusal(path: Path, fault: OSError | ValueError) -> str:
+    """Say in one line why a storage service cannot use its configuration file.
+
+    Parameters
+    ----------
+    path : Path
+        The file that was read.
+    fault : OSError | ValueError
+        What reading or validating it raised.
+
+    Returns
+    -------
+    str
+        The file and the reason. Every missing or wrong entry is named, its value is not.
+    """
+    if isinstance(fault, ValidationError):
+        entries = fault.errors(include_url=False, include_context=False, include_input=False)
+        reason = "; ".join(
+            ": ".join(filter(None, (".".join(map(str, entry["loc"])), entry["msg"])))
+            for entry in entries
+        )
+    elif isinstance(fault, OSError):
+        reason = str(fault.strerror)
+    else:
+        reason = str(fault)
+    return f"{path}: {reason}"
 
 
 def _canonical(path: Path) -> bool:

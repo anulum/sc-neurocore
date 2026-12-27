@@ -1068,7 +1068,6 @@
 "src/sc_neurocore/studio/platform/storage_launcher_client.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/platform/storage_launcher_client_settings.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/platform/storage_launcher_endpoint.py" = { DOC301 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_launcher_service.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/platform/storage_listener.py" = { DOC301 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/storage_live_spool.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC503 = 2 }
 "src/sc_neurocore/studio/platform/storage_mode.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }

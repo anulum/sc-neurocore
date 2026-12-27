@@ -831,6 +831,8 @@ The operator starts `python -m sc_neurocore.studio.platform.storage_service
 --configuration PATH` (the boundary plus `max_concurrent`, `max_queued`,
 `audit_log_path` and `reconcile_seconds`) and `python -m
 sc_neurocore.studio.platform.storage_launcher_service --configuration PATH`.
+A service that cannot use its file ends with exit code 1 and one line that
+names the file and every missing or wrong entry.
 Unknown or empty mode values are configuration errors.
 
 Before constructing any collaborator, an isolated API checks that a boundary

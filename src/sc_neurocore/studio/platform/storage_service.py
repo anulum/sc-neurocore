@@ -26,6 +26,7 @@ from collections.abc import Sequence
 import json
 from pathlib import Path
 import signal
+import sys
 import time
 from types import FrameType
 from typing import Annotated
@@ -42,6 +43,7 @@ from sc_neurocore.studio.platform.policy_models import AuditSinkError
 from sc_neurocore.studio.platform.storage_configuration import (
     StorageBoundaryConfiguration,
     _nesting_depth,
+    configuration_refusal,
 )
 from sc_neurocore.studio.platform.storage_listener import StorageRecordListener
 from sc_neurocore.studio.platform.storage_named_admit import named_process_admission
@@ -152,7 +154,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns
     -------
     int
-        ``0`` after an orderly stop. Startup refusal raises instead.
+        ``0`` after an orderly stop, ``1`` for a configuration file that cannot be used, with
+        the reason in one line on stderr. A refusal after that raises instead.
 
     Notes
     -----
@@ -162,7 +165,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="studio-storage-service")
     parser.add_argument("--configuration", required=True)
     args = parser.parse_args(argv)
-    service = StorageService(load_service_configuration(Path(args.configuration)))
+    path = Path(args.configuration)
+    try:
+        configuration = load_service_configuration(path)
+    except (OSError, ValueError) as exc:
+        print(f"{parser.prog} refused: {configuration_refusal(path, exc)}", file=sys.stderr)
+        return 1
+    service = StorageService(configuration)
     stopping = False
 
     def request_stop(signum: int, frame: FrameType | None) -> None:
