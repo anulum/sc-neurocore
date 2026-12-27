@@ -142,24 +142,31 @@ def _run_eda_command(
     timeout_seconds: float,
     process_limits: EdaProcessLimits | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run one allowlisted EDA command with optional child-process limits."""
+    """Run one allowlisted EDA command with optional child-process limits.
+
+    A tool repeats bytes of the design it reads: Yosys prints what a ``$display``
+    of an ``initial`` block says. Bytes that are no UTF-8 become replacement
+    characters in the log and do not stop the run.
+    """
     limit_preexec = _build_limit_preexec(process_limits)
     if limit_preexec is None:
         return subprocess.run(  # nosec B603
             list(command),
             capture_output=True,
             cwd=cwd,
+            encoding="utf-8",
+            errors="replace",
             shell=False,
-            text=True,
             timeout=timeout_seconds,
         )
     return subprocess.run(  # nosec B603
         list(command),
         capture_output=True,
         cwd=cwd,
+        encoding="utf-8",
+        errors="replace",
         preexec_fn=limit_preexec,
         shell=False,
-        text=True,
         timeout=timeout_seconds,
     )
 

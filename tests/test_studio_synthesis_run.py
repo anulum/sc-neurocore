@@ -49,6 +49,16 @@ class TestRunSynthesis:
         assert result["target"] == "ice40"
 
 
+@pytest.mark.skipif(shutil.which("yosys") is None, reason="yosys is not installed")
+def test_a_log_that_is_no_utf_8_does_not_stop_the_synthesis() -> None:
+    """Yosys prints the bytes a design displays, and any byte may be displayed."""
+    plain = "module top(input wire a, output wire y); assign y = a; endmodule\n"
+    source = plain.replace("assign", 'initial $display("\\351t\\351"); assign')
+    result = run_synthesis(source, "ice40")
+    assert result["success"] is True
+    assert result["resources"] == run_synthesis(plain, "ice40")["resources"]
+
+
 def test_failed_yosys_discards_written_netlist(monkeypatch: pytest.MonkeyPatch) -> None:
     """A complete netlist written before a fatal Yosys error must never reach routing.
 
