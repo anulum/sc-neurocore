@@ -1,64 +1,56 @@
-# Fault Resilience — Hardware Fault Injection Suite
+# Fault Resilience
 
-Systematic fault injection and degradation analysis for SNN deployments. Generates degradation curves (accuracy vs fault rate) and identifies the most vulnerable layers.
+Damage copies of the weight matrices of a network, test it each time and see how much of its accuracy is left. The suite
+needs the weights and a function that returns the accuracy for them; it needs no hardware.
 
-## Fault Models
+## Faults
 
-| Fault Type | Description | SC Relevance |
-|-----------|-------------|--------------|
-| `STUCK_AT_ZERO` | Weight forced to 0 | Dead synapse in FPGA LUT |
-| `STUCK_AT_ONE` | Weight forced to 1 | Stuck bit in BRAM |
-| `WEIGHT_BIT_FLIP` | Sign flip of weight | SEU (single-event upset) from radiation |
-| `DEAD_SYNAPSE` | Weight zeroed | Manufacturing defect |
-| `NOISY_MEMBRANE` | Additive noise proportional to weight std | Thermal noise in analog circuits |
-| `BITSTREAM_BIAS` | Probability shifted toward 0.5 | SC-specific: correlator degradation |
+| `FaultType` | A damaged weight | Example in hardware |
+|-------------|------------------|---------------------|
+| `STUCK_AT_ZERO` | reads 0 | a memory cell that lost its value |
+| `STUCK_AT_ONE` | reads the largest number of its memory | a cell that always conducts, a stream that is always 1 |
+| `WEIGHT_BIT_FLIP` | has one other bit | radiation in a memory |
+| `DEAD_SYNAPSE` | reads 0, as with `STUCK_AT_ZERO` | a broken connection |
+| `NOISY_MEMBRANE` | has Gaussian noise added; the membrane itself is not touched | drift of an analogue weight |
+| `BITSTREAM_BIAS` | moves towards 0.5, for weights that are probabilities | a worn source of random bits |
 
-## Components
-
-- **`FaultResilienceSuite`** — Main test harness.
-
-| Parameter | Type | Meaning |
-|-----------|------|---------|
-| `eval_fn` | callable | `f(weights) → accuracy` — evaluation function |
-| `weights` | list of ndarray | Baseline (unfaulted) weight matrices |
-
-**Key methods:**
-
-- `inject_fault(fault)` — Apply fault model, return faulted weight copies
-- `run_single(fault)` → `FaultResult` — One injection experiment
-- `sweep(fault_type, rates, per_layer)` → `ResilienceReport` — Sweep fault rates
-- `full_audit()` → `ResilienceReport` — All fault types × all rates × all layers
-
-- **`FaultModel`** — Configuration: fault_type, rate (0-1), optional layer_index, seed.
-- **`FaultResult`** — Result: accuracy_before, accuracy_after, degradation.
-- **`ResilienceReport`** — Collection of results with `degradation_curve()`, `most_vulnerable_layer()`, `summary()`.
+`rate` is the chance of each weight to be damaged. The memory has `bits` for each weight and holds numbers up to
+`largest`; both belong to the suite.
 
 ## Usage
 
 ```python
-from sc_neurocore.resilience import FaultResilienceSuite, FaultModel
-from sc_neurocore.resilience.fault_suite import FaultType
 import numpy as np
+from sc_neurocore.resilience import FaultModel, FaultResilienceSuite, FaultType
 
-def eval_fn(weights):
-    # Your model evaluation here
-    return accuracy
+rng = np.random.default_rng(0)
+weights = [rng.normal(size=(10, 32))]
+inputs = rng.random((200, 32))
+labels = (inputs @ weights[0].T).argmax(axis=1)
 
-weights = [np.random.randn(64, 32), np.random.randn(10, 64)]
-suite = FaultResilienceSuite(eval_fn=eval_fn, weights=weights)
 
-# Single fault experiment
+def accuracy(damaged):
+    return float(np.mean((inputs @ damaged[0].T).argmax(axis=1) == labels))
+
+
+suite = FaultResilienceSuite(accuracy, weights, bits=8)
+
 result = suite.run_single(FaultModel(FaultType.STUCK_AT_ZERO, rate=0.1))
-print(f"Degradation: {result.degradation:.3f}")
+print(f"10% of the weights at 0: {result.degradation:.0%} of the accuracy lost")
 
-# Sweep fault rates
-report = suite.sweep(FaultType.STUCK_AT_ZERO, rates=[0.01, 0.05, 0.1, 0.2, 0.5])
-curve = report.degradation_curve(FaultType.STUCK_AT_ZERO)
+report = suite.sweep(FaultType.WEIGHT_BIT_FLIP, rates=[0.01, 0.05, 0.2], seeds=range(5))
+for rate, lost in report.degradation_curve(FaultType.WEIGHT_BIT_FLIP):
+    print(f"{rate:.0%} of the weights with a flipped bit: {lost:.0%} lost")
 
-# Full audit: all fault types × all layers
-full = suite.full_audit()
-print(f"Most vulnerable layer: {full.most_vulnerable_layer()}")
-print(full.summary())
+print("weakest layer:", suite.full_audit().most_vulnerable_layer())
+```
+
+```text
+10% of the weights at 0: 14% of the accuracy lost
+1% of the weights with a flipped bit: 0% lost
+5% of the weights with a flipped bit: 5% lost
+20% of the weights with a flipped bit: 36% lost
+weakest layer: 0
 ```
 
 See [Tutorial 63: Fault Resilience](../tutorials/63_fault_resilience.md).
@@ -66,3 +58,9 @@ See [Tutorial 63: Fault Resilience](../tutorials/63_fault_resilience.md).
 ::: sc_neurocore.resilience
     options:
       show_root_heading: true
+      members:
+        - FaultResilienceSuite
+        - FaultModel
+        - FaultType
+        - FaultResult
+        - ResilienceReport

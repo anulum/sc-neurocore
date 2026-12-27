@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6628
+expected_file_count = 6627
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -15479,10 +15479,6 @@ rationale = "Exercise SC-NeuroCore: quantisation pipeline quantize weights."
 [[file]]
 path = "tests/test_quantisation_pipeline_sc_probability_mapping.py"
 rationale = "Exercise SC-NeuroCore: quantisation pipeline sc probability mapping."
-
-[[file]]
-path = "tests/resilience_support.py"
-rationale = "Provide the deterministic weight evaluator shared by the fault resilience suites."
 
 [[file]]
 path = "tests/test_quantizer_block_exponent_layout.py"

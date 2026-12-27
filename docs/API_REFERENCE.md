@@ -53780,49 +53780,96 @@ ValueError
 ## Module `resilience.fault_suite`
 
 ### Class `FaultType`
-The fault each experiment applies to a copy of the weight matrices.
+What happens to a damaged weight.
 
 
 ### Class `FaultModel`
-One fault injection configuration.
+One experiment: which fault, how much of it and where.
 
+Attributes
+----------
+fault_type : FaultType
+    The fault.
+rate : float
+    Chance of each weight to be damaged, from 0 to 1.
+layer_index : int | None, default=None
+    The matrix to damage, or None for all.
+seed : int, default=42
+    Start of the random numbers that choose the damaged weights.
+strength : float | None, default=None
+    Size of the noise in standard deviations of the matrix, or the part of the way to 0.5 that
+    a biased weight moves. None takes the rate. The other faults have no size.
+
+- **__post_init__**()
+  - Refuse a rate that is no chance and a strength that is no size.
 
 ### Class `FaultResult`
-Result of one fault injection run.
+Outcome of one experiment.
+
+Attributes
+----------
+fault_type : FaultType
+    The fault.
+fault_rate : float
+    Chance of each weight to be damaged.
+layer_index : int | None
+    The damaged matrix, or None for all.
+accuracy_before : float
+    Accuracy without damage.
+accuracy_after : float
+    Accuracy with the damage.
+degradation : float
+    Accuracy lost, ``accuracy_before - accuracy_after``.
+seed : int, default=42
+    Start of the random numbers of the experiment.
 
 
 ### Class `ResilienceReport`
-Full fault resilience report.
+The outcomes of several experiments.
+
+Attributes
+----------
+results : list&#91;FaultResult&#93;, default=field(default_factory=list)
+    One for each experiment.
 
 - **degradation_curve**(fault_type)
-  - Get (fault_rate, degradation) pairs for one fault type.
+  - Give the accuracy lost at each rate, the mean over its layers and seeds.
 - **most_vulnerable_layer**()
-  - Return the layer index with highest average degradation.
+  - Return the layer that loses most accuracy on average, or None without such results.
 - **summary**()
   - Return a text summary: mean and maximum degradation per fault type, and the weakest layer.
 
 ### Class `FaultResilienceSuite`
-Systematic fault injection and resilience analysis.
+Damage the weights of a network in many ways and test it each time.
 
 Parameters
 ----------
-eval_fn : callable
-    Function(weights) -> accuracy. Takes list of weight matrices,
-    returns accuracy in &#91;0, 1&#93;.
-weights : list of ndarray
-    Baseline (unfaulted) weight matrices.
+eval_fn : Callable&#91;&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;&#93;, float&#93;
+    Takes the list of weight matrices and returns the accuracy in &#91;0, 1&#93;.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    The weight matrices without damage.
+bits : int, default=8
+    Width of a stored weight, a signed number in two's complement, from 2 to 32.
+largest : float | None, default=None
+    Largest number that the memory can hold. None takes the largest absolute weight of each
+    matrix, or 1 when all are zero. Set 1 for weights that are probabilities.
 
-- **__init__**(eval_fn, weights)
+Raises
+------
+ValueError
+    If ``bits`` or ``largest`` describes no memory.
+
+- **__init__**(eval_fn, weights, \*, bits, largest)
 - **baseline_accuracy**()
   - Return the accuracy of the unfaulted weights, evaluated once and then cached.
 - **inject_fault**(fault)
-  - Apply a fault model to weights, return faulted copies.
+  - Damage copies of the weights.
 - **run_single**(fault)
-  - Run one fault injection experiment.
-- **sweep**(fault_type, rates, per_layer)
-  - Sweep fault rate and optionally per-layer.
-- **full_audit**()
-  - Run all fault types at standard rates, per-layer.
+  - Damage the weights once and test the network.
+- **sweep**(fault_type, rates, per_layer, \*, seeds)
+  - Test one fault at several rates.
+- **full_audit**(\*, seeds)
+  - Test every fault in every layer by itself, at 1, 5, 10 and 20 percent.
 
 ---
 

@@ -724,7 +724,6 @@
 "src/sc_neurocore/quantum_cognition/studio_hook.py" = { DOC105 = 1, DOC203 = 2 }
 "src/sc_neurocore/recorders/spike_recorder.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/reservoir/auto_reservoir.py" = { DOC105 = 3, DOC203 = 1 }
-"src/sc_neurocore/resilience/fault_suite.py" = { DOC105 = 2, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/robotics/cpg.py" = { D100 = 1, D102 = 1, D105 = 1, D205 = 1 }
 "src/sc_neurocore/safety_cert/_dot_sweep_graph.py" = { DOC301 = 1 }
 "src/sc_neurocore/safety_cert/_ecp5_route_evidence.py" = { DOC105 = 2, DOC203 = 3, DOC503 = 1 }

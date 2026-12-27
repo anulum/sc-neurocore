@@ -6,8 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware fault resilience testing
 
-"""Systematic fault injection and resilience analysis for SNN deployments."""
+"""Damage the weights of a network and measure how much of its accuracy is left."""
 
-from .fault_suite import FaultResilienceSuite, FaultModel, ResilienceReport
+from .fault_suite import (
+    FaultModel,
+    FaultResilienceSuite,
+    FaultResult,
+    FaultType,
+    ResilienceReport,
+)
 
-__all__ = ["FaultResilienceSuite", "FaultModel", "ResilienceReport"]
+__all__ = [
+    "FaultModel",
+    "FaultResilienceSuite",
+    "FaultResult",
+    "FaultType",
+    "ResilienceReport",
+]

@@ -194,7 +194,7 @@
 - [Continual Learning](https://anulum.github.io/sc-neurocore/api/continual/): ContinualLearner keeps a network's weights and the penalty that protects its earlier tasks (elastic weight consolidation, Kirkpatrick et al.
 - [SNN XAI](https://anulum.github.io/sc-neurocore/api/explain/): Multi-method spike-level explainability: attribution, saliency, causal importance.
 - [Differential Privacy](https://anulum.github.io/sc-neurocore/api/privacy/): Random noise on single spikes, a sum of its privacy cost, a simple membership test, and governance contracts for deployments with personal data.
-- [Fault Resilience](https://anulum.github.io/sc-neurocore/api/resilience/): Systematic fault injection and degradation analysis for SNN deployments.
+- [Fault Resilience](https://anulum.github.io/sc-neurocore/api/resilience/): Damage copies of the weight matrices of a network, test it each time and see how much of its accuracy is left.
 - [Encoding Zoo + Optimiser](https://anulum.github.io/sc-neurocore/api/encoding_zoo/): 7 encoding schemes + automatic selection based on data characteristics.
 - [Event-Driven](https://anulum.github.io/sc-neurocore/api/event_driven/): Event-driven simulation: only update neurons with pending events.
 - [SNN Optimiser](https://anulum.github.io/sc-neurocore/api/snn_optimizer/): Passes that remove neurons and layers without work from a spiking network: neurons that never fire, neurons that repeat another one, and linear layers that can be multiplied into the next one.
