@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import runpy
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -134,3 +135,12 @@ def test_transfer_flags_are_not_measurements(field: int) -> None:
     fields[field] = True
     with pytest.raises(ValueError, match="integer"):
         analyse_window(np.ones((1, 1), dtype=np.int8), AERTransfer(*fields))
+
+
+@pytest.mark.parametrize("field", [0, 1, 4, 5])
+def test_numpy_flags_never_enter_a_transfer(field: int) -> None:
+    """Refuse a NumPy flag when the transfer is made, before a window can be analysed."""
+    fields: list[Any] = [1, 1, 0, 1, 1, 1]
+    fields[field] = np.True_
+    with pytest.raises(TypeError, match="integer"):
+        AERTransfer(*fields)
