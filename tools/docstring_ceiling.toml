@@ -1141,7 +1141,6 @@
 "src/sc_neurocore/swarm/neuroevolution_swarm.py" = { DOC105 = 1 }
 "src/sc_neurocore/symbolic/spike_logic.py" = { DOC105 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/bcm.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/synapses/clopath_stdp.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/dopamine_stdp.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/dot_product.py" = { D100 = 1, D102 = 1, D105 = 1, D205 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/gap_junction.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }

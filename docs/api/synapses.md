@@ -44,15 +44,16 @@ neurons using bitstream multiplication (AND gates).
 `ClopathSTDP` implements the two voltage-gated pathways from Clopath
 et al.:
 
-- LTD is applied on presynaptic spikes when the slow postsynaptic
-  voltage trace is above `theta_minus`.
-- LTP is applied when the current postsynaptic voltage is above
-  `theta_plus` and the fast postsynaptic voltage trace is above
-  `theta_minus`.
+- Each presynaptic spike lowers the weight in proportion to how far the
+  slow average of the postsynaptic voltage is above `theta_minus`.
+- While the postsynaptic voltage is above `theta_plus` and its fast
+  average above `theta_minus`, the weight rises in proportion to both
+  distances and to the average of the presynaptic spikes.
 
-This makes the public contract trace-dependent rather than spike-pair
-only: regression tests should preserve both the LTD path under moderate
-depolarisation and the LTP path under strong depolarisation.
+Both averages start at `u_rest`. The change of the weight does not depend
+on the time step as long as the step resolves the voltage. The amplitude
+of the depression is constant; the paper's form in which it follows the
+mean depolarisation is not implemented.
 
 ::: sc_neurocore.synapses.clopath_stdp.ClopathSTDP
 

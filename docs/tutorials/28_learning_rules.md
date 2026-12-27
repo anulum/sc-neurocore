@@ -82,9 +82,13 @@ for peak in (-50.0, -20.0):
 ```
 
 ```text
-peak at -50 mV: weight 0.498
-peak at -20 mV: weight 1.000
+peak at -50 mV: weight 0.492
+peak at -20 mV: weight 0.521
 ```
+
+A weak depolarisation after the presynaptic spike weakens the synapse, a strong one strengthens it.
+The averages of the voltage start at `u_rest`, so set it to the resting voltage of your neuron. Take a
+step that resolves the postsynaptic spike, 0.5 ms or less.
 
 ## 4. BCM
 

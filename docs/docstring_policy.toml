@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6153
+expected_file_count = 6155
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -313,6 +313,10 @@ path = "src/sc_neurocore/swarm/swarm_env.py"
 rationale = "The arena of the swarm simulation: distances to neighbours, obstacles and targets, one step with or without collective fields, and the state as plain values."
 
 [[file]]
+path = "src/sc_neurocore/synapses/clopath_stdp.py"
+rationale = "The voltage-based plasticity rule of Clopath et al. (2010)."
+
+[[file]]
 path = "src/sc_neurocore/topology/analyzer.py"
 rationale = "Graph-theoretic analysis of SNN connectivity."
 
@@ -395,6 +399,10 @@ rationale = "Exercise cli serve behaviour through the public CLI."
 [[file]]
 path = "tests/test_clock_crossing_primitives.py"
 rationale = "Hold the clock-crossing primitives, and every design built from them, to one rule."
+
+[[file]]
+path = "tests/test_clopath_stdp.py"
+rationale = "Checks the voltage-based plasticity rule against values worked out by hand."
 
 [[file]]
 path = "tests/test_codec_recording_metadata.py"
