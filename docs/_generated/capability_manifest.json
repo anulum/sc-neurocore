@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6039
+    "test_files": 6040
   },
   "documentation": {
     "public_pages": [
@@ -3479,6 +3479,7 @@
       "tests/cosim_support_architecture_support.py",
       "tests/cosim_terman_wang_support.py",
       "tests/cosim_wilson_hr_support.py",
+      "tests/crosstalk_without_the_engine.py",
       "tests/debug_toolkit_support.py",
       "tests/dense_optimization_support.py",
       "tests/dense_rtl_support.py",

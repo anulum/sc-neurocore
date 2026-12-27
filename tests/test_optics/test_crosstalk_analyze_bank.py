@@ -4,17 +4,19 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestAnalyzeBank from former test_crosstalk.py
+# SC-NeuroCore — Crosstalk of a bank of parallel waveguides
 
-"""Focused suite: TestAnalyzeBank from former test_crosstalk.py."""
+"""A uniform bank is judged by its adjacent and its next-nearest pairs."""
 
 from __future__ import annotations
 
 import math
+from pathlib import Path
+
 import pytest
-from sc_neurocore.optics.photonic_emitter import (
-    CrosstalkModel,
-)
+
+from sc_neurocore.optics.photonic_emitter import CrosstalkModel
+from tests.crosstalk_without_the_engine import answers_without_the_engine, coupling
 
 
 class TestAnalyzeBank:
@@ -59,31 +61,41 @@ class TestAnalyzeBank:
         r = model.analyze_bank(waveguides=4, gap_nm=200.0, coupling_length_um=10.0)
         assert r["adjacent_coupling_ratio"] >= r["next_nearest_coupling_ratio"]
 
-    def test_python_fallback_bank_preserves_physical_accounting(
-        self, monkeypatch: pytest.MonkeyPatch
+    def test_a_host_without_the_engine_counts_the_pairs_and_weighs_them(
+        self, tmp_path: Path
     ) -> None:
-        """The Python fallback counts the pairs and reports the worse pair's isolation."""
-        import sc_neurocore.optics.photonic_emitter as mod
+        """Python counts the pairs, averages over all of them and reports the worse isolation.
 
-        monkeypatch.setattr(mod, "_HAS_RUST_PH", False)
-        r = mod.CrosstalkModel().analyze_bank(
-            waveguides=6,
-            gap_nm=250.0,
-            coupling_length_um=12.0,
-            wavelength_nm=1550.0,
-            core_index=3.48,
-            cladding_index=1.45,
+        Parameters
+        ----------
+        tmp_path : Path
+            Folder of the test, for an interpreter in which the engine is not installed.
+        """
+        bank, single = answers_without_the_engine(
+            tmp_path / "plain",
+            ("analyze_bank", [6, 250.0, 12.0, 1550.0, 3.48, 1.45]),
+            ("analyze_bank", [1, 250.0, 12.0]),
         )
-
-        near = mod.WaveguidePair(gap_nm=250.0, coupling_length_um=12.0)
-        far = mod.WaveguidePair(gap_nm=500.0, coupling_length_um=12.0)
-        expected_mean = (5 * near.coupling_ratio + 4 * far.coupling_ratio) / 9
-
-        assert r["backend"] == "python"
-        assert r["num_near_pairs"] == 5
-        assert r["num_far_pairs"] == 4
-        assert r["worst_isolation_db"] == pytest.approx(min(near.isolation_db, far.isolation_db))
-        assert r["mean_coupling_ratio"] == pytest.approx(expected_mean)
-        assert r["max_coupling_ratio"] == pytest.approx(
-            max(near.coupling_ratio, far.coupling_ratio)
-        )
+        (_, near, near_db), (_, far, far_db) = coupling(250.0, 12.0), coupling(500.0, 12.0)
+        assert near > far
+        assert bank == {
+            "num_waveguides": 6,
+            "num_pairs": 9,
+            "num_near_pairs": 5,
+            "num_far_pairs": 4,
+            "gap_nm": 250.0,
+            "coupling_length_um": 12.0,
+            "adjacent_coupling_ratio": pytest.approx(near, rel=1e-9),
+            "adjacent_isolation_db": pytest.approx(near_db, rel=1e-9),
+            "next_nearest_coupling_ratio": pytest.approx(far, rel=1e-9),
+            "next_nearest_isolation_db": pytest.approx(far_db, rel=1e-9),
+            "worst_isolation_db": pytest.approx(near_db, rel=1e-9),
+            "mean_coupling_ratio": pytest.approx((5 * near + 4 * far) / 9, rel=1e-9),
+            "max_coupling_ratio": pytest.approx(near, rel=1e-9),
+            "crosstalk_safe": near_db > 20.0,
+            "backend": "python",
+        }
+        # One waveguide has no neighbour: nothing couples and the isolation has no limit.
+        assert (single["num_pairs"], single["mean_coupling_ratio"]) == (0, 0.0)
+        assert (single["max_coupling_ratio"], single["worst_isolation_db"]) == (0.0, math.inf)
+        assert single["crosstalk_safe"] is True

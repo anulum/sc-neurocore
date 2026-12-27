@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6433
+expected_file_count = 6434
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25503,6 +25503,10 @@ rationale = "Results that a native network run brings back into Python."
 [[file]]
 path = "tests/rate_unit_host.py"
 rationale = "Lays out hosts for the lane tests of the three rate units."
+
+[[file]]
+path = "tests/crosstalk_without_the_engine.py"
+rationale = "Runs the crosstalk analysis in a process without the engine."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

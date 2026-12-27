@@ -4,17 +4,18 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestAnalyzePairs from former test_crosstalk.py
+# SC-NeuroCore — Crosstalk of listed waveguide pairs
 
-"""Focused suite: TestAnalyzePairs from former test_crosstalk.py."""
+"""Each listed pair of waveguides is analysed with its own gap and length."""
 
 from __future__ import annotations
 
-import numpy as np
+from pathlib import Path
+
 import pytest
-from sc_neurocore.optics.photonic_emitter import (
-    CrosstalkModel,
-)
+
+from sc_neurocore.optics.photonic_emitter import CrosstalkModel
+from tests.crosstalk_without_the_engine import answers_without_the_engine, coupling
 
 
 class TestAnalyzePairs:
@@ -59,32 +60,29 @@ class TestAnalyzePairs:
         r = model.analyze_pairs(pair_indices=[], gaps_nm=[], coupling_lengths_um=[])
         assert r["num_pairs"] == 0
 
-    def test_python_fallback_pairs_preserves_per_pair_geometry(
-        self, monkeypatch: pytest.MonkeyPatch
+    def test_a_host_without_the_engine_keeps_the_geometry_of_each_pair(
+        self, tmp_path: Path
     ) -> None:
-        """The Python fallback keeps each pair's indices and gap."""
-        import sc_neurocore.optics.photonic_emitter as mod
+        """Python answers for every pair in the order given, with its own gap and length.
 
-        monkeypatch.setattr(mod, "_HAS_RUST_PH", False)
-        pair_indices = [(0, 1), (1, 3), (2, 4)]
-        gaps = [180.0, 260.0, 520.0]
-        lengths = [8.0, 12.0, 16.0]
-
-        r = mod.CrosstalkModel().analyze_pairs(pair_indices, gaps, lengths)
-
-        expected = [
-            mod.WaveguidePair(gap_nm=gap, coupling_length_um=length)
-            for gap, length in zip(gaps, lengths)
-        ]
-        assert r["backend"] == "python"
-        assert r["pair_a"] == [0, 1, 2]
-        assert r["pair_b"] == [1, 3, 4]
-        assert r["gap_nm"] == gaps
-        assert r["coupling_length_um"] == lengths
-        assert r["num_pairs"] == len(pair_indices)
-        np.testing.assert_allclose(
-            r["coupling_coefficient_per_um"],
-            [pair.coupling_coefficient for pair in expected],
+        Parameters
+        ----------
+        tmp_path : Path
+            Folder of the test, for an interpreter in which the engine is not installed.
+        """
+        gaps, lengths = [180.0, 260.0, 520.0], [8.0, 12.0, 16.0]
+        (answer,) = answers_without_the_engine(
+            tmp_path / "plain", ("analyze_pairs", [[(0, 1), (1, 3), (2, 4)], gaps, lengths])
         )
-        np.testing.assert_allclose(r["coupling_ratio"], [pair.coupling_ratio for pair in expected])
-        np.testing.assert_allclose(r["isolation_db"], [pair.isolation_db for pair in expected])
+        kappa, share, isolation = zip(*map(coupling, gaps, lengths))
+        assert answer == {
+            "pair_a": [0, 1, 2],
+            "pair_b": [1, 3, 4],
+            "gap_nm": gaps,
+            "coupling_length_um": lengths,
+            "coupling_coefficient_per_um": pytest.approx(kappa, rel=1e-9),
+            "coupling_ratio": pytest.approx(share, rel=1e-9),
+            "isolation_db": pytest.approx(isolation, rel=1e-9),
+            "num_pairs": 3,
+            "backend": "python",
+        }
