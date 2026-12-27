@@ -1,44 +1,41 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestRustParity from former test_spike_stats_sorting_quality.py
+# SC-NeuroCore — Tests of the Rust sorting-quality backend
 
-"""Focused suite: TestRustParity from former test_spike_stats_sorting_quality.py."""
+"""Isolation distance and L-ratio of the Rust backend against the Python code."""
 
 from __future__ import annotations
 
-import numpy.testing as npt
+import numpy as np
 import pytest
-from sc_neurocore.analysis.spike_stats.sorting_quality import (
-    isolation_distance,
-    l_ratio,
+
+from sc_neurocore.analysis.spike_stats.sorting_quality import isolation_distance, l_ratio
+from tests.sorting_quality_backend_support import (
+    FEATURES,
+    assert_backend_agrees,
+    assert_backend_needs_data,
 )
-from tests.spike_stats_sorting_quality_support import (
-    _cluster_noise,
-    _RUST_AVAILABLE,
-)
 
 
-@pytest.mark.skipif(not _RUST_AVAILABLE, reason="Rust engine not built")
-class TestRustParity:
-    """The Rust sorting-quality backend against the Python reference."""
+@pytest.mark.parametrize("n_features", FEATURES)
+def test_the_backend_agrees_with_python(n_features: int) -> None:
+    """Both metrics have the values of the Python code from one feature to many."""
+    assert_backend_agrees("rust", n_features)
 
-    def test_parity_across_sizes(self) -> None:
-        """Isolation distance and the L-ratio on Rust match the Python reference within 1e-7 for four shapes."""
-        for nc, nn, d in [(20, 30, 3), (15, 25, 2), (10, 20, 1), (40, 60, 5)]:
-            cluster, noise = _cluster_noise(nc, nn, d)
-            for fn in (isolation_distance, l_ratio):
-                py = fn(cluster, noise, backend="python")
-                ru = fn(cluster, noise, backend="rust")
-                npt.assert_allclose(ru, py, atol=1e-7)
 
-    def test_auto_selects_rust(self) -> None:
-        """The auto backend gives exactly the Rust isolation distance."""
-        cluster, noise = _cluster_noise(20, 30, 3)
-        npt.assert_array_equal(
-            isolation_distance(cluster, noise, backend="auto"),
-            isolation_distance(cluster, noise, backend="rust"),
-        )
+def test_a_cluster_needs_two_spikes() -> None:
+    """One spike has no spread, so there is no distance."""
+    assert_backend_agrees("rust", 2)
+    assert_backend_needs_data("rust")
+
+
+def test_auto_takes_the_engine() -> None:
+    """The automatic choice gives exactly the values of the engine."""
+    assert_backend_agrees("rust", 3)
+    cluster, noise = np.random.default_rng(5).normal(size=(2, 30, 3))
+    for metric in (isolation_distance, l_ratio):
+        assert metric(cluster, noise) == metric(cluster, noise, backend="rust")

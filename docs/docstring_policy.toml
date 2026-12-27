@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6592
+expected_file_count = 6593
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -511,6 +511,10 @@ rationale = "Write real NIR files and damage the trees by which HDF5 finds names
 [[file]]
 path = "tests/shipped_modules_support.py"
 rationale = "Name the modules of the package without what a local toolchain put beside them."
+
+[[file]]
+path = "tests/sorting_quality_backend_support.py"
+rationale = "Comparison of one sorting-quality backend with the Python code, shared by the tests of the four backends."
 
 [[file]]
 path = "tests/studio_audit_lock_support.py"

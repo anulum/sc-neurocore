@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6083
+    "test_files": 6084
   },
   "documentation": {
     "public_pages": [
@@ -3767,6 +3767,7 @@
       "tests/snn_optimizer_support.py",
       "tests/solvers_ode_support.py",
       "tests/sonata_import_support.py",
+      "tests/sorting_quality_backend_support.py",
       "tests/sources/bitstream_current_source_support.py",
       "tests/sources/test_bitstream_current_source_performance.py",
       "tests/sources/test_bitstream_current_source_step_state.py",

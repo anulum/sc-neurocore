@@ -655,7 +655,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/analysis/sorting_quality.jl",
-      "sha256": "48515ed6ad188b6cd8da55547ce712cff479ec195405725615b2d6bf5023cc1f",
+      "sha256": "474bb2d1d3853db759109d76793e2be6cf06dff1023552426e3288ea70a8bc3f",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -806,7 +806,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/correlation.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "94/214",
+      "verbatim_line_share": "39/214",
       "transcription_candidates": []
     },
     {
@@ -876,7 +876,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/information.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "89/158",
+      "verbatim_line_share": "47/158",
       "transcription_candidates": []
     },
     {
@@ -932,7 +932,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/patterns.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "28/57",
+      "verbatim_line_share": "13/57",
       "transcription_candidates": []
     },
     {
@@ -974,7 +974,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "65/149",
+      "verbatim_line_share": "63/149",
       "transcription_candidates": []
     },
     {
@@ -1044,7 +1044,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/temporal.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "34/73",
+      "verbatim_line_share": "24/73",
       "transcription_candidates": []
     },
     {
@@ -1058,7 +1058,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/variability.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "147/315",
+      "verbatim_line_share": "96/315",
       "transcription_candidates": []
     },
     {
@@ -1072,7 +1072,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/waveform.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "19/50",
+      "verbatim_line_share": "16/50",
       "transcription_candidates": []
     },
     {
@@ -1397,7 +1397,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/continual/engine.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "23/90",
+      "verbatim_line_share": "14/90",
       "transcription_candidates": []
     },
     {
@@ -2743,7 +2743,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/homeostasis/regulator.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "21/88",
+      "verbatim_line_share": "17/88",
       "transcription_candidates": []
     },
     {
@@ -7775,7 +7775,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/temporal_hierarchy/multi_clock.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "9/68",
+      "verbatim_line_share": "5/68",
       "transcription_candidates": []
     },
     {
@@ -9436,7 +9436,7 @@
     },
     {
       "python": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
-      "line": 108,
+      "line": 103,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/analysis/sorting_quality.jl"
     },

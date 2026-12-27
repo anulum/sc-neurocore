@@ -120,7 +120,33 @@ pub fn isolation_distance(
     }
 }
 
-/// L-ratio. Schmitzer-Torbert et al. 2005.
+/// Probability that a chi-squared variable with `dof` degrees of freedom exceeds `x`.
+///
+/// `Q(a, y)` with `a = dof / 2` and `y = x / 2`, built up from `Q(1, y) = exp(-y)` or
+/// `Q(1/2, y) = erfc(√y)` by `Q(a + 1, y) = Q(a, y) + y^a exp(-y) / Γ(a + 1)`: equations 8.4.5,
+/// 8.4.6 and 8.8.6 of the Digital Library of Mathematical Functions. Logarithms of the terms keep
+/// them in range for many degrees of freedom.
+fn chi_squared_tail(x: f64, dof: usize) -> f64 {
+    let y = 0.5 * x;
+    let (mut tail, mut log_term, mut a) = if dof.is_multiple_of(2) {
+        ((-y).exp(), y.ln() - y, 1.0)
+    } else {
+        let first = (4.0 * y / std::f64::consts::PI).sqrt();
+        (libm::erfc(y.sqrt()), first.ln() - y, 0.5)
+    };
+    while a < 0.5 * dof as f64 {
+        tail += log_term.exp();
+        a += 1.0;
+        log_term += (y / a).ln();
+    }
+    tail.min(1.0)
+}
+
+/// L-ratio of a cluster. Schmitzer-Torbert et al. 2005.
+///
+/// The sum over the noise spikes of the probability that a spike of a normal cluster lies at least
+/// as far from the centre, divided by the number of cluster spikes. NaN for fewer than two cluster
+/// spikes or without noise.
 pub fn l_ratio(
     cluster: &[f64],
     n_cluster: usize,
@@ -132,12 +158,11 @@ pub fn l_ratio(
         return f64::NAN;
     }
     let mah = cluster_mahalanobis_sq(cluster, n_cluster, noise, n_noise, n_features);
-    let d = n_features as f64;
-    let l_sum: f64 = mah
+    let sum: f64 = mah
         .iter()
-        .map(|&m| (-0.5 * (m.max(1e-10) - d)).exp().clamp(0.0, 1.0))
+        .map(|&m| chi_squared_tail(m.max(0.0), n_features))
         .sum();
-    l_sum / n_cluster as f64
+    sum / n_cluster as f64
 }
 
 /// Mean silhouette score. Rousseeuw 1987.

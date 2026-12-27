@@ -292,8 +292,8 @@ Spike sorting quality metrics.
 
 | Function | Description |
 |----------|-------------|
-| `isolation_distance(cluster, noise, backend)` | Mahalanobis isolation distance (Harris et al. 2001) |
-| `l_ratio(cluster, noise, backend)` | L-ratio cluster quality (Schmitzer-Torbert et al. 2005) |
+| `isolation_distance(cluster, noise, backend)` | Squared Mahalanobis distance within which as many noise spikes lie as the cluster has (Harris et al. 2001) |
+| `l_ratio(cluster, noise, backend)` | Expected number of cluster spikes at least as far out as the noise spikes, from the chi-squared distribution, per cluster spike (Schmitzer-Torbert et al. 2005) |
 | `silhouette_score(features, labels)` | Mean silhouette score (Rousseeuw 1987) |
 | `d_prime(cluster_a, cluster_b)` | Sensitivity index between two clusters (Green & Swets 1966) |
 | `isi_violation_rate(train, dt, refractory_ms)` | Fraction of ISIs below refractory period (Hill et al. 2011) |
@@ -321,7 +321,8 @@ the reference workload (`benchmarks/bench_sorting_quality.py`, i5-11600K,
 shielded cores 10–11; 64-point cluster, 256 noise points, 12 features) the
 compiled backends beat NumPy — Mojo ~4.6×, Go ~3.8×, Rust ~1.9× — while the
 Julia path is dominated by per-call interop overhead on this small workload
-(~0.5×). Degenerate inputs (`n_cluster < 2`, fewer noise points than the cluster
+(~0.5×). These times were taken before the L-ratio summed chi-squared
+probabilities. Degenerate inputs (`n_cluster < 2`, fewer noise points than the cluster
 size for the isolation distance, or empty noise for the L-ratio) return `nan`
 before any backend runs.
 

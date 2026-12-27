@@ -1,42 +1,34 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestJuliaParity from former test_spike_stats_sorting_quality.py
+# SC-NeuroCore — Tests of the Julia sorting-quality backend
 
-"""Focused suite: TestJuliaParity from former test_spike_stats_sorting_quality.py."""
+"""Isolation distance and L-ratio of the Julia backend against the Python code."""
 
 from __future__ import annotations
 
-import numpy.testing as npt
-from sc_neurocore.analysis.spike_stats.sorting_quality import (
-    isolation_distance,
-    l_ratio,
-)
-from tests.spike_stats_sorting_quality_support import (
-    _cluster_noise,
-    _SQ,
-)
+import pytest
+
 from tests.julia_requirement import require_julia
+from tests.sorting_quality_backend_support import (
+    FEATURES,
+    assert_backend_agrees,
+    assert_backend_needs_data,
+)
 
 require_julia()
 
 
-class TestJuliaParity:
-    """The Julia sorting-quality backend against the Python reference."""
+@pytest.mark.parametrize("n_features", FEATURES)
+def test_the_backend_agrees_with_python(n_features: int) -> None:
+    """Both metrics have the values of the Python code from one feature to many."""
+    assert_backend_agrees("julia", n_features)
 
-    def test_parity(self) -> None:
-        """Isolation distance and the L-ratio on Julia match the Python reference within 1e-7 for two shapes."""
-        for nc, nn, d in [(20, 30, 3), (10, 20, 1)]:
-            cluster, noise = _cluster_noise(nc, nn, d)
-            for fn in (isolation_distance, l_ratio):
-                py = fn(cluster, noise, backend="python")
-                ju = fn(cluster, noise, backend="julia")
-                npt.assert_allclose(ju, py, atol=1e-7)
 
-    def test_ensure_julia_is_cached(self) -> None:
-        """The Julia backend probe returns True on two successive calls."""
-        assert _SQ._ensure_julia_sq() is True
-        assert _SQ._ensure_julia_sq() is True
+def test_a_cluster_needs_two_spikes() -> None:
+    """One spike has no spread, so there is no distance."""
+    assert_backend_agrees("julia", 2)
+    assert_backend_needs_data("julia")

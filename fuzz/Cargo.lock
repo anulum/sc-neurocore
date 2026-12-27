@@ -670,6 +670,7 @@ dependencies = [
  "crc32fast",
  "crossbeam-channel",
  "flate2",
+ "libm",
  "libz-sys",
  "nalgebra",
  "ndarray",

@@ -7496,49 +7496,55 @@ ValueError
 ## Module `analysis.spike_stats.sorting_quality`
 
 ### Function `isolation_distance(cluster, noise, backend)`
-Isolation distance (Harris et al. 2001).
+Compute the isolation distance of a cluster (Harris et al. 2001).
 
-The Mahalanobis distance at which the number of noise points reaching the
-cluster equals the cluster size — the squared Mahalanobis radius of the
-``n_cluster``-th nearest noise point.
+It is the squared Mahalanobis distance from the cluster centre to the ``n_cluster``-th nearest
+noise spike, the radius within which there are as many noise spikes as cluster spikes.
 
 Parameters
 ----------
-cluster : numpy.ndarray
-    Shape ``(n_cluster, n_features)`` — the cluster's feature vectors.
-noise : numpy.ndarray
-    Shape ``(n_noise, n_features)`` — competing (noise) feature vectors.
-backend : str, optional
-    ``"auto"`` selects the fastest available backend (Rust engine when
-    present, otherwise the NumPy reference); ``"python"``, ``"rust"``,
-    ``"julia"``, ``"go"`` and ``"mojo"`` force a specific path.
+cluster : np.ndarray&#91;Any, Any&#93;
+    Features of the cluster, shape ``(n_cluster, n_features)``.
+noise : np.ndarray&#91;Any, Any&#93;
+    Features of all other spikes, shape ``(n_noise, n_features)``.
+backend : str, default='auto'
+    ``"auto"`` takes the Rust engine where it is installed and NumPy elsewhere; ``"python"``,
+    ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` ask for one implementation. An unknown
+    name ends in a ``ValueError``, one that is not installed in a ``RuntimeError``.
 
 Returns
 -------
 float
-    Isolation distance; ``nan`` when ``n_cluster < 2`` or fewer noise points
-    than cluster points are supplied.
+    Squared distance; ``nan`` for fewer than two cluster spikes or fewer noise spikes than
+    cluster spikes.
 
 ### Function `l_ratio(cluster, noise, backend)`
-L-ratio cluster quality (Schmitzer-Torbert et al. 2005).
+Compute the L-ratio of a cluster (Schmitzer-Torbert et al. 2005).
 
-The mean over noise points of the chi-squared survival weight
-``exp(-½ (d²_Mahalanobis - n_features))`` (clamped to ``&#91;0, 1&#93;``), normalised
-by the cluster size — small for well-isolated clusters.
+``L = sum(1 - F(D_i^2)) / n_cluster`` over the noise spikes ``i``, where ``D_i^2`` is the
+squared Mahalanobis distance from the cluster centre and ``F`` the chi-squared distribution
+with ``n_features`` degrees of freedom. Each term is the probability that a spike of a normal
+cluster lies at least that far out, so a well isolated cluster has a small ratio.
 
 Parameters
 ----------
-cluster : numpy.ndarray
-    Shape ``(n_cluster, n_features)`` — the cluster's feature vectors.
-noise : numpy.ndarray
-    Shape ``(n_noise, n_features)`` — competing (noise) feature vectors.
-backend : str, optional
-    Forwarded to the polyglot dispatch (see :func:`isolation_distance`).
+cluster : np.ndarray&#91;Any, Any&#93;
+    Features of the cluster, shape ``(n_cluster, n_features)``.
+noise : np.ndarray&#91;Any, Any&#93;
+    Features of all other spikes, shape ``(n_noise, n_features)``.
+backend : str, default='auto'
+    Implementation to run, see :func:`isolation_distance`.
 
 Returns
 -------
 float
-    L-ratio; ``nan`` when ``n_cluster < 2`` or no noise points are supplied.
+    Ratio of zero or more; it exceeds 1 when many noise spikes lie inside the cluster. ``nan``
+    for fewer than two cluster spikes or without noise spikes.
+
+References
+----------
+Schmitzer-Torbert N. et al., "Quantitative measures of cluster quality for use in extracellular
+recordings", Neuroscience 131 (2005) 1-11, doi:10.1016/j.neuroscience.2004.09.066.
 
 ### Function `silhouette_score(features, labels)`
 Mean silhouette score. Rousseeuw 1987.

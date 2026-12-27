@@ -166,7 +166,7 @@ Spike sorting quality metrics. Cluster/noise inputs are row-major
 | Function | Returns | Reference |
 |----------|---------|-----------|
 | `isolation_distance` | `f64` | Mahalanobis at rank n_cluster. Harris et al. 2001 |
-| `l_ratio` | `f64` | Normalised chi2-approximation. Schmitzer-Torbert et al. 2005 |
+| `l_ratio` | `f64` | Sum of the chi-squared tails of the noise spikes over the cluster size. Schmitzer-Torbert et al. 2005 |
 | `silhouette_score` | `f64` | Mean (b-a)/max(a,b). Rousseeuw 1987 |
 | `d_prime` | `f64` | Projected sensitivity index. Green & Swets 1966 |
 | `isi_violation_rate` | `f64` | Fraction below refractory. Hill et al. 2011 |

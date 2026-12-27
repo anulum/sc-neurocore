@@ -8,15 +8,12 @@
 
 """Spike sorting quality metrics.
 
-The Mahalanobis cluster-quality metrics ``isolation_distance`` (Harris et al.
-2001) and ``l_ratio`` (Schmitzer-Torbert et al. 2005) share one numerically
-optimal kernel: the squared Mahalanobis distance ``(x-μ)ᵀ Σ⁻¹ (x-μ)`` is
-evaluated through the Cholesky factor of the regularised cluster covariance
-``Σ = L Lᵀ`` (solving ``L z = x-μ`` and summing ``z²``) rather than forming and
-multiplying by ``Σ⁻¹``. This is the LAPACK-grade route — more accurate for
-ill-conditioned cluster covariances and cheaper than an explicit inverse. The
-same kernel is available across the polyglot chain (NumPy / Rust / Julia / Go /
-Mojo) with parity to floating-point round-off, selected via ``backend=``.
+``isolation_distance`` (Harris et al. 2001) and ``l_ratio`` (Schmitzer-Torbert et
+al. 2005) share one kernel: the squared Mahalanobis distance ``(x-μ)ᵀ Σ⁻¹ (x-μ)``
+is evaluated through the Cholesky factor of the regularised cluster covariance
+``Σ = L Lᵀ`` (solving ``L z = x-μ`` and summing ``z²``) and ``Σ`` is never
+inverted. The kernel exists in NumPy, Rust, Julia, Go and Mojo, selected via
+``backend=``.
 """
 
 from __future__ import annotations
@@ -29,6 +26,7 @@ from typing import Any
 
 import numpy as np
 from scipy.linalg import solve_triangular
+from scipy.special import chdtrc
 
 from .basic import isi, bin_spike_train
 
@@ -73,11 +71,8 @@ def _isolation_distance_python(cluster: np.ndarray[Any, Any], noise: np.ndarray[
 
 def _l_ratio_python(cluster: np.ndarray[Any, Any], noise: np.ndarray[Any, Any]) -> float:
     """NumPy reference for :func:`l_ratio` (inputs pre-validated)."""
-    n_c = cluster.shape[0]
-    mah = np.clip(_cluster_mahalanobis_sq(cluster, noise), 1e-10, None)
-    d = cluster.shape[1]
-    l_vals = np.clip(np.exp(-0.5 * (mah - d)), 0, 1)
-    return float(l_vals.sum() / n_c)
+    n_c, d = cluster.shape
+    return float(chdtrc(d, _cluster_mahalanobis_sq(cluster, noise)).sum() / n_c)
 
 
 def _load_rust_metric(name: str) -> Any | None:
@@ -235,28 +230,27 @@ def _sq_dispatch(
 def isolation_distance(
     cluster: np.ndarray[Any, Any], noise: np.ndarray[Any, Any], backend: str = "auto"
 ) -> float:
-    """Isolation distance (Harris et al. 2001).
+    """Compute the isolation distance of a cluster (Harris et al. 2001).
 
-    The Mahalanobis distance at which the number of noise points reaching the
-    cluster equals the cluster size — the squared Mahalanobis radius of the
-    ``n_cluster``-th nearest noise point.
+    It is the squared Mahalanobis distance from the cluster centre to the ``n_cluster``-th nearest
+    noise spike, the radius within which there are as many noise spikes as cluster spikes.
 
     Parameters
     ----------
-    cluster : numpy.ndarray
-        Shape ``(n_cluster, n_features)`` — the cluster's feature vectors.
-    noise : numpy.ndarray
-        Shape ``(n_noise, n_features)`` — competing (noise) feature vectors.
-    backend : str, optional
-        ``"auto"`` selects the fastest available backend (Rust engine when
-        present, otherwise the NumPy reference); ``"python"``, ``"rust"``,
-        ``"julia"``, ``"go"`` and ``"mojo"`` force a specific path.
+    cluster : np.ndarray[Any, Any]
+        Features of the cluster, shape ``(n_cluster, n_features)``.
+    noise : np.ndarray[Any, Any]
+        Features of all other spikes, shape ``(n_noise, n_features)``.
+    backend : str, default='auto'
+        ``"auto"`` takes the Rust engine where it is installed and NumPy elsewhere; ``"python"``,
+        ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` ask for one implementation. An unknown
+        name ends in a ``ValueError``, one that is not installed in a ``RuntimeError``.
 
     Returns
     -------
     float
-        Isolation distance; ``nan`` when ``n_cluster < 2`` or fewer noise points
-        than cluster points are supplied.
+        Squared distance; ``nan`` for fewer than two cluster spikes or fewer noise spikes than
+        cluster spikes.
     """
     cluster = np.ascontiguousarray(cluster, dtype=np.float64)
     noise = np.ascontiguousarray(noise, dtype=np.float64)
@@ -269,25 +263,32 @@ def isolation_distance(
 def l_ratio(
     cluster: np.ndarray[Any, Any], noise: np.ndarray[Any, Any], backend: str = "auto"
 ) -> float:
-    """L-ratio cluster quality (Schmitzer-Torbert et al. 2005).
+    """Compute the L-ratio of a cluster (Schmitzer-Torbert et al. 2005).
 
-    The mean over noise points of the chi-squared survival weight
-    ``exp(-½ (d²_Mahalanobis - n_features))`` (clamped to ``[0, 1]``), normalised
-    by the cluster size — small for well-isolated clusters.
+    ``L = sum(1 - F(D_i^2)) / n_cluster`` over the noise spikes ``i``, where ``D_i^2`` is the
+    squared Mahalanobis distance from the cluster centre and ``F`` the chi-squared distribution
+    with ``n_features`` degrees of freedom. Each term is the probability that a spike of a normal
+    cluster lies at least that far out, so a well isolated cluster has a small ratio.
 
     Parameters
     ----------
-    cluster : numpy.ndarray
-        Shape ``(n_cluster, n_features)`` — the cluster's feature vectors.
-    noise : numpy.ndarray
-        Shape ``(n_noise, n_features)`` — competing (noise) feature vectors.
-    backend : str, optional
-        Forwarded to the polyglot dispatch (see :func:`isolation_distance`).
+    cluster : np.ndarray[Any, Any]
+        Features of the cluster, shape ``(n_cluster, n_features)``.
+    noise : np.ndarray[Any, Any]
+        Features of all other spikes, shape ``(n_noise, n_features)``.
+    backend : str, default='auto'
+        Implementation to run, see :func:`isolation_distance`.
 
     Returns
     -------
     float
-        L-ratio; ``nan`` when ``n_cluster < 2`` or no noise points are supplied.
+        Ratio of zero or more; it exceeds 1 when many noise spikes lie inside the cluster. ``nan``
+        for fewer than two cluster spikes or without noise spikes.
+
+    References
+    ----------
+    Schmitzer-Torbert N. et al., "Quantitative measures of cluster quality for use in extracellular
+    recordings", Neuroscience 131 (2005) 1-11, doi:10.1016/j.neuroscience.2004.09.066.
     """
     cluster = np.ascontiguousarray(cluster, dtype=np.float64)
     noise = np.ascontiguousarray(noise, dtype=np.float64)

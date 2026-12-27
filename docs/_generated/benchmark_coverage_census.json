@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 154,
+    "current": 22,
+    "outdated": 158,
     "reviewed": 0,
     "unbound": 175
   },
@@ -4598,7 +4598,11 @@
       "name": "spike_event_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "spike_raster_examples.json"
     },
     {
@@ -4626,7 +4630,11 @@
       "name": "waveform_container_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_quality.json"
     },
     {
@@ -4648,7 +4656,11 @@
       "name": "waveform_container_windows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_example.json"
     },
     {
@@ -4659,7 +4671,11 @@
       "name": "waveform_lossless_files.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_recording_workflows.json"
     },
     {

@@ -134,22 +134,37 @@ func isolationDistance(cluster []float64, nCluster int, noise []float64, nNoise,
 	return mah[len(mah)-1]
 }
 
-// lRatio is the L-ratio cluster-quality metric (Schmitzer-Torbert et al. 2005).
+// chiSquaredTail returns the probability that a chi-squared variable with dof
+// degrees of freedom exceeds x. With a = dof / 2 and y = x / 2 it is Q(a, y),
+// built up from Q(1, y) = exp(-y) or Q(1/2, y) = erfc(sqrt(y)) by
+// Q(a + 1, y) = Q(a, y) + y^a exp(-y) / Gamma(a + 1): equations 8.4.5, 8.4.6 and
+// 8.8.6 of the Digital Library of Mathematical Functions. Logarithms of the
+// terms keep them in range for many degrees of freedom.
+func chiSquaredTail(x float64, dof int) float64 {
+	y := 0.5 * x
+	tail, logTerm, a := math.Exp(-y), math.Log(y)-y, 1.0
+	if dof%2 == 1 {
+		tail, logTerm, a = math.Erfc(math.Sqrt(y)), 0.5*math.Log(4*y/math.Pi)-y, 0.5
+	}
+	for a < 0.5*float64(dof) {
+		tail += math.Exp(logTerm)
+		a++
+		logTerm += math.Log(y / a)
+	}
+	return math.Min(tail, 1)
+}
+
+// lRatio is the L-ratio cluster-quality metric (Schmitzer-Torbert et al. 2005):
+// the sum over the noise spikes of the probability that a spike of a normal
+// cluster lies at least as far from the centre, over the number of cluster spikes.
 func lRatio(cluster []float64, nCluster int, noise []float64, nNoise, d int) float64 {
 	if nCluster < 2 || nNoise == 0 {
 		return math.NaN()
 	}
 	mah := mahalanobisSq(cluster, nCluster, noise, nNoise, d)
-	df := float64(d)
 	sum := 0.0
 	for _, m := range mah {
-		v := math.Exp(-0.5 * (math.Max(m, 1e-10) - df))
-		if v < 0 {
-			v = 0
-		} else if v > 1 {
-			v = 1
-		}
-		sum += v
+		sum += chiSquaredTail(m, d)
 	}
 	return sum / float64(nCluster)
 }

@@ -49,18 +49,43 @@ function isolation_distance(cluster, noise)
     return n_c <= length(mah) ? mah[n_c] : mah[end]
 end
 
-"""L-ratio cluster quality (Schmitzer-Torbert et al. 2005)."""
+"""
+    _chi_squared_tail(x, dof) -> Float64
+
+Probability that a chi-squared variable with `dof` degrees of freedom exceeds `x`. With `a = dof / 2`
+and `y = x / 2` it is `Q(a, y)`, built up from `Q(1, y) = exp(-y)` or `Q(1/2, y) = erfc(√y)` by
+`Q(a + 1, y) = Q(a, y) + y^a exp(-y) / Γ(a + 1)`: equations 8.4.5, 8.4.6 and 8.8.6 of the Digital
+Library of Mathematical Functions. Logarithms of the terms keep them in range for many degrees of
+freedom. The error function comes from the C library, as Julia's standard library has none.
+"""
+function _chi_squared_tail(x::Float64, dof::Int)
+    y = 0.5 * x
+    if iseven(dof)
+        tail, log_term, a = exp(-y), log(y) - y, 1.0
+    else
+        tail = @ccall erfc(sqrt(y)::Cdouble)::Cdouble
+        log_term, a = 0.5 * log(4.0 * y / pi) - y, 0.5
+    end
+    while a < 0.5 * dof
+        tail += exp(log_term)
+        a += 1.0
+        log_term += log(y / a)
+    end
+    return min(tail, 1.0)
+end
+
+"""
+L-ratio cluster quality (Schmitzer-Torbert et al. 2005): the sum over the noise spikes of the
+probability that a spike of a normal cluster lies at least as far from the centre, over the number
+of cluster spikes.
+"""
 function l_ratio(cluster, noise)
     n_c = size(cluster, 1)
     if n_c < 2 || size(noise, 1) == 0
         return NaN
     end
     d = size(cluster, 2)
-    s = 0.0
-    for m in _mahalanobis_sq(cluster, noise)
-        s += clamp(exp(-0.5 * (max(m, 1e-10) - d)), 0.0, 1.0)
-    end
-    return s / n_c
+    return sum(m -> _chi_squared_tail(m, d), _mahalanobis_sq(cluster, noise)) / n_c
 end
 
 end # module SortingQualityAccel

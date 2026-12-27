@@ -18,8 +18,9 @@
 # returned through an output address (Mojo 0.26 @export: every array arg is a raw
 # int64 address).
 
+from std.ffi import external_call
 from std.memory import UnsafePointer, alloc
-from std.math import log, sqrt, exp
+from std.math import erfc, pi, sqrt
 
 
 comptime F64Ptr = UnsafePointer[Float64, MutAnyOrigin]
@@ -147,6 +148,38 @@ def _sort(a: F64Ptr, n: Int):
         a[j + 1] = key
 
 
+# Exponential and logarithm of the C library: those of Mojo's own library are exact to about 1e-10
+# only, which the sum over many degrees of freedom would raise further.
+@always_inline
+def _exp(x: Float64) -> Float64:
+    return external_call["exp", Float64](x)
+
+
+@always_inline
+def _log(x: Float64) -> Float64:
+    return external_call["log", Float64](x)
+
+
+# Probability that a chi-squared variable with `dof` degrees of freedom exceeds `x`. With a = dof / 2
+# and y = x / 2 it is Q(a, y), built up from Q(1, y) = exp(-y) or Q(1/2, y) = erfc(sqrt(y)) by
+# Q(a + 1, y) = Q(a, y) + y^a exp(-y) / Gamma(a + 1): equations 8.4.5, 8.4.6 and 8.8.6 of the Digital
+# Library of Mathematical Functions. Logarithms of the terms keep them in range for many degrees.
+def _chi_squared_tail(x: Float64, dof: Int) -> Float64:
+    var y = 0.5 * x
+    var tail = _exp(-y)
+    var log_term = _log(y) - y
+    var a: Float64 = 1.0
+    if dof % 2 == 1:
+        tail = erfc(sqrt(y))
+        log_term = 0.5 * _log(4.0 * y / pi) - y
+        a = 0.5
+    while a < 0.5 * Float64(dof):
+        tail += _exp(log_term)
+        a += 1.0
+        log_term += _log(y / a)
+    return min(tail, 1.0)
+
+
 @export
 def isolation_distance_c(
     cluster_addr: Int,
@@ -191,17 +224,8 @@ def l_ratio_c(
 
     var mah = _alloc(n_noise)
     _mahalanobis_sq(cluster, n_cluster, noise, n_noise, d, mah)
-    var df = Float64(d)
     var s: Float64 = 0.0
     for i in range(n_noise):
-        var m = mah[i]
-        if m < 1e-10:
-            m = 1e-10
-        var v = exp(-0.5 * (m - df))
-        if v < 0.0:
-            v = 0.0
-        elif v > 1.0:
-            v = 1.0
-        s += v
+        s += _chi_squared_tail(mah[i], d)
     _free(mah)
     dst[0] = s / Float64(n_cluster)
