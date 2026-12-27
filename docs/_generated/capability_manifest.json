@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6109
+    "test_files": 6111
   },
   "documentation": {
     "public_pages": [
@@ -4583,6 +4583,7 @@
       "tests/test_cli_deploy_hdl_tree.py",
       "tests/test_cli_deploy_tool_errors.py",
       "tests/test_cli_deploy_validation.py",
+      "tests/test_cli_deploy_vivado_project.py",
       "tests/test_cli_dispatch.py",
       "tests/test_cli_equation.py",
       "tests/test_cli_formal_constraint_replays.py",
@@ -9484,6 +9485,7 @@
       "tests/test_world_model_world_model_module_exports.py",
       "tests/theta_backends_support.py",
       "tests/threshold_model_batches.py",
+      "tests/tool_path_support.py",
       "tests/toolchain_support.py",
       "tests/topology_backends_support.py",
       "tests/topology_generators_support.py",

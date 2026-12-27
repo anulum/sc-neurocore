@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6621
+expected_file_count = 6623
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -563,6 +563,10 @@ rationale = "Check each way of crossing in the netlist, and run it between clock
 [[file]]
 path = "tests/test_chaotic_encoder.py"
 rationale = "Tests of the bitstream encoder in chaotic mode for the starts at which the logistic map stands still."
+
+[[file]]
+path = "tests/test_cli_deploy_vivado_project.py"
+rationale = "Tests of the files, device names and folder in the script that deploy writes for Vivado"
 
 [[file]]
 path = "tests/test_cli_mapping.py"
@@ -1515,6 +1519,10 @@ rationale = "Each case says which property of the Python function it holds."
 [[file]]
 path = "tests/test_whole_steps_in_durations.py"
 rationale = "Check that a duration holds the steps that it says in every function that counts them."
+
+[[file]]
+path = "tests/tool_path_support.py"
+rationale = "Shared context manager that limits the search path of a test to named installed programs"
 
 [[file]]
 path = "tests/tutorial_session_support.py"

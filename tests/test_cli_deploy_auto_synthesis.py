@@ -390,17 +390,6 @@ def test_run_auto_synthesis_reports_a_step_timeout_as_a_failure(
     assert calls[-1] == timed_out
 
 
-def test_find_hdl_source_returns_none_outside_source_tree(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The HDL locator returns ``None`` when no ancestor owns an HDL directory."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-
-    monkeypatch.setattr(deploy_command, "Path", lambda _value: tmp_path / "orphan" / "cli.py")
-    assert deploy_command._find_hdl_source() is None
-
-
 @pytest.mark.skipif(
     not all(shutil.which(tool) for tool in ("yosys", "nextpnr-ice40")),
     reason="Yosys and nextpnr-ice40 are required",
@@ -431,7 +420,11 @@ def test_a_hierarchical_design_is_placed_and_routed(
         encoding="utf-8",
     )
     assert deploy_command.run_auto_synthesis(
-        str(tmp_path), "ice40", "fixture", deploy_command.TARGET_CONFIGS["ice40"]
+        str(tmp_path),
+        "ice40",
+        "fixture",
+        deploy_command.TARGET_CONFIGS["ice40"],
+        sources=["hdl/cell.v", "fixture.sv"],
     )
     out = capsys.readouterr().out
     assert "PnR succeeded: fixture.asc" in out, out
@@ -474,7 +467,11 @@ def test_the_generated_makefile_builds_a_bitstream(
     )
     deploy_command._generate_project(str(tmp_path), target, "fixture")
     built = subprocess.run(
-        ["make", "bitstream"], cwd=tmp_path, capture_output=True, text=True, timeout=600
+        ["make", "bitstream", "VERILOG_FILES=hdl/cell.v fixture.sv"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     assert built.returncode == 0, built.stdout[-2000:] + built.stderr[-2000:]
     for name in outputs:

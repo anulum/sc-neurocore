@@ -4,72 +4,47 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Focused free-test suite (hdl_tree) from former test_cli_deploy.py
+# SC-NeuroCore — Verilog library of a deployment
 
-"""Tests of the HDL tree the CLI deploy writes."""
+"""``deploy`` puts the Verilog modules of the package beside the project."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
-import types
-from pathlib import (
-    Path,
-)
-from tests.cli_test_support import (
-    fake_module,
-    run_cli,
-)
-from unittest import (
-    mock,
-)
+
+from sc_neurocore.hdl.resources import baseline_primitive_text, list_baseline_primitive_rtl
+from tests.cli_test_support import run_cli
+from tests.nir_file_support import write_graph
+from tests.tool_path_support import only_tools
 
 
-def test_deploy_replaces_existing_hdl_copy(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("target", ["ice40", "ecp5", "artix7", "zynq"])
+def test_the_library_lies_in_hdl(
+    target: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Regeneration replaces a stale HDL directory atomically at command scope."""
-    import sc_neurocore.nir_bridge as bridge
+    """Every module lies in ``hdl/`` itself, and iCE40 gets its own dense layer."""
+    model = write_graph(tmp_path / "model.nir")
+    project = tmp_path / "project"
+    with only_tools(tmp_path / "tools"):
+        assert run_cli("deploy", str(model), "--target", target, "--output", str(project)) == 0
 
-    model = tmp_path / "model.nir"
-    model.write_bytes(b"fixture")
-    output = tmp_path / "project"
-    stale_hdl = output / "hdl"
-    stale_hdl.mkdir(parents=True)
-    (stale_hdl / "stale.v").write_text("stale", encoding="utf-8")
-    fake_nir = fake_module("nir", read=mock.Mock(return_value=object()))
-    monkeypatch.setattr(
-        bridge,
-        "from_nir",
-        lambda _graph, *, dt: types.SimpleNamespace(topo_order=["input"]),
-    )
-
-    with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-        assert run_cli("deploy", str(model), "--target", "artix7", "--output", str(output)) == 0
-
-    assert not (stale_hdl / "stale.v").exists()
+    names = list_baseline_primitive_rtl()
+    assert sorted(path.name for path in (project / "hdl").iterdir()) == sorted(names)
+    for name in names:
+        expected = baseline_primitive_text(name, ice40=target == "ice40")
+        assert (project / "hdl" / name).read_text(encoding="utf-8") == expected
+    assert f"Copied {len(names)} Verilog modules" in capsys.readouterr().out
 
 
-def test_deploy_warns_when_hdl_tree_is_unavailable(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """An installed runtime without repository HDL reports the omitted copy explicitly."""
-    import sc_neurocore.cli.commands.deploy as deploy_command
-    import sc_neurocore.nir_bridge as bridge
+def test_a_second_deployment_renews_the_library(tmp_path: Path) -> None:
+    """A module left by an earlier version is gone after the next deployment."""
+    model = write_graph(tmp_path / "model.nir")
+    project = tmp_path / "project"
+    stale = project / "hdl" / "stale.v"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("stale", encoding="utf-8")
 
-    model = tmp_path / "model.nir"
-    model.write_bytes(b"fixture")
-    fake_nir = fake_module("nir", read=mock.Mock(return_value=object()))
-    monkeypatch.setattr(deploy_command, "_find_hdl_source", lambda: None)
-    monkeypatch.setattr(
-        bridge,
-        "from_nir",
-        lambda _graph, *, dt: types.SimpleNamespace(topo_order=["input"]),
-    )
-
-    with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-        assert run_cli("deploy", str(model), "--target", "artix7") == 0
-
-    assert "HDL source directory not found" in capsys.readouterr().out
+    assert run_cli("deploy", str(model), "--target", "artix7", "--output", str(project)) == 0
+    assert not stale.exists()

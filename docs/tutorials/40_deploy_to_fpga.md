@@ -90,7 +90,7 @@ print(sorted(path.name for path in Path("project").iterdir()))
 |------|------------|
 | `sc_deploy_lif.sv` | the sample neuron, with 8 bits before and 8 after the point |
 | `project.tcl` or `Makefile` | the build file for the tools of the target |
-| `hdl/` | modules of the library: encoders, synapses, neurons, layers |
+| `hdl/` | modules of the library for a design of your own: encoders, synapses, neurons, layers |
 | `power_thermal_model.json` | an estimate of power and temperature, made without any tool of the vendor |
 
 `deploy` reads a NIR file to see whether it is valid. Nothing of it enters the project, and the estimate is made for
@@ -106,11 +106,9 @@ one neuron with one input.
 When Yosys is installed, `deploy` builds a project for `ice40` or `ecp5` at once and says which step failed, if any. A
 bitstream made in this way has no pins assigned. Before it goes to a board, add a file with the pins of that board.
 
-For Vivado, `project.tcl` of this version needs two corrections:
-
-- Take `[glob hdl/*.v]` out. The modules lie in `hdl/primitives`, and the script stops when it finds no file where it
-  looks. The sample neuron does not need them.
-- Write the device as Vivado does: `xc7a100tcsg324-1` for `artix7` and `xc7z020clg400-1` for `zynq`.
+Both build files read the sample neuron alone. For a design of your own, name its top module, its files and the
+modules of `hdl/` that it uses: in `project.tcl` with `set_property top` and `add_files`, in the `Makefile` with `TOP`
+and `VERILOG_FILES`.
 
 ## 4. A PyTorch network
 

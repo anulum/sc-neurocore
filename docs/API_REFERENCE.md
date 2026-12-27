@@ -13452,9 +13452,9 @@ top_module : str
 cfg : dict&#91;str, str&#93;
     Device family, part, package, and tool configuration.
 sources : Sequence&#91;str&#93; | None, default=None
-    Verilog files to read, relative to ``output_dir``. ``None`` reads the
-    deployment layout that ``deploy`` writes: every ``hdl/*.v`` plus
-    ``<top_module>.sv``. ``compile`` passes the one ``<module>.v`` it writes.
+    Verilog files to read, relative to ``output_dir``. ``None`` reads
+    ``<top_module>.sv``, the one file that the design of ``deploy`` needs.
+    ``compile`` passes the one ``<module>.v`` it writes.
 
 Returns
 -------
