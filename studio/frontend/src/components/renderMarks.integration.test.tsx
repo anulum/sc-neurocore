@@ -13,8 +13,8 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
-import { startTraining, type TrainingEpochMetrics } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { fetchTrainingStatus, startTraining, type TrainingEpochMetrics } from "../api/client";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
@@ -27,7 +27,9 @@ const headers = settings.requestHeaders;
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 let server: CandidateTestServer | undefined;
-/** What a run of two epochs reported. */
+/** A run of two epochs that has ended. */
+let run = "";
+/** What the run reported. */
 const epochs: TrainingEpochMetrics[] = [];
 let host: HTMLElement;
 let root: Root;
@@ -46,9 +48,15 @@ beforeAll(async () => {
       onError: (message) => { reject(new Error(message)); },
     });
   });
+  // The last event comes before the service has recorded the end, and the training view lists what is recorded.
+  await jobReaches(() => fetchTrainingStatus(job_id), "completed");
+  run = job_id;
 }, 300_000);
 
 beforeEach(() => {
+  // The page has followed the run to its end. With no run on it, the training view would choose this one, drop the epochs
+  // that a case shows and ask for them again, and no case waits until they have come.
+  useStudioStore.setState({ trainingJobId: run, trainingStatus: "completed" });
   performance.clearMarks();
   host = document.createElement("div");
   document.body.append(host);
