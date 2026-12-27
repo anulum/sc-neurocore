@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6088
+    "test_files": 6089
   },
   "documentation": {
     "public_pages": [
@@ -8889,6 +8889,7 @@
       "tests/test_tcbo_demo_synthetic_eeg_generator.py",
       "tests/test_tcbo_demo_tcbo_controller.py",
       "tests/test_tcbo_demo_tcbo_demo_engine.py",
+      "tests/test_temporal_engine_binding.py",
       "tests/test_temporal_hierarchy_het_syn_layer.py",
       "tests/test_temporal_hierarchy_multi_clock_snn.py",
       "tests/test_temporal_properties_bounded_activity.py",

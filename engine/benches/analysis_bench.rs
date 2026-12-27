@@ -298,7 +298,13 @@ fn bench_temporal(c: &mut Criterion) {
         g.bench_with_input(
             BenchmarkId::new("change_point_detection", n),
             &train,
-            |b, t| b.iter(|| black_box(analysis::temporal::change_point_detection(t, 50, 3.0))),
+            |b, t| {
+                b.iter(|| {
+                    black_box(analysis::temporal::change_point_detection(
+                        t, 20, 5.0, 0.5, 20,
+                    ))
+                })
+            },
         );
     }
     g.finish();

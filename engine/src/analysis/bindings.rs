@@ -15,10 +15,13 @@ mod decoding;
 mod neural_decoders;
 mod patterns;
 
+use arrays::contiguous;
+
 use crate::analysis;
 use numpy::{
     IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods,
 };
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -928,6 +931,8 @@ fn py_surrogate_spike_train_shifting(
 
 // ── Temporal PyO3 wrappers (P0-A: spike_stats/temporal) ─────────
 
+/// Return the times of the first and last spike (s) and the number of spikes of each burst.
+/// A step that is negative or not finite is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, max_isi_ms=10.0, min_spikes=3))]
 fn py_burst_detection(
@@ -935,18 +940,21 @@ fn py_burst_detection(
     dt: f64,
     max_isi_ms: f64,
     min_spikes: usize,
-) -> Vec<(f64, f64, usize)> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::temporal::burst_detection(data, dt, max_isi_ms, min_spikes)
+) -> PyResult<Vec<(f64, f64, usize)>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    analysis::temporal::burst_detection(train, dt, max_isi_ms, min_spikes)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the time of the first spike (s); NaN without a spike.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
-fn py_first_spike_latency(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::temporal::first_spike_latency(data, dt)
+fn py_first_spike_latency(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::temporal::first_spike_latency(train, dt))
 }
 
+/// Return the time (s) of the first step after the baseline that exceeds it; NaN without one.
 #[pyfunction]
 #[pyo3(signature = (binary_train, baseline_steps=100, dt=0.001, threshold_sigma=3.0))]
 fn py_response_onset(
@@ -954,23 +962,40 @@ fn py_response_onset(
     baseline_steps: usize,
     dt: f64,
     threshold_sigma: f64,
-) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::temporal::response_onset(data, baseline_steps, dt, threshold_sigma)
+) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::temporal::response_onset(
+        train,
+        baseline_steps,
+        dt,
+        threshold_sigma,
+    ))
 }
 
+/// Return the first bin of each new firing rate, found with cumulative sums against a baseline.
+/// `threshold` and `allowance` are standard deviations of the first `baseline_bins` counts.
+/// An empty bin, a baseline of fewer than two bins and one that no bin follows are refused.
 #[pyfunction]
-#[pyo3(signature = (binary_train, bin_size=50, threshold=3.0))]
+#[pyo3(signature = (binary_train, bin_size=50, threshold=5.0, allowance=0.5, baseline_bins=20))]
 fn py_change_point_detection(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     bin_size: usize,
     threshold: f64,
-) -> Py<PyArray1<i64>> {
-    let data = binary_train.as_slice().unwrap();
-    let cps = analysis::temporal::change_point_detection(data, bin_size, threshold);
-    let as_i64: Vec<i64> = cps.into_iter().map(|v| v as i64).collect();
-    as_i64.into_pyarray(py).into()
+    allowance: f64,
+    baseline_bins: usize,
+) -> PyResult<Py<PyArray1<i64>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let changes = analysis::temporal::change_point_detection(
+        train,
+        bin_size,
+        threshold,
+        allowance,
+        baseline_bins,
+    )
+    .map_err(PyValueError::new_err)?;
+    let bins: Vec<i64> = changes.into_iter().map(|bin| bin as i64).collect();
+    Ok(bins.into_pyarray(py).into())
 }
 
 // ── Patterns PyO3 wrappers (P0-A: spike_stats/patterns) ─────────
