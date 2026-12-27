@@ -6,226 +6,285 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Point process models and hazard functions
 
-use super::basic;
+use super::basic::{isi, spike_steps};
+use super::correlation::steps_within;
 
-/// Conditional intensity function estimate (Hz). Brown et al. 2004.
+/// One value for each bin and the centres of the bins (s).
+type Curve = (Vec<f64>, Vec<f64>);
+
+/// Conditional intensity (Hz) at each step, from the spikes in the time before it.
 ///
-/// Moving-window MLE of the Poisson rate at each time step.
-pub fn conditional_intensity(binary_train: &[i32], dt: f64, window_ms: f64) -> Vec<f64> {
-    let n = binary_train.len();
-    if n == 0 {
-        return vec![];
-    }
-    let w = (window_ms / (dt * 1000.0)).round().max(1.0) as usize;
-    let kernel_sum_inv = 1.0 / (w as f64 * dt);
-
-    // "same" convolution: centre the kernel
-    let half = w / 2;
-    let mut result = vec![0.0f64; n];
-    for i in 0..n {
-        let lo = i.saturating_sub(half);
-        let hi = (i + w - half).min(n);
-        let mut sum = 0.0;
-        for j in lo..hi {
-            sum += binary_train[j] as f64;
+/// `lambda(t | H_t)` is the probability of a spike at `t` per time, given the spikes before `t`
+/// (Tao, Weber, Arai & Eden 2018, J. Comput. Neurosci. 45:147, equation 1). The estimate is the
+/// number of spikes in the last `window_ms` that end before the step, over the time that this
+/// window covers. Near the start only the part inside the train counts; the first value is NaN,
+/// because nothing is known before it. A window or `dt` that is no usable length of time is
+/// refused.
+pub fn conditional_intensity(
+    binary_train: &[i32],
+    dt: f64,
+    window_ms: f64,
+) -> Result<Vec<f64>, String> {
+    let window = steps_within(window_ms, dt * 1000.0)?.max(1);
+    let mut intensity = Vec::with_capacity(binary_train.len());
+    let mut spikes = 0_i64;
+    for (step, &value) in binary_train.iter().enumerate() {
+        intensity.push(if step == 0 {
+            f64::NAN
+        } else {
+            spikes as f64 / (step.min(window) as f64 * dt)
+        });
+        spikes += i64::from(value);
+        if step >= window {
+            spikes -= i64::from(binary_train[step - window]);
         }
-        result[i] = sum * kernel_sum_inv;
     }
-    result
+    Ok(intensity)
 }
 
-/// ISI hazard function h(t) = f(t) / S(t). Tuckwell 1988.
+/// Hazard (Hz) of a spike at each time since the last one, and the centres of the bins (s).
 ///
-/// Returns `(hazard, bin_centres)`.
-pub fn isi_hazard_function(binary_train: &[i32], dt: f64, bins: usize) -> (Vec<f64>, Vec<f64>) {
-    let intervals = basic::isi(binary_train, dt);
-    if intervals.len() < 5 {
-        return (vec![], vec![]);
-    }
-    let (hist, edges) = histogram(&intervals, bins);
-    let bin_width = edges[1] - edges[0];
-    let n = intervals.len() as f64;
-    let centres: Vec<f64> = (0..bins).map(|k| (edges[k] + edges[k + 1]) / 2.0).collect();
-    let pdf: Vec<f64> = hist.iter().map(|&c| c as f64 / (n * bin_width)).collect();
-    let mut cum = 0.0;
-    let mut survivor = vec![0.0; bins];
-    for k in 0..bins {
-        cum += pdf[k] * bin_width;
-        survivor[k] = (1.0 - cum).max(1e-30);
-    }
-    let hazard: Vec<f64> = (0..bins).map(|k| pdf[k] / survivor[k]).collect();
-    (hazard, centres)
-}
-
-/// ISI survivor function S(t) = P(ISI > t). Tuckwell 1988.
-///
-/// Returns `(survivor, bin_centres)`.
-pub fn isi_survivor_function(binary_train: &[i32], dt: f64, bins: usize) -> (Vec<f64>, Vec<f64>) {
-    let intervals = basic::isi(binary_train, dt);
-    if intervals.len() < 2 {
-        return (vec![], vec![]);
-    }
-    let mut sorted = intervals.clone();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = sorted.len() as f64;
-    let max_isi = sorted[sorted.len() - 1];
-    let edges: Vec<f64> = (0..=bins)
-        .map(|k| k as f64 * max_isi / bins as f64)
-        .collect();
-    let centres: Vec<f64> = (0..bins).map(|k| (edges[k] + edges[k + 1]) / 2.0).collect();
-    let survivor: Vec<f64> = centres
-        .iter()
-        .map(|&t| sorted.iter().filter(|&&v| v > t).count() as f64 / n)
-        .collect();
-    (survivor, centres)
-}
-
-/// Renewal density from ISI distribution. Cox 1962.
-///
-/// Returns `(density, bin_centres)`. Density normalised by mean rate.
-pub fn renewal_density(binary_train: &[i32], dt: f64, bins: usize) -> (Vec<f64>, Vec<f64>) {
-    let intervals = basic::isi(binary_train, dt);
-    if intervals.len() < 5 {
-        return (vec![], vec![]);
-    }
-    let (hist, edges) = histogram(&intervals, bins);
-    let bin_width = edges[1] - edges[0];
-    let n = intervals.len() as f64;
-    let centres: Vec<f64> = (0..bins).map(|k| (edges[k] + edges[k + 1]) / 2.0).collect();
-    let pdf: Vec<f64> = hist.iter().map(|&c| c as f64 / (n * bin_width)).collect();
-    let mean_isi: f64 = intervals.iter().sum::<f64>() / n;
-    let mean_rate = if mean_isi > 0.0 { 1.0 / mean_isi } else { 1.0 };
-    let density: Vec<f64> = pdf.iter().map(|&p| p / mean_rate).collect();
-    (density, centres)
-}
-
-/// Simple histogram: returns (counts, edges) with `bins` equal-width buckets.
-fn histogram(data: &[f64], bins: usize) -> (Vec<usize>, Vec<f64>) {
-    let min = data.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = data.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let range = if (max - min).abs() < 1e-30 {
-        1.0
-    } else {
-        max - min
+/// `h(t) = f(t) / S(t)` (Gerstner, Kistler, Naud & Paninski 2014, Neuronal Dynamics, equation 7.25;
+/// Tuckwell 1988): the number of intervals that end in a bin over the number that reach its start
+/// and its width. `bins` is the largest number of bins between the shortest and the longest
+/// interval; all have the same width, a whole number of steps. In the last bin every interval that
+/// is left ends, so its value is `1 / width`. Fewer than five intervals give two empty vectors. A
+/// `dt` that is not above zero and fewer than one bin are refused.
+pub fn isi_hazard_function(binary_train: &[i32], dt: f64, bins: i64) -> Result<Curve, String> {
+    require_step_and_bins(dt, bins)?;
+    let times = spike_steps(binary_train);
+    let Some((shortest, longest)) = extreme_intervals(&times) else {
+        return Ok((vec![], vec![]));
     };
-    let edges: Vec<f64> = (0..=bins)
-        .map(|k| min + k as f64 * range / bins as f64)
-        .collect();
-    let mut counts = vec![0usize; bins];
-    for &v in data {
-        let mut k = ((v - min) / range * bins as f64) as usize;
-        if k >= bins {
-            k = bins - 1;
-        }
-        counts[k] += 1;
+    let width = (longest - shortest + 1).div_ceil(bins as usize);
+    let mut ending = vec![0_usize; (longest - shortest) / width + 1];
+    for pair in times.windows(2) {
+        ending[(pair[1] - pair[0] - shortest) / width] += 1;
     }
-    (counts, edges)
+    let mut reaching = times.len() - 1;
+    let mut hazard = Vec::with_capacity(ending.len());
+    let mut centres = Vec::with_capacity(ending.len());
+    for (bin, &count) in ending.iter().enumerate() {
+        hazard.push(count as f64 / ((reaching * width) as f64 * dt));
+        centres.push(((shortest + width * bin) as f64 + (width - 1) as f64 / 2.0) * dt);
+        reaching -= count;
+    }
+    Ok((hazard, centres))
+}
+
+/// Share of intervals that are longer than the centre of each bin, and these centres (s).
+///
+/// The survivor function `S(t) = P(ISI > t)` (Tuckwell 1988) at the centres of `bins` equal bins
+/// between 0 and the longest interval. Fewer than two intervals give two empty vectors. A `dt` that
+/// is negative or not finite is refused.
+pub fn isi_survivor_function(binary_train: &[i32], dt: f64, bins: usize) -> Result<Curve, String> {
+    if !(dt.is_finite() && dt >= 0.0) {
+        return Err(format!(
+            "dt must be a finite non-negative real number, got {dt:?}"
+        ));
+    }
+    let intervals = isi(binary_train, dt);
+    if intervals.len() < 2 {
+        return Ok((vec![], vec![]));
+    }
+    let longest = intervals.iter().copied().fold(0.0, f64::max);
+    let width = longest / bins as f64;
+    let edge = |k: usize| if k == bins { longest } else { k as f64 * width };
+    let centres: Vec<f64> = (0..bins).map(|k| (edge(k) + edge(k + 1)) / 2.0).collect();
+    let longer = |t: f64| intervals.iter().filter(|&&interval| interval > t).count();
+    let survivor = centres
+        .iter()
+        .map(|&t| longer(t) as f64 / intervals.len() as f64)
+        .collect();
+    Ok((survivor, centres))
+}
+
+/// Density of any later spike at each time after a spike over the mean rate, and the centres of the
+/// bins (s).
+///
+/// The later spike can be the first after it, the second or any other (Gerstner, Kistler, Naud &
+/// Paninski 2014, Neuronal Dynamics, equation 7.40; Cox 1962): a Poisson train gives 1 at every
+/// time. `bins` is the largest number of bins between the first step and the longest interval; all
+/// have the same width, a whole number of steps, but the last one ends with the longest interval. A
+/// spike counts only at the times that lie inside the recording. Fewer than five intervals give two
+/// empty vectors. A `dt` that is not above zero and fewer than one bin are refused.
+pub fn renewal_density(binary_train: &[i32], dt: f64, bins: i64) -> Result<Curve, String> {
+    require_step_and_bins(dt, bins)?;
+    let times = spike_steps(binary_train);
+    let Some((_, longest)) = extreme_intervals(&times) else {
+        return Ok((vec![], vec![]));
+    };
+    let mut later = vec![0_usize; longest + 1];
+    for (i, &start) in times.iter().enumerate() {
+        let lags = times[i + 1..].iter().map(|&time| time - start);
+        for lag in lags.take_while(|&lag| lag <= longest) {
+            later[lag] += 1;
+        }
+    }
+    let followed = |lag: usize| times.partition_point(|&time| time < binary_train.len() - lag);
+    let mean = (times[times.len() - 1] - times[0]) as f64 / (times.len() - 1) as f64;
+    let mut density = vec![];
+    let mut centres = vec![];
+    let width = longest.div_ceil(bins as usize);
+    for first in (1..=longest).step_by(width) {
+        let last = (first + width - 1).min(longest);
+        let pairs: usize = later[first..=last].iter().sum();
+        let starts: usize = (first..=last).map(followed).sum();
+        density.push(pairs as f64 * mean / starts as f64);
+        centres.push((first + last) as f64 / 2.0 * dt);
+    }
+    Ok((density, centres))
+}
+
+fn require_step_and_bins(dt: f64, bins: i64) -> Result<(), String> {
+    if dt > 0.0 && bins >= 1 {
+        return Ok(());
+    }
+    Err(format!(
+        "dt must be above 0 and bins at least 1, got {dt:?} and {bins}"
+    ))
+}
+
+/// The shortest and the longest interval in steps; nothing for fewer than five intervals.
+fn extreme_intervals(times: &[usize]) -> Option<(usize, usize)> {
+    if times.len() < 6 {
+        return None;
+    }
+    let intervals = times.windows(2).map(|pair| pair[1] - pair[0]);
+    Some((intervals.clone().min()?, intervals.max()?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn make_train() -> Vec<i32> {
-        // Regular spiking every 10 steps
-        let mut t = vec![0i32; 200];
-        for i in (0..200).step_by(10) {
-            t[i] = 1;
+    /// A train that starts and ends with a spike and has these intervals in steps.
+    fn train_of(intervals: &[usize]) -> Vec<i32> {
+        let mut train = vec![1];
+        for &interval in intervals {
+            train.resize(train.len() + interval - 1, 0);
+            train.push(1);
         }
-        t
+        train
+    }
+
+    fn assert_near(values: &[f64], wanted: &[f64]) {
+        assert_eq!(values.len(), wanted.len(), "{values:?} and {wanted:?}");
+        for (value, want) in values.iter().zip(wanted) {
+            assert!(
+                (value - want).abs() <= 1e-12 * want.abs().max(1.0),
+                "{values:?} and {wanted:?}"
+            );
+        }
     }
 
     #[test]
-    fn test_conditional_intensity_shape() {
-        let train = make_train();
-        let ci = conditional_intensity(&train, 0.001, 50.0);
-        assert_eq!(ci.len(), 200);
-        // Should be roughly 100 Hz (1 spike per 10ms = 100 Hz)
-        let mid = ci[100];
-        assert!(
-            (mid - 100.0).abs() < 50.0,
-            "CI midpoint {mid} not near 100 Hz"
-        );
+    fn a_steady_train_has_a_steady_intensity() {
+        let intensity = conditional_intensity(&[1; 200], 0.001, 50.0).unwrap();
+        assert_eq!(intensity.len(), 200);
+        assert!(intensity[0].is_nan());
+        assert_near(&intensity[1..], &[1000.0; 199]);
+        assert!(conditional_intensity(&[], 0.001, 50.0).unwrap().is_empty());
     }
 
     #[test]
-    fn test_conditional_intensity_empty() {
-        assert!(conditional_intensity(&[], 0.001, 10.0).is_empty());
+    fn a_spike_raises_the_intensity_in_the_steps_after_it() {
+        let mut train = [0; 12];
+        train[5] = 1;
+        let intensity = conditional_intensity(&train, 0.001, 4.0).unwrap();
+        assert_near(&intensity[1..6], &[0.0; 5]);
+        assert_near(&intensity[6..], &[250.0, 250.0, 250.0, 250.0, 0.0, 0.0]);
+        // A window below one step counts as one step.
+        let last = conditional_intensity(&train, 0.001, 0.5).unwrap();
+        assert_near(&last[5..8], &[0.0, 1000.0, 0.0]);
     }
 
     #[test]
-    fn test_conditional_intensity_single() {
-        let ci = conditional_intensity(&[1], 0.001, 10.0);
-        assert_eq!(ci.len(), 1);
+    fn the_hazard_of_six_intervals() {
+        // Of the intervals 1 to 6 one in six ends after 1 step, one in five of the rest after 2.
+        let train = train_of(&[4, 1, 6, 3, 2, 5]);
+        let (hazard, centres) = isi_hazard_function(&train, 1.0, 6).unwrap();
+        let shares = [1.0 / 6.0, 1.0 / 5.0, 1.0 / 4.0, 1.0 / 3.0, 1.0 / 2.0, 1.0];
+        assert_near(&hazard, &shares);
+        assert_near(&centres, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        for bins in [3, 4] {
+            let (hazard, centres) = isi_hazard_function(&train, 1.0, bins).unwrap();
+            assert_near(&hazard, &[1.0 / 6.0, 1.0 / 4.0, 1.0 / 2.0]);
+            assert_near(&centres, &[1.5, 3.5, 5.5]);
+        }
     }
 
     #[test]
-    fn test_isi_hazard_basic() {
-        let train = make_train();
-        let (hazard, centres) = isi_hazard_function(&train, 0.001, 20);
-        assert!(!hazard.is_empty());
-        assert_eq!(hazard.len(), centres.len());
-        // All hazard values should be non-negative
-        assert!(hazard.iter().all(|&h| h >= 0.0));
+    fn a_regular_train_has_all_its_hazard_at_one_time() {
+        let (hazard, centres) = isi_hazard_function(&train_of(&[25; 40]), 0.001, 30).unwrap();
+        assert_near(&hazard, &[1000.0]);
+        assert_near(&centres, &[0.025]);
     }
 
     #[test]
-    fn test_isi_hazard_few_spikes() {
-        let train = vec![0, 1, 0, 0, 0, 1, 0]; // 1 ISI
-        let (h, c) = isi_hazard_function(&train, 0.001, 10);
-        assert!(h.is_empty());
-        assert!(c.is_empty());
+    fn the_survivor_function_of_four_intervals() {
+        let train = train_of(&[3, 1, 4, 2]);
+        let (survivor, centres) = isi_survivor_function(&train, 1.0, 4).unwrap();
+        assert_near(&survivor, &[1.0, 0.75, 0.5, 0.25]);
+        assert_near(&centres, &[0.5, 1.5, 2.5, 3.5]);
+        let (survivor, centres) = isi_survivor_function(&train, 1.0, 0).unwrap();
+        assert!(survivor.is_empty() && centres.is_empty());
+        let (survivor, centres) = isi_survivor_function(&train_of(&[3]), 1.0, 4).unwrap();
+        assert!(survivor.is_empty() && centres.is_empty());
     }
 
     #[test]
-    fn test_isi_survivor_basic() {
-        let train = make_train();
-        let (surv, centres) = isi_survivor_function(&train, 0.001, 20);
-        assert!(!surv.is_empty());
-        assert_eq!(surv.len(), centres.len());
-        // Survivor should start near 1 and decrease
-        assert!(surv[0] >= surv[surv.len() - 1]);
+    fn the_renewal_density_counts_every_later_spike() {
+        // Spikes at 0, 1, 2, 4, 5 and 7 of 8 steps: 3 pairs are 1 step apart and 3 pairs 2 steps, 5
+        // spikes have a step in the train 1 step later and 5 have one 2 steps later, and the mean
+        // interval is 7 / 5.
+        let train = train_of(&[1, 1, 2, 1, 2]);
+        let (density, centres) = renewal_density(&train, 1.0, 30).unwrap();
+        assert_near(&density, &[3.0 / 5.0 * 1.4, 3.0 / 5.0 * 1.4]);
+        assert_near(&centres, &[1.0, 2.0]);
+        let (density, centres) = renewal_density(&train, 1.0, 1).unwrap();
+        assert_near(&density, &[6.0 / 10.0 * 1.4]);
+        assert_near(&centres, &[1.5]);
     }
 
     #[test]
-    fn test_isi_survivor_few_spikes() {
-        let train = vec![1, 0];
-        let (s, c) = isi_survivor_function(&train, 0.001, 10);
-        assert!(s.is_empty());
-        assert!(c.is_empty());
+    fn the_renewal_density_of_a_regular_train() {
+        // The next spike follows after 25 steps with the density 1 per step, 25 times the mean
+        // rate.
+        let (density, centres) = renewal_density(&train_of(&[25; 40]), 0.001, 30).unwrap();
+        let mut wanted = [0.0; 25];
+        wanted[24] = 25.0;
+        assert_near(&density, &wanted);
+        assert_near(&centres[..2], &[0.001, 0.002]);
+        // Ten bins of 3 steps do not fit: the ninth holds only the longest interval.
+        let (density, centres) = renewal_density(&train_of(&[25; 40]), 0.001, 10).unwrap();
+        assert_near(&density[7..], &[0.0, 25.0]);
+        assert_near(&centres[7..], &[0.023, 0.025]);
     }
 
     #[test]
-    fn test_renewal_density_basic() {
-        let train = make_train();
-        let (dens, centres) = renewal_density(&train, 0.001, 20);
-        assert!(!dens.is_empty());
-        assert_eq!(dens.len(), centres.len());
-        assert!(dens.iter().all(|&d| d >= 0.0));
+    fn four_intervals_are_too_few() {
+        for measure in [isi_hazard_function, renewal_density] {
+            let (values, centres) = measure(&train_of(&[1, 2, 3, 4]), 0.001, 30).unwrap();
+            assert!(values.is_empty() && centres.is_empty());
+            let (values, centres) = measure(&train_of(&[1, 2, 3, 4, 5]), 0.001, 30).unwrap();
+            assert_eq!((values.len(), centres.len()), (5, 5));
+        }
     }
 
     #[test]
-    fn test_renewal_density_few_spikes() {
-        let (d, c) = renewal_density(&[0, 1, 0], 0.001, 10);
-        assert!(d.is_empty());
-        assert!(c.is_empty());
-    }
-
-    #[test]
-    fn test_histogram_helper() {
-        let data = vec![1.0, 2.0, 3.0, 4.0, 5.0];
-        let (counts, edges) = histogram(&data, 4);
-        assert_eq!(counts.len(), 4);
-        assert_eq!(edges.len(), 5);
-        let total: usize = counts.iter().sum();
-        assert_eq!(total, 5);
-    }
-
-    #[test]
-    fn test_regular_spike_isi_uniformity() {
-        let train = make_train();
-        // All ISIs should be 0.01s for regular train
-        let intervals = basic::isi(&train, 0.001);
-        assert!(intervals.iter().all(|&i| (i - 0.01).abs() < 1e-12));
+    fn a_useless_step_or_number_of_bins_is_refused() {
+        let train = train_of(&[1, 2, 3, 4, 5]);
+        for measure in [isi_hazard_function, renewal_density] {
+            for (dt, bins) in [(0.0, 30), (-0.001, 30), (f64::NAN, 30), (0.001, 0)] {
+                let message = measure(&train, dt, bins).unwrap_err();
+                assert!(message.starts_with("dt must be above 0 and bins at least 1"));
+            }
+        }
+        for dt in [-0.001, f64::NAN, f64::INFINITY] {
+            assert!(isi_survivor_function(&train, dt, 30).is_err());
+        }
+        assert!(conditional_intensity(&train, 0.0, 50.0).is_err());
+        assert!(conditional_intensity(&train, 0.001, -1.0).is_err());
     }
 }

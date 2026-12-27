@@ -1266,6 +1266,8 @@ fn py_waveform_pt_ratio(waveform: PyReadonlyArray1<'_, f64>) -> PyResult<f64> {
 
 // ── Point process PyO3 wrappers (P0-A: spike_stats/point_process) ──
 
+/// Return the conditional intensity (Hz) from the spikes in the time before each step.
+/// The first value is NaN. A window or step that is no usable length of time is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, window_ms=50.0))]
 fn py_conditional_intensity(
@@ -1273,29 +1275,32 @@ fn py_conditional_intensity(
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
     window_ms: f64,
-) -> Py<PyArray1<f64>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::point_process::conditional_intensity(data, dt, window_ms)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let intensity = analysis::point_process::conditional_intensity(train, dt, window_ms)
+        .map_err(PyValueError::new_err)?;
+    Ok(intensity.into_pyarray(py).into())
 }
 
+/// Return the hazard (Hz) at each time since the last spike and the centres of the bins (s).
+/// Two empty arrays for fewer than five intervals.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, bins=30))]
 fn py_isi_hazard_function(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
-    bins: usize,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let data = binary_train.as_slice().unwrap();
-    let (hazard, centres) = analysis::point_process::isi_hazard_function(data, dt, bins);
-    (
-        hazard.into_pyarray(py).into(),
-        centres.into_pyarray(py).into(),
+    bins: i64,
+) -> PyResult<ArrayPair> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    curve(
+        py,
+        analysis::point_process::isi_hazard_function(train, dt, bins),
     )
 }
 
+/// Return the share of intervals longer than the centre of each bin and the centres (s).
+/// Two empty arrays for fewer than two intervals.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, bins=30))]
 fn py_isi_survivor_function(
@@ -1303,28 +1308,28 @@ fn py_isi_survivor_function(
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
     bins: usize,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let data = binary_train.as_slice().unwrap();
-    let (surv, centres) = analysis::point_process::isi_survivor_function(data, dt, bins);
-    (
-        surv.into_pyarray(py).into(),
-        centres.into_pyarray(py).into(),
+) -> PyResult<ArrayPair> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    curve(
+        py,
+        analysis::point_process::isi_survivor_function(train, dt, bins),
     )
 }
 
+/// Return the density of any later spike over the mean rate and the centres of the bins (s).
+/// Two empty arrays for fewer than five intervals.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001, bins=30))]
 fn py_renewal_density(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
-    bins: usize,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let data = binary_train.as_slice().unwrap();
-    let (dens, centres) = analysis::point_process::renewal_density(data, dt, bins);
-    (
-        dens.into_pyarray(py).into(),
-        centres.into_pyarray(py).into(),
+    bins: i64,
+) -> PyResult<ArrayPair> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    curve(
+        py,
+        analysis::point_process::renewal_density(train, dt, bins),
     )
 }
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6617
+expected_file_count = 6618
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -823,6 +823,10 @@ rationale = "Each case says which property of the published method it holds."
 [[file]]
 path = "tests/test_phi_engine_bindings.py"
 rationale = "Check values, shapes and refusals of the integrated information of the engine."
+
+[[file]]
+path = "tests/test_point_process_engine_binding.py"
+rationale = "Compare intensity, hazard, survivor function and renewal density of the engine with Python."
 
 [[file]]
 path = "tests/test_poisson_count_decoders.py"

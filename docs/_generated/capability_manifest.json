@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6105
+    "test_files": 6106
   },
   "documentation": {
     "public_pages": [
@@ -7399,6 +7399,7 @@
       "tests/test_platforms_wave1_profiles.py",
       "tests/test_platforms_wave1b_profiles.py",
       "tests/test_platforms_weight_noise.py",
+      "tests/test_point_process_engine_binding.py",
       "tests/test_poisson_backend_loading.py",
       "tests/test_poisson_backends.py",
       "tests/test_poisson_count_decoders.py",

@@ -16,6 +16,12 @@ pub fn spike_times(binary_train: &[i32], dt: f64) -> Vec<f64> {
         .collect()
 }
 
+/// The steps of a binary 0/1 array that hold a spike.
+pub(super) fn spike_steps(binary_train: &[i32]) -> Vec<usize> {
+    let steps = binary_train.iter().enumerate();
+    steps.filter(|(_, &s)| s > 0).map(|(i, _)| i).collect()
+}
+
 /// Inter-spike intervals (seconds) from a binary train.
 pub fn isi(binary_train: &[i32], dt: f64) -> Vec<f64> {
     let times = spike_times(binary_train, dt);
@@ -125,6 +131,12 @@ mod tests {
     fn test_spike_times_empty() {
         let train = vec![0, 0, 0];
         assert!(spike_times(&train, 0.001).is_empty());
+    }
+
+    #[test]
+    fn test_spike_steps() {
+        assert_eq!(spike_steps(&[0, 1, 0, 0, 1, 1, 0]), [1, 4, 5]);
+        assert!(spike_steps(&[]).is_empty());
     }
 
     #[test]
