@@ -877,6 +877,35 @@ tuple of str
 
 ---
 
+## Module `accel.batch_status`
+
+### Function `check_batch_status(kernel, status, *, candidate, traces)`
+Return when a batch is complete and raise the refusal of its kernel otherwise.
+
+Parameters
+----------
+kernel : str
+    Name of the exported function, for the refusal.
+status : int
+    What the function returned.
+candidate : str, default="candidate"
+    How the refusal names the state that the recurrence computed.
+traces : str, default="trace buffers"
+    How the refusal names the memory that the kernel did not get.
+
+Raises
+------
+ValueError
+    If the kernel refuses its configuration or its input.
+FloatingPointError
+    If the recurrence reaches a state out of its range.
+MemoryError
+    If the kernel gets no memory for its traces.
+RuntimeError
+    If the kernel refuses its buffers or returns a status that this list does not know.
+
+---
+
 ## Module `accel.benda_herz`
 
 ### Function `backend_available(backend)`

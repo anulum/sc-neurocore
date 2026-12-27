@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6397
+expected_file_count = 6411
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25359,6 +25359,62 @@ rationale = "The backend boundary tests of the accelerators are documented."
 [[file]]
 path = "tests/ermentrout_kopell_pop_dispatch_support.py"
 rationale = "Parameters of the tests of the MPR dispatcher."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/aihara_map/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/alpha/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/nagumo_sato_map/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/resonate_and_fire/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_adaptive_threshold_map/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_chaotic_map/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/batch_status.py"
+rationale = "One reading of the status of the native batches."
+
+[[file]]
+path = "tests/single_neuron_batches.py"
+rationale = "Shared batches and C kernels of the single-neuron models are documented."
+
+[[file]]
+path = "tests/model_lane_reports.py"
+rationale = "What the lanes of one model answer on a bare host."
+
+[[file]]
+path = "tests/test_single_neuron_model_lanes.py"
+rationale = "Lanes of the single-neuron models on a host without accelerators."
+
+[[file]]
+path = "tests/test_single_neuron_model_wrappers.py"
+rationale = "Input checks of the native wrappers of the single-neuron models."
+
+[[file]]
+path = "tests/test_batch_status.py"
+rationale = "Every status of a native batch is an error of its kind."
+
+[[file]]
+path = "tests/test_resonate_and_fire_c_facade.py"
+rationale = "The engine lane without an engine."
+
+[[file]]
+path = "tests/test_fidelity_accel_coverage_closure.py"
+rationale = "Exercises the refusals shared by the backends of the source-exact models."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

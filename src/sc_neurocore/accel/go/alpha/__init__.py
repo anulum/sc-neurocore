@@ -16,31 +16,19 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.batch_status import check_batch_status
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.neurons.models.alpha import AlphaResult
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIB_PATH = _ACCEL_ROOT / "go" / "alpha" / "libalpha.so"
-_MAX_NATIVE_STEPS = (1 << 31) - 1
-
-
-def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
-    library.alpha_simulate_c.argtypes = [
-        ctypes.c_int32,
-        *([ctypes.c_double] * 11),
-        *([ctypes.c_void_p] * 14),
-    ]
-    library.alpha_simulate_c.restype = ctypes.c_int32
-    return library
-
-
-def _load_library() -> tuple[ctypes.CDLL | None, bool]:
-    try:
-        return _configure_library(ctypes.CDLL(str(_LIB_PATH))), True
-    except OSError:
-        return None, False
-
-
-_lib, _HAS_GO_ALPHA = _load_library()
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libalpha.so",
+    "alpha_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 11), *([ctypes.c_void_p] * 14)],
+    build="go build -buildmode=c-shared -o libalpha.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_ALPHA = _KERNEL.available
 
 
 def simulate_alpha(
@@ -59,28 +47,14 @@ def simulate_alpha(
     inh_current: npt.ArrayLike | float = 0.0,
 ) -> AlphaResult:
     """Run the Go implementation of the complete exact-flow recurrence."""
-    exc_logical = np.asarray(exc_current)
-    if exc_logical.ndim != 1:
-        raise ValueError(f"exc_current must be one-dimensional: got shape {exc_logical.shape}")
-    if exc_logical.size > _MAX_NATIVE_STEPS:
-        raise ValueError(f"exc_current exceeds the signed-32-bit step limit: {exc_logical.size}")
-    exc_drive = np.ascontiguousarray(exc_logical, dtype=np.float64)
-    inh_logical = np.asarray(inh_current)
-    inh_drive: npt.NDArray[np.float64]
-    if inh_logical.ndim == 0:
-        inh_drive = np.full(exc_drive.size, float(inh_logical), dtype=np.float64)
-    elif inh_logical.ndim == 1 and inh_logical.size == exc_drive.size:
-        inh_drive = np.ascontiguousarray(inh_logical, dtype=np.float64)
-    else:
+    exc_drive = finite_vector(exc_current, "exc_current", C_INT_MAX)
+    inhibition = np.asarray(inh_current)
+    if inhibition.ndim == 0:
+        inhibition = np.broadcast_to(inhibition, exc_drive.shape)
+    inh_drive = finite_vector(inhibition, "inh_current", C_INT_MAX)
+    if inh_drive.size != exc_drive.size:
         raise ValueError("inh_current must be a scalar or match exc_current length")
-    if not np.isfinite(exc_drive).all() or not np.isfinite(inh_drive).all():
-        raise ValueError("current values must contain only finite values")
-    if _lib is None:
-        raise ImportError(
-            f"libalpha.so not built. Run: cd {_LIB_PATH.parent} && "
-            "GOTOOLCHAIN=auto CGO_ENABLED=1 "
-            f"go build -buildmode=c-shared -o {_LIB_PATH.name} ."
-        )
+    kernel = _KERNEL.require()
     size = exc_drive.size
     v_trace: npt.NDArray[np.float64] = np.empty(size, dtype=np.float64)
     a_exc_trace: npt.NDArray[np.float64] = np.empty(size, dtype=np.float64)
@@ -92,8 +66,8 @@ def simulate_alpha(
         name: np.empty(1, dtype=np.float64)
         for name in ("v", "a_exc", "i_exc", "a_inh", "i_inh", "spike_count")
     }
-    status = _lib.alpha_simulate_c(
-        ctypes.c_int32(size),
+    status = kernel(
+        size,
         *(
             float(value)
             for value in (
@@ -125,14 +99,7 @@ def simulate_alpha(
         finals["i_inh"].ctypes.data,
         finals["spike_count"].ctypes.data,
     )
-    if status == 4:
-        raise FloatingPointError("alpha_simulate_c rejected exact-flow candidate")
-    if status == 2:
-        raise ValueError("alpha_simulate_c rejected configuration")
-    if status == 3:
-        raise ValueError("alpha_simulate_c rejected current")
-    if status != 0:
-        raise RuntimeError(f"alpha_simulate_c rejected code {status}")
+    check_batch_status("alpha_simulate_c", status, candidate="exact-flow candidate")
     return {
         "v": v_trace,
         "a_exc": a_exc_trace,

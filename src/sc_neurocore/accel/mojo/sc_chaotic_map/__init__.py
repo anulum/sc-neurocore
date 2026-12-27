@@ -16,29 +16,22 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from sc_neurocore.neurons.models.sc_chaotic_map_neuron import SCChaoticMapResult
+from sc_neurocore.accel.batch_status import check_batch_status
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.mojo.isa_baseline import MOJO_TARGET_CPU
 from sc_neurocore.accel.mojo.native_library import load_mojo_library
+from sc_neurocore.accel.native_kernel import open_native_kernel
+from sc_neurocore.neurons.models.sc_chaotic_map_neuron import SCChaoticMapResult
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIB_PATH = _ACCEL_ROOT / "mojo" / "sc_chaotic_map" / "libsc_chaotic_map.so"
-_MAX_NATIVE_STEPS = (1 << 31) - 1
-
-
-def _configure(library: ctypes.CDLL) -> ctypes.CDLL:
-    library.sc_chaotic_map_simulate_c.argtypes = [
-        ctypes.c_int32,
-        *([ctypes.c_double] * 7),
-        *([ctypes.c_void_p] * 7),
-    ]
-    library.sc_chaotic_map_simulate_c.restype = ctypes.c_int32
-    return library
-
-
-try:
-    _lib: ctypes.CDLL | None = _configure(load_mojo_library(str(_LIB_PATH)))
-except OSError:
-    _lib = None
-_HAS_MOJO_SC_CHAOTIC_MAP = _lib is not None
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libsc_chaotic_map.so",
+    "sc_chaotic_map_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 7), *([ctypes.c_void_p] * 7)],
+    build=f"mojo build --emit shared-lib --target-cpu {MOJO_TARGET_CPU} -o libsc_chaotic_map.so sc_chaotic_map.mojo",
+    load=load_mojo_library,
+    restype=ctypes.c_int32,
+)
+_HAS_MOJO_SC_CHAOTIC_MAP = _KERNEL.available
 
 
 def simulate_sc_chaotic_map(
@@ -51,49 +44,19 @@ def simulate_sc_chaotic_map(
     x_threshold: float,
     current: npt.ArrayLike,
 ) -> SCChaoticMapResult:
-    """Run the Mojo SC two-state chaotic map over ``current``.
-
-    Returns
-    -------
-    SCChaoticMapResult
-        The ``x``, ``y`` and ``spikes`` traces, ``x_final``, ``y_final`` and ``spike_count``.
-
-    Raises
-    ------
-    ValueError
-        When ``current`` is not one-dimensional, longer than the signed 32-bit step limit or not finite, or the native call rejects its input (codes 2 and 3).
-    ImportError
-        When the shared library is not built.
-    FloatingPointError
-        When the native call rejects a map candidate (code 4).
-    RuntimeError
-        When the native call returns any other non-zero code.
-    """
-    logical = np.asarray(current)
-    if logical.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {logical.shape}")
-    if logical.size > _MAX_NATIVE_STEPS:
-        raise ValueError(f"current exceeds the signed-32-bit step limit: {logical.size}")
-    drive = np.ascontiguousarray(logical, dtype=np.float64)
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
-    if _lib is None:
-        raise ImportError(f"libsc_chaotic_map.so not built under {_LIB_PATH.parent}")
+    """Run the checked Mojo implementation of the project recurrence."""
+    drive = finite_vector(current, "current", C_INT_MAX)
+    kernel = _KERNEL.require()
     traces = [np.empty(drive.size, dtype=np.float64) for _ in range(3)]
     finals = [np.empty(1, dtype=np.float64) for _ in range(3)]
-    status = _lib.sc_chaotic_map_simulate_c(
-        ctypes.c_int32(drive.size),
+    status = kernel(
+        drive.size,
         *(float(value) for value in (x, y, k_f, k_s, alpha, delta, x_threshold)),
         drive.ctypes.data,
         *(array.ctypes.data for array in traces),
         *(array.ctypes.data for array in finals),
     )
-    if status in {2, 3}:
-        raise ValueError(f"sc_chaotic_map_simulate_c rejected code {status}")
-    if status == 4:
-        raise FloatingPointError("sc_chaotic_map_simulate_c rejected map candidate")
-    if status != 0:
-        raise RuntimeError(f"sc_chaotic_map_simulate_c rejected code {status}")
+    check_batch_status("sc_chaotic_map_simulate_c", status, candidate="map candidate")
     return {
         "x": traces[0],
         "y": traces[1],

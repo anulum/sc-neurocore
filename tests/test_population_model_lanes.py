@@ -11,78 +11,32 @@
 from __future__ import annotations
 
 import _ctypes
-import json
 import shutil
-from collections.abc import Iterator
-from contextlib import contextmanager
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from sc_neurocore.accel.mojo.native_library import refusal_for_host
 from tests.bare_host import COMPILED_LANES, BareHost, bare_host
+from tests.model_lane_reports import lane_report, other_source, without_library_afterwards
 from tests.population_kernels import PARAMETERS, TRACES
 
 _LANES = ("rust", "julia", *COMPILED_LANES)
 _UNITS = {
-    "wilson_cowan": ("WilsonCowanUnit", [4, 3.0]),
-    "jansen_rit": ("JansenRitUnit", TRACES["jansen_rit"]),
-    "wong_wang": ("WongWangUnit", TRACES["wong_wang"]),
-    "ermentrout_kopell_pop": ("ErmentroutKopellPopulation", TRACES["ermentrout_kopell_pop"]),
+    "wilson_cowan": ("wilson_cowan.WilsonCowanUnit", [4, 3.0]),
+    "jansen_rit": ("jansen_rit.JansenRitUnit", TRACES["jansen_rit"]),
+    "wong_wang": ("wong_wang.WongWangUnit", TRACES["wong_wang"]),
+    "ermentrout_kopell_pop": (
+        "ermentrout_kopell_pop.ErmentroutKopellPopulation",
+        TRACES["ermentrout_kopell_pop"],
+    ),
 }
-_REPORT = """
-import importlib, json, sys
-name = sys.argv[1]
-unit_name, inputs, parameters, traces = json.loads(sys.argv[2])
-dispatcher = importlib.import_module("sc_neurocore.accel." + name)
-unit_class = getattr(importlib.import_module("sc_neurocore.neurons.models." + name), unit_name)
-report = {"chosen": dispatcher.auto_backend(), "available": [], "states": {}, "refusals": {}, "needs": {}}
-for lane in ("python", "rust", "julia", "go", "mojo"):
-    if dispatcher.backend_available(lane):
-        report["available"].append(lane)
-    unit = unit_class()
-    try:
-        unit.simulate(*inputs, backend=lane)
-    except (RuntimeError, FloatingPointError) as error:
-        report["refusals"][lane] = f"{type(error).__name__}: {error}"
-    report["states"][lane] = vars(unit)
-report["states"]["fresh"] = vars(unit_class())
-for lane in ("go", "mojo"):
-    wrapper = importlib.import_module(f"sc_neurocore.accel.{lane}.{name}")
-    try:
-        getattr(wrapper, "simulate_" + name)(*parameters, *traces)
-    except ImportError as error:
-        report["needs"][lane] = str(error)
-if hasattr(dispatcher, "simulate_rust"):
-    try:
-        dispatcher.simulate_rust(*parameters, *inputs)
-    except RuntimeError as error:
-        report["needs"]["rust"] = str(error)
-print(json.dumps(report))
-"""
 
 
 def _report(host: BareHost) -> dict[str, Any]:
     """Ask every lane of the host's model for the same batch."""
     model = host.kernel
-    request = [*_UNITS[model], PARAMETERS[model], TRACES[model]]
-    return host.run(_REPORT, model, json.dumps(request))
-
-
-def _folder(host: BareHost, lane: str) -> Path:
-    """Return the folder of the host in which the library of ``lane`` belongs."""
-    return host.source / "sc_neurocore/accel" / lane / host.kernel
-
-
-@contextmanager
-def _without_library_afterwards(host: BareHost, lane: str) -> Iterator[Path]:
-    """Give the place of the library to a test and empty it again."""
-    library = _folder(host, lane) / f"lib{host.kernel}.so"
-    try:
-        yield library
-    finally:
-        library.unlink(missing_ok=True)
+    return lane_report(host, *_UNITS[model], PARAMETERS[model], TRACES[model])
 
 
 @pytest.fixture(scope="module", params=list(PARAMETERS))
@@ -120,7 +74,7 @@ def test_a_bare_host_computes_in_python_and_refuses_the_named_lanes(
 @pytest.mark.parametrize("lane", COMPILED_LANES)
 def test_a_library_that_does_not_fit_is_an_absent_lane(host: BareHost, lane: str) -> None:
     """A damaged file and a library of other sources name the command and leave the other lanes alone."""
-    with _without_library_afterwards(host, lane) as library:
+    with without_library_afterwards(host, lane) as library:
         library.write_bytes(b"not a shared library")
         damaged = _report(host)
         shutil.copy2(_ctypes.__file__, library)
@@ -140,7 +94,7 @@ def test_the_named_command_builds_the_lane(
     host: BareHost, absent: dict[str, Any], lane: str
 ) -> None:
     """After the command of the refusal the model runs on the new library and gives the same state."""
-    with _without_library_afterwards(host, lane):
+    with without_library_afterwards(host, lane):
         host.build(lane, absent["needs"][lane])
         report = _report(host)
     assert report["available"] == ["python", lane]
@@ -162,19 +116,9 @@ def test_a_library_that_contradicts_itself_changes_no_state(
     host: BareHost, absent: dict[str, Any]
 ) -> None:
     """The final values are compared with the traces before the model takes anything over."""
-    source = _folder(host, "go") / f"{host.kernel}.go"
-    original = source.resolve()
-    text = original.read_text(encoding="utf-8")
-    written, falsified = _FINAL_VALUES[host.kernel]
-    assert written in text
-    with _without_library_afterwards(host, "go"):
-        source.unlink()
-        source.write_text(text.replace(written, falsified), encoding="utf-8")
-        try:
+    with without_library_afterwards(host, "go"):
+        with other_source(host, "go", *_FINAL_VALUES[host.kernel]):
             host.build("go", absent["needs"]["go"])
-        finally:
-            source.unlink()
-            source.symlink_to(original)
         report = _report(host)
     assert report["available"] == ["python", "go"]
     assert report["refusals"]["go"].startswith("FloatingPointError: ")

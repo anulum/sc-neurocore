@@ -16,28 +16,19 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.batch_status import check_batch_status
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.neurons.models.nagumo_sato_map_neuron import NagumoSatoMapResult
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIB_PATH = _ACCEL_ROOT / "go" / "nagumo_sato_map" / "libnagumo_sato_map.so"
-_MAX_NATIVE_STEPS = (1 << 31) - 1
-
-
-def _configure(library: ctypes.CDLL) -> ctypes.CDLL:
-    library.nagumo_sato_map_simulate_c.argtypes = [
-        ctypes.c_int32,
-        *([ctypes.c_double] * 4),
-        *([ctypes.c_void_p] * 7),
-    ]
-    library.nagumo_sato_map_simulate_c.restype = ctypes.c_int32
-    return library
-
-
-try:
-    _lib: ctypes.CDLL | None = _configure(ctypes.CDLL(str(_LIB_PATH)))
-except OSError:
-    _lib = None
-_HAS_GO_NAGUMO_SATO_MAP = _lib is not None
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libnagumo_sato_map.so",
+    "nagumo_sato_map_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 4), *([ctypes.c_void_p] * 7)],
+    build="go build -buildmode=c-shared -o libnagumo_sato_map.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_NAGUMO_SATO_MAP = _KERNEL.available
 
 
 def simulate_nagumo_sato_map(
@@ -48,37 +39,18 @@ def simulate_nagumo_sato_map(
     current: npt.ArrayLike,
 ) -> NagumoSatoMapResult:
     """Run the checked Go implementation of the source recurrence."""
-    logical = np.asarray(current)
-    if logical.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {logical.shape}")
-    if logical.size > _MAX_NATIVE_STEPS:
-        raise ValueError(f"current exceeds the signed-32-bit step limit: {logical.size}")
-    drive = np.ascontiguousarray(logical, dtype=np.float64)
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
-    if _lib is None:
-        raise ImportError(
-            f"libnagumo_sato_map.so not built. Run: cd {_LIB_PATH.parent} && "
-            "GOTOOLCHAIN=auto CGO_ENABLED=1 go build -buildmode=c-shared "
-            f"-o {_LIB_PATH.name} ."
-        )
+    drive = finite_vector(current, "current", C_INT_MAX)
+    kernel = _KERNEL.require()
     traces = [np.empty(drive.size, dtype=np.float64) for _ in range(3)]
     finals = [np.empty(1, dtype=np.float64) for _ in range(3)]
-    status = _lib.nagumo_sato_map_simulate_c(
-        ctypes.c_int32(drive.size),
+    status = kernel(
+        drive.size,
         *(float(value) for value in (y, k, alpha, bias)),
         drive.ctypes.data,
         *(array.ctypes.data for array in traces),
         *(array.ctypes.data for array in finals),
     )
-    if status == 2:
-        raise ValueError("nagumo_sato_map_simulate_c rejected configuration")
-    if status == 3:
-        raise ValueError("nagumo_sato_map_simulate_c rejected current")
-    if status == 4:
-        raise FloatingPointError("nagumo_sato_map_simulate_c rejected candidate")
-    if status != 0:
-        raise RuntimeError(f"nagumo_sato_map_simulate_c rejected code {status}")
+    check_batch_status("nagumo_sato_map_simulate_c", status)
     return {
         "y": traces[0],
         "x": traces[1],

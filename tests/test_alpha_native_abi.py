@@ -23,6 +23,7 @@ import numpy.typing as npt
 import pytest
 
 from sc_neurocore.accel import alpha as public_backend
+from tests.single_neuron_batches import single_neuron_kernel
 from tools.ci_workflow_inventory import ci_job_text
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -68,15 +69,9 @@ _LATE_FAILURE_CONFIG = (-1.0e308, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 20.0, 5.0, 10.0,
 _SENTINEL = -999.0
 
 
-def _module(backend: str) -> Any:
-    module = __import__(
-        f"sc_neurocore.accel.{backend}.alpha",
-        fromlist=["alpha"],
-    )
-    marker = f"_HAS_{backend.upper()}_ALPHA"
-    assert bool(getattr(module, marker))
-    assert module._lib is not None
-    return module
+def _kernel(backend: str) -> Any:
+    """Return the exported function of a built library as its source declares it."""
+    return single_neuron_kernel(backend, "alpha")
 
 
 def _separate_buffers(
@@ -107,13 +102,13 @@ def _pointers(buffers: dict[str, npt.NDArray[np.float64]]) -> dict[str, int]:
 
 
 def _call(
-    library: Any,
+    kernel: Any,
     steps: int,
     pointers: dict[str, int],
     configuration: tuple[float, ...] = _CONFIG,
 ) -> int:
     return int(
-        library.alpha_simulate_c(
+        kernel(
             steps,
             *configuration,
             *(pointers[name] for name in _REGION_NAMES),
@@ -190,7 +185,7 @@ def test_every_identical_active_region_pair_is_rejected_without_writes(
     offsets[right] = offsets[left]
     arena, pointers = _arena_pointers(offsets)
     before = arena.copy()
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     np.testing.assert_array_equal(arena, before)
 
 
@@ -219,7 +214,7 @@ def test_every_multielement_region_rejects_partial_overlap_without_writes(
         offsets[left] = offsets[right] + 1
     arena, pointers = _arena_pointers(offsets)
     before = arena.copy()
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     np.testing.assert_array_equal(arena, before)
 
 
@@ -252,7 +247,7 @@ def test_adjacent_regions_are_accepted(backend: str) -> None:
     expected = public_backend.simulate_python(
         *_CONFIG, np.asarray([2.0, 2.5]), np.asarray([0.5, 0.75])
     )
-    assert _call(_module(backend)._lib, 2, pointers) == 0
+    assert _call(_kernel(backend), 2, pointers) == 0
     np.testing.assert_allclose(arena[4:6], expected["v"], rtol=0.0, atol=1.0e-10)
     np.testing.assert_allclose(arena[6:8], expected["a_exc"], rtol=0.0, atol=1.0e-10)
     np.testing.assert_allclose(arena[8:10], expected["i_exc"], rtol=0.0, atol=1.0e-10)
@@ -281,7 +276,7 @@ def test_null_required_pointer_returns_status_one_without_writes(
     pointers = _pointers(buffers)
     pointers[missing_pointer] = 0
     before = _output_snapshot(buffers)
-    assert _call(_module(backend)._lib, 2, pointers) == 1
+    assert _call(_kernel(backend), 2, pointers) == 1
     _assert_outputs_unchanged(buffers, before)
 
 
@@ -296,7 +291,7 @@ def test_negative_step_count_returns_status_one_without_writes(backend: str) -> 
     """
     buffers = _separate_buffers(np.asarray([2.0, 2.5]), np.asarray([0.5, 0.75]))
     before = _output_snapshot(buffers)
-    assert _call(_module(backend)._lib, -1, _pointers(buffers)) == 1
+    assert _call(_kernel(backend), -1, _pointers(buffers)) == 1
     _assert_outputs_unchanged(buffers, before)
 
 
@@ -314,7 +309,7 @@ def test_empty_batch_accepts_only_distinct_final_receipts(backend: str) -> None:
         **{name: 0 for name in _REGION_NAMES[:8]},
         **{name: int(buffer.ctypes.data) for name, buffer in finals.items()},
     }
-    assert _call(_module(backend)._lib, 0, pointers) == 0
+    assert _call(_kernel(backend), 0, pointers) == 0
     assert finals["v_final"][0] == _CONFIG[0]
     assert finals["a_exc_final"][0] == _CONFIG[1]
     assert finals["spike_count"][0] == 0.0
@@ -322,7 +317,7 @@ def test_empty_batch_accepts_only_distinct_final_receipts(backend: str) -> None:
     aliased = np.full(1, _SENTINEL, dtype=np.float64)
     pointers["v_final"] = int(aliased.ctypes.data)
     pointers["a_exc_final"] = int(aliased.ctypes.data)
-    assert _call(_module(backend)._lib, 0, pointers) == 1
+    assert _call(_kernel(backend), 0, pointers) == 1
     assert aliased[0] == _SENTINEL
 
 
@@ -355,16 +350,16 @@ def test_numerical_statuses_leave_every_output_unchanged(
         The status the call must return.
     configuration : tuple[float, ...]
         The model's configuration for the call.
-    exc : numpy.ndarray
+    exc : npt.NDArray[np.float64]
         The excitatory input, one value per step.
-    inh : numpy.ndarray
+    inh : npt.NDArray[np.float64]
         The inhibitory input, one value per step.
     """
     buffers = _separate_buffers(exc, inh)
     before = _output_snapshot(buffers)
     assert (
         _call(
-            _module(backend)._lib,
+            _kernel(backend),
             int(exc.size),
             _pointers(buffers),
             configuration,

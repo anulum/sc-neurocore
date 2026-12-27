@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6034
+    "test_files": 6037
   },
   "documentation": {
     "public_pages": [
@@ -3619,6 +3619,7 @@
       "tests/model_inhomogeneous_poisson_support.py",
       "tests/model_iqif_support.py",
       "tests/model_klif_support.py",
+      "tests/model_lane_reports.py",
       "tests/model_lapicque_support.py",
       "tests/model_leaky_compete_fire_support.py",
       "tests/model_lnm_support.py",
@@ -3749,6 +3750,7 @@
       "tests/serve_server_support.py",
       "tests/shd_process_lifecycle_support.py",
       "tests/shipped_modules_support.py",
+      "tests/single_neuron_batches.py",
       "tests/sleep_optimizer_support.py",
       "tests/snn_optimizer_support.py",
       "tests/solvers_ode_support.py",
@@ -3919,7 +3921,6 @@
       "tests/test_adaptive_runtime_precision_validation.py",
       "tests/test_adaptive_threshold_if_backend_selection.py",
       "tests/test_adaptive_threshold_if_backends.py",
-      "tests/test_adaptive_threshold_if_c_facade.py",
       "tests/test_adaptive_threshold_if_dynamics.py",
       "tests/test_adaptive_threshold_if_engine_binding.py",
       "tests/test_adaptive_threshold_if_go_allocation.py",
@@ -3980,7 +3981,6 @@
       "tests/test_aihara_map_backends.py",
       "tests/test_aihara_native_buffer_contracts.py",
       "tests/test_alpha_accel_backend_selection.py",
-      "tests/test_alpha_accel_c_facade.py",
       "tests/test_alpha_accel_input_validation.py",
       "tests/test_alpha_accel_result_validation.py",
       "tests/test_alpha_backends.py",
@@ -4090,6 +4090,7 @@
       "tests/test_backend_selection_order.py",
       "tests/test_backend_selection_results.py",
       "tests/test_backend_speed_table.py",
+      "tests/test_batch_status.py",
       "tests/test_bci/test_bci_primitives.py",
       "tests/test_bci/test_bci_primitives_without_the_bridge.py",
       "tests/test_bci/test_bci_studio_bci_studio.py",
@@ -7946,6 +7947,8 @@
       "tests/test_simulation_aer_loopback.py",
       "tests/test_simulation_event_masks.py",
       "tests/test_simulation_fault_verdict_gate.py",
+      "tests/test_single_neuron_model_lanes.py",
+      "tests/test_single_neuron_model_wrappers.py",
       "tests/test_sk_neuron_backends.py",
       "tests/test_sleep_edge_contracts.py",
       "tests/test_sleep_optimizer_circadian_optimizer.py",

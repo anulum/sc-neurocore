@@ -112,8 +112,10 @@
             "benchmarks/bench_model_alpha.py",
             "engine/Cargo.toml",
             "pyproject.toml",
+            "src/sc_neurocore/accel/go/alpha/__init__.py",
             "src/sc_neurocore/accel/go/go.mod",
             "src/sc_neurocore/accel/julia/neurons/__init__.py",
+            "src/sc_neurocore/accel/mojo/alpha/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml"
           ],
@@ -1689,6 +1691,7 @@
             "engine/Cargo.toml",
             "pyproject.toml",
             "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/go/resonate_and_fire/__init__.py",
             "src/sc_neurocore/accel/julia/neurons/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",

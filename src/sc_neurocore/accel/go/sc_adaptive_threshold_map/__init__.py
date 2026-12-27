@@ -16,30 +16,21 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore.accel.batch_status import check_batch_status
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
 from sc_neurocore.neurons.models.sc_adaptive_threshold_map_neuron import (
     SCAdaptiveThresholdMapResult,
 )
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIB_PATH = _ACCEL_ROOT / "go" / "sc_adaptive_threshold_map" / "libsc_adaptive_threshold_map.so"
-_MAX_NATIVE_STEPS = (1 << 31) - 1
-
-
-def _configure(library: ctypes.CDLL) -> ctypes.CDLL:
-    library.sc_adaptive_threshold_map_simulate_c.argtypes = [
-        ctypes.c_int32,
-        *([ctypes.c_double] * 7),
-        *([ctypes.c_void_p] * 7),
-    ]
-    library.sc_adaptive_threshold_map_simulate_c.restype = ctypes.c_int32
-    return library
-
-
-try:
-    _lib: ctypes.CDLL | None = _configure(ctypes.CDLL(str(_LIB_PATH)))
-except OSError:
-    _lib = None
-_HAS_GO_SC_ADAPTIVE_THRESHOLD_MAP = _lib is not None
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libsc_adaptive_threshold_map.so",
+    "sc_adaptive_threshold_map_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 7), *([ctypes.c_void_p] * 7)],
+    build="go build -buildmode=c-shared -o libsc_adaptive_threshold_map.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_SC_ADAPTIVE_THRESHOLD_MAP = _KERNEL.available
 
 
 def simulate_sc_adaptive_threshold_map(
@@ -53,37 +44,18 @@ def simulate_sc_adaptive_threshold_map(
     current: npt.ArrayLike,
 ) -> SCAdaptiveThresholdMapResult:
     """Run the checked Go implementation of the project recurrence."""
-    logical = np.asarray(current)
-    if logical.ndim != 1:
-        raise ValueError(f"current must be one-dimensional: got shape {logical.shape}")
-    if logical.size > _MAX_NATIVE_STEPS:
-        raise ValueError(f"current exceeds the signed-32-bit step limit: {logical.size}")
-    drive = np.ascontiguousarray(logical, dtype=np.float64)
-    if not np.isfinite(drive).all():
-        raise ValueError("current must contain only finite values")
-    if _lib is None:
-        raise ImportError(
-            f"libsc_adaptive_threshold_map.so not built. Run: cd {_LIB_PATH.parent} && "
-            "GOTOOLCHAIN=auto CGO_ENABLED=1 go build -buildmode=c-shared "
-            f"-o {_LIB_PATH.name} ."
-        )
+    drive = finite_vector(current, "current", C_INT_MAX)
+    kernel = _KERNEL.require()
     traces = [np.empty(drive.size, dtype=np.float64) for _ in range(3)]
     finals = [np.empty(1, dtype=np.float64) for _ in range(3)]
-    status = _lib.sc_adaptive_threshold_map_simulate_c(
-        ctypes.c_int32(drive.size),
+    status = kernel(
+        drive.size,
         *(float(value) for value in (x, theta, k, beta, gamma, theta_spike, x_threshold)),
         drive.ctypes.data,
         *(array.ctypes.data for array in traces),
         *(array.ctypes.data for array in finals),
     )
-    if status == 2:
-        raise ValueError("sc_adaptive_threshold_map_simulate_c rejected configuration")
-    if status == 3:
-        raise ValueError("sc_adaptive_threshold_map_simulate_c rejected current")
-    if status == 4:
-        raise FloatingPointError("sc_adaptive_threshold_map_simulate_c rejected candidate")
-    if status != 0:
-        raise RuntimeError(f"sc_adaptive_threshold_map_simulate_c rejected code {status}")
+    check_batch_status("sc_adaptive_threshold_map_simulate_c", status)
     return {
         "x": traces[0],
         "theta": traces[1],

@@ -55,7 +55,7 @@ def test_fidelity_dispatch_availability_fails_closed(
         raise ImportError("runtime absent")
 
     monkeypatch.setattr(module.importlib, "import_module", missing_runtime)
-    rust_loader = getattr(module, "_rust_module", getattr(module, "_rust", None))
+    rust_loader: Any = getattr(module, "_rust_module", getattr(module, "_rust", None))
     assert rust_loader() is None
     assert module.backend_available("rust") is False
     assert module.backend_available("julia") is False
@@ -68,7 +68,6 @@ def test_fidelity_dispatch_auto_backend_retains_python_floor(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """An unavailable measured lane cannot remove the governed Python floor."""
-
     monkeypatch.setattr(module, "select_backend_order", lambda *_args, **_kwargs: ("missing",))
     monkeypatch.setattr(module, "backend_available", lambda _backend: False)
     assert module.auto_backend() == "python"
@@ -87,7 +86,6 @@ def test_fidelity_dispatch_rejects_bad_input_and_backend_state(
     monkeypatch: pytest.MonkeyPatch, name: str, module: ModuleType
 ) -> None:
     """Public dispatch rejects malformed drive, unknown lanes, and unavailable lanes."""
-
     function = PUBLIC_FUNCTIONS[name]
     invalid_inputs: tuple[object, ...]
     if name == "sc_stochastic_rate_adaptation":
@@ -117,7 +115,6 @@ def test_fidelity_dispatch_rechecks_rust_handle_atomically(
     monkeypatch: pytest.MonkeyPatch, name: str, module: ModuleType
 ) -> None:
     """Rust dispatch rechecks the extension immediately before its foreign call."""
-
     function = PUBLIC_FUNCTIONS[name]
     empty_inputs: tuple[object, ...] = (
         ([], []) if name == "sc_stochastic_rate_adaptation" else ([],)
@@ -230,7 +227,6 @@ def test_fidelity_normalisers_reject_malformed_receipts(
     final_key: str,
 ) -> None:
     """Trace shape, event alphabet, and final-state receipts are all atomic."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{name}")
     malformed_trace = dict(result)
     malformed_trace[trace_key] = [0.0, 0.0]
@@ -272,7 +268,6 @@ def test_single_state_dispatchers_reject_malformed_native_receipts(
     monkeypatch: pytest.MonkeyPatch, name: str, result: dict[str, object]
 ) -> None:
     """Single-state fidelity wrappers validate native shape before publication."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{name}")
     function = PUBLIC_FUNCTIONS[name]
     monkeypatch.setattr(module, "backend_available", lambda _backend: True)
@@ -317,7 +312,6 @@ def test_simple_c_abi_facades_reject_unavailable_bad_shape_and_status(
     monkeypatch: pytest.MonkeyPatch, language: str, model: str, current_index: int
 ) -> None:
     """Each simple C facade enforces availability, drive rank, and status zero."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
     function = getattr(module, f"simulate_{model}")
     arguments: list[object] = [0.0] * current_index + [[]]
@@ -349,7 +343,6 @@ def test_vector_c_abi_facades_reject_unavailable_and_nonzero_status(
     monkeypatch: pytest.MonkeyPatch, language: str, model: str
 ) -> None:
     """Vector C facades fail closed before returning any partially written trace."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
     function = getattr(module, f"simulate_{model}")
     state_name = "_FUNCTION" if model == "amari_field" else "_function"
@@ -394,7 +387,6 @@ def test_c_abi_module_import_records_missing_library(
     monkeypatch: pytest.MonkeyPatch, language: str, model: str
 ) -> None:
     """Facade import converts a missing shared object into an unavailable marker."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
     original_cdll = module.ctypes.CDLL
     monkeypatch.setattr(
@@ -412,7 +404,6 @@ def test_mckean_step_facades_reject_unavailable_and_failed_transition(
     monkeypatch: pytest.MonkeyPatch, language: str
 ) -> None:
     """Step-oriented McKean C facades never publish a failed transition."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{language}.mckean")
     function = module.simulate_mckean
     state_name = "_LIB" if language == "go" else "_fn"
@@ -437,7 +428,6 @@ def test_map_dispatch_import_and_availability_fail_closed(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """Map dispatch records missing engines and classifies Julia absence narrowly."""
-
     original_import = module.importlib.import_module
 
     def missing_engine(name: str) -> ModuleType:
@@ -495,7 +485,6 @@ def test_map_dispatch_propagates_unclassified_julia_failure(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """Unexpected Julia integration defects remain visible instead of becoming absence."""
-
     if hasattr(module, "_ensure_julia_loaded"):
         monkeypatch.setattr(
             module, "_ensure_julia_loaded", lambda: (_ for _ in ()).throw(ZeroDivisionError())
@@ -516,7 +505,6 @@ def test_map_input_and_selection_boundaries(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """Map batches enforce rank, native-size, finiteness, and declared backends."""
-
     with pytest.raises(ValueError, match="one-dimensional"):
         module._input([[0.0]])
     monkeypatch.setattr(module, "_MAX_NATIVE_STEPS", 0)
@@ -576,7 +564,6 @@ MAP_RESULTS = {
 @pytest.mark.parametrize("name", MAP_MODULE_NAMES)
 def test_map_receipts_reject_every_invalid_state_class(name: str) -> None:
     """Map receipts validate trace conversion, shape, domain, semantics, and finals."""
-
     module = importlib.import_module(f"sc_neurocore.accel.{name}")
     result, keywords = MAP_RESULTS[name]
 
@@ -650,55 +637,6 @@ def test_map_receipts_reject_every_invalid_state_class(name: str) -> None:
         module.normalise_result(wrong_count, **keywords)
 
 
-MAP_NATIVE_CASES = tuple(
-    (language, model, scalar_count)
-    for language in ("go", "mojo")
-    for model, scalar_count in (
-        ("aihara_map", 5),
-        ("nagumo_sato_map", 4),
-        ("sc_adaptive_threshold_map", 7),
-        ("sc_chaotic_map", 7),
-    )
-)
-
-
-@pytest.mark.parametrize(("language", "model", "scalar_count"), MAP_NATIVE_CASES)
-def test_map_c_abi_facades_validate_input_library_and_status(
-    monkeypatch: pytest.MonkeyPatch, language: str, model: str, scalar_count: int
-) -> None:
-    """Map C facades reject invalid input and every classified kernel status."""
-
-    module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
-    function = getattr(module, f"simulate_{model}")
-    arguments: list[object] = [0.0] * scalar_count + [[[0.0]]]
-    with pytest.raises(ValueError, match="one-dimensional"):
-        function(*arguments)
-    monkeypatch.setattr(module, "_MAX_NATIVE_STEPS", 0)
-    arguments[-1] = [0.0]
-    with pytest.raises(ValueError, match="step limit"):
-        function(*arguments)
-    monkeypatch.setattr(module, "_MAX_NATIVE_STEPS", (1 << 31) - 1)
-    arguments[-1] = [np.nan]
-    with pytest.raises(ValueError, match="finite"):
-        function(*arguments)
-    arguments[-1] = []
-    monkeypatch.setattr(module, "_lib", None)
-    with pytest.raises(ImportError, match="not built"):
-        function(*arguments)
-
-    symbol = f"{model}_simulate_c"
-    for status, error in (
-        (2, ValueError),
-        (3, ValueError),
-        (4, FloatingPointError),
-        (5, RuntimeError),
-    ):
-        library = type("Library", (), {symbol: staticmethod(lambda *_args, code=status: code)})()
-        monkeypatch.setattr(module, "_lib", library)
-        with pytest.raises(error):
-            function(*arguments)
-
-
 JULIA_MAP_MODULES = tuple(
     importlib.import_module(f"sc_neurocore.accel.julia.neurons.{name}") for name in MAP_MODULE_NAMES
 )
@@ -719,7 +657,6 @@ def test_julia_map_loader_requires_runtime_and_source(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """Julia map loading fails explicitly when either runtime or source is absent."""
-
     monkeypatch.setattr(module, "_jl", None)
     with pytest.raises(ImportError, match="juliacall"):
         module._ensure_loaded()
@@ -737,7 +674,6 @@ def test_julia_map_facades_validate_drive_and_translate_runtime_errors(
     monkeypatch: pytest.MonkeyPatch, name: str, module: ModuleType
 ) -> None:
     """Julia map facades preserve drive validation and typed exception semantics."""
-
     function = getattr(module, f"simulate_{name}")
     scalar_count = len(importlib.import_module("inspect").signature(function).parameters) - 1
     scalars = [0.0] * scalar_count
@@ -826,7 +762,6 @@ def test_fidelity_julia_loaders_require_runtime_and_kernel_source(
     monkeypatch: pytest.MonkeyPatch, module_name: str, loader_name: str, state_name: str
 ) -> None:
     """Every fidelity Julia kernel is loaded only from an available source file."""
-
     module = importlib.import_module(f"sc_neurocore.accel.julia.neurons.{module_name}")
     loader = getattr(module, loader_name)
     monkeypatch.setattr(module, "_jl", None)
@@ -857,7 +792,6 @@ def test_fidelity_julia_facades_reject_nonfinite_or_ranked_drive(
     module_name: str, function_name: str
 ) -> None:
     """Julia fidelity facades reject invalid drive before runtime loading."""
-
     module = importlib.import_module(f"sc_neurocore.accel.julia.neurons.{module_name}")
     function = getattr(module, function_name)
     with pytest.raises(ValueError, match="finite"):
@@ -868,7 +802,6 @@ def test_fidelity_julia_facades_reject_nonfinite_or_ranked_drive(
 
 def test_julia_amari_facade_rejects_shape_and_finiteness() -> None:
     """Amari's Julia facade validates both field state and two-dimensional drive."""
-
     module = importlib.import_module("sc_neurocore.accel.julia.neurons.amari_field")
     with pytest.raises(ValueError, match="shape"):
         module.simulate_amari_field(np.zeros(2), *([1.0] * 7), np.zeros(2))
@@ -887,7 +820,6 @@ def test_field_dispatch_availability_and_auto_floor(
     monkeypatch: pytest.MonkeyPatch, module: ModuleType
 ) -> None:
     """Field-model dispatch fails closed across engine, Julia, and native discovery."""
-
     monkeypatch.setattr(
         module.importlib, "import_module", lambda _name: (_ for _ in ()).throw(ImportError())
     )
@@ -903,7 +835,6 @@ def test_field_dispatch_availability_and_auto_floor(
 
 def test_amari_input_receipt_and_rust_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
     """Amari validates vector geometry, receipt identity, and Rust extension freshness."""
-
     module = importlib.import_module("sc_neurocore.accel.amari_field")
     with pytest.raises(ValueError, match="at least two"):
         module._inputs([0.0], [])
@@ -1001,7 +932,6 @@ def test_brunel_wang_input_receipt_and_selection_boundaries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Brunel-Wang validates four gates, state receipts, and selected runtime."""
-
     module = importlib.import_module("sc_neurocore.accel.brunel_wang")
     with pytest.raises(ValueError, match="equal-length"):
         module._inputs([], [], [], [0.0])
@@ -1038,7 +968,7 @@ def test_brunel_wang_input_receipt_and_selection_boundaries(
     monkeypatch.setattr(module, "_engine_class", lambda: None)
     with pytest.raises(RuntimeError, match="unavailable"):
         module._rust_runner(BRUNEL_CONFIG, (np.empty(0),) * 4)
-    arguments = (*BRUNEL_CONFIG, [], [], [], [])
+    arguments: tuple[Any, ...] = (*BRUNEL_CONFIG, [], [], [], [])
     with pytest.raises(ValueError, match="unknown"):
         module.simulate_brunel_wang(*arguments, backend="undeclared")
     monkeypatch.setattr(module, "backend_available", lambda _backend: False)
@@ -1048,7 +978,6 @@ def test_brunel_wang_input_receipt_and_selection_boundaries(
 
 def test_compte_input_receipt_and_selection_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
     """Compte validates event inputs, gated state receipts, and selected runtime."""
-
     module = importlib.import_module("sc_neurocore.accel.compte_wm")
     with pytest.raises(ValueError, match="equal-length"):
         module._inputs([], [], [], [0])
@@ -1087,7 +1016,7 @@ def test_compte_input_receipt_and_selection_boundaries(monkeypatch: pytest.Monke
     monkeypatch.setattr(module, "_engine_class", lambda: None)
     with pytest.raises(RuntimeError, match="unavailable"):
         module._rust_runner(COMPTE_CONFIG, (np.empty(0),) * 4)
-    arguments = (*COMPTE_CONFIG, [], [], [], [])
+    arguments: tuple[Any, ...] = (*COMPTE_CONFIG, [], [], [], [])
     with pytest.raises(ValueError, match="unknown"):
         module.simulate_compte_wm(*arguments, backend="undeclared")
     monkeypatch.setattr(module, "backend_available", lambda _backend: False)
@@ -1099,7 +1028,6 @@ def test_benda_herz_receipts_reject_shape_events_and_final(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Benda-Herz native receipts preserve trace shape, event alphabet, and finals."""
-
     module = importlib.import_module("sc_neurocore.accel.benda_herz")
     result: dict[str, object] = {
         "adaptation": [0.0, 0.0],
@@ -1123,27 +1051,11 @@ def test_benda_herz_receipts_reject_shape_events_and_final(
         module.simulate_benda_herz([0.0], backend="go")
 
 
-@pytest.mark.parametrize(("language", "model", "scalar_count"), MAP_NATIVE_CASES)
-def test_map_c_abi_import_records_missing_library(
-    monkeypatch: pytest.MonkeyPatch, language: str, model: str, scalar_count: int
-) -> None:
-    """Map facades expose an unavailable marker when their shared object is absent."""
-
-    del scalar_count
-    module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
-    original_cdll = module.ctypes.CDLL
-    monkeypatch.setattr(module.ctypes, "CDLL", lambda _path: (_ for _ in ()).throw(OSError()))
-    assert importlib.reload(module)._lib is None
-    monkeypatch.setattr(module.ctypes, "CDLL", original_cdll)
-    importlib.reload(module)
-
-
 @pytest.mark.parametrize("model", ("benda_herz", "sc_stochastic_rate_adaptation"))
 def test_stepwise_go_fidelity_facades_execute_and_reject_transition(
     monkeypatch: pytest.MonkeyPatch, model: str
 ) -> None:
     """Go step facades reject absent/failed kernels and return complete traces."""
-
     module = importlib.import_module(f"sc_neurocore.accel.go.{model}")
     function = getattr(module, f"simulate_{model}")
     scalar_count = 7
@@ -1171,7 +1083,6 @@ def test_batch_mojo_fidelity_facades_execute_and_reject_status(
     monkeypatch: pytest.MonkeyPatch, model: str
 ) -> None:
     """Mojo batch facades reject absent/nonzero kernels and return complete arrays."""
-
     module = importlib.import_module(f"sc_neurocore.accel.mojo.{model}")
     function = getattr(module, f"simulate_{model}")
     arrays: tuple[object, ...] = ([0.0], [0.0]) if model.startswith("sc_stochastic") else ([0.0],)
@@ -1188,7 +1099,6 @@ def test_batch_mojo_fidelity_facades_execute_and_reject_status(
 
 def test_sc_triangular_mckean_fail_closed_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
     """The retained triangular identity validates availability and every receipt class."""
-
     module = importlib.import_module("sc_neurocore.accel.sc_triangular_mckean")
 
     class MissingNeuron:
@@ -1233,7 +1143,6 @@ def test_sc_triangular_mckean_fail_closed_receipts(monkeypatch: pytest.MonkeyPat
 
 def test_sc_triangular_julia_loader_success_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """The SC triangular Julia loader includes its checked source exactly once."""
-
     module = importlib.import_module("sc_neurocore.accel.julia.neurons.mckean")
 
     class PresentPath(_MissingJuliaPath):
@@ -1253,7 +1162,6 @@ def test_sc_triangular_julia_loader_success_path(monkeypatch: pytest.MonkeyPatch
 
 def _mojo_network_shell() -> tuple[ModuleType, Any]:
     """Build a real-spec Mojo facade shell without invoking the native constructor."""
-
     module = importlib.import_module("sc_neurocore.accel.mojo.sc_compte_wm_network")
     network = object.__new__(module.SCCompteWMMojoNetwork)
     network.spec = module.SCCompteWMNetworkSpec()
@@ -1265,7 +1173,6 @@ def test_mojo_network_import_unavailable_provenance_and_reset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The network facade records library absence and preserves source/runtime custody."""
-
     module = importlib.import_module("sc_neurocore.accel.mojo.sc_compte_wm_network")
     original_cdll = module.ctypes.CDLL
     monkeypatch.setattr(module.ctypes, "CDLL", lambda _path: (_ for _ in ()).throw(OSError()))
@@ -1287,7 +1194,6 @@ def test_mojo_network_spectrum_counter_and_input_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Native preprocessing and counter failures cannot expose partial arrays."""
-
     module, network = _mojo_network_shell()
     module._SPECTRUM_CACHE.clear()
     failed_spectrum = type(
@@ -1317,7 +1223,6 @@ def test_mojo_network_spectrum_counter_and_input_fail_closed(
 
 def test_mojo_network_state_validation_covers_each_safety_envelope() -> None:
     """Checkpoint validation rejects scalar, geometry, voltage, and channel defects."""
-
     _module, network = _mojo_network_shell()
     state = network._initial_state()
     state.step_index = True
@@ -1347,7 +1252,6 @@ def test_mojo_network_state_validation_covers_each_safety_envelope() -> None:
 
 def test_mojo_network_step_stimulus_and_run_validation() -> None:
     """Step pairing, localized current, timing, windows, and epochs fail closed."""
-
     module, network = _mojo_network_shell()
     with pytest.raises(ValueError, match="supplied together"):
         network.step(external_exc_events=np.zeros(2048, dtype=np.int64))
