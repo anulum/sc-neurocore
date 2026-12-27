@@ -19,6 +19,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import math
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -642,80 +643,61 @@ def run_nas(
 
 
 class NASVerilogEmitter:
-    """Emits SystemVerilog for Pareto-optimal SC-NAS candidates."""
+    """Write the layers of a candidate as a SystemVerilog package of parameters.
+
+    A candidate has no inputs and no weights, so no circuit can be written from it. The package
+    hands the choices of the search to a design of yours, which reads them as ``NAME::L0_NEURONS``.
+    """
 
     @staticmethod
     def emit(candidate: SCCandidate, module_name: str = "sc_nas_network") -> str:
-        """Generate SystemVerilog for a searched architecture."""
+        """Return the package of one candidate.
+
+        It holds ``LAYERS`` and for each layer ``i`` the numbers ``Li_NEURONS`` and
+        ``Li_BITSTREAM`` and the texts ``Li_NEURON`` and ``Li_DECORR``, which are the values of
+        :class:`NeuronType` and :class:`DecorrelationStrategy`.
+
+        Parameters
+        ----------
+        candidate : SCCandidate
+            Candidate to write.
+        module_name : str, default="sc_nas_network"
+            Name of the package.
+
+        Returns
+        -------
+        str
+            SystemVerilog source.
+
+        Raises
+        ------
+        ValueError
+            If the name is no plain identifier of Verilog.
+        """
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", module_name):
+            raise ValueError(f"{module_name!r} is no identifier of Verilog")
         lines = [
-            "// SC-NeuroCore — SC-NAS Auto-Generated Architecture",
-            f"// Fingerprint: {candidate.fingerprint}",
-            f"// Accuracy: {candidate.accuracy:.4f}",
-            f"// Resources: {candidate.total_luts} LUTs, {candidate.total_dsp} DSPs, "
+            f"// Layers found by the search of SC-NeuroCore, fingerprint {candidate.fingerprint}",
+            f"// Estimated accuracy: {candidate.accuracy:.4f}",
+            f"// Estimated use: {candidate.total_luts} LUTs, {candidate.total_dsp} DSPs, "
             f"{candidate.total_bram_kb:.1f} KB BRAM, {candidate.total_power_mw:.2f} mW",
-            "",
-            f"module {module_name} #(",
+            f"package {module_name};",
+            f"    localparam integer LAYERS = {len(candidate.layers)};",
         ]
-
-        params = []
         for i, layer in enumerate(candidate.layers):
-            params.append(f"    parameter L{i}_NEURONS    = {layer.neurons},")
-            params.append(f"    parameter L{i}_BITSTREAM  = {layer.bitstream_length},")
-            params.append(f'    parameter L{i}_DECORR     = "{layer.decorrelation.value}",')
-        if params:
-            params[-1] = params[-1].rstrip(",")
-        lines.extend(params)
-
-        lines.append(")(")
-        lines.append("    input  logic clk,")
-        lines.append("    input  logic rst_n,")
-
-        n_in = candidate.layers[0].neurons if candidate.layers else 16
-        n_out = candidate.layers[-1].neurons if candidate.layers else 16
-        bs_in = candidate.layers[0].bitstream_length if candidate.layers else 256
-        bs_out = candidate.layers[-1].bitstream_length if candidate.layers else 256
-        lines.append(f"    input  logic [{bs_in - 1}:0] sc_input  [0:{n_in - 1}],")
-        lines.append(f"    output logic [{bs_out - 1}:0] sc_output [0:{n_out - 1}],")
-        lines.append(f"    output logic [{n_out - 1}:0] spike_out")
-        lines.append(");")
-        lines.append("")
-
-        # Instantiate layers
-        for i, layer in enumerate(candidate.layers):
-            neuron_module = {
-                NeuronType.LIF: "sc_lif_neuron",
-                NeuronType.IZHIKEVICH: "sc_izhikevich_neuron",
-                NeuronType.ADEX: "sc_adex_neuron",
-                NeuronType.HH: "sc_hh_neuron",
-            }.get(layer.neuron_type, "sc_lif_neuron")
-
-            lines.append(
-                f"    // Layer {i}: {layer.neurons} × {neuron_module} "
-                f"(N={layer.bitstream_length}, {layer.decorrelation.value})"
-            )
-            lines.append(f"    genvar g{i};")
-            lines.append("    generate")
-            lines.append(
-                f"        for (g{i} = 0; g{i} < L{i}_NEURONS; g{i} = g{i} + 1) begin : layer{i}_gen"
-            )
-            lines.append(f"            {neuron_module} #(")
-            lines.append(f"                .BITSTREAM_W(L{i}_BITSTREAM)")
-            lines.append(f"            ) u_l{i} (")
-            lines.append("                .clk(clk),")
-            lines.append("                .rst_n(rst_n)")
-            lines.append("            );")
-            lines.append("        end")
-            lines.append("    endgenerate")
-            lines.append("")
-
-        lines.append("endmodule")
-        return "\n".join(lines)
+            lines += [
+                f"    localparam integer L{i}_NEURONS = {layer.neurons};",
+                f"    localparam integer L{i}_BITSTREAM = {layer.bitstream_length};",
+                f'    localparam L{i}_NEURON = "{layer.neuron_type.value}";',
+                f'    localparam L{i}_DECORR = "{layer.decorrelation.value}";',
+            ]
+        return "\n".join([*lines, "endpackage", ""])
 
     @staticmethod
     def emit_pareto(front: List[SCCandidate]) -> Dict[str, str]:
-        """Emit Verilog for all Pareto-optimal candidates."""
-        result = {}
-        for i, c in enumerate(front):
-            name = f"sc_nas_pareto_{i}"
-            result[name] = NASVerilogEmitter.emit(c, module_name=name)
-        return result
+        """Return the packages of a front by their names ``sc_nas_pareto_0``, ``…_1`` and so on."""
+        names = [f"sc_nas_pareto_{i}" for i in range(len(front))]
+        return {
+            name: NASVerilogEmitter.emit(candidate, module_name=name)
+            for name, candidate in zip(names, front, strict=True)
+        }

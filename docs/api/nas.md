@@ -35,7 +35,11 @@ Accuracy and resources come from formulas whose factors are assumptions, not fro
 accuracy falls with the variance of the bitstreams and knows no task. Use the front to choose what to train and to
 synthesise, not as a result. A `SurrogateSCOptimizer` can estimate the accuracy and choose lengths and decorrelators
 instead. Give it `decorrelators=("LFSR", "Sobol", "Halton")` and `modes=("SC", "Hybrid")`, because a layer of this
-search knows no other ones. `NASVerilogEmitter` writes SystemVerilog parameter shells for selected candidates.
+search knows no other ones.
+
+`NASVerilogEmitter` writes the layers of a network as a SystemVerilog package of parameters. A design of yours reads
+them, for example as `sc_nas_network::L0_NEURONS`. It is no circuit: a network of this search has no inputs and no
+weights. Train it, then use the [HDL generator](hdl_gen.md) or `sc-neurocore deploy`.
 
 ::: sc_neurocore.nas.sc_nas_engine
     options:

@@ -14,6 +14,7 @@ import numpy as np
 
 
 def test_nas_candidate_flows_through_optimizer_energy_and_verilog_export() -> None:
+    """A searched network goes through the optimiser, the estimates and the SystemVerilog package."""
     from sc_neurocore.core.types import LayerSpec, estimate_network
     from sc_neurocore.energy_accounting.unified_reporter import UnifiedEnergyReporter
     from sc_neurocore.nas.sc_nas_engine import NASVerilogEmitter, run_nas
@@ -50,13 +51,12 @@ def test_nas_candidate_flows_through_optimizer_energy_and_verilog_export() -> No
     assert energy.thermal_safe
 
     verilog = NASVerilogEmitter.emit(best)
-    assert "module" in verilog
-    assert "endmodule" in verilog
-    for i, _layer in enumerate(best.layers):
-        assert f"L{i}_NEURONS" in verilog
+    for i, layer in enumerate(best.layers):
+        assert f"L{i}_NEURONS = {layer.neurons};" in verilog
 
 
 def test_adaptive_controller_reoptimises_after_drift() -> None:
+    """Two equal bitstreams are fully correlated, so the controller chooses its settings again."""
     from sc_neurocore.control.adaptive_loop import AdaptiveController, AdaptiveLoopConfig
     from sc_neurocore.core.types import HardwareBudget, LayerSpec
 
@@ -80,10 +80,12 @@ def test_adaptive_controller_reoptimises_after_drift() -> None:
     assert controller.current_config is not None
     assert controller.current_config.bitstream_length > 0
     assert "adaptations" in controller.summary()
+    assert controller.current_report is not None
     assert controller.current_report.mean_accuracy > 0
 
 
 def test_nas_verilog_emitter_preserves_model_zoo_layer_types() -> None:
+    """The package names the neuron model of each layer."""
     from sc_neurocore.nas.sc_nas_engine import (
         DecorrelationStrategy,
         LayerConfig,
@@ -112,7 +114,6 @@ def test_nas_verilog_emitter_preserves_model_zoo_layer_types() -> None:
 
     verilog = NASVerilogEmitter.emit(candidate, module_name="test_net")
 
-    assert "module test_net" in verilog
-    assert "sc_lif_neuron" in verilog
-    assert "sc_izhikevich_neuron" in verilog
-    assert "endmodule" in verilog
+    assert "package test_net;" in verilog
+    assert f'L0_NEURON = "{NeuronType.LIF.value}";' in verilog
+    assert f'L1_NEURON = "{NeuronType.IZHIKEVICH.value}";' in verilog

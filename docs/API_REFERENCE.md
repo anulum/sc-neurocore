@@ -38763,12 +38763,15 @@ Summary report from an SC-NAS search.
   - Return a deterministic human-readable search summary.
 
 ### Class `NASVerilogEmitter`
-Emits SystemVerilog for Pareto-optimal SC-NAS candidates.
+Write the layers of a candidate as a SystemVerilog package of parameters.
+
+A candidate has no inputs and no weights, so no circuit can be written from it. The package
+hands the choices of the search to a design of yours, which reads them as ``NAME::L0_NEURONS``.
 
 - **emit**(candidate, module_name)
-  - Generate SystemVerilog for a searched architecture.
+  - Return the package of one candidate.
 - **emit_pareto**(front)
-  - Emit Verilog for all Pareto-optimal candidates.
+  - Return the packages of a front by their names ``sc_nas_pareto_0``, ``…_1`` and so on.
 
 ### Function `pareto_front(candidates, objectives)`
 Return the candidates that no other one beats, and write their crowding distances.

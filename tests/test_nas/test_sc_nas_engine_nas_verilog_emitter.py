@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestNASVerilogEmitter from former test_sc_nas_engine.py
+# SC-NeuroCore — Tests for the SystemVerilog of searched networks
 
-"""Focused suite: TestNASVerilogEmitter from former test_sc_nas_engine.py."""
+"""The packages that hand the layers of a searched network to a design."""
 
 from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
 
 from sc_neurocore.nas.sc_nas_engine import (
     DecorrelationStrategy,
@@ -16,78 +20,95 @@ from sc_neurocore.nas.sc_nas_engine import (
     NASVerilogEmitter,
     NeuronType,
     SCCandidate,
+    run_nas,
 )
+from tests.neuron_rtl_support import needs_icarus, simulate
 
 
-class TestNASVerilogEmitter:
-    """SystemVerilog emitted for searched networks."""
+def _candidate() -> SCCandidate:
+    """Return two evaluated layers."""
+    candidate = SCCandidate(
+        layers=[
+            LayerConfig(32, NeuronType.LIF, 256, DecorrelationStrategy.LFSR),
+            LayerConfig(64, NeuronType.IZHIKEVICH, 512, DecorrelationStrategy.SOBOL),
+        ],
+        accuracy=0.95,
+    )
+    candidate.evaluate_resources()
+    return candidate
 
-    def _make_candidate(self) -> SCCandidate:
-        c = SCCandidate(
-            layers=[
-                LayerConfig(32, NeuronType.LIF, 256, DecorrelationStrategy.LFSR),
-                LayerConfig(64, NeuronType.IZHIKEVICH, 512, DecorrelationStrategy.SOBOL),
-            ],
-            accuracy=0.95,
-        )
-        c.evaluate_resources()
-        return c
 
-    def test_emit_contains_module(self) -> None:
-        """The emitted text is a complete network module."""
-        c = self._make_candidate()
-        v = NASVerilogEmitter.emit(c)
-        assert "module sc_nas_network" in v
-        assert "endmodule" in v
+def _bench(name: str, layers: int) -> str:
+    """Return a module that prints every parameter of a package."""
+    prints = "".join(
+        f'        $display("%0d %0d %0s %0s", {name}::L{i}_NEURONS, {name}::L{i}_BITSTREAM, '
+        f"{name}::L{i}_NEURON, {name}::L{i}_DECORR);\n"
+        for i in range(layers)
+    )
+    return (
+        f"module bench;\n    initial begin\n"
+        f'        $display("%0d", {name}::LAYERS);\n{prints}'
+        f"        $finish(0);\n    end\nendmodule\n"
+    )
 
-    def test_emit_has_parameters(self) -> None:
-        """Each layer's neuron count and bitstream length become parameters."""
-        c = self._make_candidate()
-        v = NASVerilogEmitter.emit(c)
-        assert "L0_NEURONS    = 32" in v
-        assert "L1_NEURONS    = 64" in v
-        assert "L0_BITSTREAM  = 256" in v
 
-    def test_emit_has_neuron_modules(self) -> None:
-        """The layers instantiate their neuron modules."""
-        c = self._make_candidate()
-        v = NASVerilogEmitter.emit(c)
-        assert "sc_lif_neuron" in v
-        assert "sc_izhikevich_neuron" in v
+@needs_icarus
+def test_a_design_reads_the_layers_of_every_network_of_a_front(tmp_path: Path) -> None:
+    """Icarus prints the numbers and names of each layer as the candidate holds them."""
+    report = run_nas(population_size=10, num_generations=3)
+    packages = NASVerilogEmitter.emit_pareto(report.pareto_front)
+    assert list(packages) == [f"sc_nas_pareto_{i}" for i in range(len(report.pareto_front))]
+    assert packages
+    for (name, package), candidate in zip(packages.items(), report.pareto_front, strict=True):
+        printed = simulate(tmp_path, package + _bench(name, len(candidate.layers)))
+        assert printed == [
+            str(len(candidate.layers)),
+            *(
+                f"{layer.neurons} {layer.bitstream_length} "
+                f"{layer.neuron_type.value} {layer.decorrelation.value}"
+                for layer in candidate.layers
+            ),
+        ]
 
-    def test_emit_has_resource_comment(self) -> None:
-        """The module comments its LUT, DSP and BRAM use."""
-        c = self._make_candidate()
-        v = NASVerilogEmitter.emit(c)
-        assert "LUTs" in v
-        assert "DSPs" in v
-        assert "BRAM" in v
 
-    def test_emit_custom_name(self) -> None:
-        """A custom module name names the module."""
-        c = self._make_candidate()
-        v = NASVerilogEmitter.emit(c, module_name="my_net")
-        assert "module my_net" in v
+@needs_icarus
+def test_every_neuron_model_and_decorrelator_can_be_written(tmp_path: Path) -> None:
+    """Each value of both lists goes through the compiler and comes back."""
+    candidate = SCCandidate(
+        layers=[
+            LayerConfig(16, model, 128, kind)
+            for model in NeuronType
+            for kind in DecorrelationStrategy
+        ]
+    )
+    printed = simulate(
+        tmp_path, NASVerilogEmitter.emit(candidate, "all_kinds") + _bench("all_kinds", 16)
+    )
+    assert printed[1:] == [
+        f"16 128 {model.value} {kind.value}"
+        for model in NeuronType
+        for kind in DecorrelationStrategy
+    ]
 
-    def test_emit_pareto(self) -> None:
-        """Each Pareto candidate gets its own module."""
-        c1 = self._make_candidate()
-        c2 = self._make_candidate()
-        result = NASVerilogEmitter.emit_pareto([c1, c2])
-        assert len(result) == 2
-        assert "sc_nas_pareto_0" in result
-        assert "sc_nas_pareto_1" in result
 
-    def test_emit_all_neuron_types(self) -> None:
-        """Every neuron type emits a complete module."""
-        for nt in NeuronType:
-            c = SCCandidate(
-                layers=[
-                    LayerConfig(16, nt, 128, DecorrelationStrategy.LFSR),
-                ],
-                accuracy=0.8,
-            )
-            c.evaluate_resources()
-            v = NASVerilogEmitter.emit(c)
-            assert "module" in v
-            assert "endmodule" in v
+def test_the_head_names_the_estimates() -> None:
+    """Accuracy and resources stand in the comments, and that they are estimates."""
+    candidate = _candidate()
+    lines = NASVerilogEmitter.emit(candidate).splitlines()
+    assert lines[0].endswith(candidate.fingerprint)
+    assert lines[1] == "// Estimated accuracy: 0.9500"
+    assert lines[2].startswith(f"// Estimated use: {candidate.total_luts} LUTs, ")
+    assert lines[3] == "package sc_nas_network;"
+    assert lines[-1] == "endpackage"
+
+
+@pytest.mark.parametrize("name", ["", "2nd", "my net", "a;b", "net\n"])
+def test_a_name_that_verilog_does_not_know_is_refused(name: str) -> None:
+    """The name goes into the source as it is, so it has to be an identifier."""
+    with pytest.raises(ValueError, match="is no identifier of Verilog"):
+        NASVerilogEmitter.emit(_candidate(), module_name=name)
+
+
+def test_an_empty_front_gives_no_package() -> None:
+    """Nothing found is nothing to write."""
+    assert NASVerilogEmitter.emit_pareto([]) == {}
