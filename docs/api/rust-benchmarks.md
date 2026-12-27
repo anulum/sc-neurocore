@@ -514,32 +514,10 @@ the complete environment are in
 
 ## Analysis Modules (`analysis_bench`)
 
-22 modules, 84 benchmark points. Full results in
-[rust-analysis-engine.md](rust-analysis-engine.md#benchmark-results).
-
-### Highlights (fastest per category)
-
-| Category | Function | Input | Median |
-|----------|----------|-------|-------:|
-| Basic | firing_rate | 100 spikes | 24 ns |
-| Waveform | waveform_amplitude | 64 samples | 39 ns |
-| Variability | fano_factor | 100 spikes | 98 ns |
-| Basic | spike_times | 100 spikes | 142 ns |
-| Distance | isi_distance | 100 spikes | 254 ns |
-| Temporal | change_point_detection | 1K spikes | 347 ns |
-| Decoding | bayesian_decode | 20n, 8 stim | 982 ns |
-| Patterns | spike_directionality | 5K spikes | 68 µs |
-| Spectral | power_spectrum | 100K samples | 5.7 ms |
-| GPFA | gpfa | 4n, 500t, 5 iter | 5.8 ms |
-
-### Scaling Characteristics
-
-| Function | 100 → 100K | Scaling |
-|----------|-----------|---------|
-| spike_times | 142 ns → 102 µs | O(n) |
-| power_spectrum | 4.0 µs → 5.7 ms | O(n log n) |
-| sample_entropy | 46 µs → (n/a) | O(n²) |
-| functional_connectivity | — | O(n² × T) |
+This benchmark covers the spike train analysis. The page
+[Rust Analysis Engine](rust-analysis-engine.md#times) names its last stored
+record. Many of the functions have changed since then, so no times are given
+here until it has been recorded again.
 
 ---
 
@@ -548,7 +526,7 @@ the complete environment are in
 | File | Harness | Content |
 |------|---------|---------|
 | `engine/benches/full_bench.rs` | Criterion | Core + neurons (31 benchmarks) |
-| `engine/benches/analysis_bench.rs` | Criterion | 22 analysis modules (84 benchmarks) |
+| `engine/benches/analysis_bench.rs` | Criterion | Spike train analysis |
 | `engine/benches/bitstream_bench.rs` | Criterion | Bitstream-specific deep dive |
 | `engine/benches/scaling_bench.rs` | Criterion | Network scaling tests |
 

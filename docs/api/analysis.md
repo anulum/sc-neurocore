@@ -5,11 +5,11 @@ exports 127 functions and one class (`SpikeToConceptMapper`). It covers
 metrics of the kinds that Elephant, PySpike, SpikeInterface and NeuroTools
 provide. The test suite does not compare its results with those libraries,
 so this page claims neither completeness nor numerical agreement with them.
-Pure NumPy, zero external dependencies.
+The functions need NumPy and SciPy only.
 
-**Rust acceleration:** All 22 spike_stats modules have native Rust
-implementations with 96 PyO3 bindings (597 tests). See
-[Rust Analysis Engine](rust-analysis-engine.md) for the Rust API reference.
+The Rust engine has a counterpart of each `spike_stats` module, and a few
+functions here can use it as a faster backend. The page
+[Rust Analysis Engine](rust-analysis-engine.md) lists them.
 
 ## Quick Start
 

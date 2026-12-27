@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6614
+expected_file_count = 6615
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -695,6 +695,10 @@ rationale = "Run the examples of the listed pages and compare their output with 
 [[file]]
 path = "tests/test_docs_privacy_examples.py"
 rationale = "Run every Python example of the privacy pages, in the order a reader meets them."
+
+[[file]]
+path = "tests/test_docs_rust_analysis_page.py"
+rationale = "The page of the Rust analysis functions names every binding, and the ones without a binding."
 
 [[file]]
 path = "tests/test_docs_tutorials_in_order.py"

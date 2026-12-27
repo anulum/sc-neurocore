@@ -1,410 +1,326 @@
-# Rust Analysis Engine -- 22 Modules, 597 Tests
+# Rust Analysis Engine
 
-Pure Rust implementations of all 22 `spike_stats` analysis modules,
-exposed to Python via PyO3 bindings. Zero NumPy or SciPy dependency on the
-Rust side -- all linear algebra (eigendecomposition, matrix inversion,
-Gaussian elimination), FFT (via `rustfft`), and stochastic processes
-(via `rand_distr`) are implemented natively.
+The crate `engine/` holds a Rust counterpart of the spike train analysis in
+[`sc_neurocore.analysis`](analysis.md). Each module of `engine/src/analysis/`
+is one family of functions. Python reaches them through the compiled module of
+the package `sc_neurocore_engine`, where each has the prefix `py_`:
 
-## Architecture
+```python
+import numpy as np
+from sc_neurocore_engine import sc_neurocore_engine as engine
+
+train = np.zeros(1000, dtype=np.int32)
+train[::20] = 1
+print(engine.py_firing_rate(train, 0.001))
+```
 
 ```text
-engine/src/analysis/
-  mod.rs              -- 22 pub mod declarations
-  basic.rs            -- spike_times, isi, firing_rate, spike_count, bin_spike_train
-  rate.rs             -- instantaneous_rate, psth, population_rate
-  variability.rs      -- cv_isi, cv2, local_variation, fano_factor, entropies, Hurst
-  correlation.rs      -- cross_correlation, STTC, coherence, covariance
-  distance.rs         -- van_rossum, victor_purpura, ISI/SPIKE distances
-  information.rs      -- mutual_information, transfer_entropy, KL MI
-  causality.rs        -- pairwise/conditional/spectral Granger, PDC, DTF
-  decoding.rs         -- population_vector, Bayesian, MLE, LDA, naive Bayes
-  network.rs          -- functional_connectivity, unitary_events, assemblies
-  surrogates.rs       -- ISI shuffle, dither, Poisson, gamma, compound Poisson
-  temporal.rs         -- burst_detection, latency, onset, change points
-  patterns.rs         -- spike_directionality, spike_train_order, C3
-  spectral.rs         -- power_spectrum (FFT via rustfft)
-  waveform.rs         -- width, amplitude, slopes, halfwidth, PT ratio
-  point_process.rs    -- conditional_intensity, hazard, survivor, renewal
-  statistics.rs       -- significance_bootstrap (Rust-only, takes fn pointer)
-  stimulus.rs         -- STA, STC, spatial_information, place fields, tuning
-  lfp.rs              -- phase_locking_value, spike_field_coherence, phase histogram
-  sorting_quality.rs  -- isolation_distance, L-ratio, silhouette, d', SNR, drift
-  dimensionality.rs   -- PCA, demixed PCA, factor analysis (Jacobi eigendecomp)
-  gpfa.rs             -- GPFA via EM with squared-exponential GP priors
-  spade.rs            -- SPADE: Apriori itemset mining + surrogate significance
+50.0
 ```
 
-## Dependency Map
+## Who calls it
 
-External crates used by analysis modules:
+The functions of `sc_neurocore.analysis` compute with NumPy and SciPy unless
+a table below says otherwise. Four parts of the package can hand their work to
+this engine and choose the fastest backend that is installed: the spike
+sorting quality, the dimensionality reductions, GPFA and the integrated
+information of `phi_estimation`. A few more use the small helper crate
+`spike_stats_core`, which is built apart from this engine.
 
-| Crate | Version | Used by |
-|-------|---------|---------|
-| `rustfft` | 6.2 | `spectral.rs`, `lfp.rs`, `correlation.rs` |
-| `rand_distr` | 0.6 | `surrogates.rs` |
+The tests named `tests/test_*_engine_binding.py` compare bindings with the
+function of `sc_neurocore.analysis` of the same name. A binding that refuses
+its input raises `ValueError` with the reason.
 
-All other computation (eigendecomposition, matrix inversion, complex
-arithmetic, Hilbert transforms, histogram binning) is self-contained.
+## Crates it uses
 
-## Custom Linear Algebra
+| Crate | Purpose |
+|-------|---------|
+| `rustfft` | Fourier transforms of `spectral` and `lfp` |
+| `nalgebra` | Eigenvalues, Cholesky and other factorisations |
+| `libm` | Complementary error function of `sorting_quality` |
+| `rand`, `rand_chacha`, `rand_distr` | Seeded random numbers of `network` and `surrogates` |
 
-Several modules implement their own numerical primitives to avoid
-external LAPACK/BLAS dependencies:
+The engine needs neither NumPy nor SciPy nor a LAPACK library for its
+computations.
 
-- **Jacobi eigendecomposition** (`dimensionality.rs`): symmetric
-  eigenvalues + eigenvectors via iterative rotations, O(n^3) per sweep.
-- **Gauss-Jordan inverse** (`sorting_quality.rs`, `gpfa.rs`,
-  `dimensionality.rs`): partial-pivot elimination on
-  augmented [A|I] matrix.
-- **Gaussian elimination solver** (`gpfa.rs`, `decoding.rs`): solves Ax = b
-  with partial pivoting.
+## Only in Rust
 
-The current Rust analysis crate does not export a benchmark-dispatched
-causality backend. The generated `accel/rust/safety/causality.rs` file is a
-non-authoritative safety-note surface; Granger, PDC, and DTF runtime behavior is
-owned by the Python reference in `analysis/spike_stats/causality.py`.
+These functions have no binding. The first four take a function as an
+argument.
 
-## PyO3 Bindings
-
-96 functions are exposed to Python via `#[pyfunction]` wrappers in
-`engine/src/lib.rs`. The sole exception is `significance_bootstrap`
-in `statistics.rs` which takes a `Fn(&[f64], &[f64]) -> f64` pointer
-and cannot cross the PyO3 boundary.
-
-### Functions NOT exposed via PyO3
-
-| Function | Reason |
+| Function | Module |
 |----------|--------|
-| `significance_bootstrap` | Takes `Fn` pointer |
-| `generalized_victor_purpura` | Takes `fn(f64) -> f64` |
-| `time_rescaling_ks_test` | Takes `fn(f64) -> f64` |
-| `inhomogeneous_poisson` | Takes `fn(f64) -> f64` |
-| `surrogate_trial_shuffle` | Returns permutation indices only |
+| `significance_bootstrap` | `statistics` |
+| `generalized_victor_purpura` | `distance` |
+| `time_rescaling_ks_test` | `information` |
+| `inhomogeneous_poisson` | `surrogates` |
+| `surrogate_trial_shuffle` | `surrogates` |
+| `population_rate` | `rate` |
+| `lvr`, `isi_entropy` | `variability` |
+| `ssm_step_diagonal` | `neural_decoders` |
 
-These are callable from Rust code and tests but require Python-side
-wrappers with closures.
-
-## Module Reference
-
-### basic
-
-Core spike train operations used by most other modules.
-
-| Function | Signature | Description |
-|----------|-----------|-------------|
-| `spike_times` | `(&[i32], f64) -> Vec<f64>` | Extract spike times (s) from binary array |
-| `isi` | `(&[i32], f64) -> Vec<f64>` | Inter-spike intervals (s) |
-| `firing_rate` | `(&[i32], f64) -> f64` | Mean firing rate (Hz) |
-| `spike_count` | `(&[i32]) -> i64` | Total spike count |
-| `bin_spike_train` | `(&[i32], usize) -> Vec<i64>` | Bin into spike counts |
-
-### spectral
-
-| Function | Signature | Description |
-|----------|-----------|-------------|
-| `power_spectrum` | `(&[i32], f64) -> (Vec<f64>, Vec<f64>)` | PSD via FFT, returns (psd, freqs_hz) |
-
-### waveform
-
-Spike waveform shape analysis. All functions take `&[f64]` waveform
-samples and `dt` (sample interval, default 1/30000 s).
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `waveform_width` | `f64` | Trough-to-peak width (s). Bartho et al. 2004 |
-| `waveform_amplitude` | `f64` | Peak-to-trough amplitude |
-| `waveform_repolarization_slope` | `f64` | Max dV/dt after trough. Bean 2007 |
-| `waveform_recovery_slope` | `f64` | Min dV/dt after peak. Bean 2007 |
-| `waveform_halfwidth` | `f64` | Duration at half-minimum. Bartho et al. 2004 |
-| `waveform_pt_ratio` | `f64` | Post-trough peak / trough amplitude |
-
-### point_process
-
-Point process models and hazard functions.
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `conditional_intensity` | `Vec<f64>` | Moving-window Poisson rate (Hz). Brown et al. 2004 |
-| `isi_hazard_function` | `(Vec<f64>, Vec<f64>)` | h(t) = f(t)/S(t). Tuckwell 1988 |
-| `isi_survivor_function` | `(Vec<f64>, Vec<f64>)` | S(t) = P(ISI > t) |
-| `renewal_density` | `(Vec<f64>, Vec<f64>)` | Normalised by mean rate. Cox 1962 |
-
-### statistics
-
-| Function | Signature | Notes |
-|----------|-----------|-------|
-| `significance_bootstrap` | `(F, &[f64], &[f64], usize, u64) -> (f64, f64)` | **Rust-only.** Permutation test with splitmix64 PRNG |
-
-### stimulus
-
-Spike-triggered analysis and receptive field estimation.
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `spike_triggered_average` | `Vec<f64>` | Mean pre-spike stimulus snippet |
-| `spike_triggered_covariance` | `Vec<f64>` (flat matrix) | Covariance of pre-spike stimulus. Schwartz et al. 2006 |
-| `spatial_information` | `f64` (bits/spike) | Skaggs et al. 1993 |
-| `place_field_detection` | `Vec<(f64, f64)>` | Contiguous high-rate bins. O'Keefe & Dostrovsky 1971 |
-| `tuning_curve` | `(Vec<f64>, Vec<f64>)` | Rate vs stimulus value. Dayan & Abbott 2001 |
-
-### lfp
-
-Spike-LFP coupling via analytic signal (Hilbert transform with `rustfft`).
-
-| Function | Returns | Description |
-|----------|---------|-------------|
-| `phase_locking_value` | `f64` | `PLV = abs(mean(exp(j * phase_at_spikes)))` |
-| `spike_field_coherence` | `(Vec<f64>, Vec<f64>)` | `SFC = abs(S_xy)^2 / (S_xx * S_yy)`, plus freqs |
-| `spike_phase_histogram` | `(Vec<i64>, Vec<f64>)` | Phase histogram in [-pi, pi] |
-
-### sorting_quality
-
-Spike sorting quality metrics. Cluster/noise inputs are row-major
-`(n_points, n_features)` flat arrays.
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `isolation_distance` | `f64` | Mahalanobis at rank n_cluster. Harris et al. 2001 |
-| `l_ratio` | `f64` | Sum of the chi-squared tails of the noise spikes over the cluster size. Schmitzer-Torbert et al. 2005 |
-| `silhouette_score` | `f64` | Mean (b-a)/max(a,b). Rousseeuw 1987 |
-| `d_prime` | `f64` | Projected sensitivity index. Green & Swets 1966 |
-| `isi_violation_rate` | `f64` | Fraction below refractory. Hill et al. 2011 |
-| `presence_ratio` | `f64` | Fraction of occupied bins. IBL 2019 |
-| `amplitude_cutoff` | `f64` | Estimated missing spikes. Hill et al. 2011 |
-| `snr` | `f64` | Peak / noise_std. Suner et al. 2005 |
-| `nn_hit_rate` | `f64` | k-NN cluster purity. Chung et al. 2017 |
-| `drift_metric` | `f64` | Amplitude drift over time. IBL 2019 |
-
-### dimensionality
-
-Dimensionality reduction with built-in Jacobi eigendecomposition
-(no LAPACK required).
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `spike_train_pca` | `(Vec<f64>, Vec<f64>)` | (projected, explained_variance_ratio) |
-| `demixed_pca` | `Result<(Vec<f64>, Vec<f64>), String>` | Components by conditions by bins, explained variance. Kobak et al. 2016 |
-| `factor_analysis` | `(Vec<f64>, Vec<f64>)` | (loadings, uniquenesses). Rubin & Thayer 1982 |
-
-### gpfa
-
-Gaussian Process Factor Analysis. Full EM implementation with
-squared-exponential GP kernels, block-structured precision matrices,
-and approximate log-likelihood monitoring.
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `gpfa` | `Result<GpfaResult, String>` | Trajectories, C, d, R, tau (ms), log-likelihoods. Yu et al. 2009 |
-| `gpfa_transform` | `Result<Vec<f64>, String>` | Project new data with learned parameters |
-
-`GpfaResult` fields: `trajectories`, `c`, `d`, `r`, `tau`,
-`log_likelihoods`, `n_latents`, `n_bins`, `n_neurons`.
-
-### spade
-
-Spike Pattern Detection and Evaluation. Apriori-style frequent
-itemset mining extended to spatiotemporal patterns with lag search
-and surrogate significance testing.
-
-| Function | Returns | Reference |
-|----------|---------|-----------|
-| `spade_detect` | `Vec<SpadePattern>` | Significant patterns with p-values. Torre et al. 2013 |
-
-`SpadePattern` fields: `neurons`, `lags`, `count`, `p_value`.
-
-## Test Coverage
-
-597 tests across all modules. Every public function has at least:
-
-- Positive case (typical input producing expected output)
-- Edge case (empty input, single element, degenerate dimensions)
-- Numerical accuracy check (comparison against known values or bounds)
-
-Run tests:
-
-```bash
-export PATH="$HOME/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin:$PATH"
-cd engine && cargo test --lib
-```
-
-Run a single module's tests:
-
-```bash
-cargo test --lib analysis::spectral
-cargo test --lib analysis::gpfa
-```
-
-## Benchmark Results
-
-Measured with Criterion on i5-11600K @ 3.90 GHz, DDR4-3200.
-Values are median latency. Pure CPU benchmarks.
-
-Last measured: **2026-05-02** (`cargo bench --bench analysis_bench`)
+## Modules
 
 ### basic
 
-| Function | 100 | 10K | 100K |
-|----------|----:|----:|-----:|
-| spike_times | 86 ns | 5.4 µs | 85.0 µs |
-| isi | 106 ns | 5.6 µs | 86.3 µs |
-| firing_rate | 13 ns | 1.2 µs | 15.3 µs |
-| bin_spike_train | 36 ns | 2.5 µs | 29.0 µs |
+| Function | Result |
+|----------|--------|
+| `spike_times` | Times of the spikes (s) |
+| `isi` | Intervals between neighbouring spikes (s) |
+| `firing_rate` | Mean rate (Hz) |
+| `spike_count` | Number of spikes |
+| `bin_spike_train` | Spikes in each bin of equal length |
 
 ### rate
 
-| Function | 100 | 10K | 100K |
-|----------|----:|----:|-----:|
-| instantaneous_rate | 4.3 µs | 352 µs | 3.5 ms |
+| Function | Result |
+|----------|--------|
+| `instantaneous_rate` | Rate (Hz) at each step, smoothed with a Gaussian, a rectangle or a decaying exponential |
+| `psth` | Rate in time bins, averaged over trials, and the centres of the bins (ms) |
 
 ### variability
 
-| Function | 100 | 10K | 100K |
-|----------|----:|----:|-----:|
-| cv_isi | 108 ns | 6.5 µs | 94.7 µs |
-| fano_factor | 76 ns | 4.8 µs | 50.7 µs |
-| sample_entropy | 32.6 µs | 3.23 ms | O(n²) — not benchmarked |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `cv_isi` | Standard deviation of the intervals over their mean | |
+| `cv2` | Local coefficient of variation | Holt et al. 1996 |
+| `local_variation` | LV: 1 for a Poisson train, 0 for a regular one | Shinomoto et al. 2003 |
+| `fano_factor` | Variance of the spike counts in windows over their mean | |
+| `lempel_ziv_complexity` | Number of words over `N / log2(N)` | Lempel & Ziv 1976 |
+| `approximate_entropy` | ApEn in nats | Pincus 1991 |
+| `sample_entropy` | `-ln(A / B)` in nats | Richman & Moorman 2000 |
+| `permutation_entropy` | Entropy of the order patterns, from 0 to 1 | Bandt & Pompe 2002 |
+| `hurst_exponent` | Scaling exponent of a detrended fluctuation analysis | Peng et al. 1994 |
 
 ### correlation
 
-| Function | 100 | 10K |
-|----------|----:|----:|
-| cross_correlation | 1.46 µs | 213 µs |
-| event_synchronization | 142 ns | 63.1 µs |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `cross_correlation` | Normalised cross-correlogram and its lags (ms) | |
+| `pairwise_correlation` | Pearson correlation of every two trains | |
+| `event_synchronization` | Coincident spikes over the root of the product of the spike counts | Quian Quiroga et al. 2002 |
+| `spike_train_coherence` | Magnitude-squared coherence averaged over segments, and frequencies (Hz) | Welch 1967 |
+| `spike_time_tiling_coefficient` | Tiling coefficient, which does not depend on the rates | Cutts & Eglen 2014 |
+| `covariance_matrix` | Sample covariance of the spike counts | |
+| `spike_count_covariance` | The same with windows of a given length | Kohn & Smith 2005 |
+| `autocorrelation_time` | Sum of the autocorrelation up to its first negative value (s) | |
+| `noise_correlation` | Correlation of the counts without the mean response to the stimulus | Averbeck & Lee 2006 |
+| `signal_correlation` | Correlation of the mean responses | |
+| `joint_psth` | Covariance of two neurons for every two bins, over trials | Aertsen et al. 1989 |
+| `coincidence_index` | Coincidences over their number by chance | Joris et al. 2006 |
 
 ### distance
 
-| Function | 100 | 5K |
-|----------|----:|---:|
-| van_rossum | 1.07 µs | 314 µs |
-| victor_purpura | 162 ns | 274 µs |
-| isi_distance | 165 ns | 5.95 µs |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `van_rossum_distance` | Distance of the trains filtered with an exponential | van Rossum 2001 |
+| `victor_purpura_distance` | Least cost to turn one train into the other | Victor & Purpura 1996 |
+| `multi_neuron_victor_purpura` | The same for all pairs of trains | |
+| `isi_distance`, `isi_profile` | Relative difference of the intervals around each time, its mean in bins | Kreuz et al. 2007 |
+| `spike_distance`, `spike_profile` | SPIKE-distance, its mean in bins | Kreuz et al. 2013 |
+| `adaptive_spike_distance` | SPIKE-distance with a threshold for short intervals | Satuvuori et al. 2017 |
+| `spike_sync`, `spike_sync_profile` | Share of the spikes with a partner, in bins | Kreuz et al. 2015 |
+| `schreiber_similarity` | Similarity of the trains filtered with a Gaussian | Schreiber et al. 2003 |
+| `hunter_milton_similarity` | Similarity by the nearest spikes | Hunter & Milton 2003 |
+| `earth_movers_distance` | Least work to move one distribution of spike times onto the other | Rubner et al. 1998 |
+| `spike_distance_matrix` | One of three distances for all pairs of trains | |
 
 ### information
 
-| Function | 100 | 10K |
-|----------|----:|----:|
-| mutual_information | 714 ns | 48.7 µs |
-| transfer_entropy | 1.03 µs | 60.8 µs |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `mutual_information` | Bits that two trains of spike counts share | |
+| `transfer_entropy` | Bits from the source to the target, with one bin of the past | Schreiber 2000 |
+| `spike_train_entropy` | Bits of the binary words of a train | Strong et al. 1998 |
+| `noise_entropy` | Bits that the words keep for the same stimulus | de Ruyter van Steveninck et al. 1997 |
+| `stimulus_specific_information` | Bits for each stimulus | Butts 2003 |
+| `kozachenko_leonenko_mi` | Mutual information in nats from nearest neighbours | Kraskov et al. 2004 |
 
 ### causality
 
-No current Rust causality benchmark is dispatched. Use the Python reference for
-Granger causality, partial directed coherence, and directed transfer functions.
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `pairwise_granger_causality` | Logarithm of the error without the source over that with it | Granger 1969 |
+| `conditional_granger_causality` | The same when a third train is known | Geweke 1984 |
+| `spectral_granger_causality` | Granger causality of every pair by frequency | Geweke 1982 |
+| `partial_directed_coherence` | Coefficients of the model by frequency, over the norm of their column | Baccalá & Sameshima 2001 |
+| `directed_transfer_function` | Transfer function by frequency, over the norm of its row | Kamiński & Blinowska 1991 |
 
 ### decoding
 
-| Function | Latency |
-|----------|--------:|
-| population_vector_decode | 14.9 µs |
-| bayesian_decode | 11.0 µs |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `population_vector_decode` | Direction (rad) in each window | Dayan & Abbott 2001 |
+| `bayesian_decode` | Stimulus with the largest posterior probability of Poisson counts | Dayan & Abbott 2001 |
+| `maximum_likelihood_decode` | The same with equal prior probabilities | |
+| `linear_discriminant_decode` | Class of normal data with one covariance in common | |
+| `naive_bayes_decode` | Class of independent normal features | Mitchell 1997 |
+
+### neural_decoders
+
+Building blocks of attention and contrastive models. The page
+[Neural Decoders](neural_decoders.md) says what the Python classes of the same
+module do and do not reproduce.
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `tokenise_spikes` | One token of unit and time for each spike | |
+| `sinusoidal_position_encode` | Sines and cosines of the times | Vaswani et al. 2017 |
+| `scaled_dot_product_attention` | Attention with the softmax of the scaled products | Vaswani et al. 2017 |
+| `gaussian_attention` | Attention with weights from the distances | |
+| `infonce_loss` | Contrastive loss of pairs of vectors | van den Oord et al. 2018 |
 
 ### network
 
-| Function | Latency |
-|----------|--------:|
-| functional_connectivity (10n) | 814 µs |
-
-### surrogates
-
-| Function | 1K | 100K |
-|----------|---:|-----:|
-| isi_shuffle | 865 ns | 103 µs |
-| homogeneous_poisson | 2.55 µs | 242 µs |
-
-### temporal
-
-| Function | 1K | 100K |
-|----------|---:|-----:|
-| burst_detection | 708 ns | 91.4 µs |
-| change_point_detection | 296 ns | 31.8 µs |
-
-### patterns
-
-| Function | Latency |
-|----------|--------:|
-| spike_directionality (5K) | 3.85 µs |
-| cubic_higher_order (5K) | 409 µs |
-
-### spectral
-
-| Function | 256 | 10K | 100K |
-|----------|----:|----:|-----:|
-| power_spectrum | 3.81 µs | 177 µs | 4.91 ms |
-
-### waveform (50 samples)
-
-| Function | Latency |
-|----------|--------:|
-| waveform_width | 64 ns |
-| waveform_amplitude | 38 ns |
-| waveform_repolarization_slope | 72 ns |
-| waveform_halfwidth | 168 ns |
-| waveform_pt_ratio | 58 ns |
-
-### point_process
-
-| Function | 1K | 100K |
-|----------|---:|-----:|
-| conditional_intensity | 22.9 µs | 2.33 ms |
-| isi_hazard | 1.07 µs | 103 µs |
-
-### statistics
-
-| Function | Latency |
-|----------|--------:|
-| significance_bootstrap (200 surr) | 661 µs |
-
-### stimulus
-
-| Function | 1K | 50K |
-|----------|---:|----:|
-| STA | 1.18 µs | 67.8 µs |
-| spatial_information | 3.89 µs | 205 µs |
-
-### lfp
-
-| Function | 500 | 10K |
-|----------|----:|----:|
-| phase_locking_value | 26.2 µs | 540 µs |
-| spike_field_coherence | 11.9 µs | 237 µs |
-
-### sorting_quality
-
-| Function | Latency |
-|----------|--------:|
-| isolation_distance (50 pts, 4D) | 6.82 µs |
-| isolation_distance (200 pts, 4D) | 27.0 µs |
-| silhouette_score (50 pts, 4D) | 35.8 µs |
-| silhouette_score (200 pts, 4D) | 536 µs |
-| isi_violation_rate (5K) | 2.93 µs |
-
-### dimensionality
-
-| Function | Latency |
-|----------|--------:|
-| PCA (10n, 2000t) | 43.4 µs |
-| factor_analysis (10n, 2000t) | 408 µs |
-
-### gpfa
-
-| Function | Latency |
-|----------|--------:|
-| GPFA (4n, 500t, 5 EM iter) | 4.84 ms |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `functional_connectivity` | Largest absolute cross-correlation of each pair | |
+| `unitary_events` | Bins in which all fire, if that is more frequent than by chance | Grün et al. 2002 |
+| `cell_assembly_detection` | Groups that fire together, by the Marčenko-Pastur bound and independent components | Lopes-dos-Santos et al. 2013 |
+| `synfire_chain_detection` | Chains of delays that are more frequent than by chance | |
 
 ### spade
 
-| Function | Latency |
-|----------|--------:|
-| SPADE detect (3n, 500t, 50 surr) | 748 µs |
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `spade_detect` | Closed patterns of spikes with lags of up to `max_lag` bins that repeat more often than in dithered surrogates | Torre et al. 2013 |
 
-## Performance Notes
+Each pattern has the fields `neurons`, `lags`, `count` and `p_value`.
 
-All functions are single-threaded pure CPU. Benchmarks run via
-`cargo bench --bench analysis_bench`. Parallelisation is left to the
-Python caller via `concurrent.futures` or joblib.
+### surrogates
 
-Full benchmark results with scaling analysis are maintained as internal release
-evidence.  Public performance claims on this page are limited to the curated
-benchmark tables above until the corresponding public benchmark packet is
-published.
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `surrogate_isi_shuffle` | Intervals in a random order | |
+| `surrogate_dither` | Every spike moved by a random time of its own | |
+| `surrogate_joint_isi` | Every spike moved within the joint distribution of its two intervals | Louis et al. 2010 |
+| `surrogate_bin_shuffling` | Steps inside each bin in a random order | Hatsopoulos et al. 2003 |
+| `surrogate_spike_train_shifting` | Whole train shifted round its end | Hatsopoulos et al. 2003 |
+| `homogeneous_poisson` | Poisson train of a constant rate | |
+| `gamma_process` | Train with gamma-distributed intervals | |
+| `compound_poisson_process` | Bursts as a train of single spikes | |
+
+### temporal
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `burst_detection` | First and last time and number of spikes of each burst | |
+| `first_spike_latency` | Time of the first spike (s) | |
+| `response_onset` | Time (s) of the first step above a baseline | |
+| `change_point_detection` | Changes of the rate against a baseline, with cumulative sums | Page 1954 |
+
+### patterns
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `spike_directionality` | How far the first train leads the second, from -1 to 1 | Kreuz et al. 2017 |
+| `spike_train_order` | The same for the coincidences of all pairs | Kreuz et al. 2017 |
+| `cubic_higher_order` | Third-order cumulant | Nikias & Mendel 1993 |
+
+### spectral
+
+| Function | Result |
+|----------|--------|
+| `power_spectrum` | Squared Fourier coefficients over the number of steps, and frequencies (Hz) |
+
+### waveform
+
+The functions read one spike waveform with zero as its baseline. The times are
+in seconds.
+
+| Function | Result |
+|----------|--------|
+| `waveform_width` | Time from the trough to the highest sample after it (Bartho et al. 2004) |
+| `waveform_amplitude` | Difference of the highest and the lowest sample |
+| `waveform_repolarization_slope` | Steepest rise after the trough |
+| `waveform_recovery_slope` | Steepest fall after the peak that follows the trough |
+| `waveform_halfwidth` | Time between the crossings of half of the depth of the trough, interpolated |
+| `waveform_pt_ratio` | Highest sample after the trough over the size of the trough |
+
+### point_process
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `conditional_intensity` | Spikes in the window before each step over its length (Hz) | Tao et al. 2018 |
+| `isi_hazard_function` | `h(t) = f(t) / S(t)` (Hz) and the centres of the bins (s) | Gerstner et al. 2014 |
+| `isi_survivor_function` | `S(t)`, the share of longer intervals | Tuckwell 1988 |
+| `renewal_density` | Density of any later spike over the mean rate | Cox 1962 |
+
+### stimulus
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `spike_triggered_average` | Mean stimulus before a spike | |
+| `spike_triggered_covariance` | Covariance of the stimulus before a spike | Schwartz et al. 2006 |
+| `spatial_information` | Bits per spike about the position | Skaggs et al. 1993 |
+| `place_field_detection` | Neighbouring bins with a high rate | O'Keefe & Dostrovsky 1971 |
+| `tuning_curve` | Mean rate for each stimulus value | Dayan & Abbott 2001 |
+
+### lfp
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `phase_locking_value` | Length of the mean unit vector of the phases at the spikes | |
+| `spike_field_coherence` | Magnitude-squared coherence averaged over segments, and frequencies (Hz) | Welch 1967 |
+| `spike_phase_histogram` | Spikes by phase, from -pi to pi | |
+
+### sorting_quality
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `isolation_distance` | Squared Mahalanobis distance within which there are as many noise as cluster spikes | Harris et al. 2001 |
+| `l_ratio` | Chi-squared tails of the noise spikes over the number of cluster spikes | Schmitzer-Torbert et al. 2005 |
+| `silhouette_score` | Mean of `(b - a) / max(a, b)` | Rousseeuw 1987 |
+| `d_prime` | Distance of the means over the spread along the line between them | Green & Swets 1966 |
+| `isi_violation_rate` | Share of intervals below the refractory period | |
+| `presence_ratio` | Share of the bins with a spike | |
+| `amplitude_cutoff` | Estimated share of spikes too small to be detected | Hill et al. 2011 |
+| `snr` | Range of the mean waveform over two standard deviations of the noise | Suner et al. 2005 |
+| `nn_hit_rate` | Share of nearest neighbours from the same cluster | Chung et al. 2017 |
+| `drift_metric` | Range of the mean amplitude over the recording | |
+
+### dimensionality
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `spike_train_pca` | Projected counts and shares of the variance | |
+| `demixed_pca` | Components by conditions by bins and shares of the variance | Kobak et al. 2016 |
+| `factor_analysis` | Loadings and the variance of each neuron's own | Rubin & Thayer 1982 |
+
+`py_pca_components`, `py_demixed_components` and `py_factor_loadings` take
+matrices that Python has prepared; they are the entry points of the backend
+choice.
+
+### gpfa
+
+| Function | Result | Reference |
+|----------|--------|-----------|
+| `gpfa` | Trajectories, loadings `C`, offsets `d`, noise `R`, timescales (ms), log-likelihoods | Yu et al. 2009 |
+| `gpfa_transform` | Trajectories of new trains with fitted parameters | |
+
+`py_gpfa_em` runs the iterations from given start values; it is the entry point
+of the backend choice. The timescales are held fixed at two bins.
+
+## Tests
+
+The unit tests stand beside the code. From the folder `engine`:
+
+```bash
+cargo test --lib analysis::
+cargo test --lib analysis::gpfa   # one module
+```
+
+## Times
+
+The benchmark `engine/benches/analysis_bench.rs` measures one or more functions
+of every module but `neural_decoders`:
+
+```bash
+cargo bench --bench analysis_bench
+```
+
+The last stored record is
+`benchmarks/results/cloud_epyc_7b12_criterion_2026-04-06.json`, measured on an
+AMD EPYC 7B12 on 6 April 2026. Many of the functions compute something else
+since then, because they now follow the published definitions, so this page
+gives no times until the benchmark has been recorded again.
