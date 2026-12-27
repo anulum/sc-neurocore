@@ -36,3 +36,12 @@ class TestResponseOnset:
         """A baseline of 0 and 2 has mean 1 and deviation 1: 4 stays at the limit, 5 exceeds it."""
         counts = np.array([0, 2] * 10 + [4, 4, 5, 9])
         assert response_onset(counts, baseline_steps=20) == pytest.approx(0.022)
+
+    def test_a_spike_at_the_limit_is_no_onset(self) -> None:
+        """Ten spikes in a hundred steps put the limit at 0.1 + 3 * 0.3 = 1, wherever they are."""
+        rng = np.random.default_rng(5)
+        for _ in range(100):
+            train = np.zeros(101, dtype=np.int32)
+            train[rng.choice(100, 10, replace=False)] = 1
+            train[100] = 1
+            assert np.isnan(response_onset(train))

@@ -17,10 +17,11 @@ import numpy as np
 def waveform_width(waveform: np.ndarray[Any, Any], dt: float = 1.0 / 30000) -> float:
     """Trough-to-peak width (seconds). Bartho et al. 2004.
 
-    Measures time from waveform minimum to subsequent maximum.
+    Measures time from waveform minimum to subsequent maximum. NaN when the waveform ends with its
+    minimum or holds a sample that is not a number.
     """
     trough = np.argmin(waveform)
-    if trough >= waveform.size - 1:
+    if trough >= waveform.size - 1 or np.isnan(waveform[trough]):
         return float("nan")
     peak = trough + np.argmax(waveform[trough:])
     return float((peak - trough) * dt)

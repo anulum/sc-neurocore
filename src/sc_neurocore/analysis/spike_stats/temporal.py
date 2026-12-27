@@ -77,10 +77,8 @@ def first_spike_latency(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -
     float
         Time from the start of the train (s); NaN without a spike.
     """
-    idx = np.argmax(binary_train > 0)
-    if binary_train[idx] == 0:
-        return float("nan")
-    return float(idx * dt)
+    spikes = np.flatnonzero(binary_train > 0)
+    return float(spikes[0] * dt) if spikes.size else float("nan")
 
 
 def response_onset(
@@ -115,7 +113,8 @@ def response_onset(
         baseline_std = 1e-10
     threshold = baseline_rate + threshold_sigma * baseline_std
     post = binary_train[baseline_steps:]
-    above = np.where(post > threshold)[0]
+    # A value at the limit may lie on either side of it by rounding.
+    above = np.where((post > threshold) & ~np.isclose(post, threshold, rtol=1e-9, atol=0.0))[0]
     if above.size == 0:
         return float("nan")
     return float((baseline_steps + above[0]) * dt)

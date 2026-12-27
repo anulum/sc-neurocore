@@ -35,3 +35,7 @@ class TestWaveformWidth:
         w = np.array([1.0, 0.5, 0.0, -0.5, -1.0])
         result = waveform_width(w)
         assert np.isnan(result)
+
+    def test_a_sample_that_is_no_number_leaves_no_width(self) -> None:
+        """Without all samples nobody knows where the trough and the peak are."""
+        assert np.isnan(waveform_width(np.array([0.0, -1.0, np.nan, 0.5, 0.0])))

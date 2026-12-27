@@ -8742,7 +8742,8 @@ float
 ### Function `waveform_width(waveform, dt)`
 Trough-to-peak width (seconds). Bartho et al. 2004.
 
-Measures time from waveform minimum to subsequent maximum.
+Measures time from waveform minimum to subsequent maximum. NaN when the waveform ends with its
+minimum or holds a sample that is not a number.
 
 ### Function `waveform_amplitude(waveform)`
 Peak-to-trough amplitude. Bartho et al. 2004.

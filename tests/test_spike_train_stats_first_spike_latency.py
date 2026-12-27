@@ -28,3 +28,8 @@ class TestFirstSpikeLatency:
     def test_no_spike(self) -> None:
         """A silent train gives NaN."""
         assert np.isnan(first_spike_latency(np.zeros(100, dtype=np.uint8)))
+
+    def test_a_train_without_a_step_or_a_spike_gives_nan(self) -> None:
+        """An empty train has no spike, and a value below 0 is none."""
+        for values in ([], [-1, 0]):
+            assert np.isnan(first_spike_latency(np.array(values, dtype=np.int32)))
