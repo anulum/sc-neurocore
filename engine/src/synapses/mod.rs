@@ -275,10 +275,10 @@ impl TripletStdpSynapse {
         }
     }
 
-    /// Advance one step. The four traces decay exponentially. A pre spike applies the
-    /// depression, reading `r2` before its increment, then adds 1 to `r1` and `r2`. A post
-    /// spike then applies the potentiation, reading `o2` before its increment and `r1` after
-    /// this step's, and adds 1 to `o1` and `o2`. The weight is clamped after each update.
+    /// Advance one step. The four traces decay exponentially. A post spike then adds the
+    /// potentiation and a pre spike takes off the depression, both from the traces of the
+    /// earlier steps, and the weight is clamped. Only then a pre spike adds 1 to `r1` and
+    /// `r2`, and a post spike adds 1 to `o1` and `o2`, so two spikes of one step are no pair.
     pub fn step(&mut self, pre_spike: bool, post_spike: bool) {
         // Decay all traces.
         self.r1 *= (-self.dt / self.tau_plus).exp();
@@ -286,18 +286,22 @@ impl TripletStdpSynapse {
         self.r2 *= (-self.dt / self.tau_x).exp();
         self.o2 *= (-self.dt / self.tau_y).exp();
 
+        let mut weight = self.weight;
+        if post_spike {
+            // LTP: potentiation gated by slow post-trace.
+            weight += self.r1 * (self.a2_plus + self.a3_plus * self.o2);
+        }
         if pre_spike {
             // LTD: depression gated by slow pre-trace.
-            let dw_minus = -(self.a2_minus + self.a3_minus * self.r2) * self.o1;
-            self.weight = (self.weight + dw_minus).clamp(self.w_min, self.w_max);
+            weight -= self.o1 * (self.a2_minus + self.a3_minus * self.r2);
+        }
+        self.weight = weight.clamp(self.w_min, self.w_max);
+
+        if pre_spike {
             self.r1 += 1.0;
             self.r2 += 1.0;
         }
-
         if post_spike {
-            // LTP: potentiation gated by slow post-trace.
-            let dw_plus = (self.a2_plus + self.a3_plus * self.o2) * self.r1;
-            self.weight = (self.weight + dw_plus).clamp(self.w_min, self.w_max);
             self.o1 += 1.0;
             self.o2 += 1.0;
         }
@@ -628,6 +632,20 @@ mod tests {
         syn.step(false, true); // post
         syn.step(true, false); // pre → LTD
         assert!(syn.weight < 0.5, "Post-then-pre must depress");
+    }
+
+    #[test]
+    fn triplet_spikes_of_one_step_are_no_pair() {
+        let mut both = TripletStdpSynapse::new(0.5, 0.0, 1.0);
+        both.step(false, true);
+        for _ in 0..500 {
+            both.step(false, false);
+        }
+        // The depression reads what is left of the first spike, the potentiation finds no pre spike.
+        let left = (-501.0 / both.tau_minus).exp() * both.a2_minus;
+        both.step(true, true);
+        assert!((0.5 - both.weight - left).abs() < 1e-12);
+        assert_eq!((both.r1, both.r2), (1.0, 1.0));
     }
 
     #[test]

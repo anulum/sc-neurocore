@@ -12,4 +12,4 @@ SC-NeuroCore — changelog fragment
 Python and in the engine. With a step longer than a time constant the Euler step drove the resources and the release
 probability out of the range from 0 to 1 and the dopamine below zero. At a step of 1 ms the values change slightly.
 `RustTripletStdpSynapse` takes the constants of the visual cortex from Pfister and Gerstner (2006), as `TripletSTDP`
-does.
+does, and no longer counts two spikes of one step as a pair that potentiates.
