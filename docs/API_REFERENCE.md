@@ -38498,6 +38498,24 @@ variant for variable-length audio sequences is not yet implemented.
 
 ---
 
+## Module `nas._ranking`
+
+### Function `crowding_distance(points)`
+Return how far the neighbours of each point lie apart; the ends of a value count as inf.
+
+### Function `ranked(points, excess)`
+Return the numbers of the candidates from best to worst.
+
+The fronts come one after another, and within a front the candidate whose neighbours are
+farthest comes first. The better of two is therefore the one with the lower place.
+
+### Function `best(points, excess)`
+Return the numbers of the candidates that keep the limits and that no other one beats.
+
+They are in the order of their values. Of several equal candidates only the first counts.
+
+---
+
 ## Module `nas.darts_sc_nas`
 
 ### Class `BitstreamCandidate`
@@ -38623,7 +38641,20 @@ Hardware resource constraints for the target FPGA.
   - Return per-resource utilisation ratios for a candidate design.
 
 ### Class `NASObjective`
-Search objectives and constraints.
+What a candidate must keep to.
+
+Attributes
+----------
+min_accuracy : float, default=0.90
+    Least accuracy of a candidate of the front.
+min_bitstream_length : int, default=64
+    Shortest bitstream of a layer that the search draws or changes.
+max_bitstream_length : int, default=4096
+    Longest one.
+allowed_neuron_types : List&#91;NeuronType&#93;, default=field(default_factory=lambda: list(NeuronType))
+    Neuron models to choose from.
+allowed_decorrelators : List&#91;DecorrelationStrategy&#93;, default=field(default_factory=lambda: list(DecorrelationStrategy))
+    Decorrelators to choose from.
 
 
 ### Class `LayerConfig`
@@ -38641,7 +38672,32 @@ Configuration for a single network layer.
   - Return estimated dynamic power cost in milliwatts.
 
 ### Class `SCCandidate`
-A candidate SC network architecture.
+Layers that a search considers, with their estimated accuracy and resources.
+
+Attributes
+----------
+layers : List&#91;LayerConfig&#93;
+    The layers from the first to the last.
+fitness : float, default=0.0
+    Accuracy, less 0.5 when a limit of the search is broken.
+accuracy : float, default=0.0
+    Estimated accuracy.
+total_luts : int, default=0
+    LUTs of all layers.
+total_ffs : int, default=0
+    Flip-flops of all layers.
+total_dsp : int, default=0
+    DSP blocks of all layers.
+total_bram_kb : float, default=0.0
+    Block RAM of all layers in kibibytes.
+total_power_mw : float, default=0.0
+    Dynamic power of all layers in milliwatts.
+generation : int, default=0
+    Generation in which the candidate was drawn.
+crowding_distance : float, default=0.0
+    Distance of its neighbours in a front, written by :func:`pareto_front`.
+excess : float, default=0.0
+    How far it breaks the limits of the search that evaluated it, 0 when it keeps them.
 
 - **evaluate_resources**()
   - Update aggregate resource estimates from the candidate layers.
@@ -38651,22 +38707,50 @@ A candidate SC network architecture.
   - Return a deterministic non-cryptographic architecture fingerprint.
 
 ### Class `SCFitnessEvaluator`
-Pure-Python SC simulation fitness evaluator.
+Estimate an accuracy from the variance of the bitstreams.
 
-Uses the SC variance model: for a bitstream of length N encoding
-probability p, the variance is p*(1-p)/N.  Accuracy is estimated
-as 1 − mean_variance across all layers.
+A bitstream of length N that encodes the probability p has the variance p (1 - p) / N. The
+estimate is 1 less ten times the mean variance of the layers, after a factor for the
+decorrelator: 1.0 for LFSR, 0.8 for Halton, 0.7 for Sobol and 0.6 for the mixture. The ten and
+the factors are assumptions; no task and no measurement stands behind them.
 
 - **__init__**(seed)
 - **evaluate**(candidate, target_p)
-  - Evaluate candidate accuracy via SC variance model.
+  - Write the estimate for the encoded probability ``target_p`` into the candidate and return it.
 
 ### Class `EvolutionaryNAS`
-µ+λ evolutionary search with tournament selection.
+Evolutionary search with the selection of NSGA-II over accuracy, LUTs and power.
+
+Parameters
+----------
+objective : NASObjective
+    Least accuracy, and what a layer may be built from.
+budget : FPGAResourceBudget
+    Resources that a candidate may use.
+population_size : int, default=50
+    Candidates that survive a generation, and new ones in each.
+num_generations : int, default=100
+    Most generations after the first, random one.
+mutation_rate : float, default=0.3
+    Share of the new candidates that come from one changed parent; the others mix two.
+seed : int, default=42
+    Seed of the random numbers. The same seed gives the same result.
+convergence_patience : int, default=0
+    End after this many generations without a better fitness, or 0 to go through all.
+surrogate_optimizer : Any | None, default=None
+    Optimiser that chooses lengths and decorrelators and estimates the accuracy in place of the
+    formula. The resources still come from the formulas. A
+    :class:`~sc_neurocore.optimizer.surrogate_sc_optimizer.SurrogateSCOptimizer` needs
+    ``decorrelators=("LFSR", "Sobol", "Halton")`` and ``modes=("SC", "Hybrid")``.
+
+Raises
+------
+ValueError
+    If the population is empty or the number of generations is negative.
 
 - **__init__**(objective, budget, population_size, num_generations, mutation_rate, seed, convergence_patience, surrogate_optimizer)
 - **search**()
-  - Run the evolutionary search. Returns the final Pareto front.
+  - Run the search. A second call begins anew and goes on with the random numbers.
 
 ### Class `NASReport`
 Summary report from an SC-NAS search.
@@ -38687,12 +38771,49 @@ Emits SystemVerilog for Pareto-optimal SC-NAS candidates.
   - Emit Verilog for all Pareto-optimal candidates.
 
 ### Function `pareto_front(candidates, objectives)`
-Extract the Pareto-optimal front (NSGA-II non-dominated sorting).
+Return the candidates that no other one beats, and write their crowding distances.
 
-Maximises accuracy, minimises resource usage.
+One beats another when it is as good in every objective and better in one. Limits of a search
+are not looked at.
+
+Parameters
+----------
+candidates : List&#91;SCCandidate&#93;
+    Evaluated candidates.
+objectives : Sequence&#91;str&#93;, default=("accuracy", "total_luts", "total_power_mw")
+    Names of the compared values of :class:`SCCandidate`. More is better of ``accuracy`` and
+    ``fitness``, less of every other one.
+
+Returns
+-------
+List&#91;SCCandidate&#93;
+    The front, sorted by the first objective, the best first. Of several candidates with the
+    same values it holds the first.
 
 ### Function `run_nas(objective, budget, population_size, num_generations, seed, convergence_patience, surrogate_optimizer)`
-Run an SC-NAS search and return its report.
+Run the search of :class:`EvolutionaryNAS` and time it.
+
+Parameters
+----------
+objective : Optional&#91;NASObjective&#93;, default=None
+    Least accuracy, and what a layer may be built from. None stands for the defaults.
+budget : Optional&#91;FPGAResourceBudget&#93;, default=None
+    Resources that a candidate may use. None stands for the defaults.
+population_size : int, default=50
+    Candidates that survive a generation, and new ones in each.
+num_generations : int, default=100
+    Most generations after the first, random one.
+seed : int, default=42
+    Seed of the random numbers. The same seed gives the same front.
+convergence_patience : int, default=0
+    End after this many generations without a better fitness, or 0 to go through all.
+surrogate_optimizer : Any | None, default=None
+    Optimiser that chooses lengths and decorrelators and estimates the accuracy.
+
+Returns
+-------
+NASReport
+    The front, the best candidate of each generation and the time.
 
 ---
 
@@ -51749,7 +51870,31 @@ Budgeted per-layer compiler configuration.
 ### Class `SurrogateSCOptimizer`
 Compiler optimiser using a learned surrogate over SC design points.
 
-- **__init__**(target, \*, bitstream_options, precision_options, lfsr_polynomials, observations)
+Parameters
+----------
+target : TargetHardwareProfile
+    Budget and preferences of the target.
+bitstream_options : Iterable&#91;int&#93;, default=(64, 128, 256, 512, 1024, 2048)
+    Lengths of a bitstream to choose from.
+precision_options : Iterable&#91;int&#93;, default=(4, 6, 8, 12, 16)
+    Bits of a weight to choose from.
+lfsr_polynomials : Iterable&#91;str&#93;, default=_LFSR_POLYNOMIALS
+    Polynomials to choose from where a layer uses LFSRs.
+observations : Iterable&#91;BenchmarkObservation&#93;, default=()
+    Measured design points, which count more than the modelled ones.
+decorrelators : Iterable&#91;str&#93;, default=_DECORRELATORS
+    Decorrelators to choose from: 'None', 'LFSR', 'Sobol', 'Halton' and 'SCC_Decorrelator'.
+    An architecture search knows 'LFSR', 'Sobol' and 'Halton' only.
+modes : Iterable&#91;str&#93;, default=_MODES
+    Modes to choose from: 'SC', 'Hybrid' and 'Deterministic'. A deterministic layer has no
+    decorrelator and a length of 1.
+
+Raises
+------
+ValueError
+    If no decorrelator or no mode is given, or an unknown one.
+
+- **__init__**(target, \*, bitstream_options, precision_options, lfsr_polynomials, observations, decorrelators, modes)
 - **optimise**(network)
   - Select budgeted layer settings for ``network``.
 

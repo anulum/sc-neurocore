@@ -17,7 +17,7 @@ delays. The accuracy comes from a function of the caller, LUTs and energy from
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -25,6 +25,7 @@ import numpy as np
 from sc_neurocore.energy.estimator import estimate
 from sc_neurocore.energy.fpga_models import TARGETS
 
+from ._ranking import best, ranked
 from .search_space import Architecture, SearchSpace
 
 AccuracyFn = Callable[[Architecture], float]
@@ -102,77 +103,19 @@ def _evaluate(arch: Architecture, target: str, accuracy_fn: AccuracyFn | None) -
         raise ValueError(f"accuracy_fn returned {arch.fitness_accuracy} for {arch.layer_widths}")
 
 
-def _dominates(a: Architecture, b: Architecture, max_luts: int) -> bool:
-    """Return whether ``a`` is better than ``b``.
-
-    One that keeps to the budget is better than one that does not, and of two that do not the
-    smaller one is. Otherwise ``a`` must be as good in accuracy and energy, and better in one.
-    """
-    if max(a.fitness_luts, b.fitness_luts) > max_luts:
-        return a.fitness_luts < b.fitness_luts
+def _points(
+    archs: Sequence[Architecture], max_luts: int
+) -> tuple[list[tuple[float, ...]], list[int]]:
+    """Return accuracy and energy, better the smaller, and the LUTs above the budget."""
     return (
-        a.fitness_accuracy >= b.fitness_accuracy
-        and a.fitness_energy_nj <= b.fitness_energy_nj
-        and (a.fitness_accuracy > b.fitness_accuracy or a.fitness_energy_nj < b.fitness_energy_nj)
+        [(-arch.fitness_accuracy, arch.fitness_energy_nj) for arch in archs],
+        [max(arch.fitness_luts - max_luts, 0) for arch in archs],
     )
 
 
-def _non_dominated_sort(population: list[Architecture], max_luts: int) -> list[list[Architecture]]:
-    """Divide the population into fronts; nothing in a front is better than another of it."""
-    n = len(population)
-    better = [0] * n
-    worse: list[list[int]] = [[] for _ in range(n)]
-    for i in range(n):
-        for j in range(n):
-            if _dominates(population[i], population[j], max_luts):
-                worse[i].append(j)
-                better[j] += 1
-
-    fronts = []
-    front = [i for i in range(n) if better[i] == 0]
-    while front:
-        fronts.append([population[i] for i in front])
-        following = []
-        for i in front:
-            for j in worse[i]:
-                better[j] -= 1
-                if better[j] == 0:
-                    following.append(j)
-        front = following
-    return fronts
-
-
-def _crowding_distance(front: list[Architecture]) -> list[float]:
-    """Return how far the neighbours of each member of a front lie apart; the ends count as inf."""
-    distances = [0.0] * len(front)
-    for name in ("fitness_accuracy", "fitness_energy_nj"):
-        values = [float(getattr(arch, name)) for arch in front]
-        order = sorted(range(len(front)), key=values.__getitem__)
-        span = values[order[-1]] - values[order[0]]
-        distances[order[0]] = distances[order[-1]] = math.inf
-        if span > 0:
-            for before, i, after in zip(order, order[1:], order[2:], strict=False):
-                distances[i] += (values[after] - values[before]) / span
-    return distances
-
-
-def _ranked(population: list[Architecture], max_luts: int) -> list[Architecture]:
-    """Return the population from best to worst: by front, and within a front the loneliest first."""
-    order = []
-    for front in _non_dominated_sort(population, max_luts):
-        distances = _crowding_distance(front)
-        order += [front[i] for i in sorted(range(len(front)), key=lambda i: -distances[i])]
-    return order
-
-
-def _front(evaluated: Iterable[Architecture], max_luts: int) -> list[Architecture]:
-    """Return the best trade-offs of accuracy and energy within the budget, best accuracy first."""
-    fitting = [arch for arch in evaluated if arch.fitness_luts <= max_luts]
-    front: list[Architecture] = []
-    for arch in sorted(fitting, key=lambda a: (a.fitness_energy_nj, -a.fitness_accuracy)):
-        if not front or arch.fitness_accuracy > front[-1].fitness_accuracy:
-            front.append(arch)
-    return front[::-1]
+def _ranked(population: Sequence[Architecture], max_luts: int) -> list[Architecture]:
+    """Return the population from best to worst."""
+    return [population[i] for i in ranked(*_points(population, max_luts))]
 
 
 def nas(
@@ -255,9 +198,10 @@ def nas(
     for _ in range(generations):
         population = _ranked(population + new(child), budget)[:population_size]
 
+    evaluated = list(known.values())
     return NASResult(
-        pareto_front=_front(known.values(), budget),
-        all_evaluated=list(known.values()),
+        pareto_front=[evaluated[i] for i in best(*_points(evaluated, budget))],
+        all_evaluated=evaluated,
         generations=generations,
-        total_evaluations=len(known),
+        total_evaluations=len(evaluated),
     )

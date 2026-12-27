@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6625
+expected_file_count = 6626
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -303,6 +303,10 @@ rationale = "Learning layer that protects the weights of earlier tasks."
 [[file]]
 path = "src/sc_neurocore/model_zoo/configs.py"
 rationale = "State which model configurations have trained weights and which start from random ones."
+
+[[file]]
+path = "src/sc_neurocore/nas/_ranking.py"
+rationale = "The order of candidates that both architecture searches share."
 
 [[file]]
 path = "src/sc_neurocore/nas/surrogate_bridge.py"
@@ -851,6 +855,10 @@ rationale = "Mapped NIR nodes keep a given state, spread only single values, rea
 [[file]]
 path = "tests/test_online_o1_rule.py"
 rationale = "New test file: the fixed-point learning rule as its documentation states it."
+
+[[file]]
+path = "tests/test_optimizer/test_surrogate_sc_choices.py"
+rationale = "What the surrogate optimiser may choose from."
 
 [[file]]
 path = "tests/test_patterns_engine_binding.py"
@@ -12435,10 +12443,6 @@ rationale = "Exercise the SC neural-architecture search: sc nas engine sc candid
 [[file]]
 path = "tests/test_nas/test_sc_nas_engine_sc_fitness_evaluator.py"
 rationale = "Exercise the SC neural-architecture search: sc nas engine sc fitness evaluator."
-
-[[file]]
-path = "tests/test_nas/test_sc_nas_engine_scnas_engine_edge_branches.py"
-rationale = "Exercise the SC neural-architecture search: sc nas engine scnas engine edge branches."
 
 [[file]]
 path = "tests/test_arcane_zenith/test_arcane_zenith_bio_pathway_resilience.py"

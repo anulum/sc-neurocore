@@ -262,4 +262,7 @@ def _to_nas_decorrelation(name: str) -> DecorrelationStrategy:
     try:
         return mapping[name]
     except KeyError as exc:
-        raise ValueError(f"decorrelator {name!r} is not supported by SC-NAS") from exc
+        raise ValueError(
+            f"decorrelator {name!r} is not supported by SC-NAS; "
+            f"give the optimiser decorrelators from {sorted(mapping)} and no 'Deterministic' mode"
+        ) from exc

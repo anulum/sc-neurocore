@@ -22,7 +22,7 @@ def search(seed):
     report = run_nas(budget=FPGAResourceBudget(max_luts=400_000),
         population_size=24, num_generations=4, seed=seed)
     return {
-        "front": sorted([c.total_luts, c.accuracy] for c in report.pareto_front),
+        "front": [[c.total_luts, c.total_power_mw, -c.accuracy] for c in report.pareto_front],
         "best": [entry["best_fitness"] for entry in report.search_history],
     }
 print(json.dumps({"engine": find_spec("sc_neurocore_engine") is not None,
@@ -45,6 +45,10 @@ def test_the_search_selects_parents_without_the_engine(tmp_path: Path) -> None:
     assert first == answer["again"] != answer["other"]
     assert len(first["best"]) == 4
     front = first["front"]
-    assert front and all(luts <= 400_000 for luts, _ in front)
-    # Along the front more look-up tables always buy more accuracy.
-    assert [accuracy for _, accuracy in front] == sorted(accuracy for _, accuracy in front)
+    assert front and all(luts <= 400_000 for luts, _, _ in front)
+    # No network of the front is as good as another one in all three values and better in one.
+    assert not any(
+        one != other and all(x <= y for x, y in zip(one, other, strict=True))
+        for one in front
+        for other in front
+    )

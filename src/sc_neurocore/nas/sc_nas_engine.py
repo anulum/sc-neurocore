@@ -6,15 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware-Aware SC-NAS Engine (Evolutionary)
 
-"""Evolutionary neural architecture search for SC bitstream hardware.
+"""Search layer widths, neuron models, bitstream lengths and decorrelators under an FPGA budget.
 
-Jointly optimises topology, neuron types, per-layer bitstream lengths,
-and decorrelation strategies against an FPGA resource budget.  Produces
-Pareto-optimal SC networks with auto-generated SystemVerilog via the
-model zoo ``VerilogGenerator``.
-
-No external dependencies beyond NumPy — the evaluator uses pure-Python
-SC simulation (bitstream variance model), so ``torch`` is NOT required.
+The search is evolutionary and orders its candidates as NSGA-II does. Accuracy and resources come
+from formulas, not from a simulation or a synthesis: the accuracy falls with the variance of the
+bitstreams, the resources grow with neurons and lengths by assumed factors. A candidate names its
+layers only; it has no inputs and no weights. An optimiser can estimate the accuracy instead.
 """
 
 from __future__ import annotations
@@ -23,18 +20,17 @@ import copy
 import hashlib
 import math
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-try:
-    from sc_neurocore_engine import py_evo_tournament
+from ._ranking import best, crowding_distance, ranked
 
-    _HAS_RUST_EVO = True
-except ImportError:
-    _HAS_RUST_EVO = False
+#: Draws for each new candidate that is wanted.
+_DRAWS = 20
 
 
 class DecorrelationStrategy(Enum):
@@ -92,7 +88,21 @@ class FPGAResourceBudget:
 
 @dataclass
 class NASObjective:
-    """Search objectives and constraints."""
+    """What a candidate must keep to.
+
+    Attributes
+    ----------
+    min_accuracy : float, default=0.90
+        Least accuracy of a candidate of the front.
+    min_bitstream_length : int, default=64
+        Shortest bitstream of a layer that the search draws or changes.
+    max_bitstream_length : int, default=4096
+        Longest one.
+    allowed_neuron_types : List[NeuronType], default=field(default_factory=lambda: list(NeuronType))
+        Neuron models to choose from.
+    allowed_decorrelators : List[DecorrelationStrategy], default=field(default_factory=lambda: list(DecorrelationStrategy))
+        Decorrelators to choose from.
+    """
 
     min_accuracy: float = 0.90
     min_bitstream_length: int = 64
@@ -146,7 +156,33 @@ class LayerConfig:
 
 @dataclass
 class SCCandidate:
-    """A candidate SC network architecture."""
+    """Layers that a search considers, with their estimated accuracy and resources.
+
+    Attributes
+    ----------
+    layers : List[LayerConfig]
+        The layers from the first to the last.
+    fitness : float, default=0.0
+        Accuracy, less 0.5 when a limit of the search is broken.
+    accuracy : float, default=0.0
+        Estimated accuracy.
+    total_luts : int, default=0
+        LUTs of all layers.
+    total_ffs : int, default=0
+        Flip-flops of all layers.
+    total_dsp : int, default=0
+        DSP blocks of all layers.
+    total_bram_kb : float, default=0.0
+        Block RAM of all layers in kibibytes.
+    total_power_mw : float, default=0.0
+        Dynamic power of all layers in milliwatts.
+    generation : int, default=0
+        Generation in which the candidate was drawn.
+    crowding_distance : float, default=0.0
+        Distance of its neighbours in a front, written by :func:`pareto_front`.
+    excess : float, default=0.0
+        How far it breaks the limits of the search that evaluated it, 0 when it keeps them.
+    """
 
     layers: List[LayerConfig]
     fitness: float = 0.0
@@ -158,6 +194,7 @@ class SCCandidate:
     total_power_mw: float = 0.0
     generation: int = 0
     crowding_distance: float = 0.0
+    excess: float = 0.0
 
     def evaluate_resources(self) -> None:
         """Update aggregate resource estimates from the candidate layers."""
@@ -195,18 +232,19 @@ class SCCandidate:
 
 
 class SCFitnessEvaluator:
-    """Pure-Python SC simulation fitness evaluator.
+    """Estimate an accuracy from the variance of the bitstreams.
 
-    Uses the SC variance model: for a bitstream of length N encoding
-    probability p, the variance is p*(1-p)/N.  Accuracy is estimated
-    as 1 − mean_variance across all layers.
+    A bitstream of length N that encodes the probability p has the variance p (1 - p) / N. The
+    estimate is 1 less ten times the mean variance of the layers, after a factor for the
+    decorrelator: 1.0 for LFSR, 0.8 for Halton, 0.7 for Sobol and 0.6 for the mixture. The ten and
+    the factors are assumptions; no task and no measurement stands behind them.
     """
 
     def __init__(self, seed: int = 42):
         self.rng = np.random.default_rng(seed)
 
     def evaluate(self, candidate: SCCandidate, target_p: float = 0.5) -> float:
-        """Evaluate candidate accuracy via SC variance model."""
+        """Write the estimate for the encoded probability ``target_p`` into the candidate and return it."""
         variances = []
         for layer in candidate.layers:
             p = target_p
@@ -227,68 +265,91 @@ class SCFitnessEvaluator:
 # ── Pareto Front ─────────────────────────────────────────────────────
 
 
+#: Values of a candidate that are better the larger they are; of the others less is better.
+_MORE_IS_BETTER = frozenset({"accuracy", "fitness"})
+
+
 def pareto_front(
     candidates: List[SCCandidate],
-    objectives: Sequence[str] = ("accuracy", "total_luts"),
+    objectives: Sequence[str] = ("accuracy", "total_luts", "total_power_mw"),
 ) -> List[SCCandidate]:
-    """Extract the Pareto-optimal front (NSGA-II non-dominated sorting).
+    """Return the candidates that no other one beats, and write their crowding distances.
 
-    Maximises accuracy, minimises resource usage.
+    One beats another when it is as good in every objective and better in one. Limits of a search
+    are not looked at.
+
+    Parameters
+    ----------
+    candidates : List[SCCandidate]
+        Evaluated candidates.
+    objectives : Sequence[str], default=("accuracy", "total_luts", "total_power_mw")
+        Names of the compared values of :class:`SCCandidate`. More is better of ``accuracy`` and
+        ``fitness``, less of every other one.
+
+    Returns
+    -------
+    List[SCCandidate]
+        The front, sorted by the first objective, the best first. Of several candidates with the
+        same values it holds the first.
     """
-    if not candidates:
-        return []
-
-    def dominates(a: SCCandidate, b: SCCandidate) -> bool:
-        a_vals = (a.accuracy, -a.total_luts, -a.total_power_mw)
-        b_vals = (b.accuracy, -b.total_luts, -b.total_power_mw)
-        better_in_any = False
-        for av, bv in zip(a_vals, b_vals):
-            if av < bv:
-                return False
-            if av > bv:
-                better_in_any = True
-        return better_in_any
-
-    front = []
-    for c in candidates:
-        dominated = False
-        for other in candidates:
-            if other is not c and dominates(other, c):
-                dominated = True
-                break
-        if not dominated:
-            front.append(c)
-
-    # Compute crowding distance for diversity
-    if len(front) >= 3:
-        _assign_crowding_distance(front)
-
-    return front
+    points = _points(candidates, objectives)
+    front = best(points, [0.0] * len(points))
+    for i, distance in zip(front, crowding_distance([points[i] for i in front]), strict=True):
+        candidates[i].crowding_distance = distance
+    return [candidates[i] for i in front]
 
 
-def _assign_crowding_distance(front: List[SCCandidate]) -> None:
-    """Assign NSGA-II crowding distance to Pareto front members."""
-    n = len(front)
-    for c in front:
-        c.crowding_distance = 0.0
-
-    for attr in ("accuracy", "total_luts", "total_power_mw"):
-        front.sort(key=lambda c: getattr(c, attr))
-        front[0].crowding_distance = float("inf")
-        front[-1].crowding_distance = float("inf")
-        obj_range = getattr(front[-1], attr) - getattr(front[0], attr)
-        if obj_range == 0:
-            continue
-        for i in range(1, n - 1):
-            diff = getattr(front[i + 1], attr) - getattr(front[i - 1], attr)
-            front[i].crowding_distance += diff / obj_range
+def _points(
+    candidates: Sequence[SCCandidate],
+    objectives: Sequence[str] = ("accuracy", "total_luts", "total_power_mw"),
+) -> list[tuple[float, ...]]:
+    """Return the objectives of each candidate as values that are better the smaller they are."""
+    return [
+        tuple(
+            -getattr(c, name) if name in _MORE_IS_BETTER else getattr(c, name)
+            for name in objectives
+        )
+        for c in candidates
+    ]
 
 
 # ── Evolutionary NAS ─────────────────────────────────────────────────
 
 
+#: Lengths that a new layer can get, as far as the objective allows them.
+_LENGTHS = (64, 128, 256, 512, 1024, 2048, 4096)
+
+
 class EvolutionaryNAS:
-    """µ+λ evolutionary search with tournament selection."""
+    """Evolutionary search with the selection of NSGA-II over accuracy, LUTs and power.
+
+    Parameters
+    ----------
+    objective : NASObjective
+        Least accuracy, and what a layer may be built from.
+    budget : FPGAResourceBudget
+        Resources that a candidate may use.
+    population_size : int, default=50
+        Candidates that survive a generation, and new ones in each.
+    num_generations : int, default=100
+        Most generations after the first, random one.
+    mutation_rate : float, default=0.3
+        Share of the new candidates that come from one changed parent; the others mix two.
+    seed : int, default=42
+        Seed of the random numbers. The same seed gives the same result.
+    convergence_patience : int, default=0
+        End after this many generations without a better fitness, or 0 to go through all.
+    surrogate_optimizer : Any | None, default=None
+        Optimiser that chooses lengths and decorrelators and estimates the accuracy in place of the
+        formula. The resources still come from the formulas. A
+        :class:`~sc_neurocore.optimizer.surrogate_sc_optimizer.SurrogateSCOptimizer` needs
+        ``decorrelators=("LFSR", "Sobol", "Halton")`` and ``modes=("SC", "Hybrid")``.
+
+    Raises
+    ------
+    ValueError
+        If the population is empty or the number of generations is negative.
+    """
 
     def __init__(
         self,
@@ -301,6 +362,8 @@ class EvolutionaryNAS:
         convergence_patience: int = 0,
         surrogate_optimizer: Any | None = None,
     ):
+        if population_size < 1 or num_generations < 0:
+            raise ValueError("population_size must be at least 1 and num_generations at least 0")
         self.objective = objective
         self.budget = budget
         self.pop_size = population_size
@@ -311,6 +374,9 @@ class EvolutionaryNAS:
         self.evaluator = SCFitnessEvaluator(seed)
         self.surrogate_optimizer = surrogate_optimizer
         self.history: List[Dict[str, Any]] = []
+        self._known: set[str] = set()
+        shortest, longest = objective.min_bitstream_length, objective.max_bitstream_length
+        self._lengths = [n for n in _LENGTHS if shortest <= n <= longest] or [shortest]
 
     def _random_layer(self) -> LayerConfig:
         neuron_types = self.objective.allowed_neuron_types
@@ -318,7 +384,7 @@ class EvolutionaryNAS:
         return LayerConfig(
             neurons=int(self.rng.choice([16, 32, 64, 128, 256])),
             neuron_type=neuron_types[int(self.rng.integers(0, len(neuron_types)))],
-            bitstream_length=int(self.rng.choice([64, 128, 256, 512, 1024, 2048, 4096])),
+            bitstream_length=int(self.rng.choice(self._lengths)),
             decorrelation=decorrelators[int(self.rng.integers(0, len(decorrelators)))],
         )
 
@@ -376,82 +442,107 @@ class EvolutionaryNAS:
         c.evaluate_resources()
         return c
 
-    def _tournament_select(self, population: List[SCCandidate], k: int = 3) -> SCCandidate:
-        if _HAS_RUST_EVO and len(population) > 20:
-            fitness = [c.fitness for c in population]
-            indices = py_evo_tournament(fitness, 1, k, int(self.rng.integers(0, 2**32)))
-            return population[int(indices[0])]
-        k_sel = min(k, len(population))
-        sel_idx = self.rng.choice(len(population), size=k_sel, replace=False)
-        candidates = [population[int(i)] for i in sel_idx]
-        return max(candidates, key=lambda c: c.fitness)
-
     def _evaluate_candidate(self, candidate: SCCandidate) -> SCCandidate:
-        """Evaluate a candidate through the configured NAS scoring path."""
+        """Return the candidate with its accuracy, its excess and its fitness."""
+        refused = False
         if self.surrogate_optimizer is not None:
             from sc_neurocore.nas.surrogate_bridge import evaluate_candidate_with_surrogate
 
-            return evaluate_candidate_with_surrogate(
-                candidate,
-                self.surrogate_optimizer,
-                budget=self.budget,
-            ).candidate
+            evaluation = evaluate_candidate_with_surrogate(candidate, self.surrogate_optimizer)
+            candidate, refused = evaluation.candidate, not evaluation.report.feasible
+        else:
+            self.evaluator.evaluate(candidate)
 
-        acc = self.evaluator.evaluate(candidate)
-        penalty = 0.0 if candidate.meets_budget(self.budget) else 0.5
-        candidate.fitness = acc - penalty
+        limits = self.budget
+        uses = [
+            (candidate.total_luts, limits.max_luts),
+            (candidate.total_ffs, limits.max_ffs),
+            (candidate.total_dsp, limits.max_dsp),
+            (candidate.total_bram_kb, limits.max_bram_kb),
+            (candidate.total_power_mw, limits.max_power_mw),
+        ]
+        candidate.excess = (
+            sum(max(used - limit, 0) / max(limit, 1) for used, limit in uses)
+            + max(self.objective.min_accuracy - candidate.accuracy, 0.0)
+            + refused
+        )
+        candidate.fitness = candidate.accuracy - (0.5 if candidate.excess else 0.0)
         return candidate
 
+    def _new(self, draw: Callable[[], SCCandidate]) -> List[SCCandidate]:
+        """Draw candidates until a generation of unknown ones is evaluated."""
+        found: List[SCCandidate] = []
+        for _ in range(_DRAWS * self.pop_size):
+            candidate = draw()
+            if candidate.fingerprint not in self._known:
+                self._known.add(candidate.fingerprint)
+                found.append(self._evaluate_candidate(candidate))
+                if len(found) == self.pop_size:
+                    break
+        return found
+
+    def _ranked(self, population: List[SCCandidate]) -> List[SCCandidate]:
+        """Return the population from best to worst."""
+        order = ranked(_points(population), [c.excess for c in population])
+        return [population[i] for i in order]
+
+    def _child(self, population: List[SCCandidate], gen: int) -> SCCandidate:
+        """Return a changed parent or a mixture of two; each parent is the best of three drawn."""
+
+        def parent() -> SCCandidate:
+            """Return the best of three members drawn at random."""
+            return population[int(self.rng.integers(0, len(population), size=3).min())]
+
+        if self.rng.random() < self.mutation_rate:
+            return self._mutate(parent(), gen)
+        return self._crossover(parent(), parent(), gen)
+
     def search(self) -> List[SCCandidate]:
-        """Run the evolutionary search. Returns the final Pareto front."""
-        population = [self._random_candidate(0) for _ in range(self.pop_size)]
+        """Run the search. A second call begins anew and goes on with the random numbers.
 
-        population = [self._evaluate_candidate(c) for c in population]
-
+        Returns
+        -------
+        List[SCCandidate]
+            Of all evaluated candidates within the limits those that no other one beats, the most
+            accurate first. The list is empty when nothing keeps the limits.
+        """
+        self.history = []
+        self._known = set()
+        population = self._ranked(self._new(lambda: self._random_candidate(0)))
+        evaluated = list(population)
         stale_count = 0
         prev_best = -1.0
 
         for gen in range(1, self.num_generations + 1):
-            offspring = []
-            for _ in range(self.pop_size):
-                if self.rng.random() < self.mutation_rate:
-                    parent = self._tournament_select(population)
-                    child = self._mutate(parent, gen)
-                else:
-                    p1 = self._tournament_select(population)
-                    p2 = self._tournament_select(population)
-                    child = self._crossover(p1, p2, gen)
-                offspring.append(self._evaluate_candidate(child))
+            offspring = self._new(lambda: self._child(population, gen))
+            evaluated += offspring
+            population = self._ranked(population + offspring)[: self.pop_size]
 
-            combined = population + offspring
-            combined.sort(key=lambda c: c.fitness, reverse=True)
-            population = combined[: self.pop_size]
-
-            best = population[0]
+            top = max(population, key=lambda c: c.fitness)
             self.history.append(
                 {
                     "generation": gen,
-                    "best_fitness": best.fitness,
-                    "best_accuracy": best.accuracy,
-                    "best_luts": best.total_luts,
-                    "best_dsp": best.total_dsp,
-                    "best_bram_kb": best.total_bram_kb,
-                    "best_power": best.total_power_mw,
+                    "best_fitness": top.fitness,
+                    "best_accuracy": top.accuracy,
+                    "best_luts": top.total_luts,
+                    "best_dsp": top.total_dsp,
+                    "best_bram_kb": top.total_bram_kb,
+                    "best_power": top.total_power_mw,
                     "pop_size": len(population),
                 }
             )
 
             # Convergence detection
             if self.convergence_patience > 0:
-                if abs(best.fitness - prev_best) < 1e-8:
+                if abs(top.fitness - prev_best) < 1e-8:
                     stale_count += 1
                 else:
                     stale_count = 0
-                prev_best = best.fitness
+                prev_best = top.fitness
                 if stale_count >= self.convergence_patience:
                     break
 
-        return pareto_front(population)
+        return pareto_front([c for c in evaluated if not c.excess])
 
 
 # ── NAS Report ───────────────────────────────────────────────────────
@@ -502,7 +593,30 @@ def run_nas(
     convergence_patience: int = 0,
     surrogate_optimizer: Any | None = None,
 ) -> NASReport:
-    """Run an SC-NAS search and return its report."""
+    """Run the search of :class:`EvolutionaryNAS` and time it.
+
+    Parameters
+    ----------
+    objective : Optional[NASObjective], default=None
+        Least accuracy, and what a layer may be built from. None stands for the defaults.
+    budget : Optional[FPGAResourceBudget], default=None
+        Resources that a candidate may use. None stands for the defaults.
+    population_size : int, default=50
+        Candidates that survive a generation, and new ones in each.
+    num_generations : int, default=100
+        Most generations after the first, random one.
+    seed : int, default=42
+        Seed of the random numbers. The same seed gives the same front.
+    convergence_patience : int, default=0
+        End after this many generations without a better fitness, or 0 to go through all.
+    surrogate_optimizer : Any | None, default=None
+        Optimiser that chooses lengths and decorrelators and estimates the accuracy.
+
+    Returns
+    -------
+    NASReport
+        The front, the best candidate of each generation and the time.
+    """
     obj = objective or NASObjective()
     bgt = budget or FPGAResourceBudget()
     engine = EvolutionaryNAS(

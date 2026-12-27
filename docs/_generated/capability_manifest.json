@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6108
+    "test_files": 6107
   },
   "documentation": {
     "public_pages": [
@@ -6952,7 +6952,6 @@
       "tests/test_naive_bayes_decode.py",
       "tests/test_narrow_exponential_ranges.py",
       "tests/test_nas/darts_sc_nas_support.py",
-      "tests/test_nas/sc_nas_engine_support.py",
       "tests/test_nas/test_darts_sc_nas_bitstream_candidate.py",
       "tests/test_nas/test_darts_sc_nas_sc_mixed_op.py",
       "tests/test_nas/test_darts_sc_nas_scnas_network.py",
@@ -6962,7 +6961,6 @@
       "tests/test_nas/test_sc_nas_engine_pareto_front.py",
       "tests/test_nas/test_sc_nas_engine_sc_candidate.py",
       "tests/test_nas/test_sc_nas_engine_sc_fitness_evaluator.py",
-      "tests/test_nas/test_sc_nas_engine_scnas_engine_edge_branches.py",
       "tests/test_nas/test_sc_nas_engine_without_the_engine.py",
       "tests/test_nas/test_surrogate_bridge.py",
       "tests/test_nas_architecture.py",
@@ -7303,6 +7301,7 @@
       "tests/test_optimizer/test_sc_optimizer_free_tests.py",
       "tests/test_optimizer/test_sc_optimizer_optimization.py",
       "tests/test_optimizer/test_sc_optimizer_resource_estimation.py",
+      "tests/test_optimizer/test_surrogate_sc_choices.py",
       "tests/test_optimizer/test_surrogate_sc_optimizer.py",
       "tests/test_optimizer/test_synthesis_evidence_cli.py",
       "tests/test_optimizer_resource_compiled_fit.py",

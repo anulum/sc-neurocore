@@ -84,8 +84,25 @@ def _values(front: list[Architecture]) -> list[tuple[float, float]]:
 def test_the_search_finds_the_front_of_a_space_that_can_be_counted(seed: int) -> None:
     """The front equals the one of a comparison of every network with every other."""
     space = _small_space()
-    result = nas(space, "artix7", population_size=10, generations=10, accuracy_fn=_score, seed=seed)
+    result = nas(space, "artix7", population_size=20, generations=15, accuracy_fn=_score, seed=seed)
     assert _values(result.pareto_front) == _best(_every_network(space))
+
+
+def test_the_search_finds_more_than_drawing_at_random() -> None:
+    """A fifth of a space of 1024 networks holds most of the front when the search chooses it."""
+    space = _small_space()
+    space.min_layers = space.max_layers = 3
+    whole = set(_best(_every_network(space)))
+    chosen = drawn = 0
+    for seed in range(8):
+        search = nas(space, "artix7", 20, 9, max_luts=10**9, accuracy_fn=_score, seed=seed)
+        chance = nas(space, "artix7", 200, 0, max_luts=10**9, accuracy_fn=_score, seed=seed)
+        assert search.total_evaluations <= chance.total_evaluations == 200
+        chosen += len(whole & set(_values(search.pareto_front)))
+        drawn += len(whole & set(_values(chance.pareto_front)))
+    assert space.space_size == 1024
+    assert chosen >= 0.7 * 8 * len(whole)
+    assert chosen > 1.5 * drawn
 
 
 def test_every_network_is_evaluated_once() -> None:

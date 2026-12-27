@@ -69,7 +69,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `energy_accounting/` | `HardwareCostModel.memory_write_pj`; `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
 | `debug/sc_scope.py`, `control/adaptive_loop.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; `AdaptiveLoopConfig.enable_logging` | Open |
 | `analog_bridge/`, `spintronic/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range`; `SpintronicDeviceConfig.retention_years` | Open |
-| `nas/`, `evo_substrate/`, `continual/`, `distillation/` | `NASObjective.min_accuracy`; `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `PlasticityConfig.homeostatic_target`; `SelfDistiller.T_student` | Open |
+| `evo_substrate/`, `continual/`, `distillation/` | `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `PlasticityConfig.homeostatic_target`; `SelfDistiller.T_student` | Open |
 | `audio/ssgf_engine.py` | `SSGFConfig.K_base`, `K_alpha` | Open |
 | `network/sc_compte_wm.py`, `spike_codec/` | `SCCompteProtocolSpec.delay_duration_ms`, `distractor_delay_ms`; `NativeWaveformOptions.denoise_background` | Open |
 | `adapters/holonomic/` | `encode(domain_state)` in all sixteen adapters, `keystone_frequency` in the resonance kernel, and eleven parameters such as `sec_lambda`, `hrv_resonance` and `zeta_source` | Open |

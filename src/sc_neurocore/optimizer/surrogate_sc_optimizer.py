@@ -149,8 +149,41 @@ class _RidgeSurrogate:
         return prediction
 
 
+def _chosen(name: str, wanted: Iterable[str], known: tuple[str, ...]) -> tuple[str, ...]:
+    """Return the wanted entries in the order of the known ones, or refuse none and unknown ones."""
+    entries = set(wanted)
+    if not entries or not entries <= set(known):
+        raise ValueError(f"{name} must be some of {known}, got {sorted(entries)}")
+    return tuple(entry for entry in known if entry in entries)
+
+
 class SurrogateSCOptimizer:
-    """Compiler optimiser using a learned surrogate over SC design points."""
+    """Compiler optimiser using a learned surrogate over SC design points.
+
+    Parameters
+    ----------
+    target : TargetHardwareProfile
+        Budget and preferences of the target.
+    bitstream_options : Iterable[int], default=(64, 128, 256, 512, 1024, 2048)
+        Lengths of a bitstream to choose from.
+    precision_options : Iterable[int], default=(4, 6, 8, 12, 16)
+        Bits of a weight to choose from.
+    lfsr_polynomials : Iterable[str], default=_LFSR_POLYNOMIALS
+        Polynomials to choose from where a layer uses LFSRs.
+    observations : Iterable[BenchmarkObservation], default=()
+        Measured design points, which count more than the modelled ones.
+    decorrelators : Iterable[str], default=_DECORRELATORS
+        Decorrelators to choose from: 'None', 'LFSR', 'Sobol', 'Halton' and 'SCC_Decorrelator'.
+        An architecture search knows 'LFSR', 'Sobol' and 'Halton' only.
+    modes : Iterable[str], default=_MODES
+        Modes to choose from: 'SC', 'Hybrid' and 'Deterministic'. A deterministic layer has no
+        decorrelator and a length of 1.
+
+    Raises
+    ------
+    ValueError
+        If no decorrelator or no mode is given, or an unknown one.
+    """
 
     def __init__(
         self,
@@ -160,12 +193,16 @@ class SurrogateSCOptimizer:
         precision_options: Iterable[int] = (4, 6, 8, 12, 16),
         lfsr_polynomials: Iterable[str] = _LFSR_POLYNOMIALS,
         observations: Iterable[BenchmarkObservation] = (),
+        decorrelators: Iterable[str] = _DECORRELATORS,
+        modes: Iterable[str] = _MODES,
     ) -> None:
         self.target = target
         self.bitstream_options = tuple(sorted({int(v) for v in bitstream_options}))
         self.precision_options = tuple(sorted({int(v) for v in precision_options}))
         self.lfsr_polynomials = tuple(lfsr_polynomials)
         self.observations = tuple(observations)
+        self.decorrelators = _chosen("decorrelators", decorrelators, _DECORRELATORS)
+        self.modes = _chosen("modes", modes, _MODES)
         self._base = SCOptimizer(target.budget)
         self._surrogate = _RidgeSurrogate()
         self._training_points = 0
@@ -266,7 +303,7 @@ class SurrogateSCOptimizer:
         return ranked
 
     def _candidate_grid(self, layer: LayerProfile) -> Iterable[_Candidate]:
-        for mode in _MODES:
+        for mode in self.modes:
             if mode == "Deterministic":
                 yield _Candidate(
                     mac_count=layer.mac_count,
@@ -280,7 +317,7 @@ class SurrogateSCOptimizer:
                 continue
             for length in self.bitstream_options:
                 for precision in self.precision_options:
-                    for decorrelator in _DECORRELATORS:
+                    for decorrelator in self.decorrelators:
                         polys = self.lfsr_polynomials if decorrelator == "LFSR" else ("none",)
                         for polynomial in polys:
                             yield _Candidate(

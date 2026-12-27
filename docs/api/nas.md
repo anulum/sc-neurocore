@@ -26,12 +26,16 @@ function of yours, LUTs and energy from the [energy model](energy.md).
 
 ## Hardware-Aware SC-NAS Engine
 
-`sc_neurocore.nas.sc_nas_engine` provides the evolutionary SC-NAS surface used
-for bitstream-length, decorrelator, neuron-family, and FPGA-resource search.
-It evaluates candidate resource estimates, extracts a Pareto front, emits
-SystemVerilog parameter shells for selected candidates, and can route
-tournament selection through the optional Rust extension when that extension is
-available at import time.
+`sc_neurocore.nas.sc_nas_engine` searches layer widths, neuron models, bitstream lengths and decorrelators under
+limits of LUTs, flip-flops, DSP blocks, block RAM and power. It selects as the search above does, over accuracy, LUTs
+and power, and returns only networks that keep every limit and the least accuracy of `NASObjective`. When nothing
+keeps them the front is empty. The same seed gives the same front, with and without the Rust engine.
+
+Accuracy and resources come from formulas whose factors are assumptions, not from a simulation or a synthesis: the
+accuracy falls with the variance of the bitstreams and knows no task. Use the front to choose what to train and to
+synthesise, not as a result. A `SurrogateSCOptimizer` can estimate the accuracy and choose lengths and decorrelators
+instead. Give it `decorrelators=("LFSR", "Sobol", "Halton")` and `modes=("SC", "Hybrid")`, because a layer of this
+search knows no other ones. `NASVerilogEmitter` writes SystemVerilog parameter shells for selected candidates.
 
 ::: sc_neurocore.nas.sc_nas_engine
     options:
