@@ -518,7 +518,6 @@
 "src/sc_neurocore/experiments/quantum_neuromorphic_demo.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/spatial_generative_demo.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/system_level_demo.py" = { D100 = 1, D103 = 1 }
-"src/sc_neurocore/experiments/tcbo_demo_engine.py" = { D100 = 1, D101 = 2, D102 = 12, D103 = 2 }
 "src/sc_neurocore/explain/spike_explain.py" = { DOC105 = 5, DOC203 = 1 }
 "src/sc_neurocore/explainability/explainability.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 13, DOC203 = 7, DOC601 = 3, DOC602 = 4, DOC603 = 7, DOC605 = 5 }
 "src/sc_neurocore/export/compiler_export.py" = { DOC301 = 1 }
@@ -1194,7 +1193,6 @@
 "src/sc_neurocore/verification/snn_standard.py" = { D105 = 3 }
 "src/sc_neurocore/verification/temporal_properties.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 5, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/viz/neuro_art.py" = { D100 = 1, D200 = 1, D205 = 1, D401 = 1 }
-"src/sc_neurocore/viz/plots.py" = { D401 = 2, DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/viz/web_viz.py" = { D100 = 1, D102 = 1, D200 = 1 }
 "src/sc_neurocore/world_model/_lgssm_em.py" = { DOC105 = 1 }
 "src/sc_neurocore/world_model/_lgssm_filter.py" = { DOC105 = 1 }
