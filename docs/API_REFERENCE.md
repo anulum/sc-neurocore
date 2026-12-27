@@ -36541,13 +36541,30 @@ with use parameter u_se using unconditionally stable exponential recovery.
   - Compute effective weight scaling given pre-synaptic spikes.
 
 ### Class `StructuralPlasticity`
-Activity-dependent synapse creation and elimination.
+Remove weak synapses and start new ones in empty places of a projection.
 
-Grows new synapses between correlated neurons and prunes weak ones.
+A call sets every weight whose size is below ``prune_threshold`` to zero. It then puts new weak
+weights into places drawn at random among the empty ones, never more than it removed. The
+choice looks at the weights only: the activity of the neurons plays no part in it.
+
+Parameters
+----------
+growth_rate : float, default=0.001
+    Share of all stored weights that one call may start, from 0 to 1. At least one is started
+    when the rate is above zero and a weight was removed.
+prune_threshold : float, default=0.01
+    Size below which a weight is removed.
+rng : np.random.Generator | int | None, default=None
+    Source of the random places and weights, or its seed. ``None`` uses NumPy's global state.
+
+Raises
+------
+ValueError
+    If ``growth_rate`` lies outside its range or ``prune_threshold`` is negative.
 
 - **__init__**(growth_rate, prune_threshold, rng)
 - **update**(projection)
-  - Grow or prune synapses in a Projection based on activity.
+  - Remove the weak weights of a projection and start new ones.
 
 ---
 
@@ -36593,12 +36610,14 @@ Log metrics to a CSV file (no dependencies).
 ## Module `learning.federated`
 
 ### Class `FederatedAggregator`
-Privacy-preserving federated learning using SC bitstreams.
+Join the gradient bitstreams of several clients.
+
+The caller sees every bitstream. The class keeps nothing between calls.
 
 - **aggregate_gradients**(client_gradients)
   - Aggregate gradient bitstreams from multiple clients by majority vote.
 - **secure_sum_protocol**(client_gradients)
-  - Sum client bitstreams as a secure-aggregation surrogate.
+  - Add the bitstreams of all clients place by place.
 
 ---
 

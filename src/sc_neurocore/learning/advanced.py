@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Advanced plasticity: BPTT, eligibility traces, R-STDP, meta-learning, STP
+# SC-NeuroCore — Advanced plasticity: BPTT, eligibility traces, reward learning, meta-learning, STP
 
 """Advanced plasticity rules beyond STDP.
 
@@ -762,9 +762,26 @@ class ShortTermPlasticity:
 
 
 class StructuralPlasticity:
-    """Activity-dependent synapse creation and elimination.
+    """Remove weak synapses and start new ones in empty places of a projection.
 
-    Grows new synapses between correlated neurons and prunes weak ones.
+    A call sets every weight whose size is below ``prune_threshold`` to zero. It then puts new weak
+    weights into places drawn at random among the empty ones, never more than it removed. The
+    choice looks at the weights only: the activity of the neurons plays no part in it.
+
+    Parameters
+    ----------
+    growth_rate : float, default=0.001
+        Share of all stored weights that one call may start, from 0 to 1. At least one is started
+        when the rate is above zero and a weight was removed.
+    prune_threshold : float, default=0.01
+        Size below which a weight is removed.
+    rng : np.random.Generator | int | None, default=None
+        Source of the random places and weights, or its seed. ``None`` uses NumPy's global state.
+
+    Raises
+    ------
+    ValueError
+        If ``growth_rate`` lies outside its range or ``prune_threshold`` is negative.
     """
 
     def __init__(
@@ -781,12 +798,12 @@ class StructuralPlasticity:
         self._rng = _resolve_rng(rng)
 
     def update(self, projection: Any) -> None:
-        """Grow or prune synapses in a Projection based on activity.
+        """Remove the weak weights of a projection and start new ones.
 
         Parameters
         ----------
         projection : Any
-            Projection to modify.
+            Projection whose ``data`` is changed in place. New weights lie between 0.001 and 0.05.
         """
         prune_mask = np.abs(projection.data) < self.prune_threshold
         projection.data[prune_mask] = 0.0

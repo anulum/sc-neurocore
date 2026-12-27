@@ -65,7 +65,9 @@ sequence length and reports the exact per-synapse bit count used by the HDL
 emitter.
 
 The first supported rule family is reward-modulated STDP with fixed-point
-saturation. The Python reference and optional Rust C-FFI wrapper share the same
+saturation. Two spikes in the same step count as a presynaptic spike right before
+a postsynaptic one. Because a trace decays by a right shift, it stops at the last
+value below `2 ** trace_decay_shift` and stays there until the next spike. The Python reference and optional Rust C-FFI wrapper share the same
 hardware domain: `weight_bits` is `1..=31`, `trace_bits` is `2..=30`,
 `reward_bits` is `1..=30`, learning and decay shifts are `0..=30`, and bool or
 non-integral aliases are rejected before state mutation or ctypes conversion.

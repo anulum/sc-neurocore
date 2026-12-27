@@ -195,12 +195,39 @@ class OnlineO1Synapse:
     def step(self, *, pre_spike: bool, post_spike: bool, reward: int) -> OnlineO1Snapshot:
         """Advance one streamed timestep and return the bounded state.
 
-        The rule uses pre-before-post eligibility:
+        The eligibility loses ``eligibility >> trace_decay_shift`` and gains
 
-        ``eligibility += post_spike * pre_trace - pre_spike * post_trace``
+        ``post_spike * pre_trace - pre_spike * post_trace``
 
-        The reward-gated weight update is an arithmetic right shift of the
-        product, then saturated into the unsigned weight range.
+        with the traces from before this step. When both neurons fire in the same step,
+        ``pre_trace`` counts as ``max_trace`` in this sum: the pair is taken as a presynaptic spike
+        right before a postsynaptic one.
+
+        A trace loses ``trace >> trace_decay_shift`` in a step and is set to ``max_trace`` by a
+        spike. Below ``2 ** trace_decay_shift`` the shift gives zero, so a trace and the eligibility
+        stay at their last small value until the next spike instead of reaching zero.
+
+        The weight then moves by ``(reward * eligibility) >> learning_shift`` and is held in its
+        unsigned range. The shift rounds towards minus infinity.
+
+        Parameters
+        ----------
+        pre_spike : bool
+            Whether the presynaptic neuron fired.
+        post_spike : bool
+            Whether the postsynaptic neuron fired.
+        reward : int
+            Reward of this step, held in the range of ``reward_bits``.
+
+        Returns
+        -------
+        OnlineO1Snapshot
+            Weight, traces and eligibility after the step.
+
+        Raises
+        ------
+        TypeError
+            If the reward is not an integer.
         """
         reward = _saturate(
             _require_integral(name="reward", value=reward),

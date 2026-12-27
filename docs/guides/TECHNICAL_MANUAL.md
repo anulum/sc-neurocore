@@ -284,7 +284,7 @@ These interfaces provide bridge points between real-world data and SC processing
 
 Federated and lifelong learning are implemented as separate modules to keep the core pipeline clean.
 
-- `FederatedAggregator` implements majority vote aggregation and a secure sum protocol for bitstream gradients.
+- `FederatedAggregator` implements the majority vote and the sum of bitstream gradients. It receives them in the clear.
 - `EWC_SCLayer` extends the learning layer with a consolidation step that captures important weights for lifelong learning.
 
 These implementations are prototypes. They are intended for experimentation and should be extended if used for real research.
@@ -431,7 +431,7 @@ The statistical tests often depend less on the seed and better reflect SC behavi
 
 ### 6.1 Federated learning
 
-Federated aggregation is implemented as a majority vote across client gradient bitstreams. This is a simple model that captures the robustness of SC representations. For real federated learning, you would integrate secure aggregation protocols and include client weighting based on data size or reliability.
+Federated aggregation is implemented as a majority vote across client gradient bitstreams. This is a simple model that captures the robustness of SC representations. Nothing protects the data of a client: the aggregator receives every bitstream in the clear. For real federated learning, you would integrate secure aggregation protocols and include client weighting based on data size or reliability.
 
 ### 6.2 Lifelong learning
 
