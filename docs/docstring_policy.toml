@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6543
+expected_file_count = 6544
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25943,6 +25943,10 @@ rationale = "The Poisson lanes load from a source checkout and compute."
 [[file]]
 path = "tests/test_poisson_backends.py"
 rationale = "The Poisson batch gives equal results on every lane."
+
+[[file]]
+path = "tests/test_hdl_native_tools.py"
+rationale = "Real programs run by the native command helper."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

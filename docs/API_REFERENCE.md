@@ -32456,7 +32456,7 @@ str
 ## Module `hdl.native_tools`
 
 ### Class `NativeExecutionError`
-Raised when a native compile or run fails or exceeds its time budget.
+Raised when a native command cannot start, fails or exceeds its time budget.
 
 
 ### Function `run_native_command(command, *, timeout_seconds, accepted_codes)`
@@ -32468,11 +32468,36 @@ command : list&#91;str&#93;
     Executable and ordered arguments.
 timeout_seconds : float
     Wall-clock limit for the invocation.
-accepted_codes : tuple&#91;int, ...&#93;, default (0,)
+accepted_codes : tuple&#91;int, ...&#93;, default=(0,)
     Exit statuses to return to the caller for interpretation.
+
+Returns
+-------
+subprocess.CompletedProcess&#91;str&#93;
+    The finished command and its output, read as UTF-8; a byte that is no part
+    of it becomes the replacement character.
+
+Raises
+------
+NativeExecutionError
+    The command cannot be started, does not end in time or ends with another
+    status.
 
 ### Function `native_tool_version(path, name)`
 Return the first version line a tool prints, or a stable placeholder.
+
+Parameters
+----------
+path : str
+    The tool's executable.
+name : str
+    Its name, which decides how it is asked for its version.
+
+Returns
+-------
+str
+    At most 200 characters of the first line, or ``available-version-unreported``
+    for a tool that prints nothing, fails or cannot be started.
 
 ---
 

@@ -470,7 +470,6 @@
 "src/sc_neurocore/hardware/resource_estimator.py" = { D400 = 1, D406 = 3, D407 = 3 }
 "src/sc_neurocore/hdl/aer_priority_queue_reference.py" = { D102 = 4, D202 = 6 }
 "src/sc_neurocore/hdl/binding.py" = { DOC105 = 3, DOC501 = 3, DOC503 = 3 }
-"src/sc_neurocore/hdl/native_tools.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/hdl/resources.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/hdl_gen/_bus_wrappers.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/hdl_gen/_live_parameter_bank.py" = { DOC501 = 1, DOC503 = 1 }

@@ -11,28 +11,26 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 from dataclasses import replace
+from pathlib import Path
 from typing import cast
 
 import pytest
 
 from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.studio.bit_true_execution import NativeExecutionError, resolve_native_tool
 from sc_neurocore.studio.model_compile_configuration import (
     ResolvedModelCompileConfiguration,
     resolve_model_compile_configuration,
 )
 from sc_neurocore.studio.model_cosim import (
     STUDIO_COSIM_PARITY_SCHEMA_VERSION,
-    _first_mismatch,
-    _parse_trace,
-    _resolve_tool,
-    _run_checked,
-    _tool_version,
     StimulusPhase,
+    run_equation_cosim,
     run_model_cosim,
     simulate_phases,
 )
+from tests.formal_proof_tools import program_before
 
 HAS_COSIM_TOOLS = all(shutil.which(tool) is not None for tool in ("gcc", "iverilog", "vvp"))
 
@@ -93,12 +91,14 @@ def test_model_cosim_rejects_integrator_without_bit_true_reference() -> None:
         run_model_cosim(configuration, current=10.0, n_steps=16)
 
 
-def test_model_cosim_rejects_unavailable_external_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_model_cosim_rejects_unavailable_external_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Identify the missing Icarus runtime before starting co-simulation."""
-    monkeypatch.setattr(
-        "sc_neurocore.studio.model_cosim._resolve_tool",
-        lambda name: None if name == "vvp" else f"/usr/bin/{name}",
-    )
+    for name in ("gcc", "iverilog"):
+        (tmp_path / name).write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
 
     with pytest.raises(RuntimeError, match="tools unavailable: vvp"):
         run_model_cosim(_map_configuration(), current=10.0, n_steps=16)
@@ -127,52 +127,69 @@ def test_model_cosim_rejects_unsupported_q_width(q_format: QFormat) -> None:
         run_model_cosim(configuration, current=1.0, n_steps=4)
 
 
-def test_model_cosim_tool_and_subprocess_failures_are_bounded(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.skipif(not HAS_COSIM_TOOLS, reason="GCC and Icarus Verilog are required")
+def test_model_cosim_rejects_incomplete_external_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Report unsupported tools and failed commands while tolerating absent version output."""
-    with pytest.raises(ValueError, match="Unsupported native tool"):
-        _resolve_tool("shell")
-
-    monkeypatch.setattr(
-        "sc_neurocore.hdl.native_tools.subprocess.run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess(
-            args=["gcc"], returncode=2, stdout="", stderr="compile\nfailed"
-        ),
-    )
-    with pytest.raises(RuntimeError, match="exited 2: compile failed"):
-        _run_checked(["/usr/bin/gcc"], timeout_seconds=1)
-
-    monkeypatch.setattr(
-        "sc_neurocore.hdl.native_tools.subprocess.run",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(FileNotFoundError()),
-    )
-    with pytest.raises(RuntimeError, match="command failed: gcc"):
-        _run_checked(["/usr/bin/gcc"], timeout_seconds=1)
-
-    assert _tool_version("/usr/bin/gcc", "gcc") == "available-version-unreported"
+    """Refuse a trace that ends early, also when the simulator prints a diagnostic instead."""
+    script = f"#!/bin/sh\n'{shutil.which('vvp')}' \"$@\" | head -n 5\necho diagnostic\n"
+    program_before(tmp_path / "bin", monkeypatch, "vvp", script)
+    # The 16 requested steps and the 56 steps of the stress schedule are one run.
+    with pytest.raises(RuntimeError, match="Studio RTL co-simulation emitted 5 of 72 trace rows"):
+        run_model_cosim(_map_configuration(), current=10.0, n_steps=16)
 
 
-def test_model_cosim_rejects_incomplete_external_trace() -> None:
-    """Reject truncated traces even when the simulator also emits diagnostics."""
-    with pytest.raises(RuntimeError, match="emitted 1 of 2 trace rows"):
-        _parse_trace("0 1\ndiagnostic", n_steps=2, n_signals=2, label="RTL")
-
-
+@pytest.mark.skipif(not HAS_COSIM_TOOLS, reason="GCC and Icarus Verilog are required")
 def test_model_cosim_reports_first_cycle_and_signal_mismatch() -> None:
-    """Report all differing signals at the first divergent cycle with both state vectors."""
-    mismatch = _first_mismatch(
-        [[0, 1, 2], [1, 4, 6]],
-        [[0, 1, 2], [0, 4, 5]],
-        ["spike_out", "v_out", "theta_out"],
+    """Compare a model with the RTL of one that resets and adapts half a unit higher."""
+    model = _map_configuration()
+    other = resolve_model_compile_configuration(
+        {
+            "model_name": "AdaptiveThresholdIFNeuron",
+            "integrator": "map",
+            "q_format": "Q8.8",
+            "params": {"v_reset": -64.5, "delta_theta": 5.5},
+        }
+    )
+    execution = run_equation_cosim(
+        model.neuron.to_equation_neuron(),
+        other.to_verilog,
+        q_format=model.q_format,
+        module_name=model.module_name,
+        configuration=model.to_public_dict(),
+        current=10.0,
+        n_steps=16,
     )
 
-    assert mismatch == {
-        "cycle": 2,
-        "reference": {"spike_out": 0, "v_out": 4, "theta_out": 5},
-        "rtl": {"spike_out": 1, "v_out": 4, "theta_out": 6},
-        "signals": ["spike_out", "theta_out"],
+    report = execution.report
+    assert report["bit_exact"] is False
+    # The two agree until the first spike, which only the largest input of the stress brings.
+    assert report["first_mismatch"] is None
+    stress = cast(dict[str, object], report["stress"])
+    assert stress["bit_exact"] is False
+    assert stress["first_mismatch"] == {
+        "cycle": 17,
+        "reference": {"spike_out": 1, "v_out": -65 * 256, "theta_out": (-50 + 5) * 256},
+        "rtl": {"spike_out": 1, "v_out": -16512, "theta_out": -11392},
+        "signals": ["v_out", "theta_out"],
     }
+    assert (-16512 / 256, -11392 / 256) == (-64.5, -50 + 5.5)
+
+
+@pytest.mark.skipif(not HAS_COSIM_TOOLS, reason="GCC and Icarus Verilog are required")
+def test_model_cosim_names_a_simulator_that_cannot_be_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A damaged simulator is a co-simulation that failed, like one that ends with an error."""
+    program_before(tmp_path / "bin", monkeypatch, "vvp", "not a program\n")
+    with pytest.raises(NativeExecutionError, match=r"^Native command failed: vvp\.$"):
+        run_model_cosim(_map_configuration(), current=10.0, n_steps=16)
+
+
+def test_only_the_tools_of_the_studio_are_looked_up() -> None:
+    """The lookup serves three named programs, not every command of the host."""
+    with pytest.raises(ValueError, match="Unsupported native tool 'shell'"):
+        resolve_native_tool("shell")
 
 
 @pytest.mark.parametrize(
