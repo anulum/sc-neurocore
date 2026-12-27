@@ -53,7 +53,8 @@ inhibition 5.0: excitatory 946 spikes, inhibitory 285
 
 - A weight is a current that the target gets in the step after the spike, in the unit of its model. Whether 2.0
   is much or little depends on the model.
-- An input needs a `target`. Without one it is ignored.
+- `target` names the population an input acts on. Without it the input goes to the first population of the network.
+- `run` refuses an input or a projection of a population that is not in the network.
 - `run` can be called again and goes on where it stopped. A different `dt` is refused then.
 
 `dt` is the clock of the network: it sets the number of steps and the probability of an input spike. It is not

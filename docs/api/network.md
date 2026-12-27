@@ -122,7 +122,11 @@ def run(
 ```
 
 - `duration` is in seconds; `dt` is the timestep in seconds. `n_steps` is
-  `int(round(duration/dt))`.
+  `int(round(duration/dt))`. `dt` is the clock of the network: monitors and
+  `PoissonInput` use it. It is not handed to the neurons, each model advances by
+  its own step. Choose the two alike, or rates come out wrong by their ratio.
+- Both ends of every projection must be in the network, else `run` raises
+  `ValueError`.
 - `backend` ∈ `{"auto", "python", "rust", "mpi"}`. `"rust"` raises if the
   engine wheel is not importable or Python-only semantics are present;
   `"auto"` silently falls back to Python.
@@ -393,10 +397,12 @@ adequately for typical sizes.
 | `PoissonInput(n, rate_hz, weight, dt, seed)` | `np.ndarray[n]` | `(rng.random < rate_hz·dt)·weight` |
 | `StepCurrent(onset, offset, amplitude)` | scalar `float` if `onset ≤ t < offset` else `0.0` | rectangular |
 
-Each stimulus carries a `target: Population | None` slot that the network
-populates when adding the stimulus to a population (the convenience pattern
-is to set `stim.target = pop` after construction). When `target is None`,
-the network broadcasts to `populations[0]`.
+Each stimulus has an attribute `target: Population | None`; set it after the
+construction, `stim.target = pop`. Without a target the stimulus acts on the
+first population of the network. `run` raises `ValueError` for a target outside
+the network, for a network without populations, and for a `PoissonInput` with
+more channels than its target has neurons. With fewer channels it drives the
+first neurons of the target.
 
 `PoissonInput` owns a `np.random.default_rng(seed)`; runs are deterministic
 when seeds are pinned. `TimedArray` and `StepCurrent` are deterministic by

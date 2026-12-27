@@ -269,6 +269,10 @@ class Network:
         and ``TrueNorthNeuron``. It has no stimulus input, and takes a
         projection's CSR arrays with one uniform delay, so embedded stimuli,
         per-synapse delays, ``weight_threshold`` and plasticity are refused too.
+
+        Every backend raises ``ValueError`` for an input or a projection of a
+        population that is not in this network, and for a ``PoissonInput`` with
+        more channels than its target has neurons.
         """
         if self._elapsed_steps and dt != self._clock_dt:
             raise ValueError(
@@ -276,6 +280,7 @@ class Network:
                 f"continuing at dt={dt} would break its time index. Build a new Network "
                 "for another dt"
             )
+        self._refuse_unconnected_parts()
         self._spike_gating = spike_gating
         start_step = self._elapsed_steps
         event_starts = {
@@ -301,6 +306,37 @@ class Network:
             for monitor, before in event_starts.items():
                 if id(monitor.population) in monitored_populations:
                     self._remember_spike_capture(monitor, start_step, before, dt, mpi_rank)
+
+    def _refuse_unconnected_parts(self) -> None:
+        """Refuse inputs and projections that would act on no neuron of this network."""
+        known = {id(population) for population in self.populations}
+        for stimulus in self.stimuli:
+            target = self._target_of(stimulus)
+            name = type(stimulus).__name__
+            if target is None:
+                raise ValueError(f"{name} has no population to act on")
+            if id(target) not in known:
+                raise ValueError(
+                    f"{name} acts on population {target.label!r}, which is not in this network"
+                )
+            if isinstance(stimulus, PoissonInput) and stimulus.n > target.n:
+                raise ValueError(
+                    f"PoissonInput has {stimulus.n} channels for the {target.n} neurons of "
+                    f"population {target.label!r}"
+                )
+        for projection in self.projections:
+            for role, population in (("source", projection.source), ("target", projection.target)):
+                if id(population) not in known:
+                    raise ValueError(
+                        f"the {role} of a projection, population {population.label!r}, "
+                        "is not in this network"
+                    )
+
+    def _target_of(self, stimulus: TimedArray | PoissonInput | StepCurrent) -> Population | None:
+        """Give the population an input acts on, the first one when it names none."""
+        if stimulus.target is None and self.populations:
+            return self.populations[0]
+        return stimulus.target
 
     def _remember_spike_capture(
         self,
@@ -526,15 +562,7 @@ class Network:
     ) -> None:
         """Inject stimulus currents into target populations."""
         for stim in self.stimuli:
-            target = stim.target
-            if target is None:
-                if self.populations:
-                    target = self.populations[0]
-                else:
-                    continue
-            pid = id(target)
-            if pid not in pop_to_currents:
-                continue
+            pid = id(self._target_of(stim))
             if isinstance(stim, PoissonInput):
                 pop_to_currents[pid][: stim.n] += stim.get_current(t, dt=dt)
             elif isinstance(stim, TimedArray):
@@ -550,10 +578,7 @@ class Network:
         """Propagate spikes through all projections."""
         for proj in self.projections:
             src_spikes = last_spikes.get(id(proj.source), np.zeros(proj.source.n, dtype=np.int8))
-            current = proj.propagate(src_spikes)
-            pid = id(proj.target)
-            if pid in pop_to_currents:
-                pop_to_currents[pid] += current
+            pop_to_currents[id(proj.target)] += proj.propagate(src_spikes)
 
     def _record(self, pop: Population, spikes: np.ndarray[Any, Any], t: int, dt: float) -> None:
         """Feed spikes/states to all monitors attached to this population."""

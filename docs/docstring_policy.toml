@@ -6658,7 +6658,7 @@ rationale = "MPIRunner partitioning, rank-local Rust dispatch and spike exchange
 
 [[file]]
 path = "tests/test_network_basic_network_backend_and_stimulus_branches.py"
-rationale = "Network backend dispatch guards without the engine and stimulus-routing edge branches."
+rationale = "Test what a network does with inputs, with parts of another network and without the engine."
 
 [[file]]
 path = "tests/test_network_monitor_fidelity.py"
