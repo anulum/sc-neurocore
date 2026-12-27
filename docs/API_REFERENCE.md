@@ -35321,13 +35321,32 @@ Privacy-preserving federated learning using SC bitstreams.
 ## Module `learning.lifelong`
 
 ### Class `EWC_SCLayer`
-Lifelong Learning Layer using Elastic Weight Consolidation (Approx).
+Learning layer with elastic weight consolidation (Kirkpatrick et al. 2017).
+
+While a new task is learnt, each weight is pulled back to its value at the end of the earlier tasks.
+The pull is the gradient of the penalty of equation 3::
+
+    ewc_lambda / 2 * sum(F * (w - w_star) ** 2)
+
+``F`` is the diagonal of the Fisher information: how much the earlier tasks depend on each weight.
+
+Attributes
+----------
+ewc_lambda : float, default=10.0
+    Weight of the earlier tasks against the new one.
+
+Notes
+-----
+`fisher_info` and `star_weights` hold ``F`` and ``w_star``, one row per neuron. Several tasks add up:
+the sum of their penalties is again one penalty, with the sum of the ``F`` and the mean of the
+weights, each counted by its ``F``.
 
 - **__post_init__**()
-- **consolidate_task**()
-  - Call after finishing a task.
+  - Build the layer without any task to protect.
+- **consolidate_task**(gradients)
+  - Protect the present weights; call it at the end of a task.
 - **apply_ewc_penalty**(step_size)
-  - Push weights back toward consolidated values, weighted by Fisher info.
+  - Pull the weights back towards those of the earlier tasks.
 
 ---
 

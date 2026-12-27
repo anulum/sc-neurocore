@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6579
+expected_file_count = 6581
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -263,6 +263,10 @@ rationale = "Deterministic closed-loop BCI template for HIL prototyping."
 [[file]]
 path = "src/sc_neurocore/ir/scnir_convert.py"
 rationale = "SC-NIR conversion that names both owners of one stream"
+
+[[file]]
+path = "src/sc_neurocore/learning/lifelong.py"
+rationale = "Learning layer that protects the weights of earlier tasks."
 
 [[file]]
 path = "src/sc_neurocore/model_zoo/configs.py"
@@ -671,6 +675,10 @@ rationale = "All six projections of the identity substrate have an effect, and a
 [[file]]
 path = "tests/test_intelligence_hdl_toolbox.py"
 rationale = "Contracts for the public intelligence HDL/numeric-format toolbox."
+
+[[file]]
+path = "tests/test_learning/test_lifelong.py"
+rationale = "Elastic weight consolidation against the equations of its paper."
 
 [[file]]
 path = "tests/test_learning_gradient_through_time.py"

@@ -435,7 +435,7 @@ Federated aggregation is implemented as a majority vote across client gradient b
 
 ### 6.2 Lifelong learning
 
-The EWC layer records a snapshot of weights and a simple importance measure (Fisher-like). This is used to limit catastrophic forgetting by discouraging changes to important weights. The current implementation is a scaffold; it shows how consolidation can be represented in an SC context, but it does not implement full EWC penalty logic. Use it as a starting point for research.
+`EWC_SCLayer` implements elastic weight consolidation (Kirkpatrick et al. 2017). `consolidate_task` stores the weights at the end of a task with their importance, the diagonal of the Fisher information of the gradients it is given; `apply_ewc_penalty` pulls the weights back towards them while the next task is learnt. Without gradients every weight counts alike. Several tasks add up to one penalty.
 
 ### 6.3 Transformers and attention
 

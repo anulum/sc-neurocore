@@ -152,8 +152,11 @@ when constructed with `autograd=True`.
 
 ## Lifelong (EWC)
 
-Elastic Weight Consolidation with active penalty: pushes drifted weights
-back toward consolidated values, weighted by Fisher information.
+Elastic weight consolidation (Kirkpatrick et al. 2017): while a new task is
+learnt, each weight is pulled back to its value at the end of the earlier
+tasks, the more so the more they depend on it. `consolidate_task` takes the
+gradients of the log-likelihood of the task's samples and computes the Fisher
+information from them; without gradients all weights count alike.
 
 ::: sc_neurocore.learning.lifelong
 

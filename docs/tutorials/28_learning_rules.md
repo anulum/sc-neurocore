@@ -290,13 +290,18 @@ print(projection.data.round(3))
 
 ## 12. Several tasks one after another
 
-`EWC_SCLayer` remembers the weights at the end of a task and pulls them back during the next one.
-The published method (Kirkpatrick et al. 2017) weighs the pull by the Fisher information; this
-layer uses the weight itself as a simple measure of importance:
+`EWC_SCLayer` keeps the weights that the earlier tasks need (elastic weight consolidation,
+Kirkpatrick et al. 2017). At the end of a task it takes the gradient of the log-likelihood for each
+sample; the mean of their squares is the Fisher information and says how much the task depends on
+each weight. During the next task `apply_ewc_penalty` pulls the weights back by that measure.
+
+Here the first task uses only two of the four inputs. A linear readout with Gaussian noise has the
+gradient `error * input`:
 
 ```python
 from sc_neurocore.learning.lifelong import EWC_SCLayer
 
+rng = np.random.default_rng(0)
 layer = EWC_SCLayer(n_inputs=4, n_neurons=2, ewc_lambda=10.0)
 
 def set_weights(value):
@@ -306,18 +311,24 @@ def set_weights(value):
             synapse.update_weight(value)
 
 set_weights(0.5)
-layer.consolidate_task()
-learned = layer.get_weights()
+inputs = rng.random((1000, 4)) * [1, 1, 0, 0]
+errors = rng.normal(size=(1000, 2))
+layer.consolidate_task(errors[:, :, None] * inputs[:, None, :])
+print("importance", layer.fisher_info[0].round(1))
+
 set_weights(1.0)
-for _ in range(50):
+for _ in range(200):
     layer.apply_ewc_penalty(step_size=0.01)
-print(f"distance before {np.abs(1.0 - learned).mean():.2f}, "
-      f"after {np.abs(layer.get_weights() - learned).mean():.2f}")
+print("weights   ", layer.get_weights()[0].round(1))
 ```
 
 ```text
-distance before 0.50, after 0.04
+importance [0.3 0.3 0.  0. ]
+weights    [0.5 0.5 1.  1. ]
 ```
+
+The weights of the two inputs in use go back to 0.5. The others are free for the new task. Without
+gradients, `consolidate_task()` protects all weights alike.
 
 ## Further reading
 
