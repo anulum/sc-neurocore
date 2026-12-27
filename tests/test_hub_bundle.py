@@ -71,7 +71,8 @@ def test_hub_manifest_is_offline_first_and_points_to_local_storage() -> None:
 
     assert manifest["schema_version"] == "sc-neurocore.self-hosted-hub.v1"
     assert manifest["services"]["studio"]["url"] == "http://127.0.0.1:8123"
-    assert "--host 0.0.0.0 --port 8123" in manifest["services"]["studio"]["command"]
+    command = manifest["services"]["studio"]["command"]
+    assert command.endswith("--host 0.0.0.0 --port 8123 --timeout-graceful-shutdown 5")
     assert manifest["services"]["studio"]["healthcheck"] == "http://127.0.0.1:8123/api/health"
     assert manifest["services"]["benchmark_runner"]["profile"] == "benchmark"
     assert manifest["service_contracts"]["studio"]["readiness_endpoint"] == "/api/health"

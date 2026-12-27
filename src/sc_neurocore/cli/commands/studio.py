@@ -15,6 +15,7 @@ import json
 import os
 import signal
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from types import FrameType
 from typing import Literal, cast
@@ -104,6 +105,24 @@ def _add_identity_file_argument(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _loopback_environment(port: int, default_origins: Iterable[str]) -> dict[str, str]:
+    """Return the environment with this port's origins, or raise ValueError for no port."""
+    if not 1 <= port <= 65535:
+        raise ValueError("Studio port must be in the range 1..65535.")
+    environment = dict(os.environ)
+    if not environment.get("SC_NEUROCORE_STUDIO_CORS_ORIGINS", "").strip():
+        environment["SC_NEUROCORE_STUDIO_CORS_ORIGINS"] = ",".join(
+            (*default_origins, f"http://127.0.0.1:{port}", f"http://localhost:{port}")
+        )
+    return environment
+
+
+def _require_loopback_origin(kind: str, port: int, admitted: Iterable[str]) -> None:
+    """Raise ValueError when the origins of this kind leave out the Studio's own URL."""
+    if f"http://127.0.0.1:{port}" not in admitted:
+        raise ValueError(f"Studio {kind} origins must include the selected loopback URL.")
+
+
 def run_studio(args: argparse.Namespace) -> int:
     """Launch the local Studio application.
 
@@ -128,6 +147,9 @@ def run_studio(args: argparse.Namespace) -> int:
     only while the server runs: the handler found before is restored when the
     server returns or raises, or the default action when the one found was not
     installed from Python.
+
+    A request that is still open after ``STUDIO_SHUTDOWN_GRACE_SECONDS``, such as a
+    live event stream, is cancelled, so it cannot keep the server running.
     """
     try:
         import uvicorn
@@ -141,27 +163,17 @@ def run_studio(args: argparse.Namespace) -> int:
 
     from sc_neurocore.studio.platform.settings import (
         DEFAULT_STUDIO_CORS_ORIGINS,
+        STUDIO_SHUTDOWN_GRACE_SECONDS,
         build_default_studio_runtime_settings,
     )
 
     try:
         port = int(args.port)
-        if not 1 <= port <= 65535:
-            raise ValueError("Studio port must be in the range 1..65535.")
-        runtime_env = dict(os.environ)
-        if not runtime_env.get("SC_NEUROCORE_STUDIO_CORS_ORIGINS", "").strip():
-            runtime_env["SC_NEUROCORE_STUDIO_CORS_ORIGINS"] = ",".join(
-                (
-                    *DEFAULT_STUDIO_CORS_ORIGINS,
-                    f"http://127.0.0.1:{port}",
-                    f"http://localhost:{port}",
-                )
-            )
-        settings = build_default_studio_runtime_settings(runtime_env)
-        if f"http://127.0.0.1:{port}" not in settings.cors_allowed_origins:
-            raise ValueError("Studio CORS origins must include the selected loopback URL.")
-        if f"http://127.0.0.1:{port}" not in settings.websocket_allowed_origins:
-            raise ValueError("Studio WebSocket origins must include the selected loopback URL.")
+        settings = build_default_studio_runtime_settings(
+            _loopback_environment(port, DEFAULT_STUDIO_CORS_ORIGINS)
+        )
+        _require_loopback_origin("CORS", port, settings.cors_allowed_origins)
+        _require_loopback_origin("WebSocket", port, settings.websocket_allowed_origins)
         settings.validate_bind_host("127.0.0.1")
         from sc_neurocore.studio import app as studio_app
 
@@ -178,7 +190,7 @@ def run_studio(args: argparse.Namespace) -> int:
     if not settings.enforce_route_policies or settings.allow_header_principal:
         print("UNPROTECTED local development: use the lab profile for identity-based access.")
     url, announcement = studio_entry(
-        f"http://127.0.0.1:{int(args.port)}",
+        f"http://127.0.0.1:{port}",
         studio_frontend_dir(studio_frontend_candidates(studio_app.__file__)),
         api_docs_enabled=settings.deployment_profile == "development",
     )
@@ -195,6 +207,7 @@ def run_studio(args: argparse.Namespace) -> int:
         host="127.0.0.1",
         port=port,
         log_level="warning",
+        timeout_graceful_shutdown=STUDIO_SHUTDOWN_GRACE_SECONDS,
         callback_notify=_open_browser_once,
     )
     server = uvicorn.Server(config)

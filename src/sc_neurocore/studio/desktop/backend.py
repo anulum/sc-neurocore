@@ -26,6 +26,7 @@ from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_worker_guard import arm_worker_guard
+from sc_neurocore.studio.platform.settings import STUDIO_SHUTDOWN_GRACE_SECONDS
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 
 
@@ -102,7 +103,7 @@ def main() -> int:
             config = uvicorn.Config(
                 application,
                 log_level="warning",
-                timeout_graceful_shutdown=5,
+                timeout_graceful_shutdown=STUDIO_SHUTDOWN_GRACE_SECONDS,
                 timeout_notify=0,
             )
 

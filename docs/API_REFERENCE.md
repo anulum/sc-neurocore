@@ -14103,6 +14103,9 @@ only while the server runs: the handler found before is restored when the
 server returns or raises, or the default action when the one found was not
 installed from Python.
 
+A request that is still open after ``STUDIO_SHUTDOWN_GRACE_SECONDS``, such as a
+live event stream, is cancelled, so it cannot keep the server running.
+
 ### Function `run_studio_backup_plan(args)`
 Emit the Studio durable-state backup and restore plan.
 

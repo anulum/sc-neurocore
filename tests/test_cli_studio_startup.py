@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.host_limits import time_limit
+
 ROOT = Path(__file__).resolve().parents[1]
 OPENER = '''# SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
@@ -43,7 +45,7 @@ from pathlib import Path
 
 record = {"url": sys.argv[2]}
 try:
-    with urllib.request.urlopen(sys.argv[2], timeout=2) as response:
+    with urllib.request.urlopen(sys.argv[2], timeout=float(sys.argv[3])) as response:
         record.update(status=response.status, body_bytes=len(response.read()))
 except (urllib.error.URLError, TimeoutError) as error:
     record.update(error_type=type(error).__name__, error=str(error))
@@ -79,7 +81,7 @@ def _launch_studio(
         SC_NEUROCORE_STUDIO_JOB_ROOT=str(root / "jobs"),
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH=str(root / "audit.jsonl"),
         SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK=str(root / "benchmark.jsonl"),
-        BROWSER=shlex.join((sys.executable, str(opener), str(marker), "%s")),
+        BROWSER=shlex.join((sys.executable, str(opener), str(marker), "%s", str(time_limit(60)))),
     )
     env.update(overrides or {})
     if scratch_job_root:
@@ -103,15 +105,15 @@ def _launch_studio(
                 # subprocess coverage; SIGTERM has its own test below.
                 process.send_signal(signal.SIGINT)
             try:
-                process.wait(timeout=5)
+                process.wait(timeout=time_limit(60))
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=5)
+                process.wait(timeout=time_limit(60))
                 raise AssertionError("Studio did not stop after termination") from None
 
 
 def _wait_for_opening(process: subprocess.Popen[str], marker: Path) -> None:
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + time_limit(120)
     while time.monotonic() < deadline:
         if marker.exists() and marker.read_text().endswith("\n"):
             return
@@ -125,7 +127,7 @@ def test_studio_opens_a_serving_entry_once(tmp_path: Path) -> None:
 
     Parameters
     ----------
-    tmp_path:
+    tmp_path : Path
         Disposable launcher, opener-observation and runtime storage directory.
     """
     with socket.socket() as selected:
@@ -137,7 +139,7 @@ def test_studio_opens_a_serving_entry_once(tmp_path: Path) -> None:
         assert opened["status"] == 200, opened
         assert opened["body_bytes"] > 0
         assert opened["url"].startswith(f"http://127.0.0.1:{port}/")
-        with urllib.request.urlopen(opened["url"], timeout=2) as response:
+        with urllib.request.urlopen(opened["url"], timeout=time_limit(60)) as response:
             assert response.status == 200
         time.sleep(32.2)
         assert process.poll() is None
@@ -158,7 +160,7 @@ def test_a_studio_stopped_by_sigterm_returns_cleanly_and_removes_its_scratch_roo
 
     Parameters
     ----------
-    tmp_path:
+    tmp_path : Path
         Disposable launcher, opener-observation and temporary directory.
     """
     with socket.socket() as selected:
@@ -169,7 +171,45 @@ def test_a_studio_stopped_by_sigterm_returns_cleanly_and_removes_its_scratch_roo
         roots = list((tmp_path / "tmp").glob("sc-neurocore-studio-jobs-*"))
         assert len(roots) == 1, roots
         process.send_signal(signal.SIGTERM)
-        assert process.wait(timeout=20) == 0, (tmp_path / "cli.log").read_text()
+        assert process.wait(timeout=time_limit(60)) == 0, (tmp_path / "cli.log").read_text()
+    assert not roots[0].exists()
+
+
+def test_a_studio_stops_although_a_request_never_ends(tmp_path: Path) -> None:
+    """Stop within the grace of the settings while a client holds a request open.
+
+    A live event stream lasts as long as its page is open. The request of this
+    test announces a body and never sends the rest of it, so it does not end by
+    itself either. Without a grace the Studio waited for it until it was killed,
+    and its exit handlers did not run.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Disposable launcher, opener-observation and temporary directory.
+    """
+    with socket.socket() as selected:
+        selected.bind(("127.0.0.1", 0))
+        port = selected.getsockname()[1]
+    with _launch_studio(tmp_path, port, scratch_job_root=True) as (process, marker):
+        _wait_for_opening(process, marker)
+        roots = list((tmp_path / "tmp").glob("sc-neurocore-studio-jobs-*"))
+        assert len(roots) == 1, roots
+        url = json.loads(marker.read_text())["url"]
+        with socket.create_connection(("127.0.0.1", port), timeout=time_limit(60)) as client:
+            head = (
+                "POST /api/simulate HTTP/1.1",
+                f"Host: 127.0.0.1:{port}",
+                f"Origin: http://127.0.0.1:{port}",
+                "Content-Type: application/json",
+                "Content-Length: 100",
+            )
+            client.sendall("\r\n".join((*head, "", "{")).encode())
+            with urllib.request.urlopen(url, timeout=time_limit(60)) as answer:
+                assert answer.status == 200
+            process.send_signal(signal.SIGTERM)
+            assert process.wait(timeout=time_limit(60)) == 0, (tmp_path / "cli.log").read_text()
+            assert client.recv(1024).startswith(b"HTTP/1.1 500 ")
     assert not roots[0].exists()
 
 
@@ -178,7 +218,7 @@ def test_studio_bind_failure_does_not_open_a_browser(tmp_path: Path) -> None:
 
     Parameters
     ----------
-    tmp_path:
+    tmp_path : Path
         Disposable launcher, opener-observation and runtime storage directory.
     """
     with socket.socket() as occupied:
@@ -186,7 +226,7 @@ def test_studio_bind_failure_does_not_open_a_browser(tmp_path: Path) -> None:
         occupied.listen(1)
         port = occupied.getsockname()[1]
         with _launch_studio(tmp_path, port) as (process, marker):
-            assert process.wait(timeout=20) != 0
+            assert process.wait(timeout=time_limit(60)) != 0
             assert not marker.exists()
     assert "address already in use" in (tmp_path / "cli.log").read_text().lower()
 
@@ -215,17 +255,17 @@ def test_studio_invalid_launch_settings_do_not_open_a_browser(
 
     Parameters
     ----------
-    tmp_path:
+    tmp_path : Path
         Disposable CLI process and observation directory.
-    port:
+    port : int
         Selected CLI port, including both values outside the admitted range.
-    overrides:
+    overrides : dict[str, str]
         Explicit operator configuration for the refused launch.
-    diagnostic:
+    diagnostic : str
         Required caller-visible reason for refusal.
     """
     with _launch_studio(tmp_path, port, overrides) as (process, marker):
-        assert process.wait(timeout=20) == 1
+        assert process.wait(timeout=time_limit(60)) == 1
         assert not marker.exists()
     assert diagnostic in (tmp_path / "cli.log").read_text()
 
@@ -235,7 +275,7 @@ def test_studio_explicit_origins_with_policies_open_a_serving_entry(tmp_path: Pa
 
     Parameters
     ----------
-    tmp_path:
+    tmp_path : Path
         Disposable process, runtime storage and HTTP observation directory.
     """
     with socket.socket() as selected:

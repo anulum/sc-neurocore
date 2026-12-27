@@ -46,7 +46,6 @@ max_complexity = 10
 "src/sc_neurocore/cli/commands/deploy.py::_deploy_model" = 14
 "src/sc_neurocore/cli/commands/formal.py::run_formal" = 39
 "src/sc_neurocore/cli/commands/scnir.py::run_scnir" = 19
-"src/sc_neurocore/cli/commands/studio.py::run_studio" = 11
 "src/sc_neurocore/compiler/_ir_equivalence_reference.py::build_reference" = 14
 "src/sc_neurocore/compiler/_verilog_folded_datapath.py::compile_to_datapath" = 25
 "src/sc_neurocore/compiler/_verilog_neuron_core.py::_build_neuron_core" = 27

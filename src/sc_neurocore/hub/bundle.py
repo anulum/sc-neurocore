@@ -31,7 +31,10 @@ from sc_neurocore.model_zoo import (
 )
 from sc_neurocore.model_zoo.model_zoo import PluginRegistry
 from sc_neurocore.model_zoo.pretrained import _REGISTRY as _PRETRAINED_REGISTRY
-from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from sc_neurocore.studio.platform.settings import (
+    STUDIO_SHUTDOWN_GRACE_SECONDS,
+    StudioRuntimeSettings,
+)
 
 SCHEMA_VERSION = "sc-neurocore.self-hosted-hub.v1"
 
@@ -479,7 +482,8 @@ def _offline_environment(config: HubBundleConfig) -> dict[str, str]:
 def _studio_container_command(config: HubBundleConfig) -> str:
     return (
         "python -m uvicorn sc_neurocore.studio.app:create_app "
-        f"--factory --host 0.0.0.0 --port {config.studio_port}"
+        f"--factory --host 0.0.0.0 --port {config.studio_port} "
+        f"--timeout-graceful-shutdown {STUDIO_SHUTDOWN_GRACE_SECONDS}"
     )
 
 
