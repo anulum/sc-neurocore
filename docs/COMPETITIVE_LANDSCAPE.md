@@ -126,50 +126,25 @@ quadrantChart
 
 ## 3. Performance Comparison
 
-### 3.1 Inference Throughput (single-sample, CPU)
+### 3.1 Throughput of one neuron
 
-Measured on Intel i5-11600K (AVX-512), Python 3.12.
+| SC-NeuroCore | Host | Steps per second | Listed in |
+|--------------|------|-----------------:|-----------|
+| Rust, 100,000 steps in one call | AMD EPYC 9575F, 5 April 2026 | 456 million | [Benchmarks](benchmarks/BENCHMARKS.md), section 7 |
+| Python, one call per step | Intel i5-11600K | 1.07 million | [Benchmarks](benchmarks/BENCHMARKS.md), section 2 |
 
-| Framework | Operation | Throughput | Source |
-|-----------|-----------|-----------|--------|
-| SC-NeuroCore (Rust) | LIF neuron step | 456 Mstep/s | Criterion bench |
-| SC-NeuroCore (Rust) | Pack 1M bits | Historical Criterion result; rerun before citation | Criterion bench |
-| SC-NeuroCore (Python) | LIF neuron step | 1.07 Mstep/s | benchmark_suite.py |
-| Brian2 | LIF neuron (compiled) | ~10 Mstep/s | Brian2 docs (estimate) |
-| snnTorch | LIF neuron (PyTorch) | ~5 Mstep/s | PyTorch CPU baseline |
+No other framework was measured in the same way, so the table has none. snnTorch and Norse compute whole batches of
+neurons at once and are made for GPUs, so the time of a single neuron on a CPU would say little about them.
 
-**Note**: snnTorch and Norse are designed for GPU batch training, not
-single-sample CPU inference. Their GPU throughput far exceeds CPU
-numbers above.
+### 3.2 Brunel Balanced Network
 
-### 3.2 Brunel Balanced Network (10,000 neurons)
+[The comparison with Brian2](benchmarks/comparison.md) gives the times and rates of both programs on one machine:
+at 1,000 neurons the Numba variant of SC-NeuroCore took a quarter of the time of Brian2, at 10,000 neurons three
+quarters, there with a rate 7 % below that of Brian2. On another machine Brian2 was the faster one at 10,000 neurons
+([Benchmarks](benchmarks/BENCHMARKS.md), section 10).
 
-SC-NeuroCore Brunel benchmark (20 variants), measured on same hardware:
-
-| Variant | Wall time (s) | Spike rate (Hz) |
-|---------|:------------:|:---------------:|
-| V01 baseline (LIF, 1K neurons) | 0.18 | 47.2 |
-| V05 Izhikevich (1K neurons) | 0.31 | 52.8 |
-| V14 Sobol bitstream (1K) | 0.22 | 45.1 |
-| V18 Numba JIT (1K) | 0.019 | 47.2 |
-
-Brian2 comparison (same network, 1K excitatory + 250 inhibitory):
-
-| Metric | SC-NeuroCore | Brian2 2.10.1 |
-|--------|:----------:|:----------:|
-| V01 wall time | 0.18 s | 0.21 s |
-| V01 ratio | 1.17× faster | baseline |
-
-**Honest framing**: The 1.17× figure is for 1K-neuron Python-path simulation.
-The committed Brunel balanced-network scaling artefact
-`benchmarks/results/rust_scaling_benchmark.json` records 39-202x wall-clock
-ratios against Brian2 for its 10K-100K Rust rows, but those rows measure an
-unconnected fixed-point LIF layer under constant external drive rather than
-the recurrent Brunel network, so they are not a dynamics-parity result. The
-dynamics-parity comparison in the same artefact is the NumPy dense lane:
-2.4x faster than Brian2 at 1,000 neurons, 1.3x at 5,000, and 0.75x (slower)
-at 10,000. Brian2 is faster at small networks where its C++ code generation
-amortises overhead.
+The file `benchmarks/results/rust_scaling_benchmark.json` also has rows of the Rust engine with times 39-202x shorter
+than those of Brian2. They measure neurons without connections, so they are not a dynamics-parity result.
 
 ### 3.3 GPU Scaling (NVIDIA RTX A6000)
 
@@ -184,14 +159,14 @@ amortises overhead.
 
 ## 4. FPGA Resource Estimates
 
-SC-NeuroCore MNIST classifier (Yosys synthesis, target: iCE40 UP5K):
+`benchmarks/results/yosys_synth.json` (Yosys 0.70, Xilinx 7-series, without place and route):
 
-| Module | LUTs | FFs | BRAMs |
-|--------|:----:|:---:|:-----:|
-| `sc_lif_neuron` | 89 | 48 | 0 |
-| `sc_bitstream_encoder` | 34 | 17 | 0 |
-| `sc_dense_layer_core` | ~2,400 | ~800 | 2 |
-| 16→10 classifier | ~56K | ~18K | 16 |
+| Module | LUTs | FFs | BRAMs | DSPs |
+|--------|:----:|:---:|:-----:|:----:|
+| `sc_lif_neuron` | 126 | 49 | 0 | 2 |
+| `sc_bitstream_encoder` | 89 | 33 | 0 | 0 |
+| `sc_dense_layer_core` | 726 | 381 | 0 | 12 |
+| `sc_neurocore_top` | 1,459 | 1,239 | 0 | 37 |
 
 This repository includes a path from selected models to synthesisable RTL.
 Compare generated modules and target-specific evidence before drawing a

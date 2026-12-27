@@ -102,7 +102,7 @@
 
 ## How-to Guides
 
-- [For Research Labs](https://anulum.github.io/sc-neurocore/guides/FOR_RESEARCH_LABS/): A streamlined setup guide for neuroscience, hardware, and ML research groups evaluating SC-NeuroCore for simulation, training, or FPGA deployment.
+- [For Research Labs](https://anulum.github.io/sc-neurocore/guides/FOR_RESEARCH_LABS/): This page is for groups that want to try SC-NeuroCore for simulation, for training or for hardware.
 - [Install Profiles](https://anulum.github.io/sc-neurocore/guides/install_profiles/): SC-NeuroCore keeps the default install small.
 - [Installation and Extras](https://anulum.github.io/sc-neurocore/guides/installation/): This text was part of the repository README until the README became a short landing page.
 - [More Ways In](https://anulum.github.io/sc-neurocore/guides/more_ways_in/): This text was part of the repository README until the README became a short landing page.

@@ -33,7 +33,6 @@ PAGES = {
     ),
     "docs/architecture/SYSTEM_MAP.md": (r"spike-train toolkit, (\d+) functions",),
     "docs/COMPETITIVE_LANDSCAPE.md": (r"\| Spike train analysis \| \*\*(\d+) functions\*\*",),
-    "docs/guides/FOR_RESEARCH_LABS.md": (r"^(\d+) analysis functions, zero external dependencies",),
     "docs/guides/notebook_guide.md": (r"van Rossum, PCA \((\d+) functions\)",),
     "docs/tutorials/29_spikeinterface_import.md": (
         r"Spike Train Analysis\]\([^)]+\) — (\d+) analysis",
