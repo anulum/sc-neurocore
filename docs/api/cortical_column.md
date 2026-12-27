@@ -174,6 +174,8 @@ each target/source pair are divided into `n_delay_bins = 5`
 quantile groups, and each group receives a separate CSR matrix and
 integer-step delay. This retains a bounded number of sparse
 matrix-vector products without allocating a queue per synapse.
+With `n_delay_bins=1` there is one group with the mean delay, so
+the column is the same as with `delay_distribution=False`.
 
 With `use_block_csr=True`, connections snap to one global quantile
 grid per source type and are stacked into `2 × n_delay_bins`
@@ -181,6 +183,13 @@ weighted block-CSR matrices. That layout is consumed by the
 optional Rust, Julia, Go, and Mojo batched SpMV kernels. With
 `delay_distribution=False`, the implementation retains the legacy
 single delays `DELAY_E = 1.5 ms` and `DELAY_I = 0.8 ms`.
+
+*Correction, 27 December 2026.* Up to version 4.3.0 a column with
+`use_block_csr=True` and `n_delay_bins=1` had no synapses, so its
+cells received the background alone. A small column could also end
+in an `IndexError` while it was built, when two of its populations
+had no synapse between them. Both are repaired. Columns with other
+settings keep their seeded results.
 
 Two ring buffers are kept per population, keyed by excitatory or
 inhibitory source type. Their lengths equal the largest quantised

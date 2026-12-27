@@ -215,23 +215,16 @@ class _CorticalConnectivity:
                 #     col / weighted-data triples per global bin to
                 #     be assembled into block CSRs later
                 #     (`use_block_csr=True`).
-                if delay_distribution and self.n_delay_bins > 1:
+                # A small population can have no synapse from another one:
+                # such a pair has nothing to delay.
+                if delay_distribution and rows_s.size and (use_block_csr or n_delay_bins > 1):
                     if _is_inhibitory(source):
                         d_mean, d_sigma = DELAY_I, DELAY_I_SIGMA
                         global_centers = self._global_i_centers_ms
                     else:
                         d_mean, d_sigma = DELAY_E, DELAY_E_SIGMA
                         global_centers = self._global_e_centers_ms
-                    delays_ms = self._rng.normal(
-                        d_mean,
-                        d_sigma,
-                        size=rows_s.size,
-                    )
-                    # Strictly positive; clip to avoid same-step
-                    # algebraic loops (delay must be ≥ 1 dt step at
-                    # the smallest dt the caller might pick — we use
-                    # 0.05 ms as a conservative floor).
-                    delays_ms = np.clip(delays_ms, 0.05, None)
+                    delays_ms = self._connection_delays(d_mean, d_sigma, rows_s.size)
 
                     if use_block_csr:
                         # Snap each connection's delay to nearest
@@ -357,6 +350,21 @@ class _CorticalConnectivity:
                     )
                 )
 
+    def _connection_delays(
+        self, mean: float, sigma: float, count: int
+    ) -> np.ndarray[Any, np.dtype[np.float64]]:
+        """Return the delay of each connection of a pair in milliseconds.
+
+        With one bin every connection has the mean delay, as in a column without the distribution.
+        """
+        if self.n_delay_bins == 1:
+            return np.full(count, mean)
+        # Strictly positive; clip to avoid same-step
+        # algebraic loops (delay must be ≥ 1 dt step at
+        # the smallest dt the caller might pick — we use
+        # 0.05 ms as a conservative floor).
+        return np.clip(self._rng.normal(mean, sigma, size=count), 0.05, None)
+
     # ── Block-CSR assembly helper ────────────────────────────────
 
     @staticmethod
@@ -369,8 +377,7 @@ class _CorticalConnectivity:
 
         Empty triples list yields an all-zero shape-correct CSR so
         the per-step `dot()` still returns a well-shaped vector
-        (handles the case where a particular bin is unused, e.g.
-        when `n_delay_bins=1`).
+        (handles the case where no connection falls into a bin).
         """
         if not triples:
             return sparse.csr_matrix(
