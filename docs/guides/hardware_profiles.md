@@ -293,9 +293,9 @@ wire signed [31:0] _rnd_stoch1 = _mul0 + {{24{1'b0}}, _lfsr[7:0]};
 wire signed [15:0] _t0 = (_rnd_stoch1 >>> 8);
 ```
 
-**Properties:** Zero expected bias. Each truncation independently random.
-Requires an external LFSR module named `_lfsr`. Provably optimal for
-long-running simulations (eliminates systematic drift).
+**Properties:** The expected error is zero as far as the added bits are uniform
+and independent of the product; a single product can be off by almost one LSB.
+Requires an external LFSR module named `_lfsr`.
 
 ## DSP Block Utilisation Guide
 
@@ -448,14 +448,14 @@ from sc_neurocore.compiler.static_analysis import (
 # Guard bits needed for safe accumulation
 bits = compute_guard_bits("a + b + c + d")  # → 2
 
-# Formal overflow proof via interval arithmetic
+# Overflow proof of the expression through every value of its datapath
 result = prove_no_overflow(
     "-(v - v_rest) / tau_m + R * I / C",
     bounds={"v": (-128, 127), "v_rest": (-65, -65),
             "tau_m": (10, 10), "R": (1, 1), "I": (0, 100), "C": (1, 1)},
     data_width=16, fraction=8,
 )
-assert result.proven_safe  # Mathematical guarantee
+assert result.proven_safe  # holds for every input inside the bounds
 
 # SystemVerilog Assertions for DO-254 certification
 sva = generate_sva(["v", "u"], data_width=16, fraction=8,

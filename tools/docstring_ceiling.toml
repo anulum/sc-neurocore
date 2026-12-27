@@ -318,7 +318,6 @@
 "src/sc_neurocore/compiler/native_equation/transactions.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/native_program.py" = { DOC105 = 3, DOC301 = 2 }
 "src/sc_neurocore/compiler/operator_abstraction.py" = { DOC605 = 1 }
-"src/sc_neurocore/compiler/overflow_proof.py" = { DOC105 = 2, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/philox_threshold.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/compiler/pipeline.py" = { DOC105 = 1, DOC301 = 1 }
 "src/sc_neurocore/compiler/pipeline_analysis.py" = { DOC105 = 2, DOC203 = 1 }

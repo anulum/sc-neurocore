@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6615
+expected_file_count = 6616
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -911,6 +911,10 @@ rationale = "New test file: the fixed-point learning rule as its documentation s
 [[file]]
 path = "tests/test_optimizer/test_surrogate_sc_choices.py"
 rationale = "What the surrogate optimiser may choose from."
+
+[[file]]
+path = "tests/test_overflow_proof_datapath.py"
+rationale = "Follows every value of the generated datapath through the overflow proof and compares one circuit with it."
 
 [[file]]
 path = "tests/test_patterns_engine_binding.py"

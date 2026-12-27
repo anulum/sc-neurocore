@@ -6,18 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal overflow proof
 
-"""Formal overflow proof utilities.
+"""Overflow proofs for fixed-point expressions.
 
-Uses interval arithmetic on the ODE AST to statically prove that
-no overflow occurs at a given precision.
+The proof follows the generated datapath: every name and constant is a word,
+every product and quotient is narrowed to a word, and sums are carried at twice
+the word width until the next narrowing point. It holds when none of these
+values can leave its width for any input inside the given bounds.
 """
 
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
+import math
 
+from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .verilog_compiler_config import Q88
 
 
@@ -68,16 +73,15 @@ class Interval:
 
 
 class _IntervalEvaluator(ast.NodeVisitor):
-    """Evaluate an AST expression using interval arithmetic."""
+    """Evaluate an AST expression using interval arithmetic.
 
-    def __init__(self, bounds: dict[str, tuple[float, float]]):
-        """Initialise with variable bounds.
+    Parameters
+    ----------
+    bounds : Mapping[str, tuple[float, float]]
+        Mapping from variable name to (min, max) bounds.
+    """
 
-        Parameters
-        ----------
-        bounds : dict
-            Mapping from variable name to (min, max) bounds.
-        """
+    def __init__(self, bounds: Mapping[str, tuple[float, float]]) -> None:
         self.bounds = bounds
 
     def visit_BinOp(self, node: ast.BinOp) -> Interval:
@@ -122,16 +126,125 @@ class _IntervalEvaluator(ast.NodeVisitor):
         raise ValueError(f"Unsupported node: {type(node).__name__}")
 
 
+class _LeavesWidth(Exception):
+    """A value of the datapath that can leave the width that holds it.
+
+    Parameters
+    ----------
+    node : ast.AST
+        The part of the expression that computes the value.
+    """
+
+    def __init__(self, node: ast.AST) -> None:
+        super().__init__()
+        self.term = ast.unparse(node)
+
+
+class _CodeRanges(ast.NodeVisitor):
+    """Follow the integer codes of an expression through the generated datapath.
+
+    A result is the inclusive range of codes that the value can take. Products
+    and quotients are bounded from below by rounding down and from above by
+    rounding up, which covers every product rounding of the emitters.
+
+    Parameters
+    ----------
+    bounds : Mapping[str, tuple[float, float]]
+        Mapping from variable name to (min, max) bounds.
+    word : Q88
+        Format of the word.
+    """
+
+    def __init__(self, bounds: Mapping[str, tuple[float, float]], word: Q88) -> None:
+        self.bounds = bounds
+        self.scale = 1 << word.fraction
+        magnitude = word.data_width - int(word.signed)
+        self.word = (-(1 << magnitude) if word.signed else 0, (1 << magnitude) - 1)
+        wide = 1 << (2 * word.data_width - 1)
+        self.wide = (-wide if word.signed else 0, wide - 1)
+
+    def within(
+        self, node: ast.AST, codes: tuple[int, int], width: tuple[int, int]
+    ) -> tuple[int, int]:
+        """Return ``codes`` when the width holds all of them."""
+        if codes[0] < width[0] or codes[1] > width[1]:
+            raise _LeavesWidth(node)
+        return codes
+
+    def encode(self, node: ast.AST, low: float, high: float) -> tuple[int, int]:
+        """Return the codes of the numbers from ``low`` to ``high``, each held by a word."""
+        codes = (round(Fraction(low) * self.scale), round(Fraction(high) * self.scale))
+        return self.within(node, codes, self.word)
+
+    def narrow(self, node: ast.AST, corners: list[Fraction]) -> tuple[int, int]:
+        """Return the codes of a product or quotient after its narrowing to a word."""
+        codes = (math.floor(min(corners)), math.ceil(max(corners)))
+        return self.within(node, codes, self.word)
+
+    def product(
+        self, node: ast.AST, left: tuple[int, int], right: tuple[int, int]
+    ) -> tuple[int, int]:
+        """Multiply on the wide wire and shift the result back to a word."""
+        products = [a * b for a in left for b in right]
+        self.within(node, (min(products), max(products)), self.wide)
+        return self.narrow(node, [Fraction(value, self.scale) for value in products])
+
+    def quotient(self, node: ast.BinOp, left: tuple[int, int]) -> tuple[int, int]:
+        """Divide as the emitters do: by a reciprocal for a literal, else on wide wires."""
+        if isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
+            if node.right.value == 0:
+                raise _LeavesWidth(node)
+            reciprocal = literal_reciprocal(node.right.value)
+            return self.product(node, left, self.encode(node, reciprocal, reciprocal))
+        right: tuple[int, int] = self.visit(node.right)
+        if right[0] <= 0 <= right[1]:
+            raise _LeavesWidth(node)
+        low, high = self.within(node, (left[0] * self.scale, left[1] * self.scale), self.wide)
+        return self.narrow(node, [Fraction(a, b) for a in (low, high) for b in right])
+
+    def visit_BinOp(self, node: ast.BinOp) -> tuple[int, int]:
+        """Return the codes of a sum, a difference, a product or a quotient."""
+        left: tuple[int, int] = self.visit(node.left)
+        if isinstance(node.op, ast.Div):
+            return self.quotient(node, left)
+        right: tuple[int, int] = self.visit(node.right)
+        if isinstance(node.op, ast.Mult):
+            return self.product(node, left, right)
+        if isinstance(node.op, ast.Sub):
+            right = (-right[1], -right[0])
+        return self.within(node, (left[0] + right[0], left[1] + right[1]), self.wide)
+
+    def visit_UnaryOp(self, node: ast.UnaryOp) -> tuple[int, int]:
+        """Return the codes of a signed literal or of a value with its sign turned."""
+        literal = signed_numeric_literal(node)
+        if literal is not None:
+            return self.encode(node, literal, literal)
+        low, high = self.visit(node.operand)
+        if isinstance(node.op, ast.USub):
+            low, high = -high, -low
+        return self.within(node, (low, high), self.wide)
+
+    def visit_Name(self, node: ast.Name) -> tuple[int, int]:
+        """Return the codes of a name inside its bounds."""
+        return self.encode(node, *self.bounds[node.id])
+
+    def visit_Constant(self, node: ast.Constant) -> tuple[int, int]:
+        """Return the code of a constant."""
+        assert isinstance(node.value, (int, float))
+        return self.encode(node, node.value, node.value)
+
+
 @dataclass
 class OverflowProofResult:
-    """Result of a formal overflow proof.
+    """Result of an overflow proof.
 
     Attributes
     ----------
     proven_safe : bool
-        True if the expression provably cannot overflow at the given precision.
+        True if no value of the datapath, the result included, can leave the
+        width that holds it.
     expr_interval : Interval
-        The computed output interval of the expression.
+        The output interval of the expression in real numbers.
     q_min : float
         Minimum representable value in the Q-format.
     q_max : float
@@ -140,6 +253,10 @@ class OverflowProofResult:
         How far the expression minimum is from the Q-format minimum (positive = safe).
     margin_hi : float
         How far the expression maximum is from the Q-format maximum (positive = safe).
+    limiting_term : str, default=""
+        The first part of the expression whose value can leave its width; empty
+        when the proof holds. The margins describe the last result only, so they
+        can both be positive while a term inside does not fit.
     """
 
     proven_safe: bool
@@ -148,6 +265,7 @@ class OverflowProofResult:
     q_max: float
     margin_lo: float
     margin_hi: float
+    limiting_term: str = ""
 
 
 @dataclass(frozen=True)
@@ -218,17 +336,25 @@ def prove_fixed_point_envelope(
         Conservative absolute output bounds in integer Q-code units.  For
         signed formats the function accepts signed codes and proves against
         their absolute magnitudes.  Unsigned formats reject negative codes.
-    total_bits : int
+    total_bits : int, default=32
         Total output width, including the sign bit for signed formats.
-    fractional_bits : int
+    fractional_bits : int, default=16
         Fractional precision bits in the Q-format.
-    signed : bool
+    signed : bool, default=True
         Whether the target fixed-point format is signed.
 
     Returns
     -------
     FixedPointEnvelopeProof
         Fail-closed width proof and saturation requirement.
+
+    Raises
+    ------
+    TypeError
+        If a bound is not an integer.
+    ValueError
+        If the format has no word, there is no bound, or an unsigned format
+        gets a negative one.
     """
     if total_bits <= 0:
         raise ValueError("total_bits must be positive")
@@ -280,6 +406,15 @@ def prove_fixed_point_envelope(
     )
 
 
+def _require_ordered(bounds: Mapping[str, tuple[float, float]]) -> None:
+    """Refuse bounds that describe no interval of numbers."""
+    for name, (low, high) in bounds.items():
+        if not (math.isfinite(low) and math.isfinite(high) and low <= high):
+            raise ValueError(
+                f"bounds of {name!r} must be two finite numbers, the smaller first; got ({low}, {high})"
+            )
+
+
 def prove_no_overflow(
     expr_str: str,
     bounds: dict[str, tuple[float, float]],
@@ -287,32 +422,44 @@ def prove_no_overflow(
     fraction: int = 8,
     signed: bool = True,
 ) -> OverflowProofResult:
-    """Statically prove that an expression cannot overflow at a given precision.
+    """Prove that no value of a fixed-point expression can leave its width.
 
-    Uses interval arithmetic to compute the range of possible output values,
-    then checks whether the output interval fits within the Q-format range.
+    The proof covers the names, the constants, every product and quotient, the
+    sums between them and the result, each as the generated datapath holds it.
+    It says nothing beyond the expression: for the update of a state, prove the
+    update itself, such as ``v + dt * (...)``.
 
     Parameters
     ----------
     expr_str : str
-        Python-syntax arithmetic expression.
-    bounds : dict
+        Python-syntax arithmetic expression of ``+``, ``-``, ``*`` and ``/``.
+    bounds : dict[str, tuple[float, float]]
         Mapping from variable name to (min, max) bounds.
-    data_width : int
+    data_width : int, default=16
         Total bit width.
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
-    signed : bool
-        Whether the format is signed.
+    signed : bool, default=True
+        Whether the format is signed. In an unsigned format no value of the
+        expression may be negative.
 
     Returns
     -------
     OverflowProofResult
-        Contains ``proven_safe=True`` if the proof succeeds.
+        Contains ``proven_safe=True`` if the proof succeeds, else the first
+        term that can leave its width.
+
+    Raises
+    ------
+    ValueError
+        If the bounds of a variable are not finite or not in order, or the
+        expression holds an operation that the proof does not cover.
+    KeyError
+        If a variable of the expression has no bounds.
     """
+    _require_ordered(bounds)
     tree = ast.parse(expr_str, mode="eval")
-    evaluator = _IntervalEvaluator(bounds)
-    result_interval = evaluator.visit(tree.body)
+    result_interval: Interval = _IntervalEvaluator(bounds).visit(tree.body)
 
     word = Q88(data_width, fraction, signed)
     q_max = word.max_value
@@ -321,11 +468,20 @@ def prove_no_overflow(
     margin_lo = result_interval.lo - q_min
     margin_hi = q_max - result_interval.hi
 
+    ranges, limiting_term = _CodeRanges(bounds, word), ""
+    try:
+        ranges.within(tree.body, ranges.visit(tree.body), ranges.word)
+    except _LeavesWidth as leaving:
+        limiting_term = leaving.term
+    if not limiting_term and not (margin_lo >= 0 and margin_hi >= 0):
+        limiting_term = ast.unparse(tree.body)
+
     return OverflowProofResult(
-        proven_safe=(margin_lo >= 0 and margin_hi >= 0),
+        proven_safe=not limiting_term,
         expr_interval=result_interval,
         q_min=q_min,
         q_max=q_max,
         margin_lo=margin_lo,
         margin_hi=margin_hi,
+        limiting_term=limiting_term,
     )

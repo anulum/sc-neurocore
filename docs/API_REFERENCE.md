@@ -22248,14 +22248,15 @@ A closed interval &#91;lo, hi&#93; for interval arithmetic.
   - Check if this interval is contained within &#91;lo, hi&#93;.
 
 ### Class `OverflowProofResult`
-Result of a formal overflow proof.
+Result of an overflow proof.
 
 Attributes
 ----------
 proven_safe : bool
-    True if the expression provably cannot overflow at the given precision.
+    True if no value of the datapath, the result included, can leave the
+    width that holds it.
 expr_interval : Interval
-    The computed output interval of the expression.
+    The output interval of the expression in real numbers.
 q_min : float
     Minimum representable value in the Q-format.
 q_max : float
@@ -22264,6 +22265,10 @@ margin_lo : float
     How far the expression minimum is from the Q-format minimum (positive = safe).
 margin_hi : float
     How far the expression maximum is from the Q-format maximum (positive = safe).
+limiting_term : str, default=""
+    The first part of the expression whose value can leave its width; empty
+    when the proof holds. The margins describe the last result only, so they
+    can both be positive while a term inside does not fit.
 
 
 ### Class `FixedPointEnvelopeProof`
@@ -22287,11 +22292,11 @@ bound_codes : Sequence&#91;int&#93;
     Conservative absolute output bounds in integer Q-code units.  For
     signed formats the function accepts signed codes and proves against
     their absolute magnitudes.  Unsigned formats reject negative codes.
-total_bits : int
+total_bits : int, default=32
     Total output width, including the sign bit for signed formats.
-fractional_bits : int
+fractional_bits : int, default=16
     Fractional precision bits in the Q-format.
-signed : bool
+signed : bool, default=True
     Whether the target fixed-point format is signed.
 
 Returns
@@ -22299,29 +22304,49 @@ Returns
 FixedPointEnvelopeProof
     Fail-closed width proof and saturation requirement.
 
-### Function `prove_no_overflow(expr_str, bounds, data_width, fraction, signed)`
-Statically prove that an expression cannot overflow at a given precision.
+Raises
+------
+TypeError
+    If a bound is not an integer.
+ValueError
+    If the format has no word, there is no bound, or an unsigned format
+    gets a negative one.
 
-Uses interval arithmetic to compute the range of possible output values,
-then checks whether the output interval fits within the Q-format range.
+### Function `prove_no_overflow(expr_str, bounds, data_width, fraction, signed)`
+Prove that no value of a fixed-point expression can leave its width.
+
+The proof covers the names, the constants, every product and quotient, the
+sums between them and the result, each as the generated datapath holds it.
+It says nothing beyond the expression: for the update of a state, prove the
+update itself, such as ``v + dt * (...)``.
 
 Parameters
 ----------
 expr_str : str
-    Python-syntax arithmetic expression.
-bounds : dict
+    Python-syntax arithmetic expression of ``+``, ``-``, ``*`` and ``/``.
+bounds : dict&#91;str, tuple&#91;float, float&#93;&#93;
     Mapping from variable name to (min, max) bounds.
-data_width : int
+data_width : int, default=16
     Total bit width.
-fraction : int
+fraction : int, default=8
     Fractional bits.
-signed : bool
-    Whether the format is signed.
+signed : bool, default=True
+    Whether the format is signed. In an unsigned format no value of the
+    expression may be negative.
 
 Returns
 -------
 OverflowProofResult
-    Contains ``proven_safe=True`` if the proof succeeds.
+    Contains ``proven_safe=True`` if the proof succeeds, else the first
+    term that can leave its width.
+
+Raises
+------
+ValueError
+    If the bounds of a variable are not finite or not in order, or the
+    expression holds an operation that the proof does not cover.
+KeyError
+    If a variable of the expression has no bounds.
 
 ---
 

@@ -1522,7 +1522,7 @@ from sc_neurocore.compiler.static_analysis import (
     estimate_power,
 )
 
-# Guard bit computation
+# Overflow proof of an expression through every value of its datapath
 proof = prove_no_overflow(
     "-(v - E_L)/tau_m + I/C",
     bounds={"v": (-128, 127), "E_L": (-65, -65), "tau_m": (10, 10), "I": (0, 100), "C": (1, 1)},
@@ -1530,6 +1530,7 @@ proof = prove_no_overflow(
     fraction=8,
 )
 print(f"Safe: {proof.proven_safe}, output range: {proof.expr_interval}")
+print(f"First term that can leave its width: {proof.limiting_term or 'none'}")
 
 # Conservative Q16.16 width proof for dense precision envelopes
 envelope = prove_fixed_point_envelope(

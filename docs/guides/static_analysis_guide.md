@@ -60,8 +60,8 @@ The function parses the expression into a Python AST and counts `Add` and
 
 ## 2. Formal Overflow Proof (Interval Arithmetic)
 
-Instead of simulating millions of cycles and hoping overflow doesn't occur,
-you can **prove** it mathematically.
+A simulation shows an overflow only for the inputs that it happens to use. An
+interval proof covers every input inside the bounds that you give.
 
 ### Theory
 
@@ -74,8 +74,18 @@ Interval arithmetic propagates value bounds through every operation:
 [a, b] / [c, d] = [a,b] × [1/d, 1/c]  (if 0 ∉ [c,d])
 ```
 
-If the output interval fits within the Q-format range, overflow is
-**provably impossible**.
+The intervals are carried through the datapath that the compiler generates, as
+integer codes and with its rounding. The proof holds when every one of these
+values fits:
+
+| Value | Must fit in |
+|-------|-------------|
+| a name (state, input, parameter) or a constant | the word |
+| a product or a quotient | the word, and before its shift twice the word width |
+| a sum, a difference or a turned sign inside the expression | twice the word width |
+| the result | the word |
+
+In an unsigned format, none of them may be negative.
 
 ### API
 
@@ -96,12 +106,12 @@ result = prove_no_overflow(
 )
 
 if result.proven_safe:
-    print("✅ PROVEN: No overflow possible at Q8.8")
+    print("Proven: no value of the expression leaves its width at Q8.8")
     print(f"   Output range: [{result.expr_interval.lo:.2f}, {result.expr_interval.hi:.2f}]")
     print(f"   Q8.8 range:   [{result.q_min:.2f}, {result.q_max:.2f}]")
     print(f"   Margin:       lo={result.margin_lo:.2f}, hi={result.margin_hi:.2f}")
 else:
-    print("⚠ UNSAFE: Overflow possible!")
+    print(f"Not proven: {result.limiting_term} can leave its width")
     print(f"   Expression can reach [{result.expr_interval.lo:.2f}, {result.expr_interval.hi:.2f}]")
     print(f"   Q8.8 only covers [{result.q_min:.2f}, {result.q_max:.2f}]")
 ```
@@ -110,20 +120,53 @@ else:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `proven_safe` | `bool` | `True` if overflow is provably impossible |
-| `expr_interval` | `Interval` | Output value range `[lo, hi]` |
+| `proven_safe` | `bool` | `True` if no value of the datapath, the result included, can leave its width |
+| `limiting_term` | `str` | The first part of the expression that can leave its width; empty when the proof holds |
+| `expr_interval` | `Interval` | Range of the result in real numbers `[lo, hi]` |
 | `q_min` | `float` | Minimum representable Q-format value |
 | `q_max` | `float` | Maximum representable Q-format value |
 | `margin_lo` | `float` | Distance from output min to Q-format min (positive = safe) |
 | `margin_hi` | `float` | Distance from output max to Q-format max (positive = safe) |
 
+The two margins describe the result only. A term inside the expression can fail
+while both are positive: at Q8.8, `a * b / c` with all three at 100 has the result
+100, but the product 10,000 wraps in the circuit before the division.
+
+```python
+result = prove_no_overflow("a * b / c", {"a": (100, 100), "b": (100, 100), "c": (100, 100)})
+assert not result.proven_safe
+assert result.limiting_term == "a * b"
+```
+
+### The update of a state
+
+The proof covers the expression that you give and nothing beyond it. The right-hand
+side of an equation can be safe while the state it changes leaves the word. Prove
+the update as an expression of its own, with the time step as a constant:
+
+```python
+rhs = "-(v - v_rest) / tau_m + I"
+bounds = {"v": (-80, 30), "v_rest": (-65, -65), "tau_m": (10, 10), "I": (0, 100)}
+
+assert prove_no_overflow(rhs, bounds).proven_safe
+assert prove_no_overflow(f"v + 0.5 * ({rhs})", bounds).proven_safe
+
+bounds["v"] = (-80, 100)
+assert prove_no_overflow(rhs, bounds).proven_safe
+assert not prove_no_overflow(f"v + 0.5 * ({rhs})", bounds).proven_safe
+```
+
+The bounds of a state are an assumption. The proof does not show that the state
+stays inside them over many steps.
+
 ### Limitations
 
-- Division by an interval containing zero returns `(-∞, +∞)` — proof fails
-  (conservatively safe).
-- Interval arithmetic is **sound but not complete**: it may report "unsafe"
-  for expressions that are actually safe (over-approximation).
-- Does not handle non-linear correlations between variables.
+- The operations are `+`, `-`, `*` and `/`. Any other one is refused.
+- Division by an interval that contains zero, or by a number whose code is zero,
+  fails the proof.
+- The proof is sound but not complete: it treats every occurrence of a variable as
+  independent, so it can refuse an expression that is safe.
+- Bounds must be two finite numbers, the smaller first. Other bounds are refused.
 
 ---
 
