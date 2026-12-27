@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6600
+expected_file_count = 6601
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -1199,6 +1199,10 @@ rationale = "Every test states the published sum or the bound that it checks."
 [[file]]
 path = "tests/test_tutorial_names_released_models.py"
 rationale = "Hold the models that the autofit tutorial names against a real fit and the catalogue."
+
+[[file]]
+path = "tests/test_variability_engine_binding.py"
+rationale = "Compare interval measures, entropies and the fluctuation analysis of the engine with Python."
 
 [[file]]
 path = "tests/test_verilog_compiler_config.py"

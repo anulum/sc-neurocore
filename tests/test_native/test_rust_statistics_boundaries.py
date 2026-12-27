@@ -56,14 +56,18 @@ def test_invalid_fault_rates_preserve_python_inputs(
     assert changed == 0
 
 
-@pytest.mark.parametrize("order,delay", [(0, 1), (1, 1), (2, 0)])
-def test_entropy_invalid_embedding_returns_nan(
+@pytest.mark.parametrize("order,delay", [(0, 1), (2, 0), (-3, 1)])
+def test_entropy_refuses_an_embedding_without_samples(
     engine_module: ModuleType, order: int, delay: int
 ) -> None:
-    """Invalid embedding parameters cross PyO3 as NaN rather than a Rust panic."""
-    assert math.isnan(
+    """An order or delay below 1 is refused with the message of the Python function."""
+    with pytest.raises(ValueError, match=f"at least 1, got order={order}, delay={delay}"):
         engine_module.py_permutation_entropy(np.array([0, 1, 0], dtype=np.int32), order, delay)
-    )
+
+
+def test_entropy_of_single_samples_is_zero(engine_module: ModuleType) -> None:
+    """One sample has only one order."""
+    assert engine_module.py_permutation_entropy(np.array([0, 1, 0], dtype=np.int32), 1, 1) == 0.0
 
 
 @pytest.mark.parametrize("order", [16, 17, 32, 64, 171])

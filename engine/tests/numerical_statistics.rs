@@ -47,15 +47,25 @@ fn nonfinite_packed_fault_rates_leave_words_unchanged() {
 
 #[test]
 fn entropy_invalid_order_delay_and_overflowing_span_are_nan() {
-    for (order, delay) in [(0, 1), (1, 1), (2, 0), (usize::MAX, 2), (2, usize::MAX)] {
+    for (order, delay) in [(0, 1), (2, 0), (usize::MAX, 2), (2, usize::MAX)] {
         assert!(permutation_entropy(&[0, 1, 0, 1], order, delay).is_nan());
     }
     assert!(permutation_entropy(&[], 2, 1).is_nan());
 }
 
 #[test]
-fn entropy_accepts_exact_embedding_span() {
-    assert_eq!(permutation_entropy(&[4, 7, 1, 9, 6], 3, 2), 0.0);
+fn entropy_needs_order_times_delay_steps() {
+    assert!(permutation_entropy(&[4, 7, 1, 9, 6], 3, 2).is_nan());
+    // 4 1 6 and 7 9 8 are two patterns: one bit of log2(3!).
+    let actual = permutation_entropy(&[4, 7, 1, 9, 6, 8], 3, 2);
+    assert!((actual - 1.0 / 6.0f64.log2()).abs() < 1e-14);
+}
+
+#[test]
+fn entropy_of_single_samples_is_zero() {
+    assert_eq!(permutation_entropy(&[0, 1, 0, 1], 1, 1), 0.0);
+    assert_eq!(permutation_entropy(&[0, 1, 0, 1], 1, 4), 0.0);
+    assert!(permutation_entropy(&[0, 1, 0, 1], 1, 5).is_nan());
 }
 
 #[test]

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6090
+    "test_files": 6091
   },
   "documentation": {
     "public_pages": [
@@ -9346,6 +9346,7 @@
       "tests/test_variability_edge_cases_rescaled_range_edge.py",
       "tests/test_variability_edge_cases_sample_entropy_edge.py",
       "tests/test_variability_edge_cases_zero_timestep_guards.py",
+      "tests/test_variability_engine_binding.py",
       "tests/test_verification_safety_contracts.py",
       "tests/test_verify_dois_classify_match.py",
       "tests/test_verify_dois_fold_surname.py",

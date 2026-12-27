@@ -11,6 +11,28 @@ use rustfft::{num_complex::Complex, FftPlanner};
 
 use super::basic::{bin_spike_train, spike_times};
 
+/// The whole steps that fit into a duration of the same unit.
+///
+/// Floats cannot hold most decimal fractions, so `0.3 / 0.1` falls just short of 3. A quotient within
+/// a billionth of a whole number counts as that number. A step that is not above zero and a negative
+/// duration are refused.
+pub(super) fn steps_within(duration: f64, step: f64) -> Result<usize, String> {
+    let steps = duration / step;
+    if !(step.is_finite() && step > 0.0 && steps.is_finite() && steps >= 0.0) {
+        return Err(format!(
+            "cannot count steps of {step:?} in {duration:?}: the duration must be a finite number \
+             from zero and the step a finite number above zero"
+        ));
+    }
+    let nearest = steps.round();
+    let whole = if (steps - nearest).abs() <= 1e-9 * steps.max(nearest) {
+        nearest
+    } else {
+        steps.floor()
+    };
+    Ok(whole as usize)
+}
+
 /// Cross-correlogram between two binary spike trains.
 /// Returns (correlation, lags_ms).
 pub fn cross_correlation(

@@ -235,70 +235,142 @@ fn py_psth(
     )
 }
 
-#[pyfunction]
-#[pyo3(signature = (binary_train, dt=0.001))]
-fn py_cv_isi(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::cv_isi(data, dt)
+/// Refuse input with a message unless it is valid.
+fn require(valid: bool, message: String) -> PyResult<()> {
+    if valid {
+        Ok(())
+    } else {
+        Err(PyValueError::new_err(message))
+    }
 }
 
-#[pyfunction]
-#[pyo3(signature = (binary_train, dt=0.001))]
-fn py_cv2(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::cv2(data, dt)
+fn require_dt(dt: f64) -> PyResult<()> {
+    require(
+        dt.is_finite() && dt >= 0.0,
+        format!("dt must be a finite non-negative real number, got {dt:?}"),
+    )
 }
 
+/// Return the coefficient of variation of the inter-spike intervals.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
-fn py_local_variation(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::local_variation(data, dt)
+fn py_cv_isi(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> PyResult<f64> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::cv_isi(train, dt))
 }
 
+/// Return the local coefficient of variation CV2 of neighbouring intervals.
+#[pyfunction]
+#[pyo3(signature = (binary_train, dt=0.001))]
+fn py_cv2(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> PyResult<f64> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::cv2(train, dt))
+}
+
+/// Return the local variation LV of neighbouring intervals.
+#[pyfunction]
+#[pyo3(signature = (binary_train, dt=0.001))]
+fn py_local_variation(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> PyResult<f64> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::local_variation(train, dt))
+}
+
+/// Return the Fano factor of the spike counts in windows of the whole steps that fit into
+/// `window_ms`. A window and a step that are not above zero are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, window_ms=50.0, dt=0.001))]
-fn py_fano_factor(binary_train: PyReadonlyArray1<'_, i32>, window_ms: f64, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::fano_factor(data, window_ms, dt)
+fn py_fano_factor(
+    binary_train: PyReadonlyArray1<'_, i32>,
+    window_ms: f64,
+    dt: f64,
+) -> PyResult<f64> {
+    for (value, name) in [(window_ms, "window_ms"), (dt, "dt")] {
+        require(
+            value.is_finite() && value > 0.0,
+            format!("{name} must be a finite positive real number, got {value:?}"),
+        )?;
+    }
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::fano_factor(train, window_ms, dt))
 }
 
+/// Return the Lempel-Ziv (1976) complexity relative to `N / log2(N)`.
 #[pyfunction]
-fn py_lempel_ziv_complexity(binary_train: PyReadonlyArray1<'_, i32>) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::lempel_ziv_complexity(data)
+fn py_lempel_ziv_complexity(binary_train: PyReadonlyArray1<'_, i32>) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::lempel_ziv_complexity(train))
 }
 
+/// Return the permutation entropy, from 0 to 1. An `order` and a `delay` below 1 are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, order=3, delay=1))]
 fn py_permutation_entropy(
     binary_train: PyReadonlyArray1<'_, i32>,
-    order: usize,
-    delay: usize,
-) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::permutation_entropy(data, order, delay)
+    order: i64,
+    delay: i64,
+) -> PyResult<f64> {
+    require(
+        order >= 1 && delay >= 1,
+        format!("order and delay must be at least 1, got order={order}, delay={delay}"),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::permutation_entropy(
+        train,
+        order as usize,
+        delay as usize,
+    ))
 }
 
+/// Return the scaling exponent of a detrended fluctuation analysis.
+/// A `min_window` below 3 is refused, because a line fits two steps without a remainder.
 #[pyfunction]
 #[pyo3(signature = (binary_train, min_window=10))]
-fn py_hurst_exponent(binary_train: PyReadonlyArray1<'_, i32>, min_window: usize) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::hurst_exponent(data, min_window)
+fn py_hurst_exponent(binary_train: PyReadonlyArray1<'_, i32>, min_window: i64) -> PyResult<f64> {
+    require(
+        min_window >= 3,
+        format!("min_window must be at least 3, got {min_window}"),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::hurst_exponent(
+        train,
+        min_window as usize,
+    ))
 }
 
+/// Return the approximate entropy in nats, with a tolerance of `r_factor` standard deviations.
 #[pyfunction]
 #[pyo3(signature = (binary_train, m=2, r_factor=0.2))]
-fn py_approximate_entropy(binary_train: PyReadonlyArray1<'_, i32>, m: usize, r_factor: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::approximate_entropy(data, m, r_factor)
+fn py_approximate_entropy(
+    binary_train: PyReadonlyArray1<'_, i32>,
+    m: usize,
+    r_factor: f64,
+) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::approximate_entropy(
+        train, m, r_factor,
+    ))
 }
 
+/// Return the sample entropy in nats, with a tolerance of `r_factor` standard deviations.
+/// An `m` and an `r_factor` below zero are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, m=2, r_factor=0.2))]
-fn py_sample_entropy(binary_train: PyReadonlyArray1<'_, i32>, m: usize, r_factor: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::variability::sample_entropy(data, m, r_factor)
+fn py_sample_entropy(
+    binary_train: PyReadonlyArray1<'_, i32>,
+    m: i64,
+    r_factor: f64,
+) -> PyResult<f64> {
+    require(
+        m >= 0 && r_factor >= 0.0,
+        format!("m and r_factor must not be negative, got {m}, {r_factor:?}"),
+    )?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::variability::sample_entropy(
+        train, m as usize, r_factor,
+    ))
 }
 
 // ── Correlation PyO3 wrappers (P0-A: spike_stats/correlation) ────
