@@ -76,6 +76,9 @@ Yosys 0.70 refuses it.
 | `prove` | No input ever breaks a contract |
 | `cover` | Every output can spike within `--formal-depth` cycles, so the contracts speak of something that happens |
 
+The windows of a rate bound follow one another from the reset on, and each valid
+sample belongs to one of them. `--spike-trace` counts in the same windows.
+
 An induction (`prove`) often finds neither a proof nor a counterexample, because
 it starts from states that the network never reaches. The report then has the
 status `no_verdict` and not `failed`, as after a fault of the tools, and the exit

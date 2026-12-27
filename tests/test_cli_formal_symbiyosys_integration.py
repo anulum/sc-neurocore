@@ -46,12 +46,13 @@ def _verify(out_dir: Path, *options: str) -> tuple[int, dict[str, Any]]:
 @pytest.mark.parametrize(
     "contract",
     [
+        ("--max-spikes", "4"),
         ("--refractory-cycles", "1"),
         ("--coactivation-cap", "2"),
         ("--population-silence", "2,1"),
         ("--output-index", "1", "--refractory-cycles", "1"),
     ],
-    ids=["refractory", "coactivation", "silence", "second-output"],
+    ids=["rate", "refractory", "coactivation", "silence", "second-output"],
 )
 def test_a_contract_that_the_network_keeps_is_proven(
     contract: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]

@@ -229,7 +229,28 @@ def compile_network_rate_bound_sva(
     network: DenseLIFNetworkSpec,
     rate_bound: NetworkRateBound,
 ) -> str:
-    """Compile a network output spike-rate contract into deterministic SVA."""
+    """Compile a network output spike-rate contract into deterministic SVA.
+
+    The windows follow one another from the reset on, and each valid sample belongs to
+    one of them, as in :func:`sc_neurocore.formal.replay_rate_bound_counterexample`.
+
+    Parameters
+    ----------
+    network : DenseLIFNetworkSpec
+        Network whose output is watched.
+    rate_bound : NetworkRateBound
+        Output, length of a window in valid samples and the most spikes in one.
+
+    Returns
+    -------
+    str
+        SystemVerilog text of the monitor and its ``bind`` statement.
+
+    Raises
+    ------
+    ValueError
+        The network has no such output.
+    """
     if rate_bound.output_index >= network.output_width:
         raise ValueError("output_index must refer to an existing network output")
 
@@ -262,7 +283,7 @@ def compile_network_rate_bound_sva(
             f"        end else if ({network.timestep_name}) begin",
             "            if (scnc_window_count == SCNC_WINDOW_CYCLES - 1) begin",
             "                scnc_window_count <= '0;",
-            "                scnc_spike_count <= scnc_monitored_spike ? 1'b1 : '0;",
+            "                scnc_spike_count <= '0;",
             "            end else begin",
             "                scnc_window_count <= scnc_window_count + 1'b1;",
             "                if (scnc_monitored_spike && scnc_spike_count <= SCNC_MAX_SPIKES) begin",

@@ -31537,6 +31537,26 @@ Compile a deterministic dense LIF fixture RTL module for formal runs.
 ### Function `compile_network_rate_bound_sva(network, rate_bound)`
 Compile a network output spike-rate contract into deterministic SVA.
 
+The windows follow one another from the reset on, and each valid sample belongs to
+one of them, as in :func:`sc_neurocore.formal.replay_rate_bound_counterexample`.
+
+Parameters
+----------
+network : DenseLIFNetworkSpec
+    Network whose output is watched.
+rate_bound : NetworkRateBound
+    Output, length of a window in valid samples and the most spikes in one.
+
+Returns
+-------
+str
+    SystemVerilog text of the monitor and its ``bind`` statement.
+
+Raises
+------
+ValueError
+    The network has no such output.
+
 ### Function `compile_network_refractory_sva(network, refractory)`
 Compile a network output refractory contract into deterministic SVA.
 
