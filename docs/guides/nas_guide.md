@@ -1,52 +1,49 @@
-# Hardware-Aware SNN NAS Guide
+# Architecture Search for an FPGA
 
-Find the best SNN architecture for your FPGA target automatically.
+`nas` looks for spiking networks that are accurate, cheap in energy and small enough for an FPGA. LUTs and energy are
+estimates of the [energy model](../api/energy.md), no measurements. [Tutorial 51](../tutorials/51_nas.md) goes through
+a search with a real task.
 
-## Quick Start
+## Quick start
 
 ```python
 from sc_neurocore.nas import SearchSpace, nas
 
-# Define search space
 space = SearchSpace(
-    n_inputs=784,       # MNIST input
-    n_outputs=10,       # 10 classes
+    n_inputs=64,        # an image of 8 by 8 pixels
+    n_outputs=10,       # ten classes
     min_layers=1,
-    max_layers=3,
+    max_layers=3,       # the output layer included
 )
-
-# Run NAS targeting iCE40 FPGA
 result = nas(space, target="ice40", population_size=50, generations=20)
 
-# Best accuracy on Pareto front
 best = result.best_accuracy()
-print(f"Best: {best.layer_widths}, L={best.bitstream_lengths}")
-print(f"Accuracy: {best.fitness_accuracy:.3f}, LUTs: {best.fitness_luts}")
-
-# Best energy efficiency
-efficient = result.best_efficiency()
-print(f"Efficient: {efficient.layer_widths}, E={efficient.fitness_energy_nj:.1f} nJ")
-
-# Full Pareto front
-print(result.summary())
+print("most accurate:", best.layer_widths, best.bitstream_lengths, best.fitness_luts, "LUTs")
+cheapest = result.best_efficiency()
+print("least energy: ", cheapest.layer_widths, cheapest.bitstream_lengths, cheapest.fitness_luts, "LUTs")
 ```
 
-## Custom Accuracy Function
-
-By default, NAS uses a capacity proxy. For real accuracy, provide a training function:
-
-```python
-def train_and_eval(arch):
-    """Train an SNN with the given architecture, return test accuracy."""
-    # Build network from arch.layer_widths, arch.neuron_types, etc.
-    # Train on your dataset
-    # Return accuracy in [0, 1]
-    return accuracy
-
-result = nas(space, target="artix7", accuracy_fn=train_and_eval)
+```text
+most accurate: [8, 8, 10] [128, 512, 128] 7278 LUTs
+least energy:  [10] [32] 4660 LUTs
 ```
 
-## Search Space Configuration
+`result.pareto_front` holds every network that no other one beats in both accuracy and energy, and `result.summary()`
+prints it. It is empty when nothing fits into the budget. That happens soon: 784 inputs, an image of 28 by 28 pixels,
+need more than 40,000 LUTs even without a hidden layer. `best_accuracy()` and `best_efficiency()` return `None` then.
+
+## Your own accuracy
+
+Without a function of yours the search uses a formula that grows with the number of weights and the length of the
+bitstreams. It knows nothing about your task. For a real accuracy, pass a function as `accuracy_fn` that builds, trains
+and tests the network it gets, and returns the share of right answers. It reads the network from `layer_widths`,
+`neuron_types`, `bitstream_lengths` and `delay_ranges`. Section 2 of [Tutorial 51](../tutorials/51_nas.md) has a
+complete one.
+
+The search calls it once for each network: `population_size` times for the first generation and at most as often again
+for each further one. Test the network you choose on data that the function has not seen.
+
+## The space
 
 ```python
 space = SearchSpace(
@@ -59,37 +56,29 @@ space = SearchSpace(
     L_choices=[32, 64, 128, 256],
     delay_choices=[0, 1, 2, 4],
 )
-
-# Approximate search space size
-print(f"Search space: ~{space.space_size:,} architectures")
+print(f"{space.space_size:,} networks")
 ```
 
-## FPGA Targets
-
-| Target | LUTs | Use Case |
-|--------|------|----------|
-| ice40 | 7,680 | Ultra-low-power edge |
-| ecp5 | 83,640 | Mid-range |
-| artix7 | 63,400 | Research boards |
-| zynq | 53,200 | SoC with ARM |
-
-## Formal Equivalence Verification
-
-After NAS selects an architecture, verify that the generated Verilog
-matches the Python simulation exactly:
-
-```python
-from sc_neurocore.nas.equiv import check_equivalence
-
-# Without run=True nothing is checked: the status is NOT_RUN and passed is False
-result = check_equivalence(run=False)
-print(result.status)
-
-# Run SymbiYosys (sby, yosys and z3 on PATH) in a temporary directory
-result = check_equivalence(run=True, depth=30)
-print(result.summary())  # PROVED, REFUTED, TIMEOUT, ERROR or TOOL_MISSING
+```text
+67,637,280 networks
 ```
 
-The miter circuit drives both models with ALL possible inputs via
-bounded model checking. A depth-30 proof covers 30 clock cycles
-with arbitrary inputs — stronger than any test suite.
+The estimate counts every neuron as a LIF neuron and leaves delays out. Neuron models and delays are worth searching
+only when your accuracy function uses them.
+
+## Budgets
+
+| Target | LUTs |
+|--------|-----:|
+| `ice40` | 7,680 |
+| `ecp5` | 83,640 |
+| `artix7` | 63,400 |
+| `zynq` | 53,200 |
+
+`max_luts` sets a budget of your own. A network over the budget never stands in the front, but the search may still
+derive smaller ones from it.
+
+## After the search
+
+The search returns numbers, no hardware. [Tutorial 52](../tutorials/52_formal_equiv.md) shows how to prove that the LIF
+neuron in Verilog does the same as its reference model; that check covers one neuron, not the network you chose.

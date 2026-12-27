@@ -26,8 +26,8 @@ space = SearchSpace(
 The number of layers includes the output layer, whose width is always `n_outputs`. So the space holds networks without
 a hidden layer and networks with one of 8, 16, 32 or 64 neurons.
 
-For each layer the search also draws a neuron model and a largest delay. Neither changes the estimated energy.
-They matter only if your accuracy function reads them.
+For each layer the search also draws a neuron model and a largest delay. The estimate counts every neuron as a LIF
+neuron and leaves delays out, so they matter only if your accuracy function reads them.
 
 ## 2. The accuracy
 
@@ -77,29 +77,30 @@ result = nas(
 )
 print(result.total_evaluations, "evaluations")
 
-seen = set()
 for candidate in result.pareto_front:
-    key = (tuple(candidate.layer_widths), tuple(candidate.bitstream_lengths))
-    if key not in seen:
-        seen.add(key)
-        print(f"widths {str(key[0]):8} lengths {str(key[1]):10} accuracy {candidate.fitness_accuracy:.2f}, "
-              f"{candidate.fitness_luts:5} LUTs, {candidate.fitness_energy_nj:.1f} nJ")
+    widths, lengths = str(candidate.layer_widths), str(candidate.bitstream_lengths)
+    print(f"widths {widths:8} lengths {lengths:10} accuracy {candidate.fitness_accuracy:.2f}, "
+          f"{candidate.fitness_luts:5} LUTs, {candidate.fitness_energy_nj:.1f} nJ")
 ```
 
 ```text
-400 evaluations
-widths (32, 2)  lengths (256, 32)  accuracy 0.95,  5810 LUTs, 6.1 nJ
-widths (32, 2)  lengths (64, 32)   accuracy 0.95,  5810 LUTs, 2.1 nJ
-widths (32, 2)  lengths (32, 32)   accuracy 0.92,  5810 LUTs, 1.4 nJ
-widths (16, 2)  lengths (64, 32)   accuracy 0.88,  3168 LUTs, 1.1 nJ
-widths (16, 2)  lengths (32, 32)   accuracy 0.85,  3168 LUTs, 0.8 nJ
-widths (2,)     lengths (32,)      accuracy 0.48,   526 LUTs, 0.1 nJ
+220 evaluations
+widths [32, 2]  lengths [256, 32]  accuracy 0.95,  5810 LUTs, 6.1 nJ
+widths [32, 2]  lengths [64, 32]   accuracy 0.95,  5810 LUTs, 2.1 nJ
+widths [32, 2]  lengths [32, 32]   accuracy 0.92,  5810 LUTs, 1.4 nJ
+widths [16, 2]  lengths [64, 32]   accuracy 0.88,  3168 LUTs, 1.1 nJ
+widths [8, 2]   lengths [128, 32]  accuracy 0.85,  1846 LUTs, 1.1 nJ
+widths [16, 2]  lengths [32, 32]   accuracy 0.85,  3168 LUTs, 0.8 nJ
+widths [8, 2]   lengths [64, 32]   accuracy 0.83,  1846 LUTs, 0.7 nJ
+widths [8, 2]   lengths [32, 32]   accuracy 0.82,  1846 LUTs, 0.5 nJ
+widths [2]      lengths [32]       accuracy 0.48,   526 LUTs, 0.1 nJ
 ```
 
-The front holds the same candidate several times, because the search does not remove copies; the loop skips them.
+Every candidate is evaluated once: 20 in the first generation, which is drawn at random, and 20 new ones in each of the
+ten that follow. When several candidates have the same accuracy and the same energy, the front holds one of them.
 
-A candidate that needs more LUTs than the target has, or than `max_luts`, is not thrown out. Its accuracy is
-divided by the overuse, at most by ten. Compare `fitness_luts` with the budget before you take one.
+A candidate that needs more LUTs than the target has, or than `max_luts`, never stands in the front. The search
+still uses it as a parent, because a smaller one may come from it. The front is empty when nothing fits.
 
 ## 4. Choose
 

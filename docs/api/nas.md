@@ -1,14 +1,10 @@
 # Hardware-Aware SNN NAS
 
-NSGA-II evolutionary search over SNN architectures under FPGA resource budgets.
-
-Searches {neuron model, layer width, bitstream length, delay range} jointly,
-so the topology and the parameters that decide the hardware are chosen together.
-
-The public surface exposes derived architecture helpers for layer count,
-compiler-facing layer dimensions, and dense connection counts. Search and
-equivalence result objects also provide compact textual summaries for logs,
-reports, and CI artifacts.
+`nas` searches the widths of the layers, the lengths of their bitstreams, their neuron models and their delays for
+networks that no other one beats in both accuracy and energy. It is the evolutionary search NSGA-II (K. Deb et al.,
+IEEE Transactions on Evolutionary Computation 6, 182–197, 2002) with a budget of LUTs. The accuracy comes from a
+function of yours, LUTs and energy from the [energy model](energy.md).
+[Tutorial 51](../tutorials/51_nas.md) goes through a search.
 
 ## Search Space
 

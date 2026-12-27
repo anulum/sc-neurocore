@@ -1,81 +1,216 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestNAS from former test_nas.py
+# SC-NeuroCore — Tests for the architecture search
 
-"""Focused suite: TestNAS from former test_nas.py."""
+"""The architecture search: what it evaluates, which networks it returns and what it refuses."""
 
 from __future__ import annotations
 
-from sc_neurocore.nas.search import (
-    nas,
-    NASResult,
+import math
+from collections import Counter
+from collections.abc import Callable
+from itertools import product
+
+import numpy as np
+import pytest
+
+from sc_neurocore.energy import estimate
+from sc_neurocore.nas import Architecture, NASResult, SearchSpace, nas
+
+
+def _small_space(**choices: list[int]) -> SearchSpace:
+    """Return a space of one or two layers with one neuron model and no delays."""
+    return SearchSpace(
+        n_inputs=2,
+        n_outputs=2,
+        min_layers=1,
+        max_layers=2,
+        width_choices=choices.get("widths", [8, 16, 32, 64]),
+        neuron_choices=["StochasticLIFNeuron"],
+        L_choices=choices.get("lengths", [32, 64, 128, 256]),
+        delay_choices=choices.get("delays", [0]),
+    )
+
+
+def _score(arch: Architecture) -> float:
+    """Give wide layers and long streams more, with a dip that no formula of the search knows."""
+    width = sum(arch.layer_widths) / 66
+    length = sum(math.log2(n) for n in arch.bitstream_lengths) / 16
+    return 0.6 * width + 0.4 * length - (0.3 if 16 in arch.layer_widths else 0.0)
+
+
+def _every_network(space: SearchSpace) -> list[tuple[float, float]]:
+    """Return accuracy and energy of every network of a small space, without the search."""
+    values = []
+    for depth in range(space.min_layers, space.max_layers + 1):
+        for widths in product(space.width_choices, repeat=depth - 1):
+            for lengths in product(space.L_choices, repeat=depth):
+                arch = Architecture(
+                    n_inputs=space.n_inputs,
+                    layer_widths=[*widths, space.n_outputs],
+                    neuron_types=["StochasticLIFNeuron"] * depth,
+                    bitstream_lengths=list(lengths),
+                    delay_ranges=[0] * depth,
+                )
+                cost = estimate(
+                    arch.layer_sizes, target="artix7", bitstream_length=int(np.mean(lengths))
+                )
+                values.append((_score(arch), cost.energy_per_inference_nj))
+    return values
+
+
+def _best(values: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Return the values that no other one beats, by comparing each with each."""
+    return sorted(
+        {
+            (acc, energy)
+            for acc, energy in values
+            if not any(a >= acc and e <= energy and (a > acc or e < energy) for a, e in values)
+        },
+        reverse=True,
+    )
+
+
+def _values(front: list[Architecture]) -> list[tuple[float, float]]:
+    """Return accuracy and energy of the networks."""
+    return [(arch.fitness_accuracy, arch.fitness_energy_nj) for arch in front]
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_the_search_finds_the_front_of_a_space_that_can_be_counted(seed: int) -> None:
+    """The front equals the one of a comparison of every network with every other."""
+    space = _small_space()
+    result = nas(space, "artix7", population_size=10, generations=10, accuracy_fn=_score, seed=seed)
+    assert _values(result.pareto_front) == _best(_every_network(space))
+
+
+def test_every_network_is_evaluated_once() -> None:
+    """The accuracy function sees no network twice, and the result counts its calls."""
+    seen: Counter[object] = Counter()
+
+    def accuracy(arch: Architecture) -> float:
+        seen[arch.genes] += 1
+        return _score(arch)
+
+    result = nas(SearchSpace(4, 2), "artix7", 12, 6, accuracy_fn=accuracy)
+    assert set(seen.values()) == {1}
+    assert result.total_evaluations == len(result.all_evaluated) == len(seen) == 12 * (6 + 1)
+    assert result.generations == 6
+
+
+def test_the_search_ends_when_a_space_is_used_up() -> None:
+    """A space of six networks gives six evaluations, however many are asked for."""
+    space = _small_space(widths=[8], lengths=[32, 64])
+    assert space.space_size == 6
+    result = nas(space, "artix7", population_size=30, generations=3)
+    assert result.total_evaluations == 6
+    alone = _small_space(widths=[8], lengths=[32])
+    alone.max_layers = 1
+    assert nas(alone, "artix7", population_size=4, generations=2).total_evaluations == 1
+
+
+def test_the_front_belongs_to_everything_that_was_evaluated() -> None:
+    """Each network of the front is a trade-off of its own, the most accurate one first."""
+    space = SearchSpace(8, 3)
+    result = nas(space, "artix7", 20, 8, max_luts=10**9, accuracy_fn=_score, seed=3)
+    front = _values(result.pareto_front)
+    assert front == _best(_values(result.all_evaluated))
+    assert result.best_accuracy() is result.pareto_front[0]
+    assert result.best_efficiency() is result.pareto_front[-1]
+
+
+def test_networks_of_equal_value_stand_in_the_front_once() -> None:
+    """Delays change neither energy nor this accuracy, so the front does not repeat itself."""
+    result = nas(_small_space(delays=[0, 1, 2, 4, 8]), "artix7", 20, 10, accuracy_fn=_score, seed=1)
+    front = _values(result.pareto_front)
+    assert len(set(front)) == len(front)
+    assert len(set(_values(result.all_evaluated))) < len(result.all_evaluated)
+
+
+def test_a_network_over_the_budget_keeps_its_accuracy_and_leaves_the_front() -> None:
+    """The budget decides about the front and does not change what the function returned."""
+    result = nas(_small_space(), "ice40", 10, 5, max_luts=2000, accuracy_fn=_score, seed=2)
+    over = [arch for arch in result.all_evaluated if arch.fitness_luts > 2000]
+    assert over
+    assert all(arch.fitness_accuracy == _score(arch) for arch in result.all_evaluated)
+    assert result.pareto_front
+    assert max(arch.fitness_luts for arch in result.pareto_front) <= 2000
+
+
+def test_the_search_finds_its_way_into_a_narrow_budget() -> None:
+    """The first networks are all too large; smaller ones come from the smallest of them."""
+    space = SearchSpace(16, 4, min_layers=4, max_layers=4)
+    fits = 9000
+    start = nas(space, "artix7", 10, 0, max_luts=fits, seed=0)
+    assert start.pareto_front == []
+    smallest = min(arch.fitness_luts for arch in start.all_evaluated)
+    assert start.summary().endswith(
+        f"none fits into the budget; the smallest needs {smallest} LUTs"
+    )
+    assert start.total_evaluations == 10
+    result = nas(space, "artix7", 10, 30, max_luts=fits, seed=0)
+    assert result.pareto_front
+    assert max(arch.fitness_luts for arch in result.pareto_front) <= fits
+
+
+def test_the_budget_is_that_of_the_target_when_none_is_given() -> None:
+    """The largest networks do not fit into an iCE40 and are left out of its front."""
+    space = SearchSpace(64, 10, width_choices=[8, 256])
+    small = nas(space, "ice40", 20, 5)
+    assert max(arch.fitness_luts for arch in small.all_evaluated) > 7680
+    assert all(arch.fitness_luts <= 7680 for arch in small.pareto_front)
+
+
+def test_the_same_seed_gives_the_same_result() -> None:
+    """Two runs agree in every evaluated network; another seed gives others."""
+    runs = [
+        [arch.genes for arch in nas(SearchSpace(8, 3), "ecp5", 8, 4, seed=seed).all_evaluated]
+        for seed in (7, 7, 8)
+    ]
+    assert runs[0] == runs[1]
+    assert runs[0] != runs[2]
+
+
+def test_without_a_function_size_and_length_count_as_accuracy() -> None:
+    """Half of the stand-in is the number of weights, half the mean length of the streams."""
+    space = SearchSpace(100, 50, max_layers=1, L_choices=[128])
+    (arch, *_) = nas(space, "artix7", 3, 0).all_evaluated
+    assert arch.fitness_accuracy == pytest.approx(0.5 * 5000 / 10000 + 0.5 * 128 / 256)
+
+
+def test_a_result_describes_itself() -> None:
+    """The summary counts, and names each network of the front."""
+    result = nas(_small_space(), "ice40", 10, 2, accuracy_fn=_score)
+    lines = result.summary().splitlines()
+    assert lines[0] == f"NAS Result: 2 generations, {result.total_evaluations} evaluations"
+    assert lines[1] == f"Pareto front: {len(result.pareto_front)} architectures"
+    assert len(lines) == 2 + len(result.pareto_front)
+    assert str(result.pareto_front[0].layer_widths) in lines[2]
+
+
+def test_an_empty_front_has_no_best_network() -> None:
+    """Nothing found is None, not an error."""
+    result = NASResult(pareto_front=[], all_evaluated=[], generations=0, total_evaluations=0)
+    assert result.best_accuracy() is None
+    assert result.best_efficiency() is None
+
+
+@pytest.mark.parametrize(
+    ("search", "reason"),
+    [
+        (lambda space: nas(space, "ice41"), "Unknown target 'ice41'"),
+        (lambda space: nas(space, population_size=0), "population_size"),
+        (lambda space: nas(space, generations=-1), "generations"),
+        (lambda space: nas(space, accuracy_fn=lambda _: math.nan), "accuracy_fn returned nan"),
+    ],
 )
-from sc_neurocore.nas.search_space import (
-    SearchSpace,
-)
-
-
-class TestNAS:
-    """Neural architecture search."""
-
-    def test_small_search(self) -> None:
-        """A short search returns a Pareto front."""
-        sp = SearchSpace(n_inputs=16, n_outputs=4, min_layers=1, max_layers=2)
-        result = nas(sp, target="artix7", population_size=10, generations=3, seed=42)
-        assert isinstance(result, NASResult)
-        assert len(result.pareto_front) > 0
-        assert result.generations == 3
-        assert result.total_evaluations > 0
-
-    def test_best_accuracy(self) -> None:
-        """The most accurate architecture is found."""
-        sp = SearchSpace(n_inputs=16, n_outputs=4, min_layers=1, max_layers=2)
-        result = nas(sp, target="artix7", population_size=10, generations=3)
-        best = result.best_accuracy()
-        assert best is not None
-        assert best.fitness_accuracy > 0
-
-    def test_best_efficiency(self) -> None:
-        """The most efficient architecture is found."""
-        sp = SearchSpace(n_inputs=16, n_outputs=4, min_layers=1, max_layers=2)
-        result = nas(sp, target="artix7", population_size=10, generations=3)
-        best = result.best_efficiency()
-        assert best is not None
-        assert best.fitness_energy_nj > 0
-
-    def test_summary(self) -> None:
-        """The summary names the Pareto front."""
-        sp = SearchSpace(n_inputs=16, n_outputs=4, min_layers=1, max_layers=2)
-        result = nas(sp, target="ice40", population_size=10, generations=2)
-        s = result.summary()
-        assert "NAS Result" in s
-        assert "Pareto front" in s
-
-    def test_lut_constraint(self) -> None:
-        """Architectures respect the LUT budget."""
-        sp = SearchSpace(n_inputs=16, n_outputs=4, min_layers=1, max_layers=2)
-        result = nas(sp, target="ice40", population_size=10, generations=3, max_luts=5000)
-        for arch in result.pareto_front:
-            assert arch.fitness_luts > 0
-
-    def test_custom_accuracy(self) -> None:
-        """A custom accuracy function shapes the front."""
-        sp = SearchSpace(n_inputs=8, n_outputs=2, min_layers=1, max_layers=1)
-        result = nas(
-            sp,
-            target="artix7",
-            population_size=6,
-            generations=2,
-            accuracy_fn=lambda a: 0.5 + 0.5 * min(a.total_params / 500, 1.0),
-        )
-        assert all(a.fitness_accuracy >= 0.5 for a in result.pareto_front)
-
-    def test_empty_pareto_front_methods(self) -> None:
-        """An empty front has no best architecture."""
-        r = NASResult(pareto_front=[], all_evaluated=[], generations=0, total_evaluations=0)
-        assert r.best_accuracy() is None
-        assert r.best_efficiency() is None
+def test_what_cannot_be_searched_is_refused(
+    search: Callable[[SearchSpace], NASResult], reason: str
+) -> None:
+    """A wrong argument is named."""
+    with pytest.raises(ValueError, match=reason):
+        search(_small_space())

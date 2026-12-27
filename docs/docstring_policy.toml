@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6629
+expected_file_count = 6625
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -15085,14 +15085,6 @@ path = "tests/test_nas_architecture.py"
 rationale = "Exercise SC-NeuroCore: nas architecture."
 
 [[file]]
-path = "tests/test_nas_crowding_distance.py"
-rationale = "Exercise SC-NeuroCore: nas crowding distance."
-
-[[file]]
-path = "tests/test_nas_dominance.py"
-rationale = "Exercise SC-NeuroCore: nas dominance."
-
-[[file]]
 path = "tests/test_nas_equiv_checker.py"
 rationale = "Exercise SC-NeuroCore: nas equiv checker."
 
@@ -15101,20 +15093,12 @@ path = "tests/test_nas_equiv_result.py"
 rationale = "Exercise SC-NeuroCore: nas equiv result."
 
 [[file]]
-path = "tests/test_nas_evaluate.py"
-rationale = "Exercise SC-NeuroCore: nas evaluate."
-
-[[file]]
 path = "tests/test_nas_nas.py"
-rationale = "Exercise SC-NeuroCore: nas nas."
-
-[[file]]
-path = "tests/test_nas_non_dominated_sort.py"
-rationale = "Exercise SC-NeuroCore: nas non dominated sort."
+rationale = "Search small spaces whose front can be counted, keep to the budget and evaluate every network once."
 
 [[file]]
 path = "tests/test_nas_search_space.py"
-rationale = "Exercise SC-NeuroCore: nas search space."
+rationale = "Draw, change, mix and count the networks of a search space."
 
 [[file]]
 path = "tests/test_neural_decoders_cebra_encoder.py"

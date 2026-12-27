@@ -38699,84 +38699,137 @@ Run an SC-NAS search and return its report.
 ## Module `nas.search`
 
 ### Class `NASResult`
-Result of a NAS run.
+What a search found.
+
+Attributes
+----------
+pareto_front : list&#91;Architecture&#93;
+    Architectures within the budget that no other one beats in both accuracy and energy, the
+    most accurate first. Of several with the same two values it holds one.
+all_evaluated : list&#91;Architecture&#93;
+    Every architecture that was evaluated, each once.
+generations : int
+    Generations after the first, random one.
+total_evaluations : int
+    Number of evaluated architectures.
 
 - **best_accuracy**()
-  - Architecture with highest accuracy on the Pareto front.
+  - Return the most accurate architecture of the front, or None when the front is empty.
 - **best_efficiency**()
-  - Architecture with lowest energy on the Pareto front.
+  - Return the architecture with the least energy, or None when the front is empty.
 - **summary**()
-  - Return a line-oriented summary of the Pareto front.
+  - Return the numbers of the search and one line for each architecture of the front.
 
 ### Function `nas(space, target, population_size, generations, max_luts, accuracy_fn, seed)`
-Run hardware-aware NAS using NSGA-II.
+Search a space for the best trade-offs of accuracy and energy.
+
+Every architecture is evaluated once. An architecture over the budget can be a parent, because
+a smaller one may come from it, but it never stands in the front.
 
 Parameters
 ----------
 space : SearchSpace
-    Architecture search space definition.
-target : str
-    FPGA target for hardware cost evaluation.
-population_size : int
-    Number of architectures per generation.
-generations : int
-    Number of evolutionary generations.
-max_luts : int, optional
-    Hard LUT budget. Architectures exceeding this are penalized.
-    If None, uses the target's total LUT count.
-accuracy_fn : callable, optional
-    Function(Architecture) -> float accuracy in &#91;0, 1&#93;.
-    If None, uses a proxy based on network capacity.
-seed : int
-    Random seed.
+    What may be combined.
+target : str, default="ice40"
+    FPGA whose LUTs and energy are estimated: 'ice40', 'ecp5', 'artix7' or 'zynq'. The estimate
+    counts every neuron as a LIF neuron and leaves delays out.
+population_size : int, default=50
+    Architectures that survive a generation, and new ones in each.
+generations : int, default=20
+    Generations after the first, random one.
+max_luts : int | None, default=None
+    Budget of LUTs. None stands for all LUTs of the target.
+accuracy_fn : AccuracyFn | None, default=None
+    Returns the accuracy of an architecture, a finite number and the higher the better. Without
+    it a formula stands in that grows with the weights and the lengths and knows no task.
+seed : int, default=42
+    Seed of the random numbers. The same seed gives the same result.
 
 Returns
 -------
 NASResult
-    Pareto front + all evaluated architectures.
+    The front and every evaluated architecture.
+
+Raises
+------
+ValueError
+    If the target is unknown, the population is empty, ``generations`` is negative or
+    ``accuracy_fn`` returns no finite number.
 
 ---
 
 ## Module `nas.search_space`
 
 ### Class `Architecture`
-One point in the NAS search space.
+One network of the space, layer by layer from the first to the output.
 
-- **n_layers**()
-  - Return the number of layers encoded by this architecture.
-- **layer_sizes**()
-  - Return adjacent layer dimensions for hardware cost estimation.
-- **total_params**()
-  - Return the dense connection count across all encoded layers.
-
-### Class `SearchSpace`
-Configurable NAS search space.
-
-Parameters
+Attributes
 ----------
 n_inputs : int
-    Input dimension.
-n_outputs : int
-    Output dimension (width of final layer).
-min_layers, max_layers : int
-    Range of hidden layer count.
-width_choices : list of int
-    Candidate widths per layer.
-neuron_choices : list of str
-    Candidate neuron models.
-L_choices : list of int
-    Candidate bitstream lengths.
-delay_choices : list of int
-    Candidate max-delay values.
+    Inputs of the first layer.
+layer_widths : list&#91;int&#93;
+    Neurons of each layer.
+neuron_types : list&#91;str&#93;
+    Neuron model of each layer.
+bitstream_lengths : list&#91;int&#93;
+    Length of the bitstreams of each layer.
+delay_ranges : list&#91;int&#93;
+    Largest delay of each layer in time steps.
+fitness_accuracy : float, default=0.0
+    Accuracy, written by the search.
+fitness_luts : int, default=0
+    Estimated LUTs, written by the search.
+fitness_energy_nj : float, default=0.0
+    Estimated energy of an inference in nanojoules, written by the search.
+dominates_count : int, default=0
+    Not written by the search; kept for programs that set it.
 
+- **n_layers**()
+  - Return the number of layers, the output layer included.
+- **layer_sizes**()
+  - Return the number of inputs and of neurons of each layer.
+- **total_params**()
+  - Return the number of weights when every layer is fully connected.
+- **genes**()
+  - Return width, neuron model, length and delay of each layer. Copies have equal genes.
+
+### Class `SearchSpace`
+What a search may choose for each layer.
+
+Attributes
+----------
+n_inputs : int
+    Inputs of the network.
+n_outputs : int
+    Width of the output layer, which is fixed.
+min_layers : int, default=1
+    Fewest layers, the output layer included; 1 is a network without a hidden layer.
+max_layers : int, default=4
+    Most layers, the output layer included.
+width_choices : list&#91;int&#93;, default=field(default_factory=lambda: list(WIDTH_CHOICES))
+    Widths of a hidden layer.
+neuron_choices : list&#91;str&#93;, default=field(default_factory=lambda: list(NEURON_CHOICES))
+    Neuron models.
+L_choices : list&#91;int&#93;, default=field(default_factory=lambda: list(L_CHOICES))
+    Lengths of a bitstream.
+delay_choices : list&#91;int&#93;, default=field(default_factory=lambda: list(DELAY_CHOICES))
+    Largest delays in time steps.
+
+Raises
+------
+ValueError
+    If the numbers of layers are no range from 1 up, or a list of choices is empty.
+
+- **__post_init__**()
+  - Refuse a space that holds no network.
 - **random_architecture**(rng)
-  - Sample a random architecture from the space.
+  - Draw a network: first its depth, then every layer.
 - **mutate**(arch, rng)
-  - Mutate one random gene in the architecture.
+  - Return the network with one thing changed.
 - **crossover**(a, b, rng)
-  - Uniform crossover between two architectures of equal layer count.
+  - Return a network whose layers come from one or the other parent at random.
 - **space_size**()
-  - Approximate total architectures in the search space.
+  - Return the number of networks when no choice stands twice in a list.
 
 ---
 

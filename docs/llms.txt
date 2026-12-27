@@ -116,7 +116,7 @@
 - [NIR Integration](https://anulum.github.io/sc-neurocore/guides/nir_integration/): SC-NeuroCore provides an NIR bridge for supported graphs and a selected path toward FPGA synthesis.
 - [NeuroML Import](https://anulum.github.io/sc-neurocore/guides/neuroml_import/): Import neuron models from NeuroML 2 XML files into SC-NeuroCore.
 - [Recording Codec Commands](https://anulum.github.io/sc-neurocore/guides/spike_codec_cli/): The installed sc-neurocore codec command works with the same catalogue and packets as the Python API.
-- [NAS Guide](https://anulum.github.io/sc-neurocore/guides/nas_guide/): Find the best SNN architecture for your FPGA target automatically.
+- [NAS Guide](https://anulum.github.io/sc-neurocore/guides/nas_guide/): nas looks for spiking networks that are accurate, cheap in energy and small enough for an FPGA.
 - [Hardware Guide](https://anulum.github.io/sc-neurocore/hardware/HARDWARE_GUIDE/): This guide covers practical hardware workflows for sc-neurocore.
 - [Hardware Experiment Protocol](https://anulum.github.io/sc-neurocore/hardware/experiment_protocol/): A training run, a conversion loss report or a target calibration is not evidence of what a device does.
 - [FPGA Toolchain Guide](https://anulum.github.io/sc-neurocore/hardware/FPGA_TOOLCHAIN_GUIDE/): This document specifies every tool and board needed to synthesise, deploy, and profile SC-NeuroCore on FPGA hardware.
@@ -222,7 +222,7 @@
 - [SC Intermediate Representation](https://anulum.github.io/sc-neurocore/api/sc-ir/): The Rust ir::printer::print and ir::parser::parse functions serialise the native compute graph.
 - [Equation Native IR](https://anulum.github.io/sc-neurocore/api/equation-native-ir/): compile_to_ir compiles an EquationNeuron into native integer arithmetic, comparisons, selections, function programs and state registers.
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/api/spikformer/): Spike-driven attention, state-space models, and CPG positional encoding.
-- [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/api/nas/): NSGA-II evolutionary search over SNN architectures under FPGA resource budgets.
+- [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/api/nas/): nas searches the widths of the layers, the lengths of their bitstreams, their neuron models and their delays for networks that no other one beats in both accuracy and energy.
 - [DVS Pipeline](https://anulum.github.io/sc-neurocore/api/sensors/): Event camera (DVS) data loading, preprocessing, spike encoding, and bit-true ADC-to-spike window encoding.
 - [AER-over-UDP](https://anulum.github.io/sc-neurocore/api/comm/): Send spikes from one program to another, on one computer or between two.
 - [NIR Bridge](https://anulum.github.io/sc-neurocore/api/nir_bridge/): ::: sc_neurocore.nir_bridge options: show_root_heading: true members_order: source

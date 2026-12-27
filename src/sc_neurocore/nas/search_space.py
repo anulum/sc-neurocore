@@ -6,18 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NAS search space definition
 
-"""Define the architecture search space for hardware-aware SNN NAS.
-
-Search dimensions:
-  - n_layers: number of hidden layers
-  - widths: neurons per layer
-  - neuron_type: per-layer neuron model
-  - bitstream_length: per-layer SC precision (L)
-  - delay_range: maximum synaptic delay per layer
-
-Each architecture encodes one point in this joint space.
-FPGA constraints (LUT, BRAM budgets) prune infeasible points.
-"""
+"""The networks that a search may combine: depth, widths, neuron models, lengths and delays."""
 
 from __future__ import annotations
 
@@ -28,7 +17,29 @@ import numpy as np
 
 @dataclass
 class Architecture:
-    """One point in the NAS search space."""
+    """One network of the space, layer by layer from the first to the output.
+
+    Attributes
+    ----------
+    n_inputs : int
+        Inputs of the first layer.
+    layer_widths : list[int]
+        Neurons of each layer.
+    neuron_types : list[str]
+        Neuron model of each layer.
+    bitstream_lengths : list[int]
+        Length of the bitstreams of each layer.
+    delay_ranges : list[int]
+        Largest delay of each layer in time steps.
+    fitness_accuracy : float, default=0.0
+        Accuracy, written by the search.
+    fitness_luts : int, default=0
+        Estimated LUTs, written by the search.
+    fitness_energy_nj : float, default=0.0
+        Estimated energy of an inference in nanojoules, written by the search.
+    dominates_count : int, default=0
+        Not written by the search; kept for programs that set it.
+    """
 
     n_inputs: int
     layer_widths: list[int]
@@ -42,23 +53,31 @@ class Architecture:
 
     @property
     def n_layers(self) -> int:
-        """Return the number of layers encoded by this architecture."""
+        """Return the number of layers, the output layer included."""
         return len(self.layer_widths)
 
     @property
     def layer_sizes(self) -> list[tuple[int, int]]:
-        """Return adjacent layer dimensions for hardware cost estimation."""
-        sizes: list[tuple[int, int]] = []
-        prev = self.n_inputs
-        for w in self.layer_widths:
-            sizes.append((prev, w))
-            prev = w
-        return sizes
+        """Return the number of inputs and of neurons of each layer."""
+        return list(zip([self.n_inputs, *self.layer_widths], self.layer_widths, strict=False))
 
     @property
     def total_params(self) -> int:
-        """Return the dense connection count across all encoded layers."""
+        """Return the number of weights when every layer is fully connected."""
         return sum(n_in * n_out for n_in, n_out in self.layer_sizes)
+
+    @property
+    def genes(self) -> tuple[tuple[int, str, int, int], ...]:
+        """Return width, neuron model, length and delay of each layer. Copies have equal genes."""
+        return tuple(
+            zip(
+                self.layer_widths,
+                self.neuron_types,
+                self.bitstream_lengths,
+                self.delay_ranges,
+                strict=True,
+            )
+        )
 
 
 NEURON_CHOICES = [
@@ -75,24 +94,31 @@ DELAY_CHOICES = [0, 1, 2, 4, 8]
 
 @dataclass
 class SearchSpace:
-    """Configurable NAS search space.
+    """What a search may choose for each layer.
 
-    Parameters
+    Attributes
     ----------
     n_inputs : int
-        Input dimension.
+        Inputs of the network.
     n_outputs : int
-        Output dimension (width of final layer).
-    min_layers, max_layers : int
-        Range of hidden layer count.
-    width_choices : list of int
-        Candidate widths per layer.
-    neuron_choices : list of str
-        Candidate neuron models.
-    L_choices : list of int
-        Candidate bitstream lengths.
-    delay_choices : list of int
-        Candidate max-delay values.
+        Width of the output layer, which is fixed.
+    min_layers : int, default=1
+        Fewest layers, the output layer included; 1 is a network without a hidden layer.
+    max_layers : int, default=4
+        Most layers, the output layer included.
+    width_choices : list[int], default=field(default_factory=lambda: list(WIDTH_CHOICES))
+        Widths of a hidden layer.
+    neuron_choices : list[str], default=field(default_factory=lambda: list(NEURON_CHOICES))
+        Neuron models.
+    L_choices : list[int], default=field(default_factory=lambda: list(L_CHOICES))
+        Lengths of a bitstream.
+    delay_choices : list[int], default=field(default_factory=lambda: list(DELAY_CHOICES))
+        Largest delays in time steps.
+
+    Raises
+    ------
+    ValueError
+        If the numbers of layers are no range from 1 up, or a list of choices is empty.
     """
 
     n_inputs: int
@@ -104,79 +130,135 @@ class SearchSpace:
     L_choices: list[int] = field(default_factory=lambda: list(L_CHOICES))
     delay_choices: list[int] = field(default_factory=lambda: list(DELAY_CHOICES))
 
-    def random_architecture(self, rng: np.random.RandomState) -> Architecture:
-        """Sample a random architecture from the space."""
-        n_layers = rng.randint(self.min_layers, self.max_layers + 1)
-        widths = [int(rng.choice(self.width_choices)) for _ in range(n_layers - 1)]
-        widths.append(self.n_outputs)
-        neurons = [str(rng.choice(self.neuron_choices)) for _ in range(n_layers)]
-        lengths = [int(rng.choice(self.L_choices)) for _ in range(n_layers)]
-        delays = [int(rng.choice(self.delay_choices)) for _ in range(n_layers)]
+    def __post_init__(self) -> None:
+        """Refuse a space that holds no network."""
+        if not 1 <= self.min_layers <= self.max_layers:
+            raise ValueError("min_layers must be at least 1 and at most max_layers")
+        for name in ("width_choices", "neuron_choices", "L_choices", "delay_choices"):
+            if not getattr(self, name):
+                raise ValueError(f"{name} must not be empty")
+
+    def _random_layer(self, rng: np.random.RandomState) -> tuple[int, str, int, int]:
+        """Draw width, neuron model, length and delay of a hidden layer."""
+        return (
+            int(rng.choice(self.width_choices)),
+            str(rng.choice(self.neuron_choices)),
+            int(rng.choice(self.L_choices)),
+            int(rng.choice(self.delay_choices)),
+        )
+
+    def _architecture(self, layers: list[tuple[int, str, int, int]]) -> Architecture:
+        """Return the network of these layers; the last one gets the width of the output."""
+        widths, neurons, lengths, delays = (list(column) for column in zip(*layers, strict=True))
         return Architecture(
             n_inputs=self.n_inputs,
-            layer_widths=widths,
+            layer_widths=[*widths[:-1], self.n_outputs],
             neuron_types=neurons,
             bitstream_lengths=lengths,
             delay_ranges=delays,
         )
+
+    def random_architecture(self, rng: np.random.RandomState) -> Architecture:
+        """Draw a network: first its depth, then every layer.
+
+        Parameters
+        ----------
+        rng : np.random.RandomState
+            Source of the random numbers.
+
+        Returns
+        -------
+        Architecture
+            The network, not evaluated.
+        """
+        depth = int(rng.randint(self.min_layers, self.max_layers + 1))
+        return self._architecture([self._random_layer(rng) for _ in range(depth)])
 
     def mutate(self, arch: Architecture, rng: np.random.RandomState) -> Architecture:
-        """Mutate one random gene in the architecture."""
-        widths = list(arch.layer_widths)
-        neurons = list(arch.neuron_types)
-        lengths = list(arch.bitstream_lengths)
-        delays = list(arch.delay_ranges)
+        """Return the network with one thing changed.
 
-        gene = rng.randint(0, 4)
-        layer_idx = rng.randint(0, arch.n_layers)
+        One property of one layer is drawn again, or a hidden layer is added or taken out as far as
+        the space allows it. The width of the output layer stays.
 
-        if gene == 0 and layer_idx < arch.n_layers - 1:
-            widths[layer_idx] = int(rng.choice(self.width_choices))
-        elif gene == 1:
-            neurons[layer_idx] = str(rng.choice(self.neuron_choices))
-        elif gene == 2:
-            lengths[layer_idx] = int(rng.choice(self.L_choices))
+        Parameters
+        ----------
+        arch : Architecture
+            Network to start from; it is not changed.
+        rng : np.random.RandomState
+            Source of the random numbers.
+
+        Returns
+        -------
+        Architecture
+            The new network, not evaluated.
+        """
+        layers = list(arch.genes)
+        changes = ["neuron", "length", "delay"]
+        if len(layers) > 1:
+            changes.append("width")
+        if len(layers) > self.min_layers:
+            changes.append("remove")
+        if len(layers) < self.max_layers:
+            changes.append("add")
+        change = str(rng.choice(changes))
+
+        fresh = self._random_layer(rng)
+        if change == "add":
+            layers.insert(int(rng.randint(0, len(layers))), fresh)
+        elif change == "remove":
+            del layers[int(rng.randint(0, len(layers) - 1))]
+        elif change == "width":
+            i = int(rng.randint(0, len(layers) - 1))
+            layers[i] = (fresh[0], *layers[i][1:])
         else:
-            delays[layer_idx] = int(rng.choice(self.delay_choices))
-
-        return Architecture(
-            n_inputs=arch.n_inputs,
-            layer_widths=widths,
-            neuron_types=neurons,
-            bitstream_lengths=lengths,
-            delay_ranges=delays,
-        )
+            i = int(rng.randint(0, len(layers)))
+            width, neuron, length, delay = layers[i]
+            layers[i] = (
+                width,
+                fresh[1] if change == "neuron" else neuron,
+                fresh[2] if change == "length" else length,
+                fresh[3] if change == "delay" else delay,
+            )
+        return self._architecture(layers)
 
     def crossover(
         self, a: Architecture, b: Architecture, rng: np.random.RandomState
     ) -> Architecture:
-        """Uniform crossover between two architectures of equal layer count."""
-        n = min(a.n_layers, b.n_layers)
-        widths, neurons, lengths, delays = [], [], [], []
-        for i in range(n):
-            src = a if rng.random() < 0.5 else b
-            widths.append(src.layer_widths[i])
-            neurons.append(src.neuron_types[i])
-            lengths.append(src.bitstream_lengths[i])
-            delays.append(src.delay_ranges[i])
-        return Architecture(
-            n_inputs=a.n_inputs,
-            layer_widths=widths,
-            neuron_types=neurons,
-            bitstream_lengths=lengths,
-            delay_ranges=delays,
+        """Return a network whose layers come from one or the other parent at random.
+
+        Parameters
+        ----------
+        a : Architecture
+            One parent.
+        b : Architecture
+            The other parent.
+        rng : np.random.RandomState
+            Source of the random numbers.
+
+        Returns
+        -------
+        Architecture
+            The new network, not evaluated.
+
+        Raises
+        ------
+        ValueError
+            If the parents have different numbers of layers.
+        """
+        if a.n_layers != b.n_layers:
+            raise ValueError(f"parents have {a.n_layers} and {b.n_layers} layers")
+        return self._architecture(
+            [
+                one if rng.random_sample() < 0.5 else other
+                for one, other in zip(a.genes, b.genes, strict=True)
+            ]
         )
 
     @property
     def space_size(self) -> int:
-        """Approximate total architectures in the search space."""
-        per_layer = (
-            len(self.width_choices)
-            * len(self.neuron_choices)
-            * len(self.L_choices)
-            * len(self.delay_choices)
+        """Return the number of networks when no choice stands twice in a list."""
+        layer = len(self.neuron_choices) * len(self.L_choices) * len(self.delay_choices)
+        return sum(
+            layer**depth * len(self.width_choices) ** (depth - 1)
+            for depth in range(self.min_layers, self.max_layers + 1)
         )
-        total = 0
-        for n in range(self.min_layers, self.max_layers + 1):
-            total += per_layer**n
-        return total
