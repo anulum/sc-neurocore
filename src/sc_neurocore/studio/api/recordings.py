@@ -206,8 +206,9 @@ def build_recordings_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(413, "Recording source exceeds its byte limit.")
         _require_available(spec.source.kind)
         task = RecordingTask(request=spec, max_bytes=max_bytes)
-        digest = hashlib.sha256(task.model_dump_json().encode("utf-8")).hexdigest()
         with _recording_errors():
+            # Half of a surrogate pair is text to JSON and to Python, but has no bytes.
+            digest = hashlib.sha256(task.model_dump_json().encode("utf-8")).hexdigest()
             record = jobs.submit_process_task(
                 kind="analysis",
                 owner=_actor(request),

@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 
 import numpy as np
@@ -192,6 +193,25 @@ def _sealed(client: TestClient) -> dict[str, object]:
     client.put(url, params={"offset": 0}, content=data)
     assert client.post(f"{url}/seal").status_code == 200
     return {"action": "inspect", "upload_id": upload_id, "source": source}
+
+
+def test_an_option_that_has_no_bytes_is_refused(client: TestClient) -> None:
+    """Half of a surrogate pair passes JSON and is refused before a job exists."""
+    request = {
+        **_sealed(client),
+        "action": "encode",
+        "codec": "aer",
+        "codec_options": {"mode": "\udfff"},
+    }
+    refused = client.post(
+        _JOBS, content=json.dumps(request), headers={"content-type": "application/json"}
+    )
+    assert (refused.status_code, refused.json()) == (
+        422,
+        {"detail": "Recording request was refused."},
+    )
+    admitted = client.post(_JOBS, json={**request, "codec_options": {}})
+    assert admitted.status_code == 202, admitted.text
 
 
 def test_a_replay_key_belongs_to_one_request(client: TestClient) -> None:
