@@ -256,10 +256,10 @@ func CounterPoissonCounts(populationSize int, rateHz, dtMS float64, seed, stream
 	cumulative := probability
 	cdf := []float64{cumulative}
 	for count := 1; cumulative < 1-1e-15; count++ {
-		if count > 255 {
-			return nil, errors.New("counter-Poisson inverse CDF exceeded event range")
-		}
 		probability *= mean / float64(count)
+		if float64(count) > mean && cumulative+probability == cumulative {
+			break // Rounding holds the sum below one; no larger count can change it.
+		}
 		cumulative += probability
 		cdf = append(cdf, math.Min(1, cumulative))
 	}

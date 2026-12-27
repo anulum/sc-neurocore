@@ -213,8 +213,9 @@ function counter_poisson_counts(population_size::Integer, rate_hz::Real, dt_ms::
     count = 0
     while cumulative < 1.0 - 1.0e-15
         count += 1
-        count <= 255 || throw(ArgumentError("counter-Poisson inverse CDF exceeded event range"))
         probability *= mean / count
+        # Rounding can hold the sum below one; then no larger count can change it.
+        count > mean && cumulative + probability == cumulative && break
         cumulative += probability
         push!(cdf, min(1.0, cumulative))
     end

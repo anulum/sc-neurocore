@@ -66,3 +66,13 @@ fn fft_network_step_matches_python_dense_oracle_fixture() {
     assert!((network.state.v_exc_mv[113] - (-60.009_906_823_044_3)).abs() < 3.0e-13);
     assert!((network.state.recurrent_nmda[37] - 0.399_920_008).abs() < 2.0e-15);
 }
+
+#[test]
+fn every_whole_rate_of_the_envelope_is_sampled() {
+    let largest = (1..=32_000)
+        .map(|rate| counter_poisson_counts(1, f64::from(rate), 1.0, 42, 0, 0).unwrap()[0])
+        .max()
+        .unwrap();
+    assert!((32..=120).contains(&largest), "{largest}");
+    assert!(counter_poisson_counts(1, 32_001.0, 1.0, 42, 0, 0).is_err());
+}

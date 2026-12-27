@@ -100,10 +100,10 @@ pub fn counter_poisson_counts(
     let mut event = 0_u64;
     while cumulative < 1.0 - 1.0e-15 {
         event += 1;
-        if event > 255 {
-            return Err("input inverse CDF exceeded event range");
-        }
         probability *= mean / event as f64;
+        if event as f64 > mean && cumulative + probability == cumulative {
+            break; // Rounding holds the sum below one; no larger count can change it.
+        }
         cumulative += probability;
         cdf.push(cumulative.min(1.0));
     }

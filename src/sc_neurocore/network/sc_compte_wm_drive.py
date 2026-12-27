@@ -63,7 +63,8 @@ class CounterPoissonDrive:
     """Deterministic per-cell Poisson counts from a counter-addressed stream.
 
     ``rate_hz * dt_ms / 1000`` is the Poisson mean for one cell and timestep.
-    The inverse CDF is built once through a residual tail below ``1e-15``.
+    The inverse CDF is built through a residual tail below ``1e-15``, or through
+    the last event count that still changes the binary64 sum.
     Counts are returned as signed 64-bit integers for portable FFI transport.
     """
 
@@ -103,9 +104,9 @@ class CounterPoissonDrive:
         count = 0
         while cumulative < 1.0 - 1.0e-15:
             count += 1
-            if count > 255:
-                raise ValueError("Poisson inverse CDF exceeded its bounded event range")
             probability *= mean / count
+            if count > mean and cumulative + probability == cumulative:
+                break  # Rounding holds the sum below one; no larger count can change it.
             cumulative += probability
             values.append(min(1.0, cumulative))
         values[-1] = 1.0

@@ -163,3 +163,19 @@ func TestInvalidInputIsAtomic(t *testing.T) {
 		t.Fatal("invalid shape mutated state")
 	}
 }
+
+// TestEveryWholeRateOfTheEnvelopeIsSampled runs the network at every whole rate that its drive may have.
+func TestEveryWholeRateOfTheEnvelopeIsSampled(t *testing.T) {
+	for rate := 1; rate <= 32000; rate++ {
+		counts, err := CounterPoissonCounts(1, float64(rate), 1, 42, 0, 0)
+		if err != nil {
+			t.Fatalf("%d Hz: %v", rate, err)
+		}
+		if counts[0] > 120 {
+			t.Fatalf("%d Hz gave %d events in one step", rate, counts[0])
+		}
+	}
+	if _, err := CounterPoissonCounts(1, 32001, 1, 42, 0, 0); err == nil {
+		t.Fatal("a mean above the envelope was accepted")
+	}
+}

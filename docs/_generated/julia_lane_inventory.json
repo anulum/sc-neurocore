@@ -6640,7 +6640,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl",
-      "sha256": "c42aa82bcd907523a3fbc8354edc26a9c043498e4c634f7d2cd8c26c7bb4611f",
+      "sha256": "0081d0287f13fcce48947dad47958b3d75e255b33a54b49f90e4e59e4ca23208",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -6684,7 +6684,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/sc_compte_wm_network/test_sc_compte_wm_network.jl",
-      "sha256": "ad6572084497eeb17a82813e61691ac886173b57ba9e5348d3ab397e267574c7",
+      "sha256": "9429ce48c4db010cdee6bbe2b6b94200c0a13b2fe4407da57894b31442e2e3bd",
       "parses": true,
       "authoritative": false,
       "loaded": false,

@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 22,
-    "outdated": 154,
+    "current": 21,
+    "outdated": 155,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2755,7 +2755,14 @@
       "name": "bench_sc_chaotic_map.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/sc_compte_wm_network.rs",
+        "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl",
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo",
+        "src/sc_neurocore/network/sc_compte_wm_drive.py"
+      ],
+      "currency": "outdated",
       "name": "bench_sc_compte_wm_behavior_ensemble.json"
     },
     {
@@ -2769,7 +2776,11 @@
     },
     {
       "changed": [
+        "engine/src/sc_compte_wm_network.rs",
+        "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/SCCompteWMNetwork.jl",
         "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo",
         "src/sc_neurocore/network/sc_compte_wm.py",
         "src/sc_neurocore/network/sc_compte_wm_drive.py",
         "src/sc_neurocore/network/sc_compte_wm_network.py"
@@ -2779,14 +2790,16 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/accel/go/go.mod"
+        "src/sc_neurocore/accel/go/go.mod",
+        "src/sc_neurocore/accel/go/sc_compte_wm_network/network.go"
       ],
       "currency": "outdated",
       "name": "bench_sc_compte_wm_network_go.json"
     },
     {
       "changed": [
-        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py"
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/sc_compte_wm_network.mojo"
       ],
       "currency": "outdated",
       "name": "bench_sc_compte_wm_network_mojo.json"

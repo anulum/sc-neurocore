@@ -86,6 +86,14 @@ const ZERO_CURRENT = zeros(N_EXCITATORY)
         @test state_sha256(runtime.state) == before
     end
 
+    @testset "every whole rate of the envelope is sampled" begin
+        largest = maximum(only(counter_poisson_counts(1, rate, 1.0, UInt64(42), UInt64(0), UInt64(0)))
+                          for rate in 1:32_000)
+        @test 32 <= largest <= 120
+        @test_throws ArgumentError counter_poisson_counts(
+            1, 32_001, 1.0, UInt64(42), UInt64(0), UInt64(0))
+    end
+
     @testset "native documentation surface" begin
         for name in (:SCCompteWMNetworkSpec, :SCCompteWMNetworkState,
                      :SCCompteWMNetworkRuntime, :SCCompteWMStepReceipt,

@@ -223,8 +223,9 @@ def sc_compte_wm_network_counter_poisson_c(
 ) -> Int32:
     """Write portable per-cell Poisson counts for one counter address.
 
-    The output is an unsigned 64-bit array. The inverse CDF is bounded to 255
-    events and a residual tail below 1e-15.
+    The output is an unsigned 64-bit array. The inverse CDF ends at a residual
+    tail below 1e-15, or at the last event count that still changes the binary64
+    sum, and is bounded to 255 events.
     """
     if population_size <= 0 or output_addr == 0:
         return 1
@@ -248,6 +249,12 @@ def sc_compte_wm_network_counter_poisson_c(
             _free_f64(cdf)
             return 2
         probability *= mean / Float64(cdf_size)
+        if (
+            Float64(cdf_size) > mean
+            and cumulative + probability == cumulative
+        ):
+            # Rounding holds the sum below one; no larger count can change it.
+            break
         cumulative += probability
         if cumulative > 1.0:
             cumulative = 1.0

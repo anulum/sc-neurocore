@@ -226,17 +226,6 @@ def test_sc_compte_spec_and_population_validation() -> None:
         module.summarize_activity(spec, [-1] * 2048, [0] * 512, 1.0)
 
 
-def test_sc_compte_counter_drive_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Counter-Poisson generation rejects excessive means and bounded-CDF overflow."""
-    module = importlib.import_module("sc_neurocore.network.sc_compte_wm_drive")
-    with pytest.raises(ValueError, match="mean"):
-        module.CounterPoissonDrive(1, 33_000.0, 1.0, 0, 0)
-    drive = module.CounterPoissonDrive(1, 1.0, 1.0, 0, 0)
-    monkeypatch.setattr(module.math, "exp", lambda _value: 0.0)
-    with pytest.raises(ValueError, match="bounded event range"):
-        drive._cdf()
-
-
 def test_sc_compte_behavior_protocol_rejects_nonfinite_and_negative_start() -> None:
     """Behavior protocol values and epoch starts remain finite and non-negative."""
     module = importlib.import_module("sc_neurocore.network.sc_compte_wm_behavior")

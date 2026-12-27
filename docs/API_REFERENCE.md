@@ -37444,7 +37444,8 @@ Auditable receipt for one population input sample.
 Deterministic per-cell Poisson counts from a counter-addressed stream.
 
 ``rate_hz * dt_ms / 1000`` is the Poisson mean for one cell and timestep.
-The inverse CDF is built once through a residual tail below ``1e-15``.
+The inverse CDF is built through a residual tail below ``1e-15``, or through
+the last event count that still changes the binary64 sum.
 Counts are returned as signed 64-bit integers for portable FFI transport.
 
 - **__post_init__**()

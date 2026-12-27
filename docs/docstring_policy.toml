@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6548
+expected_file_count = 6549
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25963,6 +25963,10 @@ rationale = "Program that compares the variants with Brian2."
 [[file]]
 path = "tests/test_bench_cortical_column.py"
 rationale = "Exercise the benchmark program of the cortical column on hosts with and without lanes."
+
+[[file]]
+path = "tests/test_sc_compte_wm_drive.py"
+rationale = "Exercises the counter-based Poisson drive against the exact distribution."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"
