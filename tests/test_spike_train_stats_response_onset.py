@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
+
 from sc_neurocore.analysis.spike_stats import (
     response_onset,
 )
@@ -29,3 +31,8 @@ class TestResponseOnset:
     def test_no_response(self) -> None:
         """A silent train gives NaN."""
         assert np.isnan(response_onset(np.zeros(200, dtype=np.uint8), baseline_steps=100))
+
+    def test_the_spread_of_the_baseline_raises_the_limit(self) -> None:
+        """A baseline of 0 and 2 has mean 1 and deviation 1: 4 stays at the limit, 5 exceeds it."""
+        counts = np.array([0, 2] * 10 + [4, 4, 5, 9])
+        assert response_onset(counts, baseline_steps=20) == pytest.approx(0.022)

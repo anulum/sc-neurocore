@@ -138,10 +138,10 @@ Burst detection, latency, onset, and change point analysis.
 
 | Function | Description |
 |----------|-------------|
-| `burst_detection(train, dt, max_isi_ms, min_spikes)` | Detect bursts as consecutive short-ISI spikes |
+| `burst_detection(train, dt, max_isi_ms, min_spikes)` | Runs of at least `min_spikes` spikes with intervals shorter than `max_isi_ms` |
 | `first_spike_latency(train, dt)` | Time to first spike (seconds) |
 | `response_onset(train, baseline_steps, dt, threshold_sigma)` | Detect response onset exceeding baseline + threshold |
-| `change_point_detection(train, bin_size, threshold)` | CUSUM-based firing rate change points (Page 1954) |
+| `change_point_detection(train, bin_size, threshold, allowance, baseline_bins)` | First bins of a new firing rate, found with cumulative sums against a baseline (Page 1954) |
 
 ### Stimulus (`spike_stats.stimulus`)
 

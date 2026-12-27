@@ -7533,22 +7533,92 @@ Circular shifting surrogate: shifts entire train by random offset. Hatsopoulos e
 ## Module `analysis.spike_stats.temporal`
 
 ### Function `burst_detection(binary_train, dt, max_isi_ms, min_spikes)`
-Detect bursts: consecutive spikes with ISI < max_isi_ms.
+Find the bursts: runs of spikes with intervals shorter than a limit.
 
-Returns list of (start_time_s, end_time_s, spike_count).
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Train with one value per step, above 0 for a spike.
+dt : float, default=0.001
+    Length of a step (s).
+max_isi_ms : float, default=10.0
+    Limit of the intervals (ms); an interval of just this length ends a burst.
+min_spikes : int, default=3
+    Fewest spikes of a burst.
+
+Returns
+-------
+list&#91;tuple&#91;float, float, int&#93;&#93;
+    Times of the first and the last spike (s) and the number of spikes of each burst.
 
 ### Function `first_spike_latency(binary_train, dt)`
-Time to first spike (seconds). Returns nan if no spike.
+Return the time of the first spike.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Train with one value per step, above 0 for a spike.
+dt : float, default=0.001
+    Length of a step (s).
+
+Returns
+-------
+float
+    Time from the start of the train (s); NaN without a spike.
 
 ### Function `response_onset(binary_train, baseline_steps, dt, threshold_sigma)`
-Detect response onset as first bin exceeding baseline + threshold_sigma * std.
+Find the first step after a baseline whose value exceeds that of the baseline.
 
-Returns onset time (seconds), or nan if no response detected.
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Train with one value per step.
+baseline_steps : int, default=100
+    Number of steps at the start that make the baseline.
+dt : float, default=0.001
+    Length of a step (s).
+threshold_sigma : float, default=3.0
+    Standard deviations of the baseline above its mean that a step has to exceed.
 
-### Function `change_point_detection(binary_train, bin_size, threshold)`
-CUSUM-based change point detection in firing rate. Page 1954.
+Returns
+-------
+float
+    Time of the step (s); NaN without one, or when the train ends with the baseline.
 
-Returns list of bin indices where significant rate changes occur.
+### Function `change_point_detection(binary_train, bin_size, threshold, allowance, baseline_bins)`
+Find changes of the firing rate with cumulative sums in both directions (Page, 1954).
+
+The first bins give the mean ``m`` and the standard deviation ``s`` of the steady spike count.
+For every later count ``x`` the sums ``max(0, up + x - m - allowance * s)`` and
+``max(0, down + m - allowance * s - x)`` are carried on. One above ``threshold * s`` is a change,
+dated to the bin in which this sum left 0. The bin of the alarm starts the next baseline
+(doi:10.1093/biomet/41.1-2.100; tabular form of the NIST/SEMATECH e-Handbook, section 6.3.2.3).
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+bin_size : int, default=50
+    Number of time steps per count bin.
+threshold : float, default=5.0
+    Height of the alarm in standard deviations; 4 or 5 is usual.
+allowance : float, default=0.5
+    Part of a deviation that does not count, in standard deviations: half of the shift that is
+    to be found.
+baseline_bins : int, default=20
+    Number of bins of a baseline. A change inside of one is not found, and a short one estimates
+    the mean and the deviation roughly, which gives more false alarms.
+
+Returns
+-------
+list&#91;int&#93;
+    First bin of each new rate, in increasing order. After a baseline without any spread every
+    other count is a change.
+
+Raises
+------
+ValueError
+    If the baseline has fewer than two bins or no bin follows it.
 
 ---
 

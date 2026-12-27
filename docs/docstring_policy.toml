@@ -821,6 +821,10 @@ path = "tests/test_spike_train_stats_autocorrelation_time.py"
 rationale = "The autocorrelation time of a square wave against its closed form."
 
 [[file]]
+path = "tests/test_spike_train_stats_change_points.py"
+rationale = "Changes of the firing rate against a published control chart, sums by hand and a steady train."
+
+[[file]]
 path = "tests/test_spike_train_stats_coincidence_index.py"
 rationale = "The correlation index of two trains against counts by hand and the value 1 of independent trains."
 
@@ -19795,10 +19799,6 @@ rationale = "Exercise SC-NeuroCore: spike train stats extended distance metrics.
 [[file]]
 path = "tests/test_spike_train_stats_extended_information_theory.py"
 rationale = "Exercise SC-NeuroCore: spike train stats extended information theory."
-
-[[file]]
-path = "tests/test_spike_train_stats_extended_nonstationarity.py"
-rationale = "Exercise SC-NeuroCore: spike train stats extended nonstationarity."
 
 [[file]]
 path = "tests/test_spike_train_stats_extended_pattern_detection.py"
