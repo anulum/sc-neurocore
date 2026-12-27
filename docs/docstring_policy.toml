@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6615
+expected_file_count = 6613
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -589,6 +589,10 @@ path = "tests/test_async_fifo_rtl.py"
 rationale = "Run the FIFO between two clocks, and show that the same bench finds its known faults."
 
 [[file]]
+path = "tests/test_basic_engine_binding.py"
+rationale = "Spike times, intervals, rate, counts and spectrum of the engine against Python."
+
+[[file]]
 path = "tests/test_behavior_tags.py"
 rationale = "Gate for the measured behaviour facet of the descriptor corpus."
 
@@ -1013,6 +1017,10 @@ path = "tests/test_spike_stats_input_without_an_answer.py"
 rationale = "Test that spike statistics name an input they have no answer to, and answer the ones they can."
 
 [[file]]
+path = "tests/test_spike_stats_stimulus.py"
+rationale = "The stimulus functions against sums worked out by hand and by NumPy."
+
+[[file]]
 path = "tests/test_spike_stats_with_and_without_the_rust_helper.py"
 rationale = "Every measure that the Rust helper takes over, computed with it and without it in processes of their own."
 
@@ -1063,6 +1071,10 @@ rationale = "The noise and signal correlations are checked against examples work
 [[file]]
 path = "tests/test_spikeinterface_adapter.py"
 rationale = "Recorded spike times as bitstreams, currents and probabilities."
+
+[[file]]
+path = "tests/test_stimulus_engine_binding.py"
+rationale = "The stimulus functions of the engine against Python."
 
 [[file]]
 path = "tests/test_studio_audit_log_waiting.py"
@@ -19833,20 +19845,8 @@ path = "tests/test_spike_stats_toolkit_edge_contracts_sorting_quality.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts sorting quality."
 
 [[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_stimulus.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts stimulus."
-
-[[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_surrogates.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts surrogates."
-
-[[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_variability_assembly_waveform_spatial.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts variability assembly waveform spatial."
-
-[[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_variability_distance_spatial_decode.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts variability distance spatial decode."
 
 [[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_variability_entropy_complexity.py"
@@ -19915,10 +19915,6 @@ rationale = "Exercise SC-NeuroCore: spike train stats extended pattern detection
 [[file]]
 path = "tests/test_spike_train_stats_extended_point_process.py"
 rationale = "Exercise SC-NeuroCore: spike train stats extended point process."
-
-[[file]]
-path = "tests/test_spike_train_stats_extended_receptive_field.py"
-rationale = "Exercise SC-NeuroCore: spike train stats extended receptive field."
 
 [[file]]
 path = "tests/test_spike_train_stats_extended_regularity.py"
@@ -20055,10 +20051,6 @@ rationale = "Exercise SC-NeuroCore: spike train stats spike train coherence."
 [[file]]
 path = "tests/test_spike_train_stats_spike_train_pca.py"
 rationale = "Exercise SC-NeuroCore: spike train stats spike train pca."
-
-[[file]]
-path = "tests/test_spike_train_stats_spike_triggered_average.py"
-rationale = "Exercise SC-NeuroCore: spike train stats spike triggered average."
 
 [[file]]
 path = "tests/test_spike_train_stats_surrogate_dither.py"

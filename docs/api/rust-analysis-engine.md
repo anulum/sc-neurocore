@@ -27,8 +27,9 @@ sorting quality, the dimensionality reductions, GPFA and the integrated
 information of `phi_estimation`. A few more use the small helper crate
 `spike_stats_core`, which is built apart from this engine.
 
-The tests named `tests/test_*_engine_binding.py` compare bindings with the
-function of `sc_neurocore.analysis` of the same name. A binding that refuses
+The tests named `tests/test_*_engine_binding.py` and
+`tests/test_spike_stats_*_rust_parity.py` compare the bindings with the
+functions of `sc_neurocore.analysis` of the same name. A binding that refuses
 its input raises `ValueError` with the reason.
 
 ## Crates it uses
@@ -253,8 +254,11 @@ in seconds.
 | `spike_triggered_average` | Mean stimulus before a spike | |
 | `spike_triggered_covariance` | Covariance of the stimulus before a spike | Schwartz et al. 2006 |
 | `spatial_information` | Bits per spike about the position | Skaggs et al. 1993 |
-| `place_field_detection` | Neighbouring bins with a high rate | O'Keefe & Dostrovsky 1971 |
-| `tuning_curve` | Mean rate for each stimulus value | Dayan & Abbott 2001 |
+| `place_field_detection` | Start and end of runs of bins with a high rate | O'Keefe & Dostrovsky 1971 |
+| `tuning_curve` | Mean rate for each stimulus value and the centres of the bins | Dayan & Abbott 2001 |
+
+A bin that no step falls into has no rate, and a step without a finite position
+or value is left out. The page on [analysis](analysis.md) gives the rules.
 
 ### lfp
 

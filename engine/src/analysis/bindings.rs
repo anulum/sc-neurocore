@@ -19,7 +19,7 @@ use arrays::contiguous;
 
 use crate::analysis;
 use numpy::{
-    Element, IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2,
+    Element, IntoPyArray, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
     PyUntypedArrayMethods,
 };
 use pyo3::exceptions::PyValueError;
@@ -156,50 +156,65 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 // ── Analysis PyO3 wrappers (P0-A: spike_stats) ─────────────────────
 
+/// Return the times (s) of the spikes. A negative or endless step is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
 fn py_spike_times(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
-) -> Py<PyArray1<f64>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::basic::spike_times(data, dt)
-        .into_pyarray(py)
-        .into()
+) -> PyResult<Py<PyArray1<f64>>> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    let times = analysis::basic::spike_times(train, dt);
+    Ok(times.into_pyarray(py).into())
 }
 
+/// Return the intervals (s) between the spikes. A negative or endless step is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
-fn py_isi(py: Python<'_>, binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> Py<PyArray1<f64>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::basic::isi(data, dt).into_pyarray(py).into()
+fn py_isi(
+    py: Python<'_>,
+    binary_train: PyReadonlyArray1<'_, i32>,
+    dt: f64,
+) -> PyResult<Py<PyArray1<f64>>> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::basic::isi(train, dt).into_pyarray(py).into())
 }
 
+/// Return the mean firing rate (Hz). A negative or endless step is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
-fn py_firing_rate(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> f64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::basic::firing_rate(data, dt)
+fn py_firing_rate(binary_train: PyReadonlyArray1<'_, i32>, dt: f64) -> PyResult<f64> {
+    require_dt(dt)?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::basic::firing_rate(train, dt))
 }
 
+/// Return the number of spikes.
 #[pyfunction]
-fn py_spike_count(binary_train: PyReadonlyArray1<'_, i32>) -> i64 {
-    let data = binary_train.as_slice().unwrap();
-    analysis::basic::spike_count(data)
+fn py_spike_count(binary_train: PyReadonlyArray1<'_, i32>) -> PyResult<i64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    Ok(analysis::basic::spike_count(train))
 }
 
+/// Return the number of spikes in each bin of `bin_size` steps. A bin without steps is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, bin_size=10))]
 fn py_bin_spike_train(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
-    bin_size: usize,
-) -> Py<PyArray1<i64>> {
-    let data = binary_train.as_slice().unwrap();
-    analysis::basic::bin_spike_train(data, bin_size)
-        .into_pyarray(py)
-        .into()
+    bin_size: i64,
+) -> PyResult<Py<PyArray1<i64>>> {
+    let steps = usize::try_from(bin_size).unwrap_or(0);
+    if steps == 0 {
+        let message = format!("bin_size must be a positive integer, got {bin_size}");
+        return Err(PyValueError::new_err(message));
+    }
+    let train = contiguous(&binary_train, "binary_train")?;
+    let counts = analysis::basic::bin_spike_train(train, steps);
+    Ok(counts.into_pyarray(py).into())
 }
 
 /// Return the firing rate (Hz) at every step of a train smoothed with a kernel.
@@ -250,6 +265,7 @@ fn require(valid: bool, message: String) -> PyResult<()> {
     }
 }
 
+/// Refuse a step length that is not a finite number of 0 seconds or more, as Python does.
 fn require_dt(dt: f64) -> PyResult<()> {
     require(
         dt.is_finite() && dt >= 0.0,
@@ -1220,16 +1236,21 @@ fn py_change_point_detection(
 
 // ── Spectral PyO3 wrappers (P0-A: spike_stats/spectral) ─────────
 
+/// Return the power spectrum of a train without its mean, and its frequencies (Hz).
+/// A step that is not a finite number above 0 is refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, dt=0.001))]
 fn py_power_spectrum(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let data = binary_train.as_slice().unwrap();
-    let (psd, freqs) = analysis::spectral::power_spectrum(data, dt);
-    (psd.into_pyarray(py).into(), freqs.into_pyarray(py).into())
+) -> PyResult<ArrayPair> {
+    if !(dt > 0.0 && dt.is_finite()) {
+        let message = format!("dt must be a finite positive real number, got {dt}");
+        return Err(PyValueError::new_err(message));
+    }
+    let train = contiguous(&binary_train, "binary_train")?;
+    curve(py, Ok(analysis::spectral::power_spectrum(train, dt)))
 }
 
 // ── Waveform PyO3 wrappers (P0-A: spike_stats/waveform) ─────────
@@ -1357,94 +1378,90 @@ fn py_renewal_density(
 
 // ── Stimulus PyO3 wrappers (P0-A: spike_stats/stimulus) ─────────
 
+/// Return the average of the stimulus in the steps before a spike, NaN without such a spike.
+/// A window below one step is refused.
 #[pyfunction]
 #[pyo3(signature = (stimulus, binary_train, window_steps=50))]
 fn py_spike_triggered_average(
     py: Python<'_>,
     stimulus: PyReadonlyArray1<'_, f64>,
     binary_train: PyReadonlyArray1<'_, i32>,
-    window_steps: usize,
-) -> Py<PyArray1<f64>> {
-    analysis::stimulus::spike_triggered_average(
-        stimulus.as_slice().unwrap(),
-        binary_train.as_slice().unwrap(),
-        window_steps,
-    )
-    .into_pyarray(py)
-    .into()
+    window_steps: i64,
+) -> PyResult<Py<PyArray1<f64>>> {
+    let stimulus = contiguous(&stimulus, "stimulus")?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    let average = analysis::stimulus::spike_triggered_average(stimulus, train, window_steps)
+        .map_err(PyValueError::new_err)?;
+    Ok(average.into_pyarray(py).into())
 }
 
+/// Return the covariance of the stimulus in the steps before a spike.
+/// NaN for fewer than two such spikes. A window below one step is refused.
 #[pyfunction]
 #[pyo3(signature = (stimulus, binary_train, window_steps=50))]
 fn py_spike_triggered_covariance(
     py: Python<'_>,
     stimulus: PyReadonlyArray1<'_, f64>,
     binary_train: PyReadonlyArray1<'_, i32>,
-    window_steps: usize,
-) -> Py<PyArray2<f64>> {
-    let cov = analysis::stimulus::spike_triggered_covariance(
-        stimulus.as_slice().unwrap(),
-        binary_train.as_slice().unwrap(),
-        window_steps,
-    );
-    let rows: Vec<Vec<f64>> = cov.chunks(window_steps).map(|c| c.to_vec()).collect();
-    numpy::PyArray2::from_vec2(py, &rows)
-        .unwrap_or_else(|_| numpy::PyArray2::zeros(py, [window_steps, window_steps], false))
-        .into()
+    window_steps: i64,
+) -> PyResult<Py<PyArray2<f64>>> {
+    let stimulus = contiguous(&stimulus, "stimulus")?;
+    let train = contiguous(&binary_train, "binary_train")?;
+    let covariance = analysis::stimulus::spike_triggered_covariance(stimulus, train, window_steps)
+        .map_err(PyValueError::new_err)?;
+    let rows = covariance.len().isqrt();
+    Ok(covariance.into_pyarray(py).reshape([rows, rows])?.into())
 }
 
+/// Return the information of a spike about the position in bits, NaN without a spike.
+/// Steps without a finite position are left out; no bins and no step length are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, positions, n_bins=20, dt=0.001))]
 fn py_spatial_information(
     binary_train: PyReadonlyArray1<'_, i32>,
     positions: PyReadonlyArray1<'_, f64>,
-    n_bins: usize,
+    n_bins: i64,
     dt: f64,
-) -> f64 {
-    analysis::stimulus::spatial_information(
-        binary_train.as_slice().unwrap(),
-        positions.as_slice().unwrap(),
-        n_bins,
-        dt,
-    )
+) -> PyResult<f64> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let positions = contiguous(&positions, "positions")?;
+    analysis::stimulus::spatial_information(train, positions, n_bins, dt)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the start and the end of each run of bins with a rate above the threshold.
+/// Steps without a finite position are left out; no bins and no step length are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, positions, n_bins=50, threshold_std=2.0, dt=0.001))]
 fn py_place_field_detection(
     binary_train: PyReadonlyArray1<'_, i32>,
     positions: PyReadonlyArray1<'_, f64>,
-    n_bins: usize,
+    n_bins: i64,
     threshold_std: f64,
     dt: f64,
-) -> Vec<(f64, f64)> {
-    analysis::stimulus::place_field_detection(
-        binary_train.as_slice().unwrap(),
-        positions.as_slice().unwrap(),
-        n_bins,
-        threshold_std,
-        dt,
-    )
+) -> PyResult<Vec<(f64, f64)>> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let positions = contiguous(&positions, "positions")?;
+    analysis::stimulus::place_field_detection(train, positions, n_bins, threshold_std, dt)
+        .map_err(PyValueError::new_err)
 }
 
+/// Return the rate (Hz) for each stimulus value, NaN where there is none, and the centres.
+/// Steps without a finite value are left out; no bins and no step length are refused.
 #[pyfunction]
 #[pyo3(signature = (binary_train, stimulus_values, n_bins=20, dt=0.001))]
 fn py_tuning_curve(
     py: Python<'_>,
     binary_train: PyReadonlyArray1<'_, i32>,
     stimulus_values: PyReadonlyArray1<'_, f64>,
-    n_bins: usize,
+    n_bins: i64,
     dt: f64,
-) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
-    let (rates, centres) = analysis::stimulus::tuning_curve(
-        binary_train.as_slice().unwrap(),
-        stimulus_values.as_slice().unwrap(),
-        n_bins,
-        dt,
-    );
-    (
-        rates.into_pyarray(py).into(),
-        centres.into_pyarray(py).into(),
+) -> PyResult<ArrayPair> {
+    let train = contiguous(&binary_train, "binary_train")?;
+    let values = contiguous(&stimulus_values, "stimulus_values")?;
+    curve(
+        py,
+        analysis::stimulus::tuning_curve(train, values, n_bins, dt),
     )
 }
 

@@ -6,43 +6,125 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-triggered analysis and receptive field estimation
 
-"""Spike-triggered analysis and receptive field estimation."""
+"""What drives a neuron: spike-triggered stimuli, spatial information, place fields, tuning."""
 
 from __future__ import annotations
 
+import math
 from typing import Any
+
 import numpy as np
+
+
+def _spike_triggered_windows(
+    stimulus: np.ndarray[Any, Any], binary_train: np.ndarray[Any, Any], window_steps: int
+) -> np.ndarray[Any, Any]:
+    """Return the stimulus before each spike, one row for a spike with a whole window before it."""
+    if window_steps < 1:
+        raise ValueError(f"window_steps must be at least 1, got {window_steps}")
+    steps = min(stimulus.size, binary_train.size)
+    spikes = np.flatnonzero(binary_train[:steps] > 0)
+    first = spikes[spikes >= window_steps] - window_steps
+    samples = np.asarray(stimulus, dtype=np.float64)
+    return np.asarray(samples[first[:, np.newaxis] + np.arange(window_steps)])
 
 
 def spike_triggered_average(
     stimulus: np.ndarray[Any, Any], binary_train: np.ndarray[Any, Any], window_steps: int = 50
 ) -> np.ndarray[Any, Any]:
-    """Spike-triggered average (STA) of a stimulus signal.
+    """Average the stimulus before the spikes (STA).
 
-    Returns the average stimulus snippet preceding each spike.
+    Parameters
+    ----------
+    stimulus : np.ndarray[Any, Any]
+        One stimulus value for each step.
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train. The shorter of both sets the length.
+    window_steps : int, default=50
+        Steps before a spike that are averaged. The step of the spike itself does not count, and
+        neither does a spike with fewer steps before it.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        ``window_steps`` averages; the last belongs to the step before the spike. NaN when no spike
+        has a whole window before it.
+
+    Raises
+    ------
+    ValueError
+        If ``window_steps`` is below 1.
     """
-    times = np.where(binary_train > 0)[0]
-    valid = times[times >= window_steps]
-    if valid.size == 0:
-        return np.zeros(window_steps, dtype=np.float64)
-    snippets = np.array([stimulus[t - window_steps : t] for t in valid])
-    triggered_average: np.ndarray[Any, Any] = snippets.mean(axis=0)
-    return triggered_average
+    windows = _spike_triggered_windows(stimulus, binary_train, window_steps)
+    if len(windows) == 0:
+        return np.full(window_steps, np.nan)
+    return np.asarray(windows.mean(axis=0))
 
 
 def spike_triggered_covariance(
     stimulus: np.ndarray[Any, Any], binary_train: np.ndarray[Any, Any], window_steps: int = 50
 ) -> np.ndarray[Any, Any]:
-    """Spike-triggered covariance (STC). Schwartz et al. 2006.
+    """Compute the covariance of the stimulus before the spikes (STC).
 
-    Returns covariance matrix of stimulus snippets preceding spikes.
+    Its axes with a larger or smaller variance than those of the whole stimulus are the ones to
+    which the neuron responds (Schwartz, Pillow, Rust & Simoncelli 2006, J. Vision 6:13,
+    doi:10.1167/6.4.13). The average is taken off, and the sum is divided by the number of spikes
+    minus 1.
+
+    Parameters
+    ----------
+    stimulus : np.ndarray[Any, Any]
+        One stimulus value for each step.
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train. The shorter of both sets the length.
+    window_steps : int, default=50
+        Steps before a spike, as in :func:`spike_triggered_average`.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Symmetric matrix with ``window_steps`` rows; NaN when fewer than two spikes have a whole
+        window before them.
+
+    Raises
+    ------
+    ValueError
+        If ``window_steps`` is below 1.
     """
-    times = np.where(binary_train > 0)[0]
-    valid = times[times >= window_steps]
-    if valid.size < 3:
-        return np.eye(window_steps)
-    snippets = np.array([stimulus[t - window_steps : t].astype(np.float64) for t in valid])
-    return np.cov(snippets.T)
+    windows = _spike_triggered_windows(stimulus, binary_train, window_steps)
+    if len(windows) < 2:
+        return np.full((window_steps, window_steps), np.nan)
+    centred = windows - windows.mean(axis=0)
+    return np.asarray(centred.T @ centred / (len(windows) - 1))
+
+
+def _rates_by_value(
+    binary_train: np.ndarray[Any, Any], values: np.ndarray[Any, Any], n_bins: int, dt: float
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return the edges of equal bins between the lowest and highest value, steps and rates.
+
+    The rate of a bin that no step falls into is NaN. All three are empty without a finite value.
+    """
+    if n_bins < 1:
+        raise ValueError(f"n_bins must be at least 1, got {n_bins}")
+    if not (dt > 0 and math.isfinite(dt)):
+        raise ValueError(f"dt must be above 0 and finite, got {dt}")
+    steps = min(binary_train.size, values.size)
+    known = np.isfinite(values[:steps])
+    at = np.asarray(values[:steps], dtype=np.float64)[known]
+    spikes = np.asarray(binary_train[:steps], dtype=np.float64)[known]
+    if at.size == 0:
+        return np.empty(0), np.empty(0), np.empty(0)
+    low = at.min()
+    width = (at.max() - low) / n_bins
+    index = np.zeros(at.size, dtype=np.intp)
+    if width > 0:
+        index = np.minimum(((at - low) / width).astype(np.intp), n_bins - 1)
+    visits = np.bincount(index, minlength=n_bins)
+    counts = np.bincount(index, weights=spikes, minlength=n_bins)
+    rates = np.full(n_bins, np.nan)
+    np.divide(counts, visits * dt, out=rates, where=visits > 0)
+    return low + width * np.arange(n_bins + 1), visits, rates
 
 
 def spatial_information(
@@ -51,38 +133,43 @@ def spatial_information(
     n_bins: int = 20,
     dt: float = 0.001,
 ) -> float:
-    """Spatial information (bits/spike). Skaggs et al. 1993.
+    """Compute how many bits a spike tells about the position.
 
-    positions: 1D array of position values (same length as binary_train).
-    SI = sum(p_i * r_i/r_mean * log2(r_i/r_mean)).
+    ``sum(p_i * r_i / r * log2(r_i / r))`` over the bins, with the share ``p_i`` of the steps in
+    bin ``i``, the rate ``r_i`` there and the mean rate ``r`` (Skaggs, McNaughton, Gothard & Markus
+    1993, Advances in Neural Information Processing Systems 5). It is 0 for a rate that is the same
+    everywhere. With few spikes the rates vary by chance, which makes the value too large.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    positions : np.ndarray[Any, Any]
+        Position at each step. The shorter of both sets the length, and steps without a finite
+        position are left out.
+    n_bins : int, default=20
+        Number of equal bins between the lowest and the highest position.
+    dt : float, default=0.001
+        Length of one step in seconds. The value does not depend on it.
+
+    Returns
+    -------
+    float
+        Information in bits per spike; NaN without a spike.
+
+    Raises
+    ------
+    ValueError
+        If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
     """
-    n = min(binary_train.size, positions.size)
-    if n < 10:
-        return 0.0
-    pos = positions[:n]
-    spk = binary_train[:n].astype(np.float64)
-    edges = np.linspace(pos.min(), pos.max() + 1e-10, n_bins + 1)
-    occupancy = np.zeros(n_bins)
-    spike_counts = np.zeros(n_bins)
-    for k in range(n_bins):
-        mask = (pos >= edges[k]) & (pos < edges[k + 1])
-        occupancy[k] = mask.sum() * dt
-        spike_counts[k] = spk[mask].sum()
-    total_occ = occupancy.sum()
-    if total_occ <= 0:
-        return 0.0
-    p_occ = occupancy / total_occ
-    rates = np.zeros(n_bins)
-    for k in range(n_bins):
-        rates[k] = spike_counts[k] / occupancy[k] if occupancy[k] > 0 else 0.0
-    mean_rate = spk.sum() / (n * dt) if n > 0 else 0.0
-    if mean_rate <= 0:
-        return 0.0
-    si = 0.0
-    for k in range(n_bins):
-        if rates[k] > 0 and p_occ[k] > 0:
-            si += p_occ[k] * rates[k] / mean_rate * np.log2(rates[k] / mean_rate)
-    return float(max(0.0, si))
+    _, visits, rates = _rates_by_value(binary_train, positions, n_bins, dt)
+    visited = visits > 0
+    share, rate = visits[visited] / max(visits.sum(), 1), rates[visited]
+    mean_rate = float(share @ rate)
+    if not mean_rate > 0:
+        return math.nan
+    relative = rate[rate > 0] / mean_rate
+    return max(0.0, float(np.sum(share[rate > 0] * relative * np.log2(relative))))
 
 
 def place_field_detection(
@@ -92,35 +179,45 @@ def place_field_detection(
     threshold_std: float = 2.0,
     dt: float = 0.001,
 ) -> list[tuple[float, float]]:
-    """Detect place fields as contiguous bins with rate > mean + threshold_std * std. O'Keefe & Dostrovsky 1971.
+    """Find the stretches of a track where a neuron fires more than elsewhere.
 
-    Returns list of (field_start, field_end) position values.
+    A field is a run of neighbouring bins whose rate exceeds the mean rate of the visited bins by
+    more than ``threshold_std`` standard deviations. Neurons with such fields are the place cells of
+    O'Keefe & Dostrovsky (1971, doi:10.1016/0006-8993(71)90358-1); the rule is one of this library,
+    without smoothing and without a test against chance.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    positions : np.ndarray[Any, Any]
+        Position at each step. The shorter of both sets the length, and steps without a finite
+        position are left out.
+    n_bins : int, default=50
+        Number of equal bins between the lowest and the highest position.
+    threshold_std : float, default=2.0
+        Standard deviations above the mean rate that a field has to exceed.
+    dt : float, default=0.001
+        Length of one step in seconds.
+
+    Returns
+    -------
+    list[tuple[float, float]]
+        Position of the start and the end of each field. A bin that was never visited ends one.
+
+    Raises
+    ------
+    ValueError
+        If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
     """
-    n = min(binary_train.size, positions.size)
-    if n < 10:
+    edges, _, rates = _rates_by_value(binary_train, positions, n_bins, dt)
+    if rates.size == 0:
         return []
-    pos = positions[:n]
-    spk = binary_train[:n].astype(np.float64)
-    edges = np.linspace(pos.min(), pos.max() + 1e-10, n_bins + 1)
-    rates = np.zeros(n_bins)
-    for k in range(n_bins):
-        mask = (pos >= edges[k]) & (pos < edges[k + 1])
-        occ = mask.sum() * dt
-        rates[k] = spk[mask].sum() / occ if occ > 0 else 0.0
-    thresh = rates.mean() + threshold_std * rates.std()
-    fields = []
-    in_field = False
-    start = 0.0
-    for k in range(n_bins):
-        if rates[k] > thresh and not in_field:
-            in_field = True
-            start = edges[k]
-        elif rates[k] <= thresh and in_field:
-            in_field = False
-            fields.append((start, edges[k]))
-    if in_field:
-        fields.append((start, edges[-1]))
-    return fields
+    threshold = np.nanmean(rates) + threshold_std * np.nanstd(rates)
+    inside = np.concatenate([[False], rates > threshold, [False]]).astype(np.int8)
+    change = np.diff(inside)
+    starts, ends = np.flatnonzero(change == 1), np.flatnonzero(change == -1)
+    return [(float(edges[a]), float(edges[b])) for a, b in zip(starts, ends, strict=True)]
 
 
 def tuning_curve(
@@ -129,20 +226,30 @@ def tuning_curve(
     n_bins: int = 20,
     dt: float = 0.001,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Compute tuning curve: mean firing rate vs stimulus value. Dayan & Abbott 2001.
+    """Compute the mean firing rate for each stimulus value (Dayan & Abbott 2001, section 1.2).
 
-    Returns (mean_rates, bin_centers).
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    stimulus_values : np.ndarray[Any, Any]
+        Stimulus value at each step. The shorter of both sets the length, and steps without a
+        finite value are left out.
+    n_bins : int, default=20
+        Number of equal bins between the lowest and the highest value.
+    dt : float, default=0.001
+        Length of one step in seconds.
+
+    Returns
+    -------
+    tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        Rate (Hz) in each bin, NaN where no step falls into it, and the centres of the bins. Both
+        are empty without a finite value.
+
+    Raises
+    ------
+    ValueError
+        If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
     """
-    n = min(binary_train.size, stimulus_values.size)
-    if n < 5:
-        return np.array([]), np.array([])
-    stim = stimulus_values[:n]
-    spk = binary_train[:n].astype(np.float64)
-    edges = np.linspace(stim.min(), stim.max() + 1e-10, n_bins + 1)
-    centers = (edges[:-1] + edges[1:]) / 2
-    rates = np.zeros(n_bins)
-    for k in range(n_bins):
-        mask = (stim >= edges[k]) & (stim < edges[k + 1])
-        occ = mask.sum() * dt
-        rates[k] = spk[mask].sum() / occ if occ > 0 else 0.0
-    return rates, centers
+    edges, _, rates = _rates_by_value(binary_train, stimulus_values, n_bins, dt)
+    return rates, (edges[:-1] + edges[1:]) / 2

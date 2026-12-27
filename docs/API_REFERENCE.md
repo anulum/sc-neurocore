@@ -8430,30 +8430,144 @@ p_value : float
 ## Module `analysis.spike_stats.stimulus`
 
 ### Function `spike_triggered_average(stimulus, binary_train, window_steps)`
-Spike-triggered average (STA) of a stimulus signal.
+Average the stimulus before the spikes (STA).
 
-Returns the average stimulus snippet preceding each spike.
+Parameters
+----------
+stimulus : np.ndarray&#91;Any, Any&#93;
+    One stimulus value for each step.
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train. The shorter of both sets the length.
+window_steps : int, default=50
+    Steps before a spike that are averaged. The step of the spike itself does not count, and
+    neither does a spike with fewer steps before it.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    ``window_steps`` averages; the last belongs to the step before the spike. NaN when no spike
+    has a whole window before it.
+
+Raises
+------
+ValueError
+    If ``window_steps`` is below 1.
 
 ### Function `spike_triggered_covariance(stimulus, binary_train, window_steps)`
-Spike-triggered covariance (STC). Schwartz et al. 2006.
+Compute the covariance of the stimulus before the spikes (STC).
 
-Returns covariance matrix of stimulus snippets preceding spikes.
+Its axes with a larger or smaller variance than those of the whole stimulus are the ones to
+which the neuron responds (Schwartz, Pillow, Rust & Simoncelli 2006, J. Vision 6:13,
+doi:10.1167/6.4.13). The average is taken off, and the sum is divided by the number of spikes
+minus 1.
+
+Parameters
+----------
+stimulus : np.ndarray&#91;Any, Any&#93;
+    One stimulus value for each step.
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train. The shorter of both sets the length.
+window_steps : int, default=50
+    Steps before a spike, as in :func:`spike_triggered_average`.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Symmetric matrix with ``window_steps`` rows; NaN when fewer than two spikes have a whole
+    window before them.
+
+Raises
+------
+ValueError
+    If ``window_steps`` is below 1.
 
 ### Function `spatial_information(binary_train, positions, n_bins, dt)`
-Spatial information (bits/spike). Skaggs et al. 1993.
+Compute how many bits a spike tells about the position.
 
-positions: 1D array of position values (same length as binary_train).
-SI = sum(p_i * r_i/r_mean * log2(r_i/r_mean)).
+``sum(p_i * r_i / r * log2(r_i / r))`` over the bins, with the share ``p_i`` of the steps in
+bin ``i``, the rate ``r_i`` there and the mean rate ``r`` (Skaggs, McNaughton, Gothard & Markus
+1993, Advances in Neural Information Processing Systems 5). It is 0 for a rate that is the same
+everywhere. With few spikes the rates vary by chance, which makes the value too large.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+positions : np.ndarray&#91;Any, Any&#93;
+    Position at each step. The shorter of both sets the length, and steps without a finite
+    position are left out.
+n_bins : int, default=20
+    Number of equal bins between the lowest and the highest position.
+dt : float, default=0.001
+    Length of one step in seconds. The value does not depend on it.
+
+Returns
+-------
+float
+    Information in bits per spike; NaN without a spike.
+
+Raises
+------
+ValueError
+    If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
 
 ### Function `place_field_detection(binary_train, positions, n_bins, threshold_std, dt)`
-Detect place fields as contiguous bins with rate > mean + threshold_std * std. O'Keefe & Dostrovsky 1971.
+Find the stretches of a track where a neuron fires more than elsewhere.
 
-Returns list of (field_start, field_end) position values.
+A field is a run of neighbouring bins whose rate exceeds the mean rate of the visited bins by
+more than ``threshold_std`` standard deviations. Neurons with such fields are the place cells of
+O'Keefe & Dostrovsky (1971, doi:10.1016/0006-8993(71)90358-1); the rule is one of this library,
+without smoothing and without a test against chance.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+positions : np.ndarray&#91;Any, Any&#93;
+    Position at each step. The shorter of both sets the length, and steps without a finite
+    position are left out.
+n_bins : int, default=50
+    Number of equal bins between the lowest and the highest position.
+threshold_std : float, default=2.0
+    Standard deviations above the mean rate that a field has to exceed.
+dt : float, default=0.001
+    Length of one step in seconds.
+
+Returns
+-------
+list&#91;tuple&#91;float, float&#93;&#93;
+    Position of the start and the end of each field. A bin that was never visited ends one.
+
+Raises
+------
+ValueError
+    If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
 
 ### Function `tuning_curve(binary_train, stimulus_values, n_bins, dt)`
-Compute tuning curve: mean firing rate vs stimulus value. Dayan & Abbott 2001.
+Compute the mean firing rate for each stimulus value (Dayan & Abbott 2001, section 1.2).
 
-Returns (mean_rates, bin_centers).
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+stimulus_values : np.ndarray&#91;Any, Any&#93;
+    Stimulus value at each step. The shorter of both sets the length, and steps without a
+    finite value are left out.
+n_bins : int, default=20
+    Number of equal bins between the lowest and the highest value.
+dt : float, default=0.001
+    Length of one step in seconds.
+
+Returns
+-------
+tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    Rate (Hz) in each bin, NaN where no step falls into it, and the centres of the bins. Both
+    are empty without a finite value.
+
+Raises
+------
+ValueError
+    If ``n_bins`` is below 1 or ``dt`` is no usable length of time.
 
 ---
 

@@ -115,3 +115,10 @@ def test_surrogates_name_a_number_out_of_range() -> None:
 def test_a_train_without_a_step_is_empty() -> None:
     """A changing rate over no time gives no steps, like a constant one."""
     assert spike_stats.inhomogeneous_poisson(lambda time: 5.0, 0.0).size == 0
+
+
+def test_a_rate_of_zero_gives_a_silent_train() -> None:
+    """A changing rate that never rises above zero draws no spike in any of the steps."""
+    train = spike_stats.inhomogeneous_poisson(lambda time: 0.0, 1.0)
+
+    assert (train.size, train.sum()) == (1000, 0)

@@ -149,11 +149,16 @@ Spike-triggered analysis and receptive field estimation.
 
 | Function | Description |
 |----------|-------------|
-| `spike_triggered_average(stimulus, train, window_steps)` | STA: average stimulus preceding each spike |
-| `spike_triggered_covariance(stimulus, train, window_steps)` | STC: covariance of pre-spike stimulus (Schwartz et al. 2006) |
-| `spatial_information(train, positions, n_bins, dt)` | Spatial information in bits/spike (Skaggs et al. 1993) |
-| `place_field_detection(train, positions, ...)` | Detect place fields (O'Keefe & Dostrovsky 1971) |
-| `tuning_curve(train, stimulus_values, n_bins, dt)` | Firing rate vs stimulus value (Dayan & Abbott 2001) |
+| `spike_triggered_average(stimulus, train, window_steps)` | STA: average stimulus in the steps before a spike |
+| `spike_triggered_covariance(stimulus, train, window_steps)` | STC: covariance of the stimulus before a spike (Schwartz et al. 2006) |
+| `spatial_information(train, positions, n_bins, dt)` | Spatial information in bits per spike (Skaggs et al. 1993) |
+| `place_field_detection(train, positions, n_bins, threshold_std, dt)` | Runs of bins with a rate well above the mean, as `(start, end)` |
+| `tuning_curve(train, stimulus_values, n_bins, dt)` | Firing rate for each stimulus value (Dayan & Abbott 2001) |
+
+The last three put the steps into equal bins of the position or value. A bin
+that no step falls into has no rate: it is NaN in the tuning curve, does not
+count in the mean of the place fields and ends a field. A step whose position
+is NaN, such as a gap in the tracking, is left out.
 
 ### LFP Coupling (`spike_stats.lfp`)
 
