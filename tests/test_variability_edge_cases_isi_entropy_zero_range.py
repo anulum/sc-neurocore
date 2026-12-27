@@ -6,25 +6,19 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestIsiEntropyZeroRange from former test_variability_edge_cases.py
 
-"""Focused suite: TestIsiEntropyZeroRange from former test_variability_edge_cases.py."""
+"""The entropy of the inter-spike intervals of regular trains."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.variability import (
-    isi_entropy,
-)
+import pytest
+
+from sc_neurocore.analysis.spike_stats.variability import isi_entropy
 
 
-class TestIsiEntropyZeroRange:
-    """A perfectly regular train has an ISI entropy of zero.
-
-    A perfectly regular train has a single ISI value; the zero-range check
-    must short-circuit to 0.0 before np.histogram, which rejects a zero range.
-    """
-
-    def test_regular_train_returns_zero_without_histogram_error(self) -> None:
-        """A regular train gives an ISI entropy of zero without a histogram error."""
-        train = np.zeros(100, dtype=np.int8)
-        train[::10] = 1
-        assert isi_entropy(train) == 0.0
+@pytest.mark.parametrize(("steps", "period"), [(100, 10), (2000, 20), (50_000, 7)])
+def test_a_regular_train_has_no_entropy(steps: int, period: int) -> None:
+    """Equal intervals give exactly 0, also late in a long train where times in seconds round."""
+    train = np.zeros(steps)
+    train[period // 2 :: period] = 1.0
+    assert isi_entropy(train) == 0.0

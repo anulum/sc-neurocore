@@ -267,39 +267,29 @@ pub fn coincidence_index(times_a: &[f64], times_b: &[f64], window: f64) -> f64 {
 // Variability metrics
 // ---------------------------------------------------------------------------
 
-/// Lempel-Ziv 1976 complexity. Normalized by N/log2(N).
+/// Lempel-Ziv (1976) complexity: the number of words, divided by `N / log2(N)`.
+///
+/// Each word is the shortest one that does not occur before; an earlier occurrence begins at any
+/// step before the word and may reach into it. 0 for a train without steps.
 pub fn lempel_ziv_complexity(binary_train: &[u8]) -> f64 {
     let n = binary_train.len();
     if n == 0 {
         return 0.0;
     }
-    let s: Vec<u8> = binary_train
-        .iter()
-        .map(|&x| if x > 0 { 1 } else { 0 })
-        .collect();
-    let mut complexity: usize = 1;
-    let mut l: usize = 1;
-    let mut k: usize = 1;
-    let mut k_max: usize = 1;
-
-    while l + k <= n {
-        if s[l + k - 1] == s[k - 1] {
-            k += 1;
-        } else {
-            k_max = k_max.max(k);
-            k = 1;
-            if k_max > k {
-                k_max = k;
-            }
-            complexity += 1;
-            l += k_max;
-            k = 1;
-            k_max = 1;
-        }
+    let s: Vec<bool> = binary_train.iter().map(|&x| x > 0).collect();
+    let (mut words, mut start) = (0_usize, 0_usize);
+    while start < n {
+        let seen = (0..start)
+            .map(|origin| {
+                let pairs = s[origin..].iter().zip(&s[start..]);
+                pairs.take_while(|(a, b)| a == b).count()
+            })
+            .max()
+            .unwrap_or(0);
+        words += 1;
+        start += seen + 1;
     }
-    complexity += 1;
-    let norm = n as f64 / (n as f64).max(2.0).log2();
-    complexity as f64 / norm
+    words as f64 * (n as f64).max(2.0).log2() / n as f64
 }
 
 /// Approximate entropy (ApEn). Pincus 1991.
@@ -339,41 +329,30 @@ pub fn approximate_entropy(data: &[f64], m: usize, r: f64) -> f64 {
     phi(data, m, r) - phi(data, m + 1, r)
 }
 
-/// Sample entropy (SampEn). Richman & Moorman 2000.
-/// O(N²) template matching, no self-matches.
+/// Sample entropy of Richman & Moorman (2000), `-ln(A / B)`.
+///
+/// `B` counts the pairs of stretches of `m` steps that differ by at most `r` in each step, `A` those
+/// that match in the next step too. Both take the same `N - m` stretches. Infinite without a longer
+/// match, NaN without any match and for fewer than `m + 2` steps.
 pub fn sample_entropy(data: &[f64], m: usize, r: f64) -> f64 {
-    let n = data.len();
-    if n < m + 2 {
+    if data.len() < m.saturating_add(2) {
         return f64::NAN;
     }
-
-    fn count_matches(data: &[f64], dim: usize, r: f64) -> usize {
-        let n = data.len();
-        let n_templates = n - dim;
-        let mut total = 0usize;
-        for i in 0..n_templates {
-            for j in (i + 1)..n_templates {
-                let mut max_diff = 0.0f64;
-                for k in 0..dim {
-                    let d = (data[i + k] - data[j + k]).abs();
-                    if d > max_diff {
-                        max_diff = d;
-                    }
-                }
-                if max_diff <= r {
-                    total += 1;
-                }
+    let stretches: Vec<&[f64]> = data.windows(m + 1).collect();
+    let (mut matches, mut longer) = (0_usize, 0_usize);
+    for (i, a) in stretches.iter().enumerate() {
+        for b in &stretches[i + 1..] {
+            let close = |k: usize| (a[k] - b[k]).abs() <= r;
+            if (0..m).all(close) {
+                matches += 1;
+                longer += usize::from(close(m));
             }
         }
-        total
     }
-
-    let a = count_matches(data, m + 1, r);
-    let b = count_matches(data, m, r);
-    if b == 0 {
+    if matches == 0 {
         return f64::NAN;
     }
-    -((a as f64 + 1e-30) / (b as f64 + 1e-30)).ln()
+    (matches as f64 / longer as f64).ln()
 }
 
 /// Permutation entropy (Bandt & Pompe 2002). Normalized to [0, 1].
@@ -650,23 +629,26 @@ mod tests {
 
     // ── Lempel-Ziv ──────────────────────────────────────────────────
 
+    /// The parsings of two sequences printed in doi:10.1186/1743-0003-8-13, six words each.
     #[test]
-    fn lz_constant() {
-        let train = vec![1u8; 100];
-        let c = lempel_ziv_complexity(&train);
-        assert!(c < 1.0, "constant train should have low LZ, got {c}");
+    fn lempel_ziv_counts_the_words_of_the_published_examples() {
+        for text in ["0001101001000101", "1011110100010"] {
+            let train: Vec<u8> = text.bytes().map(|c| c - b'0').collect();
+            let n = train.len() as f64;
+            let wanted = 6.0 / (n / n.log2());
+            assert!((lempel_ziv_complexity(&train) - wanted).abs() < 1e-12);
+        }
     }
 
+    /// `1` and then a copy of it to the end: two words. `0`, `1` and a copy: three.
     #[test]
-    fn lz_alternating() {
-        let train: Vec<u8> = (0..100).map(|i| (i % 2) as u8).collect();
-        let c = lempel_ziv_complexity(&train);
-        assert!(c > 0.0, "alternating should have non-zero LZ");
-    }
-
-    #[test]
-    fn lz_empty() {
-        assert!(lempel_ziv_complexity(&[]) == 0.0);
+    fn lempel_ziv_of_regular_trains() {
+        let limit = 100.0 / 100.0_f64.log2();
+        assert!((lempel_ziv_complexity(&[1; 100]) * limit - 2.0).abs() < 1e-12);
+        let alternating: Vec<u8> = (0..100).map(|i| i % 2).collect();
+        assert!((lempel_ziv_complexity(&alternating) * limit - 3.0).abs() < 1e-12);
+        assert_eq!(lempel_ziv_complexity(&[]), 0.0);
+        assert_eq!(lempel_ziv_complexity(&[1]), 1.0);
     }
 
     // ── Approximate entropy ─────────────────────────────────────────
@@ -686,11 +668,24 @@ mod tests {
 
     // ── Sample entropy ──────────────────────────────────────────────
 
+    /// 0 1 0 1 0 1 has 2 pairs of matching stretches, and both go on alike. In 0 0 1 0 0 0 the
+    /// stretch 0 0 comes at steps 0 and 3 and goes on with 1 and 0.
     #[test]
-    fn sampen_regular() {
-        let data: Vec<f64> = (0..200).map(|i| (i as f64 * 0.1).sin()).collect();
-        let se = sample_entropy(&data, 2, 0.2);
-        assert!(!se.is_nan(), "SampEn should be computable");
+    fn sample_entropy_of_short_series_by_hand() {
+        assert_eq!(sample_entropy(&[0.0, 1.0, 0.0, 1.0, 0.0, 1.0], 2, 0.1), 0.0);
+        let parting = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        assert_eq!(sample_entropy(&parting, 2, 0.1), f64::INFINITY);
+        assert!(sample_entropy(&[0.0, 1.0, 2.0, 3.0], 2, 0.1).is_nan());
+        assert!(sample_entropy(&[0.0, 1.0, 0.0], 2, 0.1).is_nan());
+        assert!(sample_entropy(&parting, usize::MAX, 0.1).is_nan());
+    }
+
+    /// With `m = 1` in 0 0 0 1 0 0: six pairs of the four zeros that have a next step, three of
+    /// them with the same next step.
+    #[test]
+    fn sample_entropy_counts_both_lengths_over_the_same_stretches() {
+        let entropy = sample_entropy(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 1, 0.1);
+        assert!((entropy - 2.0_f64.ln()).abs() < 1e-12, "{entropy}");
     }
 
     // ── Permutation entropy ─────────────────────────────────────────

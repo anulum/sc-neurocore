@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import os as _os
 from typing import Any
 
@@ -76,83 +77,115 @@ def local_variation(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> fl
 
 
 def lvr(
-    binary_train: np.ndarray[Any, Any], dt: float = 0.001, refractoriness_ms: float = 2.0
+    binary_train: np.ndarray[Any, Any], dt: float = 0.001, refractoriness_ms: float = 5.0
 ) -> float:
-    """Revised local variation LvR. Shinomoto et al. 2009.
+    """Return the revised local variation LvR of the inter-spike intervals.
 
-    Corrects LV for refractoriness: LvR = mean(3(1 - 4*ISI_i*ISI_{i+1}/(ISI_i+ISI_{i+1})^2)(1 + 4*R/(ISI_i+ISI_{i+1}))).
+    The local variation of neighbouring intervals ``I_i`` and ``I_(i+1)`` with a term that makes up
+    for the refractory period ``R``::
+
+        LvR = 3 < (1 - 4 I_i I_(i+1) / (I_i + I_(i+1))^2) (1 + 4 R / (I_i + I_(i+1))) >
+
+    (Shinomoto et al. 2009, doi:10.1371/journal.pcbi.1000433, equation 3).
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds.
+    refractoriness_ms : float, default=5.0
+        The constant ``R`` in milliseconds. At 5 ms the measure told the 1,307 neurons of the paper
+        apart best; 0 gives the plain local variation.
+
+    Returns
+    -------
+    float
+        LvR, 0 for equal intervals. NaN with fewer than two intervals.
     """
     intervals = isi(binary_train, dt)
-    n = intervals.size
-    if n < 2:
+    sums = intervals[:-1] + intervals[1:]
+    valid = sums > 0
+    if not valid.any():
         return float("nan")
-    r = refractoriness_ms / 1000.0
-    result = 0.0
-    count = 0
-    for i in range(n - 1):
-        s = intervals[i] + intervals[i + 1]
-        if s <= 0:
-            continue
-        ratio = 4.0 * intervals[i] * intervals[i + 1] / (s * s)
-        result += (1.0 - ratio) * (1.0 + 4.0 * r / s)
-        count += 1
-    if count == 0:
-        return float("nan")
-    return float(3.0 * result / count)
+    sums, products = sums[valid], (intervals[:-1] * intervals[1:])[valid]
+    refractoriness = 1.0 + 4.0 * (refractoriness_ms / 1000.0) / sums
+    return float(3.0 * np.mean((1.0 - 4.0 * products / sums**2) * refractoriness))
 
 
 def isi_entropy(binary_train: np.ndarray[Any, Any], dt: float = 0.001, bins: int = 20) -> float:
-    """Shannon entropy of the ISI distribution (bits).
+    """Return the Shannon entropy of a histogram of the inter-spike intervals.
 
-    Higher entropy = more irregular. Poisson has maximum entropy
-    for a given rate.
+    The bins divide the range from the shortest to the longest interval of the train, so the
+    entropy says how evenly the intervals fill this range and not how wide it is. The largest
+    value, ``log2(bins)``, belongs to intervals spread evenly over the range. A Poisson train stays
+    below it, because its short intervals are more frequent.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds. It does not change the result.
+    bins : int, default=20
+        Number of bins of the histogram, at least 1.
+
+    Returns
+    -------
+    float
+        Entropy in bits, 0 for a regular train. NaN with fewer than two intervals.
     """
-    intervals = isi(binary_train, dt)
+    # In seconds, rounding would divide equal intervals at the edge of a bin between two bins.
+    intervals = isi(binary_train, 1.0)
     if intervals.size < 2:
         return float("nan")
-    value_range = float(intervals.max() - intervals.min())
-    # A (numerically) constant ISI distribution carries zero entropy. Guard on
-    # the histogram's own resolution limit -- a range narrower than `bins` ULPs
-    # of the largest interval -- so a regular train short-circuits to 0.0
-    # instead of tripping np.histogram's "too many bins for data range" error.
-    if value_range < bins * float(np.spacing(intervals.max())):
-        return 0.0
-    bin_width = value_range / bins
-    hist, _ = np.histogram(intervals, bins=bins, density=True)
-    hist = hist[hist > 0]
-    p = hist * bin_width
-    p = p[p > 0]
-    return float(-np.sum(p * np.log2(p)))
+    counts = np.histogram(intervals, bins=bins)[0]
+    p = counts[counts > 0] / intervals.size
+    return float(np.sum(p * np.log2(1.0 / p)))
 
 
 def lempel_ziv_complexity(binary_train: np.ndarray[Any, Any]) -> float:
-    """Lempel-Ziv 1976 complexity. Normalized by N/log2(N)."""
+    """Return the Lempel-Ziv complexity of a train, relative to its length.
+
+    The train is cut from the start into words. Each word is the shortest one that does not occur
+    before, where an earlier occurrence may begin at any step before the word and reach into it.
+    The train ``0 001 10 100 1000 101`` has six words. The number of words ``c`` is divided by its
+    limit for a random train of ``N`` steps, half of them with a spike::
+
+        C = c / (N / log2(N))
+
+    (Lempel & Ziv 1976, doi:10.1109/TIT.1976.1055501).
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+
+    Returns
+    -------
+    float
+        Near 1 for a long random train with a spike in half of the steps, near 0 for a long
+        regular one, and 0 for a train without steps.
+    """
     n = binary_train.size
     if n == 0:
         return 0.0
-    s = (binary_train > 0).astype(np.uint8)
+    spikes = np.ascontiguousarray(binary_train > 0)
     if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_lempel_ziv_complexity(np.ascontiguousarray(s)))
-    s = s.astype(np.int8)
-    complexity = 1
-    l = 1
-    k = 1
-    k_max = 1
-    while l + k <= n:
-        if s[l + k - 1] == s[k - 1]:
-            k += 1
-        else:
-            k_max = max(k_max, k)
-            k = 1
-            if k_max > k:
-                k_max = k
-            complexity += 1
-            l += k_max
-            k = 1
-            k_max = 1
-    complexity += 1
-    norm = n / np.log2(max(n, 2))
-    return float(complexity / norm)
+        return float(_ssc.py_lempel_ziv_complexity(spikes.astype(np.uint8)))
+    s = spikes.tobytes()
+    words = start = 0
+    while start < n:
+        length, origin = 1, 0
+        # A longer word cannot begin earlier than the first place of the shorter one.
+        while start + length <= n:
+            origin = s.find(s[start : start + length], origin, start + length - 1)
+            if origin < 0:
+                break
+            length += 1
+        words += 1
+        start += length
+    return float(words * np.log2(max(n, 2)) / n)
 
 
 def approximate_entropy(
@@ -185,30 +218,55 @@ def approximate_entropy(
 
 
 def sample_entropy(binary_train: np.ndarray[Any, Any], m: int = 2, r_factor: float = 0.2) -> float:
-    """Sample entropy (SampEn). Richman & Moorman 2000."""
-    x = binary_train.astype(np.float64)
-    n = x.size
-    if n < m + 2:
+    """Return the sample entropy SampEn of a train.
+
+    Two stretches of ``m`` steps match when no step differs by more than ``r``. Of the pairs that
+    match, ``B`` in number, ``A`` match in the step after them too::
+
+        SampEn = -ln(A / B)
+
+    Both numbers count the same ``N - m`` stretches, those that have a step after them, and no
+    stretch is compared with itself (Richman & Moorman 2000,
+    doi:10.1152/ajpheart.2000.278.6.H2039).
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Spike train or any other series, one value per step.
+    m : int, default=2
+        Length of the stretches.
+    r_factor : float, default=0.2
+        The tolerance ``r`` as a share of the standard deviation of the series.
+
+    Returns
+    -------
+    float
+        Sample entropy in nats, 0 for a series that repeats itself. Infinite when no match lasts a
+        step longer; NaN when nothing matches or there are fewer than ``m + 2`` steps.
+
+    Raises
+    ------
+    ValueError
+        If ``m`` or ``r_factor`` is negative.
+    """
+    if m < 0 or r_factor < 0:
+        raise ValueError(f"m and r_factor must not be negative, got {m}, {r_factor}")
+    x = np.ascontiguousarray(binary_train, dtype=np.float64)
+    if x.size < m + 2:
         return float("nan")
     r = float(r_factor * x.std())
-    if r <= 0:
-        r = 0.01
     if _HAS_RUST and _ssc is not None:
-        return float(_ssc.py_sample_entropy(np.ascontiguousarray(x), m, r))
-
-    def _count_matches(dim: int) -> int:
-        templates = np.array([x[i : i + dim] for i in range(n - dim)])
-        total = 0
-        for i in range(len(templates)):
-            dists = np.max(np.abs(templates[i + 1 :] - templates[i]), axis=1)
-            total += int(np.sum(dists <= r))
-        return total
-
-    a = _count_matches(m + 1)
-    b = _count_matches(m)
-    if b == 0:
+        return float(_ssc.py_sample_entropy(x, m, r))
+    stretches = np.lib.stride_tricks.sliding_window_view(x, m + 1)
+    matches = longer = 0
+    for i, stretch in enumerate(stretches[:-1]):
+        close = np.abs(stretches[i + 1 :] - stretch) <= r
+        match = close[:, :m].all(axis=1)
+        matches += int(np.count_nonzero(match))
+        longer += int(np.count_nonzero(match & close[:, m]))
+    if matches == 0:
         return float("nan")
-    return float(-np.log((a + 1e-30) / (b + 1e-30)))
+    return math.log(matches / longer) if longer else math.inf
 
 
 def permutation_entropy(
@@ -336,58 +394,100 @@ def rescaled_range(binary_train: np.ndarray[Any, Any], min_window: int = 10) -> 
 def complexity_pdf(
     binary_train: np.ndarray[Any, Any], dt: float = 0.001, bins: int = 20
 ) -> np.ndarray[Any, Any]:
-    """ISI probability density function via histogram. Abeles 1982."""
-    intervals = isi(binary_train, dt)
-    if intervals.size < 2:
+    """Return the histogram of the inter-spike intervals as a probability density.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds.
+    bins : int, default=20
+        Number of bins between the shortest and the longest interval.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Density in 1/s, one value per bin. Empty when the train does not have two different
+        intervals.
+
+    Raises
+    ------
+    ValueError
+        If ``bins`` is below 1 or ``dt`` is not positive.
+    """
+    if dt <= 0:
+        raise ValueError(f"dt must be positive, got {dt}")
+    # In seconds, rounding would divide equal intervals at the edge of a bin between two bins.
+    intervals = isi(binary_train, 1.0)
+    if intervals.size < 2 or intervals.min() == intervals.max():
         return np.array([], dtype=np.float64)
-    if intervals.max() - intervals.min() < 1e-12:
-        return np.array([], dtype=np.float64)
-    hist, edges = np.histogram(intervals, bins=bins, density=True)
-    return np.asarray(hist.astype(np.float64))
+    return np.asarray(np.histogram(intervals, bins=bins, density=True)[0] / dt)
 
 
 def optimal_bin_width(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> float:
-    """Shimazaki-Shinomoto 2007 optimal histogram bin width for firing rate.
+    """Return the bin width with which a histogram of the spikes follows the rate best.
 
-    Minimizes MISE cost C(delta) = (2*mean - var) / (N * delta)^2 over candidate deltas.
-    Returns optimal bin width in seconds.
+    The recording is divided into 2, 3, 4, ... equal bins. From the mean ``k`` and the variance
+    ``v`` of the spikes in them follows the cost of the width ``w``, an estimate of the squared
+    error of the histogram up to a constant, and the width with the lowest cost is returned::
+
+        C(w) = (2 k - v) / w^2
+
+    (Shimazaki & Shinomoto 2007, doi:10.1162/neco.2007.19.6.1503, algorithm 1 for one train). The
+    method takes the spikes for a Poisson process with a rate that varies.
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds.
+
+    Returns
+    -------
+    float
+        Width in seconds, a whole number of steps. The steps that do not fill the last bin are not
+        used. The largest width, half of the recording, says that the train is too short to show
+        a change of its rate. NaN with fewer than two spikes.
     """
-    times = spike_times(binary_train, dt)
-    n = times.size
-    if n < 2:
+    if spike_times(binary_train, dt).size < 2:
         return float("nan")
-    duration = binary_train.size * dt
-    d_min = max(dt, duration / max(n, 1))
-    d_max = duration
-    n_candidates = 50
-    deltas = np.linspace(d_min, d_max / 2, n_candidates)
-    best_cost = np.inf
-    best_delta = deltas[0]
-    for delta in deltas:
-        edges = np.arange(0, duration + delta, delta)
-        counts = np.histogram(times, bins=edges)[0].astype(np.float64)
-        k = counts.mean()
-        v = counts.var()
-        cost = (2.0 * k - v) / (delta * delta) if delta > 0 else np.inf
-        if cost < best_cost:
-            best_cost = cost
-            best_delta = delta
-    return float(best_delta)
+    n = binary_train.size
+    widths = np.unique(n // np.arange(2, n + 1))
+    spikes_before = np.concatenate(([0], np.cumsum(binary_train > 0)))
+    costs = []
+    for width in widths:
+        counts = np.diff(spikes_before[::width])
+        costs.append((2.0 * counts.mean() - counts.var()) / width**2)
+    return float(widths[np.argmin(costs)] * dt)
 
 
 def optimal_kernel_bandwidth(binary_train: np.ndarray[Any, Any], dt: float = 0.001) -> float:
-    """Silverman's rule-of-thumb bandwidth for ISI kernel density. Silverman 1986.
+    """Return the bandwidth of a Gaussian kernel for the density of the inter-spike intervals.
 
-    h = 0.9 * min(std, IQR/1.34) * N^{-1/5}.
+    Silverman's rule of thumb (Silverman 1986) for ``N`` intervals::
+
+        h = 0.9 min(standard deviation, interquartile range / 1.34) N^(-1/5)
+
+    Parameters
+    ----------
+    binary_train : np.ndarray[Any, Any]
+        Binary spike train.
+    dt : float, default=0.001
+        Length of one step in seconds.
+
+    Returns
+    -------
+    float
+        Bandwidth in seconds. The standard deviation alone counts when the interquartile range is
+        zero. NaN when the train does not have two different intervals.
     """
-    intervals = isi(binary_train, dt)
-    n = intervals.size
-    if n < 2:
+    # In seconds, rounding would give a regular train a spread.
+    intervals = isi(binary_train, 1.0)
+    if intervals.size < 2 or intervals.min() == intervals.max():
         return float("nan")
     std = intervals.std()
     q75, q25 = np.percentile(intervals, [75, 25])
-    iqr = q75 - q25
-    spread = min(std, iqr / 1.34) if iqr > 0 else std
-    if spread <= 0:
-        return float("nan")
-    return float(0.9 * spread * n ** (-0.2))
+    spread = min(std, (q75 - q25) / 1.34) if q75 > q25 else std
+    return float(0.9 * spread * intervals.size ** (-0.2) * dt)

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6084
+    "test_files": 6083
   },
   "documentation": {
     "public_pages": [
@@ -8121,6 +8121,7 @@
       "tests/test_spike_stats_waveform_repolarization_slope.py",
       "tests/test_spike_stats_waveform_waveform_amplitude.py",
       "tests/test_spike_stats_waveform_waveform_width.py",
+      "tests/test_spike_stats_with_and_without_the_rust_helper.py",
       "tests/test_spike_train_statistics.py",
       "tests/test_spike_train_stats_autocorrelation_time.py",
       "tests/test_spike_train_stats_bin_spike_train.py",
@@ -9335,7 +9336,6 @@
       "tests/test_variability_edge_cases_optimal_bin_width_edge.py",
       "tests/test_variability_edge_cases_optimal_kernel_bandwidth_edge.py",
       "tests/test_variability_edge_cases_permutation_entropy_edge.py",
-      "tests/test_variability_edge_cases_pure_python_fallbacks.py",
       "tests/test_variability_edge_cases_rescaled_range_degenerate_scale.py",
       "tests/test_variability_edge_cases_rescaled_range_edge.py",
       "tests/test_variability_edge_cases_sample_entropy_edge.py",
@@ -9464,7 +9464,6 @@
       "tests/traced_interpreter.py",
       "tests/transfer_support.py",
       "tests/tutorial_session_support.py",
-      "tests/variability_edge_cases_support.py",
       "tests/verify_dois_support.py",
       "tests/verilog_compiler_contracts_support.py",
       "tests/verilog_expr_emitter_support.py",

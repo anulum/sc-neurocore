@@ -6,28 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestIsiEntropyEdge from former test_variability_edge_cases.py
 
-"""Focused suite: TestIsiEntropyEdge from former test_variability_edge_cases.py."""
+"""The entropy of the inter-spike intervals of trains with too few of them."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.variability import (
-    isi_entropy,
-)
+
+from sc_neurocore.analysis.spike_stats.variability import isi_entropy
 
 
-class TestIsiEntropyEdge:
-    """Edge cases of the ISI entropy."""
-
-    def test_empty(self) -> None:
-        """The ISI entropy of a silent train is NaN or zero."""
-        result = isi_entropy(np.zeros(50, dtype=np.int8))
-        assert np.isnan(result) or result == 0.0
-
-    def test_single_isi(self) -> None:
-        """The ISI entropy of a single interval is computed (the check only excludes infinity)."""
-        train = np.zeros(50, dtype=np.int8)
-        train[10] = 1
-        train[20] = 1
-        result = isi_entropy(train)
-        assert np.isfinite(result) or np.isnan(result)
+def test_fewer_than_two_intervals_have_no_entropy() -> None:
+    """A silent train and a train with a single interval give NaN."""
+    train = np.zeros(50)
+    assert np.isnan(isi_entropy(train))
+    train[[10, 20]] = 1.0
+    assert np.isnan(isi_entropy(train))

@@ -59,19 +59,19 @@ Spike train regularity, complexity, and fractal measures.
 | `cv_isi(train, dt)` | Coefficient of variation of ISI (CV=1 for Poisson, <1 regular) |
 | `cv2(train, dt)` | Local CV2, less sensitive to rate changes (Holt et al. 1996) |
 | `local_variation(train, dt)` | Local variation LV (Shinomoto et al. 2003) |
-| `lvr(train, dt, refractoriness_ms)` | Revised local variation LvR corrected for refractoriness (Shinomoto et al. 2009) |
+| `lvr(train, dt, refractoriness_ms)` | Revised local variation LvR with a refractoriness constant of 5 ms (Shinomoto et al. 2009) |
 | `fano_factor(train, window_ms, dt)` | Fano factor: variance/mean of windowed spike counts |
-| `isi_entropy(train, dt, bins)` | Shannon entropy of ISI distribution (bits) |
-| `lempel_ziv_complexity(train)` | Lempel-Ziv 1976 complexity, normalised by N/log2(N) |
+| `isi_entropy(train, dt, bins)` | Shannon entropy of a histogram between the shortest and the longest interval (bits) |
+| `lempel_ziv_complexity(train)` | Number of new words in the train over N/log2(N), near 1 for a random train (Lempel & Ziv 1976) |
 | `approximate_entropy(train, m, r_factor)` | Approximate entropy ApEn (Pincus 1991) |
-| `sample_entropy(train, m, r_factor)` | Sample entropy SampEn, lower bias (Richman & Moorman 2000) |
+| `sample_entropy(train, m, r_factor)` | Sample entropy SampEn; infinite when no match lasts a step longer (Richman & Moorman 2000) |
 | `permutation_entropy(train, order, delay)` | Bandt-Pompe permutation entropy, normalised to [0,1] |
 | `hurst_exponent(train, min_window)` | Hurst exponent via detrended fluctuation analysis (Peng et al. 1994) |
 | `allan_factor(train, dt, n_scales)` | Allan factor vs window size for fractal clustering detection |
 | `rescaled_range(train, min_window)` | Hurst exponent via R/S analysis (Hurst 1951) |
-| `complexity_pdf(train, dt, bins)` | ISI probability density function (Abeles 1982) |
-| `optimal_bin_width(train, dt)` | Shimazaki-Shinomoto 2007 optimal histogram bin width |
-| `optimal_kernel_bandwidth(train, dt)` | Silverman's rule-of-thumb bandwidth for ISI KDE |
+| `complexity_pdf(train, dt, bins)` | Histogram of the intervals as a probability density in 1/s |
+| `optimal_bin_width(train, dt)` | Bin width with which a histogram follows the rate best (Shimazaki & Shinomoto 2007) |
+| `optimal_kernel_bandwidth(train, dt)` | Bandwidth of a Gaussian kernel for the density of the intervals (Silverman 1986) |
 
 ### Rate Estimation (`spike_stats.rate`)
 

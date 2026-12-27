@@ -7774,24 +7774,109 @@ LV = (3/(N-1)) * sum((ISI_i - ISI_{i+1})^2 / (ISI_i + ISI_{i+1})^2).
 LV=1 for Poisson, <1 for regular, >1 for bursty.
 
 ### Function `lvr(binary_train, dt, refractoriness_ms)`
-Revised local variation LvR. Shinomoto et al. 2009.
+Return the revised local variation LvR of the inter-spike intervals.
 
-Corrects LV for refractoriness: LvR = mean(3(1 - 4*ISI_i*ISI_{i+1}/(ISI_i+ISI_{i+1})^2)(1 + 4*R/(ISI_i+ISI_{i+1}))).
+The local variation of neighbouring intervals ``I_i`` and ``I_(i+1)`` with a term that makes up
+for the refractory period ``R``::
+
+    LvR = 3 < (1 - 4 I_i I_(i+1) / (I_i + I_(i+1))^2) (1 + 4 R / (I_i + I_(i+1))) >
+
+(Shinomoto et al. 2009, doi:10.1371/journal.pcbi.1000433, equation 3).
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds.
+refractoriness_ms : float, default=5.0
+    The constant ``R`` in milliseconds. At 5 ms the measure told the 1,307 neurons of the paper
+    apart best; 0 gives the plain local variation.
+
+Returns
+-------
+float
+    LvR, 0 for equal intervals. NaN with fewer than two intervals.
 
 ### Function `isi_entropy(binary_train, dt, bins)`
-Shannon entropy of the ISI distribution (bits).
+Return the Shannon entropy of a histogram of the inter-spike intervals.
 
-Higher entropy = more irregular. Poisson has maximum entropy
-for a given rate.
+The bins divide the range from the shortest to the longest interval of the train, so the
+entropy says how evenly the intervals fill this range and not how wide it is. The largest
+value, ``log2(bins)``, belongs to intervals spread evenly over the range. A Poisson train stays
+below it, because its short intervals are more frequent.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds. It does not change the result.
+bins : int, default=20
+    Number of bins of the histogram, at least 1.
+
+Returns
+-------
+float
+    Entropy in bits, 0 for a regular train. NaN with fewer than two intervals.
 
 ### Function `lempel_ziv_complexity(binary_train)`
-Lempel-Ziv 1976 complexity. Normalized by N/log2(N).
+Return the Lempel-Ziv complexity of a train, relative to its length.
+
+The train is cut from the start into words. Each word is the shortest one that does not occur
+before, where an earlier occurrence may begin at any step before the word and reach into it.
+The train ``0 001 10 100 1000 101`` has six words. The number of words ``c`` is divided by its
+limit for a random train of ``N`` steps, half of them with a spike::
+
+    C = c / (N / log2(N))
+
+(Lempel & Ziv 1976, doi:10.1109/TIT.1976.1055501).
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+
+Returns
+-------
+float
+    Near 1 for a long random train with a spike in half of the steps, near 0 for a long
+    regular one, and 0 for a train without steps.
 
 ### Function `approximate_entropy(binary_train, m, r_factor)`
 Approximate entropy (ApEn). Pincus 1991.
 
 ### Function `sample_entropy(binary_train, m, r_factor)`
-Sample entropy (SampEn). Richman & Moorman 2000.
+Return the sample entropy SampEn of a train.
+
+Two stretches of ``m`` steps match when no step differs by more than ``r``. Of the pairs that
+match, ``B`` in number, ``A`` match in the step after them too::
+
+    SampEn = -ln(A / B)
+
+Both numbers count the same ``N - m`` stretches, those that have a step after them, and no
+stretch is compared with itself (Richman & Moorman 2000,
+doi:10.1152/ajpheart.2000.278.6.H2039).
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Spike train or any other series, one value per step.
+m : int, default=2
+    Length of the stretches.
+r_factor : float, default=0.2
+    The tolerance ``r`` as a share of the standard deviation of the series.
+
+Returns
+-------
+float
+    Sample entropy in nats, 0 for a series that repeats itself. Infinite when no match lasts a
+    step longer; NaN when nothing matches or there are fewer than ``m + 2`` steps.
+
+Raises
+------
+ValueError
+    If ``m`` or ``r_factor`` is negative.
 
 ### Function `permutation_entropy(binary_train, order, delay)`
 Bandt-Pompe permutation entropy. Bandt & Pompe 2002.
@@ -7816,18 +7901,73 @@ Hurst exponent via rescaled range (R/S) analysis. Hurst 1951.
 Classic alternative to DFA. Returns H from log-log fit of R/S vs scale.
 
 ### Function `complexity_pdf(binary_train, dt, bins)`
-ISI probability density function via histogram. Abeles 1982.
+Return the histogram of the inter-spike intervals as a probability density.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds.
+bins : int, default=20
+    Number of bins between the shortest and the longest interval.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Density in 1/s, one value per bin. Empty when the train does not have two different
+    intervals.
+
+Raises
+------
+ValueError
+    If ``bins`` is below 1 or ``dt`` is not positive.
 
 ### Function `optimal_bin_width(binary_train, dt)`
-Shimazaki-Shinomoto 2007 optimal histogram bin width for firing rate.
+Return the bin width with which a histogram of the spikes follows the rate best.
 
-Minimizes MISE cost C(delta) = (2*mean - var) / (N * delta)^2 over candidate deltas.
-Returns optimal bin width in seconds.
+The recording is divided into 2, 3, 4, ... equal bins. From the mean ``k`` and the variance
+``v`` of the spikes in them follows the cost of the width ``w``, an estimate of the squared
+error of the histogram up to a constant, and the width with the lowest cost is returned::
+
+    C(w) = (2 k - v) / w^2
+
+(Shimazaki & Shinomoto 2007, doi:10.1162/neco.2007.19.6.1503, algorithm 1 for one train). The
+method takes the spikes for a Poisson process with a rate that varies.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds.
+
+Returns
+-------
+float
+    Width in seconds, a whole number of steps. The steps that do not fill the last bin are not
+    used. The largest width, half of the recording, says that the train is too short to show
+    a change of its rate. NaN with fewer than two spikes.
 
 ### Function `optimal_kernel_bandwidth(binary_train, dt)`
-Silverman's rule-of-thumb bandwidth for ISI kernel density. Silverman 1986.
+Return the bandwidth of a Gaussian kernel for the density of the inter-spike intervals.
 
-h = 0.9 * min(std, IQR/1.34) * N^{-1/5}.
+Silverman's rule of thumb (Silverman 1986) for ``N`` intervals::
+
+    h = 0.9 min(standard deviation, interquartile range / 1.34) N^(-1/5)
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dt : float, default=0.001
+    Length of one step in seconds.
+
+Returns
+-------
+float
+    Bandwidth in seconds. The standard deviation alone counts when the interquartile range is
+    zero. NaN when the train does not have two different intervals.
 
 ---
 
