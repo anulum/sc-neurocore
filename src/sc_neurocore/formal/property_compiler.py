@@ -144,12 +144,32 @@ def compile_network_proof_top(
 
 
 def compile_dense_lif_fixture_rtl(network: DenseLIFNetworkSpec) -> str:
-    """Compile a deterministic dense LIF fixture RTL module for formal runs."""
+    """Compile a deterministic dense LIF fixture RTL module for formal runs.
+
+    Every output adds up all inputs. In each valid sample its potential rises by a fixed
+    weight per active input and falls by the leak, but not below its resting value of
+    zero. An output spikes when its potential reaches the threshold, and starts again
+    from zero. With one input and a state of one or two bits the leak takes the whole
+    weight, so that network never spikes.
+
+    Parameters
+    ----------
+    network : DenseLIFNetworkSpec
+        Name, widths and signals of the network.
+
+    Returns
+    -------
+    str
+        SystemVerilog text of the module. The sum of a sample is computed wide enough
+        for all inputs, whatever the width of the state.
+    """
     max_index = max(network.input_width - 1, network.output_width - 1)
     drive_width = max(2, network.input_width.bit_length() + 1)
     threshold = 1 << max(0, min(network.state_width - 2, 8))
     leak = max(1, threshold // 8)
     drive_scale = max(1, threshold // max(1, network.input_width))
+    largest_sum = threshold - 1 + network.input_width * drive_scale
+    sum_width = max(network.state_width, largest_sum.bit_length() + 1)
 
     lines = [
         "// SC-NeuroCore generated dense LIF formal fixture RTL",
@@ -161,13 +181,13 @@ def compile_dense_lif_fixture_rtl(network: DenseLIFNetworkSpec) -> str:
         f"    input logic [{network.input_width - 1}:0] spike_in,",
         f"    output logic [{network.output_width - 1}:0] {network.output_signal}",
         ");",
-        f"    localparam logic signed [{network.state_width - 1}:0] SCNC_THRESHOLD = {network.state_width}'sd{threshold};",
-        f"    localparam logic signed [{network.state_width - 1}:0] SCNC_LEAK = {network.state_width}'sd{leak};",
-        f"    localparam logic signed [{network.state_width - 1}:0] SCNC_DRIVE_SCALE = {network.state_width}'sd{drive_scale};",
+        f"    localparam logic signed [{sum_width - 1}:0] SCNC_THRESHOLD = {sum_width}'sd{threshold};",
+        f"    localparam logic signed [{sum_width - 1}:0] SCNC_LEAK = {sum_width}'sd{leak};",
+        f"    localparam logic signed [{sum_width - 1}:0] SCNC_DRIVE_SCALE = {sum_width}'sd{drive_scale};",
         "",
         f"    logic signed [{network.state_width - 1}:0] membrane [0:{network.output_width - 1}];",
         f"    logic [{drive_width - 1}:0] dense_drive [0:{network.output_width - 1}];",
-        f"    logic signed [{network.state_width - 1}:0] next_membrane [0:{network.output_width - 1}];",
+        f"    logic signed [{sum_width - 1}:0] next_membrane [0:{network.output_width - 1}];",
         "",
         "    always_comb begin",
     ]
@@ -201,6 +221,9 @@ def compile_dense_lif_fixture_rtl(network: DenseLIFNetworkSpec) -> str:
                 f"            if (next_membrane[{output_index}] >= SCNC_THRESHOLD) begin",
                 f"                membrane[{output_index}] <= '0;",
                 f"                {network.output_signal}[{output_index}] <= 1'b1;",
+                f"            end else if (next_membrane[{output_index}] < 0) begin",
+                f"                membrane[{output_index}] <= '0;",
+                f"                {network.output_signal}[{output_index}] <= 1'b0;",
                 "            end else begin",
                 f"                membrane[{output_index}] <= next_membrane[{output_index}];",
                 f"                {network.output_signal}[{output_index}] <= 1'b0;",

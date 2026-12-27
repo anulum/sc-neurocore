@@ -31534,6 +31534,23 @@ ValueError
 ### Function `compile_dense_lif_fixture_rtl(network)`
 Compile a deterministic dense LIF fixture RTL module for formal runs.
 
+Every output adds up all inputs. In each valid sample its potential rises by a fixed
+weight per active input and falls by the leak, but not below its resting value of
+zero. An output spikes when its potential reaches the threshold, and starts again
+from zero. With one input and a state of one or two bits the leak takes the whole
+weight, so that network never spikes.
+
+Parameters
+----------
+network : DenseLIFNetworkSpec
+    Name, widths and signals of the network.
+
+Returns
+-------
+str
+    SystemVerilog text of the module. The sum of a sample is computed wide enough
+    for all inputs, whatever the width of the state.
+
 ### Function `compile_network_rate_bound_sva(network, rate_bound)`
 Compile a network output spike-rate contract into deterministic SVA.
 

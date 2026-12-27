@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6526
+expected_file_count = 6527
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25875,6 +25875,10 @@ rationale = "Script of a SymbiYosys job and its options"
 [[file]]
 path = "tests/test_formal_network_monitors_match_the_replay.py"
 rationale = "Monitors of network contracts against their replay in simulation"
+
+[[file]]
+path = "tests/test_formal_network_fixture_simulation.py"
+rationale = "Simulation of the network that the formal contracts are proven on"
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

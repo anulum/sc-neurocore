@@ -93,7 +93,9 @@ SymbiYosys failed: returncode=2
   trace: build/formal/dense_lif_frontier_fixture/engine_0/trace.vcd
 ```
 
-All outputs of the generated network add up the same inputs, so they spike
+The potential of an output rises by a fixed weight for each active input, falls by
+a leak in each valid sample and rests at zero, so the network is silent without
+input. All outputs of the generated network add up the same inputs, so they spike
 together, in every second sample while all inputs are active. The command at the
 top of this page therefore ends with status 1 when `--run-symbiyosys` is added:
 two silent cycles after a spike, the exclusion and the separation of the two
