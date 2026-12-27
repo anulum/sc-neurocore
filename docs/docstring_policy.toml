@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6613
+expected_file_count = 6614
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -863,6 +863,10 @@ rationale = "Compare coincidences, assemblies and chains of the engine with Pyth
 [[file]]
 path = "tests/test_network_learning_weights.py"
 rationale = "Test which connections of a network grow and shrink while it runs."
+
+[[file]]
+path = "tests/test_network_population_substeps.py"
+rationale = "Models have steps of different lengths, so the file says which step each case counts."
 
 [[file]]
 path = "tests/test_network_step_observers.py"

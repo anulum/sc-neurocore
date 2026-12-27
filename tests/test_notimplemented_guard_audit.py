@@ -102,6 +102,11 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
     ),
     _RaiseSite(
         "src/sc_neurocore/network/_torch_bridge.py",
+        "_require_one_step",
+        "takes one step of the model in a step of the network",
+    ),
+    _RaiseSite(
+        "src/sc_neurocore/network/_torch_bridge.py",
         "NetworkTorchBridge.__init__",
         "plastic projections",
     ),

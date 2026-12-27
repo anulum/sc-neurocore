@@ -117,7 +117,7 @@ def _reference_neuron(model_name: str) -> object | None:
 
     Returns
     -------
-    object or None
+    object | None
         A default-constructed neuron, or ``None`` when the name does not
         resolve or the model cannot be built with no arguments. ``None`` means
         the question cannot be answered, which this module treats as a
@@ -136,7 +136,7 @@ def _default_instance(model: object) -> object | None:
 
     Returns
     -------
-    object or None
+    object | None
         A default-constructed neuron, or ``None`` when ``model`` is missing,
         not callable, or cannot be built with no arguments.
     """
@@ -249,9 +249,11 @@ def _probe(model_name: str) -> tuple[tuple[str, ...] | None, bool]:
 
     Returns
     -------
-    tuple
-        The evolving state (``None`` when undecidable) and whether stepping
-        drew from the process-wide NumPy or standard ``random`` generator.
+    tuple[str, ...] | None
+        The evolving state, or ``None`` when it cannot be decided.
+    bool
+        Whether stepping drew from the process-wide NumPy or standard
+        ``random`` generator.
     """
     return _probe_model(model_name, getattr(_model_registry, model_name, None))
 
@@ -269,9 +271,10 @@ def _probe_model(model_name: str, model: object) -> tuple[tuple[str, ...] | None
 
     Returns
     -------
-    tuple
-        The evolving state (``None`` when undecidable) and whether stepping
-        drew from a process-wide generator.
+    tuple[str, ...] | None
+        The evolving state, or ``None`` when it cannot be decided.
+    bool
+        Whether stepping drew from a process-wide generator.
     """
     descriptor = load_descriptor(model_name)
     if descriptor is None:
@@ -330,7 +333,7 @@ def evolving_state(model_name: str) -> tuple[str, ...] | None:
 
     Returns
     -------
-    tuple of str or None
+    tuple[str, ...] | None
         The state variables the model's descriptor declares besides ``v``,
         together with the attribute names that differ from a fresh default
         neuron after stepping one through a fixed drive (0, 1, 20, 0 again
@@ -382,6 +385,11 @@ def population_divergence(population: Population) -> str:
             f"constructor than {population.model_name!r} names, which the "
             f"native bridge cannot reach"
         )
+    if population.substeps != 1:
+        return (
+            f"population {population.label!r} takes {population.substeps} steps of its model "
+            "in a step of the network; the native bridge takes one"
+        )
     differing: set[str] = set()
     for neuron in population.neurons:
         differing.update(_differing_attributes(neuron, reference))
@@ -415,12 +423,12 @@ def projection_divergences(projections: Iterable[Any]) -> list[str]:
 
     Parameters
     ----------
-    projections : iterable of Projection
+    projections : Iterable[Any]
         Every projection of the network.
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the runner, which receives the CSR arrays and one uniform
         delay, reproduces every projection.
     """
@@ -441,12 +449,12 @@ def network_divergences(populations: Iterable[Population]) -> list[str]:
 
     Parameters
     ----------
-    populations : iterable of Population
+    populations : Iterable[Population]
         Every population of the network.
 
     Returns
     -------
-    list of str
+    list[str]
         Empty when the whole network can be dispatched without changing it.
     """
     return [reason for reason in map(population_divergence, populations) if reason]

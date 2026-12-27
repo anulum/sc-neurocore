@@ -2853,6 +2853,7 @@
         "src/sc_neurocore/network/_spike_capture.py",
         "src/sc_neurocore/network/monitor.py",
         "src/sc_neurocore/network/network.py",
+        "src/sc_neurocore/network/population.py",
         "src/sc_neurocore/network/spike_recording.py",
         "src/sc_neurocore/network/spike_recording_descriptor.py",
         "src/sc_neurocore/network/stimulus.py",
@@ -4685,6 +4686,7 @@
         "engine/Cargo.toml",
         "engine/src/analysis/waveform.rs",
         "src/sc_neurocore/network/network.py",
+        "src/sc_neurocore/network/population.py",
         "src/sc_neurocore/network/stimulus.py"
       ],
       "currency": "outdated",

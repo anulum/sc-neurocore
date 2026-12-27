@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Networks of neurons -->
+
 # Network Simulation Engine
 
 **Module:** `sc_neurocore.network` (re-exported from `sc_neurocore.network.__init__`)
@@ -124,7 +132,8 @@ def run(
 - `duration` is in seconds; `dt` is the timestep in seconds. `n_steps` is
   `int(round(duration/dt))`. `dt` is the clock of the network: monitors and
   `PoissonInput` use it. It is not handed to the neurons, each model advances by
-  its own step. Choose the two alike, or rates come out wrong by their ratio.
+  its own step. Choose the two alike, or give the population the `substeps` that
+  make them alike (section 4), or rates come out wrong by their ratio.
 - Both ends of every projection must be in the network, else `run` raises
   `ValueError`.
 - `backend` ∈ `{"auto", "python", "rust", "mpi"}`. `"rust"` raises if the
@@ -234,13 +243,24 @@ naming the feature before the first step.
 ```python
 Population(model: type | str, n: int,
            params: dict | None = None,
-           label: str | None = None)
+           label: str | None = None,
+           substeps: int = 1)
 ```
 
 `model` may be a class or a string name resolved through
 `sc_neurocore.neurons.models` (a lazy registry of the model classes, see
 [`api/neurons.md`](neurons.md)). The constructor instantiates `n` independent neuron
-objects with identical parameters and exposes:
+objects with identical parameters.
+
+`substeps` is the number of steps the model takes in one step of the network, each
+with the same current. The models have steps of different lengths: 1 ms for
+`HodgkinHuxleyNeuron`, 0.5 ms for `WangBuzsakiNeuron`, 0.1 ms for
+`PospischilNeuron`, 0.02 ms for `CompteWMNeuron`. In a network that runs at 1 ms
+the last one needs `substeps=50`; with one step it lives 50 times too slowly. A
+neuron that fires in several substeps gives one spike. The Rust backend, the
+export to Verilog and `to_torch` take one step and refuse such a population.
+
+The population exposes:
 
 - `population.neurons` — list of the `n` neuron objects
 - `population.voltages` — read-only `np.ndarray` view (kept in sync via

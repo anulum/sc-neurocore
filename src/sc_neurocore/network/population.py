@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import inspect
+import operator
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -52,7 +53,7 @@ def _seed_default(factory: object) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         The default seed, or ``None`` when the factory takes no ``seed``
         parameter or defaults it to independent entropy. ``None`` is returned
         unchanged because a model that defaults to entropy already gives every
@@ -91,16 +92,16 @@ def _per_neuron_kwargs(
 
     Parameters
     ----------
-    factory : callable
+    factory : Callable[..., Any]
         The constructor the neurons are built with.
-    kw : dict
+    kw : dict[str, Any]
         The parameters every neuron shares.
     n : int
         How many neurons the population holds.
 
     Yields
     ------
-    dict
+    dict[str, Any]
         One neuron's constructor arguments.
     """
     base_seed = kw["seed"] if "seed" in kw else _seed_default(factory)
@@ -133,7 +134,32 @@ def _membrane_voltage(neuron: Any) -> float:
 
 
 class Population:
-    """A group of N identical neurons with vectorized state access."""
+    """A group of neurons of one model, stepped together.
+
+    Parameters
+    ----------
+    model : type[Any] | str
+        Class of the model, or its name in ``sc_neurocore.neurons.models``.
+    n : int
+        Number of neurons.
+    params : dict[str, Any] | None, default=None
+        Arguments that every neuron is built with.
+    label : str | None, default=None
+        Name of the population; None takes the name of the model.
+    substeps : int, default=1
+        Steps of the model in one step of the network, each with the same
+        current. A neuron that fires in any of them gives one spike. The network
+        does not tell a model how long its step is, and one step of a model may
+        be 1 ms or 0.02 ms: a model that covers 0.1 ms needs 10 substeps in a
+        network that runs at 1 ms.
+
+    Raises
+    ------
+    ValueError
+        If the model is unknown or `substeps` is below 1.
+    TypeError
+        If a parameter does not belong to the model or `substeps` is no integer.
+    """
 
     def __init__(
         self,
@@ -141,8 +167,11 @@ class Population:
         n: int,
         params: dict[str, Any] | None = None,
         label: str | None = None,
+        substeps: int = 1,
     ) -> None:
-        """Create *n* neurons of *model* (class or string name)."""
+        self.substeps = operator.index(substeps)
+        if self.substeps < 1:
+            raise ValueError(f"substeps must be at least 1, got {substeps}")
         cls = _resolve_model(model)
         kw = params or {}
         factory: Callable[..., Any] = cls
@@ -216,10 +245,19 @@ class Population:
             self._quiescent = quiescent_signature(resting)
         return self._quiescent
 
+    def _advance(self, neuron: Any, current: float) -> bool:
+        """Run one neuron for its substeps and say whether it fired in any of them."""
+        fired = False
+        for _ in range(self.substeps):
+            fired = int(neuron.step(current)) > 0 or fired
+        return fired
+
     def step_all(
         self, currents: np.ndarray[Any, Any], spike_gating: bool = False
     ) -> np.ndarray[Any, Any]:
-        """Advance all neurons one timestep; return binary spike vector.
+        """Advance all neurons one step of the network; return binary spike vector.
+
+        Each neuron takes :attr:`substeps` steps of its model with its current.
 
         If *spike_gating* is True, a neuron is skipped only when skipping it
         and stepping it are the same thing: its input is exactly zero and its
@@ -238,13 +276,11 @@ class Population:
             for i, neuron in enumerate(self.neurons):
                 if currents[i] == 0.0 and is_quiescent(neuron, signature):
                     continue
-                raw = neuron.step(float(currents[i]))
-                spikes[i] = min(max(int(raw), 0), 1)
+                spikes[i] = self._advance(neuron, float(currents[i]))
                 self._voltages[i] = _membrane_voltage(neuron)
         else:
             for i, neuron in enumerate(self.neurons):
-                raw = neuron.step(float(currents[i]))
-                spikes[i] = min(max(int(raw), 0), 1)
+                spikes[i] = self._advance(neuron, float(currents[i]))
                 self._voltages[i] = _membrane_voltage(neuron)
         return spikes
 

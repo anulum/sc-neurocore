@@ -65,6 +65,15 @@ def _uniform(pop: Population, attribute: str) -> float:
     return values.pop()
 
 
+def _require_one_step(pop: Population) -> None:
+    """Refuse a population that takes several steps of its model in a step of the network."""
+    if pop.substeps != 1:
+        raise SCHardwareError(
+            f"population {pop.label!r} takes {pop.substeps} steps of its model in a step of the "
+            "network; export needs one"
+        )
+
+
 def _population_neuron(pop: Population) -> EquationNeuron:
     """Return the equation neuron that steps as the population's model, or refuse."""
     from sc_neurocore.neurons.equation_builder import EquationNeuron
@@ -76,6 +85,7 @@ def _population_neuron(pop: Population) -> EquationNeuron:
         )
     if pop.n <= 0:
         raise SCHardwareError(f"population {pop.label!r} has no neurons to export")
+    _require_one_step(pop)
     common = {
         "v_rest": _uniform(pop, "v_rest"),
         "v_reset": _uniform(pop, "v_reset"),
@@ -211,12 +221,13 @@ def export_verilog(
         A network whose populations use supported models (see the module docs).
     output_dir : str
         Directory for ``sc_network_top.v`` and ``params.vh``; created if needed.
-    target : str, default "ice40"
+    target : str, default="ice40"
         Label written into the files.
-    data_width : int, default 16
-        Signed word width in bits of every parameter, state and current word.
-    fraction : int, default 8
-        Fractional bits of that word (``Q8.8`` by default).
+    data_width : int, default=DATA_WIDTH
+        Signed word width in bits of every parameter, state and current word;
+        16 when none is given.
+    fraction : int, default=FRACTION
+        Fractional bits of that word; 8 (``Q8.8``) when none is given.
 
     Returns
     -------

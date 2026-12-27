@@ -39339,12 +39339,13 @@ network : Network
     A network whose populations use supported models (see the module docs).
 output_dir : str
     Directory for ``sc_network_top.v`` and ``params.vh``; created if needed.
-target : str, default "ice40"
+target : str, default="ice40"
     Label written into the files.
-data_width : int, default 16
-    Signed word width in bits of every parameter, state and current word.
-fraction : int, default 8
-    Fractional bits of that word (``Q8.8`` by default).
+data_width : int, default=DATA_WIDTH
+    Signed word width in bits of every parameter, state and current word;
+    16 when none is given.
+fraction : int, default=FRACTION
+    Fractional bits of that word; 8 (``Q8.8``) when none is given.
 
 Returns
 -------
@@ -39571,14 +39572,37 @@ Declarative network: collects objects, runs the simulation loop.
 ## Module `network.population`
 
 ### Class `Population`
-A group of N identical neurons with vectorized state access.
+A group of neurons of one model, stepped together.
 
-- **__init__**(model, n, params, label)
-  - Create *n* neurons of *model* (class or string name).
+Parameters
+----------
+model : type&#91;Any&#93; | str
+    Class of the model, or its name in ``sc_neurocore.neurons.models``.
+n : int
+    Number of neurons.
+params : dict&#91;str, Any&#93; | None, default=None
+    Arguments that every neuron is built with.
+label : str | None, default=None
+    Name of the population; None takes the name of the model.
+substeps : int, default=1
+    Steps of the model in one step of the network, each with the same
+    current. A neuron that fires in any of them gives one spike. The network
+    does not tell a model how long its step is, and one step of a model may
+    be 1 ms or 0.02 ms: a model that covers 0.1 ms needs 10 substeps in a
+    network that runs at 1 ms.
+
+Raises
+------
+ValueError
+    If the model is unknown or `substeps` is below 1.
+TypeError
+    If a parameter does not belong to the model or `substeps` is no integer.
+
+- **__init__**(model, n, params, label, substeps)
 - **quiescent_signature**()
   - Return the state this population's model holds under zero input.
 - **step_all**(currents, spike_gating)
-  - Advance all neurons one timestep; return binary spike vector.
+  - Advance all neurons one step of the network; return binary spike vector.
 - **reset_all**()
   - Reset every neuron to its initial state.
 - **get_states**()
@@ -39854,7 +39878,7 @@ model_name : str
 
 Returns
 -------
-tuple of str or None
+tuple&#91;str, ...&#93; | None
     The state variables the model's descriptor declares besides ``v``,
     together with the attribute names that differ from a fresh default
     neuron after stepping one through a fixed drive (0, 1, 20, 0 again
@@ -39893,12 +39917,12 @@ Return one reason per projection feature the native runner would drop.
 
 Parameters
 ----------
-projections : iterable of Projection
+projections : Iterable&#91;Any&#93;
     Every projection of the network.
 
 Returns
 -------
-list of str
+list&#91;str&#93;
     Empty when the runner, which receives the CSR arrays and one uniform
     delay, reproduces every projection.
 
@@ -39907,12 +39931,12 @@ Return one reason per population the native bridge cannot build faithfully.
 
 Parameters
 ----------
-populations : iterable of Population
+populations : Iterable&#91;Population&#93;
     Every population of the network.
 
 Returns
 -------
-list of str
+list&#91;str&#93;
     Empty when the whole network can be dispatched without changing it.
 
 ### Function `neuron_vector(values, neurons, name)`

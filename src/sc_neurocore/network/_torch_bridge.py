@@ -116,6 +116,20 @@ class _ExactResetCell(_TorchModuleBase):
     def forward(self, current: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Return the spike and the next voltage of one step.
 
+        Parameters
+        ----------
+        current : torch.Tensor
+            Input current of each neuron.
+        v : torch.Tensor
+            Voltage of each neuron before the step, in the shape of `current`.
+
+        Returns
+        -------
+        torch.Tensor
+            One where a neuron fires, else zero.
+        torch.Tensor
+            The voltage after the step.
+
         Raises
         ------
         ValueError
@@ -198,6 +212,15 @@ def _uniform(population: Population, attribute: str) -> float:
     return values.pop()
 
 
+def _require_one_step(population: Population) -> None:
+    """Refuse a population that takes several steps of its model in a step of the network."""
+    if population.substeps != 1:
+        raise NotImplementedError(
+            f"Network.to_torch() takes one step of the model in a step of the network; "
+            f"{population.label!r} takes {population.substeps}"
+        )
+
+
 def _build_population_spec(
     population: Population,
     surrogate_fn: Callable[[torch.Tensor], torch.Tensor],
@@ -208,13 +231,15 @@ def _build_population_spec(
     ----------
     population : Population
         Declared model instances and their live voltage/refractory state.
-    surrogate_fn : callable
+    surrogate_fn : Callable[[torch.Tensor], torch.Tensor]
         Differentiable surrogate used without changing the forward spike event.
 
     Returns
     -------
-    tuple of _PopulationSpec and torch.nn.Module
-        Preserved population state and its registered runtime module. The
+    _PopulationSpec
+        Preserved state of the population.
+    nn.Module
+        Its registered runtime module. The
         type-only base permits checking without Torch; at runtime the cell
         inherits ``torch.nn.Module`` directly.
 
@@ -223,6 +248,7 @@ def _build_population_spec(
     NotImplementedError
         The model, parameters or live state cannot be represented exactly.
     """
+    _require_one_step(population)
     sample = population.neurons[0]
     voltages = tuple(float(neuron.v) for neuron in population.neurons)
     if population.model_name in ("LapicqueNeuron", "SCLapicqueLIFNeuron"):
@@ -418,6 +444,18 @@ class NetworkTorchBridge(_TorchModuleBase):
 
         The step is evaluated in float64, the Python models' precision, for any
         floating input dtype; counts and traces are returned in the input's dtype.
+
+        Parameters
+        ----------
+        inputs : torch.Tensor
+            Input currents in the shape ``(T, batch, input_dim)``.
+        return_traces : bool, default=False
+            Whether to return the spikes and voltages of every step as well.
+
+        Returns
+        -------
+        torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]
+            Spike counts of the output, with the traces by name when asked for.
 
         Raises
         ------
