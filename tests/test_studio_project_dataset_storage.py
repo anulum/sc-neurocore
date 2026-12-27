@@ -16,6 +16,7 @@ records, the byte verification and the spooled download are the real code.
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 import sys
 from collections.abc import Iterator
@@ -56,6 +57,7 @@ from sc_neurocore.studio.workspace_datasets import (
     select_project_dataset_export,
 )
 from sc_neurocore.studio.workspace_store import WorkspaceConflict
+from tests.traced_interpreter import NO_TRACER, TRACER, run_with_a_pause
 
 _PROJECT = "Owned session"
 _ACTOR = "alice"
@@ -73,12 +75,12 @@ def _ref(data: bytes, basis: str = "raw_bytes") -> dict[str, str]:
     ----------
     data : bytes
         Referenced content.
-    basis : str
+    basis : str, default="raw_bytes"
         Digest basis named by the reference.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Content reference fields.
     """
     return {
@@ -125,7 +127,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[int]:
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Private test directory.
     monkeypatch : pytest.MonkeyPatch
         Selects the project root for this test only.
@@ -152,9 +154,9 @@ def _publish(
     ----------
     revision : int
         Saved project revision.
-    approval : DatasetApproval, optional
+    approval : DatasetApproval | None, default=None
         Approval to publish; the test approval by default.
-    source_kind : EventRecordingKind
+    source_kind : EventRecordingKind, default="aedat2"
         Recording format the dataset records.
 
     Returns
@@ -189,7 +191,7 @@ def _dataset_dir(record: ProjectDataset) -> Path:
 
     Returns
     -------
-    pathlib.Path
+    Path
         Its directory in the project store.
     """
     root = Path(os.environ["SC_NEUROCORE_STUDIO_PROJECT_ROOT"])
@@ -351,24 +353,46 @@ def test_the_stored_recording_must_match_its_approval(
         )
 
 
-def test_a_recording_that_ends_early_conflicts(
-    project: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A read that ends before the approved length is refused."""
-    record = _publish(project)
+_SELECT_FOR_EXPORT = """
+import json, sys
+from sc_neurocore.studio.workspace_datasets import (
+    DatasetStorageConflict,
+    select_project_dataset_export,
+)
+project, actor, dataset_id, revision = sys.argv[1:]
+answer = "selected"
+try:
+    select_project_dataset_export(
+        project, actor, dataset_id, int(revision), 1 << 20, is_admin=False
+    )
+except DatasetStorageConflict as error:
+    answer = str(error)
+print(json.dumps(answer))
+"""
+
+
+@pytest.mark.skipif(TRACER is None, reason=NO_TRACER)
+def test_a_recording_that_ends_early_conflicts(project: int, tmp_path: Path) -> None:
+    """A file that is cut after its first block was read is refused."""
+    recording = bytes(range(256)) * 1024
+    record = _publish(project, _approval(target=_ref(recording)))
     assert isinstance(record, ProjectDataset)
-    real_read = os.read
-    sizes = {len(_TARGET)}
-
-    def short_read(fd: int, count: int) -> bytes:
-        """Return nothing for the approved-length read of the recording."""
-        return b"" if count in sizes else real_read(fd, count)
-
-    monkeypatch.setattr(os, "read", short_read)
-    with pytest.raises(DatasetStorageConflict, match="ended before"):
-        select_project_dataset_export(
-            _PROJECT, _ACTOR, record.dataset_id, project, 1 << 20, is_admin=False
-        )
+    stored = _dataset_dir(record) / "bundle" / "objects" / sha256(recording).hexdigest()
+    stored.write_bytes(recording)
+    done = run_with_a_pause(
+        tmp_path,
+        _SELECT_FOR_EXPORT,
+        *(_PROJECT, _ACTOR, record.dataset_id, str(project)),
+        calls="read",
+        path=str(stored),
+        meanwhile=lambda: os.truncate(stored, len(recording) // 2),
+    )
+    assert json.loads(done.stdout) == "The saved recording ended before its approved length."
+    # The same file as it was approved is selected.
+    stored.write_bytes(recording)
+    select_project_dataset_export(
+        _PROJECT, _ACTOR, record.dataset_id, project, 1 << 20, is_admin=False
+    )
 
 
 def test_a_target_without_raw_identity_or_ordinary_file_is_unavailable(project: int) -> None:
@@ -448,14 +472,14 @@ def catalogue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict[str,
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Private test directory.
     monkeypatch : pytest.MonkeyPatch
         Restores the environment and ``sys.modules``.
 
     Returns
     -------
-    list of dict
+    list[dict[str, object]]
         Receives the keyword arguments of each staging call; a ``receipt`` entry
         placed first replaces the approval the stand-in returns.
     """
@@ -488,7 +512,7 @@ def _attach(revision: int, job: StudioJobRecord | None = None) -> ProjectDataset
     ----------
     revision : int
         Saved project revision.
-    job : StudioJobRecord, optional
+    job : StudioJobRecord | None, default=None
         Job to attach; the completed AEDAT2 import by default.
 
     Returns
@@ -630,9 +654,9 @@ def test_a_dataset_export_download_must_have_the_admitted_format(
 
     Parameters
     ----------
-    admitted : str or None
+    admitted : str | None
         Export format in the job's admission; absent means ``npz``.
-    produced : str or None
+    produced : str | None
         Format the verified receipt records; absent means ``npz``.
     refused_for_format : bool
         Whether the two differ, so the download is refused before any output is matched.
