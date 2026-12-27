@@ -432,74 +432,35 @@ pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
 // Information-theoretic metrics
 // ---------------------------------------------------------------------------
 
-/// Kozachenko-Leonenko k-NN mutual information estimator (Kraskov et al. 2004).
+/// First estimator of the mutual information of Kraskov et al. (2004), equation 8, in nats.
 ///
-/// O(N² × k) due to kth-neighbour distance search. Returns MI in nats.
+/// It needs values without repeats: NaN when a point has `k` others at its place, and also when `k`
+/// is 0, a sample is not finite or there are not more than `k` samples. The digamma function of a
+/// whole number is a harmonic number minus a constant, and the constant cancels.
 pub fn kozachenko_leonenko_mi(x: &[f64], y: &[f64], k: usize) -> f64 {
-    if k == 0 {
-        return f64::NAN;
-    }
     let n = x.len().min(y.len());
-    if !x[..n].iter().all(|v| v.is_finite()) || !y[..n].iter().all(|v| v.is_finite()) {
+    let (x, y) = (&x[..n], &y[..n]);
+    if k == 0 || n <= k || !x.iter().chain(y).all(|v| v.is_finite()) {
         return f64::NAN;
     }
-    if k.checked_add(1).is_none_or(|min_n| n < min_n) {
-        return 0.0;
+    let mut harmonic = vec![0.0_f64];
+    for i in 1..n {
+        harmonic.push(harmonic[i - 1] + 1.0 / i as f64);
     }
-
-    fn digamma(mut z: f64) -> f64 {
-        if z < 1e-6 {
-            return -0.5772156649 - 1.0 / z;
+    let mut total = 0.0;
+    for (xi, yi) in x.iter().zip(y) {
+        let dx: Vec<f64> = x.iter().map(|v| (v - xi).abs()).collect();
+        let dy: Vec<f64> = y.iter().map(|v| (v - yi).abs()).collect();
+        let mut distances: Vec<f64> = dx.iter().zip(&dy).map(|(a, b)| a.max(*b)).collect();
+        // The point itself comes first at distance 0, and it is not one of the points counted.
+        let radius = *distances.select_nth_unstable_by(k, f64::total_cmp).1;
+        if radius == 0.0 {
+            return f64::NAN;
         }
-        let mut result = 0.0;
-        while z < 6.0 {
-            result -= 1.0 / z;
-            z += 1.0;
-        }
-        result += z.ln() - 0.5 / z;
-        let z2 = 1.0 / (z * z);
-        result -= z2 * (1.0 / 12.0 - z2 * (1.0 / 120.0 - z2 / 252.0));
-        result
+        let closer = |d: &[f64]| d.iter().filter(|&&v| v < radius).count() - 1;
+        total += harmonic[closer(&dx)] + harmonic[closer(&dy)];
     }
-
-    let psi_k = digamma(k as f64);
-    let psi_n = digamma(n as f64);
-
-    let mut nx_sum = 0.0;
-    let mut ny_sum = 0.0;
-
-    for i in 0..n {
-        let mut dists: Vec<f64> = (0..n)
-            .filter(|&j| j != i)
-            .map(|j| {
-                let dx = (x[i] - x[j]).abs();
-                let dy = (y[i] - y[j]).abs();
-                dx.max(dy)
-            })
-            .collect();
-
-        dists.select_nth_unstable_by(k - 1, f64::total_cmp);
-        let eps = dists[k - 1];
-
-        let mut nx = 0usize;
-        let mut ny = 0usize;
-        for j in 0..n {
-            if j == i {
-                continue;
-            }
-            if (x[i] - x[j]).abs() < eps {
-                nx += 1;
-            }
-            if (y[i] - y[j]).abs() < eps {
-                ny += 1;
-            }
-        }
-        nx_sum += digamma((nx + 1) as f64);
-        ny_sum += digamma((ny + 1) as f64);
-    }
-
-    let mi = psi_k + psi_n - nx_sum / n as f64 - ny_sum / n as f64;
-    mi.max(0.0)
+    (harmonic[k - 1] + harmonic[n - 1] - total / n as f64).max(0.0)
 }
 
 /// Spike train entropy via binary word analysis (Strong et al. 1998).
@@ -746,19 +707,40 @@ mod tests {
         assert!(permutation_entropy(&[1.0, 2.0], 3, 1).is_nan());
     }
 
-    // ── KL Mutual Information ───────────────────────────────────────
+    // ── Mutual information from neighbours ───────────────────────────
 
+    /// Four points with k = 1. The nearest neighbours are at 2, 2, 4 and 8, each time in y, so no
+    /// other point is strictly closer in y. In x there are 2, 2, 3 and 3 of them, and the estimate
+    /// is `H_0 + H_3 - (H_2 + H_2 + H_3 + H_3) / 4` with `H_2 = 3/2` and `H_3 = 11/6`.
     #[test]
-    fn kl_mi_identical() {
-        let x: Vec<f64> = (0..100).map(|i| i as f64 * 0.01).collect();
-        let mi = kozachenko_leonenko_mi(&x, &x, 3);
-        assert!(mi > 0.0, "identical vars should have MI > 0, got {mi}");
+    fn mutual_information_of_four_points_by_hand() {
+        let (x, y) = ([0.0, 1.0, 1.5, 3.5], [0.0, 2.0, 6.0, 14.0]);
+        assert!((kozachenko_leonenko_mi(&x, &y, 1) - 1.0 / 6.0).abs() < 1e-12);
+    }
+
+    /// The longer sample counts only up to the length of the other. Two copies share the ranks, so
+    /// all four counts are 0 and `H_0 + H_3` is left.
+    #[test]
+    fn mutual_information_of_a_copy() {
+        let (x, y) = ([0.0, 1.0, 3.0, 7.0], [0.0, 1.0, 3.0, 7.0, 100.0]);
+        assert!((kozachenko_leonenko_mi(&x, &y, 1) - 11.0 / 6.0).abs() < 1e-12);
     }
 
     #[test]
-    fn kl_mi_short() {
-        let mi = kozachenko_leonenko_mi(&[1.0, 2.0], &[3.0, 4.0], 3);
-        assert!(mi == 0.0, "too few points should return 0");
+    fn mutual_information_refuses_what_it_cannot_estimate() {
+        let xs = [1.0, 2.0, 3.0, 4.0];
+        for (x, k) in [
+            (xs, 0),
+            (xs, 4),
+            (xs, usize::MAX),
+            ([f64::NAN, 1.0, 2.0, 3.0], 1),
+            ([f64::INFINITY, 1.0, 2.0, 3.0], 1),
+        ] {
+            assert!(kozachenko_leonenko_mi(&x, &xs, k).is_nan());
+            assert!(kozachenko_leonenko_mi(&xs, &x, k).is_nan());
+        }
+        let repeated = [1.0, 1.0, 2.0, 3.0];
+        assert!(kozachenko_leonenko_mi(&repeated, &repeated, 1).is_nan());
     }
 
     // ── Spike train entropy ─────────────────────────────────────────
@@ -780,17 +762,6 @@ mod tests {
     #[test]
     fn ste_short() {
         assert!(spike_train_entropy(&[0, 1], 4).is_nan());
-    }
-
-    #[test]
-    fn kozachenko_leonenko_rejects_zero_k_and_non_finite_inputs() {
-        let xs = [1.0, 2.0, 3.0, 4.0];
-        let ys = [1.0, 2.0, 3.0, 4.0];
-        assert!(kozachenko_leonenko_mi(&xs, &ys, 0).is_nan());
-        assert!(kozachenko_leonenko_mi(&[f64::NAN, 1.0, 2.0, 3.0], &ys, 1).is_nan());
-        assert!(kozachenko_leonenko_mi(&xs, &[1.0, f64::NAN, 3.0, 4.0], 1).is_nan());
-        assert!(kozachenko_leonenko_mi(&[f64::INFINITY, 1.0, 2.0, 3.0], &ys, 1).is_nan());
-        assert_eq!(kozachenko_leonenko_mi(&xs, &ys, usize::MAX), 0.0);
     }
 
     #[test]

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6591
+expected_file_count = 6592
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -155,6 +155,10 @@ rationale = "Recorded spike times as bitstreams, currents and probabilities."
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/distance.py"
 rationale = "Spike train distance and similarity metrics."
+
+[[file]]
+path = "src/sc_neurocore/analysis/spike_stats/information.py"
+rationale = "Information measures of spike trains."
 
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/patterns.py"

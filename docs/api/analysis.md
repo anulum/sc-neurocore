@@ -194,11 +194,11 @@ Information-theoretic measures for spike trains.
 |----------|-------------|
 | `mutual_information(a, b, bin_size)` | Mutual information between binned spike trains (bits) |
 | `transfer_entropy(source, target, bin_size, lag)` | Transfer entropy from source to target (bits) |
-| `spike_train_entropy(train, bin_size, word_length)` | Binary word entropy (Strong et al. 1998) |
-| `noise_entropy(train, n_trials, bin_size, word_length)` | Noise entropy via pseudo-trials (de Ruyter van Steveninck et al. 1997) |
-| `stimulus_specific_information(counts, stim_ids)` | SSI in bits (Butts 2003) |
-| `kozachenko_leonenko_mi(x, y, k)` | k-NN mutual information estimator in nats (Kraskov et al. 2004) |
-| `time_rescaling_ks_test(times, rate_func, ...)` | KS goodness-of-fit for point processes (Brown et al. 2002) |
+| `spike_train_entropy(train, bin_size, word_length)` | Entropy of the binary words of neighbouring bins, in bits per word (Strong et al. 1998) |
+| `noise_entropy(train, n_trials, bin_size, word_length)` | Entropy of the words at the same time after the start of a repeat, for a train of repeats of one stimulus (de Ruyter van Steveninck et al. 1997) |
+| `stimulus_specific_information(counts, stim_ids)` | Stimulus-specific information in bits, one value per stimulus (Butts 2003) |
+| `kozachenko_leonenko_mi(x, y, k)` | Mutual information in nats from the distances to the `k`-th neighbours (Kraskov et al. 2004) |
+| `time_rescaling_ks_test(times, rate_func, ...)` | Kolmogorov-Smirnov test whether a rate explains the spike times; NaN with fewer than five spikes (Brown et al. 2002) |
 
 ### Causality (`spike_stats.causality`)
 

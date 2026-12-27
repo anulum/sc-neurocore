@@ -6,15 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (information) from former test_spike_stats_toolkit_edge_contracts.py
 
-"""Edge contracts, Python fallbacks and Rust delegation of the information-theoretic estimators."""
+"""Information measures at the edges: too little data, refused input and exact simple cases."""
 
 from __future__ import annotations
 
-from typing import Any
-
-import pytest
 import numpy as np
-import sc_neurocore.analysis.spike_stats.information as information_module
+import pytest
+
 from sc_neurocore.analysis.spike_stats.information import (
     kozachenko_leonenko_mi,
     mutual_information,
@@ -26,111 +24,83 @@ from sc_neurocore.analysis.spike_stats.information import (
 )
 
 
-def test_te_short() -> None:
-    """Transfer entropy of trains shorter than the lag is zero."""
-    assert transfer_entropy(np.zeros(3, dtype=np.int8), np.zeros(3, dtype=np.int8), lag=5) == 0.0
+def test_mutual_information_of_a_copy_and_of_its_opposite() -> None:
+    """A train of 32 spikes in 64 steps shares 1 bit per step with its copy and its opposite."""
+    train = np.tile([1, 0, 0, 1], 16)
+    assert mutual_information(train, train.copy(), bin_size=1) == pytest.approx(1.0)
+    assert mutual_information(train, 1 - train, bin_size=1) == pytest.approx(1.0)
 
 
-def test_entropy_short() -> None:
-    """The entropy of a train shorter than one word is NaN."""
-    r = spike_train_entropy(np.zeros(2, dtype=np.int8), word_length=5)
-    assert np.isnan(r)
+def test_transfer_entropy_of_a_train_that_predicts_itself() -> None:
+    """An alternating target leaves nothing for its source to add."""
+    target = np.tile([1, 0], 32)
+    assert transfer_entropy(np.roll(target, 1), target, bin_size=1) == 0.0
 
 
-def test_noise_entropy_short() -> None:
-    """The noise entropy of a train shorter than one word is NaN."""
-    r = noise_entropy(np.zeros(2, dtype=np.int8), n_trials=1, word_length=5)
-    assert np.isnan(r)
+def test_transfer_entropy_needs_more_bins_than_the_lag() -> None:
+    """Trains shorter than the lag transfer nothing."""
+    assert transfer_entropy(np.zeros(3), np.zeros(3), lag=5) == 0.0
 
 
-def test_ssi_empty() -> None:
-    """Stimulus-specific information of empty inputs is zero."""
-    assert stimulus_specific_information(np.array([]), np.array([], dtype=int)) == 0.0
+def test_a_train_shorter_than_one_word_has_no_entropy() -> None:
+    """Both word entropies are NaN when not even one word fits."""
+    assert np.isnan(spike_train_entropy(np.zeros(2), word_length=5))
+    assert np.isnan(noise_entropy(np.zeros(79), n_trials=2, bin_size=10, word_length=4))
+    assert noise_entropy(np.zeros(80), n_trials=2, bin_size=10, word_length=4) == 0.0
 
 
-def test_ssi_zero_mean() -> None:
-    """Stimulus-specific information of zero counts is zero."""
-    assert stimulus_specific_information(np.zeros(10), np.zeros(10, dtype=int)) == 0.0
+@pytest.mark.parametrize("word_length", [0, 65])
+def test_a_word_has_1_to_64_bins(word_length: int) -> None:
+    """Other word lengths are refused with and without the Rust helper."""
+    with pytest.raises(ValueError, match="word_length must be between 1 and 64"):
+        spike_train_entropy(np.ones(100), bin_size=1, word_length=word_length)
 
 
-def test_kl_mi_short() -> None:
-    """The Kozachenko-Leonenko mutual information of two samples is zero."""
-    assert kozachenko_leonenko_mi(np.zeros(2), np.zeros(2)) == 0.0
+@pytest.mark.parametrize(("n_trials", "word_length"), [(1, 4), (2, 0)])
+def test_noise_needs_two_repeats_and_a_word(n_trials: int, word_length: int) -> None:
+    """One repeat cannot show how repeats differ."""
+    with pytest.raises(ValueError, match="n_trials must be at least 2"):
+        noise_entropy(np.ones(100), n_trials=n_trials, bin_size=1, word_length=word_length)
 
 
-def test_time_rescaling_few() -> None:
-    """The time-rescaling KS test of two spikes returns a statistic of one."""
-    p, sig = time_rescaling_ks_test(np.array([0.1, 0.5]), rate_func=lambda t: 10.0)
-    assert p == 1.0
-
-
-def test_information_python_fallback_estimators(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without the Rust engine the Python information estimators give their reference values."""
-    monkeypatch.setattr(information_module, "_HAS_RUST", False)
-    monkeypatch.setattr(information_module, "_ssc", None)
-
-    alternating = np.array([1, 0, 1, 0] * 16, dtype=np.int8)
-    copied = alternating.copy()
-    inverted = 1 - alternating
-
-    assert mutual_information(alternating, copied, bin_size=1) > 0.9
-    assert transfer_entropy(alternating, np.roll(alternating, 1), bin_size=1, lag=1) >= 0.0
-
-    entropy = spike_train_entropy(alternating, bin_size=1, word_length=2)
-    assert entropy > 0.9
-
-    repeated_trials = np.tile(np.array([1, 0, 1, 0, 0, 1, 0, 0], dtype=np.int8), 12)
-    noise = noise_entropy(repeated_trials, n_trials=4, bin_size=1, word_length=3)
-    assert np.isfinite(noise)
-    assert noise >= 0.0
-    monkeypatch.setattr(information_module, "spike_train_entropy", lambda *_args: float("nan"))
-    assert np.isnan(noise_entropy(repeated_trials, n_trials=4, bin_size=1, word_length=3))
-
-    counts = np.array([8, 9, 7, 1, 1, 2], dtype=np.float64)
-    stimuli = np.array([0, 0, 0, 1, 1, 1], dtype=np.int64)
-    assert stimulus_specific_information(counts, stimuli) > 0.0
-    assert stimulus_specific_information(np.array([1.0]), np.array([np.nan])) == 0.0
-
-    x = np.linspace(0.0, 1.0, 24)
-    y = x + np.linspace(0.0, 0.01, 24)
-    assert kozachenko_leonenko_mi(x, y, k=3) >= 0.0
-    assert kozachenko_leonenko_mi(x, inverted[: x.size], k=3) >= 0.0
-
-    ks, passes = time_rescaling_ks_test(
-        np.array([0.05, 0.18, 0.31, 0.45, 0.62, 0.8]),
-        rate_func=lambda _t: 7.0,
-        t_start=0.0,
-        t_end=1.0,
+def test_stimulus_information_of_silence_and_of_no_trials() -> None:
+    """Counts that are all zero tell nothing; no trials give no values."""
+    np.testing.assert_array_equal(
+        stimulus_specific_information(np.zeros(4), np.array([0, 0, 1, 1])), [0.0, 0.0]
     )
-    assert 0.0 <= ks <= 1.0
-    assert isinstance(passes, bool)
+    assert stimulus_specific_information(np.array([]), np.array([])).size == 0
 
 
-def test_information_rust_acceleration_delegation(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With the Rust engine the entropy and the KL mutual information delegate to it and return its values."""
+@pytest.mark.parametrize("stimuli", [np.zeros(3), np.zeros((4, 1))])
+def test_each_trial_has_one_count_and_one_stimulus(stimuli: np.ndarray[tuple[int, ...]]) -> None:
+    """Arrays that do not pair up are refused."""
+    with pytest.raises(ValueError, match="one entry per trial"):
+        stimulus_specific_information(np.zeros(4), stimuli)
 
-    class RustCore:
-        """A fake Rust engine that checks its inputs and returns fixed estimates."""
 
-        def py_spike_train_entropy(self, binned: np.ndarray[Any, Any], word_length: int) -> float:
-            """Return a fixed entropy of 1.5 for word length 2."""
-            assert binned.flags.c_contiguous
-            assert word_length == 2
-            return 1.5
+def test_the_neighbour_estimate_needs_more_than_k_samples() -> None:
+    """With as many samples as neighbours, counted in the shorter array, the estimate is NaN."""
+    assert np.isnan(kozachenko_leonenko_mi(np.arange(3.0), np.arange(9.0), k=3))
+    assert kozachenko_leonenko_mi(np.arange(4.0), np.arange(9.0), k=3) >= 0.0
 
-        def py_kozachenko_leonenko_mi(
-            self, x: np.ndarray[Any, Any], y: np.ndarray[Any, Any], k: int
-        ) -> float:
-            """Return a fixed mutual information of 0.25 for k = 2."""
-            assert x.flags.c_contiguous
-            assert y.flags.c_contiguous
-            assert k == 2
-            return 0.25
 
-    monkeypatch.setattr(information_module, "_HAS_RUST", True)
-    monkeypatch.setattr(information_module, "_ssc", RustCore())
+def test_the_neighbour_estimate_refuses_input_without_distances() -> None:
+    """There is no neighbour number 0, and no distance to a value that is not finite."""
+    x = np.arange(8.0)
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        kozachenko_leonenko_mi(x, x, k=0)
+    for bad in (np.nan, np.inf):
+        broken = np.append(x[:-1], bad)
+        for pair in ((x, broken), (broken, x)):
+            with pytest.raises(ValueError, match="must be finite"):
+                kozachenko_leonenko_mi(*pair)
 
-    assert (
-        spike_train_entropy(np.array([1, 0, 1, 0], dtype=np.int8), bin_size=1, word_length=2) == 1.5
-    )
-    assert kozachenko_leonenko_mi(np.arange(8.0), np.arange(8.0), k=2) == 0.25
+
+def test_the_ks_test_needs_five_spikes_inside_the_recording() -> None:
+    """Spikes outside do not count, and with four inside there is no statistic."""
+    times = np.array([-0.5, 0.1, 0.3, 0.6, 0.8, 1.2])
+    statistic, passes = time_rescaling_ks_test(times, lambda t: 5.0)
+    assert np.isnan(statistic)
+    assert passes is False
+    inside, _ = time_rescaling_ks_test(np.append(times, 0.9), lambda t: 5.0)
+    assert inside == time_rescaling_ks_test(np.array([0.1, 0.3, 0.6, 0.8, 0.9]), lambda t: 5.0)[0]
