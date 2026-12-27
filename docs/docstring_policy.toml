@@ -849,12 +849,20 @@ path = "tests/test_spike_train_stats_coincidence_index.py"
 rationale = "The correlation index of two trains against counts by hand and the value 1 of independent trains."
 
 [[file]]
+path = "tests/test_spike_train_stats_compound_poisson_process.py"
+rationale = "The number and length of bursts against the Poisson law of their sizes."
+
+[[file]]
 path = "tests/test_spike_train_stats_count_covariance.py"
 rationale = "The sample covariance of spike counts for one, two and three trains against values by hand."
 
 [[file]]
 path = "tests/test_spike_train_stats_directionality.py"
 rationale = "Spike directionality and Spike Train Order against the values of PySpike and a plain loop over the definition."
+
+[[file]]
+path = "tests/test_spike_train_stats_joint_isi_surrogate.py"
+rationale = "The moves of single spikes against the distribution that Louis et al. (2010) define."
 
 [[file]]
 path = "tests/test_spike_train_stats_joint_psth.py"
@@ -15985,10 +15993,6 @@ path = "tests/test_sources_and_profiling_track_energy_decorator.py"
 rationale = "Exercise SC-NeuroCore: sources and profiling track energy decorator."
 
 [[file]]
-path = "tests/test_spade_gpfa_find_frequent_itemsets.py"
-rationale = "Exercise SC-NeuroCore: spade gpfa find frequent itemsets."
-
-[[file]]
 path = "tests/test_spade_gpfa_gp_kernel.py"
 rationale = "Exercise SC-NeuroCore: spade gpfa gp kernel."
 
@@ -19727,10 +19731,6 @@ rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts informati
 [[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_lfp.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts lfp."
-
-[[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_network.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts network."
 
 [[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_point_process.py"

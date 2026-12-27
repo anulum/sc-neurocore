@@ -181,8 +181,8 @@ Surrogate spike train generation for significance testing.
 | `homogeneous_poisson(rate_hz, duration_s, dt, seed)` | Generate homogeneous Poisson spike train |
 | `inhomogeneous_poisson(rate_func, duration_s, dt, seed)` | Time-varying Poisson via thinning (Lewis & Shedler 1979) |
 | `gamma_process(rate_hz, shape, duration_s, dt, seed)` | Gamma-renewal process (shape=1 Poisson, >1 regular) |
-| `compound_poisson_process(rate_hz, burst_mean, ...)` | Compound Poisson with burst events (Snyder & Miller 1991) |
-| `surrogate_joint_isi(train, seed)` | Joint-ISI surrogate preserving serial correlations (Louis et al. 2010) |
+| `compound_poisson_process(rate_hz, burst_mean, ...)` | Bursts of a Poisson number of spikes at Poisson times (Snyder & Miller 1991), one step per spike |
+| `surrogate_joint_isi(train, seed, dither_ms, dt)` | Every spike moves within the joint histogram of the intervals before and after it (Louis et al. 2010) |
 | `surrogate_bin_shuffling(train, bin_size, seed)` | Within-bin spike shuffling (Hatsopoulos et al. 2003) |
 | `surrogate_spike_train_shifting(train, max_shift, seed)` | Circular shifting surrogate |
 

@@ -7943,42 +7943,261 @@ Returns (mean_rates, bin_centers).
 ## Module `analysis.spike_stats.surrogates`
 
 ### Function `surrogate_isi_shuffle(binary_train, seed)`
-Generate surrogate by shuffling ISIs. Preserves rate + ISI distribution.
+Put the intervals between the spikes into a random order.
+
+The spike count, the first and the last spike and the distribution of the intervals stay; the
+order of the intervals is lost.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+seed : int, default=0
+    Seed of the random order.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Surrogate of the same length; a copy of the train for fewer than three spikes.
 
 ### Function `surrogate_dither(binary_train, dither_ms, dt, seed)`
-Generate surrogate by jittering each spike time +/-dither_ms.
+Move every spike by a random time of its own.
+
+The whole steps from ``-dither_ms`` to ``dither_ms`` are equally likely. A spike that would
+leave the train stays at its end, and spikes that meet in one step become one.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+dither_ms : float, default=5.0
+    Longest move to either side (ms).
+dt : float, default=0.001
+    Time step (s).
+seed : int, default=0
+    Seed of the moves.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Surrogate of the same length.
+
+Raises
+------
+ValueError
+    If ``dither_ms`` or ``dt`` is no usable length of time.
 
 ### Function `surrogate_trial_shuffle(trains, seed)`
-Shuffle trial order. Destroys trial-to-trial correlation.
+Put the trials of a neuron into a random order.
+
+Which trial of one neuron was recorded with which trial of another is lost; every train stays
+as it is.
+
+Parameters
+----------
+trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One spike train per trial.
+seed : int, default=0
+    Seed of the random order.
+
+Returns
+-------
+list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    The same trains in another order.
 
 ### Function `homogeneous_poisson(rate_hz, duration_s, dt, seed)`
-Generate homogeneous Poisson spike train. Heeger 2000.
+Generate a Poisson spike train with a constant rate.
+
+Every step holds a spike with the probability ``rate_hz * dt``, independently of the others
+(Heeger 2000), which approaches a Poisson process when that probability is small.
+
+Parameters
+----------
+rate_hz : float
+    Rate (Hz).
+duration_s : float
+    Length of the train (s).
+dt : float, default=0.001
+    Time step (s).
+seed : int, default=0
+    Seed of the draws.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Train of 0 and 1, one value for each whole step.
+
+Raises
+------
+ValueError
+    If ``duration_s`` or ``dt`` is no usable length of time.
 
 ### Function `inhomogeneous_poisson(rate_func, duration_s, dt, seed)`
-Generate inhomogeneous Poisson spike train via thinning. Lewis & Shedler 1979.
+Generate a Poisson spike train with a rate that changes in time.
 
-rate_func(t) -> float: time-varying rate in Hz.
+Spikes at the highest rate are kept with the probability of the rate at their time over the
+highest rate (thinning, Lewis & Shedler 1979).
+
+Parameters
+----------
+rate_func : Callable&#91;&#91;float&#93;, float&#93;
+    Rate (Hz) at a time (s) from the start.
+duration_s : float
+    Length of the train (s).
+dt : float, default=0.001
+    Time step (s).
+seed : int, default=0
+    Seed of the draws.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Train of 0 and 1, one value for each whole step; silent where the rate is not above zero.
+
+Raises
+------
+ValueError
+    If ``duration_s`` or ``dt`` is no usable length of time.
 
 ### Function `gamma_process(rate_hz, shape, duration_s, dt, seed)`
-Generate gamma-renewal spike train. Kuffler et al. 1957.
+Generate a spike train whose intervals are drawn from a gamma distribution.
 
-shape=1: Poisson. shape>1: more regular. shape<1: more bursty.
+The intervals are independent with the mean ``1 / rate_hz`` and the coefficient of variation
+``1 / sqrt(shape)`` (Kuffler et al. 1957): a shape of 1 is a Poisson process, a larger one is
+more regular and a smaller one burstier. Spikes that fall into one step become one.
+
+Parameters
+----------
+rate_hz : float
+    Rate (Hz); the train is silent when it is not above zero.
+shape : float
+    Shape of the gamma distribution, above zero.
+duration_s : float
+    Length of the train (s).
+dt : float, default=0.001
+    Time step (s).
+seed : int, default=0
+    Seed of the draws.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Train of 0 and 1, one value for each whole step.
+
+Raises
+------
+ValueError
+    If ``duration_s`` or ``dt`` is no usable length of time.
 
 ### Function `compound_poisson_process(rate_hz, burst_mean, duration_s, dt, seed)`
-Compound Poisson process: Poisson events each producing a burst. Snyder & Miller 1991.
+Generate the bursts of a compound Poisson process as a train of single spikes.
 
-burst_mean: mean number of spikes per event (Poisson distributed).
+Events arrive like the spikes of a Poisson process, and each brings a number of spikes drawn
+from a Poisson distribution, so an event can bring none. In the process itself (Snyder &
+Miller 1991) the spikes of an event have the same time. A step of the train holds one spike
+only, so they take one step after the other, starting at the event: a burst of ``k`` spikes
+lasts ``k * dt`` and gets shorter with a smaller ``dt``.
 
-### Function `surrogate_joint_isi(binary_train, seed)`
-Joint-ISI surrogate: preserves ISI distribution and serial ISI correlations. Louis et al. 2010.
+The train has ``rate_hz * burst_mean`` spikes per second on average, fewer when bursts
+overlap; overlapping spikes become one.
 
-Shuffles pairs of consecutive ISIs while preserving their joint statistics.
+Parameters
+----------
+rate_hz : float
+    Rate of the events (Hz).
+burst_mean : float
+    Mean number of spikes per event.
+duration_s : float
+    Length of the train (s); a burst ends with it.
+dt : float, default=0.001
+    Time step (s), also the interval between the spikes of a burst.
+seed : int, default=0
+    Seed of the draws.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Train of 0 and 1, one value for each whole step.
+
+Raises
+------
+ValueError
+    If ``duration_s`` or ``dt`` is no usable length of time.
+
+### Function `surrogate_joint_isi(binary_train, seed, dither_ms, dt)`
+Move every spike within the joint distribution of the intervals before and after it.
+
+A spike with the intervals ``x`` before and ``y`` after it moves by ``t`` with a probability
+proportional to ``J(x + t, y - t)`` for ``t`` from ``-dither_ms`` to ``dither_ms`` (Louis,
+Gerstein, Grün & Diesmann 2010, Front. Comput. Neurosci. 4:127, doi:10.3389/fncom.2010.00127).
+``J`` is the square root of the histogram of all pairs of neighbouring intervals up to 100 ms,
+one bin per time step, smoothed with a Gaussian of 3 ms. Short intervals next to long ones, for
+example, stay so. The interval distribution is kept approximately and not exactly.
+
+Every second spike moves first and the others follow with the new intervals, so that no two
+spikes meet or change places. No interval gets shorter than the shortest one in the train. A
+spike next to an interval above 100 ms has no place in the histogram and moves to every
+allowed time with the same probability.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+seed : int, default=0
+    Seed of the moves.
+dither_ms : float, default=10.0
+    Longest move to either side (ms).
+dt : float, default=0.001
+    Time step (s).
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Surrogate with the same length and number of spikes. The first and the last spike stay in
+    place, so a train with fewer than three spikes comes back as a copy.
+
+Raises
+------
+ValueError
+    If ``dither_ms`` or ``dt`` is no usable length of time.
 
 ### Function `surrogate_bin_shuffling(binary_train, bin_size, seed)`
-Bin-shuffling surrogate: shuffles spikes within bins. Hatsopoulos et al. 2003.
+Put the steps inside every bin into a random order (Hatsopoulos et al. 2003).
+
+The spike count of each bin stays; the times inside the bins are lost.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+bin_size : int, default=10
+    Steps per bin; the last bin can be shorter.
+seed : int, default=0
+    Seed of the random order.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Surrogate of the same length.
 
 ### Function `surrogate_spike_train_shifting(binary_train, max_shift, seed)`
-Circular shifting surrogate: shifts entire train by random offset. Hatsopoulos et al. 2003.
+Shift the whole train by one random time, round the end (Hatsopoulos et al. 2003).
+
+All intervals stay except the one across the end; the times relative to other trains are lost.
+
+Parameters
+----------
+binary_train : np.ndarray&#91;Any, Any&#93;
+    Binary spike train.
+max_shift : int, default=50
+    Longest shift to either side in steps.
+seed : int, default=0
+    Seed of the shift.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Surrogate of the same length.
 
 ---
 
