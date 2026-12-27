@@ -29,6 +29,12 @@ class TestV3FixedPoint:
         assert -32768 <= params["j_inh_q"] <= 32767
         assert -32768 <= params["v_threshold_q"] <= 32767
 
+    def test_values_are_rounded_and_the_neuron_does_not_rest(self) -> None:
+        """0.1 mV is 25.6 of 256, so 26 is nearer than 25; Brunel's neurons have no rest."""
+        params = translate_v3_fixed_point(BrunelParams())
+        assert (params["j_exc_q"], params["j_inh_q"], params["leak_k"]) == (26, 128, 1)
+        assert params["refractory_period"] == 0
+
     def test_single_neuron_fires(self) -> None:
         """Q8.8 neuron should fire with sustained suprathreshold input."""
         bp = BrunelParams(v_threshold=20.0, v_reset=10.0, weight_exc=5.0)

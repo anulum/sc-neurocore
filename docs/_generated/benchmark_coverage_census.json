@@ -2656,6 +2656,7 @@
         "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/dsl_cli.py",
         "src/sc_neurocore/neurons/equation_builder.py",
+        "src/sc_neurocore/neurons/fixed_point_lif.py",
         "src/sc_neurocore/neurons/model_catalogue.py",
         "src/sc_neurocore/neurons/model_identity.py",
         "src/sc_neurocore/neurons/receipt_execution.py",

@@ -39,9 +39,11 @@ class TestV15Jax:
         layer = JaxSCDenseLayer(
             n_neurons=10,
             n_inputs=10,
+            dt_ms=params["dt_ms"],
             neuron_params=params["neuron_params"],
             seed=42,
         )
+        assert layer.alpha == bp.dt / bp.tau_mem
         I_t = jnp.ones(10) * 5.0
         spikes = layer.step(I_t, values="currents")
         assert spikes.shape == (10,)

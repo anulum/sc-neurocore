@@ -543,117 +543,67 @@ binary spikes — every neuron produces a non-zero output on every step.
 
 ## 10. SNN Comparison: Brunel Balanced Network
 
-### 4-Variant Translator Benchmark
+`benchmarks/snn_comparison.py` runs one random network of excitatory and inhibitory neurons in Brian2 and in 21
+variants of SC-NeuroCore neurons, synapses and layers.
+[Tutorial 06](../tutorials/06_brunel_network_translation.md) shows how the parameters are translated.
 
-1000 neurons (800E/200I), conn_prob=0.1, adapted params (weight_exc=5.0 mV,
-external_rate=200 Hz), 1000 ms simulation. Delta-PSC semantics: synaptic
-events applied as instantaneous voltage jumps (v += w), matching Brian2's
-`on_pre="v_post += w"`.
+### What the record of March 2026 holds
 
-| Variant | Spikes | Rate (Hz) | Brian2 Ratio | Wall (s) |
-|---------|-------:|----------:|-------------:|---------:|
-| Brian2 reference | 1,057,908 | 1057.9 | 1.00 | 1.11 |
-| V1 StochasticLIF | 1,725,955 | 1726.0 | 1.63 | 30.23 |
-| V2 RateMatched | N/A | 0.049 (prob) | — | 51.81 |
-| V3 FixedPoint Q8.8 | 1,722,195 | 1722.2 | 1.63 | 15.41 |
-| V4 Hybrid SC+LIF | 1,888,351 | 1888.4 | 1.78 | 46.23 |
+`benchmarks/results/snn_translator_20v.json` was made on 7 March 2026 with 1000 neurons (800 excitatory, 200
+inhibitory), a connection probability of 0.1 and 1000 ms of the network. **It does not show what the programs give
+today**, for two reasons:
 
-#### Variant descriptions
+- Its network is not Brunel's: each excitatory spike moved the potential by 5 mV and 200 spikes per second came from
+  outside. Since 10 March 2026 the programs use 0.1 mV and the input of Brunel's asynchronous regime.
+- Four variants computed something else than the network. V3 and V11 rested for two steps after each spike, which the
+  neurons in Brian2 do not. V4 multiplied the jumps of each spike by a random number between 0 and 1. V14 dropped
+  about half of the spikes. Their rates in the table therefore say nothing about bitstreams or short numbers.
 
-- **V1 StochasticLIF**: Bug-fixed delta-PSC wiring. Previous benchmark passed
-  input through `R * I * dt` (diluted by dt=0.1) and omitted `v_reset`. Fixed:
-  synaptic events as `neuron.v += weight`, Poisson drive as voltage kicks,
-  `v_reset=10.0` passed correctly.
-- **V2 RateMatched**: VectorizedSCLayer in probability domain. Weights mapped
-  to `p = w / v_threshold`. 100-neuron subset, bitstream_length=1024. Not
-  spike-comparable; mean output probability = 0.0488.
-- **V3 FixedPoint Q8.8**: Hardware-faithful FixedPointLIFNeuron. Params mapped
-  to Q8.8 integers (scale=256). Rate 1.63x Brian2 (higher due to different noise model).
-- **V4 Hybrid SC+LIF**: BitstreamSynapse AND gates → popcount → voltage →
-  StochasticLIFNeuron. Higher rate due to stochastic amplification in the
-  bitstream encoding.
+V15 (JAX) was not installed for the record. It computed with a leak of 1 ms per step instead of 0.1 ms.
 
-#### Historical note (v3.9.0, resolved)
+| # | Variant | Rate (Hz) | Ratio to Brian2 | Wall (s) |
+|---|---------|----------:|----------------:|---------:|
+| — | Brian2 2.10.1 | 748.8 | 1.00 | 1.60 |
+| V1 | StochasticLIF | 1726.0 | 2.31 | 49.33 |
+| V3 | Fixed point Q8.8 | 1722.2 | 2.30 | 20.79 |
+| V4 | Bitstream synapses + LIF | 1572.0 | 2.10 | 42.46 |
+| V5 | Izhikevich | 13.2 | 0.02 | 14.27 |
+| V6 | Homeostatic LIF | 1727.1 | 2.31 | 39.36 |
+| V7 | Noisy LIF | 1714.4 | 2.29 | 44.62 |
+| V8 | LIF with 5 steps of rest | 114.3 | 0.15 | 26.56 |
+| V9 | LIF, jump after the step | 1671.6 | 2.23 | 36.16 |
+| V10 | LIF with exact leak | 1713.4 | 2.29 | 32.78 |
+| V11 | Fixed point Q16.12 | 464.6 | 0.62 | 18.19 |
+| V12 | LIF with STDP | 1689.6 | 2.26 | 758.20 |
+| V14 | Sobol bitstream synapses | 780.4 | 1.04 | 220.46 |
+| V18 | Numba | 1685.5 | 2.25 | 5.20 |
+| V19 | PyTorch, GeForce GTX 1060 6GB | 1726.0 | 2.31 | 5.70 |
+| V20 | NumPy | 1726.0 | 2.31 | 10.27 |
 
-Prior to v3.10.0, three wiring bugs prevented the Brunel network
-from firing. All three were fixed in v3.10.0:
+V2, V13, V16 and V17 are missing here because they are no translations of the network: V13 connects 50 neurons all
+to all without inhibition, the others give probabilities and no spikes. The record has their values.
 
-1. `v_reset` never passed (defaulted to 0.0 instead of 10.0)
-2. Delta-PSC diluted through `R * I * dt` instead of direct `v += w`
-3. Poisson drive fed as steady current instead of voltage kicks
+The times compare V1, V18, V19, V20 and Brian2 with each other, which none of the corrections touches. A second
+record, `snn_translator.json` of 8 March 2026, holds V1 to V4 and a rate of 1057.9 Hz for Brian2. Neither record says
+why the two rates of Brian2 differ.
 
-### 10b. 20-Variant Brunel Translator Suite
+### Brunel's network at two sizes
 
-Adapted Brunel parameters (weight_exc=5.0, ext_rate=200 Hz), 1000 neurons,
-1000 ms simulation. Brian2 2.10.1 reference: 748,777 spikes, 748.8 Hz.
+`benchmarks/results/brian2_benchmark.json` (9 March 2026, Intel i5-11600K, three runs) has the network with 0.1 mV and
+Brunel's input:
 
-| # | Variant | Spikes | Rate (Hz) | Brian2 Ratio | Wall (s) | Note |
-|---|---------|-------:|----------:|-------------:|---------:|------|
-| — | Brian2 reference | 748,777 | 748.8 | 1.00 | 1.60 | |
-| V1 | StochasticLIF | 1,725,955 | 1726.0 | 2.31 | 49.33 | delta-PSC baseline |
-| V2 | RateMatched | — | 0.0488 (prob) | — | 80.98 | probability domain |
-| V3 | FixedPoint Q8.8 | 1,722,195 | 1722.2 | 2.30 | 20.79 | hardware-faithful |
-| V4 | Hybrid SC+LIF | 1,571,994 | 1572.0 | 2.10 | 42.46 | bitstream synapse |
-| V5 | Izhikevich | 15,331 | 15.3 | 0.02 | 11.49 | burst dynamics |
-| V6 | Homeostatic LIF | 1,727,113 | 1727.1 | 2.31 | 39.36 | adaptive threshold |
-| V7 | Noisy LIF | 1,714,361 | 1714.4 | 2.29 | 44.62 | noise_std=1.0 |
-| V8 | Refractory LIF | 114,317 | 114.3 | 0.15 | 26.56 | 5-step refractory |
-| V9 | Post-kick LIF | 1,671,636 | 1671.6 | 2.23 | 36.16 | Brian2 timing |
-| V10 | Exact-leak LIF | 1,713,399 | 1713.4 | 2.29 | 32.78 | exp(-dt/tau) |
-| V11 | Q16.12 FixedPoint | 464,644 | 464.6 | 0.62 | 18.19 | 32-bit, 12 frac |
-| V12 | STDP LIF | 1,689,552 | 1689.6 | 2.26 | 758.21 | 2000 STDP synapses |
-| V13 | DotProduct LIF | 497,647 | 9952.9 | — | 261.40 | n=50, bl=256 |
-| V14 | Sobol bitstream | 780,390 | 780.4 | 1.04 | 220.46 | low-discrepancy |
-| V15 | JAX vectorized | — | — | — | — | skipped: JAX not installed |
-| V16 | Recurrent reservoir | — | 0.9997 (prob) | — | 16.21 | probability domain |
-| V17 | Memristive defects | — | 48.7 | — | 51.62 | stuck=1%, var=5% |
-| V18 | Numba JIT | 1,685,521 | 1685.5 | 2.25 | **5.20** | **9.5× vs V1** |
-| V19 | PyTorch CUDA | 1,725,955 | 1726.0 | 2.31 | **5.70** | GTX 1060 6GB |
-| V20 | Vectorized NumPy | 1,725,955 | 1726.0 | 2.31 | **10.27** | batch update |
-| V21 | Sparse Numba (CSR) | 1,685,521 | 1685.5 | 2.25 | **0.49** | 10% connectivity |
+| Neurons | Program | Rate (Hz) | Wall (s) | Memory (MB) |
+|--------:|---------|----------:|---------:|------------:|
+| 1,000 | Brian2 2.10.1 | 99.5 | 3.92 | 3.6 |
+| 1,000 | V18 Numba | 100.0 | 0.72 | 8.7 |
+| 1,000 | V20 NumPy | 99.8 | 1.76 | 8.7 |
+| 10,000 | Brian2 2.10.1 | 41.7 | 9.65 | 61.8 |
+| 10,000 | V18 Numba | 40.6 | 15.30 | 858.5 |
+| 10,000 | V20 NumPy | 40.5 | 46.59 | 858.4 |
 
-#### Acceleration comparison (1000 neurons, 1000 ms)
-
-| Backend | Wall (s) | Speedup vs V1 |
-|---------|-------:|------:|
-| V1 per-neuron Python | 49.33 | 1.0× |
-| V20 vectorized NumPy | 10.27 | 4.8× |
-| V18 Numba JIT | 5.20 | 9.5× |
-| V19 PyTorch CUDA (GTX 1060) | 5.70 | 8.7× |
-| V21 Sparse Numba (CSR) | 0.49 | **100.7×** |
-| Brian2 (Cython) | 1.60 | 30.8× |
-
-#### 10K neuron scaling
-
-| Backend | Wall (s) | Memory |
-|---------|-------:|--------|
-| V18 Numba JIT (dense) | 15.3 | 800 MB (N²×8) |
-| V21 Sparse Numba (CSR) | 22.6 | 80 MB (10% nnz) |
-| Brian2 (C++ codegen) | 9.6 | sparse (internal) |
-
-At 10K, Brian2's compiled C++ sparse codegen wins. V21 CSR reduces memory 10×
-but scattered index access prevents SIMD vectorization. The Rust SIMD CSR
-engine (planned) targets this gap.
-
-#### Variant notes
-
-- **V5 Izhikevich**: Low spike rate expected — Izhikevich dynamics (quadratic
-  nonlinearity, v range -65 to +30) respond differently to delta-PSC drive.
-  Tonic baseline current of 5.0 added for sub-threshold depolarization.
-- **V8 Refractory**: 5-step (0.5 ms) dead time reduces max firing rate to
-  ~2000 Hz, cutting observed rate by 15×.
-- **V11 Q16.12**: Higher precision fixed-point produces fewer spikes than Q8.8
-  due to more accurate leak computation (less rounding-induced depolarization).
-- **V12 STDP**: Online weight learning with 2000 STDP synapses. 15× slower
-  due to per-synapse process_step() calls.
-- **V14 Sobol**: Low-discrepancy bitstream achieves 1.04× Brian2 ratio — closest
-  match to reference among all spiking variants.
-- **V18/V19/V20**: Acceleration variants show 5–10× speedup over per-neuron
-  Python loop. Numba JIT and PyTorch CUDA achieve similar wall times on this
-  workload (1000 neurons); GPU advantage grows with N.
-- **V21 Sparse Numba**: scipy.sparse CSR connectivity. At 1K (10% connectivity):
-  100× faster than V1, 3× faster than V18 dense. At 10K: 1.5× slower than V18
-  due to scattered CSR index access, but uses 10× less memory (80 MB vs 800 MB).
+V18 and V20 keep a weight for every pair of neurons, Brian2 only the connections. That is why Brian2 needs less memory
+and is faster at 10,000 neurons. V21 stores only the connections too; no record of it is committed.
+[Comparison with Brian2](comparison.md) has the numbers of another machine.
 
 ---
 
@@ -746,9 +696,8 @@ PYTHONPATH=src python benchmarks/bench_v2_vs_v3.py
 # NeuroBench-aligned metrics
 python benchmarks/neurobench_harness.py --json benchmarks/results/neurobench.json --markdown
 
-# SNN comparison — 20 variants (requires brian2: pip install brian2)
-python benchmarks/snn_comparison.py --all --adapted --sim-ms 1000 \
-    --json benchmarks/results/snn_translator_20v.json --markdown
+# SNN comparison — 21 variants (Brian2 beside them: pip install brian2)
+python benchmarks/snn_comparison.py --all --sim-ms 1000 --json results.json --markdown
 
 # Advanced modules
 python benchmarks/benchmark_advanced_modules.py

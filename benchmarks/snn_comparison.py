@@ -4,17 +4,18 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — SNN Simulator Comparison Benchmark — 20 SC-NeuroCore
+# SC-NeuroCore — SNN Simulator Comparison Benchmark — 21 SC-NeuroCore
 
-"""Compare variants of SC-NeuroCore with Brian2 on the Brunel balanced network.
+"""Compare 21 variants of SC-NeuroCore with Brian2 on one network.
 
-Head-to-head comparison of 20 SC-NeuroCore neuron/synapse/layer variants
-against Brian2's ``iaf_psc_delta`` on the Brunel balanced network.
+Runs 21 variants of SC-NeuroCore neurons, synapses and layers next to Brian2
+with the parameters of a Brunel balanced network. V2, V5, V13, V16 and V17 are
+no translations of that network: other neurons, no inhibition or no spikes.
 
 Usage::
 
     python benchmarks/snn_comparison.py              # V1 only (quick)
-    python benchmarks/snn_comparison.py --all         # all 20 variants + Brian2
+    python benchmarks/snn_comparison.py --all         # all 21 variants + Brian2
     python benchmarks/snn_comparison.py --json results.json --markdown
 """
 
@@ -23,7 +24,9 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -311,33 +314,43 @@ def run_v3_fixed_point(bp: BrunelParams) -> VariantResult:
     )
 
 
+def bitstream_jumps(
+    bp: BrunelParams, ones: Callable[[float, int], np.ndarray], bitstream_length: int, scale: float
+) -> np.ndarray:
+    """Give the jump (mV) of each connection from the ones in a weight bitstream of its own.
+
+    A spike is a bitstream of ones, so an AND gate lets the weight bitstream through, and its
+    number of ones times ``scale`` is the jump. ``ones(probability, count)`` draws the number of
+    ones of ``count`` bitstreams.
+    """
+    n = bp.n_total
+    connected = np.random.default_rng(bp.seed).random((n, n)) < bp.conn_prob
+    np.fill_diagonal(connected, False)
+    jumps = np.zeros((n, n))
+    for sign, weight, rows in (
+        (1.0, bp.weight_exc, slice(None, bp.n_exc)),
+        (-1.0, bp.weight_inh, slice(bp.n_exc, None)),
+    ):
+        block = jumps[rows]
+        probability = min(weight / (scale * bitstream_length), 1.0)
+        used = connected[rows]
+        block[used] = sign * scale * ones(probability, int(used.sum()))
+    return jumps
+
+
 # ---------------------------------------------------------------------------
 # V4: Hybrid SC synapses + analog LIF
 # ---------------------------------------------------------------------------
 def run_v4_hybrid(bp: BrunelParams) -> VariantResult:
-    """Run the network with jumps from bitstream weights, scaled by a random number per spike."""
-    from sc_neurocore import StochasticLIFNeuron, BitstreamSynapse
+    """Run the network with synapses of bitstreams and neurons in floating point."""
+    from sc_neurocore import StochasticLIFNeuron
 
     params = translate_v4_hybrid(bp)
     neurons = [StochasticLIFNeuron(**params["neuron_kwargs"]) for _ in range(bp.n_total)]
 
-    rng = np.random.default_rng(bp.seed)
-    conn_mask = rng.random((bp.n_total, bp.n_total)) < bp.conn_prob
-    np.fill_diagonal(conn_mask, False)
-
-    syn_exc = BitstreamSynapse(**params["synapse_kwargs"])
-    inh_w = min(bp.g_inh * params["synapse_kwargs"]["w"], 0.999)
-    syn_inh = BitstreamSynapse(**{**params["synapse_kwargs"], "w": inh_w})
-
-    # Pre-compute effective weight per connection via bitstream AND.
-    # For each active connection, the expected current contribution is:
-    # P(AND=1) * popcount_scale = P(pre) * P(weight) * bitstream_length * popcount_scale
-    # We precompute this as a weight matrix to vectorize the inner loop.
+    rng = np.random.default_rng(bp.seed + 1)
     bl = params["bitstream_length"]
-    eff_exc = syn_exc.effective_weight_probability() * bl * params["popcount_scale"]
-    eff_inh = syn_inh.effective_weight_probability() * bl * params["popcount_scale"]
-    eff_weights = np.where(conn_mask, eff_exc, 0.0)
-    eff_weights[bp.n_exc :, :] = np.where(conn_mask[bp.n_exc :, :], -eff_inh, 0.0)
+    weights = bitstream_jumps(bp, partial(rng.binomial, bl), bl, params["popcount_scale"])
 
     steps = int(bp.sim_ms / bp.dt)
     spike_count = 0
@@ -347,14 +360,7 @@ def run_v4_hybrid(bp: BrunelParams) -> VariantResult:
     for _ in range(steps):
         ext_events = rng.poisson(_brunel_ext_lambda(bp), bp.n_total)
 
-        # Vectorized synaptic input (stochastic modulation via random scaling)
-        if prev_spikes.any():
-            # Modulate each active synapse by a Bernoulli(0.5) pre-spike bitstream
-            noise = rng.random(prev_spikes.sum())
-            syn_dv = (eff_weights[prev_spikes] * noise[:, None]).sum(axis=0)
-        else:
-            syn_dv = np.zeros(bp.n_total)
-
+        syn_dv = weights[prev_spikes].sum(axis=0)
         spikes = np.zeros(bp.n_total, dtype=bool)
         for i, n in enumerate(neurons):
             n.v += ext_events[i] * bp.weight_exc
@@ -842,7 +848,7 @@ def run_v13_dot_product(bp: BrunelParams) -> VariantResult:
         total_spikes=spike_count,
         mean_rate_hz=rate,
         wall_time_s=wall,
-        metric_note=f"n_sub={n_sub}, bl={bl}",
+        metric_note=f"n_sub={n_sub}, bl={bl}, all connected, no inhibition",
     )
 
 
@@ -850,26 +856,22 @@ def run_v13_dot_product(bp: BrunelParams) -> VariantResult:
 # V14: Sobol bitstream — low-discrepancy encoding
 # ---------------------------------------------------------------------------
 def run_v14_sobol(bp: BrunelParams) -> VariantResult:
-    """Run the network with jumps that one bit of a Sobol sequence lets through or holds back."""
-    from sc_neurocore import StochasticLIFNeuron, BitstreamSynapse
+    """Run the network with synapses of Sobol bitstreams."""
+    from sc_neurocore import StochasticLIFNeuron
     from sc_neurocore.utils.bitstreams import generate_sobol_bitstream
 
     params = translate_v14_sobol(bp)
     neurons = [StochasticLIFNeuron(**params["neuron_kwargs"]) for _ in range(bp.n_total)]
 
-    rng = np.random.default_rng(bp.seed)
-    conn_mask = rng.random((bp.n_total, bp.n_total)) < bp.conn_prob
-    np.fill_diagonal(conn_mask, False)
-
-    syn_exc = BitstreamSynapse(**params["synapse_kwargs"])
-    inh_w = min(bp.g_inh * params["synapse_kwargs"]["w"], 0.999)
-    syn_inh = BitstreamSynapse(**{**params["synapse_kwargs"], "w": inh_w})
-
+    rng = np.random.default_rng(bp.seed + 1)
     bl = params["bitstream_length"]
-    eff_exc = syn_exc.effective_weight_probability() * bl * params["popcount_scale"]
-    eff_inh = syn_inh.effective_weight_probability() * bl * params["popcount_scale"]
-    eff_weights = np.where(conn_mask, eff_exc, 0.0)
-    eff_weights[bp.n_exc :, :] = np.where(conn_mask[bp.n_exc :, :], -eff_inh, 0.0)
+
+    def ones(probability: float, count: int) -> np.ndarray:
+        # A few hundred scrambled sequences stand for all connections.
+        streams = [generate_sobol_bitstream(probability, bl, seed=s) for s in range(256)]
+        return rng.choice([stream.sum() for stream in streams], size=count)
+
+    weights = bitstream_jumps(bp, ones, bl, params["popcount_scale"])
 
     steps = int(bp.sim_ms / bp.dt)
     spike_count = 0
@@ -879,16 +881,7 @@ def run_v14_sobol(bp: BrunelParams) -> VariantResult:
     for _ in range(steps):
         ext_events = rng.poisson(_brunel_ext_lambda(bp), bp.n_total)
 
-        if prev_spikes.any():
-            # Sobol-modulated noise instead of uniform
-            noise = np.array(
-                [generate_sobol_bitstream(0.5, 1, seed=s)[0] for s in range(prev_spikes.sum())],
-                dtype=float,
-            )
-            syn_dv = (eff_weights[prev_spikes] * noise[:, None]).sum(axis=0)
-        else:
-            syn_dv = np.zeros(bp.n_total)
-
+        syn_dv = weights[prev_spikes].sum(axis=0)
         spikes = np.zeros(bp.n_total, dtype=bool)
         for i, n in enumerate(neurons):
             n.v += ext_events[i] * bp.weight_exc + syn_dv[i]
@@ -932,6 +925,7 @@ def run_v15_jax(bp: BrunelParams) -> VariantResult:
         n_neurons=params["n_neurons"],
         n_inputs=params["n_inputs"],
         bitstream_length=params["bitstream_length"],
+        dt_ms=params["dt_ms"],
         neuron_params=params["neuron_params"],
         seed=bp.seed,
     )
@@ -1042,13 +1036,14 @@ def run_v17_memristive(bp: BrunelParams) -> VariantResult:
     wall = time.perf_counter() - t0
 
     mean_out_prob = total_output.mean() / steps
-    equiv_rate = mean_out_prob * 1000.0
     return VariantResult(
         variant="v17_memristive_defects",
         total_spikes=0,
-        mean_rate_hz=equiv_rate,
+        mean_rate_hz=0.0,
         wall_time_s=wall,
-        metric_note=f"prob={mean_out_prob:.4f}, stuck={params['stuck_rate']}",
+        metric_note=f"n_sub={n_sub}, stuck={params['stuck_rate']}",
+        domain="probability",
+        mean_output_prob=mean_out_prob,
     )
 
 
@@ -1168,7 +1163,8 @@ def run_v19_pytorch_cuda(bp: BrunelParams) -> VariantResult:
             total_spikes=0,
             mean_rate_hz=0.0,
             wall_time_s=0.0,
-            metric_note="SKIPPED (no CUDA)",
+            status="skipped",
+            reason="no CUDA device for PyTorch",
         )
 
     params = translate_v19_pytorch_cuda(bp)
@@ -1479,7 +1475,7 @@ def format_markdown(results: list[VariantResult]) -> str:
 
 def main() -> None:
     """Read the arguments, run the chosen variants and write their record."""
-    ap = argparse.ArgumentParser(description="SNN comparison: 20 SC-NeuroCore variants vs Brian2")
+    ap = argparse.ArgumentParser(description="SNN comparison: 21 SC-NeuroCore variants vs Brian2")
     ap.add_argument("--all", action="store_true", help="run all variants + Brian2")
     ap.add_argument("--variant", choices=list(VARIANTS.keys()), action="append")
     ap.add_argument("--json", type=str, help="write results to JSON file")

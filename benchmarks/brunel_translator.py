@@ -6,12 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Brian2 ↔ SC-NeuroCore Brunel Network Parameter Translator
 
-"""
-Brian2 ↔ SC-NeuroCore Brunel Network Parameter Translator
-==========================================================
+"""Translate the parameters of a Brunel network from Brian2 to SC-NeuroCore.
 
-Maps Brian2 ``iaf_psc_delta`` Brunel balanced network parameters to 20
-SC-NeuroCore neuron/synapse/layer variants for comprehensive characterization.
+Maps the parameters of a Brunel network in Brian2, whose spikes move the
+potential at once, to 20 variants of SC-NeuroCore neurons, synapses and layers.
 """
 
 from __future__ import annotations
@@ -41,10 +39,12 @@ class BrunelParams:
 
     @property
     def n_total(self) -> int:
+        """Number of neurons, excitatory and inhibitory."""
         return self.n_exc + self.n_inh
 
     @property
     def weight_inh(self) -> float:
+        """Size of an inhibitory jump in mV."""
         return self.g_inh * self.weight_exc
 
 
@@ -97,22 +97,22 @@ def translate_v2_rate_matched(bp: BrunelParams) -> dict:
 def translate_v3_fixed_point(bp: BrunelParams) -> dict:
     """Map Brian2 params to FixedPointLIFNeuron Q8.8 representation.
 
-    Q8.8: multiply by 256 to get fixed-point integer.
-    leak_k derived from exp(-dt/tau_mem) ≈ dt/tau_mem for small dt.
+    Every value becomes the nearest multiple of 1/256. The leak of 0.1 ms in 20 ms is 1.28 of 256
+    and becomes 1, so the membrane is slower: 25.6 ms. Brunel's neurons rest for no time.
     """
     frac = 8
     scale = 1 << frac  # 256
 
-    threshold_q = int(bp.v_threshold * scale)
-    reset_q = int(bp.v_reset * scale)
+    threshold_q = round(bp.v_threshold * scale)
+    reset_q = round(bp.v_reset * scale)
     # leak_k: fraction of (v_rest - v) applied per step
     # Euler: dv/dt = -(v-v_rest)/tau → leak_k = dt/tau_mem in Q8.8
-    leak_k = max(1, int((bp.dt / bp.tau_mem) * scale))
+    leak_k = max(1, round((bp.dt / bp.tau_mem) * scale))
     # gain_k = 1.0 in Q8.8 (identity, since we apply weights directly)
     gain_k = scale
     # Synaptic weight in Q8.8
-    j_exc_q = int(bp.weight_exc * scale)
-    j_inh_q = int(bp.weight_inh * scale)
+    j_exc_q = round(bp.weight_exc * scale)
+    j_inh_q = round(bp.weight_inh * scale)
 
     if threshold_q > 32767 or threshold_q < -32768:
         raise OverflowError(f"v_threshold={bp.v_threshold} overflows Q8.8 (max ±127.996)")
@@ -126,15 +126,15 @@ def translate_v3_fixed_point(bp: BrunelParams) -> dict:
         gain_k=gain_k,
         j_exc_q=j_exc_q,
         j_inh_q=j_inh_q,
-        refractory_period=2,
+        refractory_period=0,
     )
 
 
 def translate_v4_hybrid(bp: BrunelParams) -> dict:
     """Map Brian2 params to BitstreamSynapse AND + StochasticLIFNeuron hybrid.
 
-    Spike trains encoded as bitstreams → AND gate with weight bitstream →
-    popcount → scale to current → StochasticLIFNeuron.
+    A spike is a bitstream of ones, so the AND gate lets the weight bitstream through. Its number
+    of ones times the scale is the jump of a StochasticLIFNeuron.
     """
     bitstream_length = 256
     # Weight as probability for BitstreamSynapse: w / v_threshold
@@ -256,12 +256,12 @@ def translate_v11_q16(bp: BrunelParams) -> dict:
     frac = 12
     scale = 1 << frac  # 4096
 
-    threshold_q = int(bp.v_threshold * scale)
-    reset_q = int(bp.v_reset * scale)
-    leak_k = max(1, int((bp.dt / bp.tau_mem) * scale))
+    threshold_q = round(bp.v_threshold * scale)
+    reset_q = round(bp.v_reset * scale)
+    leak_k = max(1, round((bp.dt / bp.tau_mem) * scale))
     gain_k = scale
-    j_exc_q = int(bp.weight_exc * scale)
-    j_inh_q = int(bp.weight_inh * scale)
+    j_exc_q = round(bp.weight_exc * scale)
+    j_inh_q = round(bp.weight_inh * scale)
 
     max_val = (1 << 31) - 1
     if threshold_q > max_val or threshold_q < -max_val:
@@ -276,7 +276,7 @@ def translate_v11_q16(bp: BrunelParams) -> dict:
         gain_k=gain_k,
         j_exc_q=j_exc_q,
         j_inh_q=j_inh_q,
-        refractory_period=2,
+        refractory_period=0,
     )
 
 
@@ -324,11 +324,12 @@ def translate_v14_sobol(bp: BrunelParams) -> dict:
 
 
 def translate_v15_jax(bp: BrunelParams) -> dict:
-    """Map to JaxSCDenseLayer params."""
+    """Map to JaxSCDenseLayer params; without the time step its leak would be that of 1 ms."""
     return dict(
         n_neurons=bp.n_total,
         n_inputs=bp.n_total,
         bitstream_length=1024,
+        dt_ms=bp.dt,
         neuron_params=dict(
             v_rest=bp.v_rest,
             v_reset=bp.v_reset,

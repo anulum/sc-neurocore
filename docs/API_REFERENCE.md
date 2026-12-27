@@ -41335,16 +41335,21 @@ All arithmetic is performed in signed Q(FRACTION) fixed-point with
 explicit bit-width masking so that overflow/wrap behaviour matches
 the hardware exactly.
 
-Parameters
+Attributes
 ----------
-data_width : int
-    Total bit width of all fixed-point values (default 16).
-fraction : int
-    Number of fractional bits (default 8, giving Q8.8).
-v_rest, v_reset, v_threshold : int
-    Membrane parameters in Q(FRACTION) fixed-point.
-refractory_period : int
-    Number of clock cycles to hold after a spike.
+data_width : int, default=FP_DATA_WIDTH
+    Total bit width of all fixed-point values, 16 by default.
+fraction : int, default=FP_FRACTION
+    Number of fractional bits, 8 by default, which gives Q8.8.
+v_rest : int, default=0
+    Resting potential in Q(FRACTION); ``v`` starts there and holds it during the rest.
+v_reset : int, default=0
+    Potential after a spike in Q(FRACTION).
+v_threshold : int, default=FP_V_THRESHOLD
+    Potential at which the neuron fires, in Q(FRACTION).
+refractory_period : int, default=FP_REFRACTORY_PERIOD
+    Number of clock cycles to hold after a spike, 2 by default. The Verilog parameter
+    ``REFRACTORY_PERIOD`` has the default 0: give both the same number to compare them.
 
 Example
 -------
@@ -41371,6 +41376,13 @@ Bit-true model of the 16-bit LFSR in ``sc_bitstream_encoder.v``.
 Polynomial: x^16 + x^14 + x^13 + x^11 + 1
 Taps (0-indexed): 15, 13, 12, 10
 
+Attributes
+----------
+width : int, default=FP_LFSR_WIDTH
+    Width of the register, at least 6 bits.
+seed : int, default=FP_LFSR_SEED
+    Its first content; one of the low ``width`` bits has to be set.
+
 Example
 -------
 >>> lfsr = FixedPointLFSR(seed=0xACE1)
@@ -41390,6 +41402,13 @@ Bit-true model of ``sc_bitstream_encoder.v``.
 
 Combines LFSR + comparator to produce a stochastic bitstream
 where P(bit=1) ~ x_value / (2^DATA_WIDTH - 1).
+
+Attributes
+----------
+data_width : int, default=FP_DATA_WIDTH
+    Width of the LFSR and of the values, at least 6 bits.
+seed_init : int, default=FP_LFSR_SEED
+    Seed of the LFSR.
 
 Example
 -------

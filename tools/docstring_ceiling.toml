@@ -531,7 +531,6 @@
 "src/sc_neurocore/neurons/evidence_references.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/expression_derivative.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/neurons/facet_receipts.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/neurons/fixed_point_lif.py" = { DOC105 = 2, DOC601 = 3, DOC603 = 3 }
 "src/sc_neurocore/neurons/homeostatic_lif.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/lane_runs.py" = { DOC105 = 1, DOC203 = 1, DOC605 = 1 }
 "src/sc_neurocore/neurons/model_catalogue.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }

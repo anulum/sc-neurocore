@@ -309,7 +309,8 @@ spiking form. See [SC for ML engineers](SC_FOR_ML_ENGINEERS.md) and the
 ### Fixed point first
 
 Hardware computes with whole numbers. `FixedPointLIFNeuron` is the reference that the generated logic has
-to match bit by bit. With 8 fraction bits, 256 stands for 1.0:
+to match bit by bit. Give both the same rest after a spike: without a number the class rests for 2 steps and the
+Verilog module for none. With 8 fraction bits, 256 stands for 1.0:
 
 ```python
 from sc_neurocore import FixedPointLIFNeuron

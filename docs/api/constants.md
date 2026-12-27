@@ -78,7 +78,7 @@ compares that list with the source. The Rust engine keeps its own copies of the 
 | `FP_DATA_WIDTH` | `16` | Q8.8 total width |
 | `FP_FRACTION` | `8` | fractional bits in Q8.8 |
 | `FP_V_THRESHOLD` | `256` | Q8.8 representation of 1.0 |
-| `FP_REFRACTORY_PERIOD` | `2` | clock cycles |
+| `FP_REFRACTORY_PERIOD` | `2` | clock cycles; the Verilog parameter `REFRACTORY_PERIOD` has the default 0 |
 | `FP_LFSR_WIDTH` | `16` | bits |
 | `FP_LFSR_SEED` | `0xACE1` | maximal-length LFSR seed |
 

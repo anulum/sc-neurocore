@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6626
+expected_file_count = 6628
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27,6 +27,10 @@ rationale = "Source/binary-bound five-runtime SC stochastic-adaptation benchmark
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
 rationale = "Runs the Mojo SIMD kernel suite and compares against pure-Python equivalents."
+
+[[file]]
+path = "benchmarks/brunel_translator.py"
+rationale = "Parameters of the Brunel network for every variant."
 
 [[file]]
 path = "examples/06_hdl_generation.py"
@@ -559,6 +563,10 @@ rationale = "Gate for the measured behaviour facet of the descriptor corpus."
 [[file]]
 path = "tests/test_bench_sc_stochastic_rate_adaptation.py"
 rationale = "Evidence contract for the controlled SC stochastic adaptation benchmark."
+
+[[file]]
+path = "tests/test_brunel_comparison_rates.py"
+rationale = "Tests of the rates that the Brunel comparison program gives in each translation"
 
 [[file]]
 path = "tests/test_cdc_synchroniser_rtl.py"

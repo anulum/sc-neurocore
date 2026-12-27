@@ -26,6 +26,8 @@ class TestV11Q16:
         assert params["data_width"] == 32
         assert params["fraction"] == 12
         assert params["v_threshold_q"] == 20 * 4096
+        assert translate_v11_q16(BrunelParams())["j_exc_q"] == 410
+        assert params["refractory_period"] == 0
 
     def test_overflow_raises(self) -> None:
         """Parameters that overflow Q16.12 are rejected."""

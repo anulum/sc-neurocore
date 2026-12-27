@@ -84,7 +84,7 @@ print(f"{rate(neurons, jump_then_leak, v1['weight_exc'], v1['weight_inh']):.0f} 
 ## 3. The neuron of the hardware
 
 `FixedPointLIFNeuron` computes with integers as `sc_lif_neuron.v` does. The translator multiplies each value by 256
-and cuts off the rest:
+and rounds it:
 
 ```python
 from sc_neurocore import FixedPointLIFNeuron
@@ -106,24 +106,28 @@ def fixed_point(**changes):
     ]
 
 
-for rest in (v3["refractory_period"], 0):
+for rest in (v3["refractory_period"], 2):
     neurons = fixed_point(refractory_period=rest)
     print(f"{rest} steps of rest: {rate(neurons, step_with_jump, v3['j_exc_q'], v3['j_inh_q']):.0f} spikes per second")
 ```
 
 ```text
 leak: 1 - time constant: 25.6 ms instead of 20.0
-jumps: 0.09765625 and 0.5 mV
-2 steps of rest: 69 spikes per second
-0 steps of rest: 118 spikes per second
+jumps: 0.1015625 and 0.5 mV
+0 steps of rest: 126 spikes per second
+2 steps of rest: 73 spikes per second
 ```
 
-Three things differ from section 2:
+Two things differ from section 2:
 
-- **The leak.** `dt / tau_mem` is 1.28 of 256 and becomes 1.
-- **The jumps.** 0.1 mV is 25.6 of 256 and becomes 25.
-- **The rest after a spike.** The translator sets 2 steps. During them the hardware neuron holds the resting
-  potential, which is 0 mV and not the reset of 10 mV, so it has to climb the whole way again.
+- **The leak.** `dt / tau_mem` is 1.28 of 256 and becomes 1. The membrane keeps its input longer, so the neurons fire
+  more often.
+- **The jumps.** 0.1 mV is 25.6 of 256 and becomes 26.
+
+The third number shows what a rest after the spike does. The neurons of this network have none, so the translator
+sets 0. Give the period yourself wherever you use this neuron: without it `FixedPointLIFNeuron` rests for 2 steps, while
+the Verilog module `sc_lif_neuron` rests for none. During the rest it holds the resting potential, which is 0 mV and
+not the reset of 10 mV, so it has to climb the whole way again.
 
 `translate_v11_q16` does the same with 12 bits after the point in a word of 32 bits. Its leak is off by 2.3 % only.
 
