@@ -1,10 +1,17 @@
 # Residual Blocks
 
-SNN residual blocks for building 400+ layer deep spiking networks.
+Shortcuts for deep spiking networks, for the forward pass in NumPy. The blocks have random weights, no batch
+normalisation and no gradients.
 
-- `MembraneShortcutBlock` — MS-ResNet: residual adds to membrane potential, not spikes. Block dynamical isometry. (Hu 2024, TNNLS — 482-layer SNN on CIFAR-10)
-- `SEWBlock` — Activation-before-addition: `spike(W@x) + x`. (Fang 2021, NeurIPS)
-- `DeepSNNStack` — Stack of residual blocks. `block_type='ms'` or `'sew'`. `.depth` reports effective weight layers.
+- `MembraneShortcutBlock`: the basic block of MS-ResNet (Hu et al., 2024). The shortcut carries the summed input of
+  the neurons past every spike; the output is the input of the next neurons.
+- `SEWBlock`: the spike-element-wise block (Fang et al., 2021). The shortcut carries spikes; the output is 1 where the
+  neuron fires or the input was 1.
+- `DeepSNNStack`: blocks of one kind behind one another, `block_type="ms"` or `"sew"`. `.depth` is the number of
+  weight matrices.
+
+Hu et al. trained networks of up to 482 layers on CIFAR-10. That is a result of their paper and not of this
+package.
 
 ```python
 from sc_neurocore.residual import MembraneShortcutBlock, SEWBlock, DeepSNNStack

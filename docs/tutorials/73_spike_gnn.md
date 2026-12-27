@@ -10,15 +10,15 @@ The examples build on one another; run them in order.
 
 ## 1. One round
 
-For each node a round does three things:
+A round has `T` steps. In each step every node does three things:
 
-1. It takes the mean of the features of all neighbours. The node's own features are not part of it.
-2. It multiplies the mean with the weight matrix and limits the result to 0 to 1.
-3. A leaky neuron for each node and output gets a spike with this probability in each of `T` steps. The
-   result is the number of times the neuron fires.
+1. It sends a spike for each of its features, with the feature as the probability, 0 to 1.
+2. It takes the mean of the spikes of all neighbours. Its own spikes are not part of it.
+3. It multiplies the mean with the weight matrix and adds the result to the potential of its neurons, one for
+   each output. A neuron fires at the threshold.
 
-The mean is computed with numbers; spikes begin in the third step. With one feature and a weight of 1 you
-can follow a signal along a chain of six nodes:
+The result is the number of times each neuron has fired. With one feature and a weight of 1 you can follow a
+signal along a chain of six nodes:
 
 ```python
 import numpy as np
@@ -28,7 +28,7 @@ chain = np.zeros((6, 6))
 for node in range(5):
     chain[node, node + 1] = chain[node + 1, node] = 1
 
-conv = SpikeGraphConv(in_features=1, out_features=1, threshold=0.3)
+conv = SpikeGraphConv(in_features=1, out_features=1)
 conv.W[:] = 1.0
 signal = np.zeros((6, 1))
 signal[0] = 1.0  # only the first node has something to say
@@ -39,9 +39,9 @@ for number in range(1, 4):
 ```
 
 ```text
-round 1: [0 7 0 0 0 0]
-round 2: [26  0 10  0  0  0]
-round 3: [ 0 14  0  1  0  0]
+round 1: [ 0 45  0  0  0  0]
+round 2: [100   0  45   0   0   0]
+round 3: [ 0 67  0 17  0  0]
 ```
 
 After round `k` the signal has moved at most `k` nodes. It jumps to and fro, because a node hears its
@@ -49,25 +49,27 @@ neighbours and not itself. Put ones on the diagonal of the matrix when a node sh
 
 ## 2. The threshold
 
-The leaky neuron averages its input: `v = a * v + (1 - a) * input` with `a = exp(-1 / tau_mem)`. The input is
-0 or 1, so `v` stays below 1. With the default threshold of 1.0 no neuron ever fires. Always give a lower
-one:
+The potential keeps `exp(-1 / tau_mem)` of its value from step to step and loses the threshold with a spike. A
+higher threshold gives fewer spikes:
 
 ```python
 rng = np.random.default_rng(42)
 graph = (rng.random((20, 20)) < 0.3).astype(float)
 features = rng.random((20, 16))
-for threshold in (1.0, 0.5, 0.2, 0.1):
+for threshold in (4.0, 2.0, 1.0, 0.5):
     counts = SpikeGraphConv(16, 8, threshold=threshold).forward(features, graph, T=100)
-    print(f"threshold {threshold}: {counts.mean():5.1f} spikes for each neuron")
+    print(f"threshold {threshold}: {counts.mean():4.1f} spikes for each neuron, {np.mean(counts == 0):.0%} silent")
 ```
 
 ```text
-threshold 1.0:   0.0 spikes for each neuron
-threshold 0.5:   0.8 spikes for each neuron
-threshold 0.2:   4.3 spikes for each neuron
-threshold 0.1:  10.0 spikes for each neuron
+threshold 4.0:  1.5 spikes for each neuron, 76% silent
+threshold 2.0:  4.7 spikes for each neuron, 74% silent
+threshold 1.0: 10.7 spikes for each neuron, 74% silent
+threshold 0.5: 20.1 spikes for each neuron, 73% silent
 ```
+
+About three quarters of the neurons stay silent at every threshold. Their weights add up to a negative input for
+these features, which are all positive, and a neuron cannot fire below zero.
 
 ## 3. Do the neighbours help?
 
@@ -91,7 +93,7 @@ def share_found(values):
     return np.mean(distances.argmin(axis=1) == groups[60:])
 
 
-conv = SpikeGraphConv(in_features=16, out_features=32, threshold=0.1, seed=1)
+conv = SpikeGraphConv(in_features=16, out_features=32, seed=1)
 print(f"features of the node:        {share_found(features):.0%}")
 print(f"spikes from its neighbours:  {share_found(conv.forward(features, graph, T=64)):.0%}")
 neighbours = graph @ features / graph.sum(axis=1, keepdims=True).clip(1)
@@ -112,7 +114,7 @@ the weights are random. The plain mean is the measure that a graph network has t
 ```python
 from sc_neurocore.spike_gnn import SpikeGNNLayer
 
-network = SpikeGNNLayer(layer_dims=[16, 32, 3], threshold=0.1, T=64)
+network = SpikeGNNLayer(layer_dims=[16, 32, 3], T=64)
 output = network.forward(features, graph)
 print("rounds:", network.n_layers, "output:", output.shape, "largest:", output.max())
 ```

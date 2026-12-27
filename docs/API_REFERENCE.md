@@ -53451,59 +53451,77 @@ seed : int
 ## Module `residual.blocks`
 
 ### Class `MembraneShortcutBlock`
-MS-ResNet residual block with membrane shortcut.
+Residual block whose shortcut adds to the input of the next neurons.
 
-Skips the inter-block LIF neuron. Residual connection adds
-directly to membrane potential, not to spikes.
+The input fires a first layer of neurons, its spikes go through `W1` to a second layer,
+and the spikes of that one through `W2` to the output, where the input itself is added.
+No neuron stands behind the sum, so the shortcuts of a stack form one way without a
+threshold. A neuron adds up its input, leaks, and starts again at zero after a spike.
 
 Parameters
 ----------
 n_features : int
-threshold : float
-tau_mem : float
+    Width of the input and of the output.
+threshold : float, default=1.0
+    Potential at which a neuron fires.
+tau_mem : float, default=10.0
+    Time constant of the leak in steps; the potential keeps `exp(-1 / tau_mem)`.
+seed : int, default=42
+    Seed of the random weights.
 
 - **__init__**(n_features, threshold, tau_mem, seed)
 - **forward**(x)
-  - Forward pass: x -> W1 -> LIF -> W2 -> add residual -> LIF -> spikes.
+  - Run one time step.
 - **reset**()
-  - Reset the block membrane potential to zero.
+  - Set the potentials of both layers to zero.
 
 ### Class `SEWBlock`
-SEW-ResNet block: activation-before-addition.
+Spike-element-wise block: the input is added to the spikes.
 
-spike(W@x) + x instead of spike(W@x + x).
-Prevents identity mapping issues in spiking residual networks.
+An output is 1 where the neuron fires or the input was 1. The paper adds without the limit
+at 1; the limit keeps the output a spike train.
 
 Parameters
 ----------
 n_features : int
-threshold : float
+    Width of the input and of the output.
+threshold : float, default=1.0
+    Potential at which a neuron fires; it loses this much with a spike.
+seed : int, default=42
+    Seed of the random weights.
 
 - **__init__**(n_features, threshold, seed)
 - **forward**(x)
-  - Forward: spike(W@x) + x (element-wise, clamped to &#91;0,1&#93;).
+  - Run one time step.
 - **reset**()
   - Reset the block membrane potential to zero.
 
 ### Class `DeepSNNStack`
-Stack of residual blocks for building deep SNNs.
+Residual blocks of one kind behind one another.
 
 Parameters
 ----------
 n_features : int
-n_blocks : int
-block_type : str
-    'ms' for MembraneShortcut, 'sew' for SEW.
+    Width of every block.
+n_blocks : int, default=10
+    Number of blocks; block number `i` draws its weights from the seed `42 + i`.
+block_type : str, default="ms"
+    `ms` for `MembraneShortcutBlock`, `sew` for `SEWBlock`.
+
+Raises
+------
+ValueError
+    If the kind of block is neither `ms` nor `sew`.
 
 - **__init__**(n_features, n_blocks, block_type)
 - **forward**(x)
-  - Propagate the input through every residual block in sequence.
+  - Run one time step through all blocks.
 - **reset**()
   - Reset the membrane potential of every block in the stack.
 - **n_blocks**()
   - Return the number of residual blocks in the stack.
 - **depth**()
-  - Return the effective depth (two weight layers per block).
+  - Return the number of weight matrices: two for a membrane block, one for a `sew` block.
 
 ---
 
@@ -58581,41 +58599,52 @@ list of ndarray
 ## Module `spike_gnn.spike_gnn`
 
 ### Class `SpikeGraphConv`
-Spike-based graph convolution layer.
-
-Message passing: each node aggregates spike trains from neighbours,
-applies a learned weight transform via LIF integration.
+One round of messages between neighbours.
 
 Parameters
 ----------
 in_features : int
-    Input feature dimension per node.
+    Number of features of a node.
 out_features : int
-    Output feature dimension per node.
-threshold : float
-tau_mem : float
+    Number of neurons for each node.
+threshold : float, default=1.0
+    Potential at which a neuron fires; it loses this much with a spike.
+tau_mem : float, default=10.0
+    Time constant of the leak in steps; the potential keeps `exp(-1 / tau_mem)`.
+seed : int, default=42
+    Seed of the random weights and of the spikes that the nodes send.
 
 - **__init__**(in_features, out_features, threshold, tau_mem, seed)
 - **forward**(node_features, adjacency, T)
-  - Spike-based graph convolution.
+  - Send spikes for `T` steps and count what the neurons fire.
 
 ### Class `SpikeGNNLayer`
-Multi-layer spike GNN for graph classification/regression.
+Several rounds of messages, with a readout for the whole graph.
 
 Parameters
 ----------
-layer_dims : list of int
-    &#91;in_features, hidden1, ..., out_features&#93;
-threshold : float
-T : int
-    Simulation timesteps per layer.
+layer_dims : list&#91;int&#93;
+    Numbers of features: of the input, of every round between, of the output.
+threshold : float, default=1.0
+    Threshold of the neurons in every round.
+T : int, default=8
+    Number of steps in every round.
+
+Attributes
+----------
+layer_dims : list&#91;int&#93;
+    Numbers of features: of the input, of every round between, of the output.
+threshold : float, default=1.0
+    Threshold of the neurons in every round.
+T : int, default=8
+    Number of steps in every round.
 
 - **__post_init__**()
   - Build the per-layer spiking graph-convolution stack.
 - **forward**(node_features, adjacency)
-  - Forward pass through all layers.
+  - Run all rounds.
 - **graph_classify**(node_features, adjacency)
-  - Classify a graph by global readout (sum pooling + argmax).
+  - Return the number of the output with the largest sum over all nodes.
 - **n_layers**()
   - Return the number of graph-convolution layers.
 

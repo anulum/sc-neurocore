@@ -6,14 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN residual blocks
 
-"""SNN residual blocks enabling 400+ layer deep spiking networks.
+"""Residual blocks for deep spiking networks, for the forward pass in NumPy.
 
-MembraneShortcutBlock: MS-ResNet (Hu 2024, TNNLS). Bypasses inter-block
-LIF neuron. Block dynamical isometry ensures gradient norm equality.
+`MembraneShortcutBlock` is the basic block of MS-ResNet (Hu et al., IEEE Transactions on
+Neural Networks and Learning Systems, 2024): the shortcut carries the summed input of the
+neurons past every spike. `SEWBlock` follows the spike-element-wise block (Fang et al.,
+NeurIPS 2021): the shortcut carries spikes.
 
-SEWBlock: activation-before-addition (Fang 2021, NeurIPS).
-
-Reference: MS-ResNet trained 482-layer SNN on CIFAR-10
+The blocks have random weights, no batch normalisation and no gradients.
 """
 
 from __future__ import annotations
@@ -24,16 +24,23 @@ import numpy as np
 
 
 class MembraneShortcutBlock:
-    """MS-ResNet residual block with membrane shortcut.
+    """Residual block whose shortcut adds to the input of the next neurons.
 
-    Skips the inter-block LIF neuron. Residual connection adds
-    directly to membrane potential, not to spikes.
+    The input fires a first layer of neurons, its spikes go through `W1` to a second layer,
+    and the spikes of that one through `W2` to the output, where the input itself is added.
+    No neuron stands behind the sum, so the shortcuts of a stack form one way without a
+    threshold. A neuron adds up its input, leaks, and starts again at zero after a spike.
 
     Parameters
     ----------
     n_features : int
-    threshold : float
-    tau_mem : float
+        Width of the input and of the output.
+    threshold : float, default=1.0
+        Potential at which a neuron fires.
+    tau_mem : float, default=10.0
+        Time constant of the leak in steps; the potential keeps `exp(-1 / tau_mem)`.
+    seed : int, default=42
+        Seed of the random weights.
     """
 
     def __init__(
@@ -42,46 +49,61 @@ class MembraneShortcutBlock:
         self.n_features = n_features
         self.threshold = threshold
         self.tau_mem = tau_mem
+
         rng = np.random.RandomState(seed)
         scale = np.sqrt(2.0 / n_features)
         self.W1: np.ndarray[Any, Any] = rng.randn(n_features, n_features) * scale
         self.W2: np.ndarray[Any, Any] = rng.randn(n_features, n_features) * scale
-        self._v: np.ndarray[Any, Any] = np.zeros(n_features)
+        self._v_first: np.ndarray[Any, Any] = np.zeros(n_features)
+        self._v_second: np.ndarray[Any, Any] = np.zeros(n_features)
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Forward pass: x -> W1 -> LIF -> W2 -> add residual -> LIF -> spikes."""
-        alpha = np.exp(-1.0 / self.tau_mem)
+        """Run one time step.
 
-        # First transform
-        h = self.W1 @ x
-        # LIF on hidden
-        v1 = alpha * np.zeros(self.n_features) + (1 - alpha) * h
-        s1 = (v1 >= self.threshold).astype(np.float64)
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            Input of the first neurons: spikes, or the output of the block before.
 
-        # Second transform
-        h2 = self.W2 @ s1
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The input plus `W2` times the spikes of the second neurons. These are numbers and
+            not spikes: the input of the next block or of a layer of neurons.
+        """
+        first, self._v_first = self._fire(self._v_first, x)
+        second, self._v_second = self._fire(self._v_second, self.W1 @ first)
+        output: np.ndarray[Any, Any] = x + self.W2 @ second
+        return output
 
-        # Membrane shortcut: add input directly to membrane (not spikes)
-        self._v = alpha * self._v + (1 - alpha) * (h2 + x)
-        spikes: np.ndarray[Any, Any] = (self._v >= self.threshold).astype(np.float64)
-        self._v -= spikes * self.threshold
-        return spikes
+    def _fire(
+        self, potential: np.ndarray[Any, Any], drive: np.ndarray[Any, Any]
+    ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+        """Return the spikes of one layer and its potential after them."""
+        potential = np.exp(-1.0 / self.tau_mem) * potential + drive
+        fired = potential >= self.threshold
+        return fired.astype(np.float64), np.where(fired, 0.0, potential)
 
     def reset(self) -> None:
-        """Reset the block membrane potential to zero."""
-        self._v = np.zeros(self.n_features)
+        """Set the potentials of both layers to zero."""
+        self._v_first = np.zeros(self.n_features)
+        self._v_second = np.zeros(self.n_features)
 
 
 class SEWBlock:
-    """SEW-ResNet block: activation-before-addition.
+    """Spike-element-wise block: the input is added to the spikes.
 
-    spike(W@x) + x instead of spike(W@x + x).
-    Prevents identity mapping issues in spiking residual networks.
+    An output is 1 where the neuron fires or the input was 1. The paper adds without the limit
+    at 1; the limit keeps the output a spike train.
 
     Parameters
     ----------
     n_features : int
-    threshold : float
+        Width of the input and of the output.
+    threshold : float, default=1.0
+        Potential at which a neuron fires; it loses this much with a spike.
+    seed : int, default=42
+        Seed of the random weights.
     """
 
     def __init__(self, n_features: int, threshold: float = 1.0, seed: int = 42) -> None:
@@ -92,7 +114,18 @@ class SEWBlock:
         self._v: np.ndarray[Any, Any] = np.zeros(n_features)
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Forward: spike(W@x) + x (element-wise, clamped to [0,1])."""
+        """Run one time step.
+
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            Spikes of the layer before.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The spikes of the neurons plus the input, limited to 0 to 1.
+        """
         h = self.W @ x
         self._v += h
         spikes: np.ndarray[Any, Any] = (self._v >= self.threshold).astype(np.float64)
@@ -106,17 +139,26 @@ class SEWBlock:
 
 
 class DeepSNNStack:
-    """Stack of residual blocks for building deep SNNs.
+    """Residual blocks of one kind behind one another.
 
     Parameters
     ----------
     n_features : int
-    n_blocks : int
-    block_type : str
-        'ms' for MembraneShortcut, 'sew' for SEW.
+        Width of every block.
+    n_blocks : int, default=10
+        Number of blocks; block number `i` draws its weights from the seed `42 + i`.
+    block_type : str, default="ms"
+        `ms` for `MembraneShortcutBlock`, `sew` for `SEWBlock`.
+
+    Raises
+    ------
+    ValueError
+        If the kind of block is neither `ms` nor `sew`.
     """
 
     def __init__(self, n_features: int, n_blocks: int = 10, block_type: str = "ms") -> None:
+        if block_type not in ("ms", "sew"):
+            raise ValueError(f"block_type must be 'ms' or 'sew', got {block_type!r}")
         self.blocks: list[MembraneShortcutBlock | SEWBlock] = []
         for i in range(n_blocks):
             if block_type == "ms":
@@ -125,7 +167,19 @@ class DeepSNNStack:
                 self.blocks.append(SEWBlock(n_features, seed=42 + i))
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Propagate the input through every residual block in sequence."""
+        """Run one time step through all blocks.
+
+        Parameters
+        ----------
+        x : np.ndarray[Any, Any]
+            Input of the first block.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Output of the last block: spikes of a `sew` stack; of an `ms` stack the summed input
+            for a layer of neurons behind it.
+        """
         h = x
         for block in self.blocks:
             h = block.forward(h)
@@ -143,5 +197,5 @@ class DeepSNNStack:
 
     @property
     def depth(self) -> int:
-        """Return the effective depth (two weight layers per block)."""
-        return len(self.blocks) * 2  # 2 weight layers per block
+        """Return the number of weight matrices: two for a membrane block, one for a `sew` block."""
+        return sum(2 if isinstance(block, MembraneShortcutBlock) else 1 for block in self.blocks)

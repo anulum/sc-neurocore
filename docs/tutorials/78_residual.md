@@ -53,70 +53,57 @@ spikes after each block: [38, 42, 44, 49, 54, 56, 58, 59, 59, 59, 62, 62, 63, 63
 After some twenty blocks almost all outputs are 1, and different inputs look the same. Weights from a training
 can hold a neuron back, random ones do not.
 
-## 2. The input is added to the membrane
+## 2. The input is added to the summed input
 
-`MembraneShortcutBlock` follows the idea of MS-ResNet by Hu et al.: the shortcut ends in the membrane of the
-last neurons and not behind their spikes. One call is one time step:
-
-```text
-hidden = spike((1 - a) * W1 @ x)
-v      = a * v + (1 - a) * (W2 @ hidden + x)
-output = spike(v), and v loses the threshold where it fires      with a = exp(-1 / tau_mem)
-```
-
-The potential is a running mean, and an input spike adds only `1 - a`, about a tenth with the default
-`tau_mem`. So the threshold must be far below 1:
-
-```python
-from sc_neurocore.residual import MembraneShortcutBlock
-
-for threshold in (1.0, 0.5, 0.2, 0.1):
-    block = MembraneShortcutBlock(n_features=64, threshold=threshold)
-    counts = [int(block.forward(x).sum()) for _ in range(12)]
-    print(f"threshold {threshold}: {counts}")
-```
+`MembraneShortcutBlock` is the basic block of MS-ResNet by Hu et al. The neurons stand at the beginning of the
+branch and not behind the sum, so nothing on the shortcut has to pass a threshold. One call is one time step:
 
 ```text
-threshold 1.0: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-threshold 0.5: [0, 0, 0, 0, 0, 0, 31, 0, 0, 0, 0, 0]
-threshold 0.2: [0, 0, 31, 0, 31, 0, 31, 0, 0, 31, 0, 31]
-threshold 0.1: [15, 27, 30, 27, 27, 30, 29, 28, 29, 25, 31, 29]
+u1 = a * u1 + x             first  = spike(u1)
+u2 = a * u2 + W1 @ first    second = spike(u2)
+output = x + W2 @ second
 ```
 
-- At 1.0, the default, a block that gets zeros and ones cannot fire through its shortcut, and the hidden
-  neurons do not fire either.
-- At 0.5 only the shortcut works: the neurons with an input fire together every seventh step.
-- At 0.2 they fire more often, and still only the shortcut works.
-- At 0.1 the hidden neurons take part, and the output is no longer a copy of the input.
+Here `a = exp(-1 / tau_mem)`, and a potential starts again at zero after a spike. The output holds numbers and
+not spikes: it is the summed input of the next block. A layer of neurons behind the last block turns it into
+spikes.
 
-`DeepSNNStack(..., block_type="ms")` builds its blocks with the default threshold, so it is silent. Build a stack
-with a threshold of your own:
+What the branch adds is its weights. The example measures how much of the input is left in the output of the
+blocks 1, 5, 10 and 20, as the correlation with the input over 50 steps, for branches of different strength:
 
 ```python
-def spikes_after(blocks, steps=50):
-    """Mean number of spikes for each step after each block."""
-    totals = np.zeros(len(blocks))
+def likeness(strength, steps=50):
+    """Correlate the input with the sum of the outputs of four blocks."""
+    stack = DeepSNNStack(n_features=64, n_blocks=20, block_type="ms")
+    for block in stack.blocks:
+        block.W2 *= strength
+    totals = np.zeros((20, 64))
     for _ in range(steps):
         signal = x
-        for number, block in enumerate(blocks):
+        for number, block in enumerate(stack.blocks):
             signal = block.forward(signal)
-            totals[number] += signal.sum()
-    return totals / steps
+            totals[number] += signal
+    return [f"{np.corrcoef(x, totals[number])[0, 1]:.2f}" for number in (0, 4, 9, 19)]
 
 
-silent = DeepSNNStack(n_features=64, n_blocks=20, block_type="ms")
-blocks = [MembraneShortcutBlock(64, threshold=0.1, seed=number) for number in range(20)]
-print("default threshold:", spikes_after(silent.blocks)[[0, 4, 9, 19]])
-print("threshold 0.1:    ", spikes_after(blocks)[[0, 4, 9, 19]].round(0))
+for strength in (0.0, 0.1, 0.3, 1.0):
+    print(f"branch times {strength}: {likeness(strength)}")
 ```
 
 ```text
-default threshold: [0. 0. 0. 0.]
-threshold 0.1:     [28. 15.  8.  0.]
+branch times 0.0: ['1.00', '1.00', '1.00', '1.00']
+branch times 0.1: ['0.99', '0.98', '0.96', '0.93']
+branch times 0.3: ['0.91', '0.81', '0.71', '0.58']
+branch times 1.0: ['0.49', '0.24', '0.12', '0.07']
 ```
 
-The four numbers belong to the blocks 1, 5, 10 and 20. With random weights the signal fades here in spite of the
-shortcut, while it fills up in section 1. A shortcut keeps a way open; the weights still have to be trained.
+- A branch without weight changes nothing, whatever the depth. That is the way through that the paper wants.
+- Small branches change the input a little in each block. A training starts well from there.
+- Random weights of full size, the default, bury the input under what twenty branches add. The paper keeps the
+  sums in bounds with a batch normalisation, which these blocks do not have.
+
+The paper uses a threshold of 0.5 and keeps a quarter of the potential from step to step. That is
+`threshold=0.5, tau_mem=0.72` here; the defaults are 1.0 and 10.
 
 ## 3. Training
 
@@ -124,14 +111,14 @@ The blocks have no gradients and no training. `W1`, `W2` and `W` are NumPy array
 train a deep network write the same lines with the cells of `sc_neurocore.training`, which have surrogate
 gradients, and compare it with a network of the same size without shortcuts.
 
-`stack.depth` counts two layers for each block. That is right for the membrane block; the spike-element-wise block
-has one weight matrix.
+`stack.depth` counts the weight matrices: two for each membrane block, one for each spike-element-wise block.
 
-| | Spikes added (`SEWBlock`) | Membrane (`MembraneShortcutBlock`) |
+| | Spikes added (`SEWBlock`) | Summed input (`MembraneShortcutBlock`) |
 |---|---|---|
 | weight matrices | 1 | 2 |
-| state between steps | the potential | the potential of the last neurons |
-| shortcut in a circuit | an OR gate for each output | one more addend for each neuron |
+| state between steps | one potential for each output | two potentials for each output |
+| output | spikes | numbers, the input of the next neurons |
+| shortcut in a circuit | an OR gate for each output | an adder for each output |
 
 Call `reset()` on a block or a stack before a new sample.
 

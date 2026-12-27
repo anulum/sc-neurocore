@@ -201,14 +201,14 @@
 - [Spike DSP](https://anulum.github.io/sc-neurocore/api/spike_dsp/): FIR/IIR filters, FFT, wavelet decomposition — all in spike domain.
 - [Spike Codec](https://anulum.github.io/sc-neurocore/api/spike_codec/): The catalogue covers eight families and 18 variants for binary spike rasters, numeric electrode waveforms, stateful lossless streams and detected events with band power.
 - [Spike Codec Wire Formats](https://anulum.github.io/sc-neurocore/reference/spike_codec_wire_formats/): This reference describes the current Python formats and the real Rust components used by those interfaces.
-- [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Graph neural networks where messages are spike trains instead of float vectors.
+- [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Each node of a graph sends spikes to its neighbours, and its neurons fire for what they hear.
 - [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/api/symbolic/): Turing-complete symbolic computation using only spiking neurons.
 - [Energy Accounting](https://anulum.github.io/sc-neurocore/api/energy_accounting/): EnergyAccountant estimates the energy of a run from its spike counts.
 - [Auto-Critical](https://anulum.github.io/sc-neurocore/api/reservoir/): Liquid State Machine with mean-field auto-criticality tuning.
 - [Spike Normalisation](https://anulum.github.io/sc-neurocore/api/spike_norm/): 5 SNN-specific batch normalisation variants that handle temporal dynamics and threshold interaction.
 - [Knowledge Distillation](https://anulum.github.io/sc-neurocore/api/distillation/): SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.
 - [QAT](https://anulum.github.io/sc-neurocore/api/qat/): Train SNNs through quantisation using straight-through estimators (STE).
-- [Residual Blocks](https://anulum.github.io/sc-neurocore/api/residual/): SNN residual blocks for building 400+ layer deep spiking networks.
+- [Residual Blocks](https://anulum.github.io/sc-neurocore/api/residual/): Shortcuts for deep spiking networks, for the forward pass in NumPy.
 - [Contrastive SSL](https://anulum.github.io/sc-neurocore/api/contrastive/): Self-supervised learning for SNNs without labelled data.
 - [Transfer Learning](https://anulum.github.io/sc-neurocore/api/transfer/): The transfer package provides validated checkpoint serialisation plus layer freezing helpers for SNN transfer-learning workflows.
 - [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): A layer of spiking neurons whose membrane equation is integrated with adaptive steps.

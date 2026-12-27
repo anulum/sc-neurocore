@@ -1,42 +1,41 @@
 # Spike GNN — Graph Neural Networks with Spike Messages
 
-Graph neural networks where messages are spike trains instead of float vectors. Nodes are spiking neuron populations. Aggregation via normalized neighborhood summation, followed by LIF integration.
+Each node of a graph sends spikes to its neighbours, and its neurons fire for what they hear. The weights are
+random; there is no training and no export to hardware.
 
-## Architecture
+## One round
 
-Each `SpikeGraphConv` layer performs:
+`SpikeGraphConv.forward` repeats three steps `T` times, with `a = exp(-1 / tau_mem)`:
 
-1. **Message passing:** `h_agg = (A @ X) / deg` — aggregate neighbor features
-2. **Linear projection:** `h_proj = h_agg @ W^T` — learned weight transform
-3. **LIF integration:** Over T timesteps, rate-coded input drives LIF neurons. Output = spike counts per node.
+1. **Send:** `sent = random < X`, a spike for every feature with the feature as its probability.
+2. **Average:** `message = (A @ sent) / degree`, the mean over the neighbours. A node without neighbours gets zero.
+3. **Fire:** `v = a * v + message @ W.T`; a neuron at the threshold counts a spike and loses the threshold.
 
-`SpikeGNNLayer` stacks multiple `SpikeGraphConv` layers with inter-layer spike count normalization.
+It returns the counts with the shape `(nodes, out_features)`. The spikes are drawn from the seed of the layer, so
+the same call gives the same counts.
 
-The implementation is deterministic for a fixed layer seed. `SpikeGraphConv.forward`
-normalizes each node's neighbor aggregate by clipped in-degree, projects through
-the learned weight matrix, runs a rate-coded LIF loop for `T` timesteps, and
-returns non-negative spike counts with shape `(n_nodes, out_features)`.
+`SpikeGNNLayer` runs several rounds and divides the counts of each by the largest one. `graph_classify` sums the
+last output over all nodes and returns the number of the largest sum.
 
-## Components
+## Parameters
 
-- **`SpikeGraphConv`** — Single spike-based graph convolution layer.
-
-| Parameter | Default | Meaning |
-|-----------|---------|---------|
-| `in_features` | (required) | Input dimension per node |
-| `out_features` | (required) | Output dimension per node |
-| `threshold` | 1.0 | LIF spike threshold |
-| `tau_mem` | 10.0 | Membrane time constant |
-
-- **`SpikeGNNLayer`** — Multi-layer spike GNN for graph classification.
+`SpikeGraphConv`:
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
-| `layer_dims` | (required) | [in, hidden, ..., out] dimensions |
-| `threshold` | 1.0 | LIF threshold for all layers |
-| `T` | 8 | Simulation timesteps per layer |
+| `in_features` | (required) | Features of a node, values from 0 to 1 |
+| `out_features` | (required) | Neurons for each node |
+| `threshold` | 1.0 | Potential at which a neuron fires |
+| `tau_mem` | 10.0 | Time constant of the leak in steps |
+| `seed` | 42 | Seed of the weights and of the spikes sent |
 
-Methods: `forward(node_features, adjacency)`, `graph_classify(node_features, adjacency)`.
+`SpikeGNNLayer`:
+
+| Parameter | Default | Meaning |
+|-----------|---------|---------|
+| `layer_dims` | (required) | Features of the input, of every round between, of the output |
+| `threshold` | 1.0 | Threshold in every round |
+| `T` | 8 | Steps in every round |
 
 ## Usage
 
@@ -44,19 +43,20 @@ Methods: `forward(node_features, adjacency)`, `graph_classify(node_features, adj
 from sc_neurocore.spike_gnn.spike_gnn import SpikeGraphConv, SpikeGNNLayer
 import numpy as np
 
-# Single layer
+# One round
 conv = SpikeGraphConv(in_features=16, out_features=8)
 adj = np.array([[0, 1, 1], [1, 0, 0], [1, 0, 0]])
 features = np.random.rand(3, 16)
-output = conv.forward(features, adj, T=8)  # (3, 8) spike counts
+output = conv.forward(features, adj, T=8)  # spike counts, shape (3, 8)
 
-# Multi-layer graph classifier
+# Several rounds and one answer for the graph
 gnn = SpikeGNNLayer(layer_dims=[16, 8, 4], threshold=1.0, T=8)
 label = gnn.graph_classify(features, adj)
 print(f"Predicted class: {label}")
 ```
 
-**Reference:** SGNNBench (2025) — 9 SGNN architectures benchmarked.
+**Compare:** Z. Zhu et al., Spiking graph convolutional networks, IJCAI 2022. There the features are averaged
+first and the mean is turned into spikes; one network averages several times before one layer of neurons.
 
 See [Tutorial 73: Spike GNN](../tutorials/73_spike_gnn.md).
 

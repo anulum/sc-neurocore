@@ -6,13 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-native graph neural networks
 
-"""Graph neural networks where messages are spike trains.
+"""Graph networks whose messages are spikes, for the forward pass in NumPy.
 
-Nodes are spiking neuron populations. Messages = spike volleys.
-Aggregation = coincidence detection (AND gates in SC domain).
-Natural fit for stochastic computing FPGA deployment.
+In every step a node sends spikes for its features, takes the mean of the spikes of its
+neighbours, and weights them into leaky neurons that fire. Compare Zhu et al., Spiking graph
+convolutional networks, IJCAI 2022: there the features are averaged first and the mean is
+turned into spikes, and one network averages several times before one layer of neurons.
 
-Reference: SGNNBench (2025) — 9 SGNN architectures benchmarked
+The weights are random, and there is no training here.
 """
 
 from __future__ import annotations
@@ -25,19 +26,20 @@ import numpy as np
 
 
 class SpikeGraphConv:
-    """Spike-based graph convolution layer.
-
-    Message passing: each node aggregates spike trains from neighbours,
-    applies a learned weight transform via LIF integration.
+    """One round of messages between neighbours.
 
     Parameters
     ----------
     in_features : int
-        Input feature dimension per node.
+        Number of features of a node.
     out_features : int
-        Output feature dimension per node.
-    threshold : float
-    tau_mem : float
+        Number of neurons for each node.
+    threshold : float, default=1.0
+        Potential at which a neuron fires; it loses this much with a spike.
+    tau_mem : float, default=10.0
+        Time constant of the leak in steps; the potential keeps `exp(-1 / tau_mem)`.
+    seed : int, default=42
+        Seed of the random weights and of the spikes that the nodes send.
     """
 
     def __init__(
@@ -52,6 +54,7 @@ class SpikeGraphConv:
         self.out_features = out_features
         self.threshold = threshold
         self.tau_mem = tau_mem
+        self.seed = seed
 
         rng = np.random.RandomState(seed)
         self.W = rng.randn(out_features, in_features) * np.sqrt(2.0 / in_features)
@@ -62,62 +65,61 @@ class SpikeGraphConv:
         adjacency: np.ndarray[Any, Any],
         T: int = 8,
     ) -> np.ndarray[Any, Any]:
-        """Spike-based graph convolution.
+        """Send spikes for `T` steps and count what the neurons fire.
 
         Parameters
         ----------
-        node_features : ndarray of shape (N_nodes, in_features)
-            Node features in [0, 1] (spike rates or encoded features).
-        adjacency : ndarray of shape (N_nodes, N_nodes)
-            Binary adjacency matrix (1 = edge, 0 = no edge).
-        T : int
-            Number of simulation timesteps.
+        node_features : np.ndarray[Any, Any]
+            One row for each node: the probability of a spike in a step, 0 to 1. A value above 1
+            counts as 1, a negative one as 0.
+        adjacency : np.ndarray[Any, Any]
+            Square matrix, 1 in row `i` and column `j` where node `i` hears node `j`.
+        T : int, default=8
+            Number of steps.
 
         Returns
         -------
-        ndarray of shape (N_nodes, out_features)
-            Output spike counts per node per feature.
+        np.ndarray[Any, Any]
+            Spike counts, one row for each node and one column for each neuron. The same call
+            gives the same counts again, because the spikes are drawn from `seed`.
         """
-        N = node_features.shape[0]
-        rng = np.random.RandomState(42)
+        rng = np.random.default_rng(self.seed)
+        heard = np.clip(adjacency.sum(axis=1, keepdims=True), 1, None)
+        leak = np.exp(-1.0 / self.tau_mem)
 
-        # Aggregate neighbour features (message passing)
-        degree = adjacency.sum(axis=1, keepdims=True)
-        degree = np.clip(degree, 1, None)
-        aggregated = (adjacency @ node_features) / degree
-
-        # Project through weight matrix
-        projected = aggregated @ self.W.T
-
-        # LIF integration over T timesteps
-        v = np.zeros((N, self.out_features))
-        spike_counts = np.zeros((N, self.out_features))
-        alpha = np.exp(-1.0 / self.tau_mem)
-
-        for t in range(T):
-            # Rate-code input: spike with probability proportional to projected value
-            input_spikes = (rng.random(projected.shape) < np.clip(projected, 0, 1)).astype(
-                np.float64
-            )
-            v = alpha * v + (1 - alpha) * input_spikes
-            spikes = (v >= self.threshold).astype(np.float64)
-            v -= spikes * self.threshold
+        potential = np.zeros((node_features.shape[0], self.out_features))
+        spike_counts = np.zeros_like(potential)
+        for _ in range(T):
+            sent = (rng.random(node_features.shape) < node_features).astype(np.float64)
+            message = adjacency @ sent / heard
+            potential = leak * potential + message @ self.W.T
+            spikes = (potential >= self.threshold).astype(np.float64)
+            potential -= spikes * self.threshold
             spike_counts += spikes
-
         return spike_counts
 
 
 @dataclass
 class SpikeGNNLayer:
-    """Multi-layer spike GNN for graph classification/regression.
+    """Several rounds of messages, with a readout for the whole graph.
 
     Parameters
     ----------
-    layer_dims : list of int
-        [in_features, hidden1, ..., out_features]
-    threshold : float
-    T : int
-        Simulation timesteps per layer.
+    layer_dims : list[int]
+        Numbers of features: of the input, of every round between, of the output.
+    threshold : float, default=1.0
+        Threshold of the neurons in every round.
+    T : int, default=8
+        Number of steps in every round.
+
+    Attributes
+    ----------
+    layer_dims : list[int]
+        Numbers of features: of the input, of every round between, of the output.
+    threshold : float, default=1.0
+        Threshold of the neurons in every round.
+    T : int, default=8
+        Number of steps in every round.
     """
 
     layer_dims: list[int]
@@ -140,21 +142,24 @@ class SpikeGNNLayer:
     def forward(
         self, node_features: np.ndarray[Any, Any], adjacency: np.ndarray[Any, Any]
     ) -> np.ndarray[Any, Any]:
-        """Forward pass through all layers.
+        """Run all rounds.
 
         Parameters
         ----------
-        node_features : ndarray of shape (N_nodes, in_features)
-        adjacency : ndarray of shape (N_nodes, N_nodes)
+        node_features : np.ndarray[Any, Any]
+            One row for each node, values from 0 to 1.
+        adjacency : np.ndarray[Any, Any]
+            Square matrix, 1 in row `i` and column `j` where node `i` hears node `j`.
 
         Returns
         -------
-        ndarray of shape (N_nodes, out_features)
+        np.ndarray[Any, Any]
+            Spike counts of the last round, divided by the largest one, one row for each node.
+            The counts of every round are divided so before the next round takes them.
         """
         h = node_features
         for conv in self.convs:
             h = conv.forward(h, adjacency, T=self.T)
-            # Normalise spike counts to [0, 1] for next layer
             max_val = h.max()
             if max_val > 0:
                 h = h / max_val
@@ -163,7 +168,20 @@ class SpikeGNNLayer:
     def graph_classify(
         self, node_features: np.ndarray[Any, Any], adjacency: np.ndarray[Any, Any]
     ) -> int:
-        """Classify a graph by global readout (sum pooling + argmax)."""
+        """Return the number of the output with the largest sum over all nodes.
+
+        Parameters
+        ----------
+        node_features : np.ndarray[Any, Any]
+            One row for each node, values from 0 to 1.
+        adjacency : np.ndarray[Any, Any]
+            Square matrix, 1 in row `i` and column `j` where node `i` hears node `j`.
+
+        Returns
+        -------
+        int
+            Number of the output; the first one where several are equal.
+        """
         node_out = self.forward(node_features, adjacency)
         graph_vec = node_out.sum(axis=0)
         return int(np.argmax(graph_vec))

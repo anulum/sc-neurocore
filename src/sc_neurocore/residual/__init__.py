@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN residual blocks for deep spiking networks
 
-"""SNN residual learning: MS-ResNet, SEW, pre-activation blocks. 400+ layer SNNs."""
+"""Residual blocks for spiking networks: a shortcut for summed input (MS) or for spikes (SEW)."""
 
 from .blocks import MembraneShortcutBlock, SEWBlock, DeepSNNStack
 

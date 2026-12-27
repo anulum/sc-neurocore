@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-native graph neural networks
 
-"""Spike-based GNN: message passing with spike trains instead of float vectors."""
+"""Graph networks whose nodes send spikes to their neighbours."""
 
 from .spike_gnn import SpikeGNNLayer, SpikeGraphConv
 

@@ -6,46 +6,55 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSpikeGNNLayer from former test_spike_gnn.py
 
-"""Focused suite: TestSpikeGNNLayer from former test_spike_gnn.py."""
+"""Test several rounds of spike messages and the readout for a whole graph."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.spike_gnn import (
-    SpikeGNNLayer,
-)
-from tests.spike_gnn_support import (
-    _triangle_graph,
-)
+
+from sc_neurocore.spike_gnn import SpikeGNNLayer
 
 
-class TestSpikeGNNLayer:
-    """The spiking GNN layer and graph classification."""
+def chain(nodes: int) -> np.ndarray[tuple[int, int], np.dtype[np.float64]]:
+    """Give a graph in which every node hears the ones beside it."""
+    graph = np.zeros((nodes, nodes))
+    for node in range(nodes - 1):
+        graph[node, node + 1] = graph[node + 1, node] = 1.0
+    return graph
 
-    def test_forward(self) -> None:
-        """A two-layer GNN gives one output row per node."""
-        features, adj = _triangle_graph()
-        gnn = SpikeGNNLayer([8, 4, 2], T=4)
-        out = gnn.forward(features, adj)
-        assert out.shape == (3, 2)
-        assert gnn.n_layers == 2
 
-    def test_graph_classify(self) -> None:
-        """Graph classification returns a valid class index."""
-        features, adj = _triangle_graph()
-        gnn = SpikeGNNLayer([8, 4, 3], T=4)
-        cls = gnn.graph_classify(features, adj)
-        assert 0 <= cls < 3
+def test_a_signal_moves_one_node_in_each_round() -> None:
+    """After three rounds a signal of the first node has reached the fourth and no further."""
+    network = SpikeGNNLayer([1, 1, 1, 1], T=50)
+    for conv in network.convs:
+        conv.W[:] = 1.0
+    signal = np.zeros((6, 1))
+    signal[0] = 1.0
+    output = network.forward(signal, chain(6))[:, 0]
+    assert network.n_layers == 3
+    np.testing.assert_array_equal(output > 0, [False, True, False, True, False, False])
 
-    def test_single_layer(self) -> None:
-        """A single-layer GNN gives the layer's output width."""
-        features, adj = _triangle_graph()
-        gnn = SpikeGNNLayer([8, 4], T=4)
-        out = gnn.forward(features, adj)
-        assert out.shape == (3, 4)
 
-    def test_forward_scales_each_layer_to_a_unit_peak(self) -> None:
-        """Strongly driven nodes spike, and each layer's spike counts are scaled so that the largest is 1."""
-        layer = SpikeGNNLayer(layer_dims=[4, 6, 3], threshold=0.1, T=8)
-        out = layer.forward(np.full((5, 4), 5.0), np.ones((5, 5)))
-        assert out.max() == 1.0
+def test_the_counts_of_the_last_round_are_divided_by_the_largest() -> None:
+    """The default network answers, and its largest output is 1."""
+    features = np.random.default_rng(6).random((12, 8))
+    output = SpikeGNNLayer([8, 16, 4]).forward(features, chain(12))
+    assert output.shape == (12, 4)
+    assert output.min() >= 0.0
+    assert output.max() == 1.0
+
+
+def test_a_graph_without_a_signal_stays_silent() -> None:
+    """Without a spike the counts stay zero and nothing is divided by zero."""
+    output = SpikeGNNLayer([2, 3, 2]).forward(np.zeros((4, 2)), chain(4))
+    np.testing.assert_array_equal(output, np.zeros((4, 2)))
+
+
+def test_the_readout_names_the_output_with_the_largest_sum() -> None:
+    """The weights decide the class: a feature drives the output that it is tied to."""
+    network = SpikeGNNLayer([3, 3], T=20)
+    network.convs[0].W[:] = np.eye(3)
+    for wanted in range(3):
+        features = np.zeros((5, 3))
+        features[:, wanted] = 1.0
+        assert network.graph_classify(features, chain(5)) == wanted
