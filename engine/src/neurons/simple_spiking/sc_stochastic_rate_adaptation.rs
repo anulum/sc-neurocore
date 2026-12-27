@@ -28,7 +28,7 @@ pub struct SCStochasticRateAdaptationNeuron {
     /// Rate-to-adaptation coupling (current/Hz).
     pub delta_a: f64,
     /// Runge-Kutta step (ms); the spike probability over it is
-    /// `1 - exp(-rate * dt / 1000)` with the rate in Hz.
+    /// `1 - exp(-rate * dt / 1000)` with the rate in Hz, computed so that a small one stays exact.
     pub dt: f64,
     rng: Xoshiro256PlusPlus,
 }
@@ -60,17 +60,35 @@ impl SCStochasticRateAdaptationNeuron {
         }
     }
 
-    fn rhs(&self, current: f64, a: f64) -> (f64, f64) {
+    /// Derivative of the adaptation and the rate at one stage, or `None` where the adaptation
+    /// is negative or not finite.
+    fn rhs(&self, current: f64, a: f64) -> Option<(f64, f64)> {
+        if !a.is_finite() || a < 0.0 {
+            return None;
+        }
         let rate = self.rate(current, a);
-        (-a / self.tau_a + self.delta_a * rate, rate)
+        Some((-a / self.tau_a + self.delta_a * rate, rate))
+    }
+
+    /// The adaptation after one Runge-Kutta step and the spike probability over it.
+    fn candidate(&self, current: f64) -> Option<(f64, f64)> {
+        let (k1, r1) = self.rhs(current, self.a)?;
+        let (k2, r2) = self.rhs(current, self.a + 0.5 * self.dt * k1)?;
+        let (k3, r3) = self.rhs(current, self.a + 0.5 * self.dt * k2)?;
+        let (k4, r4) = self.rhs(current, self.a + self.dt * k3)?;
+        let next_a = self.a + self.dt / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+        let hazard = (r1 + 2.0 * r2 + 2.0 * r3 + r4) / 6.0 * self.dt / 1000.0;
+        (next_a.is_finite() && next_a >= 0.0 && hazard.is_finite())
+            .then(|| (next_a, -(-hazard).exp_m1()))
     }
 
     /// Advance with an explicit uniform variate; returns `-1` on invalid input.
     ///
     /// One classical Runge-Kutta step of `dt` advances `a`; the mean of the four stage rates
     /// gives the spike probability, and the result is 1 when `uniform` is below it. A
-    /// `uniform` outside `[0, 1)`, an invalid state or parameter, or an invalid result
-    /// returns -1 and leaves `a` unchanged.
+    /// `uniform` outside `[0, 1)`, an invalid state or parameter, an adaptation that is negative
+    /// or not finite at a stage or after the step, or a rate beyond the numbers returns -1 and
+    /// leaves `a` unchanged.
     pub fn step_with_uniform(&mut self, current: f64, uniform: f64) -> i32 {
         if !self.valid()
             || !current.is_finite()
@@ -79,20 +97,9 @@ impl SCStochasticRateAdaptationNeuron {
         {
             return -1;
         }
-        let (k1, r1) = self.rhs(current, self.a);
-        let (k2, r2) = self.rhs(current, self.a + 0.5 * self.dt * k1);
-        let (k3, r3) = self.rhs(current, self.a + 0.5 * self.dt * k2);
-        let (k4, r4) = self.rhs(current, self.a + self.dt * k3);
-        let next_a = self.a + self.dt / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
-        let rate = (r1 + 2.0 * r2 + 2.0 * r3 + r4) / 6.0;
-        let probability = 1.0 - (-rate * self.dt / 1000.0).exp();
-        if !next_a.is_finite()
-            || next_a < 0.0
-            || !probability.is_finite()
-            || !(0.0..=1.0).contains(&probability)
-        {
+        let Some((next_a, probability)) = self.candidate(current) else {
             return -1;
-        }
+        };
         self.a = next_a;
         i32::from(uniform < probability)
     }
@@ -143,5 +150,27 @@ mod tests {
             right.step_with_uniform(20.0, 0.01)
         );
         assert_eq!(left.a, right.a);
+    }
+
+    #[test]
+    fn a_stage_or_a_rate_out_of_the_model_is_refused() {
+        let mut coarse = SCStochasticRateAdaptationNeuron::new(1);
+        (coarse.a, coarse.tau_a, coarse.dt, coarse.delta_a) = (10.0, 1.0, 10.0, 0.0);
+        let mut steep = SCStochasticRateAdaptationNeuron::new(1);
+        (steep.f_max, steep.delta_a) = (1.7e308, 0.0);
+        for (mut neuron, current) in [(coarse, 0.0), (steep, 1.0e3)] {
+            let before = neuron.a;
+            assert_eq!(neuron.step_with_uniform(current, 0.5), -1, "{neuron:?}");
+            assert_eq!(neuron.a, before);
+        }
+    }
+
+    #[test]
+    fn a_hazard_below_the_resolution_of_one_still_draws_an_event() {
+        let mut neuron = SCStochasticRateAdaptationNeuron::new(1);
+        neuron.f_max = 1.0e-39;
+        assert_eq!(neuron.step_with_uniform(20.0, 0.0), 1);
+        neuron.reset();
+        assert_eq!(neuron.step_with_uniform(20.0, 1.0e-30), 0);
     }
 }

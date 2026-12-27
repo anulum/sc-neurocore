@@ -24,6 +24,7 @@ from tests.rate_model_batches import BATCHES, REFUSED
 
 _COMPILED = ("go", "mojo")
 _WRAPPERS = (*_COMPILED, "julia")
+_LANES = ("python", "rust", *_WRAPPERS)
 _EVERY_TRACE = [(model, name) for model, batch in BATCHES.items() for name in batch.traces]
 
 
@@ -57,9 +58,8 @@ def _traces(model: str, currents: list[float]) -> dict[str, list[float]]:
     return {"currents": currents}
 
 
-@pytest.mark.parametrize(
-    ("case", "lane"), [(case, lane) for case, batch in REFUSED.items() for lane in batch.lanes]
-)
+@pytest.mark.parametrize("lane", _LANES)
+@pytest.mark.parametrize("case", REFUSED)
 def test_a_state_that_the_model_refuses_ends_the_batch_on_every_backend(
     case: str, lane: str
 ) -> None:
@@ -99,7 +99,7 @@ def test_a_wrapper_names_the_refused_state(case: str, lane: str) -> None:
         _wrapper(lane, batch.model)(**arguments, **_traces(batch.model, [batch.current]))
 
 
-@pytest.mark.parametrize("lane", ("python", "julia", "go", "mojo"))
+@pytest.mark.parametrize("lane", _LANES)
 def test_the_triangular_recurrence_refuses_a_state_beyond_the_numbers(lane: str) -> None:
     """Its Python model has the other contract: a state out of range is a floating-point error."""
     _need("sc_triangular_mckean", lane)

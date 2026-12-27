@@ -9,6 +9,7 @@
 //! Python binding for the SCTriangularMcKean piecewise-linear neuron.
 
 use numpy::{IntoPyArray, PyArray1};
+use pyo3::exceptions::{PyFloatingPointError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -32,6 +33,11 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// reference (the piecewise-linear right-hand side is exact arithmetic —
 /// additions, multiplications and branch selection, no transcendental functions —
 /// and a two-dimensional autonomous flow cannot be chaotic).
+///
+/// # Errors
+///
+/// `ValueError` for a parameter, state or current out of the contract, `FloatingPointError`
+/// when the state stops being finite.
 #[pyfunction]
 #[pyo3(signature = (v0, w0, a, epsilon, gamma, dt, v_peak, n_steps, current))]
 #[allow(clippy::too_many_arguments)]
@@ -46,7 +52,7 @@ fn py_sc_triangular_mckean_simulate<'py>(
     v_peak: f64,
     n_steps: usize,
     current: f64,
-) -> (Bound<'py, PyArray1<f64>>, i64, f64, f64) {
+) -> PyResult<(Bound<'py, PyArray1<f64>>, i64, f64, f64)> {
     let mut neuron = SCTriangularMcKeanNeuron {
         v: v0,
         w: w0,
@@ -56,6 +62,13 @@ fn py_sc_triangular_mckean_simulate<'py>(
         dt,
         v_peak,
     };
-    let (trace, spikes) = neuron.simulate(n_steps, current);
-    (trace.into_pyarray(py), spikes, neuron.v, neuron.w)
+    if !neuron.valid_numeric_contract() || !current.is_finite() {
+        return Err(PyValueError::new_err(
+            "invalid SC triangular McKean state, parameter or current",
+        ));
+    }
+    let (trace, spikes) = neuron
+        .try_simulate(n_steps, current)
+        .map_err(PyFloatingPointError::new_err)?;
+    Ok((trace.into_pyarray(py), spikes, neuron.v, neuron.w))
 }

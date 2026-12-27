@@ -2013,6 +2013,7 @@
           "attribution": "class_name",
           "changed": [
             "benchmarks/_non_resetting_lif_benchmark.py",
+            "engine/src/bindings/sc_triangular_mckean.rs",
             "engine/src/neurons/simple_spiking/sc_triangular_mckean.rs",
             "src/sc_neurocore/accel/sc_triangular_mckean.py",
             "src/sc_neurocore/neurons/models/sc_triangular_mckean.py"

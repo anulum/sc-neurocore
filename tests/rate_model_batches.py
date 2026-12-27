@@ -72,19 +72,13 @@ class RefusedBatch:
         State and parameters that differ from the defaults of the model.
     current : float
         The drive of the step that is refused.
-    lanes : tuple[str, ...], default=("python", "rust", "julia", "go", "mojo")
-        The backends that notice it.
     """
 
     model: str
     changed: dict[str, float]
     current: float
-    lanes: tuple[str, ...] = ("python", "rust", "julia", "go", "mojo")
 
 
-_WITHOUT_ENGINE = ("python", "julia", "go", "mojo")
-
-#: The compiled engine looks only at the end of a Runge-Kutta step, not at the stages within it.
 REFUSED = {
     "Benda-Herz phase beyond one event in a step": RefusedBatch("benda_herz", {}, 1.0e8),
     "Benda-Herz onset rate beyond the numbers": RefusedBatch(
@@ -94,10 +88,10 @@ REFUSED = {
         "benda_herz", {"onset_gain": 1.0e150, "adaptation_slope": 1.0e10}, 1.0e300
     ),
     "Benda-Herz adaptation below zero within a step": RefusedBatch(
-        "benda_herz", {"a": 1.0, "tau_a": 0.1, "dt": 0.3}, 0.0, _WITHOUT_ENGINE
+        "benda_herz", {"a": 1.0, "tau_a": 0.1, "dt": 0.3}, 0.0
     ),
     "Benda-Herz effective current beyond the numbers": RefusedBatch(
-        "benda_herz", {"a": 1.7e308, "adaptation_slope": 0.0}, -1.7e308, _WITHOUT_ENGINE
+        "benda_herz", {"a": 1.7e308, "adaptation_slope": 0.0}, -1.7e308
     ),
     "SC rate adaptation beyond the numbers": RefusedBatch(
         "sc_stochastic_rate_adaptation", {"f_max": 1.0e200, "delta_a": 1.0e200}, 100.0
@@ -106,7 +100,6 @@ REFUSED = {
         "sc_stochastic_rate_adaptation",
         {"a": 10.0, "tau_a": 1.0, "delta_a": 0.0, "dt": 10.0},
         0.0,
-        _WITHOUT_ENGINE,
     ),
     "McKean voltage beyond its bound": RefusedBatch("mckean", {}, 1.0e9),
     "McKean voltage beyond the numbers": RefusedBatch("mckean", {}, 1.0e308),

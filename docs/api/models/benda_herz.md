@@ -26,5 +26,4 @@ Five-runtime dispatch is available through
 `sc_neurocore.accel.benda_herz.simulate_benda_herz`. A refused argument and a
 state that leaves the range of the model end the batch with a `ValueError`: an
 adaptation below zero or beyond the numbers, also within a Runge-Kutta step,
-and a phase with more than one event in a step. The Rust backend looks only at
-the end of a step, not at the stages within it.
+and a phase with more than one event in a step.

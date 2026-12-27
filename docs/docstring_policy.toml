@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6488
+expected_file_count = 6489
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25723,6 +25723,10 @@ rationale = "Lanes of the SC triangular McKean recurrence."
 [[file]]
 path = "tests/test_izhikevich_integrator_paths.py"
 rationale = "Integrators, refusals and state of SCIzhikevichNeuron."
+
+[[file]]
+path = "tests/test_mckean_engine_binding.py"
+rationale = "Exported triangular McKean function of the engine."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

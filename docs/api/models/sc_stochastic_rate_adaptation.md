@@ -22,5 +22,4 @@ controlled variate for exact backend and hardware parity checks.
 `sc_neurocore.accel.sc_stochastic_rate_adaptation` runs a trace of currents and
 uniforms on Python, Rust, Julia, Go or Mojo. A refused argument and an
 adaptation below zero or beyond the numbers, also within a Runge-Kutta step,
-end the batch with a `ValueError`. The Rust backend looks only at the end of a
-step, not at the stages within it.
+end the batch with a `ValueError`.

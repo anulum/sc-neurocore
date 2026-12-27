@@ -54,7 +54,7 @@ impl SCTriangularMcKeanNeuron {
             1.0 - v
         }
     }
-    fn valid_numeric_contract(&self) -> bool {
+    pub(crate) fn valid_numeric_contract(&self) -> bool {
         self.v.is_finite()
             && self.w.is_finite()
             && self.a.is_finite()
@@ -96,27 +96,28 @@ impl SCTriangularMcKeanNeuron {
             None
         }
     }
-    /// Advance one RK4 sample and report an upward `v_peak` crossing.
+    /// Advance one RK4 sample and report an upward `v_peak` crossing, or refuse the sample.
     ///
-    /// An invalid parameter (`a` outside 0 to 1, or a non-positive `epsilon`, `gamma` or
-    /// `dt`), a non-finite current or a non-finite result returns 0 and leaves the state
-    /// unchanged.
-    pub fn step(&mut self, current: f64) -> i32 {
+    /// # Errors
+    ///
+    /// The reason, if a parameter is invalid (`a` outside 0 to 1, or a non-positive `epsilon`,
+    /// `gamma` or `dt`), the state or the current is not finite, or the state at a stage or
+    /// after the sample is not; the state is left unchanged.
+    pub fn try_step(&mut self, current: f64) -> Result<i32, &'static str> {
         if !self.valid_numeric_contract() || !current.is_finite() {
-            return 0;
+            return Err("invalid SC triangular McKean state, parameter or current");
         }
         let v_prev = self.v;
-        let (next_v, next_w) = match self.rk4_candidate(current) {
-            Some(candidate) => candidate,
-            None => return 0,
-        };
-        self.v = next_v;
-        self.w = next_w;
-        if self.v >= self.v_peak && v_prev < self.v_peak {
-            1
-        } else {
-            0
-        }
+        (self.v, self.w) = self
+            .rk4_candidate(current)
+            .ok_or("SC triangular McKean candidate state became non-finite")?;
+        Ok(i32::from(self.v >= self.v_peak && v_prev < self.v_peak))
+    }
+    /// Advance one RK4 sample and report an upward `v_peak` crossing.
+    ///
+    /// A sample that [`Self::try_step`] refuses returns 0 and leaves the state unchanged.
+    pub fn step(&mut self, current: f64) -> i32 {
+        self.try_step(current).unwrap_or(0)
     }
     /// Run `n_steps` RK4 updates under a constant input, returning the `v` trace
     /// and the upward-`v_peak`-crossing spike count. Reuses `step`, so the trace
@@ -132,6 +133,24 @@ impl SCTriangularMcKeanNeuron {
             spikes += spiked as i64;
         }
         (trace, spikes)
+    }
+    /// Run `n_steps` RK4 updates as [`Self::simulate`] does, and end at the first refused one.
+    ///
+    /// # Errors
+    ///
+    /// The reason of [`Self::try_step`]; the samples before the refused one stay applied.
+    pub fn try_simulate(
+        &mut self,
+        n_steps: usize,
+        current: f64,
+    ) -> Result<(Vec<f64>, i64), &'static str> {
+        let mut trace = Vec::with_capacity(n_steps);
+        let mut spikes: i64 = 0;
+        for _ in 0..n_steps {
+            spikes += i64::from(self.try_step(current)?);
+            trace.push(self.v);
+        }
+        Ok((trace, spikes))
     }
     /// Restore the project recurrence equilibrium state.
     pub fn reset(&mut self) {
@@ -255,6 +274,27 @@ mod tests {
         let before = (n.v, n.w);
         assert_eq!(n.step(1.7e308), 0);
         assert_eq!((n.v, n.w), before);
+    }
+
+    #[test]
+    fn a_checked_run_equals_the_unchecked_one_or_names_the_reason() {
+        let mut checked = SCTriangularMcKeanNeuron::new();
+        let mut unchecked = checked.clone();
+        assert_eq!(
+            checked.try_simulate(500, 0.5),
+            Ok(unchecked.simulate(500, 0.5))
+        );
+        let before = (checked.v, checked.w);
+        assert_eq!(
+            checked.try_simulate(3, 1.0e308),
+            Err("SC triangular McKean candidate state became non-finite")
+        );
+        assert_eq!((checked.v, checked.w), before);
+        checked.a = 1.0;
+        assert_eq!(
+            checked.try_simulate(3, 0.5),
+            Err("invalid SC triangular McKean state, parameter or current")
+        );
     }
 
     #[test]

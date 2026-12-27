@@ -28,9 +28,19 @@ from sc_neurocore.neurons.models.sc_triangular_mckean import (
 )
 
 extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine")
+_CONTRACT = {
+    "v0": 0.0,
+    "w0": 0.0,
+    "a": 0.25,
+    "epsilon": 0.01,
+    "gamma": 0.5,
+    "dt": 0.1,
+    "v_peak": 0.8,
+}
 
 
 def _direct(n_steps: int) -> tuple[NDArray[np.float64], int, float, float]:
+    """Run the binding from rest with a constant current of 0.2."""
     result: tuple[Any, int, float, float] = extension.py_sc_triangular_mckean_simulate(
         0.0, 0.0, 0.25, 0.01, 0.5, 0.1, 0.8, n_steps, 0.2
     )
@@ -39,6 +49,7 @@ def _direct(n_steps: int) -> tuple[NDArray[np.float64], int, float, float]:
 
 
 def test_exported_name_signature_and_top_level_identity_are_stable() -> None:
+    """The package and the extension export one function under its published name."""
     function = extension.py_sc_triangular_mckean_simulate
 
     assert function.__name__ == "py_sc_triangular_mckean_simulate"
@@ -51,6 +62,7 @@ def test_exported_name_signature_and_top_level_identity_are_stable() -> None:
 
 
 def test_empty_and_initial_updates_preserve_array_and_state_contracts() -> None:
+    """The trace is a contiguous Float64 row and the final state its last sample."""
     empty_trace, empty_spikes, empty_v, empty_w = _direct(0)
     assert empty_trace.shape == (0,)
     assert empty_trace.dtype == np.float64
@@ -87,6 +99,7 @@ def test_empty_and_initial_updates_preserve_array_and_state_contracts() -> None:
 def test_step_count_conversion_errors_are_stable(
     n_steps: object, error: type[BaseException], message: str
 ) -> None:
+    """A step count that is no unsigned integer is refused before the run."""
     with pytest.raises(error) as captured:
         extension.py_sc_triangular_mckean_simulate(
             0.0, 0.0, 0.25, 0.01, 0.5, 0.1, 0.8, n_steps, 0.2
@@ -96,7 +109,42 @@ def test_step_count_conversion_errors_are_stable(
         assert captured.value.__notes__ == ["while processing 'n_steps'"]
 
 
+@pytest.mark.parametrize(
+    ("change", "current"),
+    [
+        ({"v0": np.nan}, 0.2),
+        ({"w0": np.inf}, 0.2),
+        ({"a": 1.0}, 0.2),
+        ({"epsilon": 0.0}, 0.2),
+        ({"gamma": -0.5}, 0.2),
+        ({"dt": 0.0}, 0.2),
+        ({"v_peak": np.nan}, 0.2),
+        ({}, np.inf),
+    ],
+)
+def test_an_argument_out_of_the_contract_is_a_value_error(
+    change: dict[str, float], current: float
+) -> None:
+    """The binding refuses it before a run, also one without a step."""
+    contract = {**_CONTRACT, **change}
+    for n_steps in (0, 1):
+        with pytest.raises(ValueError, match="^invalid SC triangular McKean state, parameter or"):
+            extension.py_sc_triangular_mckean_simulate(*contract.values(), n_steps, current)
+
+
+def test_a_state_beyond_the_numbers_ends_the_run() -> None:
+    """The Python model raises the same error; a flat trace would look like a neuron at rest."""
+    reason = "^SC triangular McKean candidate state became non-finite$"
+    with pytest.raises(FloatingPointError, match=reason):
+        extension.py_sc_triangular_mckean_simulate(*_CONTRACT.values(), 3, 1.0e308)
+    neuron = McKeanNeuron()
+    with pytest.raises(FloatingPointError, match=reason):
+        neuron.simulate(3, 1.0e308, backend="rust")
+    assert (neuron.v, neuron.w) == (0.0, 0.0)
+
+
 def test_production_rust_backend_is_exactly_the_installed_extension() -> None:
+    """The model calls the extension itself and gives the results of its Python recurrence."""
     assert mckean._HAS_RUST is True
     assert mckean._rust_simulate is engine.py_sc_triangular_mckean_simulate
 

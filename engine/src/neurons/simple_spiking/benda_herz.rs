@@ -53,33 +53,45 @@ impl BendaHerzNeuron {
         self.onset_gain * (current - a - self.rheobase).max(0.0).sqrt()
     }
 
-    fn rhs(&self, current: f64, a: f64) -> (f64, f64) {
+    /// Derivatives of the adaptation and the phase at one stage, or `None` where the adaptation
+    /// is negative or a value leaves the finite numbers.
+    fn rhs(&self, current: f64, a: f64) -> Option<(f64, f64)> {
+        if !a.is_finite() || a < 0.0 || !(current - a).is_finite() {
+            return None;
+        }
         let rate = self.rate(current, a);
-        (
-            (self.adaptation_slope * rate - a) / self.tau_a,
-            rate / 1000.0,
-        )
+        rate.is_finite().then(|| {
+            (
+                (self.adaptation_slope * rate - a) / self.tau_a,
+                rate / 1000.0,
+            )
+        })
+    }
+
+    /// The adaptation and the phase after one Runge-Kutta step, before the reset.
+    fn candidate(&self, current: f64) -> Option<(f64, f64)> {
+        let (k1a, k1p) = self.rhs(current, self.a)?;
+        let (k2a, k2p) = self.rhs(current, self.a + 0.5 * self.dt * k1a)?;
+        let (k3a, k3p) = self.rhs(current, self.a + 0.5 * self.dt * k2a)?;
+        let (k4a, k4p) = self.rhs(current, self.a + self.dt * k3a)?;
+        let scale = self.dt / 6.0;
+        let next_a = self.a + scale * (k1a + 2.0 * k2a + 2.0 * k3a + k4a);
+        let next_phase = self.phase + scale * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
+        (next_a.is_finite() && next_a >= 0.0 && (0.0..2.0).contains(&next_phase))
+            .then_some((next_a, next_phase))
     }
 
     /// Advance one sample, returning `-1` if validation fails atomically.
+    ///
+    /// The validation covers the current, the parameters, the state after the step and the
+    /// adaptation at each Runge-Kutta stage, which is finite and never negative.
     pub fn step(&mut self, current: f64) -> i32 {
         if !self.valid() || !current.is_finite() {
             return -1;
         }
-        let (k1a, k1p) = self.rhs(current, self.a);
-        let (k2a, k2p) = self.rhs(current, self.a + 0.5 * self.dt * k1a);
-        let (k3a, k3p) = self.rhs(current, self.a + 0.5 * self.dt * k2a);
-        let (k4a, k4p) = self.rhs(current, self.a + self.dt * k3a);
-        let scale = self.dt / 6.0;
-        let next_a = self.a + scale * (k1a + 2.0 * k2a + 2.0 * k3a + k4a);
-        let next_phase = self.phase + scale * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
-        if !next_a.is_finite()
-            || next_a < 0.0
-            || !next_phase.is_finite()
-            || !(0.0..2.0).contains(&next_phase)
-        {
+        let Some((next_a, next_phase)) = self.candidate(current) else {
             return -1;
-        }
+        };
         self.a = next_a;
         if next_phase >= 1.0 {
             self.phase = 0.0;
@@ -155,6 +167,41 @@ mod tests {
         assert_eq!(neuron.step(1.0e6), -1);
         assert_eq!(neuron.a, 0.5);
         assert_eq!(neuron.phase, 0.5);
+    }
+
+    #[test]
+    fn a_stage_out_of_the_model_is_refused_although_the_end_of_the_step_is_not() {
+        let refused = [
+            (
+                BendaHerzNeuron {
+                    a: 1.0,
+                    tau_a: 0.1,
+                    dt: 0.3,
+                    ..BendaHerzNeuron::new()
+                },
+                0.0,
+            ),
+            (
+                BendaHerzNeuron {
+                    a: 1.7e308,
+                    adaptation_slope: 0.0,
+                    ..BendaHerzNeuron::new()
+                },
+                -1.7e308,
+            ),
+            (
+                BendaHerzNeuron {
+                    onset_gain: 1.0e200,
+                    ..BendaHerzNeuron::new()
+                },
+                1.0e300,
+            ),
+        ];
+        for (mut neuron, current) in refused {
+            let before = (neuron.a, neuron.phase);
+            assert_eq!(neuron.step(current), -1, "{neuron:?}");
+            assert_eq!((neuron.a, neuron.phase), before);
+        }
     }
 
     #[test]
