@@ -550,7 +550,7 @@ fn bench_spade(c: &mut Criterion) {
     g.bench_function("spade_3n_500t_50surr", |b| {
         b.iter(|| {
             black_box(analysis::spade::spade_detect(
-                &refs, 5.0, 0.001, 3, 3, 50, 0.05, 42,
+                &refs, 5.0, 0.001, 3, 3, 50, 0.05, 42, 10,
             ))
         })
     });

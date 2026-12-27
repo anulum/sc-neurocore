@@ -1898,26 +1898,25 @@ fn py_gpfa_transform(
 
 // ── SPADE PyO3 wrappers (P0-A: spike_stats/spade) ─────────────
 
+/// Return the spike patterns with fixed lags that repeat more often than by chance.
+/// Each is a dictionary with `neurons`, `lags` in bins, `count` and `p_value`. Limits without a
+/// possible result are refused.
 #[pyfunction]
-#[pyo3(signature = (trains, bin_ms=5.0, dt=0.001, min_support=3, max_pattern_size=5, n_surrogates=100, alpha=0.05, seed=42))]
+#[pyo3(signature = (trains, bin_ms=5.0, dt=0.001, min_support=3, max_pattern_size=5, n_surrogates=100, alpha=0.05, seed=42, max_lag=10))]
 fn py_spade_detect<'py>(
     py: Python<'py>,
     trains: Vec<PyReadonlyArray1<'py, i32>>,
     bin_ms: f64,
     dt: f64,
-    min_support: usize,
-    max_pattern_size: usize,
-    n_surrogates: usize,
+    min_support: i64,
+    max_pattern_size: i64,
+    n_surrogates: i64,
     alpha: f64,
     seed: u64,
+    max_lag: i64,
 ) -> PyResult<Vec<Bound<'py, PyDict>>> {
-    let vecs: Vec<Vec<i32>> = trains
-        .iter()
-        .map(|t| t.as_slice().unwrap().to_vec())
-        .collect();
-    let refs: Vec<&[i32]> = vecs.iter().map(|v| v.as_slice()).collect();
-    let results = analysis::spade::spade_detect(
-        &refs,
+    let patterns = analysis::spade::spade_detect(
+        &all_contiguous(&trains, "trains")?,
         bin_ms,
         dt,
         min_support,
@@ -1925,17 +1924,16 @@ fn py_spade_detect<'py>(
         n_surrogates,
         alpha,
         seed,
-    );
+        max_lag,
+    )
+    .map_err(PyValueError::new_err)?;
     let mut dicts = Vec::new();
-    for pat in results {
+    for pattern in patterns {
         let dict = PyDict::new(py);
-        dict.set_item(
-            "neurons",
-            pat.neurons.iter().map(|&n| n as i64).collect::<Vec<_>>(),
-        )?;
-        dict.set_item("lags", pat.lags.clone())?;
-        dict.set_item("count", pat.count as i64)?;
-        dict.set_item("p_value", pat.p_value)?;
+        dict.set_item("neurons", pattern.neurons)?;
+        dict.set_item("lags", pattern.lags)?;
+        dict.set_item("count", pattern.count)?;
+        dict.set_item("p_value", pattern.p_value)?;
         dicts.push(dict);
     }
     Ok(dicts)
