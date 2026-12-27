@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bootstrap and permutation significance testing
 
-"""Bootstrap and permutation significance testing."""
+"""Permutation test of a statistic of two spike trains."""
 
 from __future__ import annotations
 
@@ -22,10 +22,34 @@ def significance_bootstrap(
     n_surrogates: int = 200,
     seed: int = 42,
 ) -> tuple[float, float]:
-    """Bootstrap significance test for a pairwise statistic.
+    """Test with permutations whether a statistic of two trains is larger than by chance.
 
-    Returns (observed_value, p_value).
-    statistic_func(a, b) -> float.
+    The samples of both trains are put together, mixed and divided again into two trains of the
+    old lengths. This is a permutation test and not a bootstrap: samples are drawn without
+    replacement. Its null hypothesis is that all samples are exchangeable, so a difference of the
+    rates and an order in time inside a train count against it as well as a bond between the trains.
+    The p-value ``(b + 1) / (n_surrogates + 1)``, with ``b`` mixtures at least as far from zero as
+    the data, is never zero (Phipson & Smyth 2010, doi:10.2202/1544-6115.1585).
+
+    Parameters
+    ----------
+    statistic_func : Callable[[np.ndarray[Any, Any], np.ndarray[Any, Any]], float]
+        The statistic of two trains.
+    train_a : np.ndarray[Any, Any]
+        First train.
+    train_b : np.ndarray[Any, Any]
+        Second train.
+    n_surrogates : int, default=200
+        Number of mixtures. The smallest p-value is ``1 / (n_surrogates + 1)``.
+    seed : int, default=42
+        Seed of the mixtures.
+
+    Returns
+    -------
+    observed : float
+        The statistic of the two trains.
+    p_value : float
+        Two-sided p-value.
     """
     observed = statistic_func(train_a, train_b)
     rng = np.random.default_rng(seed)

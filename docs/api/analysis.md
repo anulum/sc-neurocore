@@ -344,7 +344,7 @@ Significance testing.
 
 | Function | Description |
 |----------|-------------|
-| `significance_bootstrap(func, a, b, n_surrogates, seed)` | Bootstrap permutation test for pairwise statistics |
+| `significance_bootstrap(func, a, b, n_surrogates, seed)` | Permutation test whether a statistic of two trains is larger than by chance |
 
 ### Patterns (`spike_stats.patterns`)
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6591
+expected_file_count = 6592
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -167,6 +167,10 @@ rationale = "Public measures of the order of spike trains and of patterns of hig
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/spade.py"
 rationale = "Public search for repeated spike patterns."
+
+[[file]]
+path = "src/sc_neurocore/analysis/spike_stats/statistics.py"
+rationale = "Public permutation test of a statistic of two spike trains."
 
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/surrogates.py"
