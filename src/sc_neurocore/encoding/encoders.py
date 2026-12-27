@@ -44,19 +44,25 @@ def _threshold(threshold: float) -> None:
         raise ValueError("threshold must be positive and finite")
 
 
+def _polarity(
+    rises: np.ndarray[Any, Any], fires: np.ndarray[Any, Any], signed: bool
+) -> np.ndarray[Any, Any]:
+    """Give each spike the sign of its change, or drop the signs."""
+    signs = np.where(rises, 1, -1) if signed else 1
+    spikes: np.ndarray[Any, Any] = (fires * signs).astype(np.int8)
+    return spikes
+
+
 def _exceeds(values: np.ndarray[Any, Any], threshold: float) -> np.ndarray[Any, Any]:
     """Mark each value that differs from the one of the step before by more than a threshold."""
     before = np.concatenate([values[:1], values[:-1]])
-    marks: np.ndarray[Any, Any]
     if values.dtype.kind == "f":
-        marks = np.abs(values - before) > threshold
-        return marks
+        return np.asarray(np.abs(values - before) > threshold)
     # A difference of two integers can leave their type, but not the unsigned one of 64 bits,
     # whose arithmetic drops the same multiple of 2**64 from both numbers.
     larger, smaller = np.maximum(values, before), np.minimum(values, before)
     change = larger.astype(np.uint64) - smaller.astype(np.uint64)
-    marks = change > np.uint64(min(math.floor(threshold), 2**64 - 1))
-    return marks
+    return np.asarray(change > np.uint64(min(math.floor(threshold), 2**64 - 1)))
 
 
 def rate_encode(values: np.ndarray[Any, Any], T: int, seed: int = 42) -> np.ndarray[Any, Any]:
@@ -64,15 +70,17 @@ def rate_encode(values: np.ndarray[Any, Any], T: int, seed: int = 42) -> np.ndar
 
     Parameters
     ----------
-    values : ndarray of shape (N,)
-        Input values in [0, 1].
+    values : np.ndarray[Any, Any]
+        Values of shape (N,), in [0, 1].
     T : int
         Number of timesteps.
-    seed : int
+    seed : int, default=42
+        Start of the random numbers.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of shape (T, N).
     """
     T = _positive_integer(T, "T")
     values = _values(values)
@@ -86,13 +94,15 @@ def latency_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, Any]
 
     Parameters
     ----------
-    values : ndarray of shape (N,)
-        Input values in [0, 1].
+    values : np.ndarray[Any, Any]
+        Values of shape (N,), in [0, 1].
     T : int
+        Number of timesteps.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of shape (T, N).
     """
     T = _positive_integer(T, "T")
     values = _values(values)
@@ -104,26 +114,34 @@ def latency_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, Any]
     return spikes
 
 
-def delta_encode(values: np.ndarray[Any, Any], threshold: float = 0.1) -> np.ndarray[Any, Any]:
-    """Delta coding: spike when change exceeds threshold.
+def delta_encode(
+    values: np.ndarray[Any, Any], threshold: float = 0.1, *, signed: bool = False
+) -> np.ndarray[Any, Any]:
+    """Delta coding: spike when a step changes the value by more than the threshold.
+
+    Each step is compared with the one before. A signal that moves less than the threshold in
+    every step gives no spike, however far it gets; :func:`sigma_delta_encode` follows it.
 
     Parameters
     ----------
-    values : ndarray of shape (T,) or (T, N)
-        Time-varying input signal. Integers of every width are compared exactly.
-    threshold : float
+    values : np.ndarray[Any, Any]
+        Signal of shape (T,) or (T, N). Integers of every width are compared exactly.
+    threshold : float, default=0.1
+        Largest change that gives no spike yet.
+    signed : bool, default=False
+        Give a spike the sign of its change, 1 for a rise and -1 for a fall, instead of 1.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
-        Vector inputs retain the existing (T, 1) column output.
+    np.ndarray[Any, Any]
+        The spikes with the shape (T, N), one column for a signal of shape (T,).
     """
     values = _values(values, temporal=True)
     _threshold(threshold)
     if values.ndim == 1:
         values = values[:, np.newaxis]
-    spikes: np.ndarray[Any, Any] = _exceeds(values, threshold).astype(np.int8)
-    return spikes
+    before = np.concatenate([values[:1], values[:-1]])
+    return _polarity(values > before, _exceeds(values, threshold), signed)
 
 
 def phase_encode(values: np.ndarray[Any, Any], T: int, n_phases: int = 8) -> np.ndarray[Any, Any]:
@@ -131,15 +149,17 @@ def phase_encode(values: np.ndarray[Any, Any], T: int, n_phases: int = 8) -> np.
 
     Parameters
     ----------
-    values : ndarray of shape (N,)
-        Input values in [0, 1].
+    values : np.ndarray[Any, Any]
+        Values of shape (N,), in [0, 1].
     T : int
-    n_phases : int
+        Number of timesteps.
+    n_phases : int, default=8
         Number of phase bins per cycle.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of shape (T, N).
     """
     n_phases = _positive_integer(n_phases, "n_phases")
     T = _positive_integer(T, "T")
@@ -157,15 +177,17 @@ def burst_encode(values: np.ndarray[Any, Any], T: int, max_burst: int = 5) -> np
 
     Parameters
     ----------
-    values : ndarray of shape (N,)
-        Input values in [0, 1].
+    values : np.ndarray[Any, Any]
+        Values of shape (N,), in [0, 1].
     T : int
-    max_burst : int
+        Number of timesteps.
+    max_burst : int, default=5
         Maximum burst length for value=1.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of shape (T, N).
     """
     max_burst = _positive_integer(max_burst, "max_burst")
     T = _positive_integer(T, "T")
@@ -185,12 +207,15 @@ def rank_order_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, A
 
     Parameters
     ----------
-    values : ndarray of shape (N,)
+    values : np.ndarray[Any, Any]
+        Values of shape (N,). A value of zero or less gives no spike.
     T : int
+        Number of timesteps.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
+    np.ndarray[Any, Any]
+        Zeros and ones of shape (T, N).
     """
     T = _positive_integer(T, "T")
     values = _values(values)
@@ -207,36 +232,41 @@ def rank_order_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, A
 
 
 def sigma_delta_encode(
-    values: np.ndarray[Any, Any], threshold: float = 0.1
+    values: np.ndarray[Any, Any], threshold: float = 0.1, *, signed: bool = False
 ) -> np.ndarray[Any, Any]:
-    """Sigma-delta coding: integrate error, spike when threshold exceeded.
+    """Sigma-delta coding: spike when the signal has left what the spikes have sent.
+
+    The receiver adds the threshold for each rise and takes it away for each fall, beginning with
+    zero. The encoder keeps the same sum and gives a spike as soon as the signal is a threshold
+    away from it. So ``threshold * np.cumsum(spikes, axis=0)`` of the signed spikes stays less than
+    a threshold from the signal while this moves by at most a threshold in a step. After a larger
+    jump, or a start far from zero, each step makes up for one threshold.
 
     Parameters
     ----------
-    values : ndarray of shape (T,) or (T, N)
-        Time-varying signal.
-    threshold : float
+    values : np.ndarray[Any, Any]
+        Signal of shape (T,) or (T, N).
+    threshold : float, default=0.1
+        Change that one spike stands for.
+    signed : bool, default=False
+        Give a spike the sign of its change, 1 for a rise and -1 for a fall, instead of 1. Without
+        the signs the signal cannot be computed from the spikes.
 
     Returns
     -------
-    ndarray of shape (T, N), binary
-        Vector inputs retain the existing (T, 1) column output.
+    np.ndarray[Any, Any]
+        The spikes with the shape (T, N), one column for a signal of shape (T,).
     """
     values = _values(values, temporal=True)
     _threshold(threshold)
     if values.ndim == 1:
         values = values[:, np.newaxis]
-    T, N = values.shape
-    spikes = np.zeros((T, N), dtype=np.int8)
-    integrator = np.zeros(N)
-    reconstructed = np.zeros(N)
-
-    for t in range(T):
-        error = values[t] - reconstructed
-        integrator += error
-        fire = np.abs(integrator) >= threshold
-        spikes[t] = fire.astype(np.int8)
-        reconstructed += np.sign(integrator) * fire * threshold
-        integrator -= np.sign(integrator) * fire * threshold
-
-    return spikes
+    rises = np.zeros(values.shape, dtype=bool)
+    fires = np.zeros(values.shape, dtype=bool)
+    sent = np.zeros(values.shape[1])
+    for step, thresholds in enumerate(values / threshold):
+        error = thresholds - sent
+        rises[step] = error > 0
+        fires[step] = np.abs(error) >= 1
+        sent += np.sign(error) * fires[step]
+    return _polarity(rises, fires, signed)

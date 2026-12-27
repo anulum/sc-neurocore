@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike encoding zoo + automatic optimizer
 
-"""7 spike encoding schemes + automatic per-layer encoding selection."""
+"""Seven ways to turn numbers into spikes, and a ranking of five of them for given data."""
 
 from .encoders import (
     rate_encode,

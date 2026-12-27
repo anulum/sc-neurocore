@@ -29432,105 +29432,147 @@ Rate coding: spike probability proportional to value.
 
 Parameters
 ----------
-values : ndarray of shape (N,)
-    Input values in &#91;0, 1&#93;.
+values : np.ndarray&#91;Any, Any&#93;
+    Values of shape (N,), in &#91;0, 1&#93;.
 T : int
     Number of timesteps.
-seed : int
+seed : int, default=42
+    Start of the random numbers.
 
 Returns
 -------
-ndarray of shape (T, N), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape (T, N).
 
 ### Function `latency_encode(values, T)`
 Latency (Time-to-First-Spike) coding: higher value = earlier spike.
 
 Parameters
 ----------
-values : ndarray of shape (N,)
-    Input values in &#91;0, 1&#93;.
+values : np.ndarray&#91;Any, Any&#93;
+    Values of shape (N,), in &#91;0, 1&#93;.
 T : int
+    Number of timesteps.
 
 Returns
 -------
-ndarray of shape (T, N), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape (T, N).
 
-### Function `delta_encode(values, threshold)`
-Delta coding: spike when change exceeds threshold.
+### Function `delta_encode(values, threshold, *, signed)`
+Delta coding: spike when a step changes the value by more than the threshold.
+
+Each step is compared with the one before. A signal that moves less than the threshold in
+every step gives no spike, however far it gets; :func:`sigma_delta_encode` follows it.
 
 Parameters
 ----------
-values : ndarray of shape (T,) or (T, N)
-    Time-varying input signal. Integers of every width are compared exactly.
-threshold : float
+values : np.ndarray&#91;Any, Any&#93;
+    Signal of shape (T,) or (T, N). Integers of every width are compared exactly.
+threshold : float, default=0.1
+    Largest change that gives no spike yet.
+signed : bool, default=False
+    Give a spike the sign of its change, 1 for a rise and -1 for a fall, instead of 1.
 
 Returns
 -------
-ndarray of shape (T, N), binary
-    Vector inputs retain the existing (T, 1) column output.
+np.ndarray&#91;Any, Any&#93;
+    The spikes with the shape (T, N), one column for a signal of shape (T,).
 
 ### Function `phase_encode(values, T, n_phases)`
 Phase coding: value encoded as spike phase within oscillation cycle.
 
 Parameters
 ----------
-values : ndarray of shape (N,)
-    Input values in &#91;0, 1&#93;.
+values : np.ndarray&#91;Any, Any&#93;
+    Values of shape (N,), in &#91;0, 1&#93;.
 T : int
-n_phases : int
+    Number of timesteps.
+n_phases : int, default=8
     Number of phase bins per cycle.
 
 Returns
 -------
-ndarray of shape (T, N), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape (T, N).
 
 ### Function `burst_encode(values, T, max_burst)`
 Burst coding: value encoded as burst length (consecutive spikes).
 
 Parameters
 ----------
-values : ndarray of shape (N,)
-    Input values in &#91;0, 1&#93;.
+values : np.ndarray&#91;Any, Any&#93;
+    Values of shape (N,), in &#91;0, 1&#93;.
 T : int
-max_burst : int
+    Number of timesteps.
+max_burst : int, default=5
     Maximum burst length for value=1.
 
 Returns
 -------
-ndarray of shape (T, N), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape (T, N).
 
 ### Function `rank_order_encode(values, T)`
 Rank-order coding: neurons fire in order of decreasing value.
 
 Parameters
 ----------
-values : ndarray of shape (N,)
+values : np.ndarray&#91;Any, Any&#93;
+    Values of shape (N,). A value of zero or less gives no spike.
 T : int
+    Number of timesteps.
 
 Returns
 -------
-ndarray of shape (T, N), binary
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape (T, N).
 
-### Function `sigma_delta_encode(values, threshold)`
-Sigma-delta coding: integrate error, spike when threshold exceeded.
+### Function `sigma_delta_encode(values, threshold, *, signed)`
+Sigma-delta coding: spike when the signal has left what the spikes have sent.
+
+The receiver adds the threshold for each rise and takes it away for each fall, beginning with
+zero. The encoder keeps the same sum and gives a spike as soon as the signal is a threshold
+away from it. So ``threshold * np.cumsum(spikes, axis=0)`` of the signed spikes stays less than
+a threshold from the signal while this moves by at most a threshold in a step. After a larger
+jump, or a start far from zero, each step makes up for one threshold.
 
 Parameters
 ----------
-values : ndarray of shape (T,) or (T, N)
-    Time-varying signal.
-threshold : float
+values : np.ndarray&#91;Any, Any&#93;
+    Signal of shape (T,) or (T, N).
+threshold : float, default=0.1
+    Change that one spike stands for.
+signed : bool, default=False
+    Give a spike the sign of its change, 1 for a rise and -1 for a fall, instead of 1. Without
+    the signs the signal cannot be computed from the spikes.
 
 Returns
 -------
-ndarray of shape (T, N), binary
-    Vector inputs retain the existing (T, 1) column output.
+np.ndarray&#91;Any, Any&#93;
+    The spikes with the shape (T, N), one column for a signal of shape (T,).
 
 ---
 
 ## Module `encoding.optimizer`
 
 ### Class `EncodingRecommendation`
-Recommendation for one encoding scheme.
+What the ranking says of one encoding.
+
+Attributes
+----------
+encoding : str
+    Name of the encoding.
+score : float
+    Rank between 0 and 1, the larger the better.
+sparsity : float
+    Share of the steps without a spike.
+info_preserved : float
+    Correlation between the values and what is read from their spikes the way the encoding
+    wrote them: the count of spikes, or the step of the first one. 0 when all values or all
+    readings are the same.
+reason : str
+    What the encoding is known for.
 
 
 ### Class `EncodingOptimizer`
@@ -29538,7 +29580,7 @@ Profile data and recommend optimal spike encoding.
 
 Parameters
 ----------
-T : int
+T : int, default=32
     Number of simulation timesteps.
 
 - **__init__**(T)

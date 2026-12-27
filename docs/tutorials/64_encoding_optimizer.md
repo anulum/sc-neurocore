@@ -97,7 +97,7 @@ for steps in (8, 32, 128):
 ## 3. Two codes for a signal
 
 `delta_encode` and `sigma_delta_encode` take a signal in time and mark the steps in which something
-happens:
+happens. With `signed=True` a spike is 1 for a rise and -1 for a fall:
 
 ```python
 from sc_neurocore.encoding import delta_encode, sigma_delta_encode
@@ -107,22 +107,40 @@ step = np.where(time < 0.5, 0.0, 1.0)
 wave = np.sin(2 * np.pi * time)
 for name, signal in (("step", step), ("slow wave", wave)):
     for encode in (delta_encode, sigma_delta_encode):
-        spikes = encode(signal, threshold=0.2)[:, 0]
-        print(f"{name:10}{encode.__name__:19}{''.join('|' if spike else '.' for spike in spikes)}")
+        spikes = encode(signal, threshold=0.2, signed=True)[:, 0]
+        print(f"{name:10}{encode.__name__:19}{''.join('.+-'[spike] for spike in spikes)}")
 ```
 
 ```text
-step      delta_encode       ..............................|.............................
-step      sigma_delta_encode ..............................|||||||||||||||.||............
+step      delta_encode       ..............................+.............................
+step      sigma_delta_encode ..............................+++++.........................
 slow wave delta_encode       ............................................................
-slow wave sigma_delta_encode ..||..||....|.......|..|.|.|.|.|.|.|.|...|........||...|.||.
+slow wave sigma_delta_encode ..+.+..+.+..............-.-.-.-.-.-.-..-.............+..+.+.
 ```
 
 `delta_encode` compares each step with the one before. A signal that changes by less than `threshold`
-in one step never gives a spike, however far it moves in the end. `sigma_delta_encode` adds up the
-difference between the signal and what its spikes have sent so far, so it follows slow changes too.
+in one step never gives a spike, however far it moves in the end. `sigma_delta_encode` compares the signal with
+what its spikes have sent so far, one `threshold` for each, so it follows slow changes too. A jump takes one spike for
+each threshold.
 
-Both write 0 and 1 and leave out whether the signal went up or down. A network sees that something
+The receiver adds the same sum up and gets the signal back, less than one threshold wrong as long as the signal moves
+by at most a threshold in a step:
+
+```python
+threshold = 0.05
+fine = np.sin(2 * np.pi * np.linspace(0, 1, 600))
+spikes = sigma_delta_encode(fine, threshold=threshold, signed=True)[:, 0]
+received = threshold * np.cumsum(spikes)
+print("spikes in 600 steps:", np.count_nonzero(spikes))
+print("within one threshold:", bool(np.abs(received - fine).max() < threshold))
+```
+
+```text
+spikes in 600 steps: 75
+within one threshold: True
+```
+
+Without `signed` both write 0 and 1 and leave out whether the signal went up or down. A network sees that something
 changed, but the signal cannot be computed back from the spikes.
 
 ## 4. The ranking
@@ -135,28 +153,28 @@ from sc_neurocore.encoding import EncodingOptimizer
 data = np.random.default_rng(42).random((100, 32))
 for advice in EncodingOptimizer(T=32).recommend(data):
     print(f"{advice.encoding:11} score {advice.score:.2f}, {advice.sparsity:.0%} of the steps silent, "
-          f"count follows value {advice.info_preserved:.2f}")
+          f"read back {advice.info_preserved:.2f}")
 ```
 
 ```text
-rate        score 0.93, 42% of the steps silent, count follows value 0.96
-burst       score 0.88, 92% of the steps silent, count follows value 0.96
-latency     score 0.60, 97% of the steps silent, count follows value 0.00
-rank_order  score 0.55, 97% of the steps silent, count follows value 0.00
-phase       score 0.49, 88% of the steps silent, count follows value 0.00
+rate        score 0.94, 46% of the steps silent, read back 0.98
+latency     score 0.90, 97% of the steps silent, read back 1.00
+burst       score 0.88, 93% of the steps silent, read back 0.97
+phase       score 0.79, 88% of the steps silent, read back 0.99
+rank_order  score 0.76, 97% of the steps silent, read back 0.72
 ```
 
 The score is a rule of thumb with three parts:
 
 - One half is a fixed preference for the code, moved a little by properties of the data: the share of
   values near 0, their spread and how much a row resembles the one before.
-- `info_preserved` counts 30 %. It is the correlation between a value and the number of its spikes. Codes
-  that put the value into the time of a spike get 0 here, although section 2 reads them well. NumPy
-  warns about a division for them, because every value has the same number of spikes.
+- `info_preserved` counts 30 %. It is the correlation between the values and what is read from their spikes: the
+  number of spikes for rate and burst, the step of the first spike for the other three. It is measured on up to 100
+  values from the whole of the data. Rank order loses here because 100 values share 32 steps.
 - The share of silent steps counts 20 %.
 
-The ranking therefore favours rate and burst, and it tries only the first row of the data. Take it as an
-order in which to try, train your network with the first candidates and keep the one that does best.
+Half of the score is thus an opinion. Take it as an order in which to try, train your network with the first candidates
+and keep the one that does best.
 
 ## 5. On an FPGA
 

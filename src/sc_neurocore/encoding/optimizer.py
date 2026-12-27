@@ -6,16 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automatic spike encoding optimizer
 
-"""Auto-select optimal encoding scheme based on data characteristics.
+"""Rank the encodings for data by a rule of thumb.
 
-Profiles input data (sparsity, temporal structure, dynamic range) and
-scores each encoding scheme. Returns ranked recommendations.
-
-No framework provides automatic encoding selection.
+The score joins a fixed preference for each encoding, moved by properties of the data, with how
+well the values can be read back from the spikes and with the share of silent steps.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,14 +23,56 @@ import numpy as np
 from . import encoders
 
 
+#: Values that :meth:`EncodingOptimizer.recommend` encodes to compare the encodings.
+SAMPLE_SIZE = 100
+
+
+def _count(spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Count the spikes of each value."""
+    counts: np.ndarray[Any, Any] = spikes.sum(axis=0)
+    return counts
+
+
+def _first(spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return the step of the first spike of each value, or the number of steps without one."""
+    steps: np.ndarray[Any, Any] = np.where(spikes.any(axis=0), spikes.argmax(axis=0), len(spikes))
+    return steps
+
+
+#: What of its spikes rises with the value, for each encoding.
+_READ: dict[str, Callable[[np.ndarray[Any, Any]], np.ndarray[Any, Any]]] = {
+    "rate": _count,
+    "latency": lambda spikes: -_first(spikes),
+    "phase": _first,
+    "burst": _count,
+    "rank_order": lambda spikes: -_first(spikes),
+}
+
+
 @dataclass
 class EncodingRecommendation:
-    """Recommendation for one encoding scheme."""
+    """What the ranking says of one encoding.
+
+    Attributes
+    ----------
+    encoding : str
+        Name of the encoding.
+    score : float
+        Rank between 0 and 1, the larger the better.
+    sparsity : float
+        Share of the steps without a spike.
+    info_preserved : float
+        Correlation between the values and what is read from their spikes the way the encoding
+        wrote them: the count of spikes, or the step of the first one. 0 when all values or all
+        readings are the same.
+    reason : str
+        What the encoding is known for.
+    """
 
     encoding: str
-    score: float  # 0-1, higher is better
-    sparsity: float  # fraction of zeros in encoded output
-    info_preserved: float  # estimated information preservation
+    score: float
+    sparsity: float
+    info_preserved: float
     reason: str
 
 
@@ -40,11 +81,11 @@ class EncodingOptimizer:
 
     Parameters
     ----------
-    T : int
+    T : int, default=32
         Number of simulation timesteps.
     """
 
-    def __init__(self, T: int = 32):
+    def __init__(self, T: int = 32) -> None:
         self.T = T
 
     def profile(self, data: np.ndarray[Any, Any]) -> dict[str, float]:
@@ -52,12 +93,13 @@ class EncodingOptimizer:
 
         Parameters
         ----------
-        data : ndarray of shape (N,) or (T_data, N)
-            Input data (values should be in [0, 1] or will be normalized).
+        data : np.ndarray[Any, Any]
+            Input data of shape (N,) or (T_data, N). Values outside [0, 1] are scaled into it.
 
         Returns
         -------
-        dict with: mean, std, sparsity, temporal_autocorrelation, dynamic_range
+        dict[str, float]
+            Mean, std, sparsity, temporal_autocorrelation and dynamic_range.
         """
         d = data.astype(np.float64)
         if d.max() > 1.0 or d.min() < 0.0:
@@ -95,11 +137,14 @@ class EncodingOptimizer:
 
         Parameters
         ----------
-        data : ndarray of shape (N,) or (T_data, N)
+        data : np.ndarray[Any, Any]
+            Input data of shape (N,) or (T_data, N). Up to :data:`SAMPLE_SIZE` values, evenly
+            spread over the whole array, are encoded.
 
         Returns
         -------
-        list of EncodingRecommendation, sorted by score descending
+        list[EncodingRecommendation]
+            One for each encoding, the best score first.
         """
         stats = self.profile(data)
         recs = []
@@ -109,13 +154,14 @@ class EncodingOptimizer:
         if d.max() > 1.0 or d.min() < 0.0:
             d = (d - d.min()) / max(d.max() - d.min(), 1e-8)
 
-        sample = d[:100] if d.ndim == 1 else d[0, :100] if d.ndim == 2 else d.ravel()[:100]
+        flat = d.ravel()
+        sample = flat[np.linspace(0, flat.size - 1, min(SAMPLE_SIZE, flat.size)).astype(int)]
 
         # Score each encoding
         for name, enc_fn, score_fn in self._encodings():
             encoded = enc_fn(sample, self.T)
             sparsity = float(1.0 - encoded.mean())
-            info = self._info_score(sample, encoded)
+            info = self._info_score(sample, _READ[name](encoded))
 
             base_score = score_fn(stats)
             final_score = 0.5 * base_score + 0.3 * info + 0.2 * (0.5 + 0.5 * sparsity)
@@ -133,15 +179,15 @@ class EncodingOptimizer:
         recs.sort(key=lambda r: r.score, reverse=True)
         return recs
 
-    def _info_score(self, original: np.ndarray[Any, Any], encoded: np.ndarray[Any, Any]) -> float:
-        """Estimate how well encoding preserves input information.
+    def _info_score(self, original: np.ndarray[Any, Any], read: np.ndarray[Any, Any]) -> float:
+        """Correlate the values with what was read from their spikes.
 
-        Every ranked encoder returns shape (T, N), so the column means align with the N
+        Every ranked encoder returns shape (T, N), so one reading belongs to each of the N
         inputs; an encoder of another width makes ``np.corrcoef`` raise instead of being scored.
         """
-        decoded_approx = encoded.mean(axis=0)
-        corr = np.corrcoef(original, decoded_approx)[0, 1]
-        return float(max(0, corr)) if np.isfinite(corr) else 0.0
+        if np.ptp(original) == 0 or np.ptp(read) == 0:
+            return 0.0
+        return float(max(0.0, np.corrcoef(original, read)[0, 1]))
 
     def _encodings(self) -> list[tuple[str, Any, Any]]:
         """Return the ranked encoders: name, encoder of (values of shape (N,), T) -> (T, N), score."""
