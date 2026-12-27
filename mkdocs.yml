@@ -392,7 +392,7 @@ nav:
               - Federated SC: api/federated.md
               - BCI Studio: api/bci_studio.md
           - Acceleration:
-              - Mojo SIMD Kernels: api/mojo_accel.md
+              - Mojo Kernels: api/mojo_accel.md
               - Julia ODE Solvers: api/julia_solvers.md
               - Native FFI Array Guards: api/array_guards.md
           - Formal + Safety:

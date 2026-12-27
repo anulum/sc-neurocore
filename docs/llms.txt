@@ -270,7 +270,7 @@
 - [Bioware Interface](https://anulum.github.io/sc-neurocore/api/bioware/): sc_neurocore.bioware is an experimental research interface for moving a finite multi-electrode-array (MEA) frame through spike detection, Address-Event Representation (AER), stochastic bitstream…
 - [Federated SC](https://anulum.github.io/sc-neurocore/api/federated/): A simulation of federated learning with stochastic bitstreams.
 - [BCI Studio](https://anulum.github.io/sc-neurocore/api/bci_studio/): Brain-computer interface closed-loop control.
-- [Mojo SIMD Kernels](https://anulum.github.io/sc-neurocore/api/mojo_accel/): Optional Mojo acceleration layer for stochastic-computing hot paths.
+- [Mojo Kernels](https://anulum.github.io/sc-neurocore/api/mojo_accel/): An optional bundle of Mojo kernels for stochastic computing, and a Python runner that builds and times it.
 - [Julia ODE Solvers](https://anulum.github.io/sc-neurocore/api/julia_solvers/): The Julia suite integrates continuous models with DifferentialEquations.jl.
 - [Native FFI Array Guards](https://anulum.github.io/sc-neurocore/api/array_guards/): The zero-copy gatekeeper between NumPy arrays and the Rust / Mojo native extensions.
 - [Lean 4 Safety Proofs](https://anulum.github.io/sc-neurocore/api/formal/): Formal verification of the six safety invariants that SC-NeuroCore's hardware monitor (safety_monitor.sv) enforces at runtime.

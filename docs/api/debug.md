@@ -110,8 +110,8 @@ This is Alaghi & Hayes' original SC-correlation measure
 correlated, $0$ = independent, $-1$ = anti-correlated.
 :func:`compute_scc` calls the Rust kernel of ``stochastic_doctor_core``
 when the compiled extension is importable and otherwise walks the stream
-word by word in Python; the Mojo SIMD kernel ``scc_numerator_256w`` (see
-`mojo_accel.md` §4.2) computes the same numerator for bulk offline
+word by word in Python; the Mojo kernel ``scc_numerator`` (see
+[`mojo_accel.md`](mojo_accel.md) §1.3) computes the same numerator for bulk offline
 analyses and is not called by the scope (see the limitations below).
 
 ### 1.5 Adaptive bitstream-length feedback
@@ -544,8 +544,8 @@ single-thread, 2026-04-20. Raw JSON at
   (PyO3 bridge over the Rust `scc_packed` kernel) when the compiled
   extension is importable. Measured speedup against the pure-Python
   fallback on a 256-word input: **174×** (676 085 ops/s vs 3 875 ops/s);
-  results are bit-exact identical (Δ = 0.00e+00). The Mojo SIMD kernel
-  `scc_numerator_256w` (`mojo_accel.md` §4.2) stays unwired for this
+  results are bit-exact identical (Δ = 0.00e+00). The Mojo kernel
+  `scc_numerator` ([`mojo_accel.md`](mojo_accel.md) §1.3) stays unwired for this
   code path because its subprocess startup dominates per-call cost; it
   remains the option of choice for bulk offline analyses.
 - Trigger evaluation at 17 µs scales with number of conditions; the
