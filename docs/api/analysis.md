@@ -294,14 +294,14 @@ Spike sorting quality metrics.
 |----------|-------------|
 | `isolation_distance(cluster, noise, backend)` | Squared Mahalanobis distance within which as many noise spikes lie as the cluster has (Harris et al. 2001) |
 | `l_ratio(cluster, noise, backend)` | Expected number of cluster spikes at least as far out as the noise spikes, from the chi-squared distribution, per cluster spike (Schmitzer-Torbert et al. 2005) |
-| `silhouette_score(features, labels)` | Mean silhouette score (Rousseeuw 1987) |
-| `d_prime(cluster_a, cluster_b)` | Sensitivity index between two clusters (Green & Swets 1966) |
-| `isi_violation_rate(train, dt, refractory_ms)` | Fraction of ISIs below refractory period (Hill et al. 2011) |
-| `presence_ratio(train, n_bins)` | Fraction of time bins with at least one spike (IBL 2019) |
-| `amplitude_cutoff(amplitudes, bins)` | Estimated missing spike fraction (Hill et al. 2011) |
-| `snr(waveforms)` | Signal-to-noise ratio of spike waveforms (Suner et al. 2005) |
-| `nn_hit_rate(cluster, noise, k)` | k-NN cluster purity (Chung et al. 2017) |
-| `drift_metric(waveforms, timestamps, n_bins)` | Waveform amplitude drift over time (IBL 2019) |
+| `silhouette_score(features, labels)` | Mean silhouette score; 0 for a point alone in its cluster (Rousseeuw 1987) |
+| `d_prime(cluster_a, cluster_b)` | Distance of the cluster means over the spread along the line between them (Green & Swets 1966) |
+| `isi_violation_rate(train, dt, refractory_ms)` | Fraction of the intervals shorter than the refractory period, not the share of foreign spikes of Hill et al. (2011) |
+| `presence_ratio(train, n_bins)` | Fraction of `n_bins` equal parts of the recording with at least one spike |
+| `amplitude_cutoff(amplitudes, bins)` | Estimated share of all spikes that was too small to be detected, up to 0.5, from the symmetry of the amplitudes (Hill et al. 2011) |
+| `snr(waveforms)` | Height of the mean waveform over twice the noise (Suner et al. 2005, Kelly et al. 2007) |
+| `nn_hit_rate(cluster, noise, k)` | Mean share of the `k` nearest neighbours that belong to the cluster (Chung et al. 2017) |
+| `drift_metric(waveforms, timestamps, n_bins)` | Range of the mean amplitudes of `n_bins` successive parts over their mean |
 
 **Mahalanobis kernel.** `isolation_distance` and `l_ratio` share one numerically
 optimal kernel for the squared Mahalanobis distance

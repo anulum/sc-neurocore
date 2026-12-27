@@ -1,38 +1,49 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestIsiViolationRate from former test_spike_stats_sorting_quality.py
+# SC-NeuroCore — Tests for the rate of refractory violations
 
-"""Focused suite: TestIsiViolationRate from former test_spike_stats_sorting_quality.py."""
+"""The rate of refractory violations against intervals counted by hand."""
 
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.analysis.spike_stats.sorting_quality import (
-    isi_violation_rate,
-)
+import pytest
+
+from sc_neurocore.analysis.spike_stats.sorting_quality import isi_violation_rate
 
 
-class TestIsiViolationRate:
-    """The refractory-period ISI violation rate."""
+def _train(steps: list[int], size: int = 1000) -> np.ndarray[tuple[int], np.dtype[np.int8]]:
+    """Return a train with a spike at each of the steps."""
+    train = np.zeros(size, dtype=np.int8)
+    train[steps] = 1
+    return train
 
-    def test_no_violations(self) -> None:
-        """A train spiking every hundredth step has no ISI violations."""
-        train = np.zeros(1000, dtype=np.int8)
-        train[::100] = 1  # 10 Hz, ISI = 100 ms >> 1.5 ms
-        result = isi_violation_rate(train)
-        assert result == 0.0
 
-    def test_empty(self) -> None:
-        """A train without spikes gives a rate of zero."""
-        result = isi_violation_rate(np.zeros(100, dtype=np.int8))
-        assert result == 0.0
+def test_fraction_of_short_intervals() -> None:
+    """Of the intervals 1, 1, 38, 1, 149 and 200 ms three are shorter than 1.5 ms."""
+    assert isi_violation_rate(_train([10, 11, 12, 50, 51, 200, 400])) == 0.5
 
-    def test_all_violations(self) -> None:
-        """A train spiking at every step gives a positive violation rate."""
-        train = np.ones(10, dtype=np.int8)  # ISI = 1 ms < 1.5 ms
-        result = isi_violation_rate(train)
-        assert result > 0
+
+@pytest.mark.parametrize("dt", [0.0005, 0.0003, 0.0001, 0.00005])
+def test_interval_of_the_refractory_period_is_no_violation(dt: float) -> None:
+    """Intervals of exactly 1.5 ms count as allowed at every place in the train."""
+    steps = round(0.0015 / dt)
+    assert isi_violation_rate(_train(list(range(0, 1000, steps))), dt=dt) == 0.0
+    assert isi_violation_rate(_train(list(range(0, 1000, steps - 1))), dt=dt) == 1.0
+
+
+def test_no_interval() -> None:
+    """A train with one spike or none has no violation."""
+    assert isi_violation_rate(_train([5])) == 0.0
+    assert isi_violation_rate(_train([])) == 0.0
+
+
+@pytest.mark.parametrize("dt", [0.0, -0.001, float("nan")])
+def test_time_step_must_be_positive(dt: float) -> None:
+    """A step of no length gives no intervals to compare."""
+    with pytest.raises(ValueError, match="dt must be above zero"):
+        isi_violation_rate(_train([1, 2]), dt=dt)
