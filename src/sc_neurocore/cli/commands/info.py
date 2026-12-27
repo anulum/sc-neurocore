@@ -11,8 +11,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib
 import importlib.metadata
 import sys
+from types import ModuleType
+
+from sc_neurocore.runtime_lanes import LaneStatus, lane_statuses
 
 
 def add_info_command(
@@ -52,20 +57,21 @@ def run_info(args: argparse.Namespace) -> int:
     del args
     from sc_neurocore import __version__
 
+    # Read before the engine is imported, so the report rests on the files alone.
+    lanes = lane_statuses()
+    engine_present = any(lane.lane == "rust" and lane.resources_present for lane in lanes)
     print(f"sc-neurocore {__version__}")
     print(f"Python {sys.version}")
-    print(_format_engine_status(__version__))
+    print(_format_engine_status(__version__, engine_present))
     _print_optional_dependency_version("numpy", "NumPy")
     _print_optional_dependency_version("jax", "JAX")
-    _print_execution_lanes()
+    _print_execution_lanes(lanes)
     return 0
 
 
-def _print_execution_lanes() -> None:
-    from sc_neurocore.runtime_lanes import lane_statuses
-
+def _print_execution_lanes(lanes: tuple[LaneStatus, ...]) -> None:
     print("Execution lanes:")
-    for status in lane_statuses():
+    for status in lanes:
         state = "present" if status.resources_present else "absent"
         print(f"  {status.lane} ({status.distribution}): {state}. {status.detail}")
 
@@ -84,10 +90,13 @@ def _print_optional_dependency_version(module_name: str, label: str) -> None:
     print(f"{label}: {version}")
 
 
-def _format_engine_status(expected_version: str) -> str:
-    try:
-        import sc_neurocore_engine as engine
-    except ImportError:
+def _format_engine_status(expected_version: str, engine_present: bool) -> str:
+    engine: ModuleType | None = None
+    with contextlib.suppress(ImportError):
+        engine = importlib.import_module("sc_neurocore_engine")
+    if engine is None:
+        if engine_present:
+            return "Rust engine: installed, but this Python cannot load it"
         return "Rust engine: not available"
 
     version = getattr(engine, "__version__", "unknown")

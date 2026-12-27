@@ -5,188 +5,191 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — cli info tests
-
-"""Exercise cli info behaviour through the public CLI."""
+"""``sc-neurocore info`` describes the installation that it runs in."""
 
 from __future__ import annotations
 
 import importlib.metadata
-import os
-import subprocess
+import json
+import shutil
 import sys
 from pathlib import Path
-from unittest import mock
+from typing import Any
 
 import pytest
 
-from tests.cli_test_support import fake_module, run_cli
+from sc_neurocore._version import VERSION
+from tests.cli_test_support import run_cli
+from tests.engine_requirement import require_engine
+from tests.studio_reduced_interpreter import (
+    PACKAGE_ROOT,
+    reduced_interpreter,
+    run_in_reduced_interpreter,
+)
+
+_ENGINE = "sc_neurocore_engine"
+_BRIDGE = Path(__file__).resolve().parents[1] / "bridge"
+
+#: Puts folders in front of the search path, imports modules and runs the command.
+_INFO = """
+import contextlib, importlib, io, json, sys
+folders, modules = json.loads(sys.argv[1])
+sys.path[:0] = folders
+from sc_neurocore.cli import main
+for module in modules:
+    importlib.import_module(module)
+text = io.StringIO()
+with contextlib.redirect_stdout(text):
+    status = main(["info"])
+loaded = [name for name in ("numpy", "sc_neurocore.spike_codec") if name in sys.modules]
+print(json.dumps({"status": status, "lines": text.getvalue().splitlines(), "loaded": loaded}))
+"""
+
+
+@pytest.fixture(scope="module")
+def without_the_engine(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Give an interpreter of an installation without the Rust engine."""
+    root = tmp_path_factory.mktemp("without-engine") / "environment"
+    return reduced_interpreter(root, withheld=["sc-neurocore-engine"])
+
+
+@pytest.fixture(scope="module")
+def without_numpy(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Give an interpreter of an installation without NumPy and all that needs it."""
+    root = tmp_path_factory.mktemp("without-numpy") / "environment"
+    return reduced_interpreter(root, withheld=["numpy"])
+
+
+def _info(python: Path, *folders: Path, modules: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Run the command in another interpreter, with more folders to import from."""
+    request = json.dumps([[str(folder) for folder in folders], modules])
+    answer = run_in_reduced_interpreter(python, _INFO, request)
+    assert answer["status"] == 0
+    return answer
+
+
+def _engine_lines(answer: dict[str, Any]) -> tuple[str, str]:
+    """Return what the report says of the engine and of its lane."""
+    (engine,) = (line for line in answer["lines"] if line.startswith("Rust engine: "))
+    (lane,) = (line for line in answer["lines"] if line.startswith("  rust "))
+    return engine, lane.removeprefix("  rust (optional-package): ")
 
 
 @pytest.mark.parametrize("command", [("info",), ("--version",)])
-def test_cli_reports_the_version_the_version_module_states(
+def test_the_command_reports_the_version_that_the_version_module_states(
     capsys: pytest.CaptureFixture[str], command: tuple[str, ...]
 ) -> None:
-    """``info`` and ``--version`` print ``_version.VERSION``, which the root re-exports.
-
-    Parameters
-    ----------
-    capsys : pytest.CaptureFixture[str]
-        Captures the command's output.
-    command : tuple[str, ...]
-        The command line.
-    """
+    """``info`` and ``--version`` print the one version that the root exports again."""
     import sc_neurocore
-    from sc_neurocore._version import VERSION
 
     assert sc_neurocore.__version__ is VERSION
     assert run_cli(*command) == 0
     assert f"sc-neurocore {VERSION}\n" in capsys.readouterr().out
 
 
-def test_info_command_reports_loaded_optional_dependency(
+def test_a_loaded_engine_is_named_with_its_version_and_its_instruction_set(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A loaded optional dependency is reported with the version it states."""
-    fake_jax = fake_module("jax", __version__="0.0-test")
-    with mock.patch.dict("sys.modules", {"jax": fake_jax}):
-        rc = run_cli("info")
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "sc-neurocore" in out
-    assert "Python" in out
-    assert "NumPy" in out
-    assert "JAX: 0.0-test" in out
+    """Both come from the engine itself."""
+    engine = require_engine()
+    assert run_cli("info") == 0
+    text = capsys.readouterr().out
+    assert f"Rust engine: {engine.__version__} ({engine.simd_tier()})" in text
+    assert "rust (optional-package): present." in text
 
 
-def test_info_without_rust_engine(capsys: pytest.CaptureFixture[str]) -> None:
-    """Without the Rust engine, info says it is not available and still succeeds."""
-    with mock.patch.dict("sys.modules", {"sc_neurocore_engine": None}):
-        rc = run_cli("info")
-    assert rc == 0
-    assert "not available" in capsys.readouterr().out
+def test_a_package_of_another_release_names_the_difference(tmp_path: Path) -> None:
+    """The package was replaced by another release and the engine was not."""
+    engine = require_engine()
+    package = tmp_path / "sc_neurocore"
+    package.mkdir()
+    for entry in (PACKAGE_ROOT / "sc_neurocore").iterdir():
+        if entry.name not in {"_version.py", "__pycache__"}:
+            (package / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+    source = (PACKAGE_ROOT / "sc_neurocore" / "_version.py").read_text(encoding="utf-8")
+    assert source.count(f'"{VERSION}"') == 1
+    other = source.replace(f'"{VERSION}"', '"0.0.1"')
+    (package / "_version.py").write_text(other, encoding="utf-8")
+    answer = _info(Path(sys.executable), tmp_path)
+    assert answer["lines"][0] == "sc-neurocore 0.0.1"
+    found = f"{engine.__version__} ({engine.simd_tier()})"
+    assert _engine_lines(answer)[0] == f"Rust engine: {found} [version mismatch: expected 0.0.1]"
 
 
-def test_info_reports_engine_version_mismatch(capsys: pytest.CaptureFixture[str]) -> None:
-    """An engine whose version differs from the package's is named as a mismatch."""
-    fake = fake_module(
-        "sc_neurocore_engine",
-        __version__="0.0.0",
-        simd_tier=lambda: "mock-tier",
-    )
-    with mock.patch.dict("sys.modules", {"sc_neurocore_engine": fake}):
-        rc = run_cli("info")
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "version mismatch" in out
-    assert "expected" in out
+def test_an_installation_without_the_engine_says_so(without_the_engine: Path) -> None:
+    """The report names what to install."""
+    engine, lane = _engine_lines(_info(without_the_engine))
+    assert engine == "Rust engine: not available"
+    assert lane.startswith("absent. The sc_neurocore_engine package is not installed. Install ")
 
 
-def test_info_uses_metadata_without_importing_optional_jax(
-    capsys: pytest.CaptureFixture[str],
+def test_a_checkout_without_the_built_engine_has_no_engine(without_the_engine: Path) -> None:
+    """The checkout holds the Python part of the engine; its library has to be built."""
+    engine, lane = _engine_lines(_info(without_the_engine, _BRIDGE))
+    assert engine == "Rust engine: not available"
+    assert lane.startswith("absent. The sc_neurocore_engine package is here without its compiled")
+
+
+def test_an_engine_that_cannot_be_loaded_is_not_called_absent(
+    without_the_engine: Path, tmp_path: Path
 ) -> None:
-    """An optional dependency that is not loaded is reported from its installed metadata."""
-
-    def fake_version(name: str) -> str:
-        if name == "jax":
-            return "0.0-meta"
-        if name == "numpy":
-            return "0.0-numpy"
-        raise importlib.metadata.PackageNotFoundError(name)
-
-    with (
-        mock.patch.dict("sys.modules", {"jax": None}),
-        mock.patch(
-            "sc_neurocore.cli.commands.info.importlib.metadata.version",
-            side_effect=fake_version,
-        ),
-    ):
-        rc = run_cli("info")
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "JAX: 0.0-meta" in out
+    """The library is there, and the loader of this host refuses it."""
+    shutil.copytree(_BRIDGE / _ENGINE, tmp_path / _ENGINE)
+    (tmp_path / _ENGINE / f"{_ENGINE}.abi3.so").write_bytes(b"\x7fELF")
+    engine, lane = _engine_lines(_info(without_the_engine, tmp_path))
+    assert engine == "Rust engine: installed, but this Python cannot load it"
+    assert lane == "present. The sc_neurocore_engine package is installed."
 
 
-def test_info_ignores_missing_optional_metadata(capsys: pytest.CaptureFixture[str]) -> None:
-    """An optional dependency that is neither loaded nor installed is left out."""
-    with (
-        mock.patch.dict("sys.modules", {"numpy": None, "jax": None}),
-        mock.patch(
-            "sc_neurocore.cli.commands.info.importlib.metadata.version",
-            side_effect=importlib.metadata.PackageNotFoundError("missing"),
-        ),
-    ):
-        rc = run_cli("info")
-    assert rc == 0
-    assert "NumPy:" not in capsys.readouterr().out
-
-
-def test_info_reports_unknown_simd_tier(capsys: pytest.CaptureFixture[str]) -> None:
-    """An engine without a SIMD probe is reported with an unknown tier."""
-    from sc_neurocore import __version__
-
-    fake = fake_module("sc_neurocore_engine", __version__=__version__)
-    with mock.patch.dict("sys.modules", {"sc_neurocore_engine": fake}):
-        assert run_cli("info") == 0
-    assert f"Rust engine: {__version__} (unknown)" in capsys.readouterr().out
-
-
-def test_info_contains_broken_simd_probe(capsys: pytest.CaptureFixture[str]) -> None:
-    """A SIMD probe that raises is contained and reported as an unknown tier."""
-    from sc_neurocore import __version__
-
-    def explode() -> str:
-        raise RuntimeError("no simd")
-
-    fake = fake_module(
-        "sc_neurocore_engine",
-        __version__=__version__,
-        simd_tier=explode,
-    )
-    with mock.patch.dict("sys.modules", {"sc_neurocore_engine": fake}):
-        assert run_cli("info") == 0
-    assert f"Rust engine: {__version__} (unknown)" in capsys.readouterr().out
-
-
-def test_info_ignores_loaded_dependency_without_version(
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize(
+    "source",
+    ['"""Another module of this name."""\n', "def simd_tier():\n    raise OSError\n"],
+    ids=["nothing", "a probe that fails"],
+)
+def test_a_module_that_only_has_the_name_of_the_engine_is_named_as_unknown(
+    source: str, without_the_engine: Path, tmp_path: Path
 ) -> None:
-    """A loaded namespace package without version metadata is omitted safely."""
-    fake_numpy = fake_module("numpy")
-    with mock.patch.dict("sys.modules", {"numpy": fake_numpy}):
-        assert run_cli("info") == 0
-    assert "NumPy:" not in capsys.readouterr().out
+    """A file beside the script can hide the engine; the report shows that and goes on."""
+    (tmp_path / f"{_ENGINE}.py").write_text(source, encoding="utf-8")
+    engine, _ = _engine_lines(_info(without_the_engine, tmp_path))
+    assert engine == f"Rust engine: unknown (unknown) [version mismatch: expected {VERSION}]"
 
 
-def test_info_cold_start_succeeds_when_numpy_is_blocked() -> None:
-    """Verify parser registration and ``info`` dispatch do not import NumPy on cold start."""
-    src_dir = Path(__file__).resolve().parents[1] / "src"
-    probe = (
-        "import sys\n"
-        "class _BlockNumpy:\n"
-        "    def find_spec(self, fullname, path=None, target=None):\n"
-        "        if fullname == 'numpy' or fullname.startswith('numpy.'):\n"
-        "            raise ModuleNotFoundError(\"No module named 'numpy'\", name=fullname)\n"
-        "        return None\n"
-        "sys.meta_path.insert(0, _BlockNumpy())\n"
-        "from sc_neurocore.cli.parser import main\n"
-        "rc = main(['info'])\n"
-        "assert 'numpy' not in sys.modules\n"
-        "assert 'sc_neurocore.spike_codec' not in sys.modules\n"
-        "raise SystemExit(rc)\n"
-    )
-    env = {
-        **os.environ,
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "PYTHONPATH": str(src_dir),
-    }
-    result = subprocess.run(
-        [sys.executable, "-c", probe],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert "sc-neurocore " in result.stdout
-    assert "Python " in result.stdout
+def test_versions_of_installed_packages_are_read_without_an_import(
+    without_the_engine: Path,
+) -> None:
+    """Only the engine imports NumPy; the report itself reads what is installed."""
+    answer = _info(without_the_engine)
+    expected = []
+    for name, label in (("numpy", "NumPy"), ("jax", "JAX")):
+        for distribution in importlib.metadata.distributions(name=name):
+            expected.append(f"{label}: {distribution.version}")
+            break
+    assert [line for line in answer["lines"] if line.startswith(("NumPy: ", "JAX: "))] == expected
+    assert expected
+    assert answer["loaded"] == []
+
+
+def test_a_loaded_package_states_its_own_version(capsys: pytest.CaptureFixture[str]) -> None:
+    """A program that runs the command has NumPy in use."""
+    import numpy
+
+    assert run_cli("info") == 0
+    assert f"NumPy: {numpy.__version__}\n" in capsys.readouterr().out
+
+
+def test_an_installation_without_numpy_can_still_be_described(without_numpy: Path) -> None:
+    """The report is most needed where a dependency is missing."""
+    answer = _info(without_numpy)
+    assert not any(line.startswith("NumPy") for line in answer["lines"])
+    assert any(line.startswith("  python (bundled): present.") for line in answer["lines"])
+
+
+def test_a_folder_that_only_has_the_name_of_numpy_states_no_version(
+    without_numpy: Path, tmp_path: Path
+) -> None:
+    """Python imports an empty folder as a package without any content."""
+    (tmp_path / "numpy").mkdir()
+    answer = _info(without_numpy, tmp_path, modules=("numpy",))
+    assert answer["loaded"] == ["numpy"]
+    assert not any(line.startswith("NumPy") for line in answer["lines"])

@@ -188,6 +188,10 @@ Check what the current environment can use:
 sc-neurocore info
 ```
 
+The report tells three cases apart: the engine is not installed, its compiled
+library is missing (a source checkout before the build), or the library is there
+and this Python cannot load it, for example because the host has an older glibc.
+
 Contributor environments must keep the editable Python package, Rust engine
 wheel, and checked-in release metadata on the same version. After changing
 release metadata or rebuilding the engine, refresh the editable install and run

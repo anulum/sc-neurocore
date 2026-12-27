@@ -13,8 +13,6 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import sys
-import types
-from typing import cast
 
 import pytest
 
@@ -26,6 +24,7 @@ from sc_neurocore.runtime_lanes import (
     lane_statuses,
 )
 from tests.cli_test_support import run_cli
+from tests.engine_requirement import require_engine
 
 
 def _by_lane(statuses: tuple[LaneStatus, ...]) -> dict[str, LaneStatus]:
@@ -55,7 +54,7 @@ def test_an_installation_without_native_resources_reports_what_is_missing(
     statuses = _by_lane(lane_statuses(accel_root=tmp_path))
 
     assert statuses["python"].resources_present
-    assert statuses["rust"].resources_present == _installed("sc_neurocore_engine")
+    assert statuses["rust"] == _by_lane(lane_statuses())["rust"]
     for lane in ("julia", "go", "mojo"):
         status = statuses[lane]
         assert not status.resources_present
@@ -118,22 +117,24 @@ def test_this_checkout_reports_the_resources_it_holds() -> None:
     assert statuses["mojo"].resources_present == any((ACCEL_ROOT / "mojo").rglob("*.so"))
 
 
-def test_a_blocked_or_specless_module_does_not_break_the_report(tmp_path: Path) -> None:
-    """``None`` in ``sys.modules`` means absent; a loaded module without a spec is present."""
-    name = "sc_neurocore_engine"
-    had = name in sys.modules
-    saved = sys.modules.get(name)
-    try:
-        # Python's own import-blocking entry: the module is not importable.
-        sys.modules[name] = cast(types.ModuleType, None)
-        assert not _by_lane(lane_statuses(accel_root=tmp_path))["rust"].resources_present
-        sys.modules[name] = types.ModuleType(name)
-        assert _by_lane(lane_statuses(accel_root=tmp_path))["rust"].resources_present
-    finally:
-        if had:
-            sys.modules[name] = cast(types.ModuleType, saved)
-        else:
-            sys.modules.pop(name, None)
+def test_an_engine_that_is_blocked_in_this_process_is_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``None`` in ``sys.modules`` is Python's own way to keep a module from being imported."""
+    monkeypatch.setitem(sys.modules, "sc_neurocore_engine", None)
+    rust = _by_lane(lane_statuses(accel_root=tmp_path))["rust"]
+    assert not rust.resources_present
+    assert rust.detail.startswith("The sc_neurocore_engine package is not installed.")
+
+
+def test_an_engine_that_this_process_uses_is_present(tmp_path: Path) -> None:
+    """The loaded module answers, wherever it was found."""
+    require_engine()
+    rust = _by_lane(lane_statuses(accel_root=tmp_path))["rust"]
+    assert (rust.resources_present, rust.detail) == (
+        True,
+        "The sc_neurocore_engine package is installed.",
+    )
 
 
 def test_info_prints_every_lane_as_the_contract_reports_it(

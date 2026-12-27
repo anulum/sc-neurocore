@@ -24,6 +24,7 @@ refuse an individual kernel: each kernel checks its own artefact before use.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.machinery import EXTENSION_SUFFIXES
 import importlib.util
 from pathlib import Path
 import sys
@@ -45,16 +46,16 @@ IF replay and event-dataset loaders use them, the model kernels do not."""
 class LaneContract:
     """How a distribution provides one execution lane.
 
-    Parameters
+    Attributes
     ----------
-    lane:
+    lane : Lane
         The lane's name, as the kernels' ``backend`` arguments use it.
-    distribution:
+    distribution : Distribution
         ``bundled`` ships ready to use, ``bundled-source`` ships selected kernel
         sources needing an optional runtime, ``optional-package`` needs a
         separately installed package, and ``source-checkout`` needs built
         artefacts from a checkout.
-    requirement:
+    requirement : str
         What an installation needs for the lane, in words a user can act on.
     """
 
@@ -67,15 +68,15 @@ class LaneContract:
 class LaneStatus:
     """Whether this installation has one lane's resources.
 
-    Parameters
+    Attributes
     ----------
-    lane:
+    lane : Lane
         The lane's name.
-    distribution:
+    distribution : Distribution
         How distributions provide it.
-    resources_present:
+    resources_present : bool
         Whether the packages and files the lane needs are present here.
-    detail:
+    detail : str
         What was found, or what is missing and how to provide it.
     """
 
@@ -130,6 +131,25 @@ def _importable(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
+def _engine_present() -> tuple[bool, str]:
+    # A source checkout holds the package without its compiled library. The package looks
+    # for the library in every folder of its name on the search path.
+    name = "sc_neurocore_engine"
+    if not _importable(name):
+        return False, f"The {name} package is not installed."
+    spec = None if name in sys.modules else importlib.util.find_spec(name)
+    if spec is not None and spec.submodule_search_locations is not None:
+        folders = {
+            *map(Path, spec.submodule_search_locations),
+            *(Path(entry) / name for entry in sys.path),
+        }
+        if not any(
+            (folder / (name + end)).is_file() for folder in folders for end in EXTENSION_SUFFIXES
+        ):
+            return False, f"The {name} package is here without its compiled library."
+    return True, f"The {name} package is installed."
+
+
 def _has_files(directory: Path, pattern: str) -> bool:
     return directory.is_dir() and any(path.is_file() for path in directory.rglob(pattern))
 
@@ -146,9 +166,7 @@ def _present(lane: Lane, accel_root: Path) -> tuple[bool, str]:
     if lane == "python":
         return True, "Python reference implementations are part of this package."
     if lane == "rust":
-        if _importable("sc_neurocore_engine"):
-            return True, "The sc_neurocore_engine package is installed."
-        return False, "The sc_neurocore_engine package is not installed."
+        return _engine_present()
     if lane == "julia":
         kernels = _has_model_kernels(accel_root / "julia")
         if kernels and _importable("juliacall"):
@@ -173,13 +191,13 @@ def lane_statuses(*, accel_root: Path = ACCEL_ROOT) -> tuple[LaneStatus, ...]:
 
     Parameters
     ----------
-    accel_root:
+    accel_root : Path, default=ACCEL_ROOT
         The ``sc_neurocore.accel`` directory to inspect; this installation's by
         default.
 
     Returns
     -------
-    tuple of LaneStatus
+    tuple[LaneStatus, ...]
         One status per lane, in contract order. A lane without its resources
         carries both what is missing and the contract's requirement.
     """

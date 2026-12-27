@@ -51288,31 +51288,31 @@ Synchronize two learning agents by mutually attracting their weights.
 ### Class `LaneContract`
 How a distribution provides one execution lane.
 
-Parameters
+Attributes
 ----------
-lane:
+lane : Lane
     The lane's name, as the kernels' ``backend`` arguments use it.
-distribution:
+distribution : Distribution
     ``bundled`` ships ready to use, ``bundled-source`` ships selected kernel
     sources needing an optional runtime, ``optional-package`` needs a
     separately installed package, and ``source-checkout`` needs built
     artefacts from a checkout.
-requirement:
+requirement : str
     What an installation needs for the lane, in words a user can act on.
 
 
 ### Class `LaneStatus`
 Whether this installation has one lane's resources.
 
-Parameters
+Attributes
 ----------
-lane:
+lane : Lane
     The lane's name.
-distribution:
+distribution : Distribution
     How distributions provide it.
-resources_present:
+resources_present : bool
     Whether the packages and files the lane needs are present here.
-detail:
+detail : str
     What was found, or what is missing and how to provide it.
 
 
@@ -51321,13 +51321,13 @@ Report, for every lane, whether this installation has its resources.
 
 Parameters
 ----------
-accel_root:
+accel_root : Path, default=ACCEL_ROOT
     The ``sc_neurocore.accel`` directory to inspect; this installation's by
     default.
 
 Returns
 -------
-tuple of LaneStatus
+tuple&#91;LaneStatus, ...&#93;
     One status per lane, in contract order. A lane without its resources
     carries both what is missing and the contract's requirement.
 
