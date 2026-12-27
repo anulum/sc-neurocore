@@ -151,7 +151,21 @@ def pairwise_correlation(
         return np.array([[]])
     min_len = min(t.size for t in trains)
     mat = np.array([t[:min_len].astype(np.float64) for t in trains])
-    return np.asarray(np.corrcoef(mat))
+    matrix: np.ndarray[Any, Any] = np.atleast_2d(np.corrcoef(mat))
+    return matrix
+
+
+def _partners(
+    spikes: np.ndarray[Any, Any], other: np.ndarray[Any, Any], within: int
+) -> np.ndarray[Any, Any]:
+    """Count for each spike the spikes of the other train at most ``within`` steps away.
+
+    Both trains are step numbers: a difference of two times in seconds can fall on either side of
+    the limit, that of two whole numbers cannot.
+    """
+    after = np.searchsorted(other, spikes + within, side="right")
+    count: np.ndarray[Any, Any] = after - np.searchsorted(other, spikes - within, side="left")
+    return count
 
 
 def event_synchronization(
@@ -160,44 +174,43 @@ def event_synchronization(
     dt: float = 0.001,
     tau_ms: float = 5.0,
 ) -> float:
-    """Compute event synchronisation (Quian Quiroga et al., 2002).
+    """Compute the event synchronisation of two trains (Quian Quiroga et al., 2002).
+
+    It is ``Q = c / sqrt(m_a * m_b)`` with ``c`` the number of pairs of spikes that are at most
+    ``tau`` apart and ``m_a``, ``m_b`` the spikes of the trains: equations 1 to 3 of
+    doi:10.1103/PhysRevE.66.041904 with one ``tau`` for the whole recording.
 
     Parameters
     ----------
     train_a : np.ndarray[Any, Any]
-        First binary spike train.
+        First train, one value per step, above 0 for a spike.
     train_b : np.ndarray[Any, Any]
-        Second binary spike train.
+        Second train.
     dt : float, default=0.001
-        Sampling timestep in seconds.
+        Length of a step (s).
     tau_ms : float, default=5.0
-        Coincidence tolerance window in milliseconds.
+        Largest distance of a pair (ms), counted in whole steps.
 
     Returns
     -------
     float
-        Normalised event coincidence count in ``[0, 1]`` for sparse trains.
+        Between 0 and 1 while ``tau_ms`` is below half of the shortest interval of a train. Above
+        that a spike can belong to several pairs and the value can exceed 1. 0 when a train has no
+        spike.
+
+    Raises
+    ------
+    ValueError
+        If ``dt`` is not above 0 or ``tau_ms`` is negative, or a train is not finite.
     """
-    ta = spike_times(train_a, dt)
-    tb = spike_times(train_b, dt)
-    na, nb = ta.size, tb.size
-    if na == 0 or nb == 0:
+    within = steps_within(tau_ms, dt * 1000.0)
+    a, b = (spike_times(train, 1.0) for train in (train_a, train_b))
+    if a.size == 0 or b.size == 0:
         return 0.0
-    tau = tau_ms / 1000.0
     if _HAS_RUST and _ssc is not None:
-        return float(
-            _ssc.py_event_synchronization(
-                np.ascontiguousarray(ta, dtype=np.float64),
-                np.ascontiguousarray(tb, dtype=np.float64),
-                tau,
-            )
-        )
-    count = 0
-    for i in range(na):
-        for j in range(nb):
-            if abs(ta[i] - tb[j]) < tau:
-                count += 1
-    return float(count / (na * nb) ** 0.5)
+        # The native count takes pairs closer than its limit; half a step more lets the last one in.
+        return float(_ssc.py_event_synchronization(a, b, within + 0.5))
+    return float(_partners(a, b, within).sum() / math.sqrt(a.size * b.size))
 
 
 def spike_train_coherence(
@@ -237,119 +250,120 @@ def spike_train_coherence(
     return _averaged_coherence(train_a, train_b, dt, segment)
 
 
+def _tiling_term(
+    spikes: np.ndarray[Any, Any], other: np.ndarray[Any, Any], within: int, steps: int
+) -> float:
+    """Return ``(P - T) / (1 - P * T)`` for the spikes of one train and the tiles of the other."""
+    share = float(np.mean(_partners(spikes, other, within) > 0))
+    first = np.maximum(other - within, 0.0)
+    last = np.minimum(other + within, steps)
+    uncovered = np.maximum(first[1:] - last[:-1], 0.0).sum()
+    tiled = float(last[-1] - first[0] - uncovered) / steps
+    # Tiles over the whole recording hold every spike; the limit of the term for P = 1 is 1.
+    return 1.0 if share * tiled == 1.0 else (share - tiled) / (1.0 - share * tiled)
+
+
 def spike_time_tiling_coefficient(
     train_a: np.ndarray[Any, Any],
     train_b: np.ndarray[Any, Any],
     dt_param: float = 0.001,
     delta_ms: float = 5.0,
 ) -> float:
-    """Compute the Spike Time Tiling Coefficient (Cutts & Eglen, 2014).
+    """Compute the spike time tiling coefficient of two trains (Cutts and Eglen, 2014).
+
+    It is ``((P_A - T_B) / (1 - P_A * T_B) + (P_B - T_A) / (1 - P_B * T_A)) / 2``. ``P_A`` is the
+    share of the spikes of A at most ``delta`` away from one of B, ``T_A`` the share of the
+    recording at most ``delta`` away from a spike of A (doi:10.1523/JNEUROSCI.2767-14.2014). A term
+    is 1 where the windows cover the whole recording.
 
     Parameters
     ----------
     train_a : np.ndarray[Any, Any]
-        First binary spike train.
+        First train, one value per step, above 0 for a spike.
     train_b : np.ndarray[Any, Any]
-        Second binary spike train.
+        Second train.
     dt_param : float, default=0.001
-        Sampling timestep in seconds.
+        Length of a step (s).
     delta_ms : float, default=5.0
-        Symmetric coincidence half-window in milliseconds.
+        Reach of the window to each side of a spike (ms), counted in whole steps.
 
     Returns
     -------
     float
-        Rate-corrected tiling correlation in ``[-1, 1]``.
+        Between -1 and 1. 0 when a train has no spike, where the coefficient is not defined.
+
+    Raises
+    ------
+    ValueError
+        If ``dt_param`` is not above 0 or ``delta_ms`` is negative, or a train is not finite.
     """
-    delta = delta_ms / 1000.0
-    ta = spike_times(train_a, dt_param)
-    tb = spike_times(train_b, dt_param)
-    duration = max(train_a.size, train_b.size) * dt_param
-    if ta.size == 0 or tb.size == 0:
+    within = steps_within(delta_ms, dt_param * 1000.0)
+    steps = max(np.size(train_a), np.size(train_b))
+    a, b = (spike_times(train, 1.0) for train in (train_a, train_b))
+    if a.size == 0 or b.size == 0:
         return 0.0
-
-    def _tile_fraction(times: np.ndarray[Any, Any]) -> float:
-        covered = 0.0
-        intervals: list[tuple[Any, Any]] = []
-        for t in times:
-            intervals.append((t - delta, t + delta))
-        intervals.sort()
-        merged = [intervals[0]]
-        for lo, hi in intervals[1:]:
-            if lo <= merged[-1][1]:
-                merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
-            else:
-                merged.append((lo, hi))
-        for lo, hi in merged:
-            lo_c = max(lo, 0.0)
-            hi_c = min(hi, duration)
-            if hi_c > lo_c:
-                covered += hi_c - lo_c
-        return min(covered / duration, 1.0) if duration > 0 else 0.0
-
-    def _coincidence_fraction(
-        times_ref: np.ndarray[Any, Any], times_target: np.ndarray[Any, Any]
-    ) -> float:
-        count = 0
-        for t in times_ref:
-            if np.any(np.abs(times_target - t) <= delta):
-                count += 1
-        return count / len(times_ref) if len(times_ref) > 0 else 0.0
-
-    ta_frac = _tile_fraction(ta)
-    tb_frac = _tile_fraction(tb)
-    pa = _coincidence_fraction(ta, tb)
-    pb = _coincidence_fraction(tb, ta)
-
-    def _sttc_term(p: float, t: float) -> float:
-        if abs(1.0 - t) < 1e-15:
-            return 0.0
-        return (p - t) / (1.0 - p * t) if abs(1.0 - p * t) > 1e-15 else 0.0
-
-    return float(0.5 * (_sttc_term(pa, tb_frac) + _sttc_term(pb, ta_frac)))
+    return (_tiling_term(a, b, within, steps) + _tiling_term(b, a, within, steps)) / 2.0
 
 
 def covariance_matrix(
     trains: list[np.ndarray[Any, Any]], bin_size: int = 10
 ) -> np.ndarray[Any, Any]:
-    """Compute the binned spike-count covariance matrix (de la Rocha et al., 2007).
+    """Compute the covariance of the spike counts of all pairs of trains.
+
+    It is the sample covariance, the sum over the bins divided by their number minus 1; the
+    correlation of the counts in de la Rocha et al. (2007) is made of it.
 
     Parameters
     ----------
     trains : list[np.ndarray[Any, Any]]
-        Binary spike trains across neurons.
+        One binary spike train per neuron.
     bin_size : int, default=10
-        Number of timesteps per count bin.
+        Number of time steps per count bin.
 
     Returns
     -------
     np.ndarray[Any, Any]
-        ``(n_neurons, n_neurons)`` sample covariance matrix across bins.
+        Symmetric matrix with one row per neuron and the variances on the diagonal.
+
+    Raises
+    ------
+    ValueError
+        If there is no train, or one is shorter than two bins.
     """
-    binned = [bin_spike_train(t, bin_size).astype(np.float64) for t in trains]
-    min_bins = min(b.size for b in binned)
-    mat = np.array([b[:min_bins] for b in binned])
-    return np.cov(mat) if mat.shape[0] > 1 else np.array([[mat.var()]])
+    counts = [bin_spike_train(train, bin_size) for train in trains]
+    shortest = min((row.size for row in counts), default=0)
+    if shortest < 2:
+        raise ValueError("a covariance needs trains with at least two bins")
+    return np.atleast_2d(np.cov([row[:shortest] for row in counts]))
 
 
 def autocorrelation_time(
     binary_train: np.ndarray[Any, Any], dt: float = 0.001, max_lag_ms: float = 100.0
 ) -> float:
-    """Integrate normalised autocorrelation up to its first negative crossing.
+    """Sum the normalised autocorrelation of a train over the lags after 0.
+
+    The sum is ``dt * (r(1) + ... + r(K))``, where ``r(k)`` is the sum of the products of the train
+    without its mean and itself ``k`` steps later, divided by the sum of the squares. It ends before
+    the first negative value, at the latest with the lag ``max_lag_ms``.
 
     Parameters
     ----------
     binary_train : np.ndarray[Any, Any]
         Binary spike train.
     dt : float, default=0.001
-        Sampling timestep in seconds.
+        Time step (s).
     max_lag_ms : float, default=100.0
-        Maximum integration lag in milliseconds.
+        Longest lag that is counted (ms).
 
     Returns
     -------
     float
-        Estimated autocorrelation timescale in seconds.
+        Time (s); 0 for a train that does not vary.
+
+    Raises
+    ------
+    ValueError
+        If ``dt`` is not above 0 or ``max_lag_ms`` is negative.
     """
     max_lag = steps_within(max_lag_ms, dt * 1000)
     x = binary_train.astype(np.float64) - binary_train.mean()
@@ -357,7 +371,7 @@ def autocorrelation_time(
     if var == 0:
         return 0.0
     tau = 0.0
-    for lag in range(1, min(max_lag, x.size)):
+    for lag in range(1, min(max_lag, x.size - 1) + 1):
         ac = np.sum(x[: x.size - lag] * x[lag:]) / var
         if ac < 0:
             break
@@ -470,29 +484,39 @@ def spike_count_covariance(
 def joint_psth(
     train_a: np.ndarray[Any, Any], train_b: np.ndarray[Any, Any], bin_size: int = 10
 ) -> np.ndarray[Any, Any]:
-    """Compute the mean-centred Joint PSTH matrix (Aertsen et al., 1989).
+    """Compute the joint PSTH of two neurons without the part of their rates (Aertsen et al., 1989).
+
+    For the bins ``u`` and ``v`` it is the mean over the trials of ``n_a(u) * n_b(v)`` minus the
+    product of the two means, the PSTHs: the covariance of the counts from trial to trial
+    (doi:10.1152/jn.1989.61.5.900).
 
     Parameters
     ----------
     train_a : np.ndarray[Any, Any]
-        First binary spike train.
+        Trains of the first neuron, one trial per row.
     train_b : np.ndarray[Any, Any]
-        Second binary spike train.
+        Trains of the second neuron; row ``k`` is the same trial.
     bin_size : int, default=10
-        Number of timesteps per count bin.
+        Number of time steps per count bin.
 
     Returns
     -------
     np.ndarray[Any, Any]
-        Two-dimensional ``(n_bins, n_bins)`` outer-product covariance matrix.
+        One row per bin of the first neuron and one column per bin of the second; about 0 for
+        neurons that share the stimulus only.
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two trials, or the neurons have different numbers of trials.
     """
-    ca = bin_spike_train(train_a, bin_size).astype(np.float64)
-    cb = bin_spike_train(train_b, bin_size).astype(np.float64)
-    n = min(ca.size, cb.size)
-    ca, cb = ca[:n], cb[:n]
-    ca -= ca.mean()
-    cb -= cb.mean()
-    return np.outer(ca, cb) / n
+    counts = _counts_by_trial([train_a, train_b], bin_size)
+    trials = counts.shape[1]
+    if trials < 2:
+        raise ValueError("joint_psth needs at least two trials per neuron")
+    a, b = counts - counts.mean(axis=1, keepdims=True)
+    result: np.ndarray[Any, Any] = a.T @ b / trials
+    return result
 
 
 def coincidence_index(
@@ -501,36 +525,39 @@ def coincidence_index(
     dt: float = 0.001,
     delta_ms: float = 2.0,
 ) -> float:
-    """Compute the rate-corrected coincidence index kappa (Joris et al., 2006).
+    """Compute the correlation index of two trains (Joris et al., 2006).
+
+    It is the number of pairs of spikes at most ``delta`` apart, divided by the number that two
+    independent trains of the same rates have on average, ``r_a * r_b * w * D`` with the duration
+    ``D`` and the width ``w`` of the window (doi:10.1016/j.heares.2006.03.010). A window that
+    reaches ``k`` steps to each side is ``2 * k + 1`` steps wide.
 
     Parameters
     ----------
     train_a : np.ndarray[Any, Any]
-        First binary spike train.
+        First train, one value per step, above 0 for a spike.
     train_b : np.ndarray[Any, Any]
-        Second binary spike train.
+        Second train.
     dt : float, default=0.001
-        Sampling timestep in seconds.
+        Length of a step (s).
     delta_ms : float, default=2.0
-        Coincidence half-window in milliseconds.
+        Largest distance of a pair (ms), counted in whole steps.
 
     Returns
     -------
     float
-        Coincidence index corrected for chance coincidences, clipped below at ``0.0``.
+        1 for as many coincidences as by chance, more for synchronous trains and 0 without any
+        coincidence; there is no upper limit. NaN when a train has no spike.
+
+    Raises
+    ------
+    ValueError
+        If ``dt`` is not above 0 or ``delta_ms`` is negative, or a train is not finite.
     """
-    ta = spike_times(train_a, dt)
-    tb = spike_times(train_b, dt)
-    if ta.size == 0 or tb.size == 0:
-        return 0.0
-    delta = delta_ms / 1000.0
-    duration = max(train_a.size, train_b.size) * dt
-    raw_coinc = 0
-    for t in ta:
-        if np.any(np.abs(tb - t) <= delta):
-            raw_coinc += 1
-    expected = 2.0 * delta * ta.size * tb.size / duration if duration > 0 else 0.0
-    norm = 0.5 * (ta.size + tb.size)
-    if norm <= expected:
-        return 0.0
-    return float((raw_coinc - expected) / (norm - expected))
+    within = steps_within(delta_ms, dt * 1000.0)
+    steps = max(np.size(train_a), np.size(train_b))
+    a, b = (spike_times(train, 1.0) for train in (train_a, train_b))
+    if a.size == 0 or b.size == 0:
+        return float("nan")
+    by_chance = a.size * b.size * (2 * within + 1) / steps
+    return float(_partners(a, b, within).sum() / by_chance)

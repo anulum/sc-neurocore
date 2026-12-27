@@ -6131,23 +6131,34 @@ np.ndarray&#91;Any, Any&#93;
     when ``trains`` is empty.
 
 ### Function `event_synchronization(train_a, train_b, dt, tau_ms)`
-Compute event synchronisation (Quian Quiroga et al., 2002).
+Compute the event synchronisation of two trains (Quian Quiroga et al., 2002).
+
+It is ``Q = c / sqrt(m_a * m_b)`` with ``c`` the number of pairs of spikes that are at most
+``tau`` apart and ``m_a``, ``m_b`` the spikes of the trains: equations 1 to 3 of
+doi:10.1103/PhysRevE.66.041904 with one ``tau`` for the whole recording.
 
 Parameters
 ----------
 train_a : np.ndarray&#91;Any, Any&#93;
-    First binary spike train.
+    First train, one value per step, above 0 for a spike.
 train_b : np.ndarray&#91;Any, Any&#93;
-    Second binary spike train.
+    Second train.
 dt : float, default=0.001
-    Sampling timestep in seconds.
+    Length of a step (s).
 tau_ms : float, default=5.0
-    Coincidence tolerance window in milliseconds.
+    Largest distance of a pair (ms), counted in whole steps.
 
 Returns
 -------
 float
-    Normalised event coincidence count in ``&#91;0, 1&#93;`` for sparse trains.
+    Between 0 and 1 while ``tau_ms`` is below half of the shortest interval of a train. Above
+    that a spike can belong to several pairs and the value can exceed 1. 0 when a train has no
+    spike.
+
+Raises
+------
+ValueError
+    If ``dt`` is not above 0 or ``tau_ms`` is negative, or a train is not finite.
 
 ### Function `spike_train_coherence(train_a, train_b, dt, segment)`
 Compute the magnitude-squared coherence between two spike trains.
@@ -6179,55 +6190,82 @@ ValueError
     If the segment does not fit twice into the recording.
 
 ### Function `spike_time_tiling_coefficient(train_a, train_b, dt_param, delta_ms)`
-Compute the Spike Time Tiling Coefficient (Cutts & Eglen, 2014).
+Compute the spike time tiling coefficient of two trains (Cutts and Eglen, 2014).
+
+It is ``((P_A - T_B) / (1 - P_A * T_B) + (P_B - T_A) / (1 - P_B * T_A)) / 2``. ``P_A`` is the
+share of the spikes of A at most ``delta`` away from one of B, ``T_A`` the share of the
+recording at most ``delta`` away from a spike of A (doi:10.1523/JNEUROSCI.2767-14.2014). A term
+is 1 where the windows cover the whole recording.
 
 Parameters
 ----------
 train_a : np.ndarray&#91;Any, Any&#93;
-    First binary spike train.
+    First train, one value per step, above 0 for a spike.
 train_b : np.ndarray&#91;Any, Any&#93;
-    Second binary spike train.
+    Second train.
 dt_param : float, default=0.001
-    Sampling timestep in seconds.
+    Length of a step (s).
 delta_ms : float, default=5.0
-    Symmetric coincidence half-window in milliseconds.
+    Reach of the window to each side of a spike (ms), counted in whole steps.
 
 Returns
 -------
 float
-    Rate-corrected tiling correlation in ``&#91;-1, 1&#93;``.
+    Between -1 and 1. 0 when a train has no spike, where the coefficient is not defined.
+
+Raises
+------
+ValueError
+    If ``dt_param`` is not above 0 or ``delta_ms`` is negative, or a train is not finite.
 
 ### Function `covariance_matrix(trains, bin_size)`
-Compute the binned spike-count covariance matrix (de la Rocha et al., 2007).
+Compute the covariance of the spike counts of all pairs of trains.
+
+It is the sample covariance, the sum over the bins divided by their number minus 1; the
+correlation of the counts in de la Rocha et al. (2007) is made of it.
 
 Parameters
 ----------
 trains : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
-    Binary spike trains across neurons.
+    One binary spike train per neuron.
 bin_size : int, default=10
-    Number of timesteps per count bin.
+    Number of time steps per count bin.
 
 Returns
 -------
 np.ndarray&#91;Any, Any&#93;
-    ``(n_neurons, n_neurons)`` sample covariance matrix across bins.
+    Symmetric matrix with one row per neuron and the variances on the diagonal.
+
+Raises
+------
+ValueError
+    If there is no train, or one is shorter than two bins.
 
 ### Function `autocorrelation_time(binary_train, dt, max_lag_ms)`
-Integrate normalised autocorrelation up to its first negative crossing.
+Sum the normalised autocorrelation of a train over the lags after 0.
+
+The sum is ``dt * (r(1) + ... + r(K))``, where ``r(k)`` is the sum of the products of the train
+without its mean and itself ``k`` steps later, divided by the sum of the squares. It ends before
+the first negative value, at the latest with the lag ``max_lag_ms``.
 
 Parameters
 ----------
 binary_train : np.ndarray&#91;Any, Any&#93;
     Binary spike train.
 dt : float, default=0.001
-    Sampling timestep in seconds.
+    Time step (s).
 max_lag_ms : float, default=100.0
-    Maximum integration lag in milliseconds.
+    Longest lag that is counted (ms).
 
 Returns
 -------
 float
-    Estimated autocorrelation timescale in seconds.
+    Time (s); 0 for a train that does not vary.
+
+Raises
+------
+ValueError
+    If ``dt`` is not above 0 or ``max_lag_ms`` is negative.
 
 ### Function `noise_correlation(trains, bin_size)`
 Compute the noise correlation of neurons over repeated trials (Averbeck and Lee, 2006).
@@ -6291,40 +6329,61 @@ np.ndarray&#91;Any, Any&#93;
     ``(n_neurons, n_neurons)`` windowed spike-count covariance matrix.
 
 ### Function `joint_psth(train_a, train_b, bin_size)`
-Compute the mean-centred Joint PSTH matrix (Aertsen et al., 1989).
+Compute the joint PSTH of two neurons without the part of their rates (Aertsen et al., 1989).
+
+For the bins ``u`` and ``v`` it is the mean over the trials of ``n_a(u) * n_b(v)`` minus the
+product of the two means, the PSTHs: the covariance of the counts from trial to trial
+(doi:10.1152/jn.1989.61.5.900).
 
 Parameters
 ----------
 train_a : np.ndarray&#91;Any, Any&#93;
-    First binary spike train.
+    Trains of the first neuron, one trial per row.
 train_b : np.ndarray&#91;Any, Any&#93;
-    Second binary spike train.
+    Trains of the second neuron; row ``k`` is the same trial.
 bin_size : int, default=10
-    Number of timesteps per count bin.
+    Number of time steps per count bin.
 
 Returns
 -------
 np.ndarray&#91;Any, Any&#93;
-    Two-dimensional ``(n_bins, n_bins)`` outer-product covariance matrix.
+    One row per bin of the first neuron and one column per bin of the second; about 0 for
+    neurons that share the stimulus only.
+
+Raises
+------
+ValueError
+    If there are fewer than two trials, or the neurons have different numbers of trials.
 
 ### Function `coincidence_index(train_a, train_b, dt, delta_ms)`
-Compute the rate-corrected coincidence index kappa (Joris et al., 2006).
+Compute the correlation index of two trains (Joris et al., 2006).
+
+It is the number of pairs of spikes at most ``delta`` apart, divided by the number that two
+independent trains of the same rates have on average, ``r_a * r_b * w * D`` with the duration
+``D`` and the width ``w`` of the window (doi:10.1016/j.heares.2006.03.010). A window that
+reaches ``k`` steps to each side is ``2 * k + 1`` steps wide.
 
 Parameters
 ----------
 train_a : np.ndarray&#91;Any, Any&#93;
-    First binary spike train.
+    First train, one value per step, above 0 for a spike.
 train_b : np.ndarray&#91;Any, Any&#93;
-    Second binary spike train.
+    Second train.
 dt : float, default=0.001
-    Sampling timestep in seconds.
+    Length of a step (s).
 delta_ms : float, default=2.0
-    Coincidence half-window in milliseconds.
+    Largest distance of a pair (ms), counted in whole steps.
 
 Returns
 -------
 float
-    Coincidence index corrected for chance coincidences, clipped below at ``0.0``.
+    1 for as many coincidences as by chance, more for synchronous trains and 0 without any
+    coincidence; there is no upper limit. NaN when a train has no spike.
+
+Raises
+------
+ValueError
+    If ``dt`` is not above 0 or ``delta_ms`` is negative, or a train is not finite.
 
 ---
 

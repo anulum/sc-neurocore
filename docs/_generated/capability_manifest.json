@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6080
+    "test_files": 6083
   },
   "documentation": {
     "public_pages": [
@@ -8098,7 +8098,6 @@
       "tests/test_spike_stats_sorting_quality_snr.py",
       "tests/test_spike_stats_toolkit_edge_contracts_basic.py",
       "tests/test_spike_stats_toolkit_edge_contracts_causality.py",
-      "tests/test_spike_stats_toolkit_edge_contracts_correlation.py",
       "tests/test_spike_stats_toolkit_edge_contracts_decoding.py",
       "tests/test_spike_stats_toolkit_edge_contracts_dimensionality.py",
       "tests/test_spike_stats_toolkit_edge_contracts_distance.py",
@@ -8124,8 +8123,11 @@
       "tests/test_spike_stats_waveform_waveform_amplitude.py",
       "tests/test_spike_stats_waveform_waveform_width.py",
       "tests/test_spike_train_statistics.py",
+      "tests/test_spike_train_stats_autocorrelation_time.py",
       "tests/test_spike_train_stats_bin_spike_train.py",
       "tests/test_spike_train_stats_burst_detection.py",
+      "tests/test_spike_train_stats_coincidence_index.py",
+      "tests/test_spike_train_stats_count_covariance.py",
       "tests/test_spike_train_stats_cross_correlation.py",
       "tests/test_spike_train_stats_cv2.py",
       "tests/test_spike_train_stats_cvisi.py",
@@ -8142,7 +8144,6 @@
       "tests/test_spike_train_stats_extended_regularity.py",
       "tests/test_spike_train_stats_extended_spike_sorting_quality.py",
       "tests/test_spike_train_stats_extended_surrogates.py",
-      "tests/test_spike_train_stats_extended_synchrony.py",
       "tests/test_spike_train_stats_extended_waveform.py",
       "tests/test_spike_train_stats_fano_factor.py",
       "tests/test_spike_train_stats_firing_rate.py",
@@ -8152,6 +8153,7 @@
       "tests/test_spike_train_stats_isi.py",
       "tests/test_spike_train_stats_isi_distance.py",
       "tests/test_spike_train_stats_isi_entropy.py",
+      "tests/test_spike_train_stats_joint_psth.py",
       "tests/test_spike_train_stats_local_variation.py",
       "tests/test_spike_train_stats_mutual_information.py",
       "tests/test_spike_train_stats_pairwise_correlation.py",
@@ -8172,6 +8174,7 @@
       "tests/test_spike_train_stats_surrogate_dither.py",
       "tests/test_spike_train_stats_surrogate_isi_shuffle.py",
       "tests/test_spike_train_stats_surrogate_trial_shuffle.py",
+      "tests/test_spike_train_stats_tiling_coefficient.py",
       "tests/test_spike_train_stats_transfer_entropy.py",
       "tests/test_spike_train_stats_trial_correlations.py",
       "tests/test_spike_train_stats_van_rossum_distance.py",

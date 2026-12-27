@@ -98,7 +98,7 @@ def test_a_dithered_spike_moves_as_far_as_it_may() -> None:
 
 def test_the_autocorrelation_reaches_the_lag_that_is_asked_for() -> None:
     """0.3 ms and 0.31 ms at steps of 0.1 ms ask for the same lags, 0.2 ms for fewer."""
-    train = np.tile([1, 1, 1, 1, 1, 0, 0, 0, 0, 0], 20)
+    train = np.tile(np.repeat([1, 0], 7), 20)
     shorter, asked, longer = (
         autocorrelation_time(train, dt=1e-4, max_lag_ms=lag) for lag in (0.2, 0.3, 0.31)
     )

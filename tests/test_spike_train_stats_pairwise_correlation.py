@@ -33,3 +33,11 @@ class TestPairwiseCorrelation:
         trains = [_poisson_train(50.0, 0.5, seed=i) for i in range(5)]
         mat = pairwise_correlation(trains)
         assert mat.shape == (5, 5)
+
+    def test_one_train_gives_one_row(self) -> None:
+        """A single train is a matrix of one entry, its correlation with itself."""
+        assert pairwise_correlation([_poisson_train(100.0, 1.0)]).tolist() == [[1.0]]
+
+    def test_no_trains_give_no_entries(self) -> None:
+        """Without trains there is nothing to correlate."""
+        assert pairwise_correlation([]).size == 0

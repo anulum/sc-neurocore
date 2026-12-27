@@ -113,16 +113,16 @@ Cross-correlation, synchrony, and covariance measures.
 |----------|-------------|
 | `cross_correlation(a, b, max_lag_ms, dt)` | Cross-correlogram between two binary trains |
 | `pairwise_correlation(trains, dt)` | Pairwise Pearson correlation matrix across neurons |
-| `event_synchronization(a, b, dt, tau_ms)` | Quian Quiroga et al. 2002 event synchronization |
+| `event_synchronization(a, b, dt, tau_ms)` | Pairs of spikes at most `tau_ms` apart over the geometric mean of the spike numbers (Quian Quiroga et al. 2002) |
 | `spike_train_coherence(a, b, dt, segment)` | Magnitude-squared coherence averaged over half-overlapping segments (Welch 1967) |
-| `spike_time_tiling_coefficient(a, b, dt, delta_ms)` | STTC, corrects for rate bias (Cutts & Eglen 2014) |
-| `covariance_matrix(trains, bin_size)` | Spike count covariance matrix (de la Rocha et al. 2007) |
-| `autocorrelation_time(train, dt, max_lag_ms)` | Autocorrelation time until first zero crossing |
+| `spike_time_tiling_coefficient(a, b, dt, delta_ms)` | Spike time tiling coefficient; a term is 1 where the windows cover the whole recording (Cutts & Eglen 2014) |
+| `covariance_matrix(trains, bin_size)` | Sample covariance of the spike counts of all pairs of trains; needs two bins |
+| `autocorrelation_time(train, dt, max_lag_ms)` | Sum of the normalised autocorrelation up to the first negative value or the longest lag (s) |
 | `noise_correlation(trains, bin_size)` | Correlation of the counts that remain after the mean over the trials; one array of trials by steps per neuron (Averbeck & Lee 2006) |
 | `signal_correlation(trains, bin_size)` | Pearson correlation of the responses averaged over the trials |
 | `spike_count_covariance(trains, window)` | Windowed spike count covariance (Kohn & Smith 2005) |
-| `joint_psth(a, b, bin_size)` | Joint PSTH matrix (Aertsen et al. 1989) |
-| `coincidence_index(a, b, dt, delta_ms)` | Rate-corrected coincidence index kappa (Joris et al. 2006) |
+| `joint_psth(a, b, bin_size)` | Covariance of the counts of two neurons from trial to trial for each pair of bins; arrays of trials by steps, two trials at least (Aertsen et al. 1989) |
+| `coincidence_index(a, b, dt, delta_ms)` | Coincident pairs of spikes relative to the number by chance: 1 for independent trains, without an upper limit (Joris et al. 2006) |
 
 ### Spectral (`spike_stats.spectral`)
 

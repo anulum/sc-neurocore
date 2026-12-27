@@ -66,3 +66,8 @@ class TestSpikeTrainCoherence:
         train_a, train_b = (rng.random((2, 1 << 15)) < 0.1).astype(np.uint8)
         coherence, _ = spike_train_coherence(train_a, train_b, segment=128)
         assert coherence.max() < 0.05
+
+    def test_trains_too_short_for_segments_have_no_coherence(self) -> None:
+        """Eight shared samples cannot be cut into eight segments."""
+        coherence, freqs = spike_train_coherence(np.ones(8), np.zeros(9))
+        assert (coherence.size, freqs.size) == (0, 0)

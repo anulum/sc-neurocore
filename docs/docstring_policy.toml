@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6586
+expected_file_count = 6589
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -811,6 +811,26 @@ rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, wit
 [[file]]
 path = "tests/test_spike_log_intervals.py"
 rationale = "Exercise interval identity across the conversion and replay APIs."
+
+[[file]]
+path = "tests/test_spike_train_stats_autocorrelation_time.py"
+rationale = "The autocorrelation time of a square wave against its closed form."
+
+[[file]]
+path = "tests/test_spike_train_stats_coincidence_index.py"
+rationale = "The correlation index of two trains against counts by hand and the value 1 of independent trains."
+
+[[file]]
+path = "tests/test_spike_train_stats_count_covariance.py"
+rationale = "The sample covariance of spike counts for one, two and three trains against values by hand."
+
+[[file]]
+path = "tests/test_spike_train_stats_joint_psth.py"
+rationale = "The joint PSTH against an example by hand, the plain sum over trials and trials with a known relation."
+
+[[file]]
+path = "tests/test_spike_train_stats_tiling_coefficient.py"
+rationale = "The spike time tiling coefficient against published values and a plain count of spikes and steps."
 
 [[file]]
 path = "tests/test_spike_train_stats_trial_correlations.py"
@@ -19653,10 +19673,6 @@ path = "tests/test_spike_stats_toolkit_edge_contracts_causality.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts causality."
 
 [[file]]
-path = "tests/test_spike_stats_toolkit_edge_contracts_correlation.py"
-rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts correlation."
-
-[[file]]
 path = "tests/test_spike_stats_toolkit_edge_contracts_decoding.py"
 rationale = "Exercise SC-NeuroCore: spike stats toolkit edge contracts decoding."
 
@@ -19799,10 +19815,6 @@ rationale = "Exercise SC-NeuroCore: spike train stats extended spike sorting qua
 [[file]]
 path = "tests/test_spike_train_stats_extended_surrogates.py"
 rationale = "Exercise SC-NeuroCore: spike train stats extended surrogates."
-
-[[file]]
-path = "tests/test_spike_train_stats_extended_synchrony.py"
-rationale = "Exercise SC-NeuroCore: spike train stats extended synchrony."
 
 [[file]]
 path = "tests/test_spike_train_stats_extended_waveform.py"
