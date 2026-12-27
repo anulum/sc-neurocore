@@ -15,6 +15,7 @@ import numpy as np
 import numpy.typing as npt
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 KERNEL = "sigma_delta_apsdm_batch"
 PARITY_ATOL = {"python": 0.0, "rust": 2e-12, "julia": 2e-12, "go": 2e-12, "mojo": 2e-12}
@@ -32,20 +33,40 @@ def _rust_module() -> Any | None:
         return None
 
 
+def _rust_function() -> _Runner | None:
+    """Return the batch function of the engine, or nothing without an engine that has it."""
+    function: _Runner | None = getattr(_rust_module(), "py_sigma_delta_simulate", None)
+    return function
+
+
 def _native_module(backend: str) -> Any:
     return importlib.import_module(f"sc_neurocore.accel.{backend}.sigma_delta")
 
 
 def backend_available(backend: str) -> bool:
+    """Return whether one named sampled APSDM runtime is executable now.
+
+    A lane is absent when its package, its library or its source is missing or does not load. Any
+    other error of a lane is raised.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+    Returns
+    -------
+    bool
+        Whether the lane can run a batch; ``False`` for an unknown name.
+    """
     if backend == "python":
         return True
     if backend == "rust":
-        module = _rust_module()
-        return module is not None and hasattr(module, "py_sigma_delta_simulate")
+        return _rust_function() is not None
     if backend == "julia":
         try:
             importlib.import_module("sc_neurocore.accel.julia.neurons")._ensure_sigma_delta_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -58,6 +79,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the first available measured lane, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane that ``backend="auto"`` runs.
+    """
     return next(
         (b for b in select_backend_order(KERNEL, static=_AUTO_BACKENDS) if backend_available(b)),
         "python",
@@ -119,7 +147,41 @@ def simulate_sigma_delta(
     dt: float = 0.1,
     backend: str = "auto",
 ) -> dict[str, object]:
-    """Run the complete sampled source contract on one real backend."""
+    """Run the complete sampled source contract on one real backend.
+
+    A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+    a lane contradicts its own trace.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    sigma : float, default=0.0
+        Initial integral of the input.
+    reconstruction : float, default=0.0
+        Initial value of the feedback signal.
+    delta : float, default=1.0
+        Quantum that one event adds to the feedback signal.
+    tau_reconstruction : float, default=10.0
+        Time constant of the feedback signal.
+    dt : float, default=0.1
+        Time step.
+    backend : str, default="auto"
+        Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+        asked for by name is never replaced.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``sigma``, ``reconstruction`` and ``events`` traces and the final states.
+
+    Raises
+    ------
+    ValueError
+        If a state, a parameter, the current or the name of the lane is refused.
+    RuntimeError
+        If this host does not have the named lane.
+    """
     config = tuple(float(v) for v in (sigma, reconstruction, delta, tau_reconstruction, dt))
     drive = np.ascontiguousarray(currents, dtype=np.float64)
     if drive.ndim != 1 or not np.isfinite(drive).all():
@@ -128,15 +190,17 @@ def simulate_sigma_delta(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown SigmaDelta backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} SigmaDelta backend is unavailable")
     if selected == "python":
-        result = _python(config, drive)
+        with state_refusals():
+            result = _python(config, drive)
     elif selected == "rust":
-        module = _rust_module()
-        if module is None:
+        engine = _rust_function()
+        if engine is None:
             raise RuntimeError("rust SigmaDelta backend is unavailable")
-        result = cast(_Runner, module.py_sigma_delta_simulate)(*config, drive)
+        with state_refusals():
+            result = engine(*config, drive)
+    elif not backend_available(selected):
+        raise RuntimeError(f"{selected} SigmaDelta backend is unavailable")
     elif selected == "julia":
         result = importlib.import_module("sc_neurocore.accel.julia.neurons").simulate_sigma_delta(
             drive,

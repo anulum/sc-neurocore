@@ -124,10 +124,7 @@
 "src/sc_neurocore/accel/julia/nas/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/network/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/neurons/benda_herz.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/mat.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/neurons/mckean.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py" = { D100 = 1 }
-"src/sc_neurocore/accel/julia/neurons/sigma_delta.py" = { D100 = 1 }
 "src/sc_neurocore/accel/julia/nir_bridge/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/optics/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/julia/physics/__init__.py" = { D104 = 1 }
@@ -152,9 +149,7 @@
 "src/sc_neurocore/accel/rust/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/rust/safety/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/sc_inference.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/accel/sc_sigma_delta_accumulator.py" = { D103 = 2 }
 "src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py" = { D103 = 3 }
-"src/sc_neurocore/accel/sigma_delta.py" = { D103 = 2 }
 "src/sc_neurocore/accel/vector_ops.py" = { DOC105 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/adapters/base.py" = { D200 = 1, D401 = 1 }
 "src/sc_neurocore/adapters/holonomic/__init__.py" = { D401 = 1 }

@@ -38,6 +38,14 @@ the input remains unchanged. Real Linux address-space-pressure contracts
 exercise both output allocations and layout refusal under the same limit.
 This evidence is bounded to the named installed Linux wheel profile.
 
+`sc_neurocore.accel.sc_sigma_delta_accumulator` runs one batch in Python, Rust,
+Julia, Go or Mojo. On every lane a refused state, parameter or input raises
+`ValueError`, and an accumulator that leaves the finite range raises
+`FloatingPointError`. The Go and Mojo wrappers raise
+`ImportError` when their library is missing, damaged or built from other
+sources; the message names the command that builds it. The Go and
+Mojo kernels check their configuration also for an empty batch.
+
 The independent 256-step receipt retains SHA-256
 `8cb57c49…3ae25`, 54 positive events, zero negative events, and final
 `sigma=0.40000000000000857`. Python, Rust, Julia, Go, and Mojo reproduce the

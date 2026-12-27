@@ -18,7 +18,7 @@ state_bits(state) = Tuple(reinterpret(UInt64, getproperty(state, field)) for fie
         state = SCResettingMATNeuronState()
         setproperty!(state, field, bad)
         before = state_bits(state)
-        @test_throws ArgumentError simulate(Float64[]; state=state)
+        @test_throws SCResettingMATConfigurationError simulate(Float64[]; state=state)
         @test step!(state, 50.0) == -1
         @test state_bits(state) == before
     end
@@ -72,7 +72,8 @@ end
     for currents in ([50.0, NaN], [50.0, Inf], [50.0, -Inf], [50.0, 1.0e308])
         state = SCResettingMATNeuronState()
         before = state_bits(state)
-        @test_throws ArgumentError simulate(currents; state=state)
+        refusal = all(isfinite, currents) ? SCResettingMATCandidateError : SCResettingMATConfigurationError
+        @test_throws refusal simulate(currents; state=state)
         @test state_bits(state) == before
         result = simulate([50.0, 50.0]; state=state)
         reference = simulate([50.0, 50.0])

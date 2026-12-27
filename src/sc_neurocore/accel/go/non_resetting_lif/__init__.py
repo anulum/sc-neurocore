@@ -4,48 +4,108 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Go batch of the source MAT(1) neuron
 
-"""Load the native Go MAT(1) batch without fallback substitution."""
+"""Call the Go library of the source MAT(1) neuron."""
 
 from __future__ import annotations
+
 import ctypes
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
+
 import numpy as np
+import numpy.typing as npt
 
-_LIBRARY = Path(__file__).with_name("libnon_resetting_lif.so")
-try:
-    _lib = ctypes.CDLL(str(_LIBRARY))
-    function: Any = _lib.non_resetting_lif_simulate_c
-    function.restype = ctypes.c_int
-    _function: Any | None = function
-    _HAS_GO_NON_RESETTING_LIF = True
-except (OSError, AttributeError):
-    _function = None
-    _HAS_GO_NON_RESETTING_LIF = False
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
+
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libnon_resetting_lif.so",
+    "non_resetting_lif_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 10), *([ctypes.c_void_p] * 8)],
+    build="go build -buildmode=c-shared -o libnon_resetting_lif.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_NON_RESETTING_LIF = _KERNEL.available
 
 
-def simulate_non_resetting_lif(*args: object) -> dict[str, object]:
-    """Run the complete configured Go MAT(1) trace."""
-    if _function is None:
-        raise RuntimeError("Go MAT(1) shared library is unavailable")
-    config = tuple(float(cast(float | int, value)) for value in args[:10])
-    currents = np.ascontiguousarray(args[10], dtype=np.float64)
-    if currents.ndim != 1:
-        raise ValueError("Go MAT(1) current must be one-dimensional")
-    traces = [np.empty(currents.size, dtype=np.float64) for _ in range(3)]
-    events = np.empty(currents.size, dtype=np.int64)
-    finals = [np.empty(1, dtype=np.float64) for _ in range(3)]
-    code = _function(
-        ctypes.c_int(currents.size),
-        *(ctypes.c_double(value) for value in config),
-        ctypes.c_void_p(currents.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in traces),
-        ctypes.c_void_p(events.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in finals),
+def simulate_non_resetting_lif(*args: Any) -> dict[str, object]:
+    """Run one complete batch in Go.
+
+    An :class:`ImportError` says why the library is absent and how to build it, a
+    :class:`ValueError` that ``currents`` is not one row of finite numbers or is longer than the
+    kernel can count. A :class:`FloatingPointError` says that the kernel refused its configuration
+    or a computed state.
+
+    Parameters
+    ----------
+    *args : Any
+        The arguments by position, in this order:
+
+        - ``v``: initial voltage relative to rest.
+        - ``theta``: initial threshold history.
+        - ``refractory_remaining``: rest of the refractory interval at the start.
+        - ``omega``: baseline of the threshold.
+        - ``tau_m``: time constant of the membrane.
+        - ``tau_theta``: time constant of the threshold history.
+        - ``alpha``: increment of the threshold history at a spike.
+        - ``resistance``: membrane resistance.
+        - ``refractory_period``: length of the refractory interval.
+        - ``dt``: time step.
+        - ``currents``: input current, one value per step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta``, ``refractory`` and ``events`` traces and the final states.
+    """
+    return _simulate_non_resetting_lif(*args)
+
+
+def _simulate_non_resetting_lif(
+    v: float,
+    theta: float,
+    refractory_remaining: float,
+    omega: float,
+    tau_m: float,
+    tau_theta: float,
+    alpha: float,
+    resistance: float,
+    refractory_period: float,
+    dt: float,
+    currents: npt.ArrayLike,
+) -> dict[str, object]:
+    """Check the arguments of :func:`simulate_non_resetting_lif` and run the kernel."""
+    drive = finite_vector(currents, "currents", C_INT_MAX)
+    kernel = _KERNEL.require()
+    traces: list[npt.NDArray[np.float64]] = [
+        np.empty(drive.size, dtype=np.float64) for _ in range(3)
+    ]
+    events: npt.NDArray[np.int64] = np.empty(drive.size, dtype=np.int64)
+    finals: list[npt.NDArray[np.float64]] = [np.empty(1, dtype=np.float64) for _ in range(3)]
+    configuration = (
+        v,
+        theta,
+        refractory_remaining,
+        omega,
+        tau_m,
+        tau_theta,
+        alpha,
+        resistance,
+        refractory_period,
+        dt,
     )
-    if code != 0:
-        raise FloatingPointError(f"Go MAT(1) batch failed with status {code}")
+    status = kernel(
+        drive.size,
+        *(float(value) for value in configuration),
+        drive.ctypes.data,
+        *(trace.ctypes.data for trace in traces),
+        events.ctypes.data,
+        *(final.ctypes.data for final in finals),
+    )
+    if status != 0:
+        raise FloatingPointError(f"Go MAT(1) batch failed with status {status}")
     return {
         "voltages": traces[0],
         "theta": traces[1],

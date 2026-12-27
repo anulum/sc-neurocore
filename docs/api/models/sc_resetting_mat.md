@@ -60,7 +60,9 @@ output allocation. Allocation failure raises Python `MemoryError` and releases
 any partial output arrays.
 
 Julia's vector simulator commits caller state only after the whole trace
-succeeds. An invalid later sample preserves the caller's complete state. Its
+succeeds. An invalid later sample preserves the caller's complete state. It
+throws `SCResettingMATConfigurationError` for a refused state, parameter or
+input and `SCResettingMATCandidateError` for a step that leaves its range. Its
 constant-current overload validates current and timestep even for zero samples.
 Go exposes checked `TryReset`; Rust exposes checked `try_reset`. Their existing
 reset methods preserve all fields when a resting candidate is refused.
@@ -72,6 +74,12 @@ or a failed transition. A valid empty call writes only its three initial final
 values. A later failure retains the accepted trace prefix and preserves the
 remaining outputs and all final buffers. Python facades expose outputs only
 after status `0`; Go's state `Validate()` checks the profile without mutation.
+
+`sc_neurocore.accel.sc_resetting_mat` raises `ValueError` for a refused state,
+parameter or input and `FloatingPointError` for a computed state that leaves
+its range, on every lane. The Go and Mojo wrappers raise
+`ImportError` when their library is missing, damaged or built from other
+sources; the message names the command that builds it.
 
 Mojo evaluates each voltage derivative as `(-(v - v_rest) + resistance * current)
 / tau_m`, retaining the source arithmetic order through all four RK4 stages.

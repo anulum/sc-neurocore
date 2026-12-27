@@ -9,6 +9,23 @@
 module NonResettingLifAccel
 
 export step!, simulate, NonResettingLIFNeuronState, valid, reset!, threshold
+export NonResettingLIFCandidateError, NonResettingLIFConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or input."""
+struct NonResettingLIFConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct NonResettingLIFCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::NonResettingLIFConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::NonResettingLIFCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa NonResettingLIFConfigurationError
+is_candidate_error(error)::Bool = error isa NonResettingLIFCandidateError
 
 """Complete MAT(1) state and documented numerical specialization."""
 mutable struct NonResettingLIFNeuronState
@@ -43,13 +60,13 @@ end
 """Advance one atomic source MAT(1) sample."""
 function step!(s::NonResettingLIFNeuronState, current::Float64=0.0; dt::Float64=s.dt)::Int
     if !isfinite(current) || !isfinite(dt) || dt <= 0.0 || !valid(s)
-        throw(DomainError((s.v, s.theta, current, dt), "invalid MAT(1) state, configuration, current, or timestep"))
+        throw(NonResettingLIFConfigurationError("invalid MAT(1) state, configuration, current, or timestep"))
     end
     next_v = s.v + dt * (-s.v + s.resistance * current) / s.tau_m
     next_theta = s.theta * exp(-dt / s.tau_theta)
     next_refractory = max(0.0, s.refractory_remaining - dt)
     if !all(isfinite, (next_v, next_theta, next_refractory)) || !(-200.0 <= next_v <= 200.0) || !(0.0 <= next_theta <= 1.0e9)
-        throw(DomainError((next_v, next_theta, next_refractory), "MAT(1) candidate left the safety envelope"))
+        throw(NonResettingLIFCandidateError("MAT(1) candidate left the safety envelope"))
     end
     spike = next_refractory == 0.0 && next_v >= s.omega + next_theta
     if spike
@@ -57,7 +74,7 @@ function step!(s::NonResettingLIFNeuronState, current::Float64=0.0; dt::Float64=
         next_refractory = s.refractory_period
     end
     if !isfinite(next_theta) || next_theta > 1.0e9
-        throw(DomainError(next_theta, "MAT(1) post-event threshold left the safety envelope"))
+        throw(NonResettingLIFCandidateError("MAT(1) post-event threshold left the safety envelope"))
     end
     s.v = next_v
     s.theta = next_theta
@@ -72,8 +89,14 @@ function reset!(s::NonResettingLIFNeuronState)::Nothing
     return nothing
 end
 
-"""Simulate a configured MAT(1) current vector and return complete traces."""
-function simulate(currents::AbstractVector{<:Real}; state::NonResettingLIFNeuronState=NonResettingLIFNeuronState())
+"""
+Simulate a configured MAT(1) current vector and return complete traces.
+
+The state, the configuration and every current are checked before the first step, also for an empty vector.
+"""
+function simulate(currents::AbstractVector{<:Real}, state::NonResettingLIFNeuronState)
+    valid(state) || throw(NonResettingLIFConfigurationError("invalid MAT(1) state or configuration"))
+    all(isfinite, currents) || throw(NonResettingLIFConfigurationError("MAT(1) currents must be finite"))
     voltages = Vector{Float64}(undef, length(currents))
     thresholds = similar(voltages)
     refractory = similar(voltages)
@@ -86,6 +109,9 @@ function simulate(currents::AbstractVector{<:Real}; state::NonResettingLIFNeuron
     end
     return (; voltages, theta=thresholds, refractory, events, state)
 end
+
+simulate(currents::AbstractVector{<:Real}; state::NonResettingLIFNeuronState=NonResettingLIFNeuronState()) =
+    simulate(currents, state)
 
 """Simulate a constant-current MAT(1) trace."""
 function simulate(n_steps::Int=1000; current::Float64=0.7, dt::Float64=0.001)

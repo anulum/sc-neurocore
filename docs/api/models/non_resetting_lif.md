@@ -78,7 +78,17 @@ print(sum(events), neuron.v, neuron.threshold)
 
 `sc_neurocore.accel.non_resetting_lif.simulate_non_resetting_lif` exposes the
 complete batch contract. Unknown or unavailable explicitly requested backends
-fail; they are not silently replaced.
+fail; they are not silently replaced. On every lane a refused state, parameter
+or input raises `ValueError`, and a computed state that leaves its range raises
+`FloatingPointError`.
+
+The Go and Mojo wrappers raise `ImportError` when their library is missing,
+damaged or built from other sources; the message names the command that builds
+it. They refuse an input that is not one row of finite numbers, and the Go
+wrapper one with more steps than its C `int` counts, before they need the
+library. Both kernels check the complete configuration once at the start, also
+for an empty batch, and return status `2` for a refused configuration, input or
+transition.
 
 The direct native `py_non_resetting_lif_simulate` requires an aligned,
 contiguous, native-endian one-dimensional `float64` input. Readonly and

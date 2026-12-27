@@ -6,32 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — dedicated Julia neuron facade
 
-from __future__ import annotations
+"""Python entry points of the Julia kernels of the MAT(1) and SC adaptive non-resetting LIF."""
 
-from typing import Any
+from __future__ import annotations
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_NON_RESETTING_LIF_LOADED = False
-_SC_NON_RESETTING_ADAPTIVE_LIF_LOADED = False
-
-
-def _ensure_non_resetting_lif_loaded() -> Any:
-    """Include the source MAT(1) module into Julia Main on first use."""
-    global _NON_RESETTING_LIF_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _NON_RESETTING_LIF_LOADED:
-        jl_path = _KERNEL_DIR / "non_resetting_lif.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"non_resetting_lif.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _NON_RESETTING_LIF_LOADED = True
-    return _jl.NonResettingLifAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "non_resetting_lif.jl", "NonResettingLifAccel")
+_ensure_non_resetting_lif_loaded = _KERNEL.require
+_SC_KERNEL = JuliaKernel(
+    KERNEL_DIR / "sc_non_resetting_adaptive_lif.jl", "SCNonResettingAdaptiveLifAccel"
+)
+_ensure_sc_non_resetting_adaptive_lif_loaded = _SC_KERNEL.require
 
 
 def simulate_non_resetting_lif(
@@ -48,24 +39,61 @@ def simulate_non_resetting_lif(
     refractory_period: float = 2.0,
     dt: float = 0.001,
 ) -> dict[str, object]:
-    """Run a complete source MAT(1) state/event trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia MAT(1) current must be finite and one-dimensional")
-    module = _ensure_non_resetting_lif_loaded()
-    state = module.NonResettingLIFNeuronState(
-        v,
-        theta,
-        refractory_remaining,
-        omega,
-        tau_m,
-        tau_theta,
-        alpha,
-        resistance,
-        refractory_period,
-        dt,
+    """Run a complete source MAT(1) state and event trace in Julia.
+
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+    has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=0.0
+        Initial voltage relative to rest.
+    theta : float, default=0.0
+        Initial threshold history.
+    refractory_remaining : float, default=0.0
+        Rest of the refractory interval at the start.
+    omega : float, default=19.0
+        Baseline of the threshold.
+    tau_m : float, default=5.0
+        Time constant of the membrane.
+    tau_theta : float, default=50.0
+        Time constant of the threshold history.
+    alpha : float, default=37.0
+        Increment of the threshold history at a spike.
+    resistance : float, default=50.0
+        Membrane resistance.
+    refractory_period : float, default=2.0
+        Length of the refractory interval.
+    dt : float, default=0.001
+        Time step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta``, ``refractory`` and ``events`` traces and the final states.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _KERNEL.require().NonResettingLIFNeuronState(
+        *(
+            float(value)
+            for value in (
+                v,
+                theta,
+                refractory_remaining,
+                omega,
+                tau_m,
+                tau_theta,
+                alpha,
+                resistance,
+                refractory_period,
+                dt,
+            )
+        )
     )
-    result = module.simulate(drive, state=state)
+    result = _KERNEL.run("simulate", drive, state)
     return {
         "voltages": np.asarray(result.voltages, dtype=np.float64),
         "theta": np.asarray(result.theta, dtype=np.float64),
@@ -75,20 +103,6 @@ def simulate_non_resetting_lif(
         "theta_final": float(result.state.theta),
         "refractory_final": float(result.state.refractory_remaining),
     }
-
-
-def _ensure_sc_non_resetting_adaptive_lif_loaded() -> Any:
-    """Include the retained project module into Julia Main on first use."""
-    global _SC_NON_RESETTING_ADAPTIVE_LIF_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _SC_NON_RESETTING_ADAPTIVE_LIF_LOADED:
-        jl_path = _KERNEL_DIR / "sc_non_resetting_adaptive_lif.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"sc_non_resetting_adaptive_lif.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _SC_NON_RESETTING_ADAPTIVE_LIF_LOADED = True
-    return _jl.SCNonResettingAdaptiveLifAccel
 
 
 def simulate_sc_non_resetting_adaptive_lif(
@@ -104,23 +118,46 @@ def simulate_sc_non_resetting_adaptive_lif(
     r_m: float = 1.0,
     dt: float = 0.1,
 ) -> dict[str, object]:
-    """Run a complete retained-project state/event trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia SC adaptive LIF current must be finite and one-dimensional")
-    module = _ensure_sc_non_resetting_adaptive_lif_loaded()
-    state = module.SCNonResettingAdaptiveLIFNeuronState(
-        v,
-        theta,
-        v_rest,
-        theta_rest,
-        delta_theta,
-        tau_m,
-        tau_theta,
-        r_m,
-        dt,
+    """Run a complete SC adaptive non-resetting LIF state and event trace in Julia.
+
+    It raises what :func:`simulate_non_resetting_lif` raises, for the same reasons.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=-65.0
+        Initial voltage.
+    theta : float, default=-50.0
+        Initial threshold.
+    v_rest : float, default=-65.0
+        Resting voltage.
+    theta_rest : float, default=-50.0
+        Resting threshold.
+    delta_theta : float, default=5.0
+        Increment of the threshold at a spike.
+    tau_m : float, default=10.0
+        Time constant of the membrane.
+    tau_theta : float, default=50.0
+        Time constant of the threshold.
+    r_m : float, default=1.0
+        Membrane resistance.
+    dt : float, default=0.1
+        Time step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta`` and ``events`` traces and the two final states.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _SC_KERNEL.require().SCNonResettingAdaptiveLIFNeuronState(
+        *(
+            float(value)
+            for value in (v, theta, v_rest, theta_rest, delta_theta, tau_m, tau_theta, r_m, dt)
+        )
     )
-    result = module.simulate(drive, state=state)
+    result = _SC_KERNEL.run("simulate", drive, state)
     return {
         "voltages": np.asarray(result.voltages, dtype=np.float64),
         "theta": np.asarray(result.theta, dtype=np.float64),
@@ -128,3 +165,6 @@ def simulate_sc_non_resetting_adaptive_lif(
         "v_final": float(result.state.v),
         "theta_final": float(result.state.theta),
     }
+
+
+__all__ = ["simulate_non_resetting_lif", "simulate_sc_non_resetting_adaptive_lif"]

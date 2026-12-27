@@ -2515,10 +2515,91 @@ dict&#91;str, npt.NDArray&#91;np.float64&#93; | float&#93;
 ## Module `accel.julia.neurons.mat`
 
 ### Function `simulate_mat(currents, *, v, theta1, theta2, refractory_remaining, omega, tau_m, tau_1, tau_2, alpha_1, alpha_2, resistance, refractory_period, dt)`
-Run a complete non-resetting MAT* state/event trace in Julia.
+Run one complete batch of the MAT* neuron in Julia.
+
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=0.0
+    Initial voltage relative to rest.
+theta1 : float, default=0.0
+    Initial fast threshold history.
+theta2 : float, default=0.0
+    Initial slow threshold history.
+refractory_remaining : float, default=0.0
+    Rest of the refractory interval at the start.
+omega : float, default=19.0
+    Baseline of the threshold.
+tau_m : float, default=5.0
+    Time constant of the membrane.
+tau_1 : float, default=10.0
+    Time constant of the fast threshold history.
+tau_2 : float, default=200.0
+    Time constant of the slow threshold history.
+alpha_1 : float, default=37.0
+    Increment of the fast threshold history at a spike.
+alpha_2 : float, default=2.0
+    Increment of the slow threshold history at a spike.
+resistance : float, default=50.0
+    Membrane resistance.
+refractory_period : float, default=2.0
+    Length of the refractory interval.
+dt : float, default=0.001
+    Time step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``voltages``, ``theta1``, ``theta2``, ``refractory`` and ``events`` traces and the
+    final states.
 
 ### Function `simulate_sc_resetting_mat(currents, *, v, theta1, theta2, v_rest, v_reset, v_threshold_base, tau_m, tau_1, tau_2, h1, h2, resistance, dt)`
-Run a complete candidate-first RK4/reset trace in Julia.
+Run one complete batch of the SC resetting-MAT neuron in Julia.
+
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-70.0
+    Initial voltage.
+theta1 : float, default=0.0
+    Initial fast threshold history.
+theta2 : float, default=0.0
+    Initial slow threshold history.
+v_rest : float, default=-70.0
+    Resting voltage.
+v_reset : float, default=-70.0
+    Voltage after a spike.
+v_threshold_base : float, default=-50.0
+    Baseline of the threshold.
+tau_m : float, default=10.0
+    Time constant of the membrane.
+tau_1 : float, default=10.0
+    Time constant of the fast threshold history.
+tau_2 : float, default=200.0
+    Time constant of the slow threshold history.
+h1 : float, default=5.0
+    Increment of the fast threshold history at a spike.
+h2 : float, default=3.0
+    Increment of the slow threshold history at a spike.
+resistance : float, default=1.0
+    Membrane resistance.
+dt : float, default=1.0
+    Time step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``voltages``, ``theta1``, ``theta2`` and ``events`` traces and the final states.
 
 ---
 
@@ -2539,10 +2620,74 @@ Run a checked Julia batch and translate typed numerical failures.
 ## Module `accel.julia.neurons.non_resetting_lif`
 
 ### Function `simulate_non_resetting_lif(currents, *, v, theta, refractory_remaining, omega, tau_m, tau_theta, alpha, resistance, refractory_period, dt)`
-Run a complete source MAT(1) state/event trace in Julia.
+Run a complete source MAT(1) state and event trace in Julia.
+
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=0.0
+    Initial voltage relative to rest.
+theta : float, default=0.0
+    Initial threshold history.
+refractory_remaining : float, default=0.0
+    Rest of the refractory interval at the start.
+omega : float, default=19.0
+    Baseline of the threshold.
+tau_m : float, default=5.0
+    Time constant of the membrane.
+tau_theta : float, default=50.0
+    Time constant of the threshold history.
+alpha : float, default=37.0
+    Increment of the threshold history at a spike.
+resistance : float, default=50.0
+    Membrane resistance.
+refractory_period : float, default=2.0
+    Length of the refractory interval.
+dt : float, default=0.001
+    Time step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``voltages``, ``theta``, ``refractory`` and ``events`` traces and the final states.
 
 ### Function `simulate_sc_non_resetting_adaptive_lif(currents, *, v, theta, v_rest, theta_rest, delta_theta, tau_m, tau_theta, r_m, dt)`
-Run a complete retained-project state/event trace in Julia.
+Run a complete SC adaptive non-resetting LIF state and event trace in Julia.
+
+It raises what :func:`simulate_non_resetting_lif` raises, for the same reasons.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-65.0
+    Initial voltage.
+theta : float, default=-50.0
+    Initial threshold.
+v_rest : float, default=-65.0
+    Resting voltage.
+theta_rest : float, default=-50.0
+    Resting threshold.
+delta_theta : float, default=5.0
+    Increment of the threshold at a spike.
+tau_m : float, default=10.0
+    Time constant of the membrane.
+tau_theta : float, default=50.0
+    Time constant of the threshold.
+r_m : float, default=1.0
+    Membrane resistance.
+dt : float, default=0.1
+    Time step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``voltages``, ``theta`` and ``events`` traces and the two final states.
 
 ---
 
@@ -2625,10 +2770,52 @@ Run a checked Julia batch and translate typed numerical failures.
 ## Module `accel.julia.neurons.sigma_delta`
 
 ### Function `simulate_sigma_delta(currents, *, sigma, reconstruction, delta, tau_reconstruction, dt)`
-Run the complete sampled APSDM trace in Julia.
+Run one complete batch of the sampled sigma-delta neuron in Julia.
+
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+sigma : float, default=0.0
+    Initial integral of the input.
+reconstruction : float, default=0.0
+    Initial value of the feedback signal.
+delta : float, default=1.0
+    Quantum that one event adds to the feedback signal.
+tau_reconstruction : float, default=10.0
+    Time constant of the feedback signal.
+dt : float, default=0.1
+    Time step.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``sigma``, ``reconstruction`` and ``events`` traces and the final states.
 
 ### Function `simulate_sc_sigma_delta_accumulator(currents, *, sigma, v_threshold)`
-Run the complete retained bipolar accumulator trace in Julia.
+Run one complete batch of the SC sigma-delta accumulator neuron in Julia.
+
+A :class:`FloatingPointError` says that a computed state left its range, a
+:class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+sigma : float, default=0.0
+    Initial value of the accumulator.
+v_threshold : float, default=1.0
+    Threshold and quantum of one event.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``sigma`` and ``events`` traces and the final state.
 
 ---
 
@@ -2800,11 +2987,79 @@ Run the complete Mojo batch through its mutation-free C ABI.
 ### Function `backend_available(backend)`
 Return whether one named MAT* runtime is executable now.
 
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
+
 ### Function `auto_backend()`
 Return the first available measured lane, with Python as floor.
 
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_mat(currents, *, v, theta1, theta2, refractory_remaining, omega, tau_m, tau_1, tau_2, alpha_1, alpha_2, resistance, refractory_period, dt, backend)`
 Run the complete configured MAT* contract on one real backend.
+
+A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+a lane contradicts its own trace.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=0.0
+    Initial voltage relative to rest.
+theta1 : float, default=0.0
+    Initial fast threshold history.
+theta2 : float, default=0.0
+    Initial slow threshold history.
+refractory_remaining : float, default=0.0
+    Rest of the refractory interval at the start.
+omega : float, default=19.0
+    Baseline of the threshold.
+tau_m : float, default=5.0
+    Time constant of the membrane.
+tau_1 : float, default=10.0
+    Time constant of the fast threshold history.
+tau_2 : float, default=200.0
+    Time constant of the slow threshold history.
+alpha_1 : float, default=37.0
+    Increment of the fast threshold history at a spike.
+alpha_2 : float, default=2.0
+    Increment of the slow threshold history at a spike.
+resistance : float, default=50.0
+    Membrane resistance.
+refractory_period : float, default=2.0
+    Length of the refractory interval.
+dt : float, default=0.001
+    Time step.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+MATResult
+    The ``voltages``, ``theta1``, ``theta2``, ``refractory`` and ``events`` traces and the final
+    states.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
 
 ---
 
@@ -3099,11 +3354,72 @@ NativeKernel
 ### Function `backend_available(backend)`
 Return whether one named MAT(1) runtime is executable now.
 
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
+
 ### Function `auto_backend()`
 Return the first available measured lane, with Python as floor.
 
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_non_resetting_lif(currents, *, v, theta, refractory_remaining, omega, tau_m, tau_theta, alpha, resistance, refractory_period, dt, backend)`
 Run the complete configured source MAT(1) contract on one backend.
+
+A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+a lane contradicts its own trace.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=0.0
+    Initial voltage relative to rest.
+theta : float, default=0.0
+    Initial threshold history.
+refractory_remaining : float, default=0.0
+    Rest of the refractory interval at the start.
+omega : float, default=19.0
+    Baseline of the threshold.
+tau_m : float, default=5.0
+    Time constant of the membrane.
+tau_theta : float, default=50.0
+    Time constant of the threshold history.
+alpha : float, default=37.0
+    Increment of the threshold history at a spike.
+resistance : float, default=50.0
+    Membrane resistance.
+refractory_period : float, default=2.0
+    Length of the refractory interval.
+dt : float, default=0.001
+    Time step.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+Result
+    The ``voltages``, ``theta``, ``refractory`` and ``events`` traces and the final states.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
 
 ---
 
@@ -3676,11 +3992,70 @@ numpy.ndarray
 ### Function `backend_available(backend)`
 Return whether one named retained-project runtime is executable now.
 
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
+
 ### Function `auto_backend()`
 Return the first available measured lane, with Python as floor.
 
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_sc_non_resetting_adaptive_lif(currents, *, v, theta, v_rest, theta_rest, delta_theta, tau_m, tau_theta, r_m, dt, backend)`
 Run the complete retained-project contract on one real backend.
+
+A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+a lane contradicts its own trace.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-65.0
+    Initial voltage.
+theta : float, default=-50.0
+    Initial threshold.
+v_rest : float, default=-65.0
+    Resting voltage.
+theta_rest : float, default=-50.0
+    Resting threshold.
+delta_theta : float, default=5.0
+    Increment of the threshold at a spike.
+tau_m : float, default=10.0
+    Time constant of the membrane.
+tau_theta : float, default=50.0
+    Time constant of the threshold.
+r_m : float, default=1.0
+    Membrane resistance.
+dt : float, default=0.1
+    Time step.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+Result
+    The ``voltages``, ``theta`` and ``events`` traces and the final states.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
 
 ---
 
@@ -3757,22 +4132,137 @@ ValueError
 ## Module `accel.sc_resetting_mat`
 
 ### Function `backend_available(backend)`
-Return whether one named SC resetting-MAT runtime is executable.
+Return whether one named SC resetting-MAT runtime is executable now.
+
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
 
 ### Function `auto_backend()`
 Return the first available measured lane, with Python as floor.
 
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_sc_resetting_mat(currents, *, v, theta1, theta2, v_rest, v_reset, v_threshold_base, tau_m, tau_1, tau_2, h1, h2, resistance, dt, backend)`
 Run the complete configured SC recurrence on one real backend.
+
+A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+a lane contradicts its own trace.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+v : float, default=-70.0
+    Initial voltage.
+theta1 : float, default=0.0
+    Initial fast threshold history.
+theta2 : float, default=0.0
+    Initial slow threshold history.
+v_rest : float, default=-70.0
+    Resting voltage.
+v_reset : float, default=-70.0
+    Voltage after a spike.
+v_threshold_base : float, default=-50.0
+    Baseline of the threshold.
+tau_m : float, default=10.0
+    Time constant of the membrane.
+tau_1 : float, default=10.0
+    Time constant of the fast threshold history.
+tau_2 : float, default=200.0
+    Time constant of the slow threshold history.
+h1 : float, default=5.0
+    Increment of the fast threshold history at a spike.
+h2 : float, default=3.0
+    Increment of the slow threshold history at a spike.
+resistance : float, default=1.0
+    Membrane resistance.
+dt : float, default=1.0
+    Time step.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+SCResettingMATResult
+    The ``voltages``, ``theta1``, ``theta2`` and ``events`` traces and the final states.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
 
 ---
 
 ## Module `accel.sc_sigma_delta_accumulator`
 
 ### Function `backend_available(backend)`
+Return whether one named bipolar accumulator runtime is executable now.
+
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
+
 ### Function `auto_backend()`
+Return the first available measured lane, with Python as floor.
+
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_sc_sigma_delta_accumulator(currents, *, sigma, v_threshold, backend)`
 Run the complete retained project contract on one real backend.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+sigma : float, default=0.0
+    Initial value of the accumulator.
+v_threshold : float, default=1.0
+    Threshold and quantum of one event.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``sigma`` and signed ``events`` traces and the final state ``sigma_final``.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
+FloatingPointError
+    If a computed state leaves its range, on every lane, or a lane contradicts its own trace.
 
 ---
 
@@ -3849,9 +4339,64 @@ every worker is reaped. Reads do not certify event geometry or finite values.
 ## Module `accel.sigma_delta`
 
 ### Function `backend_available(backend)`
+Return whether one named sampled APSDM runtime is executable now.
+
+A lane is absent when its package, its library or its source is missing or does not load. Any
+other error of a lane is raised.
+
+Parameters
+----------
+backend : str
+    One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+Returns
+-------
+bool
+    Whether the lane can run a batch; ``False`` for an unknown name.
+
 ### Function `auto_backend()`
+Return the first available measured lane, with Python as floor.
+
+Returns
+-------
+str
+    Name of the lane that ``backend="auto"`` runs.
+
 ### Function `simulate_sigma_delta(currents, *, sigma, reconstruction, delta, tau_reconstruction, dt, backend)`
 Run the complete sampled source contract on one real backend.
+
+A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+a lane contradicts its own trace.
+
+Parameters
+----------
+currents : npt.ArrayLike
+    Input current, one value per step.
+sigma : float, default=0.0
+    Initial integral of the input.
+reconstruction : float, default=0.0
+    Initial value of the feedback signal.
+delta : float, default=1.0
+    Quantum that one event adds to the feedback signal.
+tau_reconstruction : float, default=10.0
+    Time constant of the feedback signal.
+dt : float, default=0.1
+    Time step.
+backend : str, default="auto"
+    Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+    asked for by name is never replaced.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The ``sigma``, ``reconstruction`` and ``events`` traces and the final states.
+
+Raises
+------
+ValueError
+    If a state, a parameter, the current or the name of the lane is refused.
+RuntimeError
+    If this host does not have the named lane.
 
 ---
 

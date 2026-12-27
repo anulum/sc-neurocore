@@ -24,6 +24,9 @@ func sigma_delta_simulate_c(stepsC C.int, sigmaC, reconstructionC, deltaC, tauC,
 		return 1
 	}
 	s := services.SigmaDeltaNeuronState{Sigma: float64(sigmaC), Reconstruction: float64(reconstructionC), Delta: float64(deltaC), TauReconstruction: float64(tauC), Dt: float64(dtC)}
+	if !s.Valid() {
+		return 2
+	}
 	currents := unsafe.Slice((*C.double)(currentsPtr), steps)
 	sigmas := unsafe.Slice((*C.double)(sigmaPtr), steps)
 	reconstructions := unsafe.Slice((*C.double)(reconstructionPtr), steps)

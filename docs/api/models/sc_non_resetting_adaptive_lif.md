@@ -54,6 +54,12 @@ Julia's constant-current `simulate(n_steps; current, dt)` also validates current
 and timestep for zero samples. Valid empty calls return an empty voltage trace
 and zero events; nonempty calls preserve the vector simulation's full trajectory.
 
+`sc_neurocore.accel.sc_non_resetting_adaptive_lif` raises `ValueError` for a
+refused state, parameter or input and `FloatingPointError` for a computed state
+that leaves its range, on every lane. The Go and Mojo wrappers raise
+`ImportError` when their library is missing, damaged or built from other
+sources; the message names the command that builds it.
+
 Go and Mojo C batches return `1` for a negative count or any null buffer, `2`
 for invalid configuration or a refused transition, and `0` on success. A valid
 empty batch writes only its initial final state. A late transition refusal

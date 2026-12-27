@@ -36,16 +36,15 @@ def test_the_simulation_names_the_missing_extra(tmp_path: Path) -> None:
         "from sc_neurocore.accel.julia import neurons\n"
         "from sc_neurocore.accel.julia.neurons import _runtime\n"
         "refusals = []\n"
-        "for simulate in (neurons.simulate_mat, neurons.simulate_mckean):\n"
-        "    try:\n"
-        "        simulate(np.ones(3))\n"
-        "    except ImportError as error:\n"
-        "        refusals.append(str(error))\n"
+        "try:\n"
+        "    neurons.simulate_mckean(np.ones(3))\n"
+        "except ImportError as error:\n"
+        "    refusals.append(str(error))\n"
         "print(json.dumps({'julia': _runtime.HAS_JULIA_NEURONS, 'refusals': refusals,\n"
         "    'own': neurons.is_julia_error(ValueError('of Python'))}))",
     )
     assert answer["julia"] is answer["own"] is False
-    assert answer["refusals"] == ["juliacall not available; install the `julia` extra"] * 2
+    assert answer["refusals"] == ["juliacall not available; install the `julia` extra"]
 
 
 _PARAMETERS = {
@@ -60,6 +59,12 @@ _PARAMETERS = {
     "nagumo_sato_map": [0.1, 0.6, 1.0, 0.2],
     "sc_adaptive_threshold_map": [0.0, 0.0, 1.5, 0.95, 0.3, 0.8, 0.8],
     "sc_chaotic_map": [0.0, 0.0, 0.7, 0.95, 2.0, 0.05, 0.5],
+    "non_resetting_lif": [],
+    "sc_non_resetting_adaptive_lif": [],
+    "mat": [],
+    "sc_resetting_mat": [],
+    "sigma_delta": [],
+    "sc_sigma_delta_accumulator": [],
     "energy_lif": [],
     "sc_normalized_energy_lif": [],
     "brunel_wang": [-70.0, 0.0, -70.0, -55.0, -50.0, 20.0, 2.0, 2.08, 0.104, 0.327, 1.25]

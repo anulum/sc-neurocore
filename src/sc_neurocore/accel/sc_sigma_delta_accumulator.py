@@ -15,6 +15,7 @@ import numpy as np
 import numpy.typing as npt
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 KERNEL = "sc_sigma_delta_accumulator_batch"
 PARITY_ATOL = {"python": 0.0, "rust": 0.0, "julia": 0.0, "go": 0.0, "mojo": 0.0}
@@ -32,22 +33,44 @@ def _rust_module() -> Any | None:
         return None
 
 
+def _rust_function() -> _Runner | None:
+    """Return the batch function of the engine, or nothing without an engine that has it."""
+    function: _Runner | None = getattr(
+        _rust_module(), "py_sc_sigma_delta_accumulator_simulate", None
+    )
+    return function
+
+
 def _native_module(backend: str) -> Any:
     return importlib.import_module(f"sc_neurocore.accel.{backend}.sc_sigma_delta_accumulator")
 
 
 def backend_available(backend: str) -> bool:
+    """Return whether one named bipolar accumulator runtime is executable now.
+
+    A lane is absent when its package, its library or its source is missing or does not load. Any
+    other error of a lane is raised.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+    Returns
+    -------
+    bool
+        Whether the lane can run a batch; ``False`` for an unknown name.
+    """
     if backend == "python":
         return True
     if backend == "rust":
-        module = _rust_module()
-        return module is not None and hasattr(module, "py_sc_sigma_delta_accumulator_simulate")
+        return _rust_function() is not None
     if backend == "julia":
         try:
             importlib.import_module(
                 "sc_neurocore.accel.julia.neurons"
             )._ensure_sc_sigma_delta_accumulator_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -60,6 +83,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
+    """Return the first available measured lane, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane that ``backend="auto"`` runs.
+    """
     return next(
         (b for b in select_backend_order(KERNEL, static=_AUTO_BACKENDS) if backend_available(b)),
         "python",
@@ -81,7 +111,34 @@ def _python(config: tuple[float, ...], currents: npt.NDArray[np.float64]) -> Map
 def simulate_sc_sigma_delta_accumulator(
     currents: npt.ArrayLike, *, sigma: float = 0.0, v_threshold: float = 1.0, backend: str = "auto"
 ) -> dict[str, object]:
-    """Run the complete retained project contract on one real backend."""
+    """Run the complete retained project contract on one real backend.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    sigma : float, default=0.0
+        Initial value of the accumulator.
+    v_threshold : float, default=1.0
+        Threshold and quantum of one event.
+    backend : str, default="auto"
+        Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+        asked for by name is never replaced.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``sigma`` and signed ``events`` traces and the final state ``sigma_final``.
+
+    Raises
+    ------
+    ValueError
+        If a state, a parameter, the current or the name of the lane is refused.
+    RuntimeError
+        If this host does not have the named lane.
+    FloatingPointError
+        If a computed state leaves its range, on every lane, or a lane contradicts its own trace.
+    """
     config = (float(sigma), float(v_threshold))
     drive = np.ascontiguousarray(currents, dtype=np.float64)
     if drive.ndim != 1 or not np.isfinite(drive).all():
@@ -90,15 +147,17 @@ def simulate_sc_sigma_delta_accumulator(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown SC SigmaDelta backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} SC SigmaDelta backend is unavailable")
     if selected == "python":
-        result = _python(config, drive)
+        with state_refusals():
+            result = _python(config, drive)
     elif selected == "rust":
-        module = _rust_module()
-        if module is None:
+        engine = _rust_function()
+        if engine is None:
             raise RuntimeError("rust SC SigmaDelta backend is unavailable")
-        result = cast(_Runner, module.py_sc_sigma_delta_accumulator_simulate)(*config, drive)
+        with state_refusals():
+            result = engine(*config, drive)
+    elif not backend_available(selected):
+        raise RuntimeError(f"{selected} SC SigmaDelta backend is unavailable")
     elif selected == "julia":
         result = importlib.import_module(
             "sc_neurocore.accel.julia.neurons"

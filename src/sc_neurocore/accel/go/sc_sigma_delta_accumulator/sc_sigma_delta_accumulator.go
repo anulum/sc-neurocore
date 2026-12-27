@@ -23,6 +23,9 @@ func sc_sigma_delta_accumulator_simulate_c(stepsC C.int, sigmaC, thresholdC C.do
 		return 1
 	}
 	s := services.SCSigmaDeltaAccumulatorState{Sigma: float64(sigmaC), VThreshold: float64(thresholdC)}
+	if !s.Valid() {
+		return 2
+	}
 	currents := unsafe.Slice((*C.double)(currentsPtr), steps)
 	sigmas := unsafe.Slice((*C.double)(sigmaPtr), steps)
 	events := unsafe.Slice((*C.int64_t)(eventsPtr), steps)

@@ -25,6 +25,7 @@ import pytest
 
 from sc_neurocore.neurons.models.mat import MATNeuron
 from sc_neurocore.neurons.models.sc_resetting_mat import SCResettingMATNeuron
+from tools.host_limits import time_limit
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 CallResult: TypeAlias = tuple[
@@ -184,7 +185,7 @@ def test_null_pointer_refusal_is_crash_fenced(
             stdout=stdout,
             stderr=stderr,
             check=False,
-            timeout=20,
+            timeout=time_limit(20),
         )
     assert child.returncode == 0, (tmp_path / "stderr.log").read_text()
 

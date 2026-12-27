@@ -12,10 +12,11 @@ def _finite(v:Float64)->Bool:return v==v and v<=1.7976931348623157e308 and v>=-1
 def sc_sigma_delta_accumulator_simulate_c(steps:Int,sigma_init:Float64,threshold:Float64,currents_addr:Int,sigma_addr:Int,events_addr:Int,sigma_final_addr:Int)->Int:
     """Run the complete retained bipolar accumulator batch."""
     if steps<0:return 1
+    if not (_finite(sigma_init) and _finite(threshold) and threshold>0.0):return 2
     var currents=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=currents_addr);var trace=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=sigma_addr);var events=UnsafePointer[Int64,MutAnyOrigin](unsafe_from_address=events_addr);var final=UnsafePointer[Float64,MutAnyOrigin](unsafe_from_address=sigma_final_addr);var sigma=sigma_init
     for i in range(steps):
         var current=currents[i]
-        if not (_finite(sigma) and _finite(threshold) and threshold>0.0 and _finite(current)):return 2
+        if not _finite(current):return 2
         var ns=sigma+current;var event=Int64(0)
         if ns>=threshold:ns-=threshold;event=Int64(1)
         elif ns<=-threshold:ns+=threshold;event=Int64(-1)

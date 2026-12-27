@@ -19,6 +19,7 @@ import numpy.typing as npt
 
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 SCResettingMATResult: TypeAlias = dict[str, FloatArray | npt.NDArray[np.int64] | float]
@@ -40,23 +41,42 @@ def _rust_module() -> Any | None:
         return None
 
 
+def _rust_function() -> _NativeRunner | None:
+    """Return the batch function of the engine, or nothing without an engine that has it."""
+    function: _NativeRunner | None = getattr(_rust_module(), "py_sc_resetting_mat_simulate", None)
+    return function
+
+
 def _native_module(backend: str) -> Any:
     return importlib.import_module(f"sc_neurocore.accel.{backend}.sc_resetting_mat")
 
 
 def backend_available(backend: str) -> bool:
-    """Return whether one named SC resetting-MAT runtime is executable."""
+    """Return whether one named SC resetting-MAT runtime is executable now.
+
+    A lane is absent when its package, its library or its source is missing or does not load. Any
+    other error of a lane is raised.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+    Returns
+    -------
+    bool
+        Whether the lane can run a batch; ``False`` for an unknown name.
+    """
     if backend == "python":
         return True
     if backend == "rust":
-        module = _rust_module()
-        return module is not None and hasattr(module, "py_sc_resetting_mat_simulate")
+        return _rust_function() is not None
     if backend == "julia":
         try:
             importlib.import_module(
                 "sc_neurocore.accel.julia.neurons"
             )._ensure_sc_resetting_mat_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -69,7 +89,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
-    """Return the first available measured lane, with Python as floor."""
+    """Return the first available measured lane, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane that ``backend="auto"`` runs.
+    """
     order = select_backend_order(KERNEL, static=_AUTO_BACKENDS)
     return next((backend for backend in order if backend_available(backend)), "python")
 
@@ -154,7 +180,57 @@ def simulate_sc_resetting_mat(
     dt: float = 1.0,
     backend: str = "auto",
 ) -> SCResettingMATResult:
-    """Run the complete configured SC recurrence on one real backend."""
+    """Run the complete configured SC recurrence on one real backend.
+
+    A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+    a lane contradicts its own trace.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=-70.0
+        Initial voltage.
+    theta1 : float, default=0.0
+        Initial fast threshold history.
+    theta2 : float, default=0.0
+        Initial slow threshold history.
+    v_rest : float, default=-70.0
+        Resting voltage.
+    v_reset : float, default=-70.0
+        Voltage after a spike.
+    v_threshold_base : float, default=-50.0
+        Baseline of the threshold.
+    tau_m : float, default=10.0
+        Time constant of the membrane.
+    tau_1 : float, default=10.0
+        Time constant of the fast threshold history.
+    tau_2 : float, default=200.0
+        Time constant of the slow threshold history.
+    h1 : float, default=5.0
+        Increment of the fast threshold history at a spike.
+    h2 : float, default=3.0
+        Increment of the slow threshold history at a spike.
+    resistance : float, default=1.0
+        Membrane resistance.
+    dt : float, default=1.0
+        Time step.
+    backend : str, default="auto"
+        Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+        asked for by name is never replaced.
+
+    Returns
+    -------
+    SCResettingMATResult
+        The ``voltages``, ``theta1``, ``theta2`` and ``events`` traces and the final states.
+
+    Raises
+    ------
+    ValueError
+        If a state, a parameter, the current or the name of the lane is refused.
+    RuntimeError
+        If this host does not have the named lane.
+    """
     config = tuple(
         float(value)
         for value in (
@@ -180,15 +256,17 @@ def simulate_sc_resetting_mat(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown SC resetting-MAT backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} SC resetting-MAT backend is unavailable")
     if selected == "python":
-        result = _python_runner(config, drive)
+        with state_refusals():
+            result = _python_runner(config, drive)
     elif selected == "rust":
-        module = _rust_module()
-        if module is None:
+        engine = _rust_function()
+        if engine is None:
             raise RuntimeError("rust SC resetting-MAT backend is unavailable")
-        result = cast(_NativeRunner, module.py_sc_resetting_mat_simulate)(*config, drive)
+        with state_refusals():
+            result = engine(*config, drive)
+    elif not backend_available(selected):
+        raise RuntimeError(f"{selected} SC resetting-MAT backend is unavailable")
     elif selected == "julia":
         result = importlib.import_module(
             "sc_neurocore.accel.julia.neurons"

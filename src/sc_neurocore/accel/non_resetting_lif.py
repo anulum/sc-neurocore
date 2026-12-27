@@ -15,6 +15,7 @@ import numpy as np
 import numpy.typing as npt
 from sc_neurocore.accel.backend_order import with_floor
 from sc_neurocore.accel.backend_selection import select_backend_order
+from sc_neurocore.accel.state_refusals import state_refusals
 
 FloatArray: TypeAlias = npt.NDArray[np.float64]
 Result: TypeAlias = dict[str, FloatArray | npt.NDArray[np.int64] | float]
@@ -36,23 +37,42 @@ def _rust_module() -> Any | None:
         return None
 
 
+def _rust_function() -> _Runner | None:
+    """Return the batch function of the engine, or nothing without an engine that has it."""
+    function: _Runner | None = getattr(_rust_module(), "py_non_resetting_lif_simulate", None)
+    return function
+
+
 def _native_module(backend: str) -> Any:
     return importlib.import_module(f"sc_neurocore.accel.{backend}.non_resetting_lif")
 
 
 def backend_available(backend: str) -> bool:
-    """Return whether one named MAT(1) runtime is executable now."""
+    """Return whether one named MAT(1) runtime is executable now.
+
+    A lane is absent when its package, its library or its source is missing or does not load. Any
+    other error of a lane is raised.
+
+    Parameters
+    ----------
+    backend : str
+        One of ``python``, ``rust``, ``julia``, ``go`` and ``mojo``.
+
+    Returns
+    -------
+    bool
+        Whether the lane can run a batch; ``False`` for an unknown name.
+    """
     if backend == "python":
         return True
     if backend == "rust":
-        module = _rust_module()
-        return module is not None and hasattr(module, "py_non_resetting_lif_simulate")
+        return _rust_function() is not None
     if backend == "julia":
         try:
             importlib.import_module(
                 "sc_neurocore.accel.julia.neurons"
             )._ensure_non_resetting_lif_loaded()
-        except (ImportError, FileNotFoundError, RuntimeError):
+        except (ImportError, FileNotFoundError):
             return False
         return True
     if backend in {"go", "mojo"}:
@@ -65,7 +85,13 @@ def backend_available(backend: str) -> bool:
 
 
 def auto_backend() -> str:
-    """Return the first available measured lane, with Python as floor."""
+    """Return the first available measured lane, with Python as floor.
+
+    Returns
+    -------
+    str
+        Name of the lane that ``backend="auto"`` runs.
+    """
     return next(
         (
             backend
@@ -153,7 +179,51 @@ def simulate_non_resetting_lif(
     dt: float = 0.001,
     backend: str = "auto",
 ) -> Result:
-    """Run the complete configured source MAT(1) contract on one backend."""
+    """Run the complete configured source MAT(1) contract on one backend.
+
+    A :class:`FloatingPointError` says on every lane that a computed state left its range, or that
+    a lane contradicts its own trace.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=0.0
+        Initial voltage relative to rest.
+    theta : float, default=0.0
+        Initial threshold history.
+    refractory_remaining : float, default=0.0
+        Rest of the refractory interval at the start.
+    omega : float, default=19.0
+        Baseline of the threshold.
+    tau_m : float, default=5.0
+        Time constant of the membrane.
+    tau_theta : float, default=50.0
+        Time constant of the threshold history.
+    alpha : float, default=37.0
+        Increment of the threshold history at a spike.
+    resistance : float, default=50.0
+        Membrane resistance.
+    refractory_period : float, default=2.0
+        Length of the refractory interval.
+    dt : float, default=0.001
+        Time step.
+    backend : str, default="auto"
+        Lane that runs the batch. ``auto`` takes the fastest one that this host has; a lane that is
+        asked for by name is never replaced.
+
+    Returns
+    -------
+    Result
+        The ``voltages``, ``theta``, ``refractory`` and ``events`` traces and the final states.
+
+    Raises
+    ------
+    ValueError
+        If a state, a parameter, the current or the name of the lane is refused.
+    RuntimeError
+        If this host does not have the named lane.
+    """
     config = tuple(
         float(value)
         for value in (
@@ -176,15 +246,17 @@ def simulate_non_resetting_lif(
     selected = auto_backend() if backend == "auto" else backend
     if selected not in PARITY_ATOL:
         raise ValueError(f"unknown MAT(1) backend: {selected}")
-    if not backend_available(selected):
-        raise RuntimeError(f"{selected} MAT(1) backend is unavailable")
     if selected == "python":
-        result = _python(config, drive)
+        with state_refusals():
+            result = _python(config, drive)
     elif selected == "rust":
-        module = _rust_module()
-        if module is None:
+        engine = _rust_function()
+        if engine is None:
             raise RuntimeError("rust MAT(1) backend is unavailable")
-        result = cast(_Runner, module.py_non_resetting_lif_simulate)(*config, drive)
+        with state_refusals():
+            result = engine(*config, drive)
+    elif not backend_available(selected):
+        raise RuntimeError(f"{selected} MAT(1) backend is unavailable")
     elif selected == "julia":
         result = importlib.import_module(
             "sc_neurocore.accel.julia.neurons"

@@ -105,12 +105,17 @@ device, or binary64-equivalence evidence is enrolled.
 - `tests/test_mat_backend_configuration.py`
 - `tests/test_sc_resetting_mat_backend_configuration.py`
 - `tests/test_mat_family_c_abi.py`
+- `tests/test_threshold_model_lanes.py`
+- `tests/test_threshold_model_wrappers.py`
+- `tests/test_threshold_model_state_refusals.py`
+- `tests/test_threshold_model_julia_sources.py`
 - `tests/test_mat_engine_binding.py`
 - `tests/test_model_mat_state_contracts.py`
 - `tests/test_mat_engine_binding_configuration.py`
 - `engine/tests/mat_configuration.rs`
 - `src/sc_neurocore/accel/go/services/mat_configuration_test.go`
 - `src/sc_neurocore/accel/julia/tests/mat_configuration.jl`
+- `src/sc_neurocore/accel/julia/tests/sc_resetting_mat_configuration.jl`
 - `tests/test_mat_schema_parity.py`
 - `tests/test_sc_resetting_mat_schema_parity.py`
 - `tests/test_reference_mat.py`

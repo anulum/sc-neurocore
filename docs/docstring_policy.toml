@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6455
+expected_file_count = 6475
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -25591,6 +25591,86 @@ rationale = "What the native wrappers of five models refuse."
 [[file]]
 path = "tests/test_sc_normalized_energy_lif_julia_contracts.py"
 rationale = "Runs the Julia test sets of the normalised energy model."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/mat/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/non_resetting_lif/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_non_resetting_adaptive_lif/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_resetting_mat/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sc_sigma_delta_accumulator/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/go/sigma_delta/__init__.py"
+rationale = "Wrapper of one native kernel: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/mat.py"
+rationale = "Wrappers of the Julia kernels of one family: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py"
+rationale = "Wrappers of the Julia kernels of one family: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/julia/neurons/sigma_delta.py"
+rationale = "Wrappers of the Julia kernels of one family: arguments, result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/mat.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/non_resetting_lif.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_non_resetting_adaptive_lif.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_resetting_mat.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/sc_sigma_delta_accumulator.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "src/sc_neurocore/accel/sigma_delta.py"
+rationale = "Dispatcher of one model: choice of a backend, checks of the result and refusals."
+
+[[file]]
+path = "tests/test_threshold_model_julia_sources.py"
+rationale = "Julia test sets of the threshold models and a source that does not load."
+
+[[file]]
+path = "tests/test_threshold_model_lanes.py"
+rationale = "Threshold models on a host without accelerators and with libraries that do not fit."
+
+[[file]]
+path = "tests/test_threshold_model_state_refusals.py"
+rationale = "A computed state out of its range is one error on every backend."
+
+[[file]]
+path = "tests/test_threshold_model_wrappers.py"
+rationale = "What the wrappers of the threshold models check before a kernel runs."
+
+[[file]]
+path = "tests/threshold_model_batches.py"
+rationale = "Batches that the tests of the threshold models share."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

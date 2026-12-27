@@ -10,6 +10,24 @@
 module SCNonResettingAdaptiveLifAccel
 
 export step!, simulate, SCNonResettingAdaptiveLIFNeuronState, valid, reset!
+export SCNonResettingAdaptiveLIFCandidateError, SCNonResettingAdaptiveLIFConfigurationError
+export is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or input."""
+struct SCNonResettingAdaptiveLIFConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the numbers."""
+struct SCNonResettingAdaptiveLIFCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::SCNonResettingAdaptiveLIFConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::SCNonResettingAdaptiveLIFCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa SCNonResettingAdaptiveLIFConfigurationError
+is_candidate_error(error)::Bool = error isa SCNonResettingAdaptiveLIFCandidateError
 
 """Complete historical project state and configuration."""
 mutable struct SCNonResettingAdaptiveLIFNeuronState
@@ -28,18 +46,20 @@ end
 """Advance one atomic exact-relaxation project sample."""
 function step!(s::SCNonResettingAdaptiveLIFNeuronState, current::Float64=0.0; dt::Float64=s.dt)::Int
     if !isfinite(current) || !isfinite(dt) || dt <= 0.0 || !valid(s)
-        throw(DomainError((s.v, s.theta, current, dt), "invalid SC adaptive LIF state, configuration, current, or timestep"))
+        throw(SCNonResettingAdaptiveLIFConfigurationError("invalid SC adaptive LIF state, configuration, current, or timestep"))
     end
     steady = s.v_rest + s.r_m * current
     dv = exp(-dt / s.tau_m); dtheta = exp(-dt / s.tau_theta)
     next_v = dv * s.v + (1.0 - dv) * steady
     next_theta = dtheta * s.theta + (1.0 - dtheta) * s.theta_rest
     if !all(isfinite, (steady, next_v, next_theta))
-        throw(DomainError((steady, next_v, next_theta), "SC adaptive LIF candidate became non-finite"))
+        throw(SCNonResettingAdaptiveLIFCandidateError("SC adaptive LIF candidate became non-finite"))
     end
     spike = next_v >= next_theta
     if spike; next_theta += s.delta_theta; end
-    if !isfinite(next_theta); throw(DomainError(next_theta, "SC adaptive LIF threshold became non-finite")); end
+    if !isfinite(next_theta)
+        throw(SCNonResettingAdaptiveLIFCandidateError("SC adaptive LIF threshold became non-finite"))
+    end
     s.v = next_v; s.theta = next_theta; s.dt = dt
     return spike ? 1 : 0
 end
@@ -48,16 +68,21 @@ end
 function reset!(s::SCNonResettingAdaptiveLIFNeuronState)::Nothing
     candidate = SCNonResettingAdaptiveLIFNeuronState(s.v_rest, s.theta_rest, s.v_rest, s.theta_rest, s.delta_theta, s.tau_m, s.tau_theta, s.r_m, s.dt)
     if !valid(candidate)
-        throw(DomainError((s.v_rest, s.theta_rest), "invalid SC adaptive LIF reset state or configuration"))
+        throw(SCNonResettingAdaptiveLIFConfigurationError("invalid SC adaptive LIF reset state or configuration"))
     end
     s.v = s.v_rest; s.theta = s.theta_rest; return nothing
 end
 
-"""Simulate a configured project current vector and return complete traces."""
-function simulate(currents::AbstractVector{<:Real}; state::SCNonResettingAdaptiveLIFNeuronState=SCNonResettingAdaptiveLIFNeuronState())
-    if !valid(state)
-        throw(DomainError((state.v, state.theta), "invalid SC adaptive LIF state, configuration, current, or timestep"))
-    end
+"""
+Simulate a configured project current vector and return complete traces.
+
+The state, the configuration and every current are checked before the first step, also for an empty vector.
+"""
+function simulate(currents::AbstractVector{<:Real}, state::SCNonResettingAdaptiveLIFNeuronState)
+    valid(state) ||
+        throw(SCNonResettingAdaptiveLIFConfigurationError("invalid SC adaptive LIF state or configuration"))
+    all(isfinite, currents) ||
+        throw(SCNonResettingAdaptiveLIFConfigurationError("SC adaptive LIF currents must be finite"))
     voltages = Vector{Float64}(undef, length(currents))
     thresholds = similar(voltages)
     events = Vector{Int64}(undef, length(currents))
@@ -69,11 +94,18 @@ function simulate(currents::AbstractVector{<:Real}; state::SCNonResettingAdaptiv
     return (; voltages, theta=thresholds, events, state)
 end
 
+function simulate(
+    currents::AbstractVector{<:Real};
+    state::SCNonResettingAdaptiveLIFNeuronState=SCNonResettingAdaptiveLIFNeuronState(),
+)
+    return simulate(currents, state)
+end
+
 """Simulate a constant-current retained-project trace."""
 function simulate(n_steps::Int=1000; current::Float64=20.0, dt::Float64=0.1)
     s = SCNonResettingAdaptiveLIFNeuronState()
     if !isfinite(current) || !isfinite(dt) || dt <= 0.0
-        throw(DomainError((s.v, s.theta, current, dt), "invalid SC adaptive LIF state, configuration, current, or timestep"))
+        throw(SCNonResettingAdaptiveLIFConfigurationError("invalid SC adaptive LIF state, configuration, current, or timestep"))
     end
     trace = zeros(n_steps); spikes = 0
     for index in eachindex(trace)

@@ -20,14 +20,8 @@ import pytest
 
 SOURCE_MODULE_NAMES = (
     "benda_herz",
-    "mat",
     "mckean",
-    "non_resetting_lif",
-    "sc_non_resetting_adaptive_lif",
-    "sc_resetting_mat",
-    "sc_sigma_delta_accumulator",
     "sc_stochastic_rate_adaptation",
-    "sigma_delta",
 )
 SOURCE_MODULES = tuple(
     importlib.import_module(f"sc_neurocore.accel.{name}") for name in SOURCE_MODULE_NAMES
@@ -117,78 +111,11 @@ def test_fidelity_dispatch_rechecks_rust_handle_atomically(
 
 NORMALISER_CASES = (
     (
-        "mat",
-        {
-            "voltages": [0.0],
-            "theta1": [0.0],
-            "theta2": [0.0],
-            "refractory": [0.0],
-            "events": [0],
-            "v_final": 0.0,
-            "theta1_final": 0.0,
-            "theta2_final": 0.0,
-            "refractory_final": 0.0,
-        },
-        (0.0, 0.0, 0.0, 0.0),
-        "voltages",
-        "v_final",
-    ),
-    (
         "mckean",
         {"voltages": [0.0], "recovery": [0.0], "events": [0], "v_final": 0.0, "w_final": 0.0},
         (0.0, 0.0),
         "voltages",
         "v_final",
-    ),
-    (
-        "non_resetting_lif",
-        {
-            "voltages": [0.0],
-            "theta": [0.0],
-            "refractory": [0.0],
-            "events": [0],
-            "v_final": 0.0,
-            "theta_final": 0.0,
-            "refractory_final": 0.0,
-        },
-        (0.0, 0.0, 0.0),
-        "voltages",
-        "v_final",
-    ),
-    (
-        "sc_non_resetting_adaptive_lif",
-        {"voltages": [0.0], "theta": [0.0], "events": [0], "v_final": 0.0, "theta_final": 0.0},
-        (0.0, 0.0),
-        "voltages",
-        "v_final",
-    ),
-    (
-        "sc_resetting_mat",
-        {
-            "voltages": [0.0],
-            "theta1": [0.0],
-            "theta2": [0.0],
-            "events": [0],
-            "v_final": 0.0,
-            "theta1_final": 0.0,
-            "theta2_final": 0.0,
-        },
-        (0.0, 0.0, 0.0),
-        "voltages",
-        "v_final",
-    ),
-    (
-        "sigma_delta",
-        {
-            "sigma": [0.0],
-            "reconstruction": [0.0],
-            "events": [0],
-            "sigma_final": 0.0,
-            "reconstruction_final": 0.0,
-        },
-        (0.0, 0.0),
-        "sigma",
-        "sigma_final",
     ),
 )
 
@@ -218,21 +145,10 @@ def test_fidelity_normalisers_reject_malformed_receipts(
     with pytest.raises(FloatingPointError, match="disagrees"):
         module._normalise(malformed_final, 1, initial)
 
-    if name == "mat":
-        negative_refractory = dict(result)
-        negative_refractory["refractory"] = [-1.0]
-        negative_refractory["refractory_final"] = -1.0
-        with pytest.raises(FloatingPointError, match="negative"):
-            module._normalise(negative_refractory, 1, initial)
-
 
 @pytest.mark.parametrize(
     ("name", "result"),
     (
-        (
-            "sc_sigma_delta_accumulator",
-            {"sigma": [0.0, 0.0], "events": [0], "sigma_final": 0.0},
-        ),
         (
             "sc_stochastic_rate_adaptation",
             {"adaptation": [0.0, 0.0], "events": [0], "a_final": 0.0},
@@ -266,44 +182,6 @@ def test_single_state_dispatchers_reject_malformed_native_receipts(
             function(*inputs, backend="go")
 
 
-SIMPLE_NATIVE_CASES = tuple(
-    (language, model, current_index)
-    for language in ("go", "mojo")
-    for model, current_index in (
-        ("mat", 13),
-        ("non_resetting_lif", 10),
-        ("sc_non_resetting_adaptive_lif", 9),
-        ("sc_resetting_mat", 13),
-        ("sc_sigma_delta_accumulator", 2),
-        ("sigma_delta", 5),
-    )
-)
-
-
-@pytest.mark.parametrize(("language", "model", "current_index"), SIMPLE_NATIVE_CASES)
-def test_simple_c_abi_facades_reject_unavailable_bad_shape_and_status(
-    monkeypatch: pytest.MonkeyPatch, language: str, model: str, current_index: int
-) -> None:
-    """Each simple C facade enforces availability, drive rank, and status zero."""
-    module = importlib.import_module(f"sc_neurocore.accel.{language}.{model}")
-    function = getattr(module, f"simulate_{model}")
-    arguments: list[object] = [0.0] * current_index + [[]]
-    monkeypatch.setattr(module, "_function", None)
-    with pytest.raises(RuntimeError, match="unavailable"):
-        function(*arguments)
-
-    monkeypatch.setattr(module, "_function", lambda *_args: 0)
-    arguments[current_index] = [[0.0]]
-    if not (language == "mojo" and model in {"sigma_delta", "sc_sigma_delta_accumulator"}):
-        with pytest.raises(ValueError, match="one-dimensional"):
-            function(*arguments)
-
-    arguments[current_index] = []
-    monkeypatch.setattr(module, "_function", lambda *_args: 1)
-    with pytest.raises(FloatingPointError, match="status"):
-        function(*arguments)
-
-
 @pytest.mark.parametrize(
     ("language", "model"),
     tuple(
@@ -311,14 +189,8 @@ def test_simple_c_abi_facades_reject_unavailable_bad_shape_and_status(
         for language in ("go", "mojo")
         for model in (
             "benda_herz",
-            "mat",
             "mckean",
-            "non_resetting_lif",
-            "sc_non_resetting_adaptive_lif",
-            "sc_resetting_mat",
-            "sc_sigma_delta_accumulator",
             "sc_stochastic_rate_adaptation",
-            "sigma_delta",
         )
     ),
 )
@@ -379,26 +251,8 @@ JULIA_LOADER_CASES = (
         "_ensure_sc_stochastic_rate_adaptation_loaded",
         "_SC_STOCHASTIC_RATE_ADAPTATION_LOADED",
     ),
-    ("mat", "_ensure_mat_loaded", "_MAT_LOADED"),
-    ("mat", "_ensure_sc_resetting_mat_loaded", "_SC_RESETTING_MAT_LOADED"),
     ("mckean", "_ensure_mckean_loaded", "_MCKEAN_LOADED"),
     ("mckean", "_ensure_sc_triangular_mckean_loaded", "_SC_TRIANGULAR_MCKEAN_LOADED"),
-    (
-        "non_resetting_lif",
-        "_ensure_non_resetting_lif_loaded",
-        "_NON_RESETTING_LIF_LOADED",
-    ),
-    (
-        "non_resetting_lif",
-        "_ensure_sc_non_resetting_adaptive_lif_loaded",
-        "_SC_NON_RESETTING_ADAPTIVE_LIF_LOADED",
-    ),
-    ("sigma_delta", "_ensure_sigma_delta_loaded", "_SIGMA_DELTA_LOADED"),
-    (
-        "sigma_delta",
-        "_ensure_sc_sigma_delta_accumulator_loaded",
-        "_SC_SIGMA_DELTA_ACCUMULATOR_LOADED",
-    ),
 )
 
 
@@ -421,15 +275,7 @@ def test_fidelity_julia_loaders_require_runtime_and_kernel_source(
 
 @pytest.mark.parametrize(
     ("module_name", "function_name"),
-    (
-        ("mat", "simulate_mat"),
-        ("mat", "simulate_sc_resetting_mat"),
-        ("mckean", "simulate_mckean"),
-        ("non_resetting_lif", "simulate_non_resetting_lif"),
-        ("non_resetting_lif", "simulate_sc_non_resetting_adaptive_lif"),
-        ("sigma_delta", "simulate_sigma_delta"),
-        ("sigma_delta", "simulate_sc_sigma_delta_accumulator"),
-    ),
+    (("mckean", "simulate_mckean"),),
 )
 def test_fidelity_julia_facades_reject_nonfinite_or_ranked_drive(
     module_name: str, function_name: str

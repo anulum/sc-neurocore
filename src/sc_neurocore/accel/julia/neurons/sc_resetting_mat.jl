@@ -10,6 +10,23 @@
 module SCResettingMatAccel
 
 export SCResettingMATNeuronState, reset!, simulate, step!, valid_state
+export SCResettingMATCandidateError, SCResettingMATConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or input."""
+struct SCResettingMATConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct SCResettingMATCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::SCResettingMATConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::SCResettingMATCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa SCResettingMATConfigurationError
+is_candidate_error(error)::Bool = error isa SCResettingMATCandidateError
 
 const V_MIN = -200.0
 const V_MAX = 100.0
@@ -128,10 +145,18 @@ function reset!(state::SCResettingMATNeuronState)::Nothing
     return nothing
 end
 
-"""Run a complete trace, committing caller state only after every step succeeds."""
-function simulate(currents::AbstractVector{<:Real}; state::SCResettingMATNeuronState=SCResettingMATNeuronState())
+"""
+Run a complete trace, committing caller state only after every step succeeds.
+
+A refused state, parameter or current throws `SCResettingMATConfigurationError`, also for an
+empty trace. A step whose candidate leaves the range throws `SCResettingMATCandidateError`.
+"""
+function simulate(currents::AbstractVector{<:Real}, state::SCResettingMATNeuronState)
     if !valid_state(state)
-        throw(ArgumentError("invalid SC resetting-MAT state or configuration"))
+        throw(SCResettingMATConfigurationError("invalid SC resetting-MAT state or configuration"))
+    end
+    if !all(isfinite, currents)
+        throw(SCResettingMATConfigurationError("SC resetting-MAT currents must be finite"))
     end
     steps = length(currents)
     voltages = Vector{Float64}(undef, steps)
@@ -142,7 +167,7 @@ function simulate(currents::AbstractVector{<:Real}; state::SCResettingMATNeuronS
     for index in eachindex(currents)
         event = step!(working, Float64(currents[index]))
         if event < 0
-            throw(ArgumentError("invalid SC resetting-MAT step at index $index"))
+            throw(SCResettingMATCandidateError("SC resetting-MAT candidate at index $index left its range"))
         end
         voltages[index] = working.v
         theta1[index] = working.theta1
@@ -154,6 +179,9 @@ function simulate(currents::AbstractVector{<:Real}; state::SCResettingMATNeuronS
     state.theta2 = working.theta2
     return (; voltages, theta1, theta2, events, state)
 end
+
+simulate(currents::AbstractVector{<:Real}; state::SCResettingMATNeuronState=SCResettingMATNeuronState()) =
+    simulate(currents, state)
 
 """Run `n_steps` under constant current; retained for service compatibility."""
 function simulate(n_steps::Int=1000; I_ext::Float64=50.0, dt::Float64=1.0)

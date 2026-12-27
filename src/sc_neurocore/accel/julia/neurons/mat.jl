@@ -10,6 +10,23 @@
 module MatAccel
 
 export MATNeuronState, reset!, simulate, step!, threshold, valid_state
+export MATCandidateError, MATConfigurationError, is_candidate_error, is_configuration_error
+
+"""A refused state, parameter or input."""
+struct MATConfigurationError <: Exception
+    message::String
+end
+
+"""A computed value that left the range of the model."""
+struct MATCandidateError <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::MATConfigurationError) = print(io, error.message)
+Base.showerror(io::IO, error::MATCandidateError) = print(io, error.message)
+
+is_configuration_error(error)::Bool = error isa MATConfigurationError
+is_candidate_error(error)::Bool = error isa MATCandidateError
 
 const V_MIN = -200.0
 const V_MAX = 200.0
@@ -138,11 +155,14 @@ end
 """
 Run a complete current trace and return state traces and event outputs.
 
-Validate the complete initial state even for an empty trace. Commit the caller's
-dynamic state only after every step succeeds; refusal leaves it unchanged.
+Validate the complete initial state and every current even for an empty trace and
+throw `MATConfigurationError` for a refused one. A step whose candidate leaves the
+range throws `MATCandidateError`. Commit the caller's dynamic state only after every
+step succeeds; refusal leaves it unchanged.
 """
-function simulate(currents::AbstractVector{<:Real}; state::MATNeuronState=MATNeuronState())
-    valid_state(state) || throw(ArgumentError("invalid MAT initial state or configuration"))
+function simulate(currents::AbstractVector{<:Real}, state::MATNeuronState)
+    valid_state(state) || throw(MATConfigurationError("invalid MAT initial state or configuration"))
+    all(isfinite, currents) || throw(MATConfigurationError("MAT currents must be finite"))
     candidate = deepcopy(state)
     steps = length(currents)
     voltages = Vector{Float64}(undef, steps)
@@ -153,7 +173,7 @@ function simulate(currents::AbstractVector{<:Real}; state::MATNeuronState=MATNeu
     for (index, current) in enumerate(currents)
         event = step!(candidate, Float64(current))
         if event < 0
-            throw(ArgumentError("invalid MAT step at index $index"))
+            throw(MATCandidateError("MAT candidate at index $index left its range"))
         end
         voltages[index] = candidate.v
         theta1[index] = candidate.theta1
@@ -167,6 +187,8 @@ function simulate(currents::AbstractVector{<:Real}; state::MATNeuronState=MATNeu
     state.refractory_remaining = candidate.refractory_remaining
     return (; voltages, theta1, theta2, refractory, events, state)
 end
+
+simulate(currents::AbstractVector{<:Real}; state::MATNeuronState=MATNeuronState()) = simulate(currents, state)
 
 """Run `n_steps` under constant current; retained for service compatibility."""
 function simulate(n_steps::Int=1000; I_ext::Float64=0.5, dt::Float64=0.001)

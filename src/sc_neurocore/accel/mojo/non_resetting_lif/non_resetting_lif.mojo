@@ -44,6 +44,34 @@ def non_resetting_lif_simulate_c(
     """Run a complete configured source MAT(1) batch."""
     if steps < 0:
         return 1
+    if not (
+        _finite(v_init)
+        and v_init >= -200.0
+        and v_init <= 200.0
+        and _finite(theta_init)
+        and theta_init >= 0.0
+        and theta_init <= 1.0e9
+        and _finite(refractory_init)
+        and refractory_init >= 0.0
+        and _finite(omega)
+        and omega >= -1.0e9
+        and omega <= 1.0e9
+        and _finite(tau_m)
+        and tau_m > 0.0
+        and _finite(tau_theta)
+        and tau_theta > 0.0
+        and _finite(alpha)
+        and alpha >= 0.0
+        and alpha <= 1.0e9
+        and _finite(resistance)
+        and resistance > 0.0
+        and _finite(refractory_period)
+        and refractory_period >= 0.0
+        and refractory_init <= refractory_period
+        and _finite(dt)
+        and dt > 0.0
+    ):
+        return 2
     var currents = UnsafePointer[Float64, MutAnyOrigin](
         unsafe_from_address=currents_addr
     )
@@ -73,31 +101,7 @@ def non_resetting_lif_simulate_c(
     var refractory = refractory_init
     for index in range(steps):
         var current = currents[index]
-        if not (
-            _finite(v)
-            and v >= -200.0
-            and v <= 200.0
-            and _finite(theta)
-            and theta >= 0.0
-            and theta <= 1.0e9
-            and _finite(refractory)
-            and refractory >= 0.0
-            and _finite(current)
-            and _finite(omega)
-            and _finite(tau_m)
-            and tau_m > 0.0
-            and _finite(tau_theta)
-            and tau_theta > 0.0
-            and _finite(alpha)
-            and alpha >= 0.0
-            and _finite(resistance)
-            and resistance > 0.0
-            and _finite(refractory_period)
-            and refractory_period >= 0.0
-            and refractory <= refractory_period
-            and _finite(dt)
-            and dt > 0.0
-        ):
+        if not _finite(current):
             return 2
         var nv = v + dt * (-v + resistance * current) / tau_m
         var nt = theta * exp(-dt / tau_theta)

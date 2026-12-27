@@ -26,6 +26,9 @@ func non_resetting_lif_simulate_c(stepsC C.int, vC, thetaC, refractoryC, omegaC,
 		return 1
 	}
 	state := services.NonResettingLIFNeuronState{V: float64(vC), Theta: float64(thetaC), RefractoryRemaining: float64(refractoryC), Omega: float64(omegaC), TauM: float64(tauMC), TauTheta: float64(tauThetaC), Alpha: float64(alphaC), Resistance: float64(resistanceC), RefractoryPeriod: float64(refractoryPeriodC), Dt: float64(dtC)}
+	if !state.Valid() {
+		return 2
+	}
 	currents := unsafe.Slice((*C.double)(currentsPtr), steps)
 	voltages := unsafe.Slice((*C.double)(voltagesPtr), steps)
 	thresholds := unsafe.Slice((*C.double)(thetaPtr), steps)

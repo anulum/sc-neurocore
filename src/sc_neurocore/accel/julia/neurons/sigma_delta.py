@@ -4,34 +4,25 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — dedicated Julia neuron facade
+# SC-NeuroCore — Julia facade of the sigma-delta neurons
+
+"""Python entry points of the Julia kernels of the sigma-delta neurons."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_SIGMA_DELTA_LOADED = False
-_SC_SIGMA_DELTA_ACCUMULATOR_LOADED = False
-
-
-def _ensure_sigma_delta_loaded() -> Any:
-    """Include the sampled APSDM source module into Julia Main."""
-    global _SIGMA_DELTA_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _SIGMA_DELTA_LOADED:
-        jl_path = _KERNEL_DIR / "sigma_delta.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"sigma_delta.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _SIGMA_DELTA_LOADED = True
-    return _jl.SigmaDeltaAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "sigma_delta.jl", "SigmaDeltaAccel")
+_ensure_sigma_delta_loaded = _KERNEL.require
+_SC_KERNEL = JuliaKernel(
+    KERNEL_DIR / "sc_sigma_delta_accumulator.jl", "SCSigmaDeltaAccumulatorAccel"
+)
+_ensure_sc_sigma_delta_accumulator_loaded = _SC_KERNEL.require
 
 
 def simulate_sigma_delta(
@@ -43,13 +34,41 @@ def simulate_sigma_delta(
     tau_reconstruction: float = 10.0,
     dt: float = 0.1,
 ) -> dict[str, object]:
-    """Run the complete sampled APSDM trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia SigmaDelta current must be finite and one-dimensional")
-    module = _ensure_sigma_delta_loaded()
-    state = module.SigmaDeltaNeuronState(sigma, reconstruction, delta, tau_reconstruction, dt)
-    result = module.simulate(drive, state=state)
+    """Run one complete batch of the sampled sigma-delta neuron in Julia.
+
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+    has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    sigma : float, default=0.0
+        Initial integral of the input.
+    reconstruction : float, default=0.0
+        Initial value of the feedback signal.
+    delta : float, default=1.0
+        Quantum that one event adds to the feedback signal.
+    tau_reconstruction : float, default=10.0
+        Time constant of the feedback signal.
+    dt : float, default=0.1
+        Time step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``sigma``, ``reconstruction`` and ``events`` traces and the final states.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _KERNEL.require().SigmaDeltaNeuronState(
+        float(sigma),
+        float(reconstruction),
+        float(delta),
+        float(tau_reconstruction),
+        float(dt),
+    )
+    result = _KERNEL.run("simulate", drive, state)
     return {
         "sigma": np.asarray(result.sigma, dtype=np.float64),
         "reconstruction": np.asarray(result.reconstruction, dtype=np.float64),
@@ -59,35 +78,43 @@ def simulate_sigma_delta(
     }
 
 
-def _ensure_sc_sigma_delta_accumulator_loaded() -> Any:
-    """Include the retained bipolar project module into Julia Main."""
-    global _SC_SIGMA_DELTA_ACCUMULATOR_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _SC_SIGMA_DELTA_ACCUMULATOR_LOADED:
-        jl_path = _KERNEL_DIR / "sc_sigma_delta_accumulator.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"sc_sigma_delta_accumulator.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _SC_SIGMA_DELTA_ACCUMULATOR_LOADED = True
-    return _jl.SCSigmaDeltaAccumulatorAccel
-
-
 def simulate_sc_sigma_delta_accumulator(
     currents: npt.ArrayLike,
     *,
     sigma: float = 0.0,
     v_threshold: float = 1.0,
 ) -> dict[str, object]:
-    """Run the complete retained bipolar accumulator trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia SC SigmaDelta current must be finite and one-dimensional")
-    module = _ensure_sc_sigma_delta_accumulator_loaded()
-    state = module.SCSigmaDeltaAccumulatorState(sigma, v_threshold)
-    result = module.simulate(drive, state=state)
+    """Run one complete batch of the SC sigma-delta accumulator neuron in Julia.
+
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+    has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    sigma : float, default=0.0
+        Initial value of the accumulator.
+    v_threshold : float, default=1.0
+        Threshold and quantum of one event.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``sigma`` and ``events`` traces and the final state.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _SC_KERNEL.require().SCSigmaDeltaAccumulatorState(
+        float(sigma),
+        float(v_threshold),
+    )
+    result = _SC_KERNEL.run("simulate", drive, state)
     return {
         "sigma": np.asarray(result.sigma, dtype=np.float64),
         "events": np.asarray(result.events, dtype=np.int64),
         "sigma_final": float(result.state.sigma),
     }
+
+
+__all__ = ["simulate_sc_sigma_delta_accumulator", "simulate_sigma_delta"]

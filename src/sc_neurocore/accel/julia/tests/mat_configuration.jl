@@ -18,7 +18,7 @@ state_bits(state) = Tuple(reinterpret(UInt64, getproperty(state, field)) for fie
             state = MATNeuronState()
             setproperty!(state, field, bad)
             before = state_bits(state)
-            @test_throws ArgumentError simulate(Float64[]; state=state)
+            @test_throws MATConfigurationError simulate(Float64[]; state=state)
             @test step!(state, 0.7) == -1
             @test state_bits(state) == before
         end
@@ -66,7 +66,8 @@ state_bits(state) = Tuple(reinterpret(UInt64, getproperty(state, field)) for fie
         for currents in ([0.7, NaN], [0.7, Inf], [0.7, -Inf], [0.7, 1.0e308])
             state = MATNeuronState()
             before = state_bits(state)
-            @test_throws ArgumentError simulate(currents; state=state)
+            refusal = all(isfinite, currents) ? MATCandidateError : MATConfigurationError
+            @test_throws refusal simulate(currents; state=state)
             @test state_bits(state) == before
             result = simulate([0.7, 0.5]; state=state)
             reference = simulate([0.7, 0.5])

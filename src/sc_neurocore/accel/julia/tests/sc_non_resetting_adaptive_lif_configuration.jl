@@ -16,24 +16,24 @@ using .SCNonResettingAdaptiveLifAccel
         setproperty!(state, field, bad)
         before = (reinterpret(UInt64, state.v), reinterpret(UInt64, state.theta))
         @test !valid(state)
-        @test_throws DomainError step!(state, 20.0)
-        @test_throws DomainError simulate(Float64[]; state=state)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError step!(state, 20.0)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError simulate(Float64[]; state=state)
         @test (reinterpret(UInt64, state.v), reinterpret(UInt64, state.theta)) == before
     end
     for (field, value) in ((:delta_theta, -1.0), (:r_m, -1.0), (:tau_m, 0.0), (:tau_theta, 0.0), (:dt, 0.0))
         state = SCNonResettingAdaptiveLIFNeuronState()
         setproperty!(state, field, value)
-        @test_throws DomainError simulate(Float64[]; state=state)
-        @test_throws DomainError step!(state, 20.0)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError simulate(Float64[]; state=state)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError step!(state, 20.0)
     end
 end
 
 @testset "SC adaptive LIF constant-current admission and full vector parity" begin
     for current in (NaN, Inf, -Inf), n_steps in (0, 1)
-        @test_throws DomainError simulate(n_steps; current=current)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError simulate(n_steps; current=current)
     end
     for dt in (NaN, Inf, -Inf, 0.0, -1.0), n_steps in (0, 1)
-        @test_throws DomainError simulate(n_steps; dt=dt)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError simulate(n_steps; dt=dt)
     end
     @test simulate(0) == (Float64[], 0)
     @test_throws ArgumentError simulate(-1)
@@ -52,7 +52,7 @@ end
         state = SCNonResettingAdaptiveLIFNeuronState()
         state.v = -64.0; state.theta = -49.0
         setproperty!(state, field, bad)
-        @test_throws DomainError reset!(state)
+        @test_throws SCNonResettingAdaptiveLIFConfigurationError reset!(state)
         @test (state.v, state.theta) == (-64.0, -49.0)
         setproperty!(state, field, getproperty(SCNonResettingAdaptiveLIFNeuronState(), field))
         state.v = NaN; state.theta = Inf
@@ -64,12 +64,12 @@ end
 @testset "SC adaptive LIF finite overflow and accepted large timestep" begin
     state = SCNonResettingAdaptiveLIFNeuronState()
     state.r_m = 1e308
-    @test_throws DomainError step!(state, 20.0)
+    @test_throws SCNonResettingAdaptiveLIFCandidateError step!(state, 20.0)
     @test (state.v, state.theta) == (-65.0, -50.0)
     @test step!(state, 0.0) == 0
     state.v = 1.5e308; state.theta = 1e308
     state.theta_rest = 1e308; state.delta_theta = 1e308
-    @test_throws DomainError step!(state, 0.0)
+    @test_throws SCNonResettingAdaptiveLIFCandidateError step!(state, 0.0)
     @test (state.v, state.theta) == (1.5e308, 1e308)
     for dt in (0.1, 10.0, 40.0, 1000.0, 1e308)
         state = SCNonResettingAdaptiveLIFNeuronState()

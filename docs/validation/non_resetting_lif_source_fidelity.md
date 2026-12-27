@@ -68,6 +68,10 @@ PPA, device, board, and physical-silicon evidence remain open.
 - `tests/test_model_sc_non_resetting_adaptive_lif_compatibility.py`
 - `tests/test_non_resetting_lif_backend_dispatch.py`
 - `tests/test_sc_non_resetting_adaptive_lif_backend_dispatch.py`
+- `tests/test_threshold_model_lanes.py`
+- `tests/test_threshold_model_wrappers.py`
+- `tests/test_threshold_model_state_refusals.py`
+- `tests/test_threshold_model_julia_sources.py`
 - `tests/test_non_resetting_lif_engine_binding.py`
 - `tests/test_non_resetting_lif_schema_parity.py`
 - `tests/test_sc_non_resetting_adaptive_lif_schema_parity.py`

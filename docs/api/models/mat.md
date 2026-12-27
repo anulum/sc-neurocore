@@ -84,7 +84,11 @@ print(sum(events), rs.v, rs.threshold)
 
 `sc_neurocore.accel.mat.simulate_mat(currents, backend="auto")` chooses the
 fastest available complete runtime. Explicitly requesting an unavailable or
-unknown backend fails; it never substitutes a surrogate.
+unknown backend fails; it never substitutes a surrogate. On every lane a refused
+state, parameter or input raises `ValueError`, and a computed state that leaves
+its range raises `FloatingPointError`. The Go and Mojo wrappers raise
+`ImportError` when their library is missing, damaged or built from other
+sources; the message names the command that builds it.
 
 The configured native `py_mat_simulate` accepts all thirteen state and parameter
 fields and a contiguous, aligned, native-endian `float64` input vector.
@@ -108,8 +112,10 @@ only after validating the retained configuration. Python raises `ValueError`
 and Julia raises `ArgumentError` on refusal without changing any field. Rust
 `try_reset()` and Go `TryReset()` report refusal; their legacy void resets leave
 the refused state unchanged. A valid profile can recover corrupted dynamics.
-Julia validates even an empty current vector and commits caller state only
-after the complete vector succeeds. Its constant-current overload rejects a
+Julia validates the state and every current before the first step, even for an
+empty vector, and commits caller state only after the complete vector succeeds.
+Its vector simulator throws `MATConfigurationError` for a refused argument and
+`MATCandidateError` for a step that leaves its range. Its constant-current overload rejects a
 negative count, nonfinite current or invalid timestep before simulation.
 
 ## Reproducibility and hardware boundary

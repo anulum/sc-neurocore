@@ -4,53 +4,118 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — ctypes facade for the Go source MAT* batch
+# SC-NeuroCore — Go batch of the source MAT* neuron
 
-"""Load the native Go MAT* batch without fallback or surrogate substitution."""
+"""Call the Go library of the source MAT* neuron."""
 
 from __future__ import annotations
 
 import ctypes
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIBRARY = _ACCEL_ROOT / "go" / "mat" / "libmat.so"
-try:
-    _lib = ctypes.CDLL(str(_LIBRARY))
-    function: Any = _lib.mat_simulate_c
-    function.restype = ctypes.c_int
-    _function: Any | None = function
-    _HAS_GO_MAT = True
-except (OSError, AttributeError):
-    _function = None
-    _HAS_GO_MAT = False
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
+
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libmat.so",
+    "mat_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 13), *([ctypes.c_void_p] * 10)],
+    build="go build -buildmode=c-shared -o libmat.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_MAT = _KERNEL.available
 
 
-def simulate_mat(*args: object) -> dict[str, object]:
-    """Run the complete configured Go MAT* trace and enforce status zero."""
-    if _function is None:
-        raise RuntimeError("Go MAT shared library is unavailable")
-    config = tuple(float(cast(float | int, value)) for value in args[:13])
-    currents = np.ascontiguousarray(args[13], dtype=np.float64)
-    if currents.ndim != 1:
-        raise ValueError("Go MAT current must be one-dimensional")
-    steps = currents.size
-    traces = [np.empty(steps, dtype=np.float64) for _ in range(4)]
-    events = np.empty(steps, dtype=np.int64)
-    finals = [np.empty(1, dtype=np.float64) for _ in range(4)]
-    code = _function(
-        ctypes.c_int(steps),
-        *(ctypes.c_double(value) for value in config),
-        ctypes.c_void_p(currents.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in traces),
-        ctypes.c_void_p(events.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in finals),
+def simulate_mat(*args: Any) -> dict[str, object]:
+    """Run one complete batch in Go.
+
+    An :class:`ImportError` says why the library is absent and how to build it, a
+    :class:`ValueError` that ``currents`` is not one row of finite numbers or is longer than the
+    kernel can count. A :class:`FloatingPointError` says that the kernel refused its configuration
+    or a computed state.
+
+    Parameters
+    ----------
+    *args : Any
+        The arguments by position, in this order:
+
+        - ``v``: initial voltage relative to rest.
+        - ``theta1``: initial fast threshold history.
+        - ``theta2``: initial slow threshold history.
+        - ``refractory_remaining``: rest of the refractory interval at the start.
+        - ``omega``: baseline of the threshold.
+        - ``tau_m``: time constant of the membrane.
+        - ``tau_1``: time constant of the fast threshold history.
+        - ``tau_2``: time constant of the slow threshold history.
+        - ``alpha_1``: increment of the fast threshold history at a spike.
+        - ``alpha_2``: increment of the slow threshold history at a spike.
+        - ``resistance``: membrane resistance.
+        - ``refractory_period``: length of the refractory interval.
+        - ``dt``: time step.
+        - ``currents``: input current, one value per step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta1``, ``theta2``, ``refractory`` and ``events`` traces and the
+        final states.
+    """
+    return _simulate_mat(*args)
+
+
+def _simulate_mat(
+    v: float,
+    theta1: float,
+    theta2: float,
+    refractory_remaining: float,
+    omega: float,
+    tau_m: float,
+    tau_1: float,
+    tau_2: float,
+    alpha_1: float,
+    alpha_2: float,
+    resistance: float,
+    refractory_period: float,
+    dt: float,
+    currents: npt.ArrayLike,
+) -> dict[str, object]:
+    """Check the arguments of :func:`simulate_mat` and run the kernel."""
+    drive = finite_vector(currents, "currents", C_INT_MAX)
+    kernel = _KERNEL.require()
+    traces: list[npt.NDArray[np.float64]] = [
+        np.empty(drive.size, dtype=np.float64) for _ in range(4)
+    ]
+    events: npt.NDArray[np.int64] = np.empty(drive.size, dtype=np.int64)
+    finals: list[npt.NDArray[np.float64]] = [np.empty(1, dtype=np.float64) for _ in range(4)]
+    configuration = (
+        v,
+        theta1,
+        theta2,
+        refractory_remaining,
+        omega,
+        tau_m,
+        tau_1,
+        tau_2,
+        alpha_1,
+        alpha_2,
+        resistance,
+        refractory_period,
+        dt,
     )
-    if code != 0:
-        raise FloatingPointError(f"Go MAT batch failed with status {code}")
+    status = kernel(
+        drive.size,
+        *(float(value) for value in configuration),
+        drive.ctypes.data,
+        *(trace.ctypes.data for trace in traces),
+        events.ctypes.data,
+        *(final.ctypes.data for final in finals),
+    )
+    if status != 0:
+        raise FloatingPointError(f"Go MAT batch failed with status {status}")
     return {
         "voltages": traces[0],
         "theta1": traces[1],

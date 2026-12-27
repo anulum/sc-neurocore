@@ -4877,7 +4877,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/mat.jl",
-      "sha256": "4477ec27b315babe63842042b0da07e45ef5e4e22db42677d7a5a3fd2b68362e",
+      "sha256": "48093ba95e65f8a31ff370fac97196999c1d68507dc228944a926c4e83b438b2",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5065,7 +5065,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.jl",
-      "sha256": "c9a47fb96208ae2829557709f48d2f9ab2a9a04cc6cdaf1841d2187e4ce99737",
+      "sha256": "4f90dd7c4153af14a28d6658f5a0284c86af2077e6fb54d88682346298a7b0c1",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5461,7 +5461,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_non_resetting_adaptive_lif.jl",
-      "sha256": "c9accd2c268cd2cb9e7a27b0167d66d5b1a00874e5871a7025c8219102d797d5",
+      "sha256": "e38ecb2e9b47b8b4f17f2d64bcb9edb264e66a9b1af4b41f5616efdf5c32ef7e",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5493,7 +5493,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_resetting_mat.jl",
-      "sha256": "f7c4e8945842739c52a7ed99b0eff6f50bafb680d3df4592ff62156fcbf0b9ae",
+      "sha256": "e3de027325d1a96e27af3a1979387638bf150b174d8262293c7cfa8dbd074015",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5541,7 +5541,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sc_sigma_delta_accumulator.jl",
-      "sha256": "f19e3e83221ac1557f85a17b05561bd44334c0bd80ebc25610c370815ae5f522",
+      "sha256": "e5d0ddb625f5fdd2ae079955137049f6bb40b9ad159b7548069b50c00ded3544",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -5710,7 +5710,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/sigma_delta.jl",
-      "sha256": "c224ce714e87869d2fa224bf2609c3ac5edee0793ca45256257a03d31bf660aa",
+      "sha256": "deb8dc0d6f849c84a612fdf1476e31ea1673d00b8fcff90f8f96f2ea63535d11",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -7792,7 +7792,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/tests/mat_configuration.jl",
-      "sha256": "e631c21c055da47d7604c5499f4d51f95effb2d5f721a826b701838ef40b28b0",
+      "sha256": "b08524e8d5f0e675e16f7524692f0e3a1ada01ed2b493461fcaa97785d7b36d7",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -7806,7 +7806,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/tests/sc_non_resetting_adaptive_lif_configuration.jl",
-      "sha256": "99f3cc7bf7ef13a2d507bca54183edb040c47d61415dcdcf30564ab04e825f8e",
+      "sha256": "bb1429ab6e58ebb7c8a52c327efaff4396461b12e95b7a97e2e845cacbcef72a",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -7834,7 +7834,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/tests/sc_resetting_mat_configuration.jl",
-      "sha256": "3ecf3ce9dfa6749222bb44b829c9cd738eaf03a602a98ff71c3d84b1ccaa277f",
+      "sha256": "7fcc0dc202244ad7c2164840f35a30ba77e7c659598a97affebd8aa68d19fdf9",
       "parses": true,
       "authoritative": false,
       "loaded": false,
@@ -9254,13 +9254,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/mat.py",
-      "line": 29,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/mat.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/mat.py",
-      "line": 94,
+      "line": 22,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_resetting_mat.jl"
     },
@@ -9284,13 +9284,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py",
-      "line": 29,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py",
-      "line": 86,
+      "line": 23,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_non_resetting_adaptive_lif.jl"
     },
@@ -9320,13 +9320,13 @@
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/sigma_delta.py",
-      "line": 29,
+      "line": 20,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sigma_delta.jl"
     },
     {
       "python": "src/sc_neurocore/accel/julia/neurons/sigma_delta.py",
-      "line": 68,
+      "line": 23,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/neurons/sc_sigma_delta_accumulator.jl"
     },

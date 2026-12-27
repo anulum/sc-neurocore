@@ -4,53 +4,117 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — ctypes facade for the Go SC resetting-MAT batch
+# SC-NeuroCore — Go batch of the SC resetting-MAT neuron
 
-"""Load the native Go project-model batch without fallback."""
+"""Call the Go library of the SC resetting-MAT neuron."""
 
 from __future__ import annotations
 
 import ctypes
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
-_ACCEL_ROOT = Path(__file__).resolve().parents[2]
-_LIBRARY = _ACCEL_ROOT / "go" / "sc_resetting_mat" / "libsc_resetting_mat.so"
-try:
-    _lib = ctypes.CDLL(str(_LIBRARY))
-    function: Any = _lib.sc_resetting_mat_simulate_c
-    function.restype = ctypes.c_int
-    _function: Any | None = function
-    _HAS_GO_SC_RESETTING_MAT = True
-except (OSError, AttributeError):
-    _function = None
-    _HAS_GO_SC_RESETTING_MAT = False
+from sc_neurocore.accel.finite_vector import C_INT_MAX, finite_vector
+from sc_neurocore.accel.native_kernel import open_native_kernel
+
+_KERNEL = open_native_kernel(
+    Path(__file__).resolve().parent / "libsc_resetting_mat.so",
+    "sc_resetting_mat_simulate_c",
+    [ctypes.c_int32, *([ctypes.c_double] * 13), *([ctypes.c_void_p] * 8)],
+    build="go build -buildmode=c-shared -o libsc_resetting_mat.so .",
+    restype=ctypes.c_int32,
+)
+_HAS_GO_SC_RESETTING_MAT = _KERNEL.available
 
 
-def simulate_sc_resetting_mat(*args: object) -> dict[str, object]:
-    """Run the complete configured Go SC trace and enforce status zero."""
-    if _function is None:
-        raise RuntimeError("Go SC resetting-MAT shared library is unavailable")
-    config = tuple(float(cast(float | int, value)) for value in args[:13])
-    currents = np.ascontiguousarray(args[13], dtype=np.float64)
-    if currents.ndim != 1:
-        raise ValueError("Go SC resetting-MAT current must be one-dimensional")
-    steps = currents.size
-    traces = [np.empty(steps, dtype=np.float64) for _ in range(3)]
-    events = np.empty(steps, dtype=np.int64)
-    finals = [np.empty(1, dtype=np.float64) for _ in range(3)]
-    code = _function(
-        ctypes.c_int(steps),
-        *(ctypes.c_double(value) for value in config),
-        ctypes.c_void_p(currents.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in traces),
-        ctypes.c_void_p(events.ctypes.data),
-        *(ctypes.c_void_p(value.ctypes.data) for value in finals),
+def simulate_sc_resetting_mat(*args: Any) -> dict[str, object]:
+    """Run one complete batch in Go.
+
+    An :class:`ImportError` says why the library is absent and how to build it, a
+    :class:`ValueError` that ``currents`` is not one row of finite numbers or is longer than the
+    kernel can count. A :class:`FloatingPointError` says that the kernel refused its configuration
+    or a computed state.
+
+    Parameters
+    ----------
+    *args : Any
+        The arguments by position, in this order:
+
+        - ``v``: initial voltage.
+        - ``theta1``: initial fast threshold history.
+        - ``theta2``: initial slow threshold history.
+        - ``v_rest``: resting voltage.
+        - ``v_reset``: voltage after a spike.
+        - ``v_threshold_base``: baseline of the threshold.
+        - ``tau_m``: time constant of the membrane.
+        - ``tau_1``: time constant of the fast threshold history.
+        - ``tau_2``: time constant of the slow threshold history.
+        - ``h1``: increment of the fast threshold history at a spike.
+        - ``h2``: increment of the slow threshold history at a spike.
+        - ``resistance``: membrane resistance.
+        - ``dt``: time step.
+        - ``currents``: input current, one value per step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta1``, ``theta2`` and ``events`` traces and the final states.
+    """
+    return _simulate_sc_resetting_mat(*args)
+
+
+def _simulate_sc_resetting_mat(
+    v: float,
+    theta1: float,
+    theta2: float,
+    v_rest: float,
+    v_reset: float,
+    v_threshold_base: float,
+    tau_m: float,
+    tau_1: float,
+    tau_2: float,
+    h1: float,
+    h2: float,
+    resistance: float,
+    dt: float,
+    currents: npt.ArrayLike,
+) -> dict[str, object]:
+    """Check the arguments of :func:`simulate_sc_resetting_mat` and run the kernel."""
+    drive = finite_vector(currents, "currents", C_INT_MAX)
+    kernel = _KERNEL.require()
+    traces: list[npt.NDArray[np.float64]] = [
+        np.empty(drive.size, dtype=np.float64) for _ in range(3)
+    ]
+    events: npt.NDArray[np.int64] = np.empty(drive.size, dtype=np.int64)
+    finals: list[npt.NDArray[np.float64]] = [np.empty(1, dtype=np.float64) for _ in range(3)]
+    configuration = (
+        v,
+        theta1,
+        theta2,
+        v_rest,
+        v_reset,
+        v_threshold_base,
+        tau_m,
+        tau_1,
+        tau_2,
+        h1,
+        h2,
+        resistance,
+        dt,
     )
-    if code != 0:
-        raise FloatingPointError(f"Go SC resetting-MAT batch failed with status {code}")
+    status = kernel(
+        drive.size,
+        *(float(value) for value in configuration),
+        drive.ctypes.data,
+        *(trace.ctypes.data for trace in traces),
+        events.ctypes.data,
+        *(final.ctypes.data for final in finals),
+    )
+    if status != 0:
+        raise FloatingPointError(f"Go SC resetting-MAT batch failed with status {status}")
     return {
         "voltages": traces[0],
         "theta1": traces[1],

@@ -49,6 +49,19 @@ address-space-pressure tests exercise all three allocation failures and
 layout refusal under the same memory limit. This evidence covers the named
 Linux wheel profile; other platforms retain their own installation gates.
 
+## Batches on every runtime
+
+`sc_neurocore.accel.sigma_delta.simulate_sigma_delta` runs one batch in Python,
+Rust, Julia, Go or Mojo. On every lane a refused state, parameter or input
+raises `ValueError`, and a computed state that leaves its range raises
+`FloatingPointError`. A lane that is asked for by name and is absent raises
+`RuntimeError`. The Go and Mojo wrappers raise
+`ImportError` when their library is missing, damaged or built from other
+sources; the message names the command that builds it. The Go and
+Mojo kernels check the complete configuration once at the start, also for an
+empty batch, and return status `2` for a refused configuration, input or
+transition.
+
 ## Identity boundary
 
 The former signed, one-quantum-per-sample accumulator is preserved exactly as

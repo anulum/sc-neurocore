@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6045
+    "test_files": 6050
   },
   "documentation": {
     "public_pages": [
@@ -8881,6 +8881,10 @@
       "tests/test_theta_backends_rejects_and_reset.py",
       "tests/test_threshold_linear_rate_backend_loading.py",
       "tests/test_threshold_linear_rate_backends.py",
+      "tests/test_threshold_model_julia_sources.py",
+      "tests/test_threshold_model_lanes.py",
+      "tests/test_threshold_model_state_refusals.py",
+      "tests/test_threshold_model_wrappers.py",
       "tests/test_timing_framework.py",
       "tests/test_tools/build_accel_backends_support.py",
       "tests/test_tools/criterion_to_bencher_support.py",
@@ -9420,6 +9424,7 @@
       "tests/test_world_model_spike_predictor.py",
       "tests/test_world_model_world_model_module_exports.py",
       "tests/theta_backends_support.py",
+      "tests/threshold_model_batches.py",
       "tests/toolchain_support.py",
       "tests/topology_backends_support.py",
       "tests/topology_generators_support.py",

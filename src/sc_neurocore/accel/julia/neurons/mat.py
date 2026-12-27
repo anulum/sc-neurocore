@@ -4,34 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — dedicated Julia neuron facade
+# SC-NeuroCore — Julia facade of the MAT* and SC resetting-MAT neurons
+
+"""Python entry points of the Julia kernels of the MAT* and SC resetting-MAT neurons."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from ._runtime import JULIA_MAIN as _jl
-from ._runtime import KERNEL_DIR as _KERNEL_DIR
+from sc_neurocore.accel.finite_vector import finite_vector
+from sc_neurocore.accel.julia.kernel import JuliaKernel
+from sc_neurocore.accel.julia.neurons._runtime import KERNEL_DIR
 
-_MAT_LOADED = False
-_SC_RESETTING_MAT_LOADED = False
-
-
-def _ensure_mat_loaded() -> Any:
-    """Include the source MAT* module into Julia Main on first use."""
-    global _MAT_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _MAT_LOADED:
-        jl_path = _KERNEL_DIR / "mat.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"mat.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _MAT_LOADED = True
-    return _jl.MatAccel
+_KERNEL = JuliaKernel(KERNEL_DIR / "mat.jl", "MatAccel")
+_ensure_mat_loaded = _KERNEL.require
+_SC_KERNEL = JuliaKernel(KERNEL_DIR / "sc_resetting_mat.jl", "SCResettingMatAccel")
+_ensure_sc_resetting_mat_loaded = _SC_KERNEL.require
 
 
 def simulate_mat(
@@ -51,27 +40,66 @@ def simulate_mat(
     refractory_period: float = 2.0,
     dt: float = 0.001,
 ) -> dict[str, object]:
-    """Run a complete non-resetting MAT* state/event trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia MAT current must be a finite one-dimensional array")
-    module = _ensure_mat_loaded()
-    state = module.MATNeuronState(
-        v,
-        theta1,
-        theta2,
-        refractory_remaining,
-        omega,
-        tau_m,
-        tau_1,
-        tau_2,
-        alpha_1,
-        alpha_2,
-        resistance,
-        refractory_period,
-        dt,
+    """Run one complete batch of the MAT* neuron in Julia.
+
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+    has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=0.0
+        Initial voltage relative to rest.
+    theta1 : float, default=0.0
+        Initial fast threshold history.
+    theta2 : float, default=0.0
+        Initial slow threshold history.
+    refractory_remaining : float, default=0.0
+        Rest of the refractory interval at the start.
+    omega : float, default=19.0
+        Baseline of the threshold.
+    tau_m : float, default=5.0
+        Time constant of the membrane.
+    tau_1 : float, default=10.0
+        Time constant of the fast threshold history.
+    tau_2 : float, default=200.0
+        Time constant of the slow threshold history.
+    alpha_1 : float, default=37.0
+        Increment of the fast threshold history at a spike.
+    alpha_2 : float, default=2.0
+        Increment of the slow threshold history at a spike.
+    resistance : float, default=50.0
+        Membrane resistance.
+    refractory_period : float, default=2.0
+        Length of the refractory interval.
+    dt : float, default=0.001
+        Time step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta1``, ``theta2``, ``refractory`` and ``events`` traces and the
+        final states.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _KERNEL.require().MATNeuronState(
+        float(v),
+        float(theta1),
+        float(theta2),
+        float(refractory_remaining),
+        float(omega),
+        float(tau_m),
+        float(tau_1),
+        float(tau_2),
+        float(alpha_1),
+        float(alpha_2),
+        float(resistance),
+        float(refractory_period),
+        float(dt),
     )
-    result = module.simulate(drive, state=state)
+    result = _KERNEL.run("simulate", drive, state)
     return {
         "voltages": np.asarray(result.voltages, dtype=np.float64),
         "theta1": np.asarray(result.theta1, dtype=np.float64),
@@ -83,20 +111,6 @@ def simulate_mat(
         "theta2_final": float(result.state.theta2),
         "refractory_final": float(result.state.refractory_remaining),
     }
-
-
-def _ensure_sc_resetting_mat_loaded() -> Any:
-    """Include the project resetting-MAT module into Julia Main on first use."""
-    global _SC_RESETTING_MAT_LOADED
-    if _jl is None:
-        raise ImportError("juliacall not available; install the `julia` extra")
-    if not _SC_RESETTING_MAT_LOADED:
-        jl_path = _KERNEL_DIR / "sc_resetting_mat.jl"
-        if not jl_path.is_file():
-            raise FileNotFoundError(f"sc_resetting_mat.jl missing at {jl_path}")
-        _jl.include(str(jl_path))
-        _SC_RESETTING_MAT_LOADED = True
-    return _jl.SCResettingMatAccel
 
 
 def simulate_sc_resetting_mat(
@@ -116,27 +130,65 @@ def simulate_sc_resetting_mat(
     resistance: float = 1.0,
     dt: float = 1.0,
 ) -> dict[str, object]:
-    """Run a complete candidate-first RK4/reset trace in Julia."""
-    drive = np.ascontiguousarray(currents, dtype=np.float64)
-    if drive.ndim != 1 or not np.isfinite(drive).all():
-        raise ValueError("Julia SC resetting-MAT current must be finite and one-dimensional")
-    module = _ensure_sc_resetting_mat_loaded()
-    state = module.SCResettingMATNeuronState(
-        v,
-        theta1,
-        theta2,
-        v_rest,
-        v_reset,
-        v_threshold_base,
-        tau_m,
-        tau_1,
-        tau_2,
-        h1,
-        h2,
-        resistance,
-        dt,
+    """Run one complete batch of the SC resetting-MAT neuron in Julia.
+
+    A :class:`FloatingPointError` says that a computed state left its range, a
+    :class:`ValueError` that an argument was refused. An :class:`ImportError` says that the host
+    has no working Julia, a :class:`FileNotFoundError` that the source of the kernel is missing.
+
+    Parameters
+    ----------
+    currents : npt.ArrayLike
+        Input current, one value per step.
+    v : float, default=-70.0
+        Initial voltage.
+    theta1 : float, default=0.0
+        Initial fast threshold history.
+    theta2 : float, default=0.0
+        Initial slow threshold history.
+    v_rest : float, default=-70.0
+        Resting voltage.
+    v_reset : float, default=-70.0
+        Voltage after a spike.
+    v_threshold_base : float, default=-50.0
+        Baseline of the threshold.
+    tau_m : float, default=10.0
+        Time constant of the membrane.
+    tau_1 : float, default=10.0
+        Time constant of the fast threshold history.
+    tau_2 : float, default=200.0
+        Time constant of the slow threshold history.
+    h1 : float, default=5.0
+        Increment of the fast threshold history at a spike.
+    h2 : float, default=3.0
+        Increment of the slow threshold history at a spike.
+    resistance : float, default=1.0
+        Membrane resistance.
+    dt : float, default=1.0
+        Time step.
+
+    Returns
+    -------
+    dict[str, object]
+        The ``voltages``, ``theta1``, ``theta2`` and ``events`` traces and the final states.
+    """
+    drive = finite_vector(currents, "currents")
+    state = _SC_KERNEL.require().SCResettingMATNeuronState(
+        float(v),
+        float(theta1),
+        float(theta2),
+        float(v_rest),
+        float(v_reset),
+        float(v_threshold_base),
+        float(tau_m),
+        float(tau_1),
+        float(tau_2),
+        float(h1),
+        float(h2),
+        float(resistance),
+        float(dt),
     )
-    result = module.simulate(drive, state=state)
+    result = _SC_KERNEL.run("simulate", drive, state)
     return {
         "voltages": np.asarray(result.voltages, dtype=np.float64),
         "theta1": np.asarray(result.theta1, dtype=np.float64),
@@ -146,3 +198,6 @@ def simulate_sc_resetting_mat(
         "theta1_final": float(result.state.theta1),
         "theta2_final": float(result.state.theta2),
     }
+
+
+__all__ = ["simulate_mat", "simulate_sc_resetting_mat"]
