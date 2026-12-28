@@ -10,10 +10,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
+
 import pytest
-from pathlib import (
-    Path,
-)
+
+from sc_neurocore.datasets.encoders import EventBinning
+from sc_neurocore.datasets.manifest import build_manifest
+from sc_neurocore.datasets.splits import group_split
+from sc_neurocore.studio.event_training_contract import EventTrainingContract
 from sc_neurocore.studio.platform.training_weights import (
     build_training_weight_restore_attach_evidence,
     build_training_weight_restore_evidence,
@@ -24,6 +29,7 @@ from sc_neurocore.studio.platform.training_weights import (
     validate_training_weight_restore_evidence,
 )
 from sc_neurocore.studio.training_contract import TrainingConfigError
+from tests.event_dataset_support import write_nmnist
 from tests.studio_training_weights_support import (
     _materialization,
 )
@@ -140,6 +146,37 @@ def test_training_architecture_fingerprint_changes_with_architecture() -> None:
     assert training_architecture_fingerprint({**base, "model_kind": "spiking"}) == (
         training_architecture_fingerprint(base)
     )
+
+
+def test_event_weights_depend_on_sensor_channels_but_not_time_bins(tmp_path: Path) -> None:
+    """Keep weights compatible across time bins but separate different input widths.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory for the camera recordings used to build the manifest and split.
+    """
+    root = tmp_path / "recordings"
+    write_nmnist(root, {"train": {0: 3, 1: 2}})
+    manifest = build_manifest("nmnist", root, version="generated-format-fixture")
+    merged = EventTrainingContract(
+        manifest,
+        group_split(manifest, fractions={"train": 0.6, "evaluation": 0.4}, seed=7),
+        EventBinning(1.0, 4, 34, 34, "merge"),
+        "train",
+        "evaluation",
+    )
+    separate = replace(merged, encoder=EventBinning(1.0, 4, 34, 34, "separate"))
+    coarser = replace(merged, encoder=EventBinning(2.0, 2, 34, 34, "merge"))
+    assert merged.encoder.channels == coarser.encoder.channels == 34 * 34
+    assert separate.encoder.channels == 2 * 34 * 34
+
+    config = {"dataset": "nmnist", "hidden": [4], "epochs": 1, "batch_size": 3, "timesteps": 4}
+    fingerprint = training_architecture_fingerprint({**config, "event_data": merged.to_dict()})
+    split_config = {**config, "event_data": separate.to_dict()}
+    coarse_config = {**config, "timesteps": 2, "event_data": coarser.to_dict()}
+    assert training_architecture_fingerprint(split_config) != fingerprint
+    assert training_architecture_fingerprint(coarse_config) == fingerprint
 
 
 @pytest.mark.parametrize("dataset", ["synthetic", "mnist"])

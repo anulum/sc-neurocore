@@ -2973,6 +2973,98 @@ jobs:
             --cov --cov-config=tests/studio_evidence_process.coveragerc \
             --cov-branch --cov-report=term-missing
 
+      - name: Studio evidence and recording raw branch coverage
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        run: |
+          namespace="$RUNNER_TEMP/studio-raw-branches"
+          export TMPDIR="$RUNNER_TEMP"
+          export COVERAGE_RCFILE="$GITHUB_WORKSPACE/tests/studio_raw_branches.coveragerc"
+          platform=src/sc_neurocore/studio/platform
+          measure_studio_tests() {
+            local producer="$namespace/$1"
+            shift
+            mkdir -p "$producer"
+            COVERAGE_FILE="$producer/.coverage" python -m coverage run -m pytest --no-cov -q \
+              --basetemp="$producer/pytest" --junitxml="$producer/cases.xml" "$@"
+            python tools/coverage_inputs.py --parallel "$producer/.coverage"
+          }
+
+          export STUDIO_BRANCH_SOURCES="$platform/evidence_bundle_payloads.py"
+          measure_studio_tests evidence \
+            tests/test_studio_evidence_bundle_{artifact_custody,chain,model_scan,rejections}.py \
+            tests/test_studio_evidence_bundle_{routes,weight_restore,write}.py \
+            tests/test_studio_evidence_record_refusals.py
+          export COVERAGE_FILE="$namespace/.coverage"
+          python -m coverage combine "$namespace/evidence"
+          python -m coverage json -o "$namespace/evidence.json"
+          python tools/coverage_exception_gate.py --coverage-json "$namespace/evidence.json" \
+            --branch-source "$platform/evidence_bundle_payloads.py"
+
+          export STUDIO_BRANCH_SOURCES="$platform/storage_recording_endpoint.py,$platform/storage_recording_seed.py"
+          measure_studio_tests staging tests/test_studio_storage_recording_staging.py
+          measure_studio_tests isolated tests/test_studio_recordings_isolated.py
+          python -m coverage combine "$namespace/staging" "$namespace/isolated"
+          python -m coverage json -o "$namespace/recording.json"
+          python tools/coverage_exception_gate.py --coverage-json "$namespace/recording.json" \
+            --branch-source "$platform/storage_recording_endpoint.py" \
+            --branch-source "$platform/storage_recording_seed.py"
+
+      - name: Studio pipeline process raw branch coverage
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_raw_branches.coveragerc
+          STUDIO_BRANCH_SOURCES: src/sc_neurocore/studio/platform/pipeline_process.py
+        run: |
+          namespace="$RUNNER_TEMP/studio-raw-branches"
+          producer="$namespace/pipeline"
+          mkdir -p "$producer"
+          export TMPDIR="$RUNNER_TEMP"
+          export COVERAGE_FILE="$producer/.coverage"
+          python -m coverage run -m pytest --no-cov -q tests/test_studio_pipeline_process.py \
+            --basetemp="$producer/pytest" --junitxml="$producer/cases.xml"
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
+          python -m coverage combine "$producer"
+          python -m coverage json -o "$namespace/pipeline.json"
+          python tools/coverage_exception_gate.py --coverage-json "$namespace/pipeline.json" \
+            --branch-source "$STUDIO_BRANCH_SOURCES"
+
+      - name: Studio storage peer and seed raw branch coverage
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_raw_branches.coveragerc
+        run: |
+          namespace="$RUNNER_TEMP/studio-raw-branches"
+          producer="$namespace/storage"
+          mkdir -p "$producer"
+          export TMPDIR="$RUNNER_TEMP"
+          export COVERAGE_FILE="$producer/.coverage"
+          platform=src/sc_neurocore/studio/platform
+          storage_sources="$platform/storage_peer.py,$platform/storage_seed_files.py"
+          export STUDIO_BRANCH_SOURCES="$storage_sources,$platform/storage_spool_staging.py"
+          python -m coverage run -m pytest --no-cov -q \
+            --basetemp="$producer/pytest" --junitxml="$producer/cases.xml" \
+            tests/test_studio_storage_{peer,seed_files,spool_staging,seed_write_refusals}.py
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
+          python -m coverage combine "$producer"
+          python -m coverage json -o "$namespace/storage.json"
+          python tools/coverage_exception_gate.py --coverage-json "$namespace/storage.json" \
+            --branch-source "$platform/storage_peer.py" \
+            --branch-source "$platform/storage_seed_files.py" \
+            --branch-source "$platform/storage_spool_staging.py"
+
+      - name: Preserve Studio raw branch coverage
+        if: always() && matrix.coverage && matrix.shard-index == 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-raw-branches
+          path: |
+            ${{ runner.temp }}/studio-raw-branches/*/cases.xml
+            ${{ runner.temp }}/studio-raw-branches/*.json
+          retention-days: 7
+
       - name: Nagumo-Sato and SC adaptive-map exact coverage and backend parity
         if: matrix.coverage && matrix.shard-index == 4
         shell: bash

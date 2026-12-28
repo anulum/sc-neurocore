@@ -39,6 +39,7 @@ from sc_neurocore.studio.platform.action_evidence import (
 )
 from sc_neurocore.studio.project import save_project
 from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
+from tools.host_limits import time_limit
 
 UTC = timezone.utc
 
@@ -166,10 +167,9 @@ def _client_with_evidence_state(
     settings = StudioRuntimeSettings(
         audit_log_path=str(audit_path),
         job_root_path=str(tmp_path / "jobs"),
-        # Process startup and subprocess branch tracing belong to this semantic
-        # integration fixture, not a ten-second performance acceptance target.
-        # Production retains its separate 300-second default.
-        job_default_timeout_seconds=30.0,
+        # This fixture checks the exported revision and contents. Allow for
+        # worker startup under load while keeping the idle reference.
+        job_default_timeout_seconds=time_limit(30.0),
     )
     app = create_app(settings)
     sink = JsonlAuditSink(audit_path)

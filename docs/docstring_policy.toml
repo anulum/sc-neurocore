@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6556
+expected_file_count = 6561
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -1587,6 +1587,26 @@ rationale = "Describe mandatory coverage inputs and how child traces contribute 
 [[file]]
 path = "tests/test_tools/test_coverage_inputs.py"
 rationale = "Exercise coverage file validation with real measurements and worker processes."
+
+[[file]]
+path = "tests/test_tools/test_studio_branch_gate.py"
+rationale = "Exercise the Studio branch command with real test runs and check that a failed or unnamed run cannot fill a coverage gap."
+
+[[file]]
+path = "tests/test_tools/test_studio_branch_producers.py"
+rationale = "Check each producer record and the copied reports against measured runs of the Studio evidence limits."
+
+[[file]]
+path = "tests/test_tools/test_studio_guard_manifest.py"
+rationale = "Compare registered guard identities and offsets with Studio clauses and require a refusal when either register changes."
+
+[[file]]
+path = "tools/studio_branch_gate.py"
+rationale = "Combine named test runs and compare the saved branch reports against the selected sources and their trace."
+
+[[file]]
+path = "tools/studio_guard_manifest.py"
+rationale = "Resolve Studio guard exceptions from both registers and the exact source clauses to which they apply."
 
 [[file]]
 path = "tools/coverage_scope.py"

@@ -1,0 +1,472 @@
+[
+  {
+    "path": "src/sc_neurocore/studio/api/common.py",
+    "function": "request_validation_error_handler",
+    "code_sha256": "db35ef5b60ef46389a5279cefc15ea2c9168bf3195cbda5fdf9182ca2fe5d014",
+    "clause_sha256": "69f845075b6ef287468bc566a812438f288924d2560dca779e2730065c2b9eb6",
+    "form": "Raise",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-4, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/adaptive_precision.py",
+    "function": "_execute_resolved_preset_action",
+    "code_sha256": "3d199906b9593a6cdee66d33f5318444e8b489da06901ca3676c6189dd097ceb",
+    "clause_sha256": "d18107098d14e578467864268597febef91faec7d269ec8e6adac2073dc1101e",
+    "form": "Raise",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-5, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/presets.py",
+    "function": "api_preset_action_resolve",
+    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+    "clause_sha256": "d108ad6a6c60ab0f7b89ca2af9e1b0bae2a26fc1c8a7b865a33e5df93c84d364",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/presets.py",
+    "function": "api_preset_action_execute",
+    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+    "clause_sha256": "d108ad6a6c60ab0f7b89ca2af9e1b0bae2a26fc1c8a7b865a33e5df93c84d364",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/presets.py",
+    "function": "fn",
+    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
+    "clause_sha256": "2e522f9b3a53622d9716216d2bc5b36dbaebfc81650d87b1d542c64966d970bc",
+    "form": "Continue",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-3, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/presets.py",
+    "function": "fn",
+    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+    "clause_sha256": "991cc2ad85026d2b4daab9183fe57e4d5dac1fdb4d92c5f81ecb7dfe77d907f1",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/preset_flows.py",
+    "function": "_build_default_flow_plan_payload",
+    "code_sha256": "4dc617e430a7b09f29007347a5f301174206c640c99ca491e0d130d46cd2c657",
+    "clause_sha256": "f98f5f36bbad762b1e5b067f9e828026ec07694ad2af161e7b14d8501a12bdb3",
+    "form": "if-Continue",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/preset_flows.py",
+    "function": "_build_default_flow_plan_payload",
+    "code_sha256": "2f57d222ffc6b88d52478a6ed308305523081dab7b6c44cfb59648b906f75adf",
+    "clause_sha256": "450cd9e06a38b882c97a6297381c41db9402d5b1a4640a9157c0d9f22f815e65",
+    "form": "if-Continue",
+    "nested_markers": [1],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/preset_flows.py",
+    "function": "_build_default_flow_plan_payload",
+    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+    "clause_sha256": "c3f508f8d3b0e556d0b598d82496ca6f9fac5ddc8403906e05f14d3c5f6fa190",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/preset_flows.py",
+    "function": "_execute_default_flow_with_overrides",
+    "code_sha256": "4dc617e430a7b09f29007347a5f301174206c640c99ca491e0d130d46cd2c657",
+    "clause_sha256": "f98f5f36bbad762b1e5b067f9e828026ec07694ad2af161e7b14d8501a12bdb3",
+    "form": "if-Continue",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/preset_flows.py",
+    "function": "_execute_default_flow_with_overrides",
+    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+    "clause_sha256": "c3f508f8d3b0e556d0b598d82496ca6f9fac5ddc8403906e05f14d3c5f6fa190",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+    "function": "_weight_restore_payload",
+    "code_sha256": "980afbf2823fbbb817339744cfdf122e6d46b05cb6d1a4111e5430a708086d9e",
+    "clause_sha256": "be235289c4bc2eeb9d475dbb967df339edfe9bbdedb95572f0cae9233ba19164",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+    "function": "_weight_restore_payload",
+    "code_sha256": "3996cf594d8251e8c5b9de46fde31b34c15d73d4e8169b084476540edca67f2d",
+    "clause_sha256": "3032e207642f9e14c6281ee6af4bc527faf0303883eb5c4576a185bf75791815",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+    "function": "_weight_restore_attach_payload",
+    "code_sha256": "980afbf2823fbbb817339744cfdf122e6d46b05cb6d1a4111e5430a708086d9e",
+    "clause_sha256": "786daf9e41670a321466bed3ab65a0b49dd43939180618326a30c9216590f56b",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+    "function": "_weight_restore_attach_payload",
+    "code_sha256": "3996cf594d8251e8c5b9de46fde31b34c15d73d4e8169b084476540edca67f2d",
+    "clause_sha256": "fa95c5e4f87ed41a8252b9d503b94738105413197dea5d4e45539c286de6942e",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/compiler.py",
+    "function": "cosim_integrators_of",
+    "code_sha256": "f6c9e19a6095a032f981d945fd40e291bbfbe862d772a7d8db4ac0e15147e902",
+    "clause_sha256": "208444cf51e48aae99c46c2e5f8b03177c17c77eb09101c668f9d786973f7a3c",
+    "form": "Raise",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-4, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
+    "function": "_result_mapping",
+    "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e",
+    "clause_sha256": "aaed0c7fe2c0a09840cf3fa4cdf683c10849ca5ba4769bf76ab31960aa5d4098",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/preflight.py",
+    "function": "_resource_limits_check",
+    "code_sha256": "811a1e3f816db05daaafcaa26023474e29aab80e6920cbd3d45ec2d9d659255c",
+    "clause_sha256": "c606286a36ddd4bf218592e35235684dd67408bcfaafaec920f7a639dd87c93b",
+    "form": "if-Return",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/preflight.py",
+    "function": "_environment_variable_for_check",
+    "code_sha256": "84f5a4fae545cd5834243f26163419f8588d40b2decc011de61f0122f02ba866",
+    "clause_sha256": "3e9fe9f9251b55a2a6380e97e2331f63e30000d0f402b60f0abcf746d40a6039",
+    "form": "Return",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-4, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_peer.py",
+    "function": "require_storage_supervisor_identity",
+    "code_sha256": "ea3254034c6d47f05327a6bdbb8988a62b85210055c3e4166f76f5676ce2ce9e",
+    "clause_sha256": "084b8d04bf8caf6c6bbc2fba66d0cc56fc1e207076c8d0aee22b0d658d4d94b0",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_recording_endpoint.py",
+    "function": "_perform",
+    "code_sha256": "cdc6dca80f93aeafd5fba310b2e3afced29080a28dbbedc4cb5956713abbb912",
+    "clause_sha256": "6ce8194b0fe07c8b610a260f78f4b60fc70823342016aaeea0092c709021e028",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_recording_endpoint.py",
+    "function": "serve_recording_stage",
+    "code_sha256": "7d40b869ffb71741d8f9e25d44e8281f08329fea203842d8d7e51f990a265e69",
+    "clause_sha256": "5b58004048544a0c47f7b5c243bf1cf03a83cbd98aaa1a0ea610520b3400c1bf",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_recording_seed.py",
+    "function": "serve_recording_seed",
+    "code_sha256": "7d40b869ffb71741d8f9e25d44e8281f08329fea203842d8d7e51f990a265e69",
+    "clause_sha256": "596f23c660247cbffdd0898b40ba776f23dc272b7bf08d3cef39e3a2e7d94242",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/training_weights.py",
+    "function": "materialize_training_weight_payload",
+    "code_sha256": "fe5fd0e6a26b9f6c5b0e7db3c2c156211f89dfdb0f165ac124206b4e71472ab3",
+    "clause_sha256": "7ede575b89a110195d53c5d3248fa7d56a25dbc7d9fb3bb90766539bf56dd42a",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/training_weights.py",
+    "function": "training_architecture_fingerprint",
+    "code_sha256": "676da3fb592fb8fbb97ac76196204d28c8d57a738e3cf9fd48861099f5fa4d6a",
+    "clause_sha256": "09031607d7e2216b4ab8d9b315edb2b74f99b7996d97df7feb262171abbaa62c",
+    "form": "partial",
+    "nested_markers": [],
+    "lines": [],
+    "edges": [[0, 3]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/training_weights.py",
+    "function": "_verify_artifact_payload",
+    "code_sha256": "4707d64c2e88fcb372fab79eceb363c3b45df4354d2c7df06f67ed286e3ff0e2",
+    "clause_sha256": "51e2e854930fb8d705fc007ec051e0ce97424384012c2c89b1fa49964439d1b0",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/training_weights.py",
+    "function": "_verify_artifact_payload",
+    "code_sha256": "34f6ddb124d9fbc43850afb081582da16ee43121317320039b97191f5a3ec445",
+    "clause_sha256": "93c447d2b839e8e16bd81414c31f5f35154ac649806c2c52151b3e383358d143",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/training_weights.py",
+    "function": "_required_artifact_dict",
+    "code_sha256": "ad5f69b612024bf36f99736763e71cbdfe8b769cc369127147710513591bf1a8",
+    "clause_sha256": "0595d78dced6c80ac7c872bbdce4c2ce2bb6e788d2be46a00fc6960119f12892",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
+    "function": "append",
+    "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b",
+    "clause_sha256": "d3ec4168e9460dcd592f590c389451b719fbea2a360829b3a8b636201259fa49",
+    "form": "Raise",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-5, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/_training_job.py",
+    "function": "_accumulate_spike_counts",
+    "code_sha256": "d1d272b03ef6b1bc28d27aced89bf331a24057e3024e43c9497308ecc74ce7fe",
+    "clause_sha256": "1e8f0b8acac310722a052a21468d28afe16bdac2b65b08e0c2d5cfd58cf31800",
+    "form": "partial",
+    "nested_markers": [],
+    "lines": [],
+    "edges": [[0, -4]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/_training_events.py",
+    "function": "_event_from_platform_record",
+    "code_sha256": "fd00399e6a583933d3b6c8935598677f4f8dd6ae81d0eb3bd2ebb0d351bb0cec",
+    "clause_sha256": "1b50542234686462dc93468cf28967d0b8e4a68c18611177426785764a93703d",
+    "form": "Return",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-8, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/_training_stream.py",
+    "function": "_stream_metrics",
+    "code_sha256": "842d39441cec3cf0e008853e819f17d271886ac8e6af6be50092b1c63f631765",
+    "clause_sha256": "dd46e0cd6a68b0e9892ffe5c6477f2406134cf8758ea49204dc4b57647a34385",
+    "form": "if-Expr-Return",
+    "nested_markers": [],
+    "lines": [1, 2],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_scan.py",
+    "function": "_build_model_scan_manifest",
+    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
+    "clause_sha256": "e26820bbcd07fea96786d987f6429f87fc5007ddedb123f53a3b461c838f70bc",
+    "form": "Continue",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-3, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_scan.py",
+    "function": "_build_model_scan_manifest",
+    "code_sha256": "3c09e3995f82f7f0498af4ecdcb70bf2b147946f085e26c6427236ee353316ef",
+    "clause_sha256": "440c2753018f8a6acbf0c5c2ac09f02a3a7cd2529c9c514a773a3213f2263759",
+    "form": "partial",
+    "nested_markers": [],
+    "lines": [],
+    "edges": [[0, 2]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/evidence_bundle.py",
+    "function": "_bundle_summary",
+    "code_sha256": "ba3d792206e4568cadb6ba6ba77e52de009fdcc20bfeb26d2fd76549245e0603",
+    "clause_sha256": "fcd3bb37ee4fe5bde60489762c2f2f77eca142a99fedd9e13cb11751139e0740",
+    "form": "partial",
+    "nested_markers": [],
+    "lines": [],
+    "edges": [[0, 2]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_spool_staging.py",
+    "function": "_write_recording_seed",
+    "code_sha256": "8e27bc753a456796dd2ce0a0470b2cad3d72fca29ac6f88713031d816078acc5",
+    "clause_sha256": "07c1d0c3d114cb44b62990c149a48a6b8fcc411302e479da6d50e74956883d87",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/trace_projection.py",
+    "function": "display_sample_indices",
+    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
+    "clause_sha256": "e26820bbcd07fea96786d987f6429f87fc5007ddedb123f53a3b461c838f70bc",
+    "form": "Continue",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-5, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+    "function": "receive_storage_seed_files",
+    "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3",
+    "clause_sha256": "b44b76c1044188fcc988fd07cbc3cc36de542a37b33b6b6899bbc994e187abe8",
+    "form": "if-Raise",
+    "nested_markers": [1],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/_training_control.py",
+    "function": "_stop_training",
+    "code_sha256": "e49b5c7a9e738d485bc77b54d9906a928859295bcd805a4600efcb51f1588e9e",
+    "clause_sha256": "97051b7e54c52084062bdc5c866dc2312a31e63ed65cfa2523b8fd5fedc920e4",
+    "form": "Raise",
+    "nested_markers": [],
+    "lines": [0],
+    "edges": [[-3, 0]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/training_weights.py",
+    "function": "api_studio_training_weight_restore",
+    "code_sha256": "f5889bb16067dc1d0abafb835763230599102954a009e7edc0af2bd67cbca90b",
+    "clause_sha256": "230b3ae38a6fbcb9f1446914a00bb0497fcd39952923035dc2842121fce30c66",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/training_weights.py",
+    "function": "api_studio_training_weight_restore_attach",
+    "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
+    "clause_sha256": "b387dfe757a2b4216760b35df451d590980e29f602e83555c41489dfaa9ef851",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/training_weights.py",
+    "function": "api_studio_training_weight_restore_attach_live",
+    "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
+    "clause_sha256": "b387dfe757a2b4216760b35df451d590980e29f602e83555c41489dfaa9ef851",
+    "form": "if-Raise",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_introspection.py",
+    "function": "_model_field_specs",
+    "code_sha256": "523720b99bce2e8416a174be9e17a02f7dc28e44deaaa11b32124713ed3c3efa",
+    "clause_sha256": "f7d7a42d6d55a814109ee14aff23d806b50f10f7fe1de547210f7283cabc6234",
+    "form": "ExceptHandler",
+    "nested_markers": [],
+    "lines": [0, 1],
+    "edges": []
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_introspection.py",
+    "function": "_model_field_specs",
+    "code_sha256": "f86e547db7d146784f979fc5a41acd7af63e849f22bb8658b596764ad5d669cf",
+    "clause_sha256": "1fcf587931dc56513b6d92edd1c2f6ae6aaf4b96a79a8a8f27e4ef50c7e1fa92",
+    "form": "if-Continue",
+    "nested_markers": [],
+    "lines": [4],
+    "edges": [[0, 4]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_introspection.py",
+    "function": "_model_field_specs",
+    "code_sha256": "7d972e013f1c5f8437e4122c99f7b87d99b5b26323df8d3d8287dd143a59ef23",
+    "clause_sha256": "306a83f2d14d49fca31b66e552784d972d0a5ff61bc0e9a63e4cf6ca09816575",
+    "form": "if-Continue",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/model_introspection.py",
+    "function": "_fixed_step_attribute",
+    "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f",
+    "clause_sha256": "6327f27dc17553e611d00f958519a6637a5e4f735c0b7150918810d5c7b43c9d",
+    "form": "if-Return",
+    "nested_markers": [],
+    "lines": [1],
+    "edges": [[0, 1]]
+  },
+  {
+    "path": "src/sc_neurocore/studio/api/export.py",
+    "function": "ws_progress",
+    "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a",
+    "clause_sha256": "34e17b3f1cfea93786aef8ca1d63322b8ef48bd2dfaea63aee272143224d4675",
+    "form": "ExceptHandler",
+    "nested_markers": [],
+    "lines": [0, 1],
+    "edges": []
+  }
+]

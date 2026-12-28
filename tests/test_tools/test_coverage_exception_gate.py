@@ -17,14 +17,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+from textwrap import indent
 from typing import Any
 
 import pytest
 
 import tools.coverage_exception_gate as gate
+from tools.host_limits import time_limit
 
 #: The excepted line in the scratch checkout.
 LINE_TEXT = '    return coder, (coder.device_name, coder.device_api), "gpu"'
@@ -373,6 +376,188 @@ def test_the_gate_runs_as_a_script(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
+        timeout=time_limit(60),
     )
     assert done.returncode == 0, done.stdout + done.stderr
     assert "pass" in done.stdout
+
+
+def _measure_raw_guard(source: Path, *, defaults: bool = False) -> list[str]:
+    """Run the program under branch tracing and return arguments for its real report."""
+    tmp_path = source.parent
+    config = tmp_path / ".coveragerc"
+    config.write_text(
+        "[run]\nbranch = True\n"
+        + ("" if defaults else "[report]\nexclude_lines =\npartial_branches =\n"),
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("COVERAGE_", "COV_CORE_"))}
+    for command in (["run", source.name], ["json"]):
+        subprocess.run(
+            [sys.executable, "-m", "coverage", *command],
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            timeout=time_limit(90),
+        )
+    return [
+        "--root",
+        str(tmp_path),
+        "--coverage-json",
+        str(tmp_path / "coverage.json"),
+        "--branch-source",
+        source.name,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("calls", "offset", "defaults", "expected", "message"),
+    [
+        ("consume(0)\nconsume(1)", 0, False, 0, "3/4 outcomes"),
+        ("consume(0)\nconsume(1)", 17, False, 0, "3/4 outcomes"),
+        # Same totals as the passing case, but the wrong outcome is missing.
+        ("consume(1)\nconsume(-1)", 0, False, 1, "unexpected misses [(4, 6)]"),
+        ("consume(1)", 0, False, 1, "unexpected misses [(4, 6)]"),
+        ("consume(0)\nconsume(1)\nconsume(-1)", 0, False, 1, "absent guard misses [(2, 3)]"),
+        ("consume(0)\nconsume(1)", 0, True, 2, "excluded or inconsistent"),
+    ],
+)
+def test_raw_guard_contract(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    calls: str,
+    offset: int,
+    defaults: bool,
+    expected: int,
+    message: str,
+) -> None:
+    """Measure real branch changes, including a newly reachable guarded exit."""
+    condition = "if value < 0:"
+    source = tmp_path / "sample.py"
+    source.write_text(
+        "\n" * offset + "def consume(value):\n"
+        f"    {condition}  # "
+        "pragma: no cover - named invariant\n"
+        "        raise SystemExit(0)\n"
+        "    if value:\n"
+        "        return 1\n"
+        "    return 0\n" + calls + "\n",
+        encoding="utf-8",
+    )
+    register = tmp_path / "tests/fixtures/coverage_exclusions.json"
+    register.parent.mkdir(parents=True)
+    row = {"path": source.name, "function": "consume", "code_sha256": _sha(condition)}
+    register.write_text(json.dumps({"licensed": [row]}), encoding="utf-8")
+    args = _measure_raw_guard(source, defaults=defaults)
+    assert gate.main(args) == expected
+    output = capsys.readouterr()
+    assert message in output.out + output.err
+    if expected == 0:
+        assert gate.main([*args, "--branch-source", "absent.py"]) == 2
+        row["function" if offset else "code_sha256"] = "stale"
+        register.write_text(json.dumps({"licensed": [row]}), encoding="utf-8")
+        assert gate.main(args) == 2
+        assert "guard identities" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("body", "registered", "expected", "reason"),
+    [
+        pytest.param("try:\n    GUARD\nfinally:\n    pass", True, 0, "", id="try"),
+        pytest.param(
+            "with open(__file__):\n    for value in (1, 2):\n        GUARD",
+            True,
+            0,
+            "",
+            id="loop-inside-resource",
+        ),
+        pytest.param("if value:\n    GUARD", True, 2, "guard identities", id="conditional"),
+        pytest.param(
+            "try:\n    int('invalid')\nexcept ValueError:\n    GUARD",
+            True,
+            2,
+            "guard identities",
+            id="exception-handler",
+        ),
+        pytest.param(
+            "try:\n    int(value)\nexcept ValueError:\n    raise\nelse:\n    GUARD",
+            True,
+            2,
+            "guard identities",
+            id="try-else",
+        ),
+        pytest.param(
+            "try:\n    int(value)\nfinally:\n    GUARD",
+            True,
+            2,
+            "guard identities",
+            id="cleanup",
+        ),
+        pytest.param("for value in (1, 2):\n    GUARD", True, 0, "", id="for"),
+        pytest.param("while value:\n    GUARD\n    value -= 1", True, 0, "", id="while"),
+        pytest.param("with open(__file__):\n    GUARD", True, 0, "", id="with"),
+        pytest.param(
+            "def inner(value):\n    GUARD\ninner(value)", True, 2, "guard identities", id="inner"
+        ),
+        pytest.param("class Inner:\n    GUARD", True, 2, "guard identities", id="class"),
+        pytest.param(
+            "GUARD\nfor value in (2,):\n    GUARD", True, 2, "ambiguous guard", id="twice"
+        ),
+        pytest.param(
+            "for value in (1,):\n    GUARD\n    else:\n        pass",
+            True,
+            2,
+            "guard identities",
+            id="has-else",
+        ),
+        pytest.param(
+            "while value:\n    if value < 0:\n        raise SystemExit(0)\n    value -= 1",
+            True,
+            2,
+            "guard identities",
+            id="no-marker",
+        ),
+        pytest.param(
+            "with open(__file__):\n    GUARD\n        pass",
+            True,
+            2,
+            "guard identities",
+            id="two-statements",
+        ),
+        pytest.param("with open(__file__):\n    GUARD", False, 2, "guard identities", id="no-row"),
+        pytest.param("with open(__file__):\n    pass", True, 2, "guard identities", id="no-guard"),
+        pytest.param(
+            "for value in (1, -1):\n    GUARD", True, 1, "absent guard misses", id="reached"
+        ),
+    ],
+)
+def test_nested_guard_belongs_to_its_registered_function(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    body: str,
+    registered: bool,
+    expected: int,
+    reason: str,
+) -> None:
+    """Require one registered outcome in the enclosing function and prove it stayed untaken."""
+    condition = "if value < 0:"
+    marker = "pragma: no cover - named invariant"
+    guard = f"{condition}  # {marker}\n    raise SystemExit(0)"
+    program = "\n".join(
+        indent(guard, line.partition("GUARD")[0]) if line.strip() == "GUARD" else line
+        for line in body.splitlines()
+    )
+    source = tmp_path / "nested.py"
+    source.write_text(
+        "def consume(value):\n" + indent(program, "    ") + "\nconsume(1)\n", encoding="utf-8"
+    )
+    register = tmp_path / "tests/fixtures/coverage_exclusions.json"
+    register.parent.mkdir(parents=True)
+    row = {"path": source.name, "function": "consume", "code_sha256": _sha(condition)}
+    register.write_text(json.dumps({"licensed": [row] if registered else []}), encoding="utf-8")
+    assert gate.main(_measure_raw_guard(source)) == expected
+    output = capsys.readouterr()
+    if expected:
+        assert reason in output.out + output.err
+    else:
+        assert "outcomes" in output.out and not output.err

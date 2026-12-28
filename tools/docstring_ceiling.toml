@@ -1124,7 +1124,6 @@
 "tools/cosim_shd_int_core.py" = { DOC105 = 1 }
 "tools/cosim_shd_top_verilog.py" = { D101 = 1, D103 = 7 }
 "tools/cosim_vmin_lif_verilog.py" = { D101 = 1, D103 = 2, D205 = 1, D209 = 2 }
-"tools/coverage_exception_gate.py" = { DOC105 = 2, DOC203 = 4 }
 "tools/coverage_exclusion_ratchet.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 9, DOC201 = 2, DOC203 = 16 }
 "tools/coverage_scope.py" = { DOC105 = 1 }
 "tools/crate_format_check.py" = { DOC105 = 2, DOC203 = 2 }

@@ -22,6 +22,10 @@ evidence record it names, and fails when:
 - the evidence record does not cite the register's decisions, or does not show every
   registered line run on a physical GPU.
 
+With --branch-source the gate instead checks a separate raw report against
+the named guards in tests/fixtures/coverage_exclusions.json. Both an extra
+miss and a guard body that now runs require review.
+
 Usage::
 
     python tools/coverage_exception_gate.py --coverage-json coverage.json
@@ -32,9 +36,11 @@ Exit status: 0 when the union passes, 1 with findings, 2 when an input is missin
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -99,7 +105,7 @@ def line_sha256(root: Path, path: str, line: int) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The hex digest of the line's UTF-8 text without its terminator.
     """
     try:
@@ -123,7 +129,7 @@ def file_sha256(root: Path, path: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The hex digest.
     """
     try:
@@ -142,8 +148,10 @@ def load_register(root: Path) -> tuple[dict[str, Any], list[RegisteredLine]]:
 
     Returns
     -------
-    tuple
-        The register object and its entries.
+    dict[str, Any]
+        The register object.
+    list[RegisteredLine]
+        Registered source lines.
 
     Raises
     ------
@@ -176,14 +184,19 @@ def evaluate(root: Path, report: dict[str, Any]) -> tuple[list[str], int, int, i
     ----------
     root : Path
         The checkout.
-    report : dict
+    report : dict[str, Any]
         The union's ``coverage json`` report.
 
     Returns
     -------
-    tuple
-        The findings (empty when the union passes), the statements, the missing statements and
-        the missing statements the register excepts.
+    list[str]
+        Findings, empty when the union passes.
+    int
+        Total statements.
+    int
+        Missing statements.
+    int
+        Missing statements covered by registered exceptions.
 
     Raises
     ------
@@ -249,27 +262,124 @@ def _evidence_findings(
     return findings
 
 
+def _guard_conditions(body: list[ast.stmt]) -> Iterator[ast.If]:
+    """Visit conditions in the function and its resource and loop bodies only."""
+    for statement in body:
+        if isinstance(statement, ast.If):
+            yield statement
+        elif isinstance(statement, (ast.Try, ast.With, ast.For, ast.While)):
+            yield from _guard_conditions(statement.body)
+
+
+def _guard_edges(root: Path, path: str, licenses: list[dict[str, str]]) -> set[tuple[int, int]]:
+    """Resolve each approved condition to one direct raise in its named function."""
+    source = (root / path).read_text(encoding="utf-8")
+    lines = source.splitlines()
+    guards: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for function in ast.parse(source).body:
+        if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for node in _guard_conditions(function.body):
+            if node.orelse or len(node.body) != 1:
+                continue
+            if not isinstance(node.body[0], ast.Raise) or node.test.end_lineno != node.lineno:
+                continue
+            code, _, comment = lines[node.lineno - 1].partition("#")
+            if comment.strip() != "pragma: no cover - named invariant":
+                continue
+            digest = hashlib.sha256(code.strip().encode()).hexdigest()
+            guards.setdefault((function.name, digest), []).append(
+                (node.lineno, node.body[0].lineno)
+            )
+    approved = [(row["function"], row["code_sha256"]) for row in licenses if row["path"] == path]
+    if set(approved) != guards.keys() or len(set(approved)) != len(approved):
+        raise GateInputError(f"{path}: guard identities differ from the register")
+    if any(len(edges) != 1 for edges in guards.values()):
+        raise GateInputError(f"{path}: ambiguous guard identity")
+    return {edges[0] for edges in guards.values()}
+
+
+def _raw_branches(root: Path, report: dict[str, Any], paths: list[str]) -> int:
+    """Check raw results without changing the measured numerator or denominator."""
+    files = report["files"]
+    if report["meta"]["branch_coverage"] is not True or set(paths) != files.keys():
+        raise GateInputError("expected raw branch coverage for exactly the requested sources")
+    licenses = _load_json(root / "tests/fixtures/coverage_exclusions.json", "guard register")[
+        "licensed"
+    ]
+    failed = False
+    for path, data in files.items():
+        expected = _guard_edges(root, path, licenses)
+        summary = data["summary"]
+        missing = {(a, b) for a, b in data["missing_branches"]}
+        executed = {(a, b) for a, b in data["executed_branches"]}
+        lines = set(data["missing_lines"])
+        covered = set(data["executed_lines"])
+        if (
+            data["excluded_lines"]
+            or not covered
+            or not executed
+            or missing & executed
+            or lines & covered
+            or len(lines) != summary["missing_lines"]
+            or len(missing) != summary["missing_branches"]
+            or len(lines) + summary["covered_lines"] != summary["num_statements"]
+            or len(executed) != summary["covered_branches"]
+            or len(missing | executed) != summary["num_branches"]
+        ):
+            raise GateInputError(f"{path}: excluded or inconsistent raw coverage")
+        print(
+            f"{path}: {summary['covered_lines']}/{summary['num_statements']} statements, "
+            f"{len(executed)}/{summary['num_branches']} outcomes, {len(expected)} licensed guards"
+        )
+        if (
+            missing != expected
+            or lines != {b for _, b in expected}
+            or not {a for a, _ in expected} <= covered
+        ):
+            print(
+                f"FINDING {path}: unexpected misses {sorted(missing - expected)}, "
+                f"absent guard misses {sorted(expected - missing)}, missing lines {sorted(lines)}"
+            )
+            failed = True
+    return int(failed)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the gate on a coverage report and print its verdict.
 
     Parameters
     ----------
-    argv : list of str or None
+    argv : list[str] | None, default=None
         Command-line arguments; the process's own when None.
 
     Returns
     -------
     int
         0 when the union passes, 1 with findings, 2 for a missing or malformed input.
+
+    Raises
+    ------
+    GateInputError
+        Raised internally for invalid raw branch input. The command catches
+        this error, prints the reason and returns 2.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--coverage-json", required=True, type=Path, help="the union's coverage json report"
     )
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout")
+    parser.add_argument(
+        "--branch-source", action="append", help="check raw branches for this source (repeatable)"
+    )
     args = parser.parse_args(argv)
     try:
         report = _load_json(args.coverage_json, "coverage report")
+        if args.branch_source:
+            try:
+                return _raw_branches(args.root, report, args.branch_source)
+            except (AttributeError, KeyError, OSError, SyntaxError, TypeError, ValueError) as error:
+                raise GateInputError(f"invalid raw branch input: {error}") from error
         findings, statements, missing, excepted = evaluate(args.root, report)
     except GateInputError as error:
         print(f"coverage exception gate: {error}", file=sys.stderr)

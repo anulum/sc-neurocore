@@ -22,6 +22,7 @@ each names its recorded ruling and is consumed within fourteen days.
 from __future__ import annotations
 
 import ast
+from functools import cache
 import hashlib
 import json
 import re
@@ -65,7 +66,7 @@ def _owners(text: str) -> dict[int, str]:
 
     Returns
     -------
-    dict of int to str
+    dict[int, str]
         The enclosing name per line number; a line outside every definition is absent.
     """
     owners: dict[int, str] = {}
@@ -81,7 +82,7 @@ def _inventory() -> list[dict[str, str]]:
 
     Returns
     -------
-    list of dict
+    list[dict[str, str]]
         One entry per pragma line, in path and line order: the path below the checkout, the
         innermost enclosing function or class (``<module>`` outside one) and the sha256 of the
         line's code before the pragma.
@@ -163,7 +164,7 @@ def _debt_rows(heading: str) -> list[tuple[str, str, str, str]]:
 
     Returns
     -------
-    list of tuple of str
+    list[tuple[str, str, str, str]]
         The four cells of each row, in page order, with the outer code marks of the file and
         function cells removed.
     """
@@ -176,11 +177,43 @@ def _debt_rows(heading: str) -> list[tuple[str, str, str, str]]:
     return rows
 
 
+@cache
+def _test_nodes(file: str) -> set[str]:
+    """List qualified test definitions without importing the test module.
+
+    Parameters
+    ----------
+    file : str
+        Repository-relative test file named by the register.
+
+    Returns
+    -------
+    set[str]
+        Module tests and methods qualified by their enclosing test classes.
+    """
+
+    def collect(body: list[ast.stmt], prefix: str) -> set[str]:
+        """Descend through test classes only, never through a function body."""
+        nodes = set()
+        for item in body:
+            if isinstance(item, ast.ClassDef) and item.name.startswith("Test"):
+                nodes.update(collect(item.body, f"{prefix}{item.name}::"))
+            elif isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith(
+                "test"
+            ):
+                nodes.add(prefix + item.name)
+        return nodes
+
+    return collect(ast.parse((ROOT / file).read_text(encoding="utf-8")).body, "")
+
+
 def test_the_coverage_debt_page_registers_every_licensed_guard() -> None:
     """Each licensed pragma has one row on the debt page, with a reason and a real test.
 
     The rows name the guards in the order of the inventory. A row either names tests that
     exist, or says that the invariant has none yet, so the page shows the open debt.
+    Each Studio row also identifies one execution test. The reference check
+    does not replace running that test with branch coverage.
     """
     guards = _debt_rows("Licensed guards")
     assert [guard[:2] for guard in guards] == [
@@ -188,11 +221,16 @@ def test_the_coverage_debt_page_registers_every_licensed_guard() -> None:
     ]
     for path, function, reason, tests in guards:
         assert len(reason) >= 40, (path, function)
-        named = NAMED_TEST.findall(tests)
-        assert named or tests == "None yet", (path, function, tests)
-        for file, node in named:
-            owners = set(_owners((ROOT / file).read_text(encoding="utf-8")).values())
-            assert set(node.split("::")) <= owners, (file, node)
+        label = " **(execution)**"
+        if path.startswith("src/sc_neurocore/studio/"):
+            assert tests.count(label) == 1, (path, function, tests)
+        if tests == "None yet":
+            continue
+        for reference in tests.split(", "):
+            named = NAMED_TEST.fullmatch(reference.removesuffix(label))
+            assert named is not None, (path, function, reference)
+            file, node = named.groups()
+            assert node in _test_nodes(file), (file, node)
 
 
 def test_the_debt_page_lists_kept_code_only_for_files_still_omitted() -> None:
