@@ -13,7 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-GUIDE = Path(__file__).resolve().parents[2] / "docs" / "api" / "research-speculative.md"
+ROOT = Path(__file__).resolve().parents[2]
+GUIDE = ROOT / "docs" / "api" / "research-speculative.md"
 
 
 def test_the_examples_of_the_guide_run() -> None:
@@ -28,5 +29,14 @@ def test_the_table_lists_every_package() -> None:
     """The table names the folders with modules, no more and no fewer."""
     text = GUIDE.read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| `(\w+)/` \|", text, re.M))
-    research = GUIDE.parents[2] / "research"
-    assert listed == {p.parent.name for p in research.glob("*/__init__.py")} - {"tests"}
+    assert listed == {p.parent.name for p in (ROOT / "research").glob("*/__init__.py")} - {"tests"}
+
+
+def test_the_hosted_checks_run_the_command_of_the_guide() -> None:
+    """The command for the tests is the one that every push is checked with."""
+    commands = re.findall(
+        r"^PYTHONPATH=\S+ python -m pytest .*$", GUIDE.read_text(encoding="utf-8"), re.M
+    )
+    assert len(commands) == 1
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert f"        run: {commands[0]}\n" in workflow

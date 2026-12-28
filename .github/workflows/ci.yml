@@ -2424,6 +2424,12 @@ jobs:
             ${{ runner.temp }}/studio-audit-routes/coverage.json
           retention-days: 7
 
+      - name: Research module tests
+        # Neither the wheel nor the test shards hold these modules. The command is that of their guide.
+        if: matrix.shard-index == 1
+        shell: bash
+        run: PYTHONPATH=src:bridge:research python -m pytest --import-mode=importlib research/tests/ -v
+
       - name: Bioware exact coverage
         if: matrix.primary
         shell: bash

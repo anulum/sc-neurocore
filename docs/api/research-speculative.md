@@ -43,6 +43,6 @@ PYTHONPATH=src:bridge:research python -m pytest --import-mode=importlib research
 ```
 
 `--import-mode=importlib` keeps this folder apart from `tests/` in the root of the repository,
-which has the same name.
+which has the same name. The hosted checks run the same command on every supported version of Python.
 
 See the `research/` directory in the repository root for full details.
