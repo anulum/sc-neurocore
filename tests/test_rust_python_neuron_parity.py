@@ -404,6 +404,20 @@ def test_public_docs_describe_rust_binding_coverage_map() -> None:
         assert token in text
 
 
+def test_the_reference_page_lists_every_model_once_with_its_rust_class() -> None:
+    """The tables of the reference page follow the registry and the binding map."""
+    text = (_repo_root() / _DOC_PATH).read_text(encoding="utf-8")
+    catalogue = text[text.index("## Model Catalogue") :]
+    rows = re.findall(r"^\| `(\w+)` \| (.*?) \|", catalogue, re.MULTILINE)
+
+    def rust_class(name: str) -> str:
+        if name in _PYTHON_ONLY_MODELS:
+            return "—"
+        return "runner profile" if name in _RUNNER_PROFILE_MODELS else f"`{_rust_name(name)}`"
+
+    assert sorted(rows) == [(name, rust_class(name)) for name in sorted(_all_model_names())]
+
+
 def test_optional_engine_absence_skip_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """A genuinely absent engine skips the parity tests when the run does not require it."""
 

@@ -42,9 +42,9 @@ numbers in the JOSS paper, README headline, or external outreach.
 | Surrogate gradient training | **Yes** (6 surrogates, 12 cells) | Yes | Yes | Yes | — |
 | PyTorch `nn.Module` SNN | **Yes** (+ SC export) | Yes | Yes | — | — |
 | GPU acceleration | PyTorch + CuPy | PyTorch | PyTorch | — | — |
-| Neuron models | **173** | 11 | 6 | 3 | Arbitrary |
-| Rust neuron models (PyO3) | **173** | — | — | — | — |
-| NetworkRunner (fused loop) | **160 models** | — | — | — | — |
+| Neuron models | **<!-- count:studio_catalogue_models -->185<!-- /count -->** | 11 | 6 | 3 | Arbitrary |
+| Rust neuron models (PyO3) | **<!-- count:rust_pyo3_model_wrappers -->208<!-- /count -->** | — | — | — | — |
+| NetworkRunner (fused loop) | **180 models** | — | — | — | — |
 | Network simulation backends | **3** (Python, Rust, MPI) | PyTorch | PyTorch | Lava | C++ codegen |
 | MPI distributed simulation | **Yes** | — | — | — | — |
 | Ready network configurations | **10**, untrained | — | — | — | — |

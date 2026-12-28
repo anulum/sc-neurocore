@@ -1,8 +1,8 @@
-# Neuron Model Reference — 180 Python Classes / 208 Rust PyO3 Wrappers
+# Neuron Model Reference
 
-SC-NeuroCore currently exposes 183 lazy-loaded Python model classes across 176
-Python model source modules in `src/sc_neurocore/neurons/models/`, plus 208 Rust PyO3 model wrappers in the
-optional engine. The historical Kilinc-Bhatt module is alias-only and does not
+SC-NeuroCore has <!-- count:studio_catalogue_models -->185<!-- /count --> registered neuron models: 183 lazy-loaded Python model classes in
+`src/sc_neurocore/neurons/models/`, spread over 176 Python model source modules, and two that live elsewhere in the
+package. The optional engine adds 208 Rust PyO3 model wrappers. The historical Kilinc-Bhatt module is alias-only and does not
 add a scientific catalogue model. Matching model classes
 use the same `step()` / `reset()` / `get_state()` interface shape where the
 backend implements that surface.
@@ -11,9 +11,8 @@ backend implements that surface.
 > A stricter bar — a model whose whole four-language acceleration chain
 > (`accel/{rust,go,julia,mojo}`) is real and Python-parity-proven — is tracked
 > separately on the [Model Fidelity & Polyglot Status](model_fidelity_status.md)
-> page. Polyglot-complete today: 60 models. The linked generated evidence table
-> is the authoritative per-model list and prevents a duplicated prose list from
-> drifting.
+> page, which gives the number of polyglot-complete models. The linked generated
+> evidence table is the authoritative per-model list.
 > All other models are Python-faithful with their
 > acceleration chain still under remediation.
 
@@ -202,6 +201,10 @@ missing metadata, non-table sections, scalar tag fields, non-numeric values,
 malformed ranges, invalid provenance years, and invalid digest formats before a
 descriptor reaches the catalogue or Studio browser surface.
 
+The tables below list every registered model once. The second column names the
+Rust class in `sc_neurocore_engine.sc_neurocore_engine`, `—` where there is none,
+and `runner profile` where the model runs only inside the engine's `NetworkRunner`.
+
 A `[backends.<lane>]` table names one of six lanes: `python`, `rust` (the
 production engine binding), `rust_safety` (the safety crate), `julia`, `go` and
 `mojo`. The earlier name `rust_engine` is still read for the descriptors that
@@ -232,7 +235,7 @@ approximate comparison. Studio model-detail responses expose the typed variant
 list so clients can verify either measured platform trace without parsing the
 raw TOML descriptor.
 
-### Trivial IF Variants (19 models)
+### Trivial IF Variants
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -259,7 +262,7 @@ raw TOML descriptor.
 | `IntegerQIFNeuron` | `IntegerQIFNeuron` | Wu et al. 2021, DOI `10.1109/AICAS51828.2021.9458572` |
 | `ClosedFormContinuousNeuron` | `ClosedFormContinuousNeuron` | Hasani et al. 2022 |
 
-### Simple Spiking (23 runtime identities; 22 catalogue models)
+### Simple Spiking
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -271,7 +274,7 @@ raw TOML descriptor.
 | `FitzHughRinzelNeuron` | `FitzHughRinzelNeuron` | Rinzel 1987 |
 | `McKeanNeuron` | `McKeanNeuron` | Tonnelier 2003 space-clamped equations, following McKean 1970 |
 | `SCTriangularMcKeanNeuron` | `SCTriangularMcKeanNeuron` | SC-NeuroCore retained project recurrence |
-| `SCLeakyTwoCompartmentLIFNeuron` | — (Python-only preserved identity) | SC-NeuroCore retained project recurrence |
+| `SCLeakyTwoCompartmentLIFNeuron` | — | SC-NeuroCore retained project recurrence |
 | `SCExponentialTwoCompartmentLIFNeuron` | `SCExponentialTwoCompartmentLIF` | SC-NeuroCore retained engine recurrence |
 | `TermanWangOscillator` | `TermanWangOscillator` | Terman & Wang 1995 |
 | `BendaHerzNeuron` | `BendaHerzNeuron` | Benda & Herz 2003 |
@@ -290,7 +293,7 @@ raw TOML descriptor.
 | `LearnableNeuronModel` | `LearnableNeuronModel` | — |
 | `PernarowskiNeuron` | `PernarowskiNeuron` | Pernarowski 1994 |
 
-### Discrete Maps (12 runtime identities; 9 source models)
+### Discrete Maps
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -307,7 +310,7 @@ raw TOML descriptor.
 | `SCClippedRationalRecoveryMapNeuron` | `SCClippedRationalRecoveryMapNeuron` | SC-NeuroCore retained rational-recovery recurrence; count-neutral |
 | `ErmentroutKopellMapNeuron` | `ErmentroutKopellMapNeuron` | Ermentrout & Kopell 1986 (maintained Euler map) |
 
-### Biophysical / Conductance-Based (23 runtime identities)
+### Biophysical / Conductance-Based
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -337,7 +340,7 @@ raw TOML descriptor.
 | `SCThreeStatePhantomBurster` | `SCThreeStatePhantomBurster` | SC-NeuroCore retained project recurrence |
 | `YamadaNeuron` | `YamadaNeuron` | Yamada et al. 1989 |
 
-### Multi-Compartment (7 models)
+### Multi-Compartment
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -349,7 +352,7 @@ raw TOML descriptor.
 | `DendrifyNeuron` | `DendrifyNeuron` | Beniaguev et al. 2022 |
 | `TwoCompartmentLIFNeuron` | `TwoCompartmentLIFNeuron` | — |
 
-### Stochastic / Population / Neural Mass (14 runtime identities)
+### Stochastic / Population / Neural Mass
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -368,7 +371,7 @@ raw TOML descriptor.
 | `LarterBreakspearNeuron` | `LarterBreakspearNeuron` | Breakspear et al. 2003 |
 | `SCDecoupledAdaptationIonMassNeuron` | `SCDecoupledAdaptationIonMassNeuron` | SC project recurrence; count-neutral |
 
-### Hardware Chip Emulators (9 models)
+### Hardware Chip Emulators
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -382,7 +385,7 @@ raw TOML descriptor.
 | `AkidaNeuron` | `AkidaNeuron` | BrainChip |
 | `NeuroGridNeuron` | `NeuroGridNeuron` | Boahen 2014 |
 
-### Rate / Plasticity / Other (12 models)
+### Rate / Plasticity / Other
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
@@ -396,18 +399,67 @@ raw TOML descriptor.
 | `SiegertTransferFunction` | `SiegertTransferFunction` | Siegert 1951 |
 | `FractionalLIFNeuron` | `FractionalLIFNeuron` | Teka et al. 2014 |
 | `ParallelSpikingNeuron` | `ParallelSpikingNeuron` | Fang et al. 2023 |
-| `SCResettingParallelSpikingNeuron` | — (Python-only preserved identity) | SC-NeuroCore retained project recurrence |
+| `SCResettingParallelSpikingNeuron` | — | SC-NeuroCore retained project recurrence |
 | `AmariNeuralField` | `AmariNeuralField` | Amari 1977 |
 | `LeakyCompeteFireNeuron` | `LeakyCompeteFireNeuron` | — |
 
-### Core IF (Rust neuron.rs) (3 models)
+### Integrate-and-Fire Models of the Engine Core
 
 | Python Class | Rust Class | Reference |
 |-------------|-----------|-----------|
 | `AdExNeuron` | `AdExNeuron` | Brette & Gerstner 2005 |
 | `ExpIFNeuron` | `ExpIFNeuron` | Fourcaud-Trocmé et al. 2003 |
 | `LapicqueNeuron` | `LapicqueNeuron` | Lapicque 1907 |
-| `SCLapicqueLIFNeuron` | `LapicqueNeuron` compatibility profile | Count-neutral retained SC recurrence |
+| `SCLapicqueLIFNeuron` | runner profile | Count-neutral retained SC recurrence |
+
+### Ion Channels, Cell Types and Further Models
+
+| Python Class | Rust Class | What it models |
+|-------------|-----------|----------------|
+| `ATypeKNeuron` | `ATypeKNeuron` | A-type K+ neuron with Wang-Buzsaki core and transient IA current |
+| `AdaptiveThresholdMoENeuron` | `RustAdaptiveThresholdMoENeuron` | Adaptive threshold MoE spiking neuron (SpikingBrain) |
+| `AlphaMotorNeuron` | `AlphaMotorNeuron` | Alpha motor neuron with WB Na/K, PIC, and Ca-dependent AHP dynamics |
+| `AstrocyteLIFNeuron` | `RustAstrocyteLIFNeuron` | Astrocyte-LIF hybrid with tripartite synapse feedback |
+| `AstrocyteNeuron` | — | Population-compatible wrapper for AstrocyteModel |
+| `BKNeuron` | `BKNeuron` | BK calcium-activated K+ channel neuron |
+| `BrunelWangNeuron` | `BrunelWangNeuron` | Conductance-based pyramidal LIF cell with external/recurrent AMPA, voltage-dependent NMDA, GABA, and midpoint-RK2 integration |
+| `CerebellarBasketNeuron` | `CerebellarBasketNeuron` | Cerebellar basket cell with A-type and Ca-dependent K currents |
+| `ChandelierNeuron` | `ChandelierNeuron` | Axo-axonic fast-spiking interneuron with Kv1 and Kv3 currents |
+| `ChayKeizerMinimalNeuron` | — | Three-state reduction of the Chay-Keizer pancreatic beta-cell burster |
+| `CochlearHairCell` | `RustCochlearHairCell` | Cochlear inner hair cell with Boltzmann MET channel activation |
+| `DCNNeuron` | `DCNNeuron` | Deep cerebellar nuclei neuron — main output of the cerebellum |
+| `DendriticNMDANeuron` | `RustDendriticNMDANeuron` | Two-compartment neuron with NMDA Mg2+ block (Jahr & Stevens 1990) |
+| `DirectionSelectiveRGC` | `RustDirectionSelectiveRGC` | Direction-selective retinal ganglion cell |
+| `GammaMotorNeuron` | `GammaMotorNeuron` | Gamma motor neuron — innervates intrafusal fibres of muscle spindles |
+| `GolgiCell` | `GolgiCell` | Cerebellar Golgi cell — Solinas et al. 2007 full model |
+| `GranuleCell` | `GranuleCell` | Cerebellar granule cell — D'Angelo et al. 2001 model |
+| `HybridFisherPosnerLIFNeuron` | — | Population-compatible wrapper for HybridFisherPosnerLIF |
+| `HybridLinearAttentionNeuron` | `RustHybridLinearAttentionNeuron` | Hybrid linear attention spiking neuron |
+| `IhNeuron` | `IhNeuron` | Ih (HCN) neuron — WB base + hyperpolarisation-activated cation current |
+| `Izhikevich2007Neuron` | — | Izhikevich 2007 biophysical quadratic integrate-and-fire neuron |
+| `LugaroCell` | `LugaroCell` | Cerebellar Lugaro cell — rare fusiform granular layer interneuron |
+| `MartinottiNeuron` | `MartinottiNeuron` | Martinotti cell — adapting interneuron targeting layer 1 apical dendrites |
+| `MotorUnit` | `MotorUnit` | Motor unit — alpha motor neuron + muscle fibre |
+| `MulticompartmentMCNNeuron` | `RustMulticompartmentMCNNeuron` | Multi-compartment neuron (Spiking-WM, PNAS 2025) |
+| `NagumoSatoMapNeuron` | `NagumoSatoMapNeuron` | Primary-equation one-state discontinuous refractory neuron |
+| `PVFastSpikingNeuron` | `PVFastSpikingNeuron` | PV+ (parvalbumin) fast-spiking interneuron |
+| `PersistentNaNeuron` | `PersistentNaNeuron` | Persistent Na⁺ (INaP) neuron — WB base + non-inactivating Na⁺ current |
+| `QuantumInspiredLIFNeuron` | `RustQuantumInspiredLIFNeuron` | Quantum-inspired LIF with complex amplitude and stochastic firing |
+| `RenshawCell` | `RenshawCell` | Renshaw cell — spinal inhibitory interneuron for recurrent inhibition |
+| `SCAdaptiveThresholdMapNeuron` | `SCAdaptiveThresholdMapNeuron` | Repository-designed bounded sigmoid map with a slow threshold state |
+| `SCInclusivePerfectIntegratorNeuron` | runner profile | Count-neutral preservation of the historical SC exact-integral recurrence with an inclusive threshold comparator |
+| `SCSixStateThalamocorticalNeuron` | `SCSixStateThalamocorticalNeuron` | Preserved SC six-state thalamocortical oscillator |
+| `SCSymmetricQuadraticIFNeuron` | runner profile | Count-neutral preservation of the historical -1/+1/.01 exact-flow QIF recurrence |
+| `SCUnitCapacitanceRespiratoryNeuron` | `SCUnitCapacitanceRespiratoryNeuron` | Retained unit-capacitance respiratory RK4 recurrence without Butera attribution |
+| `SKNeuron` | `SKNeuron` | SK (Small Conductance Ca²⁺-Activated K⁺) channel neuron |
+| `SRM0Neuron` | — | Spike Response Model with exact constant-current kernel flow |
+| `SSTNeuron` | `SSTNeuron` | SST+ (somatostatin) low-threshold spiking interneuron |
+| `StellateCell` | `StellateCell` | Cerebellar stellate cell — fast-spiking molecular layer interneuron |
+| `StochasticLIFNeuron` | `StochasticLIFNeuron` | Discrete-time noisy leaky integrate-and-fire for stochastic-computing workflows (normalised units) |
+| `TTypeCaNeuron` | `TTypeCaNeuron` | T-type Ca²⁺ (IT) neuron — WB base + low-voltage-activated Ca²⁺ current |
+| `UnipolarBrushCell` | `UnipolarBrushCell` | Unipolar brush cell (UBC) — excitatory vestibular cerebellum interneuron |
+| `UpperMotorNeuron` | `UpperMotorNeuron` | Upper motor neuron — layer 5 pyramidal cell, corticospinal projection |
+| `VIPNeuron` | `VIPNeuron` | VIP (vasoactive intestinal peptide) irregular-spiking interneuron |
 
 ## Common Interface
 
@@ -447,7 +499,7 @@ field. Its atomic batch returns complete `r` and `v` traces plus both final-
 state receipts; the compatibility name does not denote the 1986 single-cell
 Ermentrout–Kopell theta equation.
 
-### AI-Optimized (9 models)
+### AI-Optimized
 
 Novel neuron models designed for AI workloads, not biological simulation.
 Located in `neurons/models/ai_optimized.py` and `neurons/models/arcane_neuron.py`.
@@ -455,11 +507,11 @@ Located in `neurons/models/ai_optimized.py` and `neurons/models/arcane_neuron.py
 | Python Class | Rust Class | Key Feature |
 |-------------|-----------|-------------|
 | `ArcaneNeuron` | `ArcaneNeuron` | 5-compartment self-referential cognition: fast (5ms), working memory (200ms), deep context (10s), attention gate, forward self-model. Identity accumulates in the deep compartment. Confidence modulates threshold and meta-learning rate. Sotek & Arcane Sapience 2026. |
-| `MultiTimescaleNeuron` | — | Three-compartment (fast/medium/slow) with context-dependent threshold modulation |
-| `AttentionGatedNeuron` | — | Learned sigmoid gate (key/query weights) selectively filters input |
-| `PredictiveCodingNeuron` | — | Fires only on prediction errors (novel stimuli), silent on expected input |
-| `SelfReferentialNeuron` | — | Introspects own spike history to auto-regulate firing dynamics |
-| `CompositionalBindingNeuron` | — | Phase-coding for variable binding; in-phase = bound concepts |
-| `DifferentiableSurrogateNeuron` | — | Trainable surrogate gradient parameters (alpha, beta, theta) |
-| `ContinuousAttractorNeuron` | — | Ring attractor with Mexican-hat connectivity for continuous working memory |
-| `MetaPlasticNeuron` | — | Self-regulating meta-learning rate based on error trace |
+| `MultiTimescaleNeuron` | `MultiTimescaleNeuron` | Three-compartment (fast/medium/slow) with context-dependent threshold modulation |
+| `AttentionGatedNeuron` | `AttentionGatedNeuron` | Learned sigmoid gate (key/query weights) selectively filters input |
+| `PredictiveCodingNeuron` | `PredictiveCodingNeuron` | Fires only on prediction errors (novel stimuli), silent on expected input |
+| `SelfReferentialNeuron` | `SelfReferentialNeuron` | Introspects own spike history to auto-regulate firing dynamics |
+| `CompositionalBindingNeuron` | `CompositionalBindingNeuron` | Phase-coding for variable binding; in-phase = bound concepts |
+| `DifferentiableSurrogateNeuron` | `DifferentiableSurrogateNeuron` | Trainable surrogate gradient parameters (alpha, beta, theta) |
+| `ContinuousAttractorNeuron` | `RustContinuousAttractorNeuron` | Ring attractor with Mexican-hat connectivity for continuous working memory |
+| `MetaPlasticNeuron` | `MetaPlasticNeuron` | Self-regulating meta-learning rate based on error trace |

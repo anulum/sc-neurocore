@@ -477,10 +477,7 @@ python tools/schema_gap_report.py --format markdown --output docs/internal/schem
 The tool scans live source modules and schema files without importing optional
 backends. It reports the net schema gap, source modules still lacking a
 same-name or alias schema, schema-only names, source-evidence classifications,
-and a ranked enrolment table. The current checkout has 154 model source modules,
-32 unique schema models, a net schema gap of 122, and 124 source-module rows
-still needing same-name or alias schema coverage because `izhikevich` and `lif`
-are schema-only names.
+and a ranked enrolment table.
 
 ## Testbench Architecture
 

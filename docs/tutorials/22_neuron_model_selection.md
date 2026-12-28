@@ -2,10 +2,9 @@
 
 # Tutorial 22: Choosing the Right Neuron Model
 
-SC-NeuroCore currently exposes 159 lazy-loaded Python model classes across
-154 Python model source modules, with 187 Rust PyO3 model wrappers in the
-optional engine. This guide helps you pick the right model for your
-application.
+SC-NeuroCore has <!-- count:studio_catalogue_models -->185<!-- /count --> neuron models. The
+[neuron model reference](../api/neuron_models.md) lists them all. This guide
+names the ones to start from.
 
 ## Decision Tree
 
@@ -147,7 +146,7 @@ eeg_signal = [jr.step(p_ext=220.0) for _ in range(10000)]
 
 ## Model Categories
 
-### 1. Integrate-and-Fire Family (26 models)
+### 1. Integrate-and-Fire Family
 
 The workhorse of SNN simulation. Fast, analytically tractable.
 
@@ -156,7 +155,7 @@ SecondOrderLIF, FractionalLIF, GLIF, MAT, SFA, StochasticIF, EscapeRate,
 PerfectIntegrator, NLIF, COBA, AdaptiveThreshold, PLIF, NonResetting,
 GatedLIF, SigmaDelta, KLIF, ILIF, IntegerQIF
 
-### 2. Biophysical / Conductance-Based (12 models)
+### 2. Biophysical / Conductance-Based
 
 Ion-channel-level detail. For understanding spike generation mechanisms.
 
@@ -164,79 +163,79 @@ HodgkinHuxley, ConnorStevens, WangBuzsaki, PinskyRinzel, Destexhe,
 HuberBraun, GutkinErmentrout, TraubMiles, GolombFS, MainenSejnowski,
 Pospischil, DeSchutterPurkinje
 
-### 3. Multi-Compartment (4 models)
+### 3. Multi-Compartment
 
 Separate soma and dendrite dynamics. For dendritic computation.
 
 HayL5Pyramidal, BoothRinzel, Dendrify, TwoCompartmentLIF
 
-### 4. Adaptive (4 models)
+### 4. Adaptive
 
 Spike-frequency adaptation and threshold dynamics.
 
 AdEx, Izhikevich, MihalasNiebur, BendaHerz,
 SCStochasticRateAdaptation (count-neutral compatibility identity)
 
-### 5. Oscillatory / Qualitative (7 models)
+### 5. Oscillatory / Qualitative
 
 Phase-plane dynamics, bifurcation analysis.
 
 FitzHughNagumo, MorrisLecar, HindmarshRose, ResonateAndFire, Theta,
 FitzHughRinzel, TermanWang
 
-### 6. Bursting (6 models)
+### 6. Bursting
 
 Periodic bursts of spikes followed by quiescence.
 
 Chay, ButeraRespiratory, ShermanRinzelKeizer, PlantR15,
 BertramPhantom, Pernarowski
 
-### 7. Map-Based / Discrete (6 models)
+### 7. Map-Based / Discrete
 
 Discrete-time iteration, no ODE solver needed. Fastest option.
 
 Rulkov, Chialvo, CourageNekorkin, Medvedev, IbarzTanaka, Cazelles
 
-### 8. Population / Neural Mass (6 models)
+### 8. Population / Neural Mass
 
 Model whole brain regions, not individual neurons.
 
 WilsonCowan, JansenRit, WongWang, ErmentroutKopell, AmariNeuralField,
 Wendling, LarterBreakspear
 
-### 9. Hardware-Specific (9 models)
+### 9. Hardware-Specific
 
 Match the behaviour of specific neuromorphic chips.
 
 LoihiCUBA, Loihi2, TrueNorth, BrainScaleSAdEx, SpiNNakerLIF,
 SpiNNaker2, DPI, Akida, SigmaDelta
 
-### 10. Stochastic / Statistical (5 models)
+### 10. Stochastic / Statistical
 
 Probabilistic spike generation.
 
 Poisson, InhomogeneousPoisson, GalvesLocherbach, GLM, GammaRenewal
 
-### 11. Synaptic (3 models)
+### 11. Synaptic
 
 Detailed synaptic current dynamics.
 
 Alpha, Synaptic (dual-exponential), TsodyksMarkram
 
-### 12. ML / Modern (8 models)
+### 12. ML / Modern
 
 Designed for gradient-based training.
 
 ParametricLIF, GatedLIF, LearnableNeuronModel, LiquidTimeConstant,
 ClosedFormContinuous, ParallelSpiking, EPropALIF, SuperSpike
 
-### 13. Rate / Abstract (4 models)
+### 13. Rate / Abstract
 
 Non-spiking, continuous-valued models.
 
 McCullochPitts, SigmoidRate, ThresholdLinearRate, WilsonHR
 
-### 14. Other (2 models)
+### 14. Other
 
 McKean (source Heaviside caricature), SC triangular McKean-like recurrence,
 Astrocyte (glial Ca2+)

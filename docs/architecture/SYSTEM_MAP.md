@@ -131,7 +131,7 @@ and MPI paths cover a subset (see Audit for the exact gap).
 
 ## 4. Processing models (what is actually implemented)
 
-### Neuron models — 152 model files (`neurons/models/*.py`, verified count)
+### Neuron models — `neurons/models/*.py`
 
 Model-agnostic `step`/`reset` contract; each model is a fixed mathematical
 formulation, not a simplification. Families present include integrate-and-fire
