@@ -4,108 +4,158 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — tests for the Mojo ISA-baseline drift gate
-"""Exercise the AVX-512 drift gate over clean and drifted disassembly."""
+# SC-NeuroCore — Tests for the Mojo ISA baseline
+
+"""Run the ISA gate on native x86 objects without executing AVX-512 instructions."""
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-_MODULE_PATH = Path(__file__).resolve().parents[2] / "tools" / "check_mojo_isa_baseline.py"
-_spec = importlib.util.spec_from_file_location("check_mojo_isa_baseline", _MODULE_PATH)
-assert _spec is not None and _spec.loader is not None
-MOD = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(MOD)
-
-# A portable x86-64-v3 kernel: AVX2 ``ymm`` only, no AVX-512.
-_CLEAN = """
-0000000000001b90 <coba_lif_simulate_c>:
-    1b90:  c5 fd 10 06    vmovupd (%rsi),%ymm0
-    1b94:  c5 fd 58 c1    vaddpd  %ymm1,%ymm0,%ymm0
-    1b98:  c3             ret
-"""
-
-# A drifted kernel: AVX-512 opmask + zmm — SIGILLs on runners without AVX-512F.
-_DRIFTED = """
-0000000000001b90 <coba_lif_simulate_c>:
-    1701:  c5 fb 93 c0    kmovd   %k0,%eax
-    1710:  62 f1 fd 48 10 06  vmovupd (%rsi),%zmm0
-    1720:  c3             ret
-"""
+from tests.isa_objects import (
+    build_library,
+    disassemble,
+    incomplete_library,
+    measure_scan,
+    run_check,
+)
+from tools import check_mojo_isa_baseline as gate
 
 
-def test_scan_disassembly_clean_is_empty() -> None:
-    assert MOD.scan_disassembly(_CLEAN) == []
+def test_scan_disassembly_clean_is_empty(tmp_path: Path) -> None:
+    """AVX2 kernels stay within the pinned baseline."""
+    text = disassemble(build_library(tmp_path / "libclean.so"))
+    text.check_returncode()
+    assert "%ymm0" in text.stdout
+    assert gate.scan_disassembly(text.stdout) == []
 
 
-def test_scan_disassembly_flags_opmask_and_zmm() -> None:
-    hits = MOD.scan_disassembly(_DRIFTED)
-    assert any("%k0" in line for line in hits)
-    assert any("%zmm0" in line for line in hits)
+def test_scan_disassembly_flags_opmask_and_zmm(tmp_path: Path) -> None:
+    """Count an instruction using several ZMM registers once and keep the opmask."""
+    library = build_library(tmp_path / "libwide.so", wide=1)
+    text = disassemble(library)
+    text.check_returncode()
+    hits = gate.scan_disassembly(text.stdout)
     assert len(hits) == 2
+    assert "%zmm0" in hits[0]
+    assert "%k0" in hits[1]
+    assert gate.scan_library(library) == hits
 
 
 def test_scan_disassembly_ignores_avx2_ymm() -> None:
-    assert MOD.scan_disassembly("    vaddpd %ymm1,%ymm0,%ymm0") == []
+    """Accept a YMM instruction without a final newline."""
+    assert gate.scan_disassembly("    vaddpd %ymm1,%ymm0,%ymm0") == []
 
 
 def test_discover_libraries_recurses_filters_and_sorts(tmp_path: Path) -> None:
+    """Discover libraries recursively while excluding extension modules and other files."""
     (tmp_path / "sub").mkdir()
-    (tmp_path / "sub" / "libnested.so").write_bytes(b"")
-    (tmp_path / "liba.so").write_bytes(b"")
-    (tmp_path / "notes.txt").write_bytes(b"")
-    found = MOD.discover_libraries(tmp_path)
-    assert {p.name for p in found} == {
-        "liba.so",
-        "libnested.so",
-    }  # rglob recursion + lib*.so filter
-    assert found == sorted(found)  # stable, deterministic order
+    nested = build_library(tmp_path / "sub" / "libnested.so")
+    first = build_library(tmp_path / "liba.so")
+    build_library(tmp_path / "other.so")
+    (tmp_path / "notes.txt").write_text("no instructions")
+    assert gate.discover_libraries(tmp_path) == [first, nested]
 
 
 def test_discover_libraries_excludes_pixi_toolchain(tmp_path: Path) -> None:
-    (tmp_path / ".pixi" / "envs" / "default" / "lib").mkdir(parents=True)
-    (tmp_path / ".pixi" / "envs" / "default" / "lib" / "libMojoLLDB.so").write_bytes(b"")
-    (tmp_path / "libcoba_lif.so").write_bytes(b"")
-    found = MOD.discover_libraries(tmp_path)
-    assert [p.name for p in found] == ["libcoba_lif.so"]  # our kernel only, not the pixi toolchain
+    """An installed debug library does not belong to the accelerator build."""
+    tools = tmp_path / ".pixi" / "envs" / "default" / "lib"
+    tools.mkdir(parents=True)
+    build_library(tools / "libMojoLLDB.so", wide=1)
+    kernel = build_library(tmp_path / "libcoba_lif.so")
+    assert gate.discover_libraries(tmp_path) == [kernel]
+    assert gate.check(tmp_path) == {}
 
 
-def test_scan_library_skips_unreadable(tmp_path: Path) -> None:
-    not_an_object = tmp_path / "libbroken.so"
-    not_an_object.write_text("not an ELF object")
-    assert MOD.scan_library(not_an_object) == []  # objdump failure -> skip, no crash
+def test_scan_library_skips_unreadable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Report a broken ELF file without treating it as a baseline violation."""
+    invalid = tmp_path / "libbroken.so"
+    invalid.write_text("not an ELF object")
+    assert gate.scan_library(invalid) == []
+    assert f"check_mojo_isa_baseline: could not disassemble {invalid}" in capsys.readouterr().err
 
 
-def test_check_maps_only_offenders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "libclean.so").write_bytes(b"")
-    (tmp_path / "libdrift.so").write_bytes(b"")
-
-    def fake_scan(library: Path) -> list[str]:
-        return ["kmovd %k0,%eax"] if library.name == "libdrift.so" else []
-
-    monkeypatch.setattr(MOD, "scan_library", fake_scan)
-    offenders = MOD.check(tmp_path)
-    assert list(offenders) == [tmp_path / "libdrift.so"]
-
-
-def test_main_clean_tree_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "libclean.so").write_bytes(b"")
-    monkeypatch.setattr(MOD, "scan_library", lambda _library: [])
-    assert MOD.main(["--root", str(tmp_path)]) == 0
+def test_check_maps_only_offenders(tmp_path: Path) -> None:
+    """Retain every offending line for callers even when the command shows fewer."""
+    build_library(tmp_path / "libclean.so")
+    library = build_library(tmp_path / "libdrift.so", wide=6, cpuid=True)
+    text = disassemble(library)
+    text.check_returncode()
+    expected = gate.scan_disassembly(text.stdout)
+    assert len(expected) == 12
+    assert gate.scan_library(library) == expected
+    assert gate.check(tmp_path) == {library: expected}
 
 
-def test_main_drift_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "libdrift.so").write_bytes(b"")
-    monkeypatch.setattr(MOD, "scan_library", lambda _library: ["kmovd %k0,%eax"])
-    assert MOD.main(["--root", str(tmp_path)]) == 1
+def test_late_failure_drops_all_lines(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Reject partial evidence even after the first five displayable hits."""
+    partial = incomplete_library(tmp_path)
+    text = disassemble(partial)
+    assert text.returncode != 0
+    assert len(gate.scan_disassembly(text.stdout)) == 20
+    assert gate.check(tmp_path) == {}
+    assert gate.main(["--root", str(tmp_path)]) == 0
+    errors = capsys.readouterr().err
+    assert errors.count(f"could not disassemble {partial}:") == 2
+    assert "ISA DRIFT" not in errors
 
 
-def test_main_missing_tree_is_noop() -> None:
-    assert MOD.main(["--root", "/nonexistent/mojo/tree"]) == 0
+def test_main_clean_tree_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Report the number of in-scope libraries when none drift."""
+    build_library(tmp_path / "libclean.so")
+    assert gate.main(["--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == (
+        "check_mojo_isa_baseline: 1 Mojo librar(ies) within x86-64-v3 baseline\n"
+    )
+
+
+def test_main_drift_fails(tmp_path: Path) -> None:
+    """Display the first five instructions of each offender, including guarded code."""
+    libraries = [
+        build_library(tmp_path / name, wide=7, cpuid=True) for name in ("liba.so", "libb.so")
+    ]
+    result = run_check("check_mojo_isa_baseline.py", tmp_path)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    messages = []
+    for library in libraries:
+        text = disassemble(library)
+        text.check_returncode()
+        hits = gate.scan_disassembly(text.stdout)
+        messages.append(f"ISA DRIFT: {library} carries AVX-512 above the x86-64-v3 baseline:")
+        messages.extend(f"    {line}" for line in hits[:5])
+    messages.append(
+        "Pin --target-cpu x86-64-v3 on every Mojo build path "
+        "(see tools/build_accel_backends.py::_mojo_command)."
+    )
+    assert result.stderr == "\n".join(messages) + "\n"
+
+
+def test_main_missing_tree_is_noop(tmp_path: Path) -> None:
+    """A missing optional build directory is accepted."""
+    assert gate.main(["--root", str(tmp_path / "absent")]) == 0
 
 
 def test_main_empty_tree_is_noop(tmp_path: Path) -> None:
-    assert MOD.main(["--root", str(tmp_path)]) == 0
+    """The gate accepts an accelerator tree before the first build."""
+    assert gate.main(["--root", str(tmp_path)]) == 0
+
+
+def test_script_without_objdump(tmp_path: Path) -> None:
+    """Warn about a missing command without changing the gate's status."""
+    library = build_library(tmp_path / "libx.so", wide=1)
+    result = run_check("check_mojo_isa_baseline.py", tmp_path, no_objdump=True)
+    result.check_returncode()
+    assert f"check_mojo_isa_baseline: could not disassemble {library}:" in result.stderr
+    assert "within x86-64-v3 baseline" in result.stdout
+
+
+def test_gate_bounds_diagnostics(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Read the whole library while retaining only five lines for display."""
+    build_library(tmp_path / "libdrift.so", wide=32768)
+    status, peak = measure_scan(lambda: gate.main(["--root", str(tmp_path)]))
+    assert status == 1
+    assert len(capsys.readouterr().err.splitlines()) == 7
+    assert peak < 1024 * 1024

@@ -66,7 +66,8 @@
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",
             "src/sc_neurocore/neurons/model_descriptors/AdaptiveThresholdIFNeuron.toml",
-            "tools/build_accel_backends.py"
+            "tools/build_accel_backends.py",
+            "tools/check_mojo_isa_baseline.py"
           ],
           "currency": "outdated",
           "name": "bench_adaptive_threshold_if.json",
@@ -120,7 +121,8 @@
             "src/sc_neurocore/accel/mojo/alpha/__init__.py",
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",
-            "tools/build_accel_backends.py"
+            "tools/build_accel_backends.py",
+            "tools/check_mojo_isa_baseline.py"
           ],
           "currency": "outdated",
           "name": "bench_alpha.json",
@@ -694,7 +696,8 @@
             "src/sc_neurocore/accel/mojo/pixi.lock",
             "src/sc_neurocore/accel/mojo/pixi.toml",
             "src/sc_neurocore/neurons/model_descriptors/ErmentroutKopellPopulation.toml",
-            "tools/build_accel_backends.py"
+            "tools/build_accel_backends.py",
+            "tools/check_mojo_isa_baseline.py"
           ],
           "currency": "outdated",
           "name": "bench_ermentrout_kopell_pop.json",
@@ -1743,7 +1746,8 @@
             "src/sc_neurocore/accel/mojo/resonate_and_fire/__init__.py",
             "src/sc_neurocore/accel/mojo/resonate_and_fire/resonate_and_fire.mojo",
             "src/sc_neurocore/accel/resonate_and_fire.py",
-            "tools/build_accel_backends.py"
+            "tools/build_accel_backends.py",
+            "tools/check_mojo_isa_baseline.py"
           ],
           "currency": "outdated",
           "name": "bench_resonate_and_fire.json",

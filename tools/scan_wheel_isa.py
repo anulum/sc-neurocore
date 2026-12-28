@@ -16,16 +16,17 @@ build host and on many runners, then raises ``SIGILL`` (exit 132) the moment it 
 runner whose CPU lacks AVX-512F — an intermittent "runner lottery" red that leaves no test
 output. This scanner surfaces the risky wheel **at pin time** instead of in a red matrix.
 
-The signal is a heuristic, so this is report-only by default (exit 0):
+The scanner reads objdump one line at a time and keeps only counts. If objdump fails,
+it warns and drops all counts from that library. The report is advisory by default.
 
 * AVX-512 registers present **and** no ``cpuid`` in the object  → ``unguarded`` (SIGILL risk):
-  the wide instructions cannot be gated by runtime detection the object never performs.
+  the scanner cannot see any local CPU check for the wide instructions.
 * AVX-512 registers present **and** ``cpuid`` present            → ``dispatched`` (informational):
-  the object detects CPU features at runtime and is expected to pick a safe kernel.
+  the object contains a CPU query, which may be unrelated to these instructions.
 * no AVX-512 registers                                            → clean (not reported).
 
 ``cpuid`` presence does not *prove* the specific AVX-512 block is guarded, so ``dispatched``
-is advisory; ``unguarded`` is the actionable finding. Pass ``--strict`` to exit non-zero when
+is advisory. ``unguarded`` is the actionable finding. Pass ``--strict`` to exit non-zero when
 any ``unguarded`` library is found (for use as a pinning gate).
 
     python tools/scan_wheel_isa.py --root .venv/lib/python3.14/site-packages
@@ -38,18 +39,15 @@ import argparse
 import re
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-# AVX-512 markers in AT&T-syntax ``objdump -d`` output: 512-bit ``zmm`` data registers and the
-# ``k0``–``k7`` opmask registers, both exclusive to AVX-512. Matches the marker used by the
-# sibling gate ``tools/check_mojo_isa_baseline.py`` so the two ISA tools agree on the signal.
-_AVX512_MARKER = re.compile(r"%zmm[0-9]+|%k[0-7]\b")
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# A ``cpuid`` instruction is how a library performs runtime CPU-feature detection before
-# dispatching to a wide-SIMD kernel; its absence beside AVX-512 use means the object cannot
-# be gating that use on the host actually supporting it.
+from tools.isa_disassembly import disassembly_lines, uses_avx512
+
 _CPUID_MARKER = re.compile(r"\bcpuid\b")
 
 
@@ -69,35 +67,42 @@ class LibraryScan:
         return "dispatched" if self.cpuid_hits > 0 else "unguarded"
 
 
-def scan_disassembly(text: str) -> tuple[int, int]:
-    """Return ``(avx512_line_count, cpuid_instruction_count)`` for ``objdump -d`` output."""
+def _counts(lines: Iterable[str]) -> tuple[int, int]:
+    """Count lines with wide registers and lines with CPU feature queries."""
     avx512 = 0
     cpuid = 0
-    for line in text.splitlines():
-        if _AVX512_MARKER.search(line):
+    for line in lines:
+        if uses_avx512(line):
             avx512 += 1
-        if _CPUID_MARKER.search(line):
+        if "cpuid" in line and _CPUID_MARKER.search(line):
             cpuid += 1
     return avx512, cpuid
 
 
-def scan_library(library: Path) -> LibraryScan:
-    """Disassemble one shared object and return its AVX-512 / cpuid evidence.
+def scan_disassembly(text: str) -> tuple[int, int]:
+    """Return AVX-512 and CPUID line counts for an existing disassembly."""
+    return _counts(text.splitlines())
 
-    A library ``objdump`` cannot read (missing tool, non-ELF, truncated) is reported as clean
-    with a warning rather than crashing the scan; a report-only tool must never abort a build.
+
+def scan_library(library: Path) -> LibraryScan:
+    """Count evidence as objdump emits each line, retaining only two counters.
+
+    Parameters
+    ----------
+    library : Path
+        Native library to inspect.
+
+    Returns
+    -------
+    LibraryScan
+        The completed counts. Warn and return two zeros if objdump fails,
+        including when it fails after emitting valid instructions.
     """
     try:
-        result = subprocess.run(
-            ["objdump", "-d", str(library)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        avx512, cpuid = _counts(disassembly_lines(library))
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f"scan_wheel_isa: could not disassemble {library}: {exc}", file=sys.stderr)
         return LibraryScan(library=library, avx512_hits=0, cpuid_hits=0)
-    avx512, cpuid = scan_disassembly(result.stdout)
     return LibraryScan(library=library, avx512_hits=avx512, cpuid_hits=cpuid)
 
 
@@ -122,7 +127,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; the process arguments by default.
 
     Returns

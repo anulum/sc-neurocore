@@ -1058,7 +1058,6 @@
 "tools/check_github_app_token_compat.py" = { D100 = 1, D103 = 1 }
 "tools/check_ir_circt.py" = { DOC105 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "tools/check_manylinux_tag.py" = { DOC105 = 2, DOC203 = 2 }
-"tools/check_mojo_isa_baseline.py" = { D103 = 1 }
 "tools/check_rust_msrv.py" = { DOC105 = 2, DOC203 = 1 }
 "tools/check_secrets.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "tools/ci_install_common.py" = { DOC501 = 1, DOC503 = 1 }
@@ -1192,7 +1191,6 @@
 "tools/rust_model_field_docs.py" = { DOC105 = 2, DOC203 = 2 }
 "tools/rust_toolchain_pin.py" = { DOC105 = 2, DOC203 = 3 }
 "tools/sc_nc_import_gate.py" = { DOC105 = 1, DOC501 = 2, DOC503 = 2 }
-"tools/scan_wheel_isa.py" = { DOC105 = 1 }
 "tools/security_scan/advisory_exceptions.py" = { DOC105 = 2, DOC203 = 3, DOC503 = 2 }
 "tools/security_scan/ci_security_packet.py" = { D103 = 5, DOC105 = 1 }
 "tools/security_scan/conda_dependency_audit.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }

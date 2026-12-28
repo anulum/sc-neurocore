@@ -12,6 +12,8 @@ kernels stay within AVX2/FMA/BMI and run on any hosted CI runner. Nothing stops 
 path (a test, a per-model recipe, a dropped flag) from silently re-emitting AVX-512, which
 raises ``SIGILL`` on runners without AVX-512F. This gate objdump-scans every Mojo backend
 library and rejects AVX-512 register use so the pin cannot regress unnoticed.
+The command keeps five examples per library and checks that objdump finished successfully
+before reporting them. Library callers can still request all matching instructions.
 
 Only the Mojo libraries are scanned: the Go runtime carries AVX-512 code paths that are
 guarded by runtime CPU-feature dispatch (``internal/cpu``) and never execute without support,
@@ -24,41 +26,57 @@ whereas Mojo emits the wide instructions unconditionally into the kernel.
 from __future__ import annotations
 
 import argparse
-import re
 import subprocess
 import sys
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from collections.abc import Sequence
 
-# AVX-512 markers in AT&T-syntax ``objdump -d`` output: 512-bit ``zmm`` data registers and the
-# ``k0``–``k7`` opmask registers. Both are exclusive to AVX-512; AVX2 (x86-64-v3) uses ``ymm``.
-_AVX512_MARKER = re.compile(r"%zmm[0-9]+|%k[0-7]\b")
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.isa_disassembly import disassembly_lines, uses_avx512
 
 _DEFAULT_ROOT = Path("src/sc_neurocore/accel/mojo")
 
 
+def _matches(lines: Iterable[str], limit: int | None) -> list[str]:
+    """Drain the disassembler even after filling the diagnostic sample."""
+    hits: list[str] = []
+    for line in lines:
+        if (limit is None or len(hits) < limit) and uses_avx512(line):
+            hits.append(line.strip())
+    return hits
+
+
 def scan_disassembly(text: str) -> list[str]:
-    """Return the AVX-512 instruction lines (zmm / opmask) present in ``objdump -d`` output."""
-    return [line.strip() for line in text.splitlines() if _AVX512_MARKER.search(line)]
+    """Return all AVX-512 instruction lines in an existing disassembly."""
+    return _matches(text.splitlines(), None)
 
 
-def scan_library(library: Path) -> list[str]:
-    """Disassemble one shared object and return its AVX-512 instruction lines.
-
-    A library ``objdump`` cannot read (missing tool, non-ELF, truncated build) is skipped with
-    a warning rather than crashing the gate; a genuine backend build is always a valid ELF.
-    """
+def _scan_library(library: Path, limit: int | None) -> list[str]:
+    """Retain only the requested matches and discard them on any objdump failure."""
     try:
-        result = subprocess.run(
-            ["objdump", "-d", str(library)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        return _matches(disassembly_lines(library), limit)
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f"check_mojo_isa_baseline: could not disassemble {library}: {exc}", file=sys.stderr)
         return []
-    return scan_disassembly(result.stdout)
+
+
+def scan_library(library: Path) -> list[str]:
+    """Stream one shared object and retain its AVX-512 instructions.
+
+    Parameters
+    ----------
+    library : Path
+        Mojo backend library to disassemble.
+
+    Returns
+    -------
+    list[str]
+        All matching lines in source order. If objdump fails, warn and
+        return an empty list even if it emitted some instructions.
+    """
+    return _scan_library(library, None)
 
 
 def discover_libraries(root: Path) -> list[Path]:
@@ -81,6 +99,18 @@ def check(root: Path) -> dict[Path, list[str]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Reject baseline drift and show at most five matches per library.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Command arguments, or the process arguments when omitted.
+
+    Returns
+    -------
+    int
+        One when any completed disassembly contains AVX-512 registers, zero otherwise.
+    """
     parser = argparse.ArgumentParser(description="Reject AVX-512 in Mojo accelerator libraries.")
     parser.add_argument("--root", type=Path, default=_DEFAULT_ROOT, help="Tree of Mojo lib*.so.")
     args = parser.parse_args(argv)
@@ -94,7 +124,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"check_mojo_isa_baseline: no lib*.so under {args.root} (nothing built yet)")
         return 0
 
-    offenders = check(args.root)
+    offenders = {}
+    for library in libraries:
+        if hits := _scan_library(library, 5):
+            offenders[library] = hits
     if not offenders:
         print(
             f"check_mojo_isa_baseline: {len(libraries)} Mojo librar(ies) within x86-64-v3 baseline"
@@ -105,7 +138,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"ISA DRIFT: {library} carries AVX-512 above the x86-64-v3 baseline:", file=sys.stderr
         )
-        for line in hits[:5]:
+        for line in hits:
             print(f"    {line}", file=sys.stderr)
     print(
         "Pin --target-cpu x86-64-v3 on every Mojo build path "

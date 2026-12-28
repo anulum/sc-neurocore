@@ -4,150 +4,161 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — tests for the third-party wheel ISA report-only scanner
-"""Exercise the unguarded-AVX-512 wheel scanner over clean/dispatched/unguarded objects."""
+# SC-NeuroCore — Tests for the third-party wheel ISA scanner
+
+"""Exercise both reporting policies on x86 objects assembled by the system compiler."""
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
 
 import pytest
 
-_MODULE_PATH = Path(__file__).resolve().parents[2] / "tools" / "scan_wheel_isa.py"
-_spec = importlib.util.spec_from_file_location("scan_wheel_isa", _MODULE_PATH)
-assert _spec is not None and _spec.loader is not None
-MOD = importlib.util.module_from_spec(_spec)
-# Register before exec so ``@dataclass`` can resolve ``LibraryScan.__module__`` in sys.modules.
-sys.modules["scan_wheel_isa"] = MOD
-_spec.loader.exec_module(MOD)
-
-# AVX2 ``ymm`` only — no AVX-512, no runtime detection needed.
-_CLEAN = """
-0000000000001b90 <plain>:
-    1b90:  c5 fd 10 06    vmovupd (%rsi),%ymm0
-    1b98:  c3             ret
-"""
-
-# AVX-512 ``zmm``/opmask behind a runtime ``cpuid`` feature check.
-_DISPATCHED = """
-0000000000001000 <dispatch>:
-    1000:  0f a2          cpuid
-    1010:  62 f1 fd 48 10 06  vmovupd (%rsi),%zmm0
-    1018:  c5 fb 93 c0    kmovd   %k1,%eax
-    1020:  c3             ret
-"""
-
-# AVX-512 ``zmm``/opmask with no ``cpuid`` anywhere — static, SIGILLs without AVX-512F.
-_UNGUARDED = """
-0000000000002000 <static>:
-    2000:  62 f1 fd 48 10 06  vmovupd (%rsi),%zmm0
-    2008:  c5 fb 93 c0    kmovd   %k1,%eax
-    2010:  c3             ret
-"""
+from tests.isa_objects import (
+    build_library,
+    disassemble,
+    incomplete_library,
+    measure_scan,
+    run_check,
+)
+from tools import scan_wheel_isa as scanner
 
 
-def test_scan_disassembly_counts_clean() -> None:
-    assert MOD.scan_disassembly(_CLEAN) == (0, 0)
+def test_scan_disassembly_counts_clean(tmp_path: Path) -> None:
+    """An object using only AVX2 has no wide operations or CPU feature queries."""
+    text = disassemble(build_library(tmp_path / "libclean.so"))
+    text.check_returncode()
+    assert "%ymm0" in text.stdout
+    assert scanner.scan_disassembly(text.stdout) == (0, 0)
 
 
-def test_scan_disassembly_counts_dispatched() -> None:
-    avx512, cpuid = MOD.scan_disassembly(_DISPATCHED)
-    assert avx512 == 2  # zmm line + opmask line
-    assert cpuid == 1
+def test_scan_disassembly_counts_dispatched(tmp_path: Path) -> None:
+    """A feature query after wide instructions counts towards the same object."""
+    text = disassemble(build_library(tmp_path / "libdispatch.so", wide=1, cpuid=True))
+    text.check_returncode()
+    assert scanner.scan_disassembly(text.stdout) == (2, 1)
 
 
-def test_scan_disassembly_counts_unguarded() -> None:
-    avx512, cpuid = MOD.scan_disassembly(_UNGUARDED)
-    assert avx512 == 2
-    assert cpuid == 0
+def test_scan_disassembly_counts_unguarded(tmp_path: Path) -> None:
+    """Count a line with multiple wide registers just once, and include the mask line."""
+    text = disassemble(build_library(tmp_path / "libstatic.so", wide=1))
+    text.check_returncode()
+    assert scanner.scan_disassembly(text.stdout) == (2, 0)
 
 
 def test_scan_disassembly_ignores_avx2_ymm() -> None:
-    assert MOD.scan_disassembly("    vaddpd %ymm1,%ymm0,%ymm0") == (0, 0)
+    """Accept YMM operands in a final line with no terminator."""
+    assert scanner.scan_disassembly("    vaddpd %ymm1,%ymm0,%ymm0") == (0, 0)
 
 
-def test_library_scan_risk_levels() -> None:
-    lib = Path("x.so")
-    assert MOD.LibraryScan(lib, avx512_hits=0, cpuid_hits=5).risk == "clean"
-    assert MOD.LibraryScan(lib, avx512_hits=9, cpuid_hits=3).risk == "dispatched"
-    assert MOD.LibraryScan(lib, avx512_hits=9, cpuid_hits=0).risk == "unguarded"
+def test_library_scan_risk_levels(tmp_path: Path) -> None:
+    """The risk label depends on both kinds of evidence for a single library."""
+    path = tmp_path / "libx.so"
+    assert scanner.scan_library(build_library(path, cpuid=True)).risk == "clean"
+    assert scanner.scan_library(build_library(path, wide=1, cpuid=True)).risk == "dispatched"
+    assert scanner.scan_library(build_library(path, wide=1)).risk == "unguarded"
 
 
-def test_scan_library_parses_objdump(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    lib = tmp_path / "libx.so"
-    lib.write_bytes(b"")
-
-    class _Result:
-        stdout = _UNGUARDED
-
-    monkeypatch.setattr(MOD.subprocess, "run", lambda *a, **k: _Result())
-    scan = MOD.scan_library(lib)
-    assert scan.avx512_hits == 2
-    assert scan.cpuid_hits == 0
-    assert scan.risk == "unguarded"
+def test_scan_library_parses_objdump(tmp_path: Path) -> None:
+    """Compare the file API against full binutils output for each risk category."""
+    library = tmp_path / "path with spaces.so"
+    for width, query in [(0, False), (1, False), (17, True)]:
+        build_library(library, wide=width, cpuid=query)
+        text = disassemble(library)
+        text.check_returncode()
+        expected = scanner.scan_disassembly(text.stdout)
+        assert expected == (2 * width, int(query))
+        assert scanner.scan_library(library) == scanner.LibraryScan(library, *expected)
 
 
-def test_scan_library_skips_unreadable(tmp_path: Path) -> None:
-    not_an_object = tmp_path / "libbroken.so"
-    not_an_object.write_text("not an ELF object")
-    scan = MOD.scan_library(not_an_object)  # objdump failure -> clean, no crash
-    assert scan.avx512_hits == 0
-    assert scan.risk == "clean"
+def test_scan_library_skips_unreadable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Keep scanning after an invalid object and report the failed tool."""
+    invalid = tmp_path / "libbroken.so"
+    invalid.write_text("not an ELF object")
+    assert scanner.scan_library(invalid) == scanner.LibraryScan(invalid, 0, 0)
+    assert f"scan_wheel_isa: could not disassemble {invalid}" in capsys.readouterr().err
+
+
+def test_late_failure_drops_counts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Even a failed tool that emitted both markers must contribute no evidence."""
+    partial = incomplete_library(tmp_path)
+    text = disassemble(partial)
+    assert text.returncode != 0
+    assert scanner.scan_disassembly(text.stdout) == (20, 1)
+    valid = build_library(tmp_path / "libworking.so", wide=1)
+    assert scanner.scan_library(partial) == scanner.LibraryScan(partial, 0, 0)
+    assert scanner.scan(tmp_path) == [scanner.LibraryScan(valid, 2, 0)]
+    assert capsys.readouterr().err.count(f"could not disassemble {partial}:") == 2
 
 
 def test_discover_libraries_recurses_and_sorts(tmp_path: Path) -> None:
+    """Include native extensions and their bundled libraries in path order."""
     (tmp_path / "pkg").mkdir()
-    (tmp_path / "pkg" / "_ext.cpython-312-x86_64-linux-gnu.so").write_bytes(b"")
     (tmp_path / "pkg.libs").mkdir()
-    (tmp_path / "pkg.libs" / "libbundled-abc.so").write_bytes(b"")
-    (tmp_path / "notes.txt").write_bytes(b"")
-    found = MOD.discover_libraries(tmp_path)
-    assert {p.name for p in found} == {
-        "_ext.cpython-312-x86_64-linux-gnu.so",
-        "libbundled-abc.so",
-    }  # any *.so, not just lib* — third-party extensions are module-named
-    assert found == sorted(found)
+    extension = build_library(tmp_path / "pkg" / "_ext.cpython-314-x86_64-linux-gnu.so")
+    bundled = build_library(tmp_path / "pkg.libs" / "libbundled-abc.so")
+    (tmp_path / "notes.txt").write_text("no instructions")
+    assert scanner.discover_libraries(tmp_path) == sorted([extension, bundled])
 
 
-def test_scan_filters_to_avx512_carriers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "libclean.so").write_bytes(b"")
-    (tmp_path / "libdispatch.so").write_bytes(b"")
-    (tmp_path / "libstatic.so").write_bytes(b"")
-
-    def fake(library: Path) -> MOD.LibraryScan:
-        if library.name == "libdispatch.so":
-            return MOD.LibraryScan(library, avx512_hits=3, cpuid_hits=1)
-        if library.name == "libstatic.so":
-            return MOD.LibraryScan(library, avx512_hits=3, cpuid_hits=0)
-        return MOD.LibraryScan(library, avx512_hits=0, cpuid_hits=0)
-
-    monkeypatch.setattr(MOD, "scan_library", fake)
-    findings = MOD.scan(tmp_path)
-    assert {f.library.name for f in findings} == {"libdispatch.so", "libstatic.so"}
+def test_scan_filters_to_avx512_carriers(tmp_path: Path) -> None:
+    """Each library contributes only its own AVX-512 lines and feature checks."""
+    build_library(tmp_path / "libclean.so")
+    dispatch = build_library(tmp_path / "libdispatch.so", wide=2, cpuid=True)
+    static = build_library(tmp_path / "libstatic.so", wide=2)
+    assert scanner.scan(tmp_path) == [
+        scanner.LibraryScan(dispatch, 4, 1),
+        scanner.LibraryScan(static, 4, 0),
+    ]
 
 
 def test_main_reports_and_strict_fails_on_unguarded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "libstatic.so").write_bytes(b"")
-    monkeypatch.setattr(
-        MOD, "scan", lambda _root: [MOD.LibraryScan(tmp_path / "libstatic.so", 3, 0)]
+    """The report is advisory unless the caller selects the strict policy."""
+    build_library(tmp_path / "libstatic.so", wide=1)
+    args = ["--root", str(tmp_path)]
+    assert scanner.main(args) == 0
+    expected = (
+        "UNGUARDED   libstatic.so  (avx512=2, cpuid=0) — SIGILL risk on runners without AVX-512\n"
+        "scan_wheel_isa: 1 librar(ies) with AVX-512 (1 unguarded, 0 dispatched)\n"
     )
-    assert MOD.main(["--root", str(tmp_path)]) == 0  # report-only by default
-    out = capsys.readouterr().out
-    assert "UNGUARDED" in out and "libstatic.so" in out
-    assert MOD.main(["--root", str(tmp_path), "--strict"]) == 1  # strict -> non-zero
+    assert capsys.readouterr().out == expected
+    assert scanner.main([*args, "--strict"]) == 1
+    assert capsys.readouterr().out == expected
 
 
 def test_main_dispatched_only_passes_strict(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(MOD, "scan", lambda _root: [MOD.LibraryScan(tmp_path / "libd.so", 5, 2)])
-    assert MOD.main(["--root", str(tmp_path), "--strict"]) == 0  # dispatched is advisory only
-    assert "dispatched" in capsys.readouterr().out
+    """A library with detection remains advisory even with the strict option."""
+    build_library(tmp_path / "libd.so", wide=3, cpuid=True)
+    assert scanner.main(["--root", str(tmp_path), "--strict"]) == 0
+    assert capsys.readouterr().out == (
+        "dispatched  libd.so  (avx512=6, cpuid=1)\n"
+        "scan_wheel_isa: 1 librar(ies) with AVX-512 (0 unguarded, 1 dispatched)\n"
+    )
 
 
-def test_main_missing_dir_is_noop() -> None:
-    assert MOD.main(["--root", "/nonexistent/site-packages"]) == 0
+def test_main_missing_dir_is_noop(tmp_path: Path) -> None:
+    """An absent optional environment has nothing to report."""
+    assert scanner.main(["--root", str(tmp_path / "absent")]) == 0
+
+
+def test_script_without_objdump(tmp_path: Path) -> None:
+    """The command warns once and exits successfully if binutils is absent."""
+    library = build_library(tmp_path / "libx.so", wide=1)
+    result = run_check("scan_wheel_isa.py", tmp_path, no_objdump=True)
+    result.check_returncode()
+    assert f"scan_wheel_isa: could not disassemble {library}:" in result.stderr
+    assert (
+        result.stdout == "scan_wheel_isa: 0 librar(ies) with AVX-512 (0 unguarded, 0 dispatched)\n"
+    )
+
+
+def test_report_memory_does_not_follow_instruction_count(tmp_path: Path) -> None:
+    """Count all lines including a trailing CPUID without retaining megabytes of text."""
+    library = build_library(tmp_path / "libwide.so", wide=32768, cpuid=True)
+    scan, peak = measure_scan(lambda: scanner.scan_library(library))
+    assert scan == scanner.LibraryScan(library, 65536, 1)
+    assert peak < 1024 * 1024

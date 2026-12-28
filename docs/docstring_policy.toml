@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6628
+expected_file_count = 6634
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -551,6 +551,10 @@ rationale = "Compare one backend of the dimensionality functions with the Python
 [[file]]
 path = "tests/e2e/__init__.py"
 rationale = "Tests that lead one design through several parts of the package."
+
+[[file]]
+path = "tests/isa_objects.py"
+rationale = "Assembles native libraries and incomplete archives for the instruction set checks."
 
 [[file]]
 path = "tests/native_receipt_support.py"
@@ -1273,6 +1277,10 @@ path = "tests/test_tools/test_check_image_referrers.py"
 rationale = "Tests of the referrer check against a registry on the loopback interface."
 
 [[file]]
+path = "tests/test_tools/test_check_mojo_isa_baseline.py"
+rationale = "Checks the Mojo instruction set policy on compiled libraries and bounds the memory used for diagnostics."
+
+[[file]]
 path = "tests/test_tools/test_ci_spike_stats_helper_step.py"
 rationale = "New test file: the hosted suite runs the spike statistics with their Rust helper."
 
@@ -1331,6 +1339,10 @@ rationale = "Hold the rule by which the tools bound a command, on given hosts an
 [[file]]
 path = "tests/test_tools/test_import_contracts.py"
 rationale = "Tests of the import contracts against the package, the commit hook and CI."
+
+[[file]]
+path = "tests/test_tools/test_isa_disassembly.py"
+rationale = "Checks the output of objdump, an error after a valid archive member and an interrupted read."
 
 [[file]]
 path = "tests/test_tools/test_minimum_dependencies.py"
@@ -1392,6 +1404,9 @@ rationale = "What a Rust documentation measurement leaves in the build folder, w
 path = "tests/test_tools/test_rust_doc_measurement_preparation.py"
 rationale = "The hosted step prepares every dependency of a Rust documentation measurement."
 
+[[file]]
+path = "tests/test_tools/test_scan_wheel_isa.py"
+rationale = "Compares counts on compiled libraries, tests both reporting modes and measures memory during a scan."
 [[file]]
 path = "tests/test_tools/test_scanner_lane.py"
 rationale = "A run of a scanner has a judgement only if the program ended and wrote its report."
@@ -1717,6 +1732,10 @@ path = "tools/check_image_referrers.py"
 rationale = "Reader of the evidence that a registry holds beside an image."
 
 [[file]]
+path = "tools/check_mojo_isa_baseline.py"
+rationale = "Reports AVX-512 instructions in compiled Mojo libraries and displays up to five per library."
+
+[[file]]
 path = "tools/compare_release_payloads.py"
 rationale = "Comparison of two builds of one release."
 
@@ -1795,6 +1814,10 @@ rationale = "Verify installed stateful waveform and event codecs at independent 
 [[file]]
 path = "tools/installed_codec_wire.py"
 rationale = "Replay the released packet corpus outside the checkout and verify every decoded field."
+
+[[file]]
+path = "tools/isa_disassembly.py"
+rationale = "Reads the output of objdump and reports an error if the process fails after producing instructions."
 
 [[file]]
 path = "tools/mnist_reproducibility_manifest.py"
