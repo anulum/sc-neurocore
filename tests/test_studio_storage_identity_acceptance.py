@@ -20,7 +20,9 @@ more checks need a second identity or root: a privileged worker launcher keeps
 the compute identity apart from the API and from every other process, and an
 identity file of another account is not read. The storage side holds no folder
 below one that the API identity owns, and the API publishes nothing for a worker
-in a control folder that is not its own.
+in a control folder that is not its own. The launcher removes the folder of a
+finished job, with the files of the API and of the compute identity, only after
+the API let it go.
 
 Running it needs root and two existing users. The hosted acceptance job creates
 them and sets the flag, under which a missing prerequisite fails collection;
@@ -312,9 +314,9 @@ import json, os, sys
 from sc_neurocore.studio.platform.storage_live_spool import LiveSpools
 
 spools = LiveSpools(retain=1, max_seed_bytes=1024)
-work = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY)
-spools.attach(sys.argv[2], work)
-os.close(work)
+generation = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY)
+spools.attach(sys.argv[2], generation)
+os.close(generation)
 try:
     spools.deliver(sys.argv[2], b"{}", {})
     print(json.dumps({"delivered": True}))
@@ -496,48 +498,141 @@ def test_the_api_publishes_nothing_in_a_control_folder_of_another_account(
     namespace: Namespace,
 ) -> None:
     """Another account could exchange a command before the worker reads it, so none is written."""
-    work = namespace.base / "work"
+    generation = namespace.base / "generation"
+    work = generation / JOB
     control = work / STUDIO_CONTROL_DIR
     control.mkdir(parents=True)
-    for folder in (work, control):
+    for folder in (generation, work, control):
         folder.chmod(0o755)
         os.chown(folder, namespace.api.uid, namespace.api.gid)
     command = control / STUDIO_CONTROL_COMMAND_FILE
-    own = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(work), JOB)
+    own = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(generation), JOB)
     assert _last_json(own) == {"delivered": True}
     assert command.read_bytes() == b"{}"
     command.unlink()
     os.chown(control, namespace.storage.uid, namespace.storage.gid)
     control.chmod(0o777)
-    other = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(work), JOB)
+    other = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(generation), JOB)
     assert _last_json(other) == {"refused": "spool control directory is not owned by the API"}
     assert list(control.iterdir()) == []
 
 
+def _launcher_configuration(namespace: Namespace, compute: Identity) -> LauncherConfiguration:
+    """Return the configuration of a launcher that starts the workers as ``compute``."""
+    return LauncherConfiguration(
+        api_uid=namespace.api.uid,
+        worker_uid=compute.uid,
+        worker_gid=compute.gid,
+        spool_root=namespace.base / "spool",
+        socket_path=namespace.config.socket_path,
+        python_executable=Path(sys.executable),
+        python_path=(REPOSITORY / "src",),
+        max_workers=1,
+        max_records=1,
+        max_memory_bytes=1 << 30,
+        max_cpu_seconds=10,
+        max_open_files=64,
+        max_file_bytes=1 << 20,
+        max_processes=16,
+        stop_rounds=2,
+        transfer_timeout_seconds=time_limit(5.0, ceiling=60),
+    )
+
+
 def _privileged_launcher(namespace: Namespace, compute: Identity) -> WorkerLauncher:
     """Return root's launcher that would start the workers as ``compute``."""
-    launcher = WorkerLauncher(
-        LauncherConfiguration(
-            api_uid=namespace.api.uid,
-            worker_uid=compute.uid,
-            worker_gid=compute.gid,
-            spool_root=namespace.base / "spool",
-            socket_path=namespace.config.socket_path,
-            python_executable=Path(sys.executable),
-            python_path=(REPOSITORY / "src",),
-            max_workers=1,
-            max_records=1,
-            max_memory_bytes=1 << 30,
-            max_cpu_seconds=10,
-            max_open_files=64,
-            max_file_bytes=1 << 20,
-            max_processes=16,
-            stop_rounds=2,
-            transfer_timeout_seconds=time_limit(5.0, ceiling=60),
-        )
-    )
+    launcher = WorkerLauncher(_launcher_configuration(namespace, compute))
     assert launcher.privileged
     return launcher
+
+
+#: Stage a job as the API does, and hold it until a line arrives.
+_STAGING = """
+import sys
+from pathlib import Path
+from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.storage_spool_staging import stage_generation
+from sc_neurocore.studio.platform.storage_worker_bootstrap import WorkerDescriptor
+
+descriptor = WorkerDescriptor(
+    version="studio.worker.descriptor.v1", job_id=sys.argv[2], generation="7" * 32,
+    task_name="analysis.run", authorized_route="/api/analysis/jobs",
+    supervisor=supervisor_identity(), max_artifact_bytes=1024,
+)
+with stage_generation(Path(sys.argv[1]), descriptor, payload=b"{}",
+                      seeds={"inputs/a.bin": b"a"}, group=int(sys.argv[3])) as staged:
+    print(staged.path, flush=True)
+    sys.stdin.readline()
+"""
+
+#: Leave files as a worker and its tools do, one folder closed to every other account.
+_OUTPUT = """
+import json, os, sys
+from pathlib import Path
+
+generation, job = Path(sys.argv[1]), sys.argv[2]
+closed = generation / job / "closed"
+(closed / "below").mkdir(parents=True)
+(closed / "below" / "result.bin").write_bytes(b"result")
+closed.chmod(0o500)
+(generation / "tmp" / "tool").mkdir(mode=0o700)
+(generation / "tmp" / "tool" / "netlist.v").write_text("module")
+try:
+    os.unlink(generation / "input" / "payload.json")
+except PermissionError:
+    print(json.dumps({"input": "kept"}))
+"""
+
+#: Serve as the launcher does without requests, until its spool is empty.
+_LAUNCHER = """
+import json, sys, time
+from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
+from sc_neurocore.studio.platform.storage_worker_launcher import WorkerLauncher
+from tools.host_limits import time_limit
+
+config = LauncherConfiguration.model_validate_json(sys.argv[1])
+with WorkerLauncher(config) as launcher:
+    for _ in range(20):
+        launcher.serve_once()
+    print(len(list(config.spool_root.rglob("*"))), flush=True)
+    sys.stdin.readline()
+    deadline = time.monotonic() + time_limit(60.0)
+    while any(config.spool_root.iterdir()) and time.monotonic() < deadline:
+        launcher.serve_once()
+print(json.dumps({"left": [str(path) for path in config.spool_root.rglob("*")]}))
+"""
+
+
+def test_a_privileged_launcher_removes_the_files_of_both_accounts_after_the_api_let_go(
+    namespace: Namespace,
+) -> None:
+    """Neither the API nor a worker could remove the whole folder; root's launcher does."""
+    spool, endpoint = namespace.base / "spool", namespace.base / "launcher"
+    spool.mkdir()
+    os.chown(spool, namespace.api.uid, namespace.shared_gid)
+    spool.chmod(0o750)
+    endpoint.mkdir(mode=0o750)
+    config = _launcher_configuration(namespace, namespace.storage).model_copy(
+        update={"socket_path": endpoint / "launcher.sock", "transfer_timeout_seconds": 0.1}
+    )
+    group = namespace.shared_gid
+    api = _start_as(namespace.api, group, _STAGING, str(spool), JOB, str(group))
+    try:
+        generation = _first_line(api)
+        worker = _start_as(namespace.storage, group, _OUTPUT, generation, JOB)
+        assert _last_json(worker) == {"input": "kept"}
+        present = len(list(spool.rglob("*")))
+        launcher = _start_as(Identity("root", 0, 0), group, _LAUNCHER, config.model_dump_json())
+        try:
+            assert _first_line(launcher) == str(present)
+            api.communicate("end\n", timeout=CHILD_TIMEOUT_SECONDS)
+            assert _last_json(launcher, "go on\n") == {"left": []}
+        finally:
+            launcher.kill()
+            launcher.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+    finally:
+        api.kill()
+        api.communicate(timeout=CHILD_TIMEOUT_SECONDS)
 
 
 def test_a_privileged_launcher_keeps_the_api_and_compute_identities_apart(

@@ -25,6 +25,8 @@ from pathlib import Path
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
+from sc_neurocore.studio.platform.storage_spool_reclaim import generation_is_claimed
+from sc_neurocore.studio.platform.storage_spool_staging import TEMPORARY_DIRECTORY
 
 BOOTSTRAP_MODULE = "sc_neurocore.studio.platform.storage_worker_bootstrap"
 #: How long the start check waits for the interpreter to import the bootstrap.
@@ -36,7 +38,7 @@ class WorkerInterpreterRefused(AuthoredRefusal):
 
 
 def generation_spool_ready(root: Path, job_id: str, generation: str, owner: int) -> bool:
-    """Return whether the API-prepared job and generation directories exist.
+    """Return whether the API prepared and still holds the folder of a generation.
 
     Parameters
     ----------
@@ -51,7 +53,8 @@ def generation_spool_ready(root: Path, job_id: str, generation: str, owner: int)
     -------
     bool
         ``True`` only when both components are real directories owned by
-        ``owner``; symbolic links and missing entries yield ``False``.
+        ``owner`` and the generation is claimed. Without a claim it could be
+        removed from under the worker, so it is not started.
     """
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     opened: list[int] = []
@@ -61,7 +64,7 @@ def generation_spool_ready(root: Path, job_id: str, generation: str, owner: int)
             opened.append(os.open(name, flags, dir_fd=opened[-1]))
             if os.fstat(opened[-1]).st_uid != owner:
                 return False
-        return True
+        return generation_is_claimed(opened[-1])
     except OSError:
         return False
     finally:
@@ -105,7 +108,8 @@ def spawn_worker_bootstrap(
     -------
     subprocess.Popen[bytes]
         The bootstrap, leading its own session, with no inherited descriptors
-        and standard streams connected to ``/dev/null``.
+        and standard streams connected to ``/dev/null``. Its temporary files go
+        into the generation, so they are removed with it.
 
     Raises
     ------
@@ -114,7 +118,10 @@ def spawn_worker_bootstrap(
     """
     return subprocess.Popen(
         _bootstrap_command(config, job_id=job_id, generation=generation),
-        env=_bootstrap_environment(config),
+        env={
+            **_bootstrap_environment(config),
+            "TMPDIR": str(config.spool_root / job_id / generation / TEMPORARY_DIRECTORY),
+        },
         cwd="/",
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

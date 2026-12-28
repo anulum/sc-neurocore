@@ -9,14 +9,18 @@
 """Live reads and control delivery through the spool of jobs this API supervises.
 
 Live observations stay on the spool (sealed reads come from the authority).
-The registry holds a duplicate of each staged worker directory descriptor,
-so a read or a delivery never resolves a spool path again. The worker owns
-what it writes there: reads never follow a link and accept only regular
-files. Control commands and control seeds are written into the directories
+The registry holds a duplicate of each staged generation's descriptor, so a
+read or a delivery never resolves a spool path above it again. The duplicate
+also carries the API's claim, without which the launcher removes the folder.
+The generation belongs to the API, so the worker cannot exchange its own folder
+there. The worker owns what it writes: reads never follow a link and accept only
+regular files. Control commands and control seeds are written into the directories
 the API staged before the worker started, checked to still be the API's own,
 under an exclusive temporary name and then renamed into place, as the
 embedded manager publishes a command. After a job finishes its directory is
 kept for a bounded number of later jobs, so a stream can read its last lines.
+A read or a delivery that has begun has a claim of its own and ends on a whole
+folder; the next one finds nothing when the job was displaced meanwhile.
 """
 
 from __future__ import annotations
@@ -25,7 +29,8 @@ import os
 import stat
 import threading
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 
 from sc_neurocore.studio.platform.jobs_models import (
     STUDIO_CONTROL_COMMAND_FILE,
@@ -98,9 +103,9 @@ class LiveSpools:
         self._live: dict[str, int] = {}
         self._finished: OrderedDict[str, int] = OrderedDict()
 
-    def attach(self, job_id: str, work: int) -> None:
-        """Hold a duplicate of a staged worker directory for ``job_id``."""
-        duplicate = os.dup(work)
+    def attach(self, job_id: str, generation: int) -> None:
+        """Hold a duplicate of a staged generation's descriptor for ``job_id``."""
+        duplicate = os.dup(generation)
         with self._lock:
             previous = self._live.pop(job_id, None)
             self._live[job_id] = duplicate
@@ -110,6 +115,8 @@ class LiveSpools:
     def retire(self, job_id: str) -> None:
         """Mark an attached ``job_id`` finished; close the oldest beyond the bound.
 
+        A job that finishes again replaces its earlier directory and becomes the newest.
+
         Raises
         ------
         KeyError
@@ -117,7 +124,11 @@ class LiveSpools:
         """
         closing: list[int] = []
         with self._lock:
-            self._finished[job_id] = self._live.pop(job_id)
+            generation = self._live.pop(job_id)
+            earlier = self._finished.pop(job_id, None)
+            if earlier is not None:
+                closing.append(earlier)
+            self._finished[job_id] = generation
             while len(self._finished) > self._retain:
                 closing.append(self._finished.popitem(last=False)[1])
         for stale in closing:
@@ -132,10 +143,28 @@ class LiveSpools:
         for descriptor in held:
             os.close(descriptor)
 
-    def _held(self, job_id: str) -> int | None:
+    @contextmanager
+    def _work_directory(self, job_id: str, *, finished: bool) -> Iterator[int | None]:
+        """Open the worker directory of a held job, ``None`` where there is none.
+
+        The generation stays claimed until the caller is done, whatever the registry closes.
+        """
         with self._lock:
-            descriptor = self._live.get(job_id, self._finished.get(job_id))
-            return None if descriptor is None else os.dup(descriptor)
+            held = self._live.get(job_id)
+            if held is None and finished:
+                held = self._finished.get(job_id)
+            claim = None if held is None else os.dup(held)
+        if claim is None:
+            yield None
+            return
+        try:
+            work = os.open(job_id, _DIRECTORY, dir_fd=claim)
+            try:
+                yield work
+            finally:
+                os.close(work)
+        finally:
+            os.close(claim)
 
     def read(
         self, job_id: str, relative_path: str, *, offset: int, max_bytes: int
@@ -160,27 +189,27 @@ class LiveSpools:
             *directories, name = canonical_parts(relative_path)
         except ValueError as exc:
             raise artifact_refusal(exc, fallback="Studio live artifact path is invalid.") from exc
-        work = self._held(job_id)
-        if work is None:
-            return b"", offset
-        held = [work]
-        try:
-            for directory in directories:
-                held.append(os.open(directory, _DIRECTORY, dir_fd=held[-1]))
-            handle = os.open(name, _READ, dir_fd=held[-1])
-        except FileNotFoundError:
-            return b"", offset
-        except OSError as exc:
-            raise StudioJobArtifactRefused("Studio live artifact is unavailable.") from exc
-        finally:
-            for descriptor in reversed(held):
-                os.close(descriptor)
-        try:
-            if not stat.S_ISREG(os.fstat(handle).st_mode):
-                raise StudioJobArtifactRefused("Studio live artifact is unavailable.")
-            payload = os.pread(handle, max_bytes, offset)
-        finally:
-            os.close(handle)
+        with self._work_directory(job_id, finished=True) as work:
+            if work is None:
+                return b"", offset
+            held = [work]
+            try:
+                for directory in directories:
+                    held.append(os.open(directory, _DIRECTORY, dir_fd=held[-1]))
+                handle = os.open(name, _READ, dir_fd=held[-1])
+            except FileNotFoundError:
+                return b"", offset
+            except OSError as exc:
+                raise StudioJobArtifactRefused("Studio live artifact is unavailable.") from exc
+            finally:
+                for descriptor in reversed(held[1:]):
+                    os.close(descriptor)
+            try:
+                if not stat.S_ISREG(os.fstat(handle).st_mode):
+                    raise StudioJobArtifactRefused("Studio live artifact is unavailable.")
+                payload = os.pread(handle, max_bytes, offset)
+            finally:
+                os.close(handle)
         return payload, offset + len(payload)
 
     def deliver(self, job_id: str, command: bytes, seeds: Mapping[str, bytes]) -> None:
@@ -202,12 +231,9 @@ class LiveSpools:
             parts = {path: canonical_parts(path) for path in seeds}
         except ValueError as exc:
             raise job_refusal(exc, fallback="Studio job control seed path is invalid.") from exc
-        with self._lock:
-            live = self._live.get(job_id)
-            work = None if live is None else os.dup(live)
-        if work is None:
-            raise StudioJobRefused("Studio job work directory is unavailable.")
-        try:
+        with self._work_directory(job_id, finished=False) as work:
+            if work is None:
+                raise StudioJobRefused("Studio job work directory is unavailable.")
             for path, payload in seeds.items():
                 *directories, name = parts[path]
                 parent = _owned_directory(work, STUDIO_CONTROL_SEED_DIR, create=False)
@@ -224,8 +250,6 @@ class LiveSpools:
                 _publish(control, STUDIO_CONTROL_COMMAND_FILE, command)
             finally:
                 os.close(control)
-        finally:
-            os.close(work)
 
 
 __all__ = ["LiveSpools"]

@@ -20,6 +20,7 @@ include =
     */src/sc_neurocore/studio/platform/storage_live_spool.py
     */src/sc_neurocore/studio/platform/storage_namespace.py
     */src/sc_neurocore/studio/platform/storage_record_client.py
+    */src/sc_neurocore/studio/platform/storage_spool_reclaim.py
     */src/sc_neurocore/studio/platform/storage_worker_launcher.py
 
 [report]

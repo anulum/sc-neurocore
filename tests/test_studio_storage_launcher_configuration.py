@@ -171,6 +171,15 @@ def test_dataset_export_configuration_requires_pinned_native_and_approval_inputs
         launcher.dataset_approval_input.check_catalogue()
 
 
+@pytest.mark.parametrize("name", ["job spool", "job\tspool"], ids=["space", "tab"])
+def test_a_spool_root_with_a_space_is_refused(base: Path, name: str) -> None:
+    """The temporary files of a job's tools lie there, and some tools split such a path."""
+    path = base / "launcher.json"
+    path.write_text(json.dumps(configuration(base, spool_root=str(base / name))))
+    with pytest.raises(ValueError, match="launcher spool root must not contain a space"):
+        load_launcher_configuration(path)
+
+
 def test_foreign_spool_owner_refuses_before_any_spawn(base: Path) -> None:
     """A generation directory not owned by the API identity starts nothing.
 

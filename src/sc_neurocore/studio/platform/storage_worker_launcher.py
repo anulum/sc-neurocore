@@ -49,6 +49,7 @@ from sc_neurocore.studio.platform.storage_launcher_protocol import (
     encode_launcher_response,
 )
 from sc_neurocore.studio.platform.storage_peer import require_storage_peer
+from sc_neurocore.studio.platform.storage_spool_reclaim import SpoolReclaimer
 from sc_neurocore.studio.platform.storage_transport import read_frame, write_frame
 from sc_neurocore.studio.platform.storage_worker_spawn import (
     check_worker_interpreter,
@@ -79,7 +80,9 @@ class WorkerLauncher:
     Call :meth:`start`, then :meth:`serve_once` repeatedly from one long-lived
     thread, then :meth:`stop`. Every generation stays recorded until
     ``max_records`` forces the oldest stopped record out, so retries and lost
-    replies resolve to the same outcome.
+    replies resolve to the same outcome. Between two requests the launcher
+    removes the spool of generations that have stopped and that the API holds
+    no longer, also those of an earlier launcher.
     """
 
     def __init__(self, configuration: LauncherConfiguration) -> None:
@@ -88,6 +91,17 @@ class WorkerLauncher:
         self._records: dict[str, _Generation] = {}
         self._listener: socket.socket | None = None
         self._endpoint: LauncherEndpoint | None = None
+        self._reclaimer = SpoolReclaimer(
+            configuration.spool_root,
+            owner=configuration.api_uid,
+            running=self._may_run,
+            pause=configuration.transfer_timeout_seconds,
+        )
+
+    def _may_run(self, job_id: str, generation: str) -> bool:
+        """Return whether processes of a generation of this launcher may still exist."""
+        record = self._records.get(job_id)
+        return record is not None and record.generation == generation and not record.stopped
 
     @property
     def privileged(self) -> bool:
@@ -161,7 +175,10 @@ class WorkerLauncher:
         record.stopped = record.tree.kill(rounds=self._config.stop_rounds)
 
     def serve_once(self) -> None:
-        """Handle one request, or return after the transfer timeout with none.
+        """Handle one request, or return within the transfer timeout with none.
+
+        Without a request it removes unused generations from the spool, for a
+        hundredth of the transfer timeout at a time, so a request never waits long.
 
         Raises
         ------
@@ -180,7 +197,8 @@ class WorkerLauncher:
             raise RuntimeError("worker launcher is not started")
         self.maintain()
         timeout = self._config.transfer_timeout_seconds
-        if not select.select([listener], [], [], timeout)[0]:
+        if not select.select([listener], [], [], self._reclaimer.rest(timeout))[0]:
+            self._reclaimer.advance(timeout / 100)
             return
         channel, _ = listener.accept()
         with channel:
@@ -330,6 +348,7 @@ class WorkerLauncher:
         self._endpoint = None
         if listener is None or endpoint is None:
             return
+        self._reclaimer.close()
         listener.close()
         endpoint.close()
 

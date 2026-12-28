@@ -357,7 +357,7 @@ class GenerationSupervisor:
         finally:
             if recording_seed is not None:
                 recording_seed.stream.close()
-        runtime.live.attach(job.job_id, staged.work)
+        runtime.live.attach(job.job_id, staged.directory)
         try:
             with staged:
                 return self._exchanges.finish(*self._supervise(staged))

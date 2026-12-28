@@ -471,9 +471,10 @@ its folders. If the supervisor died too, the next start of Studio removes them
 as soon as the ledger proves that no process of the job is left. A folder that
 cannot be removed is named in the log and tried again at that time and when the
 job is purged; it does not change the outcome of the job. This holds for the
-embedded service. The isolated profile keeps the spool of a finished job,
-unfinished files included. A service that starts with another `TMPDIR` than the
-one before it does not find the temporary folders below the old one.
+embedded service. In the isolated profile the launcher removes the whole folder
+of a finished job, as described [below](#the-spool-of-the-isolated-profile). A
+service that starts with another `TMPDIR` than the one before it does not find the
+temporary folders below the old one.
 
 Normal worker exit also checks and stops remaining members of its group before
 recording completion. If cleanup fails, the outcome is `failed` and capacity
@@ -881,6 +882,35 @@ isolation claim that needs guaranteed descendant termination or per-job
 accounting requires a cgroup-based backend, which is not yet available.
 Setting this option does not migrate existing data, change permissions, create
 host accounts or qualify an isolated deployment.
+
+### The spool of the isolated profile
+
+The API prepares a folder for each job below `spool_root`. It holds the input, the
+files that the worker writes, and `tmp`, which the worker and the tools it runs use
+as `TMPDIR`. When the job ends, its records and artifacts are sealed by the storage
+service. The folder stays only for streams that still read the last lines of the
+job: for the `live_retain` jobs that finished last, and no longer than the API runs.
+A job that runs again under its id gives up its earlier folder when it finishes. A read
+that has begun ends on a whole folder even if the job loses its place meanwhile; the next
+read of that job finds nothing on the spool, and its results come from the storage service.
+
+The API holds a shared lock on the folder for as long as it uses it. The kernel
+releases the lock when the API ends, whatever the reason. The launcher removes a
+folder when no worker of it can still run and nobody holds the lock. So it also
+removes what a killed API or launcher left, and the folders of finished jobs that
+earlier versions of Studio kept for good. It works in short steps between requests and rests
+between two passes. Links that a worker made are removed, and their targets stay.
+Entries that are not folders of jobs, or that belong to another account than the API,
+are never touched. A folder that cannot be removed is named once in the launcher's
+log and tried again; it does not change the outcome of a job.
+
+- **Update the API and the launcher together.** Stop the API before a newer launcher
+  starts for the first time. An API of an earlier version holds no lock: this launcher
+  refuses its jobs, and would remove a finished job before its results are sealed.
+- **Keep the spool on a local file system,** where the lock and the end of the API
+  are seen at once.
+- **Choose a `spool_root` without a space.** Some tools cannot work with temporary
+  files in such a path, so the launcher refuses it.
 
 ## Recovering by hand
 

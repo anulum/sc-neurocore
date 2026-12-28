@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6106
+    "test_files": 6109
   },
   "documentation": {
     "public_pages": [
@@ -3796,6 +3796,7 @@
       "tests/studio_advanced_support.py",
       "tests/studio_analysis_support.py",
       "tests/studio_app_support.py",
+      "tests/studio_audit_event_support.py",
       "tests/studio_audit_lock_support.py",
       "tests/studio_audit_quarantine_support.py",
       "tests/studio_candidate_jobs_support.py",
@@ -8735,6 +8736,7 @@
       "tests/test_studio_storage_launcher_faults.py",
       "tests/test_studio_storage_launcher_lifecycle.py",
       "tests/test_studio_storage_launcher_protocol.py",
+      "tests/test_studio_storage_launcher_spool.py",
       "tests/test_studio_storage_listener.py",
       "tests/test_studio_storage_listener_identity.py",
       "tests/test_studio_storage_live_spool.py",
@@ -8763,6 +8765,7 @@
       "tests/test_studio_storage_seed_write_refusals.py",
       "tests/test_studio_storage_service.py",
       "tests/test_studio_storage_service_refusals.py",
+      "tests/test_studio_storage_spool_reclaim.py",
       "tests/test_studio_storage_spool_staging.py",
       "tests/test_studio_storage_supervision.py",
       "tests/test_studio_storage_supervision_faults.py",

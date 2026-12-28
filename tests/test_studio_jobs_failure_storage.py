@@ -263,7 +263,7 @@ def test_live_spool_refuses_actual_worker_paths(tmp_path: Path, entry: str) -> N
     else:
         target.mkdir()
     live = LiveSpools(retain=1, max_seed_bytes=4)
-    descriptor = os.open(work, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    descriptor = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         live.attach(job_id, descriptor)
         with pytest.raises(StudioJobArtifactUnavailable) as caught:

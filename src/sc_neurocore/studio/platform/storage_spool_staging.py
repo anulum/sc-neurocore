@@ -21,6 +21,7 @@ Layout, matching :mod:`storage_worker_bootstrap`::
     <spool_root>/<job_id>/<generation>/
         input/descriptor.json
         input/payload.json
+        tmp/                       temporary files of the worker and its tools
         <job_id>/                  worker directory
         <job_id>/.studio_seed/...  submission seeds, read-only for the worker
         <job_id>/.studio_control/  control commands; the worker removes each
@@ -28,10 +29,16 @@ Layout, matching :mod:`storage_worker_bootstrap`::
 
 The control directories exist before the worker starts, so every later API
 write goes into a directory the API created and still owns.
+
+A shared lock on the generation, taken before anybody else can use the folder,
+is the API's claim to it. It ends with the last duplicate of the descriptor.
+The launcher removes a generation without a claim, and a job directory that is
+empty (:mod:`storage_spool_reclaim`).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import stat
@@ -55,6 +62,10 @@ WORK_DIRECTORY_MODE = 0o2770
 # by the compute group without changing ownership after the fact.
 CONTROL_SEED_MODE = 0o2750
 FILE_MODE = 0o640
+#: Folder of a generation that the worker has as ``TMPDIR``.
+TEMPORARY_DIRECTORY = "tmp"
+#: Attempts to stage a folder that the launcher removes as unused in the same instant.
+_CLAIM_ATTEMPTS = 16
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 _CREATE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
 
@@ -64,7 +75,8 @@ class StagedGeneration:
     """Held descriptors of one staged generation and its worker directory.
 
     The caller owns both descriptors and closes them with :meth:`close`; they
-    are never passed to a worker.
+    are never passed to a worker. ``directory`` carries the claim to the
+    generation, which a duplicate of the descriptor keeps.
     """
 
     path: Path
@@ -99,7 +111,18 @@ def _expected(metadata: os.stat_result, *, group: int, mode: int) -> bool:
     )
 
 
-def _directory(parent: int, name: str, *, group: int, mode: int, reuse: bool = False) -> int:
+def _claim(descriptor: int, parent: int, name: str) -> None:
+    """Lock a new directory for the API, unless it was removed before the lock."""
+    fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    if not os.path.samestat(
+        os.fstat(descriptor), os.stat(name, dir_fd=parent, follow_symlinks=False)
+    ):
+        raise FileNotFoundError("the staged directory was exchanged")
+
+
+def _directory(
+    parent: int, name: str, *, group: int, mode: int, reuse: bool = False, claim: bool = False
+) -> int:
     """Create ``name`` under ``parent`` with exact group and mode; return it held.
 
     With ``reuse`` an existing directory is accepted only when it already has
@@ -115,6 +138,8 @@ def _directory(parent: int, name: str, *, group: int, mode: int, reuse: bool = F
         created = False
     descriptor = os.open(name, _DIRECTORY, dir_fd=parent)
     try:
+        if claim:
+            _claim(descriptor, parent, name)
         if created:
             os.fchown(descriptor, -1, group)
             os.fchmod(descriptor, mode)
@@ -221,6 +246,26 @@ def _stage_seeds(
         os.close(seed_root)
 
 
+def _claimed_generation(root: int, job_id: str, generation: str, *, group: int) -> int:
+    """Create the directory of a generation and claim it from its first moment.
+
+    The launcher may remove an empty job directory, or a generation that is not
+    claimed yet, between two steps here. Then both are created again.
+    """
+    attempts = _CLAIM_ATTEMPTS
+    while True:
+        attempts -= 1
+        try:
+            job = _directory(root, job_id, group=group, mode=DIRECTORY_MODE, reuse=True)
+            try:
+                return _directory(job, generation, group=group, mode=DIRECTORY_MODE, claim=True)
+            finally:
+                os.close(job)
+        except (FileNotFoundError, BlockingIOError):
+            if attempts == 0:
+                raise
+
+
 def stage_generation(
     spool_root: Path,
     descriptor: WorkerDescriptor,
@@ -270,15 +315,11 @@ def stage_generation(
     kept: list[int] = []
     try:
         passing.append(os.open(spool_root, _DIRECTORY))
-        passing.append(
-            _directory(passing[-1], job_id, group=group, mode=DIRECTORY_MODE, reuse=True)
-        )
-        kept.append(
-            _directory(passing[-1], descriptor.generation, group=group, mode=DIRECTORY_MODE)
-        )
+        kept.append(_claimed_generation(passing[-1], job_id, descriptor.generation, group=group))
         passing.append(_directory(kept[0], "input", group=group, mode=DIRECTORY_MODE))
         _write(passing[-1], "descriptor.json", encoded, group=group)
         _write(passing[-1], "payload.json", payload, group=group)
+        os.close(_directory(kept[0], TEMPORARY_DIRECTORY, group=group, mode=WORK_DIRECTORY_MODE))
         kept.append(_directory(kept[0], job_id, group=group, mode=WORK_DIRECTORY_MODE))
         _stage_seeds(kept[1], seeds, group=group)
         for name, mode in (
@@ -303,6 +344,7 @@ __all__ = [
     "canonical_parts",
     "DIRECTORY_MODE",
     "FILE_MODE",
+    "TEMPORARY_DIRECTORY",
     "WORK_DIRECTORY_MODE",
     "StagedGeneration",
     "stage_generation",

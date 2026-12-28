@@ -47,6 +47,8 @@ from sc_neurocore.studio.platform.storage_launcher_protocol import (
     LauncherOperation,
     LauncherResponse,
 )
+from sc_neurocore.studio.platform.storage_spool_staging import StagedGeneration, stage_generation
+from sc_neurocore.studio.platform.storage_worker_bootstrap import WorkerDescriptor
 from sc_neurocore.studio.platform.storage_worker_grant import GRANT_ENDPOINT_NAME
 
 # Bytes of a Unix socket address's path, its terminating zero included.
@@ -57,6 +59,8 @@ LONGEST_SOCKET_SUFFIX = f"/spool/sj_{'0' * 16}/{'0' * 32}/{GRANT_ENDPOINT_NAME}"
 BASE_NAME = "/scl" + "0" * 8
 # prctl option that asks the kernel to signal a process when the thread that started it ends.
 _PR_SET_PDEATHSIG = 1
+#: What :func:`prepare` staged and still holds.
+_CLAIMED: list[StagedGeneration] = []
 _PRCTL = ctypes.CDLL(None, use_errno=True).prctl if sys.platform == "linux" else None
 
 
@@ -119,6 +123,7 @@ def launcher_base() -> Iterator[Path]:
     try:
         yield path
     finally:
+        release_claims()
         shutil.rmtree(path)
 
 
@@ -285,7 +290,9 @@ def shutdown(launcher: Launcher, *, timeout: float = 30.0) -> None:
 
 
 def prepare(spool_root: Path, job_id: str, generation: str) -> Path:
-    """Write the input of one generation into the spool, as the API would.
+    """Stage one generation in the spool as the API does, and keep it claimed.
+
+    The claim lasts until the base folder of :func:`launcher_base` is removed.
 
     Parameters
     ----------
@@ -299,22 +306,29 @@ def prepare(spool_root: Path, job_id: str, generation: str) -> Path:
     Path
         The generation's folder, with an analysis task descriptor and an empty payload.
     """
-    directory = spool_root / job_id / generation
-    (directory / "input").mkdir(parents=True)
-    (directory / job_id).mkdir()
-    descriptor = {
-        "version": "studio.worker.descriptor.v1",
-        "job_id": job_id,
-        "generation": generation,
-        "task_name": "analysis.run",
-        "authorized_route": "/api/analysis/jobs",
-        "supervisor": supervisor_identity(),
-        "max_artifact_bytes": 1024,
-    }
-    (directory / "input" / "descriptor.json").write_text(json.dumps(descriptor))
-    (directory / "input" / "descriptor.json").chmod(0o640)
-    (directory / "input" / "payload.json").write_text("{}")
-    return directory
+    staged = stage_generation(
+        spool_root,
+        WorkerDescriptor(
+            version="studio.worker.descriptor.v1",
+            job_id=job_id,
+            generation=generation,
+            task_name="analysis.run",
+            authorized_route="/api/analysis/jobs",
+            supervisor=supervisor_identity(),
+            max_artifact_bytes=1024,
+        ),
+        payload=b"{}",
+        seeds={},
+        group=os.getgid(),
+    )
+    _CLAIMED.append(staged)
+    return staged.path
+
+
+def release_claims() -> None:
+    """Let go of every generation that :func:`prepare` staged, as an API does at its end."""
+    while _CLAIMED:
+        _CLAIMED.pop().close()
 
 
 def send(

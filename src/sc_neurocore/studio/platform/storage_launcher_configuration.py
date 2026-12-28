@@ -69,6 +69,9 @@ class LauncherConfiguration(BaseModel):
     def validate_paths(self) -> Self:
         """Require absolute normalised paths and at least one worker import root.
 
+        The spool holds the temporary files of the tools that a job runs, and
+        some of them cannot work in a path with a space.
+
         Distinct API and compute identities are enforced when a privileged
         launcher starts. An unprivileged launcher may share its identity with
         the API for functional verification only; the API grant still refuses
@@ -77,6 +80,8 @@ class LauncherConfiguration(BaseModel):
         for path in (self.spool_root, self.socket_path, self.python_executable, *self.python_path):
             if not path.is_absolute() or path != Path(os.path.normpath(path)):
                 raise ValueError("launcher paths must be absolute and normalised")
+        if any(character.isspace() for character in str(self.spool_root)):
+            raise ValueError("launcher spool root must not contain a space")
         if not self.python_path:
             raise ValueError("launcher needs at least one worker import root")
         if self.dataset_approval_input is not None and self.spike_log_input is None:

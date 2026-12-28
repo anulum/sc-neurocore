@@ -16,9 +16,11 @@ reader, the consumer that runs under the compute identity.
 
 from __future__ import annotations
 
+import fcntl
 import gc
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 import stat
 
@@ -29,6 +31,7 @@ from sc_neurocore.studio.platform.storage_spool_staging import (
     CONTROL_SEED_MODE,
     DIRECTORY_MODE,
     FILE_MODE,
+    TEMPORARY_DIRECTORY,
     WORK_DIRECTORY_MODE,
     stage_generation,
 )
@@ -37,6 +40,8 @@ from sc_neurocore.studio.platform.storage_worker_bootstrap import (
     WorkerDescriptor,
     read_worker_descriptor,
 )
+
+from tests.studio_audit_event_support import before_event
 
 JOB = "sj_" + "8" * 16
 GENERATION = "9" * 32
@@ -180,6 +185,143 @@ def test_linked_or_relative_roots_and_foreign_groups_are_refused(
     before = _open_descriptors()
     with pytest.raises(PermissionError):
         stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=foreign)
+    assert _open_descriptors() == before
+    assert list(spool.iterdir()) == []
+
+
+def _read_back(spool: Path) -> WorkerDescriptor:
+    """Read the descriptor of the staged generation as its bootstrap does."""
+    return read_worker_descriptor(spool, job_id=JOB, generation=GENERATION, server_uid=os.getuid())
+
+
+def _names(name: str) -> Callable[[tuple[object, ...]], bool]:
+    """Match the calls whose first argument is ``name``."""
+    return lambda arguments: arguments[0] == name
+
+
+def test_the_generation_is_claimed_until_its_last_descriptor_closes(spool: Path) -> None:
+    """Nobody else can lock the folder for itself while a duplicate is open."""
+    staged = stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group())
+    temporary = staged.path / TEMPORARY_DIRECTORY
+    assert stat.S_IMODE(temporary.stat().st_mode) == WORK_DIRECTORY_MODE
+    assert temporary.stat().st_gid == _group()
+    other = os.open(staged.path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        duplicate = os.dup(staged.directory)
+        staged.close()
+        with pytest.raises(BlockingIOError):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.close(duplicate)
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        os.close(other)
+
+
+def test_the_generation_is_claimed_before_anything_else_happens_to_it(spool: Path) -> None:
+    """A launcher that comes by while group and mode are set does not take the folder."""
+    refused: list[int] = []
+
+    def lock() -> None:
+        """Try to lock the new folder as the launcher does before it removes one."""
+        other = os.open(spool / JOB / GENERATION, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            refused.append(other)
+        finally:
+            os.close(other)
+
+    def of_the_generation(arguments: tuple[object, ...]) -> bool:
+        """Match the change of the folder, which is given by its open descriptor."""
+        generation, changed = spool / JOB / GENERATION, arguments[0]
+        return (
+            isinstance(changed, int)
+            and generation.is_dir()
+            and os.path.samestat(os.fstat(changed), generation.stat())
+        )
+
+    with before_event("os.chown", of_the_generation, lock) as left:
+        stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group()).close()
+        assert left == [0]
+    assert len(refused) == 1
+
+
+@pytest.mark.parametrize(
+    ("event", "name"),
+    [("os.mkdir", GENERATION), ("open", GENERATION), ("fcntl.flock", None)],
+    ids=["job-folder", "before-it-is-open", "before-it-is-locked"],
+)
+def test_a_folder_that_is_removed_during_staging_is_created_again(
+    spool: Path, event: str, name: str | None
+) -> None:
+    """The launcher takes an empty folder that nobody claims yet for a finished one."""
+
+    def remove() -> None:
+        """Remove what is there, as the launcher does with an unused job."""
+        if event != "os.mkdir":
+            (spool / JOB / GENERATION).rmdir()
+        (spool / JOB).rmdir()
+
+    gc.collect()
+    before = _open_descriptors()
+    matches = _names(name) if name is not None else (lambda _arguments: True)
+    with before_event(event, matches, remove) as left:
+        staged = stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group())
+        assert left == [0]
+    with staged:
+        assert os.path.samestat(os.fstat(staged.directory), staged.path.stat())
+        assert _read_back(spool) == _descriptor()
+    assert _open_descriptors() == before
+
+
+def test_a_folder_that_is_being_removed_is_created_again(spool: Path) -> None:
+    """The launcher holds its own lock at that moment."""
+    held: list[int] = []
+
+    def lock() -> None:
+        """Lock the new folder first, as the launcher does before it removes one."""
+        held.append(os.open(spool / JOB / GENERATION, os.O_RDONLY | os.O_DIRECTORY))
+        fcntl.flock(held[0], fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    with before_event("fcntl.flock", lambda _arguments: True, lock) as left:
+        staged = stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group())
+        assert left == [0]
+    with staged:
+        assert not os.path.samestat(os.fstat(staged.directory), os.fstat(held[0]))
+        assert _read_back(spool) == _descriptor()
+    os.close(held[0])
+
+
+def test_a_folder_that_was_exchanged_is_not_used(spool: Path) -> None:
+    """The lock counts only for the folder that bears the name."""
+    exchanged: list[os.stat_result] = []
+
+    def exchange() -> None:
+        """Put another folder in the place of the new one."""
+        generation = spool / JOB / GENERATION
+        generation.rmdir()
+        generation.mkdir()
+        exchanged.append(generation.stat())
+
+    with before_event("fcntl.flock", lambda _arguments: True, exchange) as left:
+        staged = stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group())
+        assert left == [0]
+    with staged:
+        assert os.path.samestat(os.fstat(staged.directory), staged.path.stat())
+        assert stat.S_IMODE(staged.path.stat().st_mode) == DIRECTORY_MODE
+    assert len(exchanged) == 1
+
+
+def test_staging_ends_when_its_folder_is_removed_every_time(spool: Path) -> None:
+    """The job is refused after a bounded number of attempts, and nothing stays open."""
+    gc.collect()
+    before = _open_descriptors()
+    with before_event(
+        "os.mkdir", _names(GENERATION), lambda: (spool / JOB).rmdir(), times=1000
+    ) as left:
+        with pytest.raises(FileNotFoundError):
+            stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=_group())
+        assert 900 < left[0] < 1000
     assert _open_descriptors() == before
     assert list(spool.iterdir()) == []
 

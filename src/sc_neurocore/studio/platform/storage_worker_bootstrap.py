@@ -23,6 +23,7 @@ Spool layout for one generation, all directories owned by the API identity::
         input/descriptor.json      API-written, worker-readable
         input/payload.json         API-written, worker-readable
         grant.sock                 API grant endpoint
+        tmp/                       temporary files of the worker and its tools
         <job_id>/                  worker directory; seeds and control inside
 
 The worker directory is named by the job ID because tasks read

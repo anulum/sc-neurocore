@@ -74170,8 +74170,8 @@ Live worker directories held by this API generation, keyed by job.
 
 - **__init__**(\*, retain, max_seed_bytes)
   - Keep ``retain`` finished directories; bound each control seed.
-- **attach**(job_id, work)
-  - Hold a duplicate of a staged worker directory for ``job_id``.
+- **attach**(job_id, generation)
+  - Hold a duplicate of a staged generation's descriptor for ``job_id``.
 - **retire**(job_id)
   - Mark an attached ``job_id`` finished; close the oldest beyond the bound.
 - **close**()
@@ -75406,13 +75406,54 @@ OSError
 
 ---
 
+## Module `studio.platform.storage_spool_reclaim`
+
+### Class `SpoolReclaimer`
+Remove unused generations of one compute spool in short slices of time.
+
+Parameters
+----------
+root : Path
+    The compute spool.
+owner : int
+    The API identity, which owns the folders of the jobs and the generations.
+    Everything else in the spool stays untouched.
+running : Callable&#91;&#91;str, str&#93;, bool&#93;
+    Says whether a worker of a job's generation may still run.
+pause : float
+    Seconds between two passes over the spool, at least.
+
+- **__init__**(root, \*, owner, running, pause)
+- **rest**(longest)
+  - Return how long the service may wait for a request before the next slice.
+- **advance**(seconds)
+  - Continue the present pass, or begin the next one when it is due.
+- **close**()
+  - Leave an unfinished pass and close what it holds open.
+
+### Function `generation_is_claimed(generation)`
+Say whether the API holds the folder of a generation.
+
+Parameters
+----------
+generation : int
+    Open descriptor of the folder, which no lock uses yet.
+
+Returns
+-------
+bool
+    ``False`` if nobody holds the folder, or if it is being removed.
+
+---
+
 ## Module `studio.platform.storage_spool_staging`
 
 ### Class `StagedGeneration`
 Held descriptors of one staged generation and its worker directory.
 
 The caller owns both descriptors and closes them with :meth:`close`; they
-are never passed to a worker.
+are never passed to a worker. ``directory`` carries the claim to the
+generation, which a duplicate of the descriptor keeps.
 
 - **close**()
   - Close both held descriptors.
@@ -76002,7 +76043,9 @@ Serve bounded launch/stop/status requests from the configured API UID.
 Call :meth:`start`, then :meth:`serve_once` repeatedly from one long-lived
 thread, then :meth:`stop`. Every generation stays recorded until
 ``max_records`` forces the oldest stopped record out, so retries and lost
-replies resolve to the same outcome.
+replies resolve to the same outcome. Between two requests the launcher
+removes the spool of generations that have stopped and that the API holds
+no longer, also those of an earlier launcher.
 
 - **__init__**(configuration)
   - Retain configuration; nothing is bound or spawned yet.
@@ -76013,7 +76056,7 @@ replies resolve to the same outcome.
 - **maintain**()
   - Observe trees, collect leader exits and handle adopted processes.
 - **serve_once**()
-  - Handle one request, or return after the transfer timeout with none.
+  - Handle one request, or return within the transfer timeout with none.
 - **handle**(request)
   - Apply one decoded request and return the observed outcome.
 - **stop**()
@@ -76032,7 +76075,7 @@ The configured worker interpreter cannot run the bootstrap; the text names it an
 
 
 ### Function `generation_spool_ready(root, job_id, generation, owner)`
-Return whether the API-prepared job and generation directories exist.
+Return whether the API prepared and still holds the folder of a generation.
 
 Parameters
 ----------
@@ -76047,7 +76090,8 @@ Returns
 -------
 bool
     ``True`` only when both components are real directories owned by
-    ``owner``; symbolic links and missing entries yield ``False``.
+    ``owner`` and the generation is claimed. Without a claim it could be
+    removed from under the worker, so it is not started.
 
 ### Function `compute_identity_processes(uid)`
 Return PIDs of processes whose ``/proc`` entry is owned by ``uid``.
@@ -76071,7 +76115,8 @@ Returns
 -------
 subprocess.Popen&#91;bytes&#93;
     The bootstrap, leading its own session, with no inherited descriptors
-    and standard streams connected to ``/dev/null``.
+    and standard streams connected to ``/dev/null``. Its temporary files go
+    into the generation, so they are removed with it.
 
 Raises
 ------

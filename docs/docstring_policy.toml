@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6869
+expected_file_count = 6875
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27535,3 +27535,27 @@ rationale = "Two managers of the interface on one storage authority: shared capa
 [[file]]
 path = "tests/test_studio_storage_event_backup.py"
 rationale = "A restored archive of an event training serves its contract and its checkpoint."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_spool_reclaim.py"
+rationale = "The removal of finished generations from the compute spool is fully documented."
+
+[[file]]
+path = "tests/studio_audit_event_support.py"
+rationale = "The helper that acts between two system calls is fully documented."
+
+[[file]]
+path = "tests/test_studio_storage_launcher_spool.py"
+rationale = "The tests of the launcher that keeps the spool free are fully documented."
+
+[[file]]
+path = "tests/test_studio_storage_live_spool.py"
+rationale = "The tests of live reads through the spool are fully documented."
+
+[[file]]
+path = "tests/test_studio_storage_spool_reclaim.py"
+rationale = "The tests of the removal of finished generations are fully documented."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_worker_bootstrap.py"
+rationale = "The entry program of an isolated job is fully documented."
