@@ -191,6 +191,10 @@ describe("drawBifurcationView", () => {
     expect(filled(single, BLUE).map(middle)).toEqual([[52, 138]]);
     expect(filled(empty, BLUE)).toEqual([]);
     for (const drawing of [single, empty]) expect(namesOf(drawing)).toEqual([["V attractor", true], ["I", false]]);
+    // Without a value of the parameter its axis goes from nought to one.
+    const figures = empty.texts.filter(({ text, upwards }) => !upwards && text !== "I").map(({ text }) => Number(text));
+    expect(figures.every(Number.isFinite)).toBe(true);
+    expect(figures).toEqual(expect.arrayContaining([0.2, 0.8]));
   });
 
   it("draws the others when a sweep point has no attractors recorded for it", () => {
