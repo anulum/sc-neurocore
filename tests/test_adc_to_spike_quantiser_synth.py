@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Vivado test of the ADC-to-spike quantiser, skipped without Vivado
 
 """Vivado-gated synthesis contract for the ADC-to-spike quantiser."""
 
@@ -22,6 +22,7 @@ HDL = REPO_ROOT / "hdl" / "sensors" / "adc_to_spike_quantiser.v"
 
 
 def test_adc_to_spike_quantiser_vivado_ci_elaborates() -> None:
+    """Vivado elaborates the quantiser, on a runner that has it and asks for this check."""
     if os.environ.get("MIF_VIVADO_CI") != "1":
         pytest.skip("NEU-C.5 Vivado-CI gated: set MIF_VIVADO_CI=1 on a Vivado 2024.2 runner")
     vivado = shutil.which("vivado")

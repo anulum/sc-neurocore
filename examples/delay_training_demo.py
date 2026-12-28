@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Learnable delay training demo
 
-# SC-NeuroCore -- Learnable delay training demo
-#
 # Usage:
 #   pip install sc-neurocore torch
 #   PYTHONPATH=src python examples/delay_training_demo.py
@@ -24,6 +22,7 @@ from sc_neurocore.training.surrogate import atan_surrogate
 
 
 def main():
+    """Train one layer with learnable delays for 50 epochs and print the delays it has learned."""
     print("Learnable Delay Training Demo")
     print("=" * 50)
 

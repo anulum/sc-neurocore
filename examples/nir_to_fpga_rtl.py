@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — NIR to synthesisable FPGA Verilog
 
-# SC-NeuroCore -- NIR -> synthesisable FPGA Verilog
-#
 # Usage:
 #   pip install sc-neurocore nir
 #   python examples/nir_to_fpga_rtl.py [output_dir]
@@ -128,6 +126,7 @@ def write_artefacts(result, out_dir: Path) -> list[Path]:
 
 
 def main() -> None:
+    """Compile the example network and write its Verilog into the folder named on the command line."""
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/nir_fpga_demo")
 
     graph = build_two_layer_snn()

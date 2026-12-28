@@ -4,7 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Kind 2 emitter for timing properties
+
+"""Bounded timing properties as input of the model checker Kind 2."""
 
 from __future__ import annotations
 
@@ -13,7 +15,6 @@ from .sby_orchestrator import TimingProperty
 
 def emit_kind2_module(prop: TimingProperty) -> str:
     """Emit a Kind 2 Lustre node for a bounded timing property."""
-
     bound = prop.bound_cycles
     return f"""-- SC-NeuroCore timing property: {prop.name}
 -- Kind: {prop.kind}

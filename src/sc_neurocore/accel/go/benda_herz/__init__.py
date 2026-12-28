@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Loader of the Go Benda-Herz library
 
 """ctypes loader for the source Benda-Herz Go ABI."""
 
@@ -47,6 +47,40 @@ def simulate_benda_herz(
     dt: float,
     currents: npt.ArrayLike,
 ) -> dict[str, object]:
+    """Step the Benda-Herz model through a series of currents with the Go library.
+
+    Parameters
+    ----------
+    a : float
+        Adaptation before the first step.
+    phase : float
+        Phase before the first step.
+    onset_gain : float
+        Gain of the onset rate above the rheobase.
+    rheobase : float
+        Drive at which firing begins.
+    adaptation_slope : float
+        Slope of the adaptation over the firing rate.
+    tau_a : float
+        Time constant of the adaptation, in the unit of ``dt``.
+    dt : float
+        Length of a step.
+    currents : npt.ArrayLike
+        Input current of each step.
+
+    Returns
+    -------
+    dict[str, object]
+        ``adaptation``, ``phases`` and ``events`` with one value for each step, and the
+        last state as ``a_final`` and ``phase_final``.
+
+    Raises
+    ------
+    RuntimeError
+        When the shared library is not there.
+    ValueError
+        When the library refuses a step.
+    """
     if _LIB is None:
         raise RuntimeError("Go Benda-Herz shared library unavailable")
     drive = np.ascontiguousarray(currents, dtype=np.float64)

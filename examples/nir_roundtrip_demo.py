@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — NIR round-trip demo: CubaLIF and recurrent connections
 
-# SC-NeuroCore -- NIR roundtrip demo: CubaLIF + recurrent connections
-#
 # Usage:
 #   pip install sc-neurocore nir
 #   python examples/nir_roundtrip_demo.py
@@ -67,6 +65,7 @@ def build_recurrent_cubalif_graph():
 
 
 def main():
+    """Import the graph, run it, export it and check that the nodes and edges came back."""
     print("SC-NeuroCore NIR Roundtrip Demo")
     print("=" * 50)
 

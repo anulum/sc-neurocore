@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — ANN-to-SNN conversion demo
 
-# SC-NeuroCore -- ANN-to-SNN conversion demo
-#
 # Usage:
 #   pip install sc-neurocore torch
 #   PYTHONPATH=src python examples/ann_to_snn_demo.py
@@ -25,6 +23,7 @@ from sc_neurocore.conversion import convert
 
 
 def main():
+    """Convert a small untrained network and print the classes the spiking one gives to random inputs."""
     print("ANN-to-SNN Conversion Demo")
     print("=" * 50)
 

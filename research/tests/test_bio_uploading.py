@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Tests of the connectome emulator
 
 """Tests for ConnectomeEmulator whole-brain emulation."""
 
@@ -50,7 +50,7 @@ def test_uploading_step_with_zero_adj_no_spikes():
 
 
 def test_uploading_spikes_update_internal_state():
-    """step should update internal spikes array."""
+    """No neuron has spiked after one step of an emulator without connections."""
     emu = ConnectomeEmulator(n_neurons=2, sparsity=0.0)
     _ = emu.step()
     assert np.array_equal(emu.spikes, np.zeros(2, dtype=np.uint8))

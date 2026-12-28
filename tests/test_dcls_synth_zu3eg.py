@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Vivado synthesis test of learnable spacings (DCLS) for ZU3EG
 
 """Vivado-gated DCLS ZU3EG synthesis contract."""
 
@@ -26,6 +26,7 @@ HDL_FILES = [
 
 
 def test_dcls_layer_core_vivado_ci_elaborates_for_zu3eg(tmp_path: Path) -> None:
+    """Vivado synthesises the layer core for the ZU3EG, on a runner that has it and asks for this check."""
     if os.environ.get("MIF_VIVADO_CI") != "1":
         pytest.skip("NEU-C.6 Vivado-CI gated: set MIF_VIVADO_CI=1 on a Vivado 2024.2 runner")
     vivado = shutil.which("vivado")
