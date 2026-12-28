@@ -6,7 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuron ODE templates for Studio Equation Playground
 
-"""Curated ODE templates for the Studio equation playground."""
+"""Curated ODE templates for the Studio equation playground.
+
+The rates of the Hodgkin-Huxley template that read ``x / (1 - exp(-x))`` in the
+textbook are written with ``exprel(x) = (exp(x) - 1) / x``, whose value at zero is
+one. The textbook form is zero over zero at -40 mV and -55 mV.
+"""
 
 from __future__ import annotations
 
@@ -73,9 +78,9 @@ TEMPLATES: dict[str, dict[str, Any]] = {
         "description": "Hodgkin-Huxley (4-variable conductance model)",
         "equations": [
             "dv/dt = (-g_L * (v - E_L) - g_Na * m**3 * h * (v - E_Na) - g_K * n**4 * (v - E_K) + I) / C",
-            "dm/dt = 0.1 * (v + 40) / (1 - exp(-(v + 40) / 10)) * (1 - m) - 4 * exp(-(v + 65) / 18) * m",
+            "dm/dt = 1 / exprel(-(v + 40) / 10) * (1 - m) - 4 * exp(-(v + 65) / 18) * m",
             "dh/dt = 0.07 * exp(-(v + 65) / 20) * (1 - h) - 1 / (1 + exp(-(v + 35) / 10)) * h",
-            "dn/dt = 0.01 * (v + 55) / (1 - exp(-(v + 55) / 10)) * (1 - n) - 0.125 * exp(-(v + 65) / 80) * n",
+            "dn/dt = 0.1 / exprel(-(v + 55) / 10) * (1 - n) - 0.125 * exp(-(v + 65) / 80) * n",
         ],
         "threshold": "v > 0",
         "reset": "",
