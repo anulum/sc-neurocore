@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 24,
-    "outdated": 156,
+    "current": 25,
+    "outdated": 155,
     "reviewed": 0,
     "unbound": 177
   },
@@ -2606,16 +2606,7 @@
       "name": "bench_aihara_map.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/asic_flow/constraints.py",
-        "src/sc_neurocore/asic_flow/decks.py",
-        "src/sc_neurocore/asic_flow/design.py",
-        "src/sc_neurocore/asic_flow/hierarchy.py",
-        "src/sc_neurocore/asic_flow/pdk.py",
-        "src/sc_neurocore/asic_flow/physical.py",
-        "src/sc_neurocore/asic_flow/signoff.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_asic_flow.json"
     },
     {
