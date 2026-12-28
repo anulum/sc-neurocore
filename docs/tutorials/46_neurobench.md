@@ -4,8 +4,10 @@
 
 Generate standardised evaluation reports compatible with the
 [NeuroBench](https://neurobench.ai/) framework for fair comparison
-with other neuromorphic systems. Reports include accuracy, spike
-efficiency, parameter count, and energy estimates.
+with other neuromorphic systems. A report holds accuracy, parameter
+count, spike count, activation sparsity and synaptic operations.
+Latency and energy have a place in it too; nothing estimates them, so
+they stay zero until you give a measured value.
 
 ## Why NeuroBench
 
@@ -31,36 +33,59 @@ result = compute_metrics(
 )
 
 print(result.summary())
-# Task: mnist
-# Accuracy: 80.0%
-# Total spikes: 312
-# Spikes per sample: 31.2
-# Spike efficiency: 2.56% accuracy per spike
-# Parameters: 8,192
-# Compute ops: 131,072 (params × timesteps)
-# Energy estimate: 0.013 mJ (at 45nm CMOS)
 ```
+
+```text
+NeuroBench Result: mnist / sc_neurocore
+  Accuracy:          0.8000
+  Parameters:        8,192
+  Synaptic ops:      137,216
+  Sparsity:          99.98%
+  Total spikes:      268
+  Timesteps:         16
+  Latency:           0.00 ms
+```
+
+Predictions and targets need the same shape. Flatten a column of
+predictions first (`predictions.ravel()`); other shapes are refused.
 
 ## Export NeuroBench JSON
 
-The standard NeuroBench reporting format:
+The report groups its values as NeuroBench does, into correctness and
+complexity, and adds a group for what you measured on your system:
 
 ```python
 json_report = result.to_neurobench_json()
 print(json_report)
-# {
-#   "task": "mnist",
-#   "accuracy": 0.80,
-#   "n_parameters": 8192,
-#   "n_timesteps": 16,
-#   "total_spikes": 312,
-#   "spikes_per_sample": 31.2,
-#   "energy_mj": 0.013,
-#   "framework": "sc-neurocore",
-#   "version": "3.14.0"
-# }
+```
 
-# Save for submission
+```text
+{
+  "task": "mnist",
+  "model": "sc_neurocore",
+  "metrics": {
+    "correctness": {
+      "accuracy": 0.8
+    },
+    "complexity": {
+      "total_parameters": 8192,
+      "synaptic_operations": 137216,
+      "activation_sparsity": 0.9997955322265625,
+      "total_spikes": 268,
+      "timesteps": 16
+    },
+    "system": {
+      "latency_ms": 0.0,
+      "energy_nj": 0.0
+    }
+  },
+  "framework": "sc-neurocore"
+}
+```
+
+Save it for a submission:
+
+```python
 from pathlib import Path
 Path("neurobench_result.json").write_text(json_report)
 ```
@@ -73,46 +98,58 @@ NeuroBench defines standardised benchmarks:
 from sc_neurocore.benchmarks import TASKS
 
 for name, task in TASKS.items():
-    print(f"{name:20s} | {task.n_classes:>3d} classes | "
-          f"baseline {task.baseline_accuracy:.1%} | {task.description}")
+    print(f"{name:17} | {task.n_classes:>2} classes | "
+          f"baseline {task.baseline_accuracy:.0%} | {task.description}")
 ```
 
-| Task | Classes | Baseline | Description |
-|------|---------|----------|-------------|
-| mnist | 10 | 99.5% (ANN) | Handwritten digits |
-| shd | 20 | 85% (SNN) | Spiking Heidelberg Digits (speech) |
-| dvs_gesture | 11 | 95% (SNN) | DVS128 Gesture recognition |
-| heartbeat | 2 | 90% (ANN) | ECG anomaly detection |
-| keyword | 12 | 96% (ANN) | Speech keyword spotting |
+```text
+keyword_spotting  | 12 classes | baseline 92% | 12-class spoken keyword classification (Google Speech Commands v2)
+dvs_gesture       | 11 classes | baseline 95% | 11-class gesture classification from DVS128 event camera
+heartbeat_anomaly |  2 classes | baseline 97% | Binary anomaly detection on MIT-BIH ECG dataset
+mnist             | 10 classes | baseline 99% | 10-class handwritten digit classification
+shd               | 20 classes | baseline 85% | 20-class spoken digit classification (spiking audio)
+```
 
 ## Full Benchmark Pipeline
 
 ```python
-from sc_neurocore.training import SpikingNet, train_epoch, evaluate, auto_device
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
 from sc_neurocore.benchmarks import compute_metrics
+from sc_neurocore.training import SpikingNet, auto_device, train_epoch
 from sc_neurocore.training.utils import SpikeMonitor
 
-# 1. Train model
+# 1. Data: noisy copies of four patterns of 64 pixels. Put your own data set here.
+torch.manual_seed(0)
+labels = torch.arange(240) % 4
+images = (torch.rand(4, 64)[labels] + 0.1 * torch.randn(240, 64)).clamp(0, 1)
+train_set = TensorDataset(images[:200], labels[:200])
+
+# 2. Train the model.
 device = auto_device()
-model = SpikingNet(n_input=784, n_hidden=128, n_output=10).to(device)
-# ... training loop ...
+model = SpikingNet(n_input=64, n_hidden=32, n_output=4).to(device)
+optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+loader = DataLoader(train_set, batch_size=20, shuffle=True)
+for _ in range(5):
+    train_epoch(model, loader, optimizer, n_timesteps=25, device=device)
 
-# 2. Evaluate with spike counting
+# 3. Classify the rest and count the spikes of every sample over all layers.
+model.eval()
 monitor = SpikeMonitor(model)
-test_loss, test_acc = evaluate(model, test_loader, n_timesteps=25, device=device)
-total_spikes = sum(
-    monitor.get(name).sum().item() for name in monitor.layer_names
-    if monitor.get(name) is not None
-)
+with torch.no_grad():
+    counts, _ = model(images[200:].expand(25, -1, -1).to(device))
+spikes = sum(monitor.get(name).sum(dim=(0, 2)) for name in monitor.layer_names)
+monitor.remove()
 
-# 3. Generate NeuroBench report
+# 4. Write the NeuroBench report.
 result = compute_metrics(
-    predictions=all_predictions,
-    targets=all_targets,
-    spike_counts=spike_counts_per_sample,
+    predictions=counts.argmax(dim=1).cpu().numpy(),
+    targets=labels[200:].numpy(),
+    spike_counts=spikes.cpu().numpy(),
     weights=[p.detach().cpu().numpy() for p in model.parameters()],
     timesteps=25,
-    task="mnist",
+    task="four_patterns",
 )
 
 print(result.summary())
