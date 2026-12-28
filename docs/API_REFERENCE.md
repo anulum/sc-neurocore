@@ -34365,7 +34365,8 @@ A model, what to fit in it, and a cohort split into training and hold-out.
 Return the digest of a JSON value in canonical form.
 
 ``1.0`` and ``1`` are one number with one digest. A browser that reads a
-document and sends it back writes the first as the second.
+document and sends it back writes the first as the second, and a whole
+number beyond ``2**53`` with the shortest digits that name it.
 
 ### Function `problem_from_dict(document)`
 Rebuild a problem from its exported form.
@@ -66366,26 +66367,6 @@ EvidenceSealError
     If the value is not JSON-shaped, carries a non-finite float, an integer
     outside a seed field that no double holds exactly, or an unpaired surrogate.
 
-### Function `whole_double(value)`
-Return the whole double that an integer read from JSON stands for.
-
-A browser writes a whole double below ``1e21`` as its shortest digits
-followed by zeros: ``75052641966294040576.0`` leaves it as
-``75052641966294040000``. Python reads that text as an integer of its own,
-although both name the same double. An integer therefore stands for its
-nearest double when it equals that double or carries exactly those digits.
-
-Parameters
-----------
-value : int
-    Integer as a JSON parser returned it.
-
-Returns
--------
-int | None
-    Exact value of the double, or None when the digits belong to no double,
-    as in ``2**53 + 1``.
-
 ---
 
 ## Module `studio.experiment_spec`
@@ -84362,6 +84343,26 @@ Returns
 -------
 int
     ``sign · (|numerator| // |divisor|)``.
+
+### Function `whole_double(value)`
+Return the whole double that an integer read from JSON stands for.
+
+A browser writes a whole double below ``1e21`` as its shortest digits
+followed by zeros: ``75052641966294040576.0`` leaves it as
+``75052641966294040000``. Python reads that text as an integer of its own,
+although both name the same double. An integer therefore stands for its
+nearest double when it equals that double or carries exactly those digits.
+
+Parameters
+----------
+value : int
+    Integer as a JSON parser returned it.
+
+Returns
+-------
+int | None
+    Exact value of the double, or None when the digits belong to no double,
+    as in ``2**53 + 1``.
 
 ---
 

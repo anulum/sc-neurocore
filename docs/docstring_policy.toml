@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6763
+expected_file_count = 6764
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27111,3 +27111,7 @@ rationale = "Checks block-floating weights, outputs and what they refuse."
 [[file]]
 path = "src/sc_neurocore/compiler/quantization_reports.py"
 rationale = "Reports of overflow and precision traps in fixed-point outputs."
+
+[[file]]
+path = "tests/test_fitting_cohorts.py"
+rationale = "Cohort studies: admission, sweeps, replay, comparison with measured trials and transport through a browser."

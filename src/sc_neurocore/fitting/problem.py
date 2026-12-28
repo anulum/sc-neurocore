@@ -34,6 +34,7 @@ from numpy.typing import NDArray
 
 from sc_neurocore.fitting.refusals import LaboratoryRefusal
 from sc_neurocore.fitting.constraints import ParameterConstraint, constraints_from_dict
+from sc_neurocore.utils.numerics import whole_double
 
 FIT_SCHEMA_VERSION = "sc-neurocore.fit.v1"
 """Legacy unconstrained document version; grouped/constrained problems use v2."""
@@ -42,9 +43,14 @@ Scale = Literal["linear", "log"]
 
 
 def _one_form_for_each_number(value: Any) -> Any:
-    """Write every whole float as an integer, at any depth of a JSON value."""
+    """Write every whole number as one integer, at any depth of a JSON value."""
+    if isinstance(value, bool):
+        return value
     if isinstance(value, float) and math.isfinite(value) and value.is_integer():
         return int(value)
+    if isinstance(value, int):
+        whole = whole_double(value)
+        return value if whole is None else whole
     if isinstance(value, Mapping):
         return {key: _one_form_for_each_number(item) for key, item in value.items()}
     if isinstance(value, (tuple, list)):
@@ -56,7 +62,8 @@ def canonical_sha256(payload: object) -> str:
     """Return the digest of a JSON value in canonical form.
 
     ``1.0`` and ``1`` are one number with one digest. A browser that reads a
-    document and sends it back writes the first as the second.
+    document and sends it back writes the first as the second, and a whole
+    number beyond ``2**53`` with the shortest digits that name it.
     """
     encoded = json.dumps(
         _one_form_for_each_number(payload),

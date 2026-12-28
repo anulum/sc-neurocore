@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any, Literal
 
 import pytest
@@ -495,13 +496,24 @@ def test_measurement_workload_must_bind_the_whole_cohort() -> None:
     assert "complete shared-sample" in measured_pareto(result, documents)["reason"]
 
 
-def test_cohort_digest_survives_browser_numeric_roundtrip() -> None:
-    """Equivalent int/float JSON values retain scientific and receipt custody."""
-    result = run_cohort(cohort())
+@pytest.mark.parametrize(("level", "resistance"), [(1.0, 2.0), (-9.0, 9e15)])
+def test_cohort_digest_survives_browser_numeric_roundtrip(level: float, resistance: float) -> None:
+    """Equivalent JSON numbers retain custody, also the errors beyond 2**53 of a hopeless trial."""
+    study = cohort()
+    samples = tuple(
+        replace(sample, current=(level * (index + 1),) * 12)
+        for index, sample in enumerate(study.samples)
+    )
+    models = tuple(
+        replace(model, domains=(SweepDomain("R", (1.0, resistance)),)) for model in study.models
+    )
+    result = run_cohort(replace(study, samples=samples, models=models))
+    errors = [row["value"] for trial in result["trials"] for row in trial["samples"]]
+    assert (max(errors) > 2**53) is (resistance > 2.0)
 
     def browser_numbers(value: Any) -> Any:
-        if isinstance(value, float) and value.is_integer():
-            return int(value)
+        if isinstance(value, float) and value.is_integer() and abs(value) < 1e21:
+            return int(Decimal(repr(value)))
         if isinstance(value, dict):
             return {key: browser_numbers(item) for key, item in value.items()}
         if isinstance(value, list):

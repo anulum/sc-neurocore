@@ -43,11 +43,11 @@ it, which is the browser round trip itself.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from decimal import Decimal
 import hashlib
 import math
 
 from sc_neurocore.studio.evidence_refusals import EvidenceRefusal
+from sc_neurocore.utils.numerics import whole_double
 
 #: Contract version of the canonical form. A change to the normal form is a
 #: change of digest for the same value, so it takes a new version.
@@ -118,35 +118,6 @@ def canonical_seal_text(value: object) -> str:
     parts: list[str] = []
     _encode(value, parts)
     return "".join(parts)
-
-
-def whole_double(value: int) -> int | None:
-    """Return the whole double that an integer read from JSON stands for.
-
-    A browser writes a whole double below ``1e21`` as its shortest digits
-    followed by zeros: ``75052641966294040576.0`` leaves it as
-    ``75052641966294040000``. Python reads that text as an integer of its own,
-    although both name the same double. An integer therefore stands for its
-    nearest double when it equals that double or carries exactly those digits.
-
-    Parameters
-    ----------
-    value : int
-        Integer as a JSON parser returned it.
-
-    Returns
-    -------
-    int | None
-        Exact value of the double, or None when the digits belong to no double,
-        as in ``2**53 + 1``.
-    """
-    try:
-        double = float(value)
-    except OverflowError:
-        return None
-    if value in (int(double), int(Decimal(repr(double)))):
-        return int(double)
-    return None
 
 
 def _encode(value: object, parts: list[str], *, exact_seed: bool = False) -> None:

@@ -5,8 +5,9 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
-"""Tests of the numerical helpers for neuron models: clipped functions, clamps and trunc_div."""
+"""Tests of the numerical helpers: clipped functions, clamps, trunc_div and whole_double."""
 
+import json
 import math
 import re
 from pathlib import Path
@@ -22,6 +23,7 @@ from sc_neurocore.utils.numerics import (
     safe_exp,
     safe_tanh,
     trunc_div,
+    whole_double,
 )
 from tests.shipped_modules_support import shipped_module_paths
 
@@ -100,3 +102,24 @@ def test_the_iqif_model_keeps_its_refusal_of_a_divisor_below_one() -> None:
     assert iqif._positive_trunc_div(-7, 2) == trunc_div(-7, 2) == -3
     with pytest.raises(ValueError, match="denominator must be positive"):
         iqif._positive_trunc_div(7, 0)
+
+
+@pytest.mark.parametrize(
+    ("double", "browser_text"),
+    [
+        (65.0, "65"),
+        (2.0**60, "1152921504606847000"),
+        (-7.496063487897403e20, "-749606348789740300000"),
+    ],
+)
+def test_the_digits_of_a_browser_name_the_whole_double_they_came_from(
+    double: float, browser_text: str
+) -> None:
+    """The texts are those of ``JSON.stringify``; Python reads the longer two as other integers."""
+    assert whole_double(json.loads(browser_text)) == int(double)
+
+
+@pytest.mark.parametrize("value", [2**53 + 1, 10**400])
+def test_an_integer_that_no_double_holds_stands_for_none(value: int) -> None:
+    """Neither the first integer between two doubles nor one beyond the largest is changed silently."""
+    assert whole_double(value) is None

@@ -18,9 +18,14 @@ These utilities clip arguments before evaluation. Import into any model:
 
 Integer models of neuromorphic chips also need the division their hardware does, which truncates towards zero:
 :func:`trunc_div`.
+
+Digests of documents that a browser reads and sends back need the number that its digits stand for:
+:func:`whole_double`.
 """
 
 from __future__ import annotations
+
+from decimal import Decimal
 
 import numpy as np
 
@@ -80,3 +85,32 @@ def trunc_div(numerator: int, divisor: int) -> int:
     """
     quotient = abs(numerator) // abs(divisor)
     return -quotient if (numerator < 0) != (divisor < 0) else quotient
+
+
+def whole_double(value: int) -> int | None:
+    """Return the whole double that an integer read from JSON stands for.
+
+    A browser writes a whole double below ``1e21`` as its shortest digits
+    followed by zeros: ``75052641966294040576.0`` leaves it as
+    ``75052641966294040000``. Python reads that text as an integer of its own,
+    although both name the same double. An integer therefore stands for its
+    nearest double when it equals that double or carries exactly those digits.
+
+    Parameters
+    ----------
+    value : int
+        Integer as a JSON parser returned it.
+
+    Returns
+    -------
+    int | None
+        Exact value of the double, or None when the digits belong to no double,
+        as in ``2**53 + 1``.
+    """
+    try:
+        double = float(value)
+    except OverflowError:
+        return None
+    if value in (int(double), int(Decimal(repr(double)))):
+        return int(double)
+    return None

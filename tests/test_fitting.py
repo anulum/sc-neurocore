@@ -36,6 +36,7 @@ from sc_neurocore.fitting import (
     simulate,
 )
 from sc_neurocore.fitting.fit import _identifiability, _Objective
+from sc_neurocore.fitting.problem import canonical_sha256
 from sc_neurocore.fitting.refusals import LaboratoryRefusal
 from sc_neurocore.neurons.universal_dsl import load_schema
 
@@ -279,6 +280,30 @@ def test_a_fit_that_went_through_a_browser_replays_to_the_same_digest(cohort: An
     assert replayed["reproduced"] is True
     returned["problem"]["fixed"]["C"] = 1.25
     assert replay_fit(returned)["reproduced"] is False
+
+
+@pytest.mark.parametrize(
+    ("value", "browser_text"),
+    [
+        (9.87654321098765e18, "9876543210987650000"),
+        (-1.2345678901234568e20, "-123456789012345680000"),
+        (2**53 + 1, "9007199254740993"),
+        (True, "true"),
+    ],
+)
+def test_a_value_keeps_its_digest_in_the_digits_of_a_browser(
+    value: float | bool, browser_text: str
+) -> None:
+    """The first two texts are those of ``JSON.stringify``, which Python reads as other integers."""
+    assert canonical_sha256({"value": json.loads(browser_text)}) == canonical_sha256(
+        {"value": value}
+    )
+
+
+def test_neighbouring_integers_and_a_truth_value_keep_digests_of_their_own() -> None:
+    """One form for each number joins no two numbers, and ``true`` is not the number one."""
+    values: tuple[float | bool, ...] = (2**53, 2**53 + 1, 1, True, 0.5)
+    assert len({canonical_sha256([value]) for value in values}) == len(values)
 
 
 def test_held_out_data_is_recognised_however_its_numbers_are_written() -> None:
