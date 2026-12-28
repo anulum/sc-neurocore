@@ -304,11 +304,11 @@ describe("a sweep whose job is on the way", () => {
   });
 
   it.each([
-    ["bifurcation", "bifResult", () => get().runBifurcation(), { sweepParam: "tau" }],
-    ["heatmap", "heatmapResult", () => get().runHeatmap(), { sweepParam: "tau" }],
-    ["heatmap", "heatmapResult", () => get().runHeatmap(), { sweepParamY: "tau" }],
-    ["heatmap", "heatmapResult", () => get().runHeatmap(), { sweepParam: "b", sweepParamY: "a" }],
-  ] as const)("does not bring a %s (%s) once other parameters are chosen", async (view, name, run, others) => {
+    ["bifurcation", "bifResult", "other parameters are chosen", () => get().runBifurcation(), { sweepParam: "tau" }],
+    ["heatmap", "heatmapResult", "the first axis changes from a to tau", () => get().runHeatmap(), { sweepParam: "tau" }],
+    ["heatmap", "heatmapResult", "the second axis changes from b to tau", () => get().runHeatmap(), { sweepParamY: "tau" }],
+    ["heatmap", "heatmapResult", "the two axes are exchanged", () => get().runHeatmap(), { sweepParam: "b", sweepParamY: "a" }],
+  ] as const)("does not bring a %s (%s) once %s", async (view, name, _, run, others) => {
     const { arrived, letGo } = hold("/api/analysis/jobs");
     const running = run();
     await arrived;
