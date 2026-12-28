@@ -407,14 +407,14 @@ class TestOnelinerAndReplayScript:
     def test_the_replay_script_reports_a_mismatch_without_pretending(self, tmp_path: Path) -> None:
         """A changed expectation is named and ends with exit status 1."""
         pack = build_replay_pack(STEP_SIGNATURE)
-        pack["expectation"]["spike_count"] += 7
+        pack["expectation"]["drive_sha256"] = "0" * 64
         (tmp_path / "replay_pack.json").write_text(json.dumps(pack), encoding="utf-8")
 
         completed = _execute(generate_replay_script(), tmp_path, "replay.py")
 
         assert completed.returncode == 1
         assert "verdict: mismatch" in completed.stdout
-        assert "spike_count" in completed.stdout
+        assert "the drive samples differ" in completed.stdout
 
 
 @pytest.mark.parametrize(("dt", "reading"), [(1_000_000.0, "0.001"), (3.0, "333.3")])

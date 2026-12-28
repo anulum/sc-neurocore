@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6100
+    "test_files": 6101
   },
   "documentation": {
     "public_pages": [
@@ -8655,6 +8655,7 @@
       "tests/test_studio_replay_notebook.py",
       "tests/test_studio_replay_pack.py",
       "tests/test_studio_replay_pack_cli.py",
+      "tests/test_studio_replay_pack_contradictions.py",
       "tests/test_studio_request_validation.py",
       "tests/test_studio_resource_feedback.py",
       "tests/test_studio_routed_frequency.py",

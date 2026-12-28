@@ -31,7 +31,9 @@ the installed experiment is written in their form before the two are compared.
 with a digest per trace, the initial and final state, the drive digest and the
 run statistics. Comparison is exact on events and digests, and falls back to a
 stated numerical tolerance that reports the largest deviation it found. A
-replay never "passes" because two spike counts happen to agree.
+replay never "passes" because two spike counts happen to agree. What a pack says
+twice has to agree before it runs: events with their digest and number, summaries
+with their samples, and statistics with the events.
 
 Verification refuses before anything executes: an unsupported schema, a model
 that is not in the installed catalogue, an experiment identity that no longer
@@ -58,6 +60,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
+import numpy.typing as npt
 
 from sc_neurocore._version import VERSION
 from sc_neurocore.refusals import AuthoredRefusal
@@ -75,13 +78,16 @@ from sc_neurocore.studio.model_run_contract import (
     CATALOGUE_CURRENT_DEFAULTS,
     DEFAULT_CATALOGUE_CURRENT,
 )
-from sc_neurocore.studio.simulation import MAX_STEPS
+from sc_neurocore.studio.simulation import MAX_STEPS, spike_statistics
 
 REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v4"
 _LEGACY_CLOCK_VERSIONS = frozenset({"studio.replay-pack.v1", "studio.replay-pack.v2"})
 #: Versions that sealed the step limit of a route with the experiment.
 _SEALED_LIMIT_VERSIONS = _LEGACY_CLOCK_VERSIONS | {"studio.replay-pack.v3"}
 SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS = _SEALED_LIMIT_VERSIONS | {REPLAY_PACK_SCHEMA_VERSION}
+#: Twice the largest error of a statistic in an older pack: release 4.3.0 rounded them to 2, 3 and
+#: 4 decimals, and the last one is rounded today too.
+_ROUNDED_STATISTICS = {"rate_hz": 0.01, "isi_mean_ms": 0.001, "isi_cv": 0.0002}
 _SEALED_LIMIT_SPEC_VERSION = "studio.experiment-spec.v1"
 DEFAULT_STATE_TOLERANCE = 0.0
 MAX_PACK_BYTES = 32 * 1024 * 1024
@@ -474,7 +480,7 @@ def _require_mapping(pack: Any) -> Mapping[str, Any]:
 
 def _admit_schema(pack: Mapping[str, Any]) -> None:
     version = pack.get("schema_version")
-    if version not in SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS:
+    if not isinstance(version, str) or version not in SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS:
         raise ReplayRejected(
             stage="schema",
             reason=(
@@ -507,17 +513,26 @@ def _admit_schema(pack: Mapping[str, Any]) -> None:
                         and np.isfinite(samples).all()
                         and _sha256_floats(block["samples"]) == block["sha256"]
                     )
-                except (KeyError, TypeError, ValueError):
+                except (KeyError, OverflowError, TypeError, ValueError):
                     valid = False
                 if not valid:
                     raise ReplayRejected(
                         stage="schema", reason=f"{group}.{name}: invalid sample evidence"
                     )
+    _admit_identity(pack)
+
+
+def _admit_identity(pack: Mapping[str, Any]) -> None:
     if not isinstance(pack.get("experiment_identity_sha256"), str):
         raise ReplayRejected(
             stage="schema", reason="pack field 'experiment_identity_sha256' is missing"
         )
-    sealed = experiment_identity_sha256(pack["experiment"])
+    try:
+        sealed = experiment_identity_sha256(pack["experiment"])
+    except ValueError as exc:
+        raise ReplayRejected(
+            stage="schema", reason="the specification of the pack holds a number without a value"
+        ) from exc
     if sealed != pack["experiment_identity_sha256"]:
         raise ReplayRejected(
             stage="schema",
@@ -525,6 +540,113 @@ def _admit_schema(pack: Mapping[str, Any]) -> None:
                 "the pack's sealed identity digest does not describe its own specification; "
                 "the document is corrupt or was edited after it was written"
             ),
+        )
+
+
+def _as_double(value: object) -> float | None:
+    """Return a JSON number as a double, or ``None`` for another value or one beyond a double."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        return float(value)
+    except OverflowError:
+        return None
+
+
+def _as_doubles(values: object) -> npt.NDArray[np.float64] | None:
+    """Return JSON numbers as an array of doubles, or ``None`` when they cannot become one."""
+    try:
+        return np.asarray(values, dtype=np.float64)
+    except (OverflowError, TypeError, ValueError):
+        return None
+
+
+def _event_faults(expectation: Mapping[str, Any]) -> list[str]:
+    """Name what the sealed spike events, their digest and their number say against each other."""
+    spikes = expectation.get("spikes")
+    if not isinstance(spikes, list) or not all(
+        type(step) is int and 0 <= step < 2**63 for step in spikes
+    ):
+        return ["spike events: not a list of steps"]
+    faults = []
+    if _sha256_ints(spikes) != expectation.get("spikes_sha256"):
+        faults.append("spike events: the sealed list does not match its digest")
+    if len(spikes) != expectation.get("spike_count"):
+        faults.append("spike events: the sealed list does not match its number")
+    return faults
+
+
+def _summary_faults(name: str, block: object) -> list[str]:
+    """Name every sealed summary of one trace that its samples do not give."""
+    samples = block.get("samples") if isinstance(block, Mapping) else None
+    if not isinstance(block, Mapping) or samples is None:
+        return []  # version 1 has no samples, and another shape is refused with the samples
+    values = _as_doubles(samples)
+    if values is None or values.ndim != 1 or values.size == 0:
+        return []
+    faults = []
+    for key, value in (
+        ("first", values[0]),
+        ("last", values[-1]),
+        ("min", values.min()),
+        ("max", values.max()),
+    ):
+        sealed = block.get(key)
+        # A browser writes a large whole double with other digits: compare the doubles.
+        if _as_double(sealed) != value:
+            faults.append(f"state {name}: sealed {key} {sealed!r}, its samples give {value:.17g}")
+    return faults
+
+
+def _statistic_faults(expectation: Mapping[str, Any], *, rounded: bool) -> list[str]:
+    """Name every sealed statistic that the sealed spike events do not give."""
+    sealed = expectation.get("statistics")
+    if not isinstance(sealed, Mapping):
+        return ["statistics: missing or not an object"]
+    try:
+        given = spike_statistics(
+            expectation["spikes"], float(expectation["dt"]), int(expectation["n_steps"])
+        )
+    except (KeyError, OverflowError, TypeError, ValueError, AuthoredRefusal):
+        return ["statistics: the sealed steps give no firing rate"]
+    faults = []
+    for key, bound in _ROUNDED_STATISTICS.items():
+        want, got = sealed.get(key), given[key]
+        number = _as_double(want)
+        if number is None or got is None:
+            agrees = want is None and got is None
+        else:
+            agrees = math.isclose(number, got, rel_tol=1e-9, abs_tol=bound if rounded else 0.0)
+        if not agrees:
+            faults.append(f"statistics: sealed {key} {want!r}, the sealed events give {got!r}")
+    return faults
+
+
+def _contradictions(expectation: Mapping[str, Any], *, rounded: bool) -> list[str]:
+    """Name every place where an expectation contradicts itself.
+
+    Packs up to version 3 may hold statistics that release 4.3.0 rounded.
+    """
+    faults = _event_faults(expectation) or _statistic_faults(expectation, rounded=rounded)
+    states = expectation.get("states")
+    if isinstance(states, Mapping):
+        for name in sorted(states):
+            faults.extend(_summary_faults(name, states[name]))
+    return faults
+
+
+def _admit_expectation(pack: Mapping[str, Any]) -> None:
+    faults = _contradictions(
+        pack["expectation"], rounded=pack["schema_version"] in _SEALED_LIMIT_VERSIONS
+    )
+    if faults:
+        raise ReplayRejected(
+            stage="schema",
+            reason=(
+                "the pack contradicts itself; the document is corrupt or was edited after it "
+                f"was written: {faults[0]}"
+            ),
+            differences=faults,
         )
 
 
@@ -542,7 +664,7 @@ def _admit_request(pack: Mapping[str, Any]) -> dict[str, Any]:
     if source == "ode":
         if not request.get("equations"):
             raise ReplayRejected(stage="request", reason="an equation pack carries no equations")
-    elif not request.get("name"):
+    elif not isinstance(request.get("name"), str) or not request["name"]:
         raise ReplayRejected(stage="request", reason="a model pack carries no model name")
     elif request["name"] in CATALOGUE_CURRENT_DEFAULTS:
         # Earlier packs used the original catalogue current when they omitted it.
@@ -662,7 +784,20 @@ def verify_replay_pack(
         unadmitted runtime drift.
     """
     document = _require_mapping(pack)
+    try:
+        return _admission(document, allow_runtime_drift=allow_runtime_drift, max_steps=max_steps)
+    except RecursionError as exc:
+        raise ReplayRejected(
+            stage="schema", reason="the pack nests its values deeper than any run does"
+        ) from exc
+
+
+def _admission(
+    document: Mapping[str, Any], *, allow_runtime_drift: bool, max_steps: int
+) -> ReplayAdmission:
+    """Make the checks of :func:`verify_replay_pack` one after the other."""
     _admit_schema(document)
+    _admit_expectation(document)
     request = _admit_request(document)
     runtime_differences = _admit_runtime(document, allow_runtime_drift=allow_runtime_drift)
     try:
@@ -719,6 +854,38 @@ def verify_replay_pack(
     )
 
 
+def _trace_deviation(want: object, got: Mapping[str, Any]) -> tuple[str, float | None]:
+    """Return why two traces cannot be compared, and how far the samples of others are apart.
+
+    Without a reason and without a deviation both traces have the same digest.
+    """
+    if not isinstance(want, Mapping):
+        return "the sealed trace is not an object", None
+    if want.get("n_samples") != got["n_samples"]:
+        return f"{got['n_samples']} samples replayed, {want.get('n_samples')} sealed", None
+    if "samples" not in want:
+        same = want.get("sha256") == got["sha256"]
+        return "" if same else "digest differs; full sealed samples unavailable", None
+    wanted = _as_doubles(want["samples"])
+    actual = _as_doubles(got["samples"])
+    if wanted is None or actual is None:
+        return "malformed samples", None
+    if wanted.ndim == 0 or wanted.shape[0] != want["n_samples"] or not _comparable(wanted, actual):
+        return "invalid sample shape or non-finite values", None
+    if _sha256_floats(want["samples"]) != want.get("sha256"):
+        return "sealed samples do not match their digest", None
+    if want["sha256"] == got["sha256"]:
+        return "", None
+    return "", float(np.max(np.abs(actual - wanted), initial=0.0))
+
+
+def _comparable(wanted: npt.NDArray[np.float64], actual: npt.NDArray[np.float64]) -> bool:
+    """Return whether two arrays have one shape and finite values only."""
+    return bool(
+        wanted.shape == actual.shape and np.isfinite(wanted).all() and np.isfinite(actual).all()
+    )
+
+
 def _compare_states(
     sealed: Mapping[str, Any], observed: Mapping[str, Any], *, tolerance: float
 ) -> tuple[list[str], float, bool]:
@@ -735,38 +902,11 @@ def _compare_states(
     differences.extend(f"state {name} absent from the replay" for name in missing)
     differences.extend(f"state {name} not in the pack" for name in extra)
     for name in sorted(set(sealed) & set(observed)):
-        want = sealed[name]
-        got = observed[name]
-        if want["n_samples"] != got["n_samples"]:
-            differences.append(
-                f"state {name}: {got['n_samples']} samples replayed, {want['n_samples']} sealed"
-            )
+        fault, deviation = _trace_deviation(sealed[name], observed[name])
+        if fault:
+            differences.append(f"state {name}: {fault}")
+        if deviation is None:
             continue
-        if "samples" not in want:
-            if want["sha256"] != got["sha256"]:
-                differences.append(f"state {name}: digest differs; full sealed samples unavailable")
-            continue
-        try:
-            wanted = np.asarray(want["samples"], dtype=np.float64)
-            actual = np.asarray(got["samples"], dtype=np.float64)
-        except (TypeError, ValueError):
-            differences.append(f"state {name}: malformed samples")
-            continue
-        if (
-            wanted.shape != actual.shape
-            or wanted.ndim == 0
-            or wanted.shape[0] != want["n_samples"]
-            or not np.isfinite(wanted).all()
-            or not np.isfinite(actual).all()
-        ):
-            differences.append(f"state {name}: invalid sample shape or non-finite values")
-            continue
-        if _sha256_floats(want["samples"]) != want["sha256"]:
-            differences.append(f"state {name}: sealed samples do not match their digest")
-            continue
-        if want["sha256"] == got["sha256"]:
-            continue
-        deviation = float(np.max(np.abs(actual - wanted), initial=0.0))
         worst = max(worst, deviation)
         if tolerance == 0.0 or deviation > tolerance:
             differences.append(
@@ -775,6 +915,45 @@ def _compare_states(
         else:
             tolerated = True
     return differences, worst, tolerated
+
+
+def _state_blocks(
+    expectation: Mapping[str, Any],
+) -> tuple[dict[str, Mapping[str, Any]], list[str]]:
+    """Return the four blocks of states of an expectation, and name those that are no object."""
+    blocks: dict[str, Mapping[str, Any]] = {}
+    faults = []
+    for key in ("states", "vector_states", "initial_state", "final_state"):
+        block = expectation.get(key) or {}
+        if not isinstance(block, Mapping):
+            faults.append(f"{key}: not an object")
+            block = {}
+        blocks[key] = block
+    return blocks, faults
+
+
+def _compare_snapshot(
+    key: str, sealed: Mapping[str, Any], observed: Mapping[str, Any], *, tolerance: float
+) -> tuple[list[str], float]:
+    """Compare the variables at the start or the end of a run; return the largest deviation too."""
+    differences = []
+    worst = 0.0
+    for name in sorted(set(sealed) | set(observed)):
+        want = sealed.get(name)
+        got = observed.get(name)
+        if want is None or got is None:
+            differences.append(f"{key}: variable {name} present on one side only")
+            continue
+        wanted = _as_doubles(want)
+        actual = _as_doubles(got)
+        if wanted is None or actual is None or not _comparable(wanted, actual):
+            differences.append(f"{key}.{name}: invalid shape or non-finite values")
+            continue
+        deviation = float(np.max(np.abs(actual - wanted), initial=0.0))
+        worst = max(worst, deviation)
+        if deviation > tolerance:
+            differences.append(f"{key}.{name}: {got!r} replayed, {want!r} sealed")
+    return differences, worst
 
 
 def compare_to_expectation(
@@ -813,7 +992,7 @@ def compare_to_expectation(
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ReplayRejected(stage="request", reason="tolerance must be finite and non-negative")
     observed = replay_expectation(result)
-    differences: list[str] = []
+    differences = _contradictions(expectation, rounded=True)
     for key in ("n_steps", "spike_count", "dt"):
         if observed[key] != expectation.get(key):
             differences.append(f"{key}: {observed[key]} replayed, {expectation.get(key)} sealed")
@@ -833,42 +1012,26 @@ def compare_to_expectation(
         )
     if observed["drive_sha256"] != expectation.get("drive_sha256"):
         differences.append("the drive samples differ from the sealed protocol")
+    sealed_blocks, block_faults = _state_blocks(expectation)
+    differences.extend(block_faults)
     state_differences, worst, traces_tolerated = _compare_states(
-        expectation.get("states") or {}, observed["states"], tolerance=tolerance
+        sealed_blocks["states"], observed["states"], tolerance=tolerance
     )
     differences.extend(state_differences)
     vector_differences, vector_worst, vectors_tolerated = _compare_states(
-        expectation.get("vector_states") or {}, observed["vector_states"], tolerance=tolerance
+        sealed_blocks["vector_states"], observed["vector_states"], tolerance=tolerance
     )
     differences.extend(f"vector {difference}" for difference in vector_differences)
     worst = max(worst, vector_worst)
     traces_tolerated = traces_tolerated or vectors_tolerated
     snapshots_tolerated = False
     for key in ("initial_state", "final_state"):
-        sealed_state = expectation.get(key) or {}
-        observed_state = observed[key]
-        for name in sorted(set(sealed_state) | set(observed_state)):
-            want = sealed_state.get(name)
-            got = observed_state.get(name)
-            if want is None or got is None:
-                differences.append(f"{key}: variable {name} present on one side only")
-                continue
-            wanted = np.asarray(want, dtype=np.float64)
-            actual = np.asarray(got, dtype=np.float64)
-            if (
-                wanted.shape != actual.shape
-                or not np.isfinite(wanted).all()
-                or not np.isfinite(actual).all()
-            ):
-                differences.append(f"{key}.{name}: invalid shape or non-finite values")
-                continue
-            deviation = float(np.max(np.abs(actual - wanted), initial=0.0))
-            worst = max(worst, deviation)
-            if deviation > tolerance:
-                differences.append(f"{key}.{name}: {got!r} replayed, {want!r} sealed")
-            elif deviation > 0.0:
-                snapshots_tolerated = True
-                worst = max(worst, deviation)
+        snapshot_differences, deviation = _compare_snapshot(
+            key, sealed_blocks[key], observed[key], tolerance=tolerance
+        )
+        differences.extend(snapshot_differences)
+        worst = max(worst, deviation)
+        snapshots_tolerated = snapshots_tolerated or 0.0 < deviation <= tolerance
     # "match" means the replay reproduced the sealed values, not that a
     # deviation happened to fall inside the tolerance the caller allowed.
     exact = not (traces_tolerated or snapshots_tolerated)
@@ -971,7 +1134,7 @@ def load_replay_pack(path: Path) -> dict[str, Any]:
         )
     try:
         document = json.loads(resolved.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (RecursionError, ValueError) as exc:  # no text, no JSON, or a number too long to read
         raise ReplayRejected(stage="schema", reason="the replay pack is not valid JSON") from exc
     return dict(_require_mapping(document))
 

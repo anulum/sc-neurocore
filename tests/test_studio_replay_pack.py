@@ -1065,7 +1065,7 @@ class TestPublicRunner:
         if mode == "json":
             args.append("--json")
         elif mode == "mismatch":
-            pack["expectation"]["spike_count"] += 1
+            pack["expectation"]["drive_sha256"] = "0" * 64
         elif mode in {"refusal", "drift"}:
             pack["environment"]["platform"] = "different-platform"
             if mode == "drift":
@@ -1085,7 +1085,7 @@ class TestPublicRunner:
             assert json.loads(captured.err)["stage"] == "runtime"
         elif mode == "mismatch":
             assert status == 1
-            assert "spike_count" in captured.out
+            assert "the drive samples differ" in captured.out
         else:
             assert status == 0
             assert (
@@ -1138,13 +1138,13 @@ class TestPublicRunner:
     def test_a_mismatch_exits_one_and_names_the_difference(self, tmp_path: Path) -> None:
         """A mismatch exits 1 and names the differing field."""
         pack = build_replay_pack(LAPICQUE)
-        pack["expectation"]["spike_count"] += 1
+        pack["expectation"]["drive_sha256"] = "0" * 64
 
         completed = self._run_runner(tmp_path, pack)
 
         assert completed.returncode == 1
         assert "verdict: mismatch" in completed.stdout
-        assert "spike_count" in completed.stdout
+        assert "the drive samples differ" in completed.stdout
 
     def test_a_refusal_exits_two_with_a_structured_reason(self, tmp_path: Path) -> None:
         """A refusal exits 2 with a structured JSON reason on stderr."""

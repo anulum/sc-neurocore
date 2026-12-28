@@ -2615,6 +2615,7 @@ jobs:
           COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage run \
             --rcfile="$profile" \
             -m pytest tests/test_studio_replay_pack.py tests/test_studio_replay_pack_cli.py \
+            tests/test_studio_replay_pack_contradictions.py \
             tests/test_studio_native_clock_replay.py \
             tests/test_studio_catalogue_drive_defaults.py::test_replay_seals_default_current_and_preserves_an_old_implicit_drive\
             tests/test_studio_codegen_export.py tests/test_studio_endpoints_codegen.py \

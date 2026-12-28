@@ -208,13 +208,21 @@ is another model, and no option admits it.
 
 | Stage | Refused when |
 |---|---|
-| `schema` | Unsupported pack version, a missing block, a document whose sealed digest does not describe its own specification, an unreadable or oversized file |
+| `schema` | Unsupported pack version, a missing block, a document whose sealed digest does not describe its own specification, an expectation that contradicts itself, an unreadable or oversized file |
 | `request` | The pack carries a request field this contract does not execute |
 | `identity` | The sealed request no longer resolves here, or resolves to a different experiment |
 | `revision` | The model's own revision differs; for a revised descriptor alone only if drift was not admitted |
 | `runtime` | The sealed environment is not this one, and drift was not admitted |
 
 Nothing runs until every refusal has been ruled out.
+
+An expectation says some things twice, and both have to agree: the spike events with
+their digest and their number, the first, last, smallest and largest value of a scalar
+trace with its samples, and the three run statistics with the spike events. A pack
+where they do not agree was damaged or edited after it was written, so it is refused
+with every place named in `differences`, and never reported as a match. A number that
+a double cannot hold is refused in the same way. Release 4.3.0
+rounded the statistics; packs up to version 3 may differ by that rounding.
 
 Simulation, graph execution and analysis refusals carry deliberately authored
 reasons. Constructor and equation-parser faults use fixed sentences; numerical
@@ -241,7 +249,7 @@ that number; unchanged endpoints or extrema cannot hide an interior difference. 
 states are compared per variable. A verdict of `match` means the digests agree;
 `match-within-tolerance` means they did not and the deviation was accepted.
 
-New exports use v3. Studio converts native seconds to milliseconds and counts
+New exports use v4. Studio converts native seconds to milliseconds and counts
 complete steps using decimal inputs. For example, 0.3 ms at 0.1 ms per step
 yields three samples. A step contributes one spike if any unit emits a discrete
 event. Continuous rates, voltages and population activity do not count as
@@ -254,7 +262,7 @@ For `HuberBraunNeuron` and `StochasticIFNeuron`, supply a seed from 0 through
 seed. A historical run without a recorded seed cannot be reproduced reliably
 and Studio refuses to claim a match.
 
-Both v2 and v3 carry full samples bound to each trace digest. Missing raw trajectories
+Versions 2 to 4 carry full samples bound to each trace digest. Missing raw trajectories
 or omitted vector histories refuse export, as do packs exceeding the reader's
 32 MiB size limit. Existing v1 packs without samples can establish exact digest
 agreement only: a differing digest is a mismatch, even with a positive tolerance.

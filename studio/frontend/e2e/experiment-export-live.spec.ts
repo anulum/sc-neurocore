@@ -438,16 +438,18 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
   // A pack whose expectation no longer describes the run is reported, not
   // rounded away.
   // `expectation` travels opaquely to the Python runner, so its fields are
-  // `unknown` here. Reading the count through a check rather than a cast keeps
-  // the tamper honest: if the pack stops carrying a numeric spike count, this
-  // fails loudly instead of writing `NaN` into the file and asserting on it.
-  const spikeCount = saved.expectation.spike_count;
-  if (typeof spikeCount !== "number") {
-    throw new TypeError(`the pack's expectation carries no numeric spike_count: ${typeof spikeCount}`);
+  // `unknown` here. Reading the digest through a check rather than a cast keeps
+  // the tamper honest: if the pack stops carrying the digest of its drive, this
+  // fails loudly instead of adding a field that nothing compares. The digest is
+  // the one place that no other part of the pack contradicts; an edit that does
+  // contradict the pack is refused before it runs.
+  const driveDigest = saved.expectation.drive_sha256;
+  if (typeof driveDigest !== "string") {
+    throw new TypeError(`the pack's expectation carries no drive digest: ${typeof driveDigest}`);
   }
   const tampered: ReplayPack = {
     ...saved,
-    expectation: { ...saved.expectation, spike_count: spikeCount + 3 },
+    expectation: { ...saved.expectation, drive_sha256: "0".repeat(driveDigest.length) },
   };
   const tamperedPath = testInfo.outputPath("tampered.json");
   writeFileSync(tamperedPath, JSON.stringify(tampered), "utf-8");

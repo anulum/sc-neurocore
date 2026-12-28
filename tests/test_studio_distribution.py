@@ -543,7 +543,7 @@ for index, pack in enumerate(packs):
         if form == "script":
             assert namespace["REQUEST"] == pack["request"]
             assert namespace["EXPERIMENT_SHA256"] == pack["experiment_sha256"]
-    pack["expectation"]["spike_count"] += 1
+    pack["expectation"]["drive_sha256"] = "0" * 64
     assert replay_pack(pack)["verdict"] == "mismatch"
 print("five catalogue models replay exactly; both script forms reproduce full traces; tampering rejected")
 """
