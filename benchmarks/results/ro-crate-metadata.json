@@ -5564,9 +5564,9 @@
       "@id": "yosys_synth.json",
       "@type": "File",
       "name": "yosys_synth.json",
-      "contentSize": "1828",
+      "contentSize": "9072",
       "encodingFormat": "application/json",
-      "sha256": "aed63b31c150eec833a6ac3d99b8554b5f10ee93204025d1bb828134860c1cc0"
+      "sha256": "80d5777341e6fa292e2240baa8beba821deff3bbdf43d4eb800b277201de80f2"
     },
     {
       "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/_benchmark_context.py",

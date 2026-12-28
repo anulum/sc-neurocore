@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6624
+expected_file_count = 6628
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1435,6 +1435,14 @@ rationale = "Start the migration verifier on small checkpoints: an equal pair, a
 [[file]]
 path = "tests/test_tools/test_workflow_push_triggers.py"
 rationale = "Check that no workflow runs twice for the same commit of a pull request."
+
+[[file]]
+path = "tests/test_tools/test_yosys_synth_matrix.py"
+rationale = "The hosted synthesis partitions must cover every requested top once and preserve native failures when reports are combined."
+
+[[file]]
+path = "tests/test_tools/test_yosys_synth_targets.py"
+rationale = "Compare the synthesised designs with the available RTL and retain the measured circuit parameters through collection."
 
 [[file]]
 path = "tests/test_triplet_stdp.py"
@@ -26555,3 +26563,11 @@ rationale = "Explain the reference byte counts, bit padding, paired readers and 
 [[file]]
 path = "tests/test_waveform_codec_example.py"
 rationale = "Verify full packet rates, clock boundaries and the exact positions of decoded events."
+
+[[file]]
+path = "tools/yosys_synth_report.py"
+rationale = "The native cell table must identify the measured design and account for each cell before its resources enter the synthesis report."
+
+[[file]]
+path = "tools/yosys_synth_targets.py"
+rationale = "The Xilinx source lists, hardware parameters and scheduling estimates define which circuits the hosted synthesis measures."

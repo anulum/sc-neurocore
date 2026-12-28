@@ -623,29 +623,92 @@ and is faster at 10,000 neurons. V21 stores only the connections too; no record 
 
 ## 12. FPGA Resource Utilization
 
-Synthesis tooling (`tools/yosys_synth.py`) targets Xilinx 7-series via Yosys
-`synth_xilinx`. Run from the repository root with Yosys on PATH.
+Run the Xilinx 7-series mapping from the repository root. The full run
+requires Python with NumPy, Yosys and sv2v on PATH. CI installs the locked
+runtime dependencies and uses the verified HDL toolchain. The Tcl entry
+point runs the same Python command for a single module.
 
 ```bash
+python -m pip install --require-hashes --only-binary=:all: -r requirements/runtime.txt
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown
+python tools/yosys_synth.py --module sc_async_fifo --markdown
+MODULE=sc_async_fifo yosys -c tools/yosys_synth.tcl
 ```
 
-Each Yosys run starts with a 120-second reference limit. The runner scales
-that limit by the current load per available processor, with a minimum
-factor of one and a ceiling of four hours. A timeout marks the module
-`TIMEOUT` in the console and Markdown table. The JSON row has `ok: false`
-and gives the limit in `error`. The command writes the report and exits
-with code 1 even when other modules succeeded.
+CI distributes the inventory over eight independent jobs. It assigns the
+most expensive designs first, using the CPU time of earlier synthesis runs.
+The collector checks the target, tool versions and configuration of each
+design. It rejects duplicate, missing or unexpected modules and restores
+the inventory order.
 
-CI requires a result for every selected module. It uploads the current
-run’s JSON report even when a module fails. For local runs without a
-SystemVerilog converter, `--allow-skips` accepts a partial report if at
-least one module succeeds and none times out.
+The combined artifact is `yosys-synth-results`. Individual shard reports
+are retained for one day for diagnosis. To reproduce the split locally,
+use a fresh directory and keep the combined file outside that directory.
 
-The default targets are `sc_bitstream_encoder`, `sc_lif_neuron`,
-`sc_bitstream_synapse`, `sc_dotproduct_to_current`, `sc_firing_rate_bank`,
-`sc_axil_cfg`, `sc_dense_layer_core`, `sc_dense_layer_top`,
-`sc_dense_matrix_layer` and `sc_neurocore_top`.
+```bash
+mkdir synthesis-parts
+for i in 1 2 3 4 5 6 7 8; do
+    python tools/yosys_synth.py --shard "$i/8" --json "synthesis-parts/$i.json"
+done
+python tools/yosys_synth.py --merge synthesis-parts --json yosys_synth.json --markdown
+```
+
+The inventory covers 43 top-level designs in the root HDL directory,
+`adc_to_spike_quantiser` and six event-driven SHD modules. Each command
+reads only the files required by the selected top. The three clock-domain
+crossing circuits share one source file. The event core uses the memory
+and clock bindings in `hdl/shd_event/xilinx_7series.f`. The two clock
+pass-throughs can use only I/O buffers and report zero LUTs and registers.
+The runner checks the top name and cell total in the final Yosys table.
+
+Four designs use parameters from hardware tests and benchmarks. The
+counts describe the sizes below. They cannot be extrapolated to the
+64-input, 32-output defaults. All dense designs keep their arithmetic
+widths, including the accumulators and overflow checks.
+
+| Design | Measured configuration |
+|---|---|
+| `sc_aer_router` | 4 sources, 16 targets, fanout 8, 8-bit data and timestamps, 2-bit priority, queue depth 4, deadline 1,000 cycles |
+| `sc_block_floating_dense` | 5 inputs, 2 outputs, 3 weights per block, including a partial final block |
+| `sc_mixed_precision_dense` | 5 inputs, 2 outputs |
+| `sc_dense_folded_q88_core` | 8 inputs, 8 neurons, 5 lanes, including a partial final group |
+
+The graph aggregator `sc_graph_forward` uses ABC9 to merge equivalent
+nodes before LUT mapping. The delay layer `sc_dcls_layer_core` maps
+directly for area. With the Yosys build used in CI, both designs retain
+the final ABC9 equivalence check. The other designs use the default
+Xilinx mapping. A row with a non-default setting has a `configuration`
+field in the JSON report. The Markdown output lists the same settings
+below the resource table.
+
+For `sc_shd_int_core`, the runner uses the thresholds, membrane widths,
+weights and delays of `hdl/fixtures/shd_int_network.json`. A successful
+row records the SHA-256 digest of the network bytes used to build the
+ROMs. The collector compares it with the local fixture and rejects a
+mismatch. The runner removes the five ROM files, converted RTL and
+mapping workspace after each run.
+
+The legacy `sc_dense_int8_sparse`, `sc_shd_top` and `sc_shd_axi_wrapper`
+lack a synthesis path for loading the trained weights or delays. Reporting
+their optimised uninitialised logic would misrepresent a working network.
+Simulation benches, formal and equivalence harnesses, the iCE40 variant
+and alternative ASIC and generic memory bindings lie outside this target.
+
+The reference time for a module is 120 seconds unless its measured cost
+requires a higher budget in `tools/yosys_synth.py`. Each CI worker has a
+60-minute deadline including setup. For synthesis, the runner scales
+the per-module limit by load per available processor, up to four hours.
+A timeout produces `TIMEOUT`, an unsuccessful mapping produces `ERROR`,
+and a missing sv2v converter produces `SKIP`. The JSON row records
+`ok: false` and the reason in `error`. CI requires every selected
+module to succeed and retains the current report on a failed run.
+For local use, `--allow-skips` permits a missing converter only if at
+least one module succeeds. A timeout, failed conversion or synthesis
+error still returns 1.
+
+The reported LUTs, flip-flops, RAM blocks and DSPs are mapped resources.
+Device fit, routing, clock frequency and behaviour on a board require
+separate checks.
 
 ---
 
@@ -706,10 +769,10 @@ python benchmarks/snn_comparison.py --all --sim-ms 1000 --json results.json --ma
 # Advanced modules
 python benchmarks/benchmark_advanced_modules.py
 
-# FPGA synthesis (requires yosys in PATH)
+# Xilinx 7-series synthesis with Yosys, sv2v and NumPy
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown
 
-# Local partial reports still fail on a synthesis timeout.
+# Local runs may skip designs requiring a missing sv2v converter.
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown --allow-skips
 ```
 

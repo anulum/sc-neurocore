@@ -93,6 +93,408 @@
       "dsp": 37,
       "ok": true,
       "error": ""
+    },
+    {
+      "module": "sc_aer_encoder",
+      "luts": 414,
+      "ffs": 152,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_aer_priority_queue",
+      "luts": 1365,
+      "ffs": 684,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_aer_router",
+      "luts": 359,
+      "ffs": 156,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "parameters": {
+          "N_SRC": 4,
+          "N_TGT": 16,
+          "MAX_FANOUT": 8,
+          "DATA_WIDTH": 8,
+          "TIMESTAMP_WIDTH": 8,
+          "PRIO_WIDTH": 2,
+          "PRIORITY_ENABLED": 1,
+          "QUEUE_DEPTH": 4,
+          "MAX_LATENCY_CYCLES": 1000
+        }
+      }
+    },
+    {
+      "module": "sc_axil_cfg_param",
+      "luts": 208,
+      "ffs": 548,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_axis_interface",
+      "luts": 3,
+      "ffs": 132,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_axonal_delay",
+      "luts": 77,
+      "ffs": 36,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_block_floating_dense",
+      "luts": 7221,
+      "ffs": 192,
+      "bram": 0,
+      "dsp": 20,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "parameters": {
+          "N_INPUTS": 5,
+          "N_OUTPUTS": 2,
+          "BLOCK_SIZE": 3
+        }
+      }
+    },
+    {
+      "module": "sc_sync_2ff",
+      "luts": 0,
+      "ffs": 2,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_gray_counter",
+      "luts": 2,
+      "ffs": 7,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_async_fifo",
+      "luts": 15,
+      "ffs": 38,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_cordiv",
+      "luts": 1,
+      "ffs": 1,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_dcls_axonal_delay",
+      "luts": 74,
+      "ffs": 36,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_dcls_tent_kernel",
+      "luts": 5054,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 12,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_dcls_layer_core",
+      "luts": 30186,
+      "ffs": 109,
+      "bram": 0,
+      "dsp": 12,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "abc9_script": "+&if {W} {D} {R} -a -v"
+      }
+    },
+    {
+      "module": "sc_decorrelator",
+      "luts": 461,
+      "ffs": 132,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_dense_folded_q88_core",
+      "luts": 3583,
+      "ffs": 75,
+      "bram": 0,
+      "dsp": 52,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "parameters": {
+          "N_INPUTS": 8,
+          "N_NEURONS": 8
+        }
+      }
+    },
+    {
+      "module": "sc_dma_controller",
+      "luts": 86,
+      "ffs": 88,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_edt_controller",
+      "luts": 45,
+      "ffs": 7,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_event_neuron",
+      "luts": 82,
+      "ffs": 24,
+      "bram": 0,
+      "dsp": 1,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_graph_forward",
+      "luts": 14852,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 16,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "abc9_script": "+&scorr; &sweep; &if {W} {D} {R} -v"
+      }
+    },
+    {
+      "module": "sc_halton16_source",
+      "luts": 0,
+      "ffs": 33,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_kuramoto_step",
+      "luts": 1029,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 10,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_masking_shield",
+      "luts": 32,
+      "ffs": 33,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_mixed_precision_dense",
+      "luts": 1730,
+      "ffs": 162,
+      "bram": 0,
+      "dsp": 20,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "parameters": {
+          "N_INPUTS": 5,
+          "N_OUTPUTS": 2
+        }
+      }
+    },
+    {
+      "module": "sc_mux_add",
+      "luts": 1,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_precision_envelope_guard",
+      "luts": 393,
+      "ffs": 33,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_precision_overflow_trap",
+      "luts": 2,
+      "ffs": 1,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_rstdp_synapse",
+      "luts": 219,
+      "ffs": 89,
+      "bram": 0,
+      "dsp": 5,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_shd_int_core",
+      "luts": 42975,
+      "ffs": 13681,
+      "bram": 1,
+      "dsp": 2,
+      "ok": true,
+      "error": "",
+      "configuration": {
+        "network": "hdl/fixtures/shd_int_network.json",
+        "network_sha256": "3aea9e6d9a36ebe64b6bd0dcb58fa46d04959ac794fd88c8b2b57ce54bab20f7"
+      }
+    },
+    {
+      "module": "sc_softmax_attention",
+      "luts": 5773,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 44,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_stdp_synapse",
+      "luts": 113,
+      "ffs": 65,
+      "bram": 0,
+      "dsp": 3,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_tmr_voter",
+      "luts": 46,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_vmin_lif_neuron",
+      "luts": 110,
+      "ffs": 17,
+      "bram": 0,
+      "dsp": 2,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "adc_to_spike_quantiser",
+      "luts": 459,
+      "ffs": 139,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "OPENROAD_CLKGATE",
+      "luts": 0,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_cg",
+      "luts": 0,
+      "ffs": 0,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_lanes",
+      "luts": 6882,
+      "ffs": 7968,
+      "bram": 0,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_mem",
+      "luts": 76,
+      "ffs": 68,
+      "bram": 4,
+      "dsp": 0,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_shd_event_p",
+      "luts": 12617,
+      "ffs": 13106,
+      "bram": 23,
+      "dsp": 6,
+      "ok": true,
+      "error": ""
+    },
+    {
+      "module": "sc_shd_event_axi",
+      "luts": 15062,
+      "ffs": 13991,
+      "bram": 23,
+      "dsp": 6,
+      "ok": true,
+      "error": ""
     }
   ]
 }

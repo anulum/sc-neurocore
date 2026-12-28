@@ -62,16 +62,27 @@ on aarch64 targets (`engine/src/simd/neon.rs`).
 
 ## FPGA synthesis (Yosys)
 
-`benchmarks/results/yosys_synth.json` records ten modules mapped to Xilinx
-7-series using Yosys 0.70+post, sv2v 0.0.13 and `synth_xilinx -flatten`.
+`benchmarks/results/yosys_synth.json` records 50 designs mapped to Xilinx
+7-series with Yosys 0.70+post, sv2v 0.0.13 and `synth_xilinx -flatten`.
+The table shows selected designs. The [synthesis settings](BENCHMARKS.md#12-fpga-resource-utilization)
+give the full parameters for each non-default configuration.
 
-| Module | LUTs | FFs | DSP |
-|---|---:|---:|---:|
-| `sc_dense_layer_top` | 512 | 259 | 10 |
-| `sc_neurocore_top` | 1,459 | 1,239 | 37 |
+| Module | Configuration | LUTs | FFs | DSP |
+|---|---|---:|---:|---:|
+| `sc_dense_layer_top` | Default | 512 | 259 | 10 |
+| `sc_neurocore_top` | Default | 1,459 | 1,239 | 37 |
+| `sc_aer_router` | 4 sources, 16 targets, priority queue | 359 | 156 | 0 |
+| `sc_block_floating_dense` | 5 inputs, 2 outputs, block size 3 | 7,221 | 192 | 20 |
+| `sc_dense_folded_q88_core` | 8 inputs, 8 neurons, 5 lanes | 3,583 | 75 | 52 |
+| `sc_mixed_precision_dense` | 5 inputs, 2 outputs | 1,730 | 162 | 20 |
+| `sc_sync_2ff` | Default | 0 | 2 | 0 |
+| `sc_gray_counter` | Default | 2 | 7 | 0 |
+| `sc_async_fifo` | Default | 15 | 38 | 0 |
+| `sc_rstdp_synapse` | Default | 219 | 89 | 5 |
 
-These are synthesis estimates without place and route; no timing (Fmax) is
-recorded. An Artix-7 100T has 63,400 LUTs.
+These counts describe the mapped netlists for the sizes shown. Clock
+frequency and device fit require placement and routing. An Artix-7 100T
+has 63,400 LUTs.
 
 ## Fault tolerance
 

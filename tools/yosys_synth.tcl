@@ -6,32 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Yosys synthesis of one chosen HDL module for Xilinx 7-series
 
-# Yosys synthesis script for SC-NeuroCore HDL modules
-# Targets Xilinx 7-series (Artix-7) via synth_xilinx
+# Usage: MODULE=sc_lif_neuron yosys -c tools/yosys_synth.tcl
 #
-# Usage: yosys -s tools/yosys_synth.tcl -D MODULE=sc_lif_neuron
-#
-# The MODULE variable selects which top-level to synthesize.
-# Resource utilization is printed via 'stat' at the end.
-
-if {![info exists ::env(MODULE)]} {
-    set mod "sc_lif_neuron"
-} else {
+# Keep source selection, ROM preparation, timeout handling and cleanup
+# identical to the command-line runner. Tcl propagates a failed child.
+set mod sc_lif_neuron
+if {[info exists ::env(MODULE)]} {
     set mod $::env(MODULE)
 }
-
-set hdl_dir [file join [file dirname [info script]] .. hdl]
-
-# Read all HDL sources (modules may instantiate each other)
-foreach f [glob -directory $hdl_dir *.v] {
-    set basename [file tail $f]
-    # Skip testbenches
-    if {[string match "tb_*" $basename]} continue
-    read_verilog $f
-}
-
-# Synthesize for Xilinx 7-series
-synth_xilinx -top $mod -flatten
-
-# Print resource utilization
-stat
+set runner [file join [file dirname [file normalize [info script]]] yosys_synth.py]
+exec python3 $runner --module=$mod --markdown >@stdout 2>@stderr

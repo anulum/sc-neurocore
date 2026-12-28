@@ -24,8 +24,15 @@ on:
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
       - "tools/yosys_synth.*"
+      - "tools/yosys_synth_report.py"
+      - "tools/yosys_synth_targets.py"
       - "tools/host_limits.py"
+      - "tools/cosim_shd_event_core.py"
+      - "tools/shd_int_reference.py"
+      - "requirements/runtime.txt"
       - "tests/test_tools/test_yosys_synth.py"
+      - "tests/test_tools/test_yosys_synth_matrix.py"
+      - "tests/test_tools/test_yosys_synth_targets.py"
       - "tools/formal*.py"
       - "tests/test_tools/test_formal*.py"
   pull_request:
@@ -34,8 +41,15 @@ on:
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
       - "tools/yosys_synth.*"
+      - "tools/yosys_synth_report.py"
+      - "tools/yosys_synth_targets.py"
       - "tools/host_limits.py"
+      - "tools/cosim_shd_event_core.py"
+      - "tools/shd_int_reference.py"
+      - "requirements/runtime.txt"
       - "tests/test_tools/test_yosys_synth.py"
+      - "tests/test_tools/test_yosys_synth_matrix.py"
+      - "tests/test_tools/test_yosys_synth_targets.py"
       - "tools/formal*.py"
       - "tests/test_tools/test_formal*.py"
 
@@ -51,11 +65,15 @@ jobs:
       contents: read
     uses: ./.github/workflows/hdl-toolchain.yml
 
-  synthesize:
+  synthesize-part:
     if: github.event_name != 'push' || github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     needs: [hdl-toolchain]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     permissions:
       contents: read
     steps:
@@ -90,11 +108,72 @@ jobs:
         with:
           python-version: "3.14.11"
 
+      - name: Install locked dependencies for the trained SHD network
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/runtime.txt
+
       - name: Run synthesis (Xilinx 7-series target)
         id: synthesis
         env:
           COLUMNS: "4096"
-        run: python tools/yosys_synth.py --json "$RUNNER_TEMP/yosys_synth.json" --markdown
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: |
+          python tools/yosys_synth.py --shard "$SHARD/$SHARDS" \
+            --json "$RUNNER_TEMP/yosys_synth-$SHARD.json" --markdown
+
+      - name: Upload the current synthesis shard
+        if: ${{ !cancelled() && (steps.synthesis.outcome == 'success' || steps.synthesis.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: yosys-synth-part-${{ matrix.shard }}
+          path: ${{ runner.temp }}/yosys_synth-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  synthesize:
+    if: ${{ !cancelled() && (github.event_name != 'push' || github.ref_type != 'tag') }}
+    needs: [hdl-toolchain, synthesize-part]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: yosys-synth-part-*
+          path: ${{ runner.temp }}/synthesis-parts
+
+      - name: Check every top and combine the measurements
+        id: synthesis
+        env:
+          SDK: ${{ needs.hdl-toolchain.result }}
+          PARTS: ${{ needs.synthesize-part.result }}
+        run: |
+          set -euo pipefail
+          test "$SDK" = success
+          downloads="$RUNNER_TEMP/synthesis-parts"
+          parts="$RUNNER_TEMP/numbered-parts"
+          mkdir "$parts"
+          for i in {1..8}; do
+            shard="$downloads/yosys-synth-part-$i"
+            mv "$shard/yosys_synth-$i.json" "$parts/$i.json"
+            rmdir "$shard"
+          done
+          rmdir "$downloads"
+          python tools/yosys_synth.py --merge "$parts" \
+            --json "$RUNNER_TEMP/yosys_synth.json" --markdown
+          test "$PARTS" = success
 
       - name: Upload synthesis results
         if: ${{ !cancelled() && (steps.synthesis.outcome == 'success' || steps.synthesis.outcome == 'failure') }}

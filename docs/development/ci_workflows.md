@@ -47,7 +47,7 @@ This text was part of the repository README until the README became a short land
 | **studio-desktop-installation.yml** | Studio Linux installation acceptance on two complete bundles prepared elsewhere, by hand |
 | **studio-desktop-runtime.yml** | Shared pinned inputs and standalone runtime assembly checks, required by CI |
 | **studio-desktop-bundle.yml** | Two complete bundles of this source with every delivery and installer test, called by the runtime workflow |
-| **yosys-synth.yml** | Yosys HDL synthesis verification; a manual run can also run and time every SymbiYosys job |
+| **yosys-synth.yml** | Maps 50 Xilinx designs across eight jobs and checks the combined Yosys report. A manual run can also run and time every SymbiYosys job. |
 | **stale.yml** | Auto-label and close stale issues |
 
 A commit of a pull request starts each workflow once. A workflow that reacts to pull requests
