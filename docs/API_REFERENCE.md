@@ -38840,6 +38840,10 @@ weights, each counted by its ``F``.
 ### Class `SNNGeneticEvolver`
 Genetic algorithm for evolving SNN weights and parameters.
 
+Children mix the weights of two parents and mutate. A layer without weights has
+nothing to mix: the elite stays, and every other place gets a new layer from the
+factory, so that the search is a random one that keeps its best.
+
 - **__init__**(layer_factory, fitness_func)
 - **evolve**(generations)
   - Run the genetic algorithm.

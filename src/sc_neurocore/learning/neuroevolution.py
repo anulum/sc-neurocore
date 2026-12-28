@@ -46,7 +46,12 @@ def _mixed_connections(first: Any, second: Any) -> Any:
 
 @dataclass
 class SNNGeneticEvolver:
-    """Genetic algorithm for evolving SNN weights and parameters."""
+    """Genetic algorithm for evolving SNN weights and parameters.
+
+    Children mix the weights of two parents and mutate. A layer without weights has
+    nothing to mix: the elite stays, and every other place gets a new layer from the
+    factory, so that the search is a random one that keeps its best.
+    """
 
     population_size: int = 20
     mutation_rate: float = 0.05
