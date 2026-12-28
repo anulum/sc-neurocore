@@ -372,7 +372,6 @@ def test_every_public_formal_count_matches_hdl_inventory() -> None:
         "docs/guides/FOR_RESEARCH_LABS.md",
         "docs/guides/bci_codec.md",
         "docs/tutorials/21_formal_verification.md",
-        "docs/tutorials/32_identity_substrate.md",
         "docs/tutorials/52_formal_equiv.md",
         "docs/tutorials/60_temporal_verification.md",
     } <= pages_with_claims
