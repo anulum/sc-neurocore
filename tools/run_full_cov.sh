@@ -147,6 +147,11 @@ if [[ -n "$shard" ]]; then
     shard_count=${BASH_REMATCH[2]}
 fi
 
+# Check supplementary traces before removing a previous aggregate.
+if $coverage && ! $list_files && ((shard_count == 1)) && [[ -n "${SCN_EXTRA_COVERAGE_DIR:-}" ]]; then
+    python tools/coverage_inputs.py --parallel "$SCN_EXTRA_COVERAGE_DIR/.coverage"
+fi
+
 # Union of shard coverage: no tests run here, so a missing shard cannot pass.
 if [[ -n "$combine_from" ]]; then
     if [[ -n "$shard" || -n "$shard_plan" || -n "$lane" ]] || ! $coverage || $list_files; then
@@ -170,6 +175,9 @@ if [[ -n "$combine_from" ]]; then
             exit 1
         fi
     done
+    # Coverage can warn and skip a damaged input while the rest still reach 100%.
+    # Check each shard before discarding the last union. Equal traces are valid.
+    python tools/coverage_inputs.py --each "${shard_files[@]}"
     rm -f "$COV_DATA" "$COV_DATA".*
     python -m coverage combine --keep "${shard_files[@]}"
     report_union

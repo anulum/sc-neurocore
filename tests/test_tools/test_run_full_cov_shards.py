@@ -30,7 +30,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from coverage import CoverageData
 from tools.ci_workflow_inventory import ci_job
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[2]
 _RUNNER = _ROOT / "tools" / "run_full_cov.sh"
@@ -48,23 +50,23 @@ include = ["src/sc_neurocore/*"]
 fail_under = 100
 """
 
-_PACKAGE = """\
-def increment(value):
-    return value + 1
-
-
-def sign(value):
-    if value:
-        return 1
-    return 0
-"""
-
+_LIMITS = Path("sc_neurocore/studio/platform/evidence_limits.py")
 _TESTS = {
-    "test_alpha.py": "from sc_neurocore import increment\n\n\n"
-    "def test_increment():\n    assert increment(1) == 2\n",
-    "test_beta.py": "from sc_neurocore import sign\n\n\n"
-    "def test_sign():\n    assert sign(1) == 1\n    assert sign(0) == 0\n",
-    "test_gamma.py": "def test_independent():\n    assert True\n",
+    "test_alpha.py": (
+        "from sc_neurocore.studio.platform.evidence_limits import parse_evidence_input_limit\n\n\n"
+        "def test_explicit_limit():\n    assert parse_evidence_input_limit('8192') == 8192\n"
+    ),
+    "test_beta.py": (
+        "import pytest\n"
+        "from sc_neurocore.studio.platform.evidence_limits import parse_evidence_input_limit\n\n\n"
+        "def test_zero_is_not_a_budget():\n"
+        "    with pytest.raises(ValueError, match='positive integer'):\n"
+        "        parse_evidence_input_limit('0')\n"
+    ),
+    "test_gamma.py": (
+        "from sc_neurocore.studio.platform.evidence_limits import parse_evidence_input_limit\n\n\n"
+        "def test_default_limit():\n    assert parse_evidence_input_limit(None) == 256 * 1024**2\n"
+    ),
 }
 
 
@@ -74,15 +76,20 @@ def project(tmp_path: Path) -> Path:
     if shutil.which("bash") is None:  # pragma: no cover - every supported host has bash
         pytest.skip("bash is not available")
     (tmp_path / "tools").mkdir()
+    shutil.copy2(_ROOT / "tools/coverage_inputs.py", tmp_path / "tools")
     shutil.copy2(_RUNNER, tmp_path / "tools" / "run_full_cov.sh")
     shutil.copy2(_ROOT / "tools" / "pytest_shards.py", tmp_path / "tools" / "pytest_shards.py")
     shutil.copy2(
         _ROOT / "tools" / "pytest_shard_plan.py", tmp_path / "tools" / "pytest_shard_plan.py"
     )
     (tmp_path / "pyproject.toml").write_text(_PYPROJECT, encoding="utf-8")
-    package = tmp_path / "src" / "sc_neurocore"
-    package.mkdir(parents=True)
-    (package / "__init__.py").write_text(_PACKAGE, encoding="utf-8")
+    # Each shard exercises a different decision of the same shipped module.
+    # Keep its package path so that coverage sees the same source across runs.
+    destination = tmp_path / "src" / _LIMITS
+    destination.parent.mkdir(parents=True)
+    for folder in _LIMITS.parents[:-1]:
+        (tmp_path / "src" / folder / "__init__.py").touch()
+    shutil.copy2(_ROOT / "src" / _LIMITS, destination)
     tests = tmp_path / "tests"
     tests.mkdir()
     for name, body in _TESTS.items():
@@ -112,7 +119,7 @@ def _run(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
         check=False,
     )
 
@@ -178,6 +185,101 @@ def test_a_missing_shard_or_an_uncovered_line_fails_the_union(project: Path) -> 
     partial = _run(project, f"--combine-from={alone}", "--expect-shards=1", "--cov-fail-under=100")
     assert partial.returncode != 0
     assert "less than fail-under=100" in partial.stdout + partial.stderr
+
+
+@pytest.mark.parametrize("damage", ["cut", "empty", "no-files", "identical"])
+def test_each_shard_must_supply_readable_measurements(project: Path, damage: str) -> None:
+    """Require both inputs even when one real run alone covers the entire package.
+
+    Parameters
+    ----------
+    project : Path
+        Isolated checkout with the shipped runner and the Studio budget parser.
+    damage : str
+        A truncated, empty, unmeasured or independently valid second trace.
+    """
+    run = _run(project, "--batch-size=3")
+    assert run.returncode == 0, run.stdout + run.stderr
+    previous = (project / ".coverage").read_bytes()
+    report = project / "coverage.xml"
+    report.unlink()
+    union = project / "union"
+    union.mkdir()
+    (union / ".coverage.shard-1").write_bytes(previous)
+    second = union / ".coverage.shard-2"
+    if damage == "no-files":
+        # Produce a real database from a run outside the measured module.
+        unrelated = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                "run",
+                "--rcfile=/dev/null",
+                "--branch",
+                f"--data-file={second}",
+                f"--include={project / 'src' / _LIMITS}",
+                "tools/coverage_inputs.py",
+                "--each",
+                str(union / ".coverage.shard-1"),
+            ],
+            cwd=project,
+            env={
+                k: v for k, v in os.environ.items() if not k.startswith(("COVERAGE_", "COV_CORE_"))
+            },
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=time_limit(60),
+        )
+        assert unrelated.returncode == 0, unrelated.stderr
+        empty = CoverageData(basename=str(second), read_only=True)
+        empty.read()
+        assert not empty.measured_files()
+    else:
+        second.write_bytes({"cut": previous[:32], "empty": b"", "identical": previous}[damage])
+    original = second.read_bytes()
+
+    result = _run(project, f"--combine-from={union}", "--expect-shards=2")
+
+    assert second.read_bytes() == original
+    if damage == "identical":
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert ET.parse(report).getroot().attrib["line-rate"] == "1"
+    else:
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert second.name in result.stderr
+        assert not report.exists()
+        assert (project / ".coverage").read_bytes() == previous
+
+
+def test_unreadable_platform_input_preserves_the_previous_union(project: Path) -> None:
+    """Reject a damaged extra trace before replacing a successful local report.
+
+    Parameters
+    ----------
+    project : Path
+        Checkout containing the isolated Studio measurements and the runner.
+    """
+    union = project / "union"
+    _run_shards(project, union, 2)
+    args = (f"--combine-from={union}", "--expect-shards=2")
+    platform = project / "platform"
+    platform.mkdir()
+    extra = {"SCN_EXTRA_COVERAGE_DIR": str(platform)}
+    shutil.copy2(union / ".coverage.shard-1", platform / ".coverage.valid")
+    good = _run(project, *args, extra=extra)
+    assert good.returncode == 0, good.stdout + good.stderr
+    previous = (project / ".coverage").read_bytes()
+    report = (project / "coverage.xml").read_bytes()
+    damaged = platform / ".coverage.damaged"
+    damaged.write_bytes(previous[:32])
+
+    result = _run(project, *args, extra=extra)
+
+    assert result.returncode == 1 and damaged.name in result.stderr
+    assert (project / ".coverage").read_bytes() == previous
+    assert (project / "coverage.xml").read_bytes() == report
 
 
 def test_wrong_shard_identity_cannot_replace_a_missing_shard(project: Path) -> None:
@@ -453,9 +555,10 @@ def test_the_union_report_leaves_out_a_pinned_file_measured_where_its_rule_did_n
         Whether the run's omit list pins the uncovered file.
     """
     (project / "src/sc_neurocore/legacy.py").write_text(_LEGACY, encoding="utf-8")
+    # Keep the default-budget decision in the shard. Import the legacy module
+    # alongside it so that its definition, but not its body, gets a real hit.
     (project / "tests/test_gamma.py").write_text(
-        "import sc_neurocore.legacy\n\n\ndef test_import():\n    assert sc_neurocore.legacy\n",
-        encoding="utf-8",
+        "import sc_neurocore.legacy\n" + _TESTS["test_gamma.py"], encoding="utf-8"
     )
     omit = f'omit = ["{_PINNED_RULE}"]\n' if pinned else ""
     (project / "pyproject.toml").write_text(
@@ -468,6 +571,10 @@ def test_the_union_report_leaves_out_a_pinned_file_measured_where_its_rule_did_n
         shard = _run(project, f"--shard={index}/2", extra=elsewhere)
         assert shard.returncode == 0, shard.stdout + shard.stderr
         shutil.copy2(project / ".coverage", union / f".coverage.shard-{index}")
+
+    raw = CoverageData(basename=str(union / ".coverage.shard-1"), read_only=True)
+    raw.read()
+    assert raw.lines("src/sc_neurocore/legacy.py") == [1]
 
     result = _run(project, f"--combine-from={union}", "--expect-shards=2", "--cov-fail-under=100")
 
@@ -500,7 +607,7 @@ def test_shared_plan_runs_real_batches_and_records_exact_modules(project: Path) 
             cwd=project,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
             check=False,
         )
 
@@ -542,7 +649,7 @@ def test_shared_plan_runs_real_batches_and_records_exact_modules(project: Path) 
             },
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
             check=False,
         )
 
@@ -560,7 +667,7 @@ def test_shared_plan_runs_real_batches_and_records_exact_modules(project: Path) 
         cwd=project,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
     assert recorded.returncode == 0, recorded.stderr

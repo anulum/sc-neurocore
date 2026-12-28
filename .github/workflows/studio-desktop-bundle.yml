@@ -347,6 +347,7 @@ jobs:
           COVERAGE_FILE: ${{ runner.temp }}/studio-bundle-results/coverage/.coverage
         run: |
           set -euo pipefail
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE".shard{1..4}
           python -m coverage combine "${COVERAGE_FILE%/*}"
           python -m coverage report --show-missing
       - name: Record the installer's statements for the coverage union

@@ -661,6 +661,7 @@ jobs:
           export COVERAGE_FILE="$RUNNER_TEMP/shd-platform-coverage/.coverage.windows"
           python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py \
             tests/test_studio_worker_host.py tests/test_host_memory.py
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$RUNNER_TEMP/shd-platform-coverage"
       - name: Exercise native recorder cleanup with branch coverage
         shell: bash
@@ -672,6 +673,7 @@ jobs:
             -m pytest --no-cov -q -p no:cacheprovider tests/test_facet_receipt_process.py \
             --basetemp="$RUNNER_TEMP/facet-recorder-platform-coverage/pytest" \
             --junitxml="$RUNNER_TEMP/facet-recorder-platform-coverage/junit.xml"
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$RUNNER_TEMP/facet-recorder-platform-coverage"
       - name: Preserve native platform coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -1429,6 +1431,7 @@ jobs:
             tests/test_tools/test_engine_abi_inventory.py \
             tests/test_tools/test_engine_abi_contracts.py \
             tests/test_tools/test_engine_abi_inventory_capture_admission.py
+          python tools/coverage_inputs.py --parallel "$RUNNER_TEMP/.coverage-engine-abi"
           python -m coverage combine --keep "${{ runner.temp }}"
           python -m coverage report --show-missing
 
@@ -1483,6 +1486,7 @@ jobs:
           PY
           python -m coverage run -m pytest --no-cov -q \
             tests/test_tools/test_coverage_exclusion_ratchet.py
+          python tools/coverage_inputs.py --parallel "$RUNNER_TEMP/.coverage-exclusion-ratchet"
           python -m coverage combine --keep "${{ runner.temp }}"
           python -m coverage report --show-missing
 
@@ -1576,6 +1580,7 @@ jobs:
             studio/desktop/tests/test_{window_configuration,entry}.py)
           xvfb-run -a --server-args='-screen 0 1600x1100x24' \
             python -m coverage run -m pytest -q "${tests[@]}" --basetemp="$namespace/pytest"
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$namespace"
           python -m coverage report --show-missing
           # The union counts statements under the repository's own configuration, and coverage does
@@ -1855,6 +1860,7 @@ jobs:
           )
           (( ${#python_traces[@]} > 0 ))
           export COVERAGE_FILE="$namespace/.coverage"
+          python tools/coverage_inputs.py --parallel "$namespace/native/.coverage" --group "${python_traces[@]}"
           python -m coverage combine --keep "$namespace/native" "${python_traces[@]}"
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report --show-missing
@@ -1880,6 +1886,7 @@ jobs:
           statement_trace.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-host-jobs-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-host-jobs-statements"
 
@@ -2043,6 +2050,7 @@ jobs:
           projection.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-network-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-network-statements"
 
@@ -2119,6 +2127,7 @@ jobs:
             tests/test_studio_constructor_buffer_budget.py::test_graph_checks_the_sum_of_buffers_across_populations \
             tests/test_studio_network_nir_routes.py \
             tests/test_studio_network_notebook.py
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine "$namespace"
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report --fail-under=100 --show-missing \
@@ -2189,6 +2198,7 @@ jobs:
           statement_trace.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-workspace-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-workspace-statements"
 
@@ -2282,6 +2292,7 @@ jobs:
             tests/test_studio_progress_heatmap_progress.py \
             tests/test_studio_precision_compare.py::test_precision_route_reports_missing_compiler_as_503 \
             tests/test_studio_precision_compare.py::test_precision_route_returns_contract_metadata_and_refuses_clamps
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report
@@ -2301,6 +2312,7 @@ jobs:
           observed.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-router-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-router-statements"
 
@@ -2368,6 +2380,7 @@ jobs:
           statement_trace.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-precision-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-precision-statements"
 
@@ -2455,6 +2468,7 @@ jobs:
         shell: bash
         run: |
           STUDIO_BUILD_COVERAGE_FILE="$PWD/.coverage-studio-build" python -m pytest tests/test_studio_distribution.py -q
+          python tools/coverage_inputs.py --parallel .coverage-studio-build
           COVERAGE_FILE=.coverage-studio-build python -m coverage combine --rcfile=tests/studio_distribution.coveragerc
           COVERAGE_FILE=.coverage-studio-build python -m coverage report --rcfile=tests/studio_distribution.coveragerc
 
@@ -2466,6 +2480,7 @@ jobs:
           namespace=$(mktemp -d "$RUNNER_TEMP/studio-wheel-clock.XXXXXXXX")
           STUDIO_CLOCK_COVERAGE_DIR="$namespace" python -m pytest --no-cov -q studio/hosted/test_wheel_clock.py
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --parallel "$namespace/.coverage"
           COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" python -m coverage combine \
             --rcfile=tests/studio_distribution.coveragerc --append --keep "$namespace"
           # Measure the module entry point in a real replay process as well as its library API.
@@ -2500,6 +2515,7 @@ jobs:
             tests/test_studio_fallback_paths.py \
             tests/test_studio_clock_model_runtime.py::test_native_seconds_survive_batch_fallback \
             'tests/test_studio_native_clocks.py::test_selected_clock_matches_the_unbound_model_run[ThresholdLinearRateNeuron]'
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine "$namespace/branches"
           python -m coverage report
           python -m coverage json -o "$namespace/contract.json"
@@ -2569,6 +2585,7 @@ jobs:
             tests/test_studio_codegen_export.py tests/test_studio_endpoints_codegen.py \
             tests/test_studio_experiment_http.py::test_catalogue_pack_refuses_a_parameter_array \
             tests/test_studio_experiment_http.py::test_catalogue_pack_preserves_a_read_only_parameter_mapping -q
+          python tools/coverage_inputs.py --parallel "$namespace/.coverage-replay-branches"
           COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage combine \
             --rcfile="$profile" --keep "$namespace"
           COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage report \
@@ -2598,6 +2615,7 @@ jobs:
           projection.write()
           PYTHON
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-replay-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-replay-statements"
 
@@ -2698,6 +2716,7 @@ jobs:
             tests/test_studio_evidence_bundle_routes.py::test_project_bundle_preserves_the_selected_save \
             tests/test_studio_clock_experiments.py::test_invalid_step_budget_is_never_a_job_recommendation \
             tests/test_studio_fallback_paths.py
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine
           python -m coverage json -o "$namespace/coverage.json"
           python - "$namespace/coverage.json" "$namespace/.coverage" "$namespace/.coverage-scientific-statements" <<'PY'
@@ -2780,6 +2799,7 @@ jobs:
           statement_trace.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
+          python tools/coverage_inputs.py --each "$namespace/.coverage-scientific-statements"
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-scientific-statements"
 
@@ -2815,6 +2835,7 @@ jobs:
             tests/test_studio_workspace_review_changed_state.py \
             tests/test_studio_workspace_review_submission.py \
             --basetemp="$namespace/pytest"
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine
           python -m coverage report
 
@@ -2886,6 +2907,7 @@ jobs:
             tests/test_studio_recordings_isolated.py \
             tests/test_studio_project_dataset_export.py \
             tests/test_studio_event_recording_bridge.py
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$namespace"
           python -m coverage report --show-missing
 
@@ -3225,6 +3247,7 @@ jobs:
                 tests/test_studio_model_readiness_verified.py \
                 --basetemp="$RUNNER_TEMP/facet-recorder-linux-coverage/pytest" \
                 --junitxml="$RUNNER_TEMP/facet-recorder-linux-coverage/junit.xml"
+          python tools/coverage_inputs.py --parallel "$COVERAGE_FILE"
           python -m coverage combine --keep "$RUNNER_TEMP/facet-recorder-linux-coverage"
 
       - name: Preserve native recorder Linux branch coverage
@@ -3717,6 +3740,10 @@ jobs:
           SCN_COVERAGE_EXCEPTION_GATE: "1"
         shell: bash
         run: |
+          platform="$SCN_EXTRA_COVERAGE_DIR"
+          python tools/coverage_inputs.py --each "$platform/.coverage.windows" "$platform/.coverage.studio-bundle" \
+            --parallel "$platform/.coverage.gpu-software-adapter" "$platform/.coverage.storage-identity" \
+            "$platform/.coverage.nir-snntorch" "$platform/.coverage.nir-sinabs" "$platform/.coverage.studio-window"
           bash tools/run_full_cov.sh --combine-from="$RUNNER_TEMP/coverage-shards" \
             --expect-shards="$SCN_CI_SHARD_COUNT" --html --cov-fail-under=100
           # Require each re-admitted module to be measured without the
@@ -4040,6 +4067,7 @@ jobs:
             COVERAGE_FILE=/tmp/identity-coverage/.coverage \
             python -m coverage run --rcfile=tests/storage_identity_acceptance.coveragerc \
             -m pytest -p no:cacheprovider -v -rs tests/test_studio_storage_identity_acceptance.py
+          sudo env "PATH=$PATH" python tools/coverage_inputs.py --parallel /tmp/identity-coverage/.coverage
           sudo env "PATH=$PATH" COVERAGE_FILE=/tmp/identity-coverage/.coverage \
             python -m coverage combine --rcfile=tests/storage_identity_acceptance.coveragerc
           COVERAGE_FILE=/tmp/identity-coverage/.coverage \
