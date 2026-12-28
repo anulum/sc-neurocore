@@ -2673,9 +2673,9 @@
       "@id": "bench_nir_interop.json",
       "@type": "File",
       "name": "bench_nir_interop.json",
-      "contentSize": "10658",
+      "contentSize": "10665",
       "encodingFormat": "application/json",
-      "sha256": "faf8871914594a6475e246eddac84f4d3911635625162ab1572837773d22e970"
+      "sha256": "ef030b83b204f06eb251ca7d5615637b36156ac1aebbb941bf81914519f4595f"
     },
     {
       "@id": "bench_nmda.json",
