@@ -25,6 +25,7 @@ import RecordingReceipt from "./RecordingReceipt";
 import SpikeLogReceipt from "./SpikeLogReceipt";
 import WholeNumberField from "./WholeNumberField";
 import { failureText } from "../failureText";
+import { jobWithoutResultText } from "../jobWithoutResult";
 import { forWhoAsked } from "../personAtPage";
 import { wholeNumberEntry } from "../wholeNumberEntry";
 
@@ -202,8 +203,10 @@ export default function RecordingsPanel() {
       runState.submitting = false;
       runState.jobId = current.job_id;
       if (runState.cancelRequested) current = await cancelRecording(current.job_id);
-      while (current.status === "pending" || current.status === "running" || current.status === "cancelling") {
+      // A job of an unknown state has not ended: another machine started on the same storage and cannot see who works on it.
+      while (current.status === "pending" || current.status === "running" || current.status === "cancelling" || current.status === "unknown") {
         setMessage(current.status === "pending" ? "Waiting for a worker…" :
+          current.status === "unknown" ? jobWithoutResultText("The recording job", "unknown") :
           current.status === "cancelling" ? "Cancelling recording…" : "Processing recording…");
         await new Promise(resolve => setTimeout(resolve, 300));
         current = await recordingStatus(current.job_id, controller.signal);

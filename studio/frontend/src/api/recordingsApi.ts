@@ -284,7 +284,7 @@ export type RecordingResult = SampleRecordingResult | SpikeLogRecordingResult |
 /** Public state and result of one recording job. */
 export interface RecordingJob {
   job_id: string;
-  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out";
+  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
   result: RecordingResult | null;
   error: string | null;
 }

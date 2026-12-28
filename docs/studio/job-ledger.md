@@ -289,6 +289,8 @@ unverified. An `interrupted` record stops the poll and retains no result.
 The fit and cohort laboratories ask about an `unknown` job every five seconds
 and show its result once it ends. They do not hold back another submission,
 since the state can last as long as the other machine is away.
+The panel of recordings and the export of a dataset follow such a job until it
+ends or the reader leaves; a recording can be cancelled meanwhile.
 
 A question that gets no answer says nothing about the job: the connection was
 refused or cut, or a gateway or a busy service answered with `408`, `429`,

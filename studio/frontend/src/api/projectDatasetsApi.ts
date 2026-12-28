@@ -105,7 +105,7 @@ export type DatasetExportFormat = "npz" | "npy" | "csv";
 /** Supervised job receipt for a verified dataset export. */
 interface DatasetExportJob {
   job_id: string;
-  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out";
+  status: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
   error: string | null;
   result: {
     artifact_sha256: string;
@@ -138,7 +138,8 @@ export async function exportProjectDataset(
     signal,
   }));
   const statusRoute = "/api/recordings/jobs/" + encodeURIComponent(job.job_id);
-  while (job.status === "pending" || job.status === "running" || job.status === "cancelling") {
+  // A job of an unknown state has not ended: another machine started on the same storage and cannot see who works on it.
+  while (job.status === "pending" || job.status === "running" || job.status === "cancelling" || job.status === "unknown") {
     await new Promise<void>(resolve => setTimeout(resolve, 500));
     signal.throwIfAborted();
     job = await json<DatasetExportJob>(await fetch(statusRoute, { headers: authHeaders(), signal }));

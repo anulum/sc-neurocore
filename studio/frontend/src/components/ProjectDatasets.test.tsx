@@ -189,7 +189,7 @@ it.each([
   ["npy", "recording.npy-export.zip"],
   ["csv", "recording.csv-export.zip"],
 ] as const)("exports the bound %s revision and preserves its download filename", async (format, filename) => {
-  const observed = format === "npz" ? ["pending", "running", "cancelling", "completed"] : ["completed"];
+  const observed = format === "npz" ? ["pending", "running", "cancelling", "unknown", "completed"] : ["completed"];
   respond = (request, response) => {
     if (request.path === statusRoute + "/artifact") {
       binary(response, archive, archiveDigest);
@@ -204,7 +204,7 @@ it.each([
     method: "POST", path: exportRoute, authorization: "Bearer dataset-test-actor",
     body: { expected_revision: 4, format },
   });
-  const polled = format === "npz" ? Array<string>(3).fill(statusRoute) : [];
+  const polled = format === "npz" ? Array<string>(4).fill(statusRoute) : [];
   expect(requests.map(item => item.path)).toEqual([exportRoute, ...polled, statusRoute + "/artifact"]);
   expect(downloads).toEqual([filename]);
 });

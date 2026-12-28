@@ -8,11 +8,13 @@
 
 // @vitest-environment happy-dom
 
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolveObjectURL } from "node:buffer";
 import { rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import type { Window } from "happy-dom";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -246,6 +248,21 @@ async function record(): Promise<RecordingJob> {
   const polled = requests.map((line) => /jobs\/(sj_[0-9a-f]+)/.exec(line)?.[1]).filter((id) => id !== undefined).at(-1);
   if (polled === undefined) throw new Error("The page asked for no job.");
   return recordingStatus(polled, new AbortController().signal);
+}
+
+/**
+ * Call the state of a running job unknown, as a second machine does that starts on the same storage: it finds the job
+ * at work and cannot see its supervisor, which works on.
+ *
+ * @param job - The job.
+ */
+async function loseSight(job: string): Promise<void> {
+  await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", [
+    "import sys",
+    "from pathlib import Path",
+    "from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger",
+    "StudioJobLedger(root=Path(sys.argv[1]), supervisor='another-machine:1:1').transition(sys.argv[2], 'unknown')",
+  ].join("\n"), join(server.root, "jobs"), job], { env: { ...process.env, PYTHONPATH: join(import.meta.dirname, "../../../../src") } });
 }
 
 /** Whether the service still has the upload the page opened last. */
@@ -665,6 +682,22 @@ describe("cancelling", () => {
     stopping.release();
     await shows(() => status() === "Recording job cancelled.");
     expect(asked(CANCEL)).toBe(2);
+  });
+
+  it("reaches a job that another machine has lost sight of, and that the page still follows", async () => {
+    await open();
+    await pick(long());
+    await compressSlowly();
+    await shows(() => status() === "Processing recording…");
+    const { job_id: job } = await record();
+    await loseSight(job);
+    await shows(() => status() === "The recording job may still be running: the service cannot tell its state at the moment.");
+    const before = asked(POLL);
+    await shows(() => asked(POLL) > before);
+    expect(alerts()).toEqual([]);
+    press("Cancel");
+    await shows(() => status() === "Recording job cancelled.");
+    expect(await record()).toMatchObject({ job_id: job, status: "cancelled", result: null });
   });
 
   it("by leaving the page stops the job", async () => {
