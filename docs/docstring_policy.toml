@@ -1797,7 +1797,7 @@ rationale = "Decide which end year the ownership header of a file carries."
 
 [[file]]
 path = "tools/host_limits.py"
-rationale = "Give a command a time limit that fits the host it runs on."
+rationale = "Give a command a time limit and a number of compilers that fit the host."
 
 [[file]]
 path = "tools/installed_codec_acceptance.py"

@@ -722,6 +722,12 @@ The dependency audits and the measurements of the Rust and Go documentation use
 it. The receipt of every audit command names the limit it ran under in
 `limit_seconds`.
 
+The measurement of the Rust documentation compiles the dependencies of the engine,
+Z3 among them. It starts one compiler per usable processor, but no more than the
+available memory holds at 2 GiB each, so a machine with many processors and little
+free memory is not driven out of memory. To choose the number yourself, set
+`CARGO_BUILD_JOBS`; `build.jobs` of a Cargo configuration file does not count here.
+
 Tests follow the same rule: a Python test takes its limits from `time_limit()`, a
 test of the Studio page from `hostTime()` in `studio/frontend/src/hostTime.ts`.
 `tools/time_limit_ratchet.py` compares the tests with a revision and refuses a

@@ -13,12 +13,14 @@ from __future__ import annotations
 from pathlib import Path
 from dataclasses import replace
 import json
+import os
 import shutil
 import subprocess
 import sys
 
 import pytest
 
+from tools.host_limits import time_limit
 from tools.rust_doc_measurement import RustMeasurementError, measure_rust_findings
 from tools.rust_doc_symbols import NativeParser, build_parser
 from tools.doc_debt_ceiling import RatchetError
@@ -544,3 +546,54 @@ def test_actual_other_target_and_warning_do_not_invent_documentation_debt(
     observed = measure_rust_findings(root, "Cargo.toml", parser=parser)
     assert observed.undocumented == 0 and observed.cases == frozenset()
     assert "build.rs" in observed.paths
+
+
+@pytest.mark.skipif(not hasattr(os, "sched_setaffinity"), reason="the platform has no affinity")
+@pytest.mark.parametrize(("chosen", "expected"), [(None, "1"), ("3", "3")])
+def test_the_number_of_compilers_reaches_the_build_scripts(
+    tmp_path: Path, chosen: str | None, expected: str
+) -> None:
+    """A measurement on one processor builds with one compiler unless the caller chose a number.
+
+    Cargo itself would take the seven of the project's configuration. The build script writes
+    down the number Cargo gave it, which is what a C++ library of a crate is compiled with.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the project.
+    chosen : str | None
+        The caller's ``CARGO_BUILD_JOBS``, None for a caller without one.
+    expected : str
+        The number the build script gets.
+    """
+    root = rust_project(tmp_path / "repo", "//! Native crate.\n")
+    (root / ".cargo").mkdir()
+    (root / ".cargo/config.toml").write_text("[build]\njobs = 7\n")
+    (root / "native-target").mkdir()
+    (root / "build.rs").write_text(
+        "fn main() {\n"
+        '    let jobs = std::env::var("NUM_JOBS").unwrap();\n'
+        '    std::fs::write("native-target/jobs", jobs).unwrap();\n'
+        "}\n"
+    )
+    program = (
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})\n"
+        "from tools.rust_doc_measurement import measure_rust_findings\n"
+        "from tools.rust_doc_symbols import build_parser\n"
+        "parser = build_parser(Path(sys.argv[1]))\n"
+        "measure_rust_findings(Path(sys.argv[2]), 'Cargo.toml', parser=parser)\n"
+    )
+    environment = {name: value for name, value in os.environ.items() if name != "CARGO_BUILD_JOBS"}
+    if chosen is not None:
+        environment["CARGO_BUILD_JOBS"] = chosen
+    subprocess.run(
+        [sys.executable, "-c", program, str(REPO), str(root)],
+        cwd=REPO,
+        env={**environment, "PYTHONPATH": str(REPO)},
+        check=True,
+        timeout=time_limit(600),
+    )
+    assert (root / "native-target/jobs").read_text() == expected

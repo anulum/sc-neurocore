@@ -18,7 +18,16 @@ from pathlib import Path
 
 import pytest
 
-from tools.host_limits import CEILING_SECONDS, Host, this_host, time_limit
+from tools.host_limits import (
+    CEILING_SECONDS,
+    COMPILER_BYTES,
+    Host,
+    available_memory,
+    build_environment,
+    build_jobs,
+    this_host,
+    time_limit,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -124,3 +133,71 @@ def test_a_process_bound_to_one_processor_counts_one() -> None:
         timeout=time_limit(60),
     )
     assert done.stdout.strip() == "1"
+
+
+@pytest.mark.parametrize(
+    ("processors", "memory", "expected"),
+    [
+        (12, 4 * COMPILER_BYTES, 4),
+        (12, 4 * COMPILER_BYTES - 1, 3),
+        (4, 100 * COMPILER_BYTES, 4),
+        (12, COMPILER_BYTES // 2, 1),
+        (12, 0, 1),
+        (6, None, 6),
+    ],
+)
+def test_no_more_compilers_start_than_the_memory_holds(
+    processors: int, memory: int | None, expected: int
+) -> None:
+    """The scarcer of processors and memory sets the number, and one compiler always runs.
+
+    Parameters
+    ----------
+    processors : int
+        Processors of the host.
+    memory : int | None
+        Its available bytes, None where they are not known.
+    expected : int
+        The compilers that may run at once.
+    """
+    assert build_jobs(processors, memory) == expected
+
+
+@pytest.mark.parametrize(
+    ("report", "expected"),
+    [
+        ("MemTotal:       32639132 kB\nMemAvailable:    4915200 kB\n", 4915200 * 1024),
+        ("MemTotal:       32639132 kB\nMemFree:         3485696 kB\n", None),
+        (None, None),
+    ],
+    ids=["named", "not named", "no report"],
+)
+def test_the_available_memory_comes_from_the_report_of_the_kernel(
+    tmp_path: Path, report: str | None, expected: int | None
+) -> None:
+    """A report that is missing or does not name the available memory gives no number.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the report.
+    report : str | None
+        The text of the report, None for a platform without one.
+    expected : int | None
+        The bytes read from it.
+    """
+    path = tmp_path / "meminfo"
+    if report is not None:
+        path.write_text(report, encoding="ascii")
+    assert available_memory(path) == expected
+
+
+def test_a_build_gets_a_number_unless_the_caller_chose_one() -> None:
+    """The caller's own number stays, and the environment handed in is not changed."""
+    caller = {"PATH": "/usr/bin"}
+    environment = build_environment(caller)
+    assert environment["PATH"] == "/usr/bin"
+    assert 1 <= int(environment["CARGO_BUILD_JOBS"]) <= this_host().processors
+    assert caller == {"PATH": "/usr/bin"}
+    chosen = {"CARGO_BUILD_JOBS": "3"}
+    assert build_environment(chosen) == chosen

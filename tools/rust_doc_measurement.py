@@ -23,7 +23,7 @@ from uuid import uuid4
 
 from tools.docstring_policy_git import git_bytes
 from tools.docstring_policy_scope import PolicyError
-from tools.host_limits import time_limit
+from tools.host_limits import build_environment, time_limit
 from tools.rust_doc_symbols import (
     NativeParser,
     RustSourceSymbols,
@@ -209,7 +209,7 @@ def _measurement_environment(root: Path, pin: ToolchainPin | None) -> tuple[str,
         If the pinned toolchain or its compiler executable does not run, or the
         compiler that runs is not the release a numbered pin names.
     """
-    environment = toolchain_environment(pin, os.environ)
+    environment = toolchain_environment(pin, build_environment(os.environ))
     if pin is None:
         return _run(root, ["rustc", "--version"], environment).strip(), environment
     try:
