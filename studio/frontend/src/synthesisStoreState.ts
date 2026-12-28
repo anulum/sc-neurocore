@@ -7,33 +7,19 @@
 // SC-NeuroCore — Studio synthesis store state helpers
 
 /**
- * Synthesis state, and the operator refresh that follows every run.
+ * Synthesis state: how a run begins, ends or fails, and what a new target withdraws.
  *
- * A synthesis run changes what the operator view should say — a new job, new
- * artefacts — so the completion patches carry the refreshed operator status
- * and job list with them rather than leaving a second round trip to be
- * remembered at each call site.
+ * A finished run also changes the jobs and the status of the service. Those are
+ * read apart from the result, so a completion patch holds the result alone and
+ * is complete also when that second reading fails.
  */
 import type {
   MultiTargetResult,
-  StudioAuditStatus,
-  StudioJobListResponse,
-  StudioJobRecord,
-  StudioJobStatus,
-  StudioOperatorStatus,
   SynthEstimate,
   SynthResult,
   SynthToolInfo,
 } from "./api/client";
 import { synthesisJobIdFromReceipt } from "./evidenceBundles";
-
-/** The operator status and job list, refreshed after a run changed them. */
-export interface SynthesisOperatorRefreshPatch {
-  auditStatus: StudioAuditStatus;
-  jobRecords: StudioJobRecord[];
-  jobStatus: StudioJobStatus;
-  operatorStatus: StudioOperatorStatus;
-}
 
 /** A synthesis has begun. */
 export interface SynthesisRunStartStatePatch {
@@ -59,17 +45,15 @@ export interface MultiTargetSynthesisRunStartStatePatch {
   synthesisEvidenceBundleError: null;
 }
 
-/** A synthesis finished, with the operator view refreshed. */
-export interface SynthesisRunCompletedStatePatch
-  extends SynthesisOperatorRefreshPatch {
+/** A synthesis finished. */
+export interface SynthesisRunCompletedStatePatch {
   isSimulating: false;
   latestSynthesisJobId: string | null;
   synthResult: SynthResult;
 }
 
-/** An all-target synthesis finished, with the operator view refreshed. */
-export interface MultiTargetSynthesisRunCompletedStatePatch
-  extends SynthesisOperatorRefreshPatch {
+/** An all-target synthesis finished. */
+export interface MultiTargetSynthesisRunCompletedStatePatch {
   isSimulating: false;
   latestMultiTargetSynthesisJobId: string | null;
   multiTargetResult: MultiTargetResult;
@@ -145,22 +129,17 @@ export function multiTargetSynthesisRunStartState(): MultiTargetSynthesisRunStar
 }
 
 /**
- * Take a finished synthesis into the store, with the operator view refreshed.
+ * Take a finished synthesis into the store.
  *
  * @param synthResult - The run.
- * @param operatorStatus - The refreshed operator status.
- * @param jobList - The refreshed job list.
  * @param resultArtifactPath - Where the run's result was written.
  * @returns The patch.
  */
 export function synthesisRunCompletedState(
   synthResult: SynthResult,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
   resultArtifactPath = "synthesis/result.json",
 ): SynthesisRunCompletedStatePatch {
   return {
-    ...synthesisOperatorRefreshState(operatorStatus, jobList),
     isSimulating: false,
     latestSynthesisJobId: synthesisJobIdFromReceipt(
       synthResult.studio_job_receipt,
@@ -174,17 +153,12 @@ export function synthesisRunCompletedState(
  * Take a finished all-target synthesis into the store.
  *
  * @param multiTargetResult - The runs, one per target.
- * @param operatorStatus - The refreshed operator status.
- * @param jobList - The refreshed job list.
  * @returns The patch.
  */
 export function multiTargetSynthesisRunCompletedState(
   multiTargetResult: MultiTargetResult,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
 ): MultiTargetSynthesisRunCompletedStatePatch {
   return {
-    ...synthesisOperatorRefreshState(operatorStatus, jobList),
     isSimulating: false,
     latestMultiTargetSynthesisJobId: synthesisJobIdFromReceipt(
       multiTargetResult.studio_job_receipt,
@@ -285,23 +259,4 @@ function synthesisErrorMessage(error: unknown, fallbackMessage: string): string 
   return error instanceof Error && error.message.length > 0
     ? error.message
     : fallbackMessage;
-}
-
-/**
- * The operator view, refreshed after a run changed it.
- *
- * @param operatorStatus - The refreshed status.
- * @param jobList - The refreshed job list.
- * @returns The patch.
- */
-function synthesisOperatorRefreshState(
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
-): SynthesisOperatorRefreshPatch {
-  return {
-    auditStatus: operatorStatus.audit,
-    jobRecords: jobList.jobs,
-    jobStatus: operatorStatus.jobs,
-    operatorStatus,
-  };
 }

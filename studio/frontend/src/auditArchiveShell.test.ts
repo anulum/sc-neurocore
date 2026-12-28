@@ -9,7 +9,6 @@
 import { describe, expect, it } from "vitest";
 
 import type {
-  StudioAuditExport,
   StudioAuditQuarantineArchivePurgeResult,
   StudioAuditQuarantineArchiveResult,
   StudioAuditQuarantineArchiveRestoreResult,
@@ -17,10 +16,6 @@ import type {
   StudioAuditQuarantineArchiveRetentionPlan,
   StudioAuditQuarantineArchiveSummary,
   StudioAuditQuarantineArchiveValidation,
-  StudioAuditStatus,
-  StudioJobListResponse,
-  StudioJobStatus,
-  StudioOperatorStatus,
 } from "./api/client";
 import {
   auditArchiveCreatedState,
@@ -29,133 +24,6 @@ import {
   auditArchiveRetentionLoadedState,
   auditArchiveValidationLoadedState,
 } from "./auditShell";
-
-/**
- * Build a healthy audit status, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function auditStatus(overrides: Partial<StudioAuditStatus> = {}): StudioAuditStatus {
-  return {
-    configured: overrides.configured ?? true,
-    healthy: overrides.healthy ?? true,
-    last_error: overrides.last_error ?? null,
-    path_configured: overrides.path_configured ?? true,
-    sink_type: overrides.sink_type ?? "jsonl",
-  };
-}
-
-/**
- * Build an audit export, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function auditExport(overrides: Partial<StudioAuditExport> = {}): StudioAuditExport {
-  return {
-    configured: overrides.configured ?? true,
-    event_count: overrides.event_count ?? 1,
-    events: overrides.events ?? [],
-    retained_event_count: overrides.retained_event_count ?? 1,
-    schema_version: overrides.schema_version ?? "studio.audit.export.v1",
-    sink_type: overrides.sink_type ?? "jsonl",
-    truncated: overrides.truncated ?? false,
-  };
-}
-
-/**
- * Build a job-queue status, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function jobStatus(overrides: Partial<StudioJobStatus> = {}): StudioJobStatus {
-  return {
-    active_count: overrides.active_count ?? 1,
-    allowed_kinds: overrides.allowed_kinds ?? ["audit_quarantine_archive"],
-    completed_count: overrides.completed_count ?? 2,
-    configured: overrides.configured ?? true,
-    failed_count: overrides.failed_count ?? 0,
-    process_count: overrides.process_count ?? 0,
-    resource_profiles: overrides.resource_profiles ?? [],
-    schema_version: overrides.schema_version ?? "studio.jobs.status.v1",
-    thread_count: overrides.thread_count ?? 1,
-    timed_out_count: overrides.timed_out_count ?? 0,
-    admission: overrides.admission ?? { admitted: 0, max_concurrent: 4, max_queued: 16, queued: 0, refused: 0, running: 0 },
-    interrupted_count: overrides.interrupted_count ?? 0,
-    pending_purge_count: overrides.pending_purge_count ?? 0,
-    recovery: overrides.recovery ?? [],
-    unknown_count: overrides.unknown_count ?? 0,
-    unreaped_workers: overrides.unreaped_workers ?? [],
-  };
-}
-
-/**
- * Build a job listing, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function jobList(overrides: Partial<StudioJobListResponse> = {}): StudioJobListResponse {
-  return {
-    jobs: overrides.jobs ?? [],
-    schema_version: overrides.schema_version ?? "studio.jobs.list.v2",
-  };
-}
-
-/**
- * Build a whole operator status, overridden field by field.
- *
- * @param overrides - The fields to change.
- * @returns It.
- */
-function operatorStatus(overrides: Partial<StudioOperatorStatus> = {}): StudioOperatorStatus {
-  return {
-    audit: overrides.audit ?? auditStatus(),
-    browser_login: overrides.browser_login ?? {
-      active_bucket_count: 0,
-      cooldown_seconds: 60,
-      failure_window_seconds: 300,
-      locked_bucket_count: 0,
-      max_failures: 5,
-      max_retry_after_seconds: 0,
-    },
-    capabilities: overrides.capabilities ?? {
-      degraded_count: 0,
-      experimental_count: 0,
-      healthy_count: 4,
-      stable_count: 4,
-      total_count: 4,
-      unavailable_count: 0,
-    },
-    deployment_profile: overrides.deployment_profile ?? "production",
-    identity: overrides.identity ?? {
-      configured: true,
-      header_principal_allowed: false,
-      mode: "service_account",
-    },
-    jobs: overrides.jobs ?? jobStatus(),
-    resource_limits: overrides.resource_limits ?? {
-      eda_process_cpu_seconds: null,
-      eda_process_limits_supported: false,
-      eda_process_memory_bytes: null,
-      job_default_timeout_seconds: 600,
-      job_max_artifact_bytes: 1048576,
-    },
-    route_policies: overrides.route_policies ?? {
-      admin_count: 2,
-      authenticated_count: 5,
-      enforced: true,
-      protected_audit_action_count: 2,
-      protected_count: 7,
-      protected_routes_audited: true,
-      public_count: 3,
-      total_count: 10,
-    },
-    schema_version: overrides.schema_version ?? "studio.operator.status.v1",
-  };
-}
 
 /**
  * Build the summary of one archive, overridden field by field.
@@ -306,24 +174,13 @@ function archiveRestore(
 }
 
 describe("audit archive shell state contract", () => {
-  it("builds archive creation patches with refreshed operator state", () => {
+  it("builds the patch of an archive that was written", () => {
     const archive = archiveResult();
-    const exported = auditExport();
-    const operator = operatorStatus({
-      audit: auditStatus({ healthy: false, last_error: "archive warning" }),
-      jobs: jobStatus({ completed_count: 3 }),
-    });
-    const jobs = jobList();
 
-    expect(auditArchiveCreatedState(archive, exported, operator, jobs)).toEqual({
+    expect(auditArchiveCreatedState(archive)).toEqual({
       auditArchive: archive,
       auditError: null,
-      auditExport: exported,
       auditLoading: false,
-      auditStatus: operator.audit,
-      jobRecords: jobs.jobs,
-      jobStatus: operator.jobs,
-      operatorStatus: operator,
     });
   });
 
@@ -343,32 +200,20 @@ describe("audit archive shell state contract", () => {
     });
   });
 
-  it("builds archive restore and purge patches with refreshed operator state", () => {
+  it("builds archive restore and purge patches", () => {
     const restored = archiveRestore();
     const purged = archivePurge();
-    const plan = retentionPlan({ prune_candidate_count: 1 });
-    const operator = operatorStatus({ jobs: jobStatus({ completed_count: 4 }) });
-    const jobs = jobList();
 
-    expect(auditArchiveRestoredState(restored, operator, jobs)).toEqual({
+    expect(auditArchiveRestoredState(restored)).toEqual({
       auditArchiveRestore: restored,
       auditArchiveValidation: null,
       auditError: null,
       auditLoading: false,
-      auditStatus: operator.audit,
-      jobRecords: jobs.jobs,
-      jobStatus: operator.jobs,
-      operatorStatus: operator,
     });
-    expect(auditArchivePurgedState(purged, plan, operator, jobs)).toEqual({
+    expect(auditArchivePurgedState(purged)).toEqual({
       auditArchivePurge: purged,
-      auditArchiveRetention: plan,
       auditError: null,
       auditLoading: false,
-      auditStatus: operator.audit,
-      jobRecords: jobs.jobs,
-      jobStatus: operator.jobs,
-      operatorStatus: operator,
     });
   });
 });

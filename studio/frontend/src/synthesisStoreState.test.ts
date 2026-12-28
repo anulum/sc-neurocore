@@ -9,11 +9,6 @@ import { describe, expect, it } from "vitest";
 
 import type {
   MultiTargetResult,
-  StudioAuditStatus,
-  StudioJobListResponse,
-  StudioJobRecord,
-  StudioJobStatus,
-  StudioOperatorStatus,
   SynthCapacity,
   SynthEstimate,
   SynthResources,
@@ -31,93 +26,6 @@ import {
   synthesisTargetState,
   synthesisToolStatusLoadedState,
 } from "./synthesisStoreState";
-
-/**
- * A healthy audit log.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function auditStatus(overrides: Partial<StudioAuditStatus> = {}): StudioAuditStatus {
-  return {
-    configured: overrides.configured ?? true,
-    healthy: overrides.healthy ?? true,
-    last_error: overrides.last_error ?? null,
-    path_configured: overrides.path_configured ?? true,
-    sink_type: overrides.sink_type ?? "jsonl",
-  };
-}
-
-/**
- * A job runner with nothing wrong.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function jobStatus(overrides: Partial<StudioJobStatus> = {}): StudioJobStatus {
-  return {
-    active_count: overrides.active_count ?? 0,
-    allowed_kinds: overrides.allowed_kinds ?? ["synthesis"],
-    completed_count: overrides.completed_count ?? 2,
-    configured: overrides.configured ?? true,
-    failed_count: overrides.failed_count ?? 0,
-    process_count: overrides.process_count ?? 0,
-    resource_profiles: overrides.resource_profiles ?? [],
-    schema_version: overrides.schema_version ?? "studio.jobs.status.v1",
-    thread_count: overrides.thread_count ?? 0,
-    timed_out_count: overrides.timed_out_count ?? 0,
-    admission: overrides.admission ?? { admitted: 0, max_concurrent: 4, max_queued: 16, queued: 0, refused: 0, running: 0 },
-    interrupted_count: overrides.interrupted_count ?? 0,
-    pending_purge_count: overrides.pending_purge_count ?? 0,
-    recovery: overrides.recovery ?? [],
-    unknown_count: overrides.unknown_count ?? 0,
-    unreaped_workers: overrides.unreaped_workers ?? [],
-  };
-}
-
-/**
- * One completed job.
- *
- * @returns The fixture.
- */
-function jobRecord(
-  jobId: string,
-  createdAt: string,
-  artifactPath: string,
-): StudioJobRecord {
-  return {
-    artifacts: [{
-      relative_path: artifactPath,
-      sha256: "f".repeat(64),
-      size_bytes: 64,
-    }],
-    created_at_utc: createdAt,
-    error: null,
-    execution_model: "process",
-    finished_at_utc: createdAt,
-    job_id: jobId,
-    kind: "synthesis",
-    owner: "studio-synthesis",
-    request_id: null,
-    result: null,
-    started_at_utc: createdAt,
-    status: "completed",
-    training_config: null,
-  };
-}
-
-/**
- * A job list.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function jobList(overrides: Partial<StudioJobListResponse> = {}): StudioJobListResponse {
-  return {
-    jobs: overrides.jobs ?? [],
-    schema_version: overrides.schema_version ?? "studio.jobs.list.v2",
-  };
-}
 
 /**
  * A device's capacity.
@@ -222,59 +130,6 @@ function synthEstimate(overrides: Partial<SynthEstimate> = {}): SynthEstimate {
   };
 }
 
-/**
- * An operator status the cards can be derived from.
- *
- * @param overrides - Fields to set on top of the default.
- * @returns The fixture.
- */
-function operatorStatus(overrides: Partial<StudioOperatorStatus> = {}): StudioOperatorStatus {
-  return {
-    audit: overrides.audit ?? auditStatus(),
-    browser_login: overrides.browser_login ?? {
-      active_bucket_count: 0,
-      cooldown_seconds: 60,
-      failure_window_seconds: 300,
-      locked_bucket_count: 0,
-      max_failures: 5,
-      max_retry_after_seconds: 0,
-    },
-    capabilities: overrides.capabilities ?? {
-      degraded_count: 0,
-      experimental_count: 0,
-      healthy_count: 4,
-      stable_count: 4,
-      total_count: 4,
-      unavailable_count: 0,
-    },
-    deployment_profile: overrides.deployment_profile ?? "production",
-    identity: overrides.identity ?? {
-      configured: true,
-      header_principal_allowed: false,
-      mode: "service_account",
-    },
-    jobs: overrides.jobs ?? jobStatus(),
-    resource_limits: overrides.resource_limits ?? {
-      eda_process_cpu_seconds: null,
-      eda_process_limits_supported: false,
-      eda_process_memory_bytes: null,
-      job_default_timeout_seconds: 600,
-      job_max_artifact_bytes: 1048576,
-    },
-    route_policies: overrides.route_policies ?? {
-      admin_count: 2,
-      authenticated_count: 5,
-      enforced: true,
-      protected_audit_action_count: 2,
-      protected_count: 7,
-      protected_routes_audited: true,
-      public_count: 3,
-      total_count: 10,
-    },
-    schema_version: overrides.schema_version ?? "studio.operator.status.v1",
-  };
-}
-
 describe("synthesis store state helpers", () => {
   it("builds single-target and multi-target start patches", () => {
     expect(synthesisRunStartState()).toEqual({
@@ -299,73 +154,36 @@ describe("synthesis store state helpers", () => {
     });
   });
 
-  it("builds single-target completion from its receipt, not the newest job", () => {
+  it("builds single-target completion from its receipt", () => {
     const result = synthResult();
-    result.studio_job_receipt = { schema_version: "studio.job-receipt.v1", job_id: "sj_old",
+    result.studio_job_receipt = { schema_version: "studio.job-receipt.v1", job_id: "sj_single",
       kind: "synthesis", status: "completed", artifacts: [{ relative_path: "synthesis/result.json", sha256: "a".repeat(64), size_bytes: 1 }] };
-    const operator = operatorStatus({ jobs: jobStatus({ completed_count: 3 }) });
-    const jobs = jobList({
-      jobs: [
-        jobRecord("sj_old", "2026-06-21T08:00:00Z", "synthesis/result.json"),
-        jobRecord("sj_new", "2026-06-21T09:00:00Z", "synthesis/result.json"),
-      ],
-    });
 
-    expect(synthesisRunCompletedState(result, operator, jobs)).toEqual({
-      auditStatus: operator.audit,
+    expect(synthesisRunCompletedState(result)).toEqual({
       isSimulating: false,
-      jobRecords: jobs.jobs,
-      jobStatus: operator.jobs,
-      latestSynthesisJobId: "sj_old",
-      operatorStatus: operator,
+      latestSynthesisJobId: "sj_single",
       synthResult: result,
     });
   });
 
-  it("selects the receipt-bound terminal result artifact", () => {
+  it("names the job only when its receipt holds the expected result artifact", () => {
     const result = synthResult();
     result.studio_job_receipt = { schema_version: "studio.job-receipt.v1", job_id: "sj_terminal",
       kind: "synthesis", status: "completed", artifacts: [{ relative_path: "synthesis/terminal-result.json", sha256: "a".repeat(64), size_bytes: 1 }] };
-    const operator = operatorStatus();
-    const jobs = jobList({
-      jobs: [
-        jobRecord("sj_generic", "2026-06-21T09:00:00Z", "synthesis/result.json"),
-        jobRecord(
-          "sj_terminal",
-          "2026-06-21T09:01:00Z",
-          "synthesis/terminal-result.json",
-        ),
-      ],
-    });
 
-    expect(synthesisRunCompletedState(
-      result,
-      operator,
-      jobs,
-      "synthesis/terminal-result.json",
-    ).latestSynthesisJobId).toBe("sj_terminal");
+    expect(synthesisRunCompletedState(result, "synthesis/terminal-result.json").latestSynthesisJobId).toBe("sj_terminal");
+    expect(synthesisRunCompletedState(result).latestSynthesisJobId).toBeNull();
   });
 
   it("builds the multi-target completion patch from its receipt", () => {
     const result = multiTargetResult();
     result.studio_job_receipt = { schema_version: "studio.job-receipt.v1", job_id: "sj_multi",
       kind: "synthesis", status: "completed", artifacts: [{ relative_path: "synthesis/multi-target-result.json", sha256: "a".repeat(64), size_bytes: 1 }] };
-    const operator = operatorStatus();
-    const jobs = jobList({
-      jobs: [
-        jobRecord("sj_single", "2026-06-21T09:00:00Z", "synthesis/result.json"),
-        jobRecord("sj_multi", "2026-06-21T09:01:00Z", "synthesis/multi-target-result.json"),
-      ],
-    });
 
-    expect(multiTargetSynthesisRunCompletedState(result, operator, jobs)).toEqual({
-      auditStatus: operator.audit,
+    expect(multiTargetSynthesisRunCompletedState(result)).toEqual({
       isSimulating: false,
-      jobRecords: jobs.jobs,
-      jobStatus: operator.jobs,
       latestMultiTargetSynthesisJobId: "sj_multi",
       multiTargetResult: result,
-      operatorStatus: operator,
     });
   });
 

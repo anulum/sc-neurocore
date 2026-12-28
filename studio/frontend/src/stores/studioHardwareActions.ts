@@ -8,8 +8,6 @@
 
 import { modelRouteRefusal } from "../modelRoute";
 import {
-  fetchStudioJobs,
-  fetchStudioOperatorStatus,
   fetchSynthTools,
   runSynthesis as apiRunSynthesis,
   runSynthesisTerminal as apiRunSynthesisTerminal,
@@ -27,6 +25,7 @@ import {
 } from "../synthesisStoreState";
 import { runStoreCompile } from "./studioCompile";
 import { listLoad } from "./studioListLoad";
+import { readAgain } from "./studioReadAgain";
 import { runStoreSynthesis } from "./studioSynthesis";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
@@ -96,16 +95,9 @@ export function createStudioHardwareActions(
       } else {
         synthResult = await apiRunSynthesis(verilog, s.synthTarget);
       }
-      const [operatorStatus, jobList] = await Promise.all([
-        fetchStudioOperatorStatus(),
-        fetchStudioJobs(),
-      ]);
-      return synthesisRunCompletedState(
-        synthResult,
-        operatorStatus,
-        jobList,
-        resultArtifactPath,
-      );
+      const again = await readAgain("The synthesis has finished");
+      return { note: again.note,
+        patch: { ...synthesisRunCompletedState(synthResult, resultArtifactPath), ...again.patch } };
   }),
 
   runMultiTargetSynthesis: () => runStoreSynthesis(get, studioStageSet("synthesise", get, set), async (s) => {
@@ -116,11 +108,8 @@ export function createStudioHardwareActions(
     }
       const verilog = s.svSource || s.verilogSrc;
       const multiTargetResult = await runMultiTargetSynthesis(verilog);
-      const [operatorStatus, jobList] = await Promise.all([
-        fetchStudioOperatorStatus(),
-        fetchStudioJobs(),
-      ]);
-      return multiTargetSynthesisRunCompletedState(multiTargetResult, operatorStatus, jobList);
+      const again = await readAgain("The synthesis for every target has finished");
+      return { note: again.note, patch: { ...multiTargetSynthesisRunCompletedState(multiTargetResult), ...again.patch } };
   }),
 
   runSynthEstimate: async () => {

@@ -33,14 +33,7 @@
  * an artefact, and refusing when none does, is separable from fetching it — so
  * the decision is tested without a network and the fetch has nothing to decide.
  */
-import type {
-  StudioAuditStatus,
-  StudioEvidenceBundleResponse,
-  StudioJobListResponse,
-  StudioJobRecord,
-  StudioJobStatus,
-  StudioOperatorStatus,
-} from "./api/client";
+import type { StudioEvidenceBundleResponse } from "./api/client";
 import { artefactDownloadName, downloadBrowserArtefact } from "./browserArtefactDownload";
 import { sha256Blob } from "./trainingRestore";
 
@@ -121,23 +114,14 @@ export type EvidenceBundleArtifactDownloadPlan =
   | EvidenceBundleArtifactDownloadReadyPlan
   | EvidenceBundleArtifactDownloadUnavailablePlan;
 
-/** The operator view, refreshed because a bundle changed it. */
-export interface EvidenceBundleOperatorRefreshPatch {
-  auditStatus: StudioAuditStatus;
-  jobRecords: StudioJobRecord[];
-  jobStatus: StudioJobStatus;
-  operatorStatus: StudioOperatorStatus;
-}
-
 /** The admin bundle is being gathered. */
 export interface AdminEvidenceBundleLoadingStatePatch {
   evidenceBundleError: null;
   evidenceBundleLoading: true;
 }
 
-/** The admin bundle arrived, with the operator view refreshed. */
-export interface AdminEvidenceBundleCreatedStatePatch
-  extends EvidenceBundleOperatorRefreshPatch {
+/** The admin bundle arrived. */
+export interface AdminEvidenceBundleCreatedStatePatch {
   evidenceBundle: StudioEvidenceBundleResponse;
   evidenceBundleError: null;
   evidenceBundleLoading: false;
@@ -159,10 +143,6 @@ export interface EvidenceBundleSurfaceStatePatch
   synthesisEvidenceBundleError?: string | null;
   synthesisEvidenceBundleLoading?: boolean;
 }
-
-/** A scoped bundle arrived, with the operator view refreshed. */
-export type ScopedEvidenceBundleCreatedStatePatch =
-  EvidenceBundleOperatorRefreshPatch & EvidenceBundleSurfaceStatePatch;
 
 /** A download started, failed, or was refused. */
 export type EvidenceBundleDownloadStatePatch =
@@ -253,17 +233,12 @@ export function adminEvidenceBundleLoadingState(): AdminEvidenceBundleLoadingSta
  * Take a finished admin bundle into the store.
  *
  * @param evidenceBundle - The bundle.
- * @param operatorStatus - The refreshed operator status.
- * @param jobList - The refreshed job list.
  * @returns The patch.
  */
 export function adminEvidenceBundleCreatedState(
   evidenceBundle: StudioEvidenceBundleResponse,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
 ): AdminEvidenceBundleCreatedStatePatch {
   return {
-    ...operatorRefreshState(operatorStatus, jobList),
     evidenceBundle,
     evidenceBundleError: null,
     evidenceBundleLoading: false,
@@ -306,19 +281,14 @@ export function scopedEvidenceBundleLoadingState(
  *
  * @param surface - The surface.
  * @param evidenceBundle - The bundle.
- * @param operatorStatus - The refreshed operator status.
- * @param jobList - The refreshed job list.
  * @returns The patch.
  */
 export function scopedEvidenceBundleCreatedState(
   surface: ScopedEvidenceBundleSurface,
   evidenceBundle: StudioEvidenceBundleResponse,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
-): ScopedEvidenceBundleCreatedStatePatch {
+): EvidenceBundleSurfaceStatePatch {
   const keys = evidenceBundleSurfaceKeys(surface);
   return {
-    ...operatorRefreshState(operatorStatus, jobList),
     [keys.bundle]: evidenceBundle,
     [keys.error]: null,
     [keys.loading]: false,
@@ -493,25 +463,6 @@ export function synthesisJobIdFromReceipt(
     || !("size_bytes" in artifact) || typeof artifact.size_bytes !== "number"
     || !Number.isSafeInteger(artifact.size_bytes) || artifact.size_bytes < 0) return null;
   return receipt.job_id;
-}
-
-/**
- * The operator view, refreshed after a bundle changed it.
- *
- * @param operatorStatus - The refreshed status.
- * @param jobList - The refreshed job list.
- * @returns The patch.
- */
-function operatorRefreshState(
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
-): EvidenceBundleOperatorRefreshPatch {
-  return {
-    auditStatus: operatorStatus.audit,
-    jobRecords: jobList.jobs,
-    jobStatus: operatorStatus.jobs,
-    operatorStatus,
-  };
 }
 
 /**

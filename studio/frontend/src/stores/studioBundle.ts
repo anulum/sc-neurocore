@@ -6,10 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Evidence bundle asynchronous ownership
 
-import { createStudioEvidenceBundle, fetchStudioOperatorStatus, fetchStudioJobs } from "../api/client";
+import { createStudioEvidenceBundle } from "../api/client";
 import { evidenceBundleSurfaceKeys, adminEvidenceBundleCreatedState,
   scopedEvidenceBundleCreatedState, type EvidenceBundleSurface } from "../evidenceBundles";
 import { studioBundleContextKey as surfaceKey } from "../studioBundleContext";
+import { readAgain } from "./studioReadAgain";
 import type { StudioState } from "./studioTypes";
 import { failureText } from "../failureText";
 
@@ -17,7 +18,8 @@ import { failureText } from "../failureText";
  * Export one surface, accepting completion only while it remains current.
  *
  * Each slot owns its loading flag independently. Reruns withdraw old completion;
- * stale results or failures cannot restore it after source invalidation. Admin
+ * stale results or failures cannot restore it after source invalidation. A bundle
+ * that was made stays also when the jobs cannot be read again afterwards. Admin
  * exports do not depend on the experiment selected on another panel.
  *
  * @param surface - Surface receiving the bundle.
@@ -38,10 +40,10 @@ export async function runStoreBundle(
   try {
     key = surfaceKey(surface, get());
     const bundle = await createStudioEvidenceBundle(request);
-    const [operator, jobs] = await Promise.all([fetchStudioOperatorStatus(), fetchStudioJobs()]);
+    const again = await readAgain("The evidence bundle was made");
     if (surfaceKey(surface, get()) !== key) { set({ [keys.loading]: false, [keys.error]: "The workspace changed during export. Export again for the current workspace." }); return; }
-    set({ ...(surface === "admin" ? adminEvidenceBundleCreatedState(bundle, operator, jobs)
-      : scopedEvidenceBundleCreatedState(surface, bundle, operator, jobs)),
+    set({ ...(surface === "admin" ? adminEvidenceBundleCreatedState(bundle) : scopedEvidenceBundleCreatedState(surface, bundle)),
+      ...again.patch, [keys.error]: again.note,
       bundleContexts: { ...get().bundleContexts,
         [surface]: { key, bundleId: bundle.bundle_id, jobId: bundle.job_id } },
     });

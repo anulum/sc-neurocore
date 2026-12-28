@@ -32,6 +32,8 @@ const MODEL = "PerfectIntegratorNeuron";
 let server: CandidateTestServer | undefined;
 /** The origin of a service that has stopped: a real refused connection is the failure. */
 let stoppedOrigin = "";
+/** The page cannot reach the service any more once it has the answer to this request. */
+let lostAfter = "";
 /** The model compiled and co-simulated bit-exactly through the live service, as the store held it. */
 let routable: Partial<ReturnType<typeof get>> = {};
 /** Every request the page starts, recorded as it leaves, with the body it carries. */
@@ -111,6 +113,11 @@ beforeAll(async () => {
       departures.push({ method: request.method, path: new URL(request.url).pathname,
         body: request.method === "POST" ? await request.clone().text() : null });
     },
+    // The answer itself reaches the page as it is; only what the page asks next is refused.
+    afterAsyncResponse: ({ request }) => {
+      if (new URL(request.url).pathname === lostAfter) dom.happyDOM.setURL(stoppedOrigin);
+      return Promise.resolve();
+    },
   };
   // One real compile and bit-exact co-simulation of a catalogue model, kept as the store held it.
   const detail = await fetchModelDetail(MODEL);
@@ -134,6 +141,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  lostAfter = "";
   dom.happyDOM.setURL(server?.origin ?? "");
   await settle();
   await dom.happyDOM.waitUntilComplete();
@@ -252,5 +260,32 @@ describe("checking the synthesis tools", () => {
     expect(get().toolsAvailable).toBe(tools);
     expect(get().toolsAvailableError).toMatch(/\S/);
     expect(get().error).toBeNull();
+  });
+});
+
+describe("a synthesis that has finished when the service cannot be reached any more", () => {
+  const reason = "but the page could not read the new state of the service: ";
+
+  it("is shown for one target with its job, and beside it what could not be read", async () => {
+    await compileOde();
+    lostAfter = "/api/synth/run";
+    await get().runSynthesis();
+    expect(synthesisDepartures()).toEqual(["/api/synth/run"]);
+    expect(get().synthResult).toMatchObject({ success: true, target: "ice40" });
+    expect(get().latestSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
+    expect(get().error?.startsWith(`The synthesis has finished, ${reason}`)).toBe(true);
+    // The work itself did not fail, so neither the stage nor the guided run may count it as failed.
+    expect(get()).toMatchObject({ isSimulating: false, stageFailure: null, operatorStatus: null, jobRecords: [] });
+  });
+
+  it("is shown for several targets with its job, and beside it what could not be read", async () => {
+    await compileOde();
+    lostAfter = "/api/synth/multi-target";
+    await get().runMultiTargetSynthesis();
+    expect(synthesisDepartures()).toEqual(["/api/synth/multi-target"]);
+    expect(get().multiTargetResult?.targets.ice40).toMatchObject({ success: true });
+    expect(get().latestMultiTargetSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
+    expect(get().error?.startsWith(`The synthesis for every target has finished, ${reason}`)).toBe(true);
+    expect(get()).toMatchObject({ isSimulating: false, stageFailure: null, operatorStatus: null, jobRecords: [] });
   });
 });

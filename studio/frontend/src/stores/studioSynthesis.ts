@@ -10,6 +10,7 @@ import { canonicalSealText } from "../evidenceSeal";
 import { synthesisFailureState, synthesisRunStartState } from "../synthesisStoreState";
 import { studioBusyRefusalState } from "../studioAnalysisState";
 import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
+import type { StudioReadAgain } from "./studioReadAgain";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -32,6 +33,8 @@ function synthesisKey(state: StudioState): string {
  * Previous results and export handles no longer attest a rerun. Both success
  * and failure must still match current inputs; duplicate starts change nothing.
  * The request callback retains existing single/multi-target validation and API.
+ * When the lists beside a finished run could not be read again, the page says so
+ * after the run has ended, because that is no failure of the synthesis.
  *
  * @param get - Read current state across awaits.
  * @param set - Apply state patches without replacing unrelated work.
@@ -39,7 +42,7 @@ function synthesisKey(state: StudioState): string {
  */
 export async function runStoreSynthesis(
   get: () => StudioState, set: (patch: Partial<StudioState>) => void,
-  request: (state: StudioState) => Promise<Partial<StudioState>>,
+  request: (state: StudioState) => Promise<StudioReadAgain>,
 ): Promise<void> {
   const state = get();
   if (state.isSimulating) {
@@ -52,9 +55,10 @@ export async function runStoreSynthesis(
   try {
     key = synthesisKey(state);
     if (!state.svSource && !state.verilogSrc) throw new Error("Generate Verilog first");
-    const patch = await request(state);
+    const { patch, note } = await request(state);
     if (synthesisKey(get()) !== key) { set(runWithdrawnState("synth", get())); return; }
     set(patch);
+    if (note !== null) set({ error: note });
   } catch (error: unknown) {
     let failure = error;
     try {

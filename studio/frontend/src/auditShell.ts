@@ -17,11 +17,10 @@
  * which it is.
  *
  * Every patch clears `auditLoading` and sets `auditError` to `null` or to a
- * message, never leaving either as it was. The archive operations go further
- * and carry a whole operator refresh: writing, restoring or purging an archive
- * changes the job list and the audit status too, so those patches replace them
- * from the same snapshot rather than leaving a stale count on screen beside a
- * fresh one.
+ * message, never leaving either as it was. Writing, restoring or purging an
+ * archive changes the job list and the audit status too. Those are read apart
+ * from the result, so the patch of a finished archive operation holds its
+ * result alone and is complete also when that second reading fails.
  */
 
 import { countText } from "./countText";
@@ -33,9 +32,6 @@ import type {
   StudioAuditQuarantineArchiveRetentionPlan,
   StudioAuditQuarantineArchiveValidation,
   StudioAuditStatus,
-  StudioJobListResponse,
-  StudioJobRecord,
-  StudioJobStatus,
   StudioOperatorStatus,
 } from "./api/client";
 
@@ -92,13 +88,11 @@ export interface AuditFailureStatePatch {
   auditLoading: false;
 }
 
-/**
- * An archive was written. The export is replaced alongside the operator
- * refresh, because archiving moves events out of the live log.
- */
-export interface AuditArchiveCreatedStatePatch extends OperatorAuditRefreshPatch {
+/** An archive was written. */
+export interface AuditArchiveCreatedStatePatch {
   auditArchive: StudioAuditQuarantineArchiveResult;
-  auditExport: StudioAuditExport;
+  auditError: null;
+  auditLoading: false;
 }
 
 /** The retention plan arrived. */
@@ -120,31 +114,18 @@ export interface AuditArchiveValidationLoadedStatePatch {
  * described the archive before the restore, and keeping it would show a verdict
  * about a state that no longer holds.
  */
-export interface AuditArchiveRestoredStatePatch extends OperatorAuditRefreshPatch {
+export interface AuditArchiveRestoredStatePatch {
   auditArchiveRestore: StudioAuditQuarantineArchiveRestoreResult;
   auditArchiveValidation: null;
-}
-
-/**
- * Archives were purged. The retention plan is replaced in the same patch
- * because purging is what the plan describes.
- */
-export interface AuditArchivePurgedStatePatch extends OperatorAuditRefreshPatch {
-  auditArchivePurge: StudioAuditQuarantineArchivePurgeResult;
-  auditArchiveRetention: StudioAuditQuarantineArchiveRetentionPlan;
-}
-
-/**
- * What every archive operation refreshes: the audit status, the job list and
- * the operator status, all from one snapshot.
- */
-interface OperatorAuditRefreshPatch {
   auditError: null;
   auditLoading: false;
-  auditStatus: StudioAuditStatus;
-  jobRecords: StudioJobRecord[];
-  jobStatus: StudioJobStatus;
-  operatorStatus: StudioOperatorStatus;
+}
+
+/** Archives were purged. */
+export interface AuditArchivePurgedStatePatch {
+  auditArchivePurge: StudioAuditQuarantineArchivePurgeResult;
+  auditError: null;
+  auditLoading: false;
 }
 
 /** Every state the audit-status request can leave the store in. */
@@ -327,21 +308,15 @@ export function auditFailureState(
  * Record an archive that was written.
  *
  * @param auditArchive - The archive's result.
- * @param auditExport - The audit export as it stands after archiving.
- * @param operatorStatus - The operator status from the same refresh.
- * @param jobList - The job list from the same refresh.
  * @returns The patch.
  */
 export function auditArchiveCreatedState(
   auditArchive: StudioAuditQuarantineArchiveResult,
-  auditExport: StudioAuditExport,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
 ): AuditArchiveCreatedStatePatch {
   return {
-    ...operatorAuditRefreshState(operatorStatus, jobList),
     auditArchive,
-    auditExport,
+    auditError: null,
+    auditLoading: false,
   };
 }
 
@@ -381,19 +356,16 @@ export function auditArchiveValidationLoadedState(
  * Record an archive that was restored.
  *
  * @param auditArchiveRestore - The restore's result.
- * @param operatorStatus - The operator status from the same refresh.
- * @param jobList - The job list from the same refresh.
  * @returns The patch, which also discards the previous validation.
  */
 export function auditArchiveRestoredState(
   auditArchiveRestore: StudioAuditQuarantineArchiveRestoreResult,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
 ): AuditArchiveRestoredStatePatch {
   return {
-    ...operatorAuditRefreshState(operatorStatus, jobList),
     auditArchiveRestore,
     auditArchiveValidation: null,
+    auditError: null,
+    auditLoading: false,
   };
 }
 
@@ -401,21 +373,15 @@ export function auditArchiveRestoredState(
  * Record archives that were purged.
  *
  * @param auditArchivePurge - The purge's result.
- * @param auditArchiveRetention - The plan as it stands after purging.
- * @param operatorStatus - The operator status from the same refresh.
- * @param jobList - The job list from the same refresh.
  * @returns The patch.
  */
 export function auditArchivePurgedState(
   auditArchivePurge: StudioAuditQuarantineArchivePurgeResult,
-  auditArchiveRetention: StudioAuditQuarantineArchiveRetentionPlan,
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
 ): AuditArchivePurgedStatePatch {
   return {
-    ...operatorAuditRefreshState(operatorStatus, jobList),
     auditArchivePurge,
-    auditArchiveRetention,
+    auditError: null,
+    auditLoading: false,
   };
 }
 
@@ -437,25 +403,4 @@ function isIdentityLifecycleAction(event: StudioAuditExport["events"][number]): 
  */
 function isBrowserAuthAction(event: StudioAuditExport["events"][number]): boolean {
   return event.action.startsWith("studio.auth.");
-}
-
-/**
- * Build the refresh every archive operation carries.
- *
- * @param operatorStatus - The operator status.
- * @param jobList - The job list.
- * @returns The shared part of the patch.
- */
-function operatorAuditRefreshState(
-  operatorStatus: StudioOperatorStatus,
-  jobList: StudioJobListResponse,
-): OperatorAuditRefreshPatch {
-  return {
-    auditError: null,
-    auditLoading: false,
-    auditStatus: operatorStatus.audit,
-    jobRecords: jobList.jobs,
-    jobStatus: operatorStatus.jobs,
-    operatorStatus,
-  };
 }

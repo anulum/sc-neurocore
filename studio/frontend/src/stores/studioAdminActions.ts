@@ -45,6 +45,7 @@ import {
   operatorStatusLoadedState,
 } from "../adminStoreState";
 import { runStoreBundle } from "./studioBundle";
+import { readAgain, readServiceView } from "./studioReadAgain";
 import { compileEvidenceRequest } from "../compileEvidenceRequest";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -142,12 +143,11 @@ export function createStudioAdminActions(
     set({ ...auditLoadingState(), auditArchiveRetention: null });
     try {
       const auditArchive = await createStudioAuditQuarantineArchive(limit);
-      const [operatorStatus, jobList, auditExport] = await Promise.all([
-        fetchStudioOperatorStatus(),
-        fetchStudioJobs(),
-        fetchStudioAuditExport(100),
-      ]);
-      set(auditArchiveCreatedState(auditArchive, auditExport, operatorStatus, jobList));
+      const again = await readAgain("The archive was made", async () => {
+        const [view, auditExport] = await Promise.all([readServiceView(), fetchStudioAuditExport(100)]);
+        return { ...view, auditExport };
+      });
+      set({ ...auditArchiveCreatedState(auditArchive), ...again.patch, auditError: again.note });
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive creation failed"));
     }
@@ -174,11 +174,8 @@ export function createStudioAdminActions(
     set(auditLoadingState());
     try {
       const auditArchiveRestore = await restoreStudioAuditQuarantineArchive(archive, manifest);
-      const [operatorStatus, jobList] = await Promise.all([
-        fetchStudioOperatorStatus(),
-        fetchStudioJobs(),
-      ]);
-      set(auditArchiveRestoredState(auditArchiveRestore, operatorStatus, jobList));
+      const again = await readAgain("The archive was restored");
+      set({ ...auditArchiveRestoredState(auditArchiveRestore), ...again.patch, auditError: again.note });
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive restore failed"));
     }
@@ -188,17 +185,13 @@ export function createStudioAdminActions(
     set({ ...auditLoadingState(), auditArchiveRetention: null });
     try {
       const auditArchivePurge = await purgeStudioAuditQuarantineArchiveRetention(retainLatest, reviewedJobIds);
-      const [operatorStatus, jobList, auditArchiveRetention] = await Promise.all([
-        fetchStudioOperatorStatus(),
-        fetchStudioJobs(),
-        fetchStudioAuditQuarantineArchiveRetention(retainLatest),
-      ]);
-      set(auditArchivePurgedState(
-        auditArchivePurge,
-        auditArchiveRetention,
-        operatorStatus,
-        jobList,
-      ));
+      const again = await readAgain("The purge has finished", async () => {
+        const [view, auditArchiveRetention] = await Promise.all([
+          readServiceView(), fetchStudioAuditQuarantineArchiveRetention(retainLatest),
+        ]);
+        return { ...view, auditArchiveRetention };
+      });
+      set({ ...auditArchivePurgedState(auditArchivePurge), ...again.patch, auditError: again.note });
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive retention purge failed"));
     }

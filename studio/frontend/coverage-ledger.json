@@ -989,6 +989,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/stores/studioReadAgain.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/stores/studioRunActions.ts": {
       "statements": 100,
       "branches": 100

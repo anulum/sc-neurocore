@@ -33,6 +33,10 @@ const calls = () => requests.map((request) => request.call);
 const sorted = (list: readonly string[]) => [...list].sort();
 /** Holds the service's answer to the first request for a path, once set, until released. */
 let held: { path: string; until: Promise<void> } | null = null;
+/** The origin of a service that has stopped: a real refused connection is the failure. */
+let stoppedOrigin = "";
+/** The page cannot reach the service any more once it has the answer to this request. */
+let lostAfter = "";
 
 const STATUS = "GET /api/studio/operator/status", JOBS = "GET /api/studio/jobs", EXPORT = "GET /api/studio/audit/export?limit=100";
 const ACCOUNTS = "GET /api/studio/identity/service-accounts", USERS = "GET /api/studio/identity/browser-users";
@@ -49,6 +53,9 @@ function server(): CandidateTestServer {
 
 beforeAll(async () => {
   started = await startCandidateTestServer(password, ["studio.admin"]);
+  const stopped = await startCandidateTestServer();
+  stoppedOrigin = stopped.origin;
+  await stopped.stop();
   // A row from before the log kept hashes: the service cannot verify it, so it counts as quarantined.
   const log = join(started.root, "audit.jsonl");
   const later = await readFile(log, "utf-8").catch(() => "");
@@ -75,7 +82,9 @@ beforeAll(async () => {
     },
     // Only the delivery of a real answer waits; nothing in it is read or changed.
     afterAsyncResponse: async ({ request }) => {
-      if (held?.path !== new URL(request.url).pathname) return;
+      const { pathname } = new URL(request.url);
+      if (pathname === lostAfter) dom.happyDOM.setURL(stoppedOrigin);
+      if (held?.path !== pathname) return;
       const { until } = held;
       held = null;
       await until;
@@ -96,6 +105,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   held = null;
+  lostAfter = "";
   sessionStorage.clear();
   setStudioAuthToken(null);
   useStudioStore.setState(initial, true);
@@ -207,6 +217,51 @@ describe("audit", () => {
     expect(jobIds()).toContain(newest);
     expect(jobIds()).not.toContain(older);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
+  });
+});
+
+describe("an archive operation that has finished when the service cannot be reached any more", () => {
+  const PATH = "/api/studio/audit/quarantine/archive";
+  const unread = /, but the page could not read the new state of the service: \S/;
+
+  it("shows the archive that was made", async () => {
+    lostAfter = PATH;
+    const { jobId } = await archiveQuarantine();
+    expect(get().auditError).toMatch(/^The archive was made, /);
+    expect(get().auditError).toMatch(unread);
+    expect(get()).toMatchObject({ auditLoading: false, auditExport: null, operatorStatus: null, jobRecords: [] });
+    dom.happyDOM.setURL(server().origin);
+    await get().loadJobStatus();
+    expect(jobIds()).toContain(jobId);
+  });
+
+  it("shows what was restored, and no longer the verdict from before", async () => {
+    const { archive, manifest } = await archiveQuarantine();
+    await get().validateAuditQuarantineArchive(archive, manifest);
+    const before = jobIds();
+    lostAfter = `${PATH}/restore`;
+    await get().restoreAuditQuarantineArchive(archive, manifest);
+    expect(get().auditArchiveRestore?.archive_id).toBe(archive.archive_id);
+    expect(get().auditError).toMatch(/^The archive was restored, /);
+    expect(get().auditError).toMatch(unread);
+    expect(get()).toMatchObject({ auditLoading: false, auditArchiveValidation: null });
+    expect(jobIds()).toStrictEqual(before);
+  });
+
+  it("shows what was purged, and no plan, because the one from before is not true any more", async () => {
+    const { jobId: older } = await archiveQuarantine();
+    await archiveQuarantine();
+    await get().loadAuditQuarantineArchiveRetention(1);
+    const reviewed = (get().auditArchiveRetention?.entries ?? []).filter((entry) => entry.disposition === "prune_candidate").map((entry) => entry.job_id);
+    lostAfter = `${PATH}/purge`;
+    await get().purgeAuditQuarantineArchiveRetention(1, reviewed);
+    expect(get().auditArchivePurge?.purged_entries.map((entry) => entry.job_id)).toContain(older);
+    expect(get().auditError).toMatch(/^The purge has finished, /);
+    expect(get().auditError).toMatch(unread);
+    expect(get()).toMatchObject({ auditLoading: false, auditArchiveRetention: null });
+    dom.happyDOM.setURL(server().origin);
+    await get().loadAuditQuarantineArchiveRetention(1);
+    expect(get().auditArchiveRetention).toMatchObject({ archive_count: 1, prune_candidate_count: 0 });
   });
 });
 

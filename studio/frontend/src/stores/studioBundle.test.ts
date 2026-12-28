@@ -33,6 +33,10 @@ const request = { audit_limit: 10, analysis_results: [], command_replay: null,
 /** The service refuses an audit limit below one (its bundle request has ge=1): a natural failing export. */
 const refused = { ...request, audit_limit: 0 };
 let server: CandidateTestServer | undefined;
+/** The origin of a service that has stopped: a real refused connection is the failure. */
+let stoppedOrigin = "";
+/** Whether the page cannot reach the service any more once it has its bundle. */
+let lostAfterBundle = false;
 /** Every request the page starts, recorded as it leaves. */
 const departures: { method: string; path: string }[] = [];
 /** Which live answers to hold; they are released unchanged. */
@@ -44,6 +48,9 @@ const releases: (() => void)[] = [];
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
+  const stopped = await startCandidateTestServer();
+  stoppedOrigin = stopped.origin;
+  await stopped.stop();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
@@ -52,6 +59,7 @@ beforeAll(async () => {
       return Promise.resolve();
     },
     afterAsyncResponse: async ({ request: answered }) => {
+      if (lostAfterBundle && new URL(answered.url).pathname === BUNDLE) dom.happyDOM.setURL(stoppedOrigin);
       if (!holding?.(answered.method, new URL(answered.url).pathname)) return;
       held += 1;
       await new Promise<void>((release) => { releases.push(release); });
@@ -60,13 +68,14 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  departures.length = 0; holding = null; held = 0;
+  departures.length = 0; holding = null; held = 0; lostAfterBundle = false;
   dom.happyDOM.setURL(server?.origin ?? "");
 });
 
 afterEach(async () => {
   holding = null;
   for (const release of releases.splice(0)) release();
+  dom.happyDOM.setURL(server?.origin ?? "");
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
@@ -140,6 +149,17 @@ it.each(cases)("%s refuses a duplicate export without state mutation", async (su
   expect(after).toBe(state);
   await run; await duplicate;
   expect(departures.filter((item) => item.method === "POST" && item.path === BUNDLE)).toHaveLength(1);
+});
+
+it.each(cases)("%s keeps a finished bundle when the service cannot be reached any more", async (surface, field, errorField) => {
+  lostAfterBundle = true;
+  await get().createEvidenceBundleForSurface(surface, request);
+  const jobId = get()[field]?.job_id;
+  expect(jobId).toMatch(/^sj_[0-9a-f]{16}$/);
+  expect(get().bundleContexts[surface]?.jobId).toBe(jobId);
+  expect(get()[errorField]).toMatch(/^The evidence bundle was made, but the page could not read the new state of the service: \S/);
+  expect(get()[`${field}Loading`]).toBe(false);
+  expect(get()).toMatchObject({ operatorStatus: null, jobRecords: [] });
 });
 
 it("admin export remains valid while the selected experiment changes", async () => {

@@ -82,6 +82,7 @@ while resolving a build mismatch so the same profile can reopen its sessions.
 | `workspace_lock_unavailable` / HTTP 503 | The disk is full, or Studio's account may not write in the project folder | Make room or repair the access, then save again |
 | Restore refused | The original name is already in use | Preserve both live and trashed workspaces and resolve the name deliberately |
 | Download says success but no file found | Browser save destination, permission or cancellation | Check Downloads and retry; the UI cannot certify disk persistence |
+| Work "has finished" or "was made", but the page "could not read the new state of the service" | Connection to the service after the work ended | The result on the page is complete; do not run the work again for it. Once the service answers, use **Refresh status** in Administration to bring the jobs and the status up to date |
 | Artifact hash/size mismatch | Missing, changed or truncated bytes | Retain the error and retry; do not bypass integrity checks |
 | Replay exit 1 | Recorded differences | Compare inputs, state and environment; report the mismatch |
 | Replay exit 2 | The pack or its experiment was refused | Read the printed stage and reason before changing options |
