@@ -14,7 +14,7 @@ import { expect, it } from "vitest";
 import { listGraphJobs } from "../src/api/graphJobsApi";
 import { listProjects, loadProject } from "../src/api/projectApi";
 import { STUDIO_SESSION_KEY_PREFIX } from "../src/studioSessionEntries";
-import { loadGraphJobRecovery, storeGraphJobRecovery, graphWorkspaceId } from "../src/graphJobRecovery";
+import { loadGraphJobRecovery, storeGraphJobRecovery, graphWorkspaceId, type GraphJobRecovery } from "../src/graphJobRecovery";
 import { studioProjectRestoreState, studioProjectSaveState } from "../src/studioProjectState";
 import { useStudioStore } from "../src/stores/studio";
 import GraphJobsPanel from "../src/components/GraphJobsPanel";
@@ -101,6 +101,26 @@ it("reports malformed snapshot input without overwriting a named session or writ
   expect(current().blockedRecovery).toBe(true);
 });
 
+/** What the browser keeps of networks for their jobs, for any account. */
+const storedNetworks = () => Object.entries(localStorage as Record<string, string>)
+  .filter(([key, value]) => key.startsWith("sc-neurocore-graph-job:") && value.includes("populations")).map(([key]) => key);
+
+/**
+ * Start a calculation of the network on the page.
+ *
+ * @returns What the page kept of it before the service had confirmed it.
+ */
+async function submitted(): Promise<GraphJobRecovery> {
+  const kept: GraphJobRecovery[] = [];
+  const unsubscribe = useStudioStore.subscribe(({ graphJobRecovery }) => {
+    if (graphJobRecovery !== null && graphJobRecovery.submission !== null) kept.push(graphJobRecovery);
+  });
+  try { await act(async () => { await current().submit(false); }); } finally { unsubscribe(); }
+  const [sent] = kept;
+  if (sent === undefined) throw new Error("The page kept no request.");
+  return sent;
+}
+
 it.each([false, true])("recovers a real acted-on lost acknowledgement with the original persisted body and key (previous calculation=%s)", async (previous) => {
   if (previous) {
     await act(async () => { await current().submit(false); });
@@ -136,8 +156,33 @@ it.each([false, true])("recovers a real acted-on lost acknowledgement with the o
   });
   await until(() => container.querySelector('[data-testid="selected-graph-job"]')?.textContent.includes(": completed") === true);
   expect(await authorityJobCount()).toBe(before + 1);
-  expect(useStudioStore.getState().graphJobRecovery?.submission?.retryKey).toBe(retained?.submission?.retryKey);
-  expect(useStudioStore.getState().graphJobRecovery?.submission?.requestJson).toBe(retained?.submission?.requestJson);
+  // Once the service has confirmed the job, its number is enough to find it again.
+  const { graphJobRecovery: confirmed, graphWorkspaceId: workspace } = useStudioStore.getState();
+  expect(confirmed).toEqual({ ...retained, selectedJobId: expect.stringMatching(/^sj_/) as string, submission: null });
+  expect(loadGraphJobRecovery(workspace, "local")).toEqual(confirmed);
+  expect(storedNetworks()).toEqual([]);
+});
+
+it.each([false, true])("lets go of the request that an older page kept beside the number of its job (saved project=%s)", async (project) => {
+  const sent = await submitted();
+  await until(() => current().artifact !== null);
+  const { graphJobRecovery: confirmed, graphWorkspaceId: workspace } = useStudioStore.getState();
+  expect(confirmed).toEqual({ ...sent, selectedJobId: current().selected?.job_id, submission: null });
+  const before = await authorityJobCount();
+  const older = { ...sent, selectedJobId: current().selected?.job_id ?? null };
+  if (project) {
+    const snapshot = { ...studioProjectSaveState(useStudioStore.getState()), graphJobRecovery: older };
+    // What this tab keeps is its own, whatever a project brings.
+    storeGraphJobRecovery(workspace, sent);
+    await act(async () => { useStudioStore.setState(studioProjectRestoreState(snapshot)); });
+  } else {
+    storeGraphJobRecovery(workspace, older);
+    await act(async () => { current().refresh(); });
+  }
+  await until(() => current().artifact !== null && useStudioStore.getState().graphJobRecovery?.submission === null);
+  expect(useStudioStore.getState().graphJobRecovery).toEqual(confirmed);
+  expect(loadGraphJobRecovery(workspace, "local")).toEqual(project ? sent : confirmed);
+  expect([current().error, current().unconfirmed, await authorityJobCount()]).toEqual([null, false, before]);
 });
 
 it.each([3, Number.NaN])("stops a scientific edit while real preparation is delayed, before any allocating POST (count=%s)", async (count) => {
@@ -324,7 +369,7 @@ it("clears account-owned recovery atomically before another account can save, in
   await act(async () => { await current().submit(false); });
   await until(() => current().artifact !== null);
   const alice = useStudioStore.getState().graphJobRecovery;
-  expect(alice?.submission?.requestJson).toContain('"tau":10');
+  if (alice?.selectedJobId == null) throw new Error("No confirmed graph job");
   await act(async () => { root.unmount(); });
   useStudioStore.setState({ authSession: { authenticated: true, principal_id: "bob", roles: ["viewer"] } });
   expect(useStudioStore.getState().graphJobRecovery).toBeNull();
@@ -335,17 +380,17 @@ it("clears account-owned recovery atomically before another account can save, in
   await useStudioStore.getState().saveProjectToServer("bob-workspace-project");
   expect(useStudioStore.getState().savedSessions.find((session) => session.name === "bob-workspace")?.state.graphJobRecovery).toBeNull();
   const project = await loadProject("bob-workspace-project");
-  expect(JSON.stringify(project)).not.toContain(alice?.submission?.retryKey);
+  expect(JSON.stringify(project)).not.toContain(alice.selectedJobId);
   expect(JSON.stringify(project)).toContain('"graphJobRecovery":null');
 });
 
 it("keeps a different unconfirmed browser retry while visibly opening a saved selection", async () => {
-  await act(async () => { await current().submit(false); });
+  const { submission } = await submitted();
   await until(() => current().artifact !== null);
   const snapshot = studioProjectSaveState(useStudioStore.getState());
   const saved = useStudioStore.getState().graphJobRecovery;
-  if (saved?.submission === null || saved?.submission === undefined) throw new Error("No original submission");
-  const cached = { ...saved, selectedJobId: null, submission: { ...saved.submission, retryKey: randomUUID() } };
+  if (saved === null || submission === null) throw new Error("No original submission");
+  const cached = { ...saved, submission: { ...submission, retryKey: randomUUID() }, selectedJobId: null };
   const workspace = useStudioStore.getState().graphWorkspaceId;
   storeGraphJobRecovery(workspace, cached);
   await act(async () => { useStudioStore.setState(studioProjectRestoreState(snapshot)); });
@@ -369,11 +414,14 @@ it("prevents actual Alice login/logout recovery from entering Bob's actual serve
     await act(async () => { await current().submit(false); });
     await until(() => current().artifact !== null);
     const original = useStudioStore.getState().graphJobRecovery;
-    expect(original?.owner).toBe("alice");
+    if (original?.selectedJobId == null) throw new Error("No confirmed graph job");
+    expect(original.owner).toBe("alice");
     await act(async () => { await useStudioStore.getState().logoutBrowserUser(); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     expect(useStudioStore.getState().graphJobRecovery).toBeNull();
     expect(current().selected).toBeNull();
+    // Whoever uses this browser next finds nothing of Alice's network in it.
+    expect(storedNetworks()).toEqual([]);
     await act(async () => { await useStudioStore.getState().loginBrowserUser("bob", password); });
     expect(useStudioStore.getState().authSession?.principal_id).toBe("bob");
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
@@ -391,7 +439,7 @@ it("prevents actual Alice login/logout recovery from entering Bob's actual serve
     const saved = useStudioStore.getState().savedSessions.find((entry) => entry.name === "bob-private");
     expect(saved?.state.graphJobRecovery).toBeNull();
     expect(JSON.stringify(project)).toContain('"graphJobRecovery":null');
-    expect(JSON.stringify(project)).not.toContain(original?.submission?.retryKey);
+    expect(JSON.stringify(project)).not.toContain(original.selectedJobId);
     await act(async () => { await useStudioStore.getState().logoutBrowserUser(); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   } finally {

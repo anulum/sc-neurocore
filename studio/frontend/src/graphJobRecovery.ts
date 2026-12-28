@@ -25,6 +25,7 @@ export interface GraphJobRecovery {
   schema_version: "studio.graph.job-recovery.v1";
   owner: string;
   selectedJobId: string | null;
+  /** The request, while the service has not confirmed its job; after that the job's number is enough. */
   submission: GraphJobRetryInput | null;
 }
 

@@ -52,8 +52,9 @@ interface GraphJobUiState {
 /**
  * Run, recover and observe graph jobs without adopting another editor context's result.
  *
- * Browser recovery is written before an allocating POST. History, restoration
- * and ordinary polling never submit work. Every asynchronous write is fenced
+ * Browser recovery is written before an allocating POST. It holds the request
+ * only until the service has confirmed the job, whose number then stands for it.
+ * History, restoration and ordinary polling never submit work. Every asynchronous write is fenced
  * by account, workspace, restore token and selected calculation; scientific
  * adoption additionally requires fresh server interpretation of the live graph.
  *
@@ -102,9 +103,9 @@ export function useGraphJobs() {
       && authHeaders().Authorization === context.authorization;
   }, [context, lifetime]);
 
-  /** Persist exact recovery metadata before exposing it to store snapshots. */
-  const retain = useCallback((value: GraphJobRecovery): void => {
-    storeGraphJobRecovery(context.workspace, value);
+  /** Persist exact recovery metadata before exposing it to store snapshots; what a project brings leaves this tab's own alone. */
+  const retain = useCallback((value: GraphJobRecovery, persist = true): void => {
+    if (persist) storeGraphJobRecovery(context.workspace, value);
     useStudioStore.setState({ graphJobRecovery: value });
     update({ recovery: value });
   }, [context.workspace, update]);
@@ -143,7 +144,10 @@ export function useGraphJobs() {
           if (restored?.selectedJobId !== null && restored?.selectedJobId !== undefined) {
             const observed = await getGraphJob(restored.selectedJobId, owner, controller.signal);
             const job = prepared === null ? observed : bindGraphJobPreparation(observed, prepared.identity);
-            if (accepts()) update({ selected: job });
+            if (!accepts()) return;
+            // Older pages kept the request of a confirmed job as well.
+            if (restored.submission !== null) retain({ ...restored, submission: null }, !context.token.restored);
+            update({ selected: job });
           }
         } catch (failure) {
           if (accepts()) {
@@ -159,7 +163,7 @@ export function useGraphJobs() {
       if (!matches) { withdraw(); update({ resultError: "The graph or workspace changed; the previous job result was withdrawn." }); }
     });
     return () => { controller.abort(); unsubscribe(); sequence.current += 1; withdraw(); };
-  }, [context, current, lifetime, empty, update, withdraw]);
+  }, [context, current, lifetime, empty, retain, update, withdraw]);
 
   useEffect(() => {
     if (selected === null || !graphJobActive(selected)) return;
@@ -254,7 +258,7 @@ export function useGraphJobs() {
       const receipt = await submitGraphJob(prepared, owner, retryKey, admission.signal);
       if (!current() || generation !== sequence.current) return;
       update({ selected: receipt.job });
-      retain({ ...retained, selectedJobId: receipt.job.job_id });
+      retain({ ...retained, selectedJobId: receipt.job.job_id, submission: null });
       update(({ history: jobs }) => ({ history: [receipt.job, ...jobs.filter((job) => job.job_id !== receipt.job.job_id)] }));
     } catch (failure) {
       if (current() && generation === sequence.current) update({ error: sent

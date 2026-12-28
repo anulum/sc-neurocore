@@ -536,6 +536,9 @@ input and key. It does not create a fresh key or silently run the edited graph.
 Starting another calculation or selecting a different stored job requires
 recovering or forgetting an unconfirmed submission first. A browser storage
 failure stops submission before admission.
+Once the service has confirmed the job, the browser keeps only its number and
+no longer the network. A request that an older version kept beside the number
+is removed when the page next reads that job.
 
 **Graph job history** lists stored calculations without submitting them. If a
 new job starts while the list is loading, it stays at the top when the older
