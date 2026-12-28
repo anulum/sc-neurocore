@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestStochasticDoctor from former test_diagnostics.py
+# SC-NeuroCore — Audit of bitstreams and layers by the stochastic doctor
 
-"""Focused suite: TestStochasticDoctor from former test_diagnostics.py."""
+"""Estimate, count and audit bitstreams with known shares of ones and known overlaps."""
 
 from __future__ import annotations
 
@@ -87,6 +87,19 @@ class TestStochasticDoctor(unittest.TestCase):
         self.assertGreater(report.max_correlation, 0.9)
         self.assertEqual(report.status, AuditSeverity.CRITICAL)
         self.assertGreater(len(report.hot_neurons), 0)
+
+    def test_a_correlation_between_the_thresholds_is_a_warning(self) -> None:
+        """Two streams with an SCC of one half give one warning with their pair and value."""
+        a = np.array([1, 1, 1, 1, 0, 0, 0, 0], dtype=np.uint8)
+        b = np.array([1, 1, 1, 0, 1, 0, 0, 0], dtype=np.uint8)
+        report = self.doc.audit_layer("warned", np.stack([a, b]))
+        self.assertEqual(report.status, AuditSeverity.WARNING)
+        (finding,) = report.findings
+        self.assertEqual(
+            (finding.category, finding.severity, finding.neuron_pair),
+            ("high_correlation", AuditSeverity.WARNING, (0, 1)),
+        )
+        self.assertAlmostEqual(finding.metric, 0.5, places=12)
 
     def test_audit_layer_ok(self) -> None:
         """A layer of independent random neurons is audited as OK."""

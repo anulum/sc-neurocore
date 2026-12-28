@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSCC from former test_diagnostics.py
+# SC-NeuroCore — Stochastic cross-correlation of two bitstreams
 
-"""Focused suite: TestSCC from former test_diagnostics.py."""
+"""Compute the correlation of streams whose overlap is known by counting."""
 
 from __future__ import annotations
 
@@ -40,3 +40,17 @@ class TestSCC(unittest.TestCase):
         b = rng.integers(0, 2, size=10000, dtype=np.uint8)
         scc = compute_scc(a, b)
         self.assertLess(abs(scc), 0.1)
+
+    def test_streams_that_overlap_as_chance_would_have_no_correlation(self) -> None:
+        """Two half-ones streams that share a quarter of their bits have an SCC of zero."""
+        a = np.array([1, 0, 1, 0], dtype=np.uint8)
+        b = np.array([1, 1, 0, 0], dtype=np.uint8)
+        self.assertEqual(compute_scc(a, b), 0.0)
+
+    def test_half_of_the_possible_overlap_gives_half_the_correlation(self) -> None:
+        """The SCC is the share of the largest overlap or avoidance that the ones allow."""
+        a = np.array([1, 1, 1, 1, 0, 0, 0, 0], dtype=np.uint8)
+        more = np.array([1, 1, 1, 0, 1, 0, 0, 0], dtype=np.uint8)
+        less = np.array([1, 0, 0, 0, 1, 1, 1, 0], dtype=np.uint8)
+        self.assertAlmostEqual(compute_scc(a, more), 0.5, places=12)
+        self.assertAlmostEqual(compute_scc(a, less), -0.5, places=12)
