@@ -25102,7 +25102,7 @@ rationale = "The length control and its code behave alike with and without the n
 
 [[file]]
 path = "tests/test_debug/test_sc_scope_analysis.py"
-rationale = "Contracts for live analyzer windows and layer error budgets."
+rationale = "Contracts for live analyser windows and layer error budgets."
 
 [[file]]
 path = "tests/test_aggregate_coverage_closure.py"

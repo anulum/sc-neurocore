@@ -75313,7 +75313,7 @@ dict&#91;str, object&#93;
 
 Notes
 -----
-A payload that does not match the JSON-serializable synthesis contract is refused with
+A payload that does not match the JSON-serialisable synthesis contract is refused with
 a ``ValueError``.
 
 ### Function `run_multi_target_synthesis_process_task(context, payload)`
@@ -75333,7 +75333,7 @@ dict&#91;str, object&#93;
 
 Notes
 -----
-A payload that does not match the JSON-serializable synthesis contract is refused with
+A payload that does not match the JSON-serialisable synthesis contract is refused with
 a ``ValueError``.
 
 ### Function `run_pnr_process_task(context, payload)`
@@ -75353,7 +75353,7 @@ dict&#91;str, object&#93;
 
 Notes
 -----
-A payload that does not match the JSON-serializable PnR contract is refused with
+A payload that does not match the JSON-serialisable PnR contract is refused with
 a ``ValueError``.
 
 ### Function `run_synthesis_terminal_process_task(context, payload)`

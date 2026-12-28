@@ -229,14 +229,14 @@ def test_reset_returns_to_the_start_from_a_given_state() -> None:
 
 def test_a_localised_cue_drives_the_cells_around_its_centre() -> None:
     """Without events each cell integrates leak and cue, and those above the threshold spike."""
-    peak_pa, center = 1_000_000.0, 512
+    peak_pa, centre = 1_000_000.0, 512
     spec = SCCompteWMNetworkSpec(external_rate_hz=1.0e-12)
     network = SCCompteWMNetwork(spec)
     cue = SCCompteWMStimulus(0.0, 0.02, peak_pa, center_deg=90.0)
     receipt = network.run(0.02, stimuli=(cue,), statistics_window_ms=0.02)
     expected = []
     for cell in range(2048):
-        distance = abs(cell - center) * 360.0 / 2048
+        distance = abs(cell - centre) * 360.0 / 2048
         current_na = 500.0 * (1.0 + math.cos(math.pi * distance / 18.0)) if distance < 18.0 else 0.0
         rise = current_na / 0.5
         rise_at_midpoint = (current_na - 0.025 * 0.01 * rise) / 0.5

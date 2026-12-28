@@ -61,7 +61,7 @@ def run_synthesis_process_task(
 
     Notes
     -----
-    A payload that does not match the JSON-serializable synthesis contract is refused with
+    A payload that does not match the JSON-serialisable synthesis contract is refused with
     a ``ValueError``.
     """
     request = _synthesis_request_from_payload(payload)
@@ -99,7 +99,7 @@ def run_multi_target_synthesis_process_task(
 
     Notes
     -----
-    A payload that does not match the JSON-serializable synthesis contract is refused with
+    A payload that does not match the JSON-serialisable synthesis contract is refused with
     a ``ValueError``.
     """
     request = _multi_target_request_from_payload(payload)
@@ -136,7 +136,7 @@ def run_pnr_process_task(
 
     Notes
     -----
-    A payload that does not match the JSON-serializable PnR contract is refused with
+    A payload that does not match the JSON-serialisable PnR contract is refused with
     a ``ValueError``.
     """
     request = _pnr_request_from_payload(payload)

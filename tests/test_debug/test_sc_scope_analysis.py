@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC scope analysis edge tests
 
-"""Contracts for live analyzer windows and layer error budgets."""
+"""Contracts for live analyser windows and layer error budgets."""
 
 from __future__ import annotations
 
