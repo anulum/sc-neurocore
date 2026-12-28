@@ -394,7 +394,8 @@ returns a `PropertyProofResult` (`proven`, `verdict`, `mode`, `depth`, `engine`,
 `returncode`, `counterexample`, `trace_path`, `summary`) with the same
 `PASS → proven`, `FAIL → counterexample`, inconclusive → `proven=False` with an
 `UNKNOWN` verdict and no counterexample, tool-failure → `RuntimeError` contract as
-the equivalence runner.
+the equivalence runner. The design has to instantiate the checker module. A run whose
+design holds no `assert` raises `RuntimeError` too: it would pass without proving anything.
 
 ---
 

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Formal verdict consistency
+# SC-NeuroCore — Proofs whose launcher fails after a real result
 
 """Exercise the proof APIs when the launcher fails after a real solver result."""
 
@@ -21,18 +21,18 @@ from sc_neurocore.compiler.formal_property_check import prove_property
 from sc_neurocore.nas.equiv import check_equivalence
 from tests.equivalence_check_support import _TINY_DUT, _TINY_PORTS, _TINY_REF
 from tests.formal_property_check_support import (
-    _ACC_RTL,
-    _ACC_SVA_WEAK,
-    _BAD_RTL,
-    _BAD_SVA,
-    _CAP_RTL,
-    _CAP_SVA,
-    _needs_formal,
+    ACC_RTL,
+    ACC_SVA_WEAK,
+    BAD_RTL,
+    BAD_SVA,
+    CAP_RTL,
+    CAP_SVA,
+    needs_formal,
 )
 
 
 pytestmark = [
-    _needs_formal,
+    needs_formal,
     pytest.mark.skipif(os.name != "posix", reason="The failing launcher uses a POSIX shell"),
 ]
 
@@ -93,9 +93,9 @@ def test_launcher_failure_invalidates_verdict(
                 workdir=work,
             )
         elif case == "cap":
-            prove_property(_CAP_RTL, _CAP_SVA, top=case, depth=8, workdir=work)
+            prove_property(CAP_RTL, CAP_SVA, top=case, depth=8, workdir=work)
         elif case == "bad":
-            prove_property(_BAD_RTL, _BAD_SVA, top=case, depth=8, workdir=work)
+            prove_property(BAD_RTL, BAD_SVA, top=case, depth=8, workdir=work)
         else:
-            prove_property(_ACC_RTL, _ACC_SVA_WEAK, top=case, mode="prove", depth=8, workdir=work)
+            prove_property(ACC_RTL, ACC_SVA_WEAK, top=case, mode="prove", depth=8, workdir=work)
     assert int(failed_launcher.read_text(encoding="utf-8")) == expected_rc

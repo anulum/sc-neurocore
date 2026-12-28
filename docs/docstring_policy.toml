@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6733
+expected_file_count = 6732
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -373,6 +373,10 @@ path = "src/sc_neurocore/compiler/block_floating_quantization.py"
 rationale = "Block floating-point quantisation of weights with one shared exponent for every block."
 
 [[file]]
+path = "src/sc_neurocore/compiler/formal_property_check.py"
+rationale = "Machine-checked proof of the assertions of one module"
+
+[[file]]
 path = "src/sc_neurocore/compiler/guard_bits.py"
 rationale = "Counts the extra bits that hold a sum of words."
 
@@ -683,6 +687,10 @@ rationale = "Graph-theoretic analysis of SNN connectivity."
 [[file]]
 path = "src/sc_neurocore/utils/steps.py"
 rationale = "Count the whole time steps that fit into a duration."
+
+[[file]]
+path = "tests/formal_property_check_support.py"
+rationale = "Small designs and checkers for the property proofs"
 
 [[file]]
 path = "tests/test_viz_plots.py"
@@ -21733,20 +21741,8 @@ path = "tests/test_formal_network_properties_sva_temporal_separation.py"
 rationale = "Exercise SC-NeuroCore: formal network properties sva temporal separation."
 
 [[file]]
-path = "tests/test_formal_property_check_generate_property_sby.py"
-rationale = "Exercise SC-NeuroCore: formal property check generate property sby."
-
-[[file]]
-path = "tests/test_formal_property_check_property_proof_result.py"
-rationale = "Exercise SC-NeuroCore: formal property check property proof result."
-
-[[file]]
 path = "tests/test_formal_property_check_prove_property_end_to_end.py"
 rationale = "Exercise SC-NeuroCore: formal property check prove property end to end."
-
-[[file]]
-path = "tests/test_formal_property_check_prove_property_pure_mapping.py"
-rationale = "Exercise SC-NeuroCore: formal property check prove property pure mapping."
 
 [[file]]
 path = "tests/studio_rust_integration_support.py"

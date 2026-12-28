@@ -24,29 +24,63 @@ from sc_neurocore.compiler.formal_property_check import (
     prove_property,
 )
 from tests.formal_property_check_support import (
-    _ACC_RTL,
-    _ACC_SVA_STRONG,
-    _ACC_SVA_WEAK,
-    _BAD_RTL,
-    _BAD_SVA,
-    _CAP_RTL,
-    _CAP_SVA,
-    _needs_formal,
+    ACC_RTL,
+    ACC_SVA_STRONG,
+    ACC_SVA_WEAK,
+    BAD_RTL,
+    BAD_SVA,
+    CAP_RTL,
+    CAP_SVA,
+    needs_formal,
 )
 from tools.host_limits import time_limit
 
 
-@_needs_formal
+@needs_formal
 class TestProvePropertyEndToEnd:
     """Real machine-checked property proofs (require the formal toolchain)."""
 
     def test_bounded_monitor_is_proven(self, tmp_path: Path) -> None:
         """A bounded monitor is proven."""
-        result = prove_property(_CAP_RTL, _CAP_SVA, top="cap", depth=8, workdir=tmp_path)
+        result = prove_property(CAP_RTL, CAP_SVA, top="cap", depth=8, workdir=tmp_path)
         assert isinstance(result, PropertyProofResult)
         assert result.proven is True
         assert result.verdict == "PASS"
         assert result.returncode == 0
+        assert (result.mode, result.depth, result.engine) == ("bmc", 8, "z3")
+        assert (result.counterexample, result.trace_path) == (None, None)
+        assert any("returned pass" in line for line in result.summary)
+
+    @pytest.mark.parametrize(
+        "checker",
+        [
+            pytest.param("", id="no checker instance"),
+            pytest.param("cap_sva sva_i (.clk(clk), .c(c));", id="checker without an assertion"),
+        ],
+    )
+    def test_a_design_without_an_assertion_is_not_proven(
+        self, tmp_path: Path, checker: str
+    ) -> None:
+        """A checker that the design leaves out, or that only assumes and covers, proves nothing."""
+        instance = "cap_sva sva_i (.clk(clk), .c(c));"
+        only_covers = CAP_SVA.replace(
+            "assert (c <= 4'd15);", "begin assume (c <= 4'd15); cover (c == 4'd3); end"
+        )
+        rtl, sva = CAP_RTL.replace(instance, checker), only_covers if checker else CAP_SVA
+        with pytest.raises(RuntimeError, match="no assertion reaches the design 'cap'"):
+            prove_property(rtl, sva, top="cap", depth=4, workdir=tmp_path)
+
+    def test_a_bind_statement_is_no_proof(self, tmp_path: Path) -> None:
+        """Yosys ignores or refuses ``bind``, so a checker tied in that way ends in an error."""
+        instance = "cap_sva sva_i (.clk(clk), .c(c));"
+        with pytest.raises(RuntimeError, match="no assertion reaches|syntax error"):
+            prove_property(
+                CAP_RTL.replace(instance, ""),
+                f"{CAP_SVA}bind cap {instance}\n",
+                top="cap",
+                depth=4,
+                workdir=tmp_path,
+            )
 
     def test_relative_tools_follow_the_proof_to_its_work_directory(self, tmp_path: Path) -> None:
         """The reported counterexample is a real trace even with a relative search path."""
@@ -67,8 +101,8 @@ proof = prove_property(sys.argv[1], sys.argv[2], top="bad", depth=8,
 print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
                   os.environ["PATH"] == initial]))
 """,
-                _BAD_RTL,
-                _BAD_SVA,
+                BAD_RTL,
+                BAD_SVA,
                 str(time_limit(60.0)),
             ],
             cwd=tmp_path,
@@ -87,7 +121,7 @@ print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
 
     def test_violating_monitor_is_disproved(self, tmp_path: Path) -> None:
         """A violating monitor is disproved with a counterexample."""
-        result = prove_property(_BAD_RTL, _BAD_SVA, top="bad", depth=8, workdir=tmp_path)
+        result = prove_property(BAD_RTL, BAD_SVA, top="bad", depth=8, workdir=tmp_path)
         assert result.proven is False
         assert result.verdict == "FAIL"
         assert result.counterexample is not None
@@ -97,7 +131,7 @@ print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
     def test_an_induction_names_the_trace_of_its_counterexample(self, tmp_path: Path) -> None:
         """The base case of an induction finds the violation and writes a trace like bmc."""
         result = prove_property(
-            _BAD_RTL, _BAD_SVA, top="bad", mode="prove", depth=8, workdir=tmp_path
+            BAD_RTL, BAD_SVA, top="bad", mode="prove", depth=8, workdir=tmp_path
         )
         assert (result.proven, result.verdict) == (False, "FAIL")
         assert result.trace_path is not None
@@ -106,14 +140,12 @@ print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
     def test_malformed_rtl_raises(self, tmp_path: Path) -> None:
         """Malformed RTL makes the proof fail."""
         with pytest.raises(RuntimeError, match="did not complete"):
-            prove_property(
-                "module cap; not verilog", _CAP_SVA, top="cap", depth=4, workdir=tmp_path
-            )
+            prove_property("module cap; not verilog", CAP_SVA, top="cap", depth=4, workdir=tmp_path)
 
     def test_default_workdir_is_created(self, tmp_path: Path) -> None:
         """The default work folder is created."""
         with chdir(tmp_path):
-            result = prove_property(_CAP_RTL, _CAP_SVA, top="cap", depth=6)
+            result = prove_property(CAP_RTL, CAP_SVA, top="cap", depth=6)
         assert result.proven is True
         assert (tmp_path / "cap_property_work").is_dir()
 
@@ -122,7 +154,7 @@ print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
         # The strengthening lemma makes the accumulator bound 1-inductive, so
         # k-induction proves it unboundedly at a small depth independent of length.
         result = prove_property(
-            _ACC_RTL, _ACC_SVA_STRONG, top="acc", mode="prove", depth=8, workdir=tmp_path
+            ACC_RTL, ACC_SVA_STRONG, top="acc", mode="prove", depth=8, workdir=tmp_path
         )
         assert result.proven is True
         assert result.verdict == "PASS"
@@ -132,8 +164,15 @@ print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
         # The target bound alone is true but not inductive: base case holds, the
         # induction step does not converge -> inconclusive, not disproved.
         result = prove_property(
-            _ACC_RTL, _ACC_SVA_WEAK, top="acc", mode="prove", depth=8, workdir=tmp_path
+            ACC_RTL, ACC_SVA_WEAK, top="acc", mode="prove", depth=8, workdir=tmp_path
         )
         assert result.proven is False
         assert result.verdict == "UNKNOWN"
         assert result.counterexample is None
+
+
+def test_a_missing_solver_is_named(tmp_path: Path) -> None:
+    """Without the solver of the engine nothing is written and nothing runs."""
+    with pytest.raises(RuntimeError, match="'no_such_solver' SMT solver must be on PATH"):
+        prove_property(CAP_RTL, CAP_SVA, top="cap", engine="no_such_solver", workdir=tmp_path)
+    assert list(tmp_path.iterdir()) == []

@@ -239,7 +239,6 @@
 "src/sc_neurocore/compiler/fixed_expression_ranges.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/fixed_point_quantization.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/formal_evidence.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/compiler/formal_property_check.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/fpga_wrapper.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/compiler/function_call_accuracy.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/function_call_domains.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }

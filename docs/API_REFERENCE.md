@@ -16513,7 +16513,7 @@ Outcome of a machine-checked RTL property proof.
 Attributes
 ----------
 proven : bool
-    ``True`` when the checker proved every bound assertion holds to ``depth``
+    ``True`` when the checker proved that every assertion holds to ``depth``
     cycles under the SVA environment assumptions.
 verdict : str
     The raw SymbiYosys verdict (``"PASS"``, ``"FAIL"``, ``"ERROR"``, ...).
@@ -16525,11 +16525,11 @@ engine : str
     SMT engine used (e.g. ``"z3"``).
 returncode : int
     ``sby`` process exit code.
-counterexample : str or None
+counterexample : str | None, default=None
     Failing-assertion description on a ``FAIL`` verdict, else ``None``.
-trace_path : str or None
+trace_path : str | None, default=None
     Path to the counterexample VCD trace on ``FAIL``, else ``None``.
-summary : list&#91;str&#93;
+summary : list&#91;str&#93;, default=field(default_factory=list)
     The ``sby`` summary lines, retained for diagnostics.
 
 
@@ -16541,20 +16541,21 @@ Parameters
 rtl_verilog : str
     Synthesisable Verilog source defining ``top``.
 sva_verilog : str
-    SystemVerilog source carrying the environment ``assume`` constraints and
-    the ``assert`` obligations, bound onto ``top`` with a ``bind`` statement.
+    SystemVerilog source of the checker module with the environment ``assume``
+    constraints and the ``assert`` obligations. ``top`` or a module below it
+    instantiates the checker; a ``bind`` statement does not reach the proof.
 top : str
     The RTL module name under verification.
-mode : {"bmc", "prove"}
+mode : Literal&#91;"bmc", "prove"&#93;, default="bmc"
     Bounded model checking (default, complete for state-stationary designs) or
     k-induction.
-depth : int
+depth : int, default=32
     BMC / induction depth in clock cycles.
-engine : str
-    SMT engine (``"z3"`` by default; the ``smtbmc`` backend).
-timeout_s : float
+engine : str, default="z3"
+    SMT engine of the ``smtbmc`` backend.
+timeout_s : float, default=300.0
     Wall-clock limit for the ``sby`` process.
-workdir : str or Path, optional
+workdir : str | Path | None, default=None
     Directory for the generated sources and ``sby`` run tree. A temporary
     directory is created and left in place if omitted (caller cleans up).
 
@@ -16566,8 +16567,9 @@ PropertyProofResult
 Raises
 ------
 RuntimeError
-    If the formal tools are absent, the ``sby`` run errors out (a tool or
-    setup failure, distinct from a ``FAIL`` disproof), or times out.
+    If the formal tools are absent, no assertion reaches the design, the
+    ``sby`` run errors out (a tool or setup failure, distinct from a ``FAIL``
+    disproof), or times out.
 
 ---
 

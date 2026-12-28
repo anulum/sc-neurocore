@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6094
+    "test_files": 6091
   },
   "documentation": {
     "public_pages": [
@@ -5529,10 +5529,7 @@
       "tests/test_formal_network_properties_sva_refractory.py",
       "tests/test_formal_network_properties_sva_temporal_separation.py",
       "tests/test_formal_proofs.py",
-      "tests/test_formal_property_check_generate_property_sby.py",
-      "tests/test_formal_property_check_property_proof_result.py",
       "tests/test_formal_property_check_prove_property_end_to_end.py",
-      "tests/test_formal_property_check_prove_property_pure_mapping.py",
       "tests/test_formal_replay_integrity.py",
       "tests/test_formal_sc_chaotic_map_q824.py",
       "tests/test_formal_sc_clipped_logistic_q88.py",

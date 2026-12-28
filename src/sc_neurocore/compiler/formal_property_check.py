@@ -6,16 +6,19 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Machine-checked RTL property runner
 
-"""Machine-check that an RTL module satisfies a bound SystemVerilog assertion set.
+"""Machine-check that an RTL module satisfies the assertions of its SystemVerilog checker.
 
 Where :mod:`sc_neurocore.compiler.equivalence_check` proves two modules produce
 identical outputs, this runner proves a *single* module satisfies its own safety
-obligations: the SVA file carries ``assume`` constraints on the environment and
-``assert`` obligations bound (via SystemVerilog ``bind``) onto the design's
-internal state. Given the RTL source, the assertion source, and the top module
-name, it emits a ``.sby`` script, invokes ``sby`` through the shared runner
+obligations: the SVA file holds a checker module with ``assume`` constraints on
+the environment and ``assert`` obligations, and the design instantiates it on its
+internal state, for example in an ``ifdef FORMAL`` block, a macro that ``read
+-formal`` defines. A ``bind`` statement does not work: Yosys 0.33 ignores it and Yosys 0.70
+refuses it. Given the RTL source, the assertion source, and the top module name,
+the runner emits a ``.sby`` script, invokes ``sby``
 (:mod:`sc_neurocore.compiler._sby_runner`), and parses the verdict into a
-:class:`PropertyProofResult`.
+:class:`PropertyProofResult`. A design that no assertion reaches is an error, not
+a proof.
 
 A ``PASS`` is a real proof — for every environment behaviour allowed by the
 ``assume`` constraints, the ``assert`` obligations hold to the checked depth. A
@@ -44,6 +47,10 @@ from ._sby_runner import formal_tools_available, raise_for_incomplete, run_sby_t
 
 __all__ = ["PropertyProofResult", "formal_tools_available", "prove_property"]
 
+#: Yosys ends with an error unless the elaborated design holds an assertion. Its versions
+#: keep one as an ``$assert`` cell or as a ``$check`` cell of the flavour ``assert``.
+_ASK_FOR_ASSERTION = "select -assert-min 1 t:$assert t:$check r:FLAVOR=assert %i %u"
+
 
 @dataclass
 class PropertyProofResult:
@@ -52,7 +59,7 @@ class PropertyProofResult:
     Attributes
     ----------
     proven : bool
-        ``True`` when the checker proved every bound assertion holds to ``depth``
+        ``True`` when the checker proved that every assertion holds to ``depth``
         cycles under the SVA environment assumptions.
     verdict : str
         The raw SymbiYosys verdict (``"PASS"``, ``"FAIL"``, ``"ERROR"``, ...).
@@ -64,11 +71,11 @@ class PropertyProofResult:
         SMT engine used (e.g. ``"z3"``).
     returncode : int
         ``sby`` process exit code.
-    counterexample : str or None
+    counterexample : str | None, default=None
         Failing-assertion description on a ``FAIL`` verdict, else ``None``.
-    trace_path : str or None
+    trace_path : str | None, default=None
         Path to the counterexample VCD trace on ``FAIL``, else ``None``.
-    summary : list[str]
+    summary : list[str], default=field(default_factory=list)
         The ``sby`` summary lines, retained for diagnostics.
     """
 
@@ -92,11 +99,10 @@ def _generate_property_sby(
     mode: str,
     engine: str,
 ) -> str:
-    """Render a ``.sby`` script that reads the RTL and its bound SVA and checks it.
+    """Render a ``.sby`` script that reads the RTL and its checker and checks it.
 
-    The RTL is read first so the ``bind`` statement in the SystemVerilog assertion
-    file resolves against an already-elaborated target module; ``prep -top`` then
-    keeps the bound checker instance in the design handed to ``smtbmc``.
+    ``prep -top`` keeps only what the design instantiates. The script then asks for an
+    assertion, because a run without one would pass and prove nothing.
     """
     return (
         "[tasks]\n"
@@ -113,6 +119,7 @@ def _generate_property_sby(
         f"read -formal {rtl_file}\n"
         f"read -sv -formal {sva_file}\n"
         f"prep -top {top}\n"
+        f"{_ASK_FOR_ASSERTION}\n"
         "\n"
         "[files]\n"
         f"{rtl_file}\n"
@@ -138,20 +145,21 @@ def prove_property(
     rtl_verilog : str
         Synthesisable Verilog source defining ``top``.
     sva_verilog : str
-        SystemVerilog source carrying the environment ``assume`` constraints and
-        the ``assert`` obligations, bound onto ``top`` with a ``bind`` statement.
+        SystemVerilog source of the checker module with the environment ``assume``
+        constraints and the ``assert`` obligations. ``top`` or a module below it
+        instantiates the checker; a ``bind`` statement does not reach the proof.
     top : str
         The RTL module name under verification.
-    mode : {"bmc", "prove"}
+    mode : Literal["bmc", "prove"], default="bmc"
         Bounded model checking (default, complete for state-stationary designs) or
         k-induction.
-    depth : int
+    depth : int, default=32
         BMC / induction depth in clock cycles.
-    engine : str
-        SMT engine (``"z3"`` by default; the ``smtbmc`` backend).
-    timeout_s : float
+    engine : str, default="z3"
+        SMT engine of the ``smtbmc`` backend.
+    timeout_s : float, default=300.0
         Wall-clock limit for the ``sby`` process.
-    workdir : str or Path, optional
+    workdir : str | Path | None, default=None
         Directory for the generated sources and ``sby`` run tree. A temporary
         directory is created and left in place if omitted (caller cleans up).
 
@@ -163,8 +171,9 @@ def prove_property(
     Raises
     ------
     RuntimeError
-        If the formal tools are absent, the ``sby`` run errors out (a tool or
-        setup failure, distinct from a ``FAIL`` disproof), or times out.
+        If the formal tools are absent, no assertion reaches the design, the
+        ``sby`` run errors out (a tool or setup failure, distinct from a ``FAIL``
+        disproof), or times out.
     """
     if not formal_tools_available(engine):
         raise RuntimeError(
@@ -184,6 +193,11 @@ def prove_property(
     )
 
     run = run_sby_task(work, sby_name, timeout_s=timeout_s)
+    if "selection contains 0 elements" in run.stdout:
+        raise RuntimeError(
+            f"no assertion reaches the design '{top}', so there is nothing to prove: "
+            "instantiate the checker module in it, for example in an ifdef FORMAL block"
+        )
     raise_for_incomplete(run, what="property proof")
     if run.verdict == "PASS":
         return PropertyProofResult(
