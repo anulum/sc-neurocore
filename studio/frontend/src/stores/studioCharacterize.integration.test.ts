@@ -15,13 +15,14 @@ import type { Duplex } from "node:stream";
 import { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { connectProgress, type ProgressMessage } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "./studio";
 import { PROGRESS_OPEN_TIMEOUT_MS } from "./studioCharacterize";
 
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
-/** The kind of a client's frame is in the low half of its first byte: one submits a text, the other ends the socket. */
+/** Opcodes for the start of a text message and a close frame. */
 const TEXT_FRAME = 1;
 const CLOSE_FRAME = 8;
 /** The service's last frame: it ends the socket itself after a result, in good order (1000). */
@@ -58,6 +59,45 @@ const held: (() => void)[] = [];
 const release = () => { for (const go of held.splice(0)) go(); };
 
 /**
+ * Observe complete client messages, even when TCP splits a frame or delivers several at once.
+ * The relay only reads the headers (RFC 6455 sections 5.2 and 5.4). No payload is unmasked.
+ *
+ * @param counted - Traffic for the run that opened this connection.
+ * @returns A reader for successive bytes of this socket only.
+ */
+function observeClient(counted: ReturnType<typeof nothingSeen>): (bytes: Buffer) => void {
+  let pending: Buffer = Buffer.alloc(0);
+  let text = false;
+  return (bytes) => {
+    pending = pending.length === 0 ? bytes : Buffer.concat([pending, bytes]);
+    while (pending.length >= 2) {
+      const first = pending.readUInt8(0);
+      const second = pending.readUInt8(1);
+      const length = second & 0x7f;
+      const extended = length === 126 ? 2 : length === 127 ? 8 : 0;
+      // The page is the client, so its payload starts after a four-byte mask.
+      const header = 2 + extended + 4;
+      if (pending.length < header) return;
+      let payload = length;
+      if (length === 126) payload = pending.readUInt16BE(2);
+      if (length === 127) payload = Number(pending.readBigUInt64BE(2));
+      if (pending.length < header + payload) return;
+      pending = pending.subarray(header + payload);
+
+      const kind = first & 0x0f;
+      if (kind === CLOSE_FRAME) counted.letGo += 1;
+      // A control frame between fragments does not finish the message.
+      if (kind >= CLOSE_FRAME) continue;
+      if (kind !== 0) text = kind === TEXT_FRAME;
+      if (text && (first & 0x80) !== 0) {
+        counted.submitted += 1;
+        text = false;
+      }
+    }
+  };
+}
+
+/**
  * Pass a progress socket on to the live service, as the browser would have asked for it.
  *
  * @param head - The request line and headers.
@@ -68,13 +108,11 @@ function passSocket(head: string, client: Duplex, port: number): void {
   const service = connect(port, "127.0.0.1");
   service.write(head);
   const counted = seen;
-  let submitted = false;
+  const observe = observeClient(counted);
   client.on("data", (bytes: Buffer) => {
-    const kind = (bytes[0] ?? 0) & 0x0f;
-    if (kind === CLOSE_FRAME) counted.letGo += 1;
-    if (!submitted && kind === TEXT_FRAME) {
-      submitted = true;
-      counted.submitted += 1;
+    const before = counted.submitted;
+    observe(bytes);
+    if (counted.submitted !== before) {
       if (conditions.socket === "closed") { client.end(GOING_AWAY); service.destroy(); return; }
       if (conditions.socket === "cut") { client.destroy(); service.destroy(); return; }
       if (conditions.socket === "garbled") { client.write(Buffer.alloc(8, 0xff)); service.destroy(); return; }
@@ -207,6 +245,22 @@ const otherSource = () => { useStudioStore.setState({ sourceMode: "ode" }); };
 const nothingShown = { charResult: null, error: null, isSimulating: false, progressMsg: "", progressPct: 0 };
 
 describe("over the progress socket", () => {
+  it("distinguishes two submissions on one socket from the single operation the service runs", async () => {
+    const config = { model_name: "HuberBraunNeuron", params: {}, duration: 2, seed: 7 };
+    const messages: ProgressMessage[] = [];
+    const socket = connectProgress("characterize", config, (message) => { messages.push(message); });
+    socket.addEventListener("open", () => {
+      const second = { ...config, seed: 8, current: 1, dt: 0.1, protocol: "constant", trial: "replay" };
+      socket.send(JSON.stringify({ op: "characterize", config: second }));
+    }, { once: true });
+    await expect.poll(() => socket.readyState).toBe(WebSocket.CLOSED);
+    expect(messages.filter(({ type }) => type === "complete")).toMatchObject([
+      { result: { randomness: { seed: 7 } } },
+    ]);
+    expect(messages.some(({ type }) => type === "error")).toBe(false);
+    expect(seen).toMatchObject({ sockets: 1, submitted: 2, http: 0 });
+  });
+
   it("publishes the result, withdraws it from the experiment on a rerun and keeps it when the service refuses that", async () => {
     const result = await characterised();
     expect(result.fi_curve.currents.length).toBeGreaterThan(1);

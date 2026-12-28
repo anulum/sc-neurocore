@@ -22,7 +22,7 @@ const required = [
   "network-tutorial-export", "trace-reduction", "csv-overlay",
   "trace-omission-recovery", "keyboard-help-focus", "nir-runtime-profiles",
   "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",
-  "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
+  "characterisation-sine", "characterisation-late-result", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
   "native-model-step", "recurrence-clock", "project-restart", "training-checkpoint-transfer",
   "outdated-precision", "outdated-refused-settings", "outdated-comparison",
