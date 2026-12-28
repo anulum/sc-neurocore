@@ -10,7 +10,7 @@ import { formatReading } from "./plotAccessibility";
 import { precisionFormat } from "./studioSimulationConfig";
 import { studioSeedSweepContext, studioSweepLimits, studioSweepValues } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
-import { hasCosimParity } from "./cosimVerdict";
+import { cosimAttemptFailure } from "./cosimVerdict";
 import ListLoadNotices from "./components/ListLoadNotices";
 import { firingPatternText } from "./firingPatternText";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
@@ -322,12 +322,8 @@ export default function App() {
     runCosim: async () => {
       await s.runCosim();
       const latest = useStudioStore.getState();
-      if (!hasCosimParity(latest.cosimResult)) {
-        throw new Error(latest.error ?? "RTL co-simulation did not produce bit-exact parity.");
-      }
-      if (latest.cosimResult.rtl.source_sha256 !== latest.compileTraceability?.output.rtl_sha256) {
-        throw new Error("RTL co-simulation source does not match the current compiled artifact.");
-      }
+      const failure = cosimAttemptFailure(latest.cosimResult, latest.compileTraceability?.output.rtl_sha256, latest.error);
+      if (failure !== null) throw new Error(failure);
     },
     recordOutcome: (stage, failure) => {
       // A discarded reply leaves no result. Its absence must not become a

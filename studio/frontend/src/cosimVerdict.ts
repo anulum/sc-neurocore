@@ -57,6 +57,25 @@ export function hasCosimParity<T extends ParityEvidence>(report: T | null): repo
     ));
 }
 
+/**
+ * Say why a co-simulation that has just ended does not vouch for the compiled RTL.
+ *
+ * Agreement for other RTL says nothing about what would be synthesised now, so
+ * the report must name the very source of the compilation.
+ *
+ * @param report - The report of the run, or `null` when it gave none.
+ * @param compiledSha256 - Digest of the RTL last compiled, if there is one.
+ * @param error - The error the run left in the workspace, if any.
+ * @returns The reason, or `null` when the compiled RTL is confirmed.
+ */
+export function cosimAttemptFailure(
+  report: ModelCosimReport | null, compiledSha256: string | undefined, error: string | null,
+): string | null {
+  if (!hasCosimParity(report)) return error ?? "RTL co-simulation did not produce bit-exact parity.";
+  return sameSha256(report.rtl.source_sha256, compiledSha256)
+    ? null : "The co-simulated RTL does not match the current compiled artefact.";
+}
+
 /** The verdict line, the run it covers, a mismatch if any, and its caveats. */
 export interface CosimVerdict {
   pass: boolean;

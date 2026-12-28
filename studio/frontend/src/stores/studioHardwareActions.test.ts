@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { fetchModelDetail, fetchSynthEstimate } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { cosimAttemptFailure } from "../cosimVerdict";
 import { useStudioStore } from "./studio";
 import { hostTime } from "../hostTime";
 
@@ -184,6 +185,25 @@ describe("choosing a synthesis target", () => {
     expect(get().latestMultiTargetSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
     get().setSynthTarget("ecp5");
     expect(get()).toMatchObject({ synthTarget: "ecp5", multiTargetResult: null, latestMultiTargetSynthesisJobId: null });
+  });
+});
+
+describe("reading a co-simulation that has just ended", () => {
+  it("confirms only the RTL that the model was compiled to last", async () => {
+    const { cosimResult = null, compileTraceability } = routable;
+    const compiled = compileTraceability?.output.rtl_sha256;
+    expect(cosimAttemptFailure(cosimResult, compiled, null)).toBeNull();
+    expect(cosimAttemptFailure(null, compiled, "The service gave its reason.")).toBe("The service gave its reason.");
+    expect(cosimAttemptFailure(null, compiled, null)).toBe("RTL co-simulation did not produce bit-exact parity.");
+
+    // The same model in a wider word is other RTL, which this report says nothing about.
+    useStudioStore.setState({ ...routable, modelQFormat: "Q16.16" });
+    await get().runCompile();
+    expect(get().error).toBeNull();
+    const wider = get().compileTraceability?.output.rtl_sha256;
+    expect(wider).toMatch(/^[0-9a-f]{64}$/u);
+    expect(cosimAttemptFailure(cosimResult, wider, null)).toBe("The co-simulated RTL does not match the current compiled artefact.");
+    expect(cosimAttemptFailure(cosimResult, undefined, null)).toBe("The co-simulated RTL does not match the current compiled artefact.");
   });
 });
 
