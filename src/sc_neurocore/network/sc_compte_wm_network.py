@@ -419,8 +419,8 @@ class SCCompteWMNetwork:
         array = np.asarray(values)
         if array.shape != (size,) or not np.issubdtype(array.dtype, np.integer):
             raise ValueError(f"{name} must be an integer array with shape ({size},)")
-        if np.any(array < 0):
-            raise ValueError(f"{name} must contain non-negative event counts")
+        if np.any(array < 0) or np.any(array > np.iinfo(np.int64).max):
+            raise ValueError(f"{name} must contain bounded non-negative event counts")
         return cast(IntArray, array.astype(np.int64, copy=True))
 
     def _current(self, values: Any | None) -> FloatArray:

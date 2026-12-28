@@ -102,7 +102,10 @@ class HDCEncoder:
         """
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:
             raise ValueError("count must be a positive integer")
-        doubled = 2 * np.asarray(sum_vec, dtype=np.int64)
+        ones = np.asarray(sum_vec)
+        if ones.dtype.kind not in "biu":
+            raise ValueError("sum_vec must hold whole counts of ones")
+        doubled = 2 * ones.astype(np.int64)
         majority = (doubled > count).astype(np.uint8)
         if count % 2 == 0:
             tied = doubled == count

@@ -80,6 +80,13 @@ REFUSED_STEPS: tuple[tuple[dict[str, Any], str], ...] = (
         "^external_inh_events must contain .*non-negative event counts$",
     ),
     (
+        {
+            "external_exc_events": np.full(2048, 2**64 - 1, dtype=np.uint64),
+            "external_inh_events": np.zeros(512, dtype=np.int64),
+        },
+        "^external_exc_events must contain bounded non-negative event counts$",
+    ),
+    (
         {"direct_exc_current_pa": [0.0]},
         r"^direct_exc_current_pa must be finite with shape \(2048,\)$",
     ),
