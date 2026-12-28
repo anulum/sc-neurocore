@@ -1213,7 +1213,6 @@
 "tools/commit_subject_check.py" = { DOC105 = 2, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
 "tools/compare_experimental_suites.py" = { D103 = 2 }
 "tools/compose_studio_bundle.py" = { DOC105 = 1 }
-"tools/cosim_axonal_delay_verilog.py" = { D101 = 1, D103 = 6 }
 "tools/cosim_dcls_q88_vs_pytorch.py" = { D100 = 1, D103 = 6 }
 "tools/cosim_dense_int8_verilog.py" = { D101 = 1, D103 = 8, D205 = 1, D209 = 1 }
 "tools/cosim_q88_vs_pytorch.py" = { D103 = 1, D205 = 1 }

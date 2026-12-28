@@ -22,12 +22,16 @@ heavy SHD dependencies; instead we re-implement the four lines above
 verbatim and verify them indirectly via the existing
 test_shd_q88_reference.py suite (which pins AxonalDelayBuffer).
 
-Cosim cases (5):
+Free-running cases (5):
   - offset=0   passthrough          (spike_out == spike_in for all cycles)
   - offset=1   single-cycle delay   (spike_out at t == spike_in at t-1)
   - offset=15  mid-range tap        (40 cycles, exercises wraparound)
   - offset=30  max delay            (60 cycles, exercises full depth)
   - offset=7   random pattern       (80 cycles, dense spiking)
+
+Step-enabled bank: all 31 taps share a seeded stream. A hold skips the
+model step, retaining the stored history. A zero offset still previews the
+current input. A reset clears the history even without an enabled step.
 
 PASS criterion: bit-for-bit equality of the spike_out trace (zero
 tolerance).
@@ -41,6 +45,7 @@ or with pytest:
 from __future__ import annotations
 
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -49,6 +54,12 @@ from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+# Direct script execution places tools/ on the search path instead of its parent.
+if not __package__:
+    sys.path.insert(0, ROOT)
+
+from tools.host_limits import time_limit
+
 HDL_DIR = os.path.join(ROOT, "hdl")
 DUT = os.path.join(HDL_DIR, "sc_axonal_delay.v")
 TB = os.path.join(HDL_DIR, "tb_sc_axonal_delay.v")
@@ -58,6 +69,8 @@ DEPTH = 31
 
 @dataclass(frozen=True)
 class StimulusCase:
+    """Describe one spike train and its fixed delay in accepted steps."""
+
     name: str
     spikes: tuple[int, ...]
     read_offset: int
@@ -88,6 +101,7 @@ def write_hex(path: str, spikes: tuple[int, ...]) -> None:
 
 
 def parse_output(path: str) -> list[tuple[int, int]]:
+    """Read each cycle number and its decimal output value from a simulator trace."""
     rows: list[tuple[int, int]] = []
     with open(path) as f:
         for line in f:
@@ -102,6 +116,7 @@ def parse_output(path: str) -> list[tuple[int, int]]:
 
 
 def make_cases() -> list[StimulusCase]:
+    """Build the five free-running spike trains, including both endpoint delays."""
     cases: list[StimulusCase] = []
 
     # Case 1: passthrough — every spike must appear immediately
@@ -207,6 +222,7 @@ def make_cases() -> list[StimulusCase]:
 def run_iverilog(
     input_hex: str, output_txt: str, n_samples: int, read_offset: int, work_dir: str
 ) -> None:
+    """Compile the single-tap bench and write its sampled trace under the host time limit."""
     binary = os.path.join(work_dir, "tb_axdelay_sim")
     compile_cmd = [
         "iverilog",
@@ -219,7 +235,7 @@ def run_iverilog(
         DUT,
         TB,
     ]
-    res = subprocess.run(compile_cmd, capture_output=True, text=True)
+    res = subprocess.run(compile_cmd, capture_output=True, text=True, timeout=time_limit(30))
     if res.returncode != 0:
         raise RuntimeError(
             f"iverilog compile failed:\nstdout:\n{res.stdout}\nstderr:\n{res.stderr}"
@@ -233,12 +249,15 @@ def run_iverilog(
         f"+INPUT_FILE={input_hex}",
         f"+OUTPUT_FILE={output_txt}",
     ]
-    res = subprocess.run(run_cmd, capture_output=True, text=True, cwd=work_dir)
+    res = subprocess.run(
+        run_cmd, capture_output=True, text=True, cwd=work_dir, timeout=time_limit(30)
+    )
     if res.returncode != 0:
         raise RuntimeError(f"vvp run failed:\nstdout:\n{res.stdout}\nstderr:\n{res.stderr}")
 
 
 def cosim_one_case(case: StimulusCase) -> None:
+    """Compare the simulated spike at every numbered step with the Python reference."""
     expected = python_reference(case.spikes, case.read_offset)
 
     with tempfile.TemporaryDirectory(prefix=f"axdelay_{case.name}_") as work:
@@ -270,7 +289,71 @@ def cosim_one_case(case: StimulusCase) -> None:
     )
 
 
+def delay_steps() -> list[tuple[int, int, int]]:
+    """Return (asynchronous reset pulse, step enable, spike) for each clock."""
+    rng = random.Random(314159)
+    steps = [(0, rng.getrandbits(1), rng.getrandbits(1)) for _ in range(480)]
+    # Freeze a populated buffer for longer than its entire history, then resume.
+    steps[96:139] = [(0, 0, i % 2) for i in range(43)]
+    steps[139] = (0, 1, 1)
+    # Reset between edges while held, then accept on the next cycle.
+    steps[239:242] = [(0, 0, 1), (1, 0, 1), (0, 1, 1)]
+    # Resume on the very first edge after a reset pulse.
+    steps[359:361] = [(0, 0, 1), (1, 1, 1)]
+    return steps
+
+
+def expected_taps(steps: list[tuple[int, int, int]]) -> list[tuple[int, int]]:
+    """Preview one step at every tap, retaining history only for accepted spikes."""
+    history: tuple[int, ...] = ()
+    rows: list[tuple[int, int]] = []
+    for cycle, (reset, enable, spike) in enumerate(steps):
+        if reset:
+            history = ()
+        preview = (*history, spike)
+        mask = sum(python_reference(preview, d)[-1] << d for d in range(DEPTH))
+        rows.append((cycle, mask))
+        if enable:
+            history = preview[-(DEPTH - 1) :]
+    return rows
+
+
+def cosim_delay_hold() -> None:
+    """Run the step-enabled bank and compare every pre-edge tap, including holds."""
+    steps = delay_steps()
+    bench = os.path.join(HDL_DIR, "tb_sc_axonal_delay_hold.v")
+    with tempfile.TemporaryDirectory(prefix="axonal_hold_") as work:
+        with open(os.path.join(work, "steps.txt"), "w", encoding="ascii") as stream:
+            for reset, enable, spike in steps:
+                stream.write(f"{reset} {enable} {spike}\n")
+        subprocess.run(
+            [
+                "iverilog",
+                "-g2012",
+                "-Wall",
+                "-s",
+                "tb_sc_axonal_delay_hold",
+                "-o",
+                "sim",
+                DUT,
+                bench,
+            ],
+            cwd=work,
+            check=True,
+            timeout=time_limit(30),
+        )
+        subprocess.run(["vvp", "sim"], cwd=work, check=True, timeout=time_limit(30))
+        actual = parse_output(os.path.join(work, "taps.txt"))
+    for observed, expected in zip(actual, expected_taps(steps), strict=True):
+        if observed != expected:
+            raise AssertionError(
+                f"delay hold (cycle, tap mask): got {observed}, expected {expected}"
+            )
+    print(f"Delay holds and resets: {len(steps)} cycles x {DEPTH} taps matched.")
+
+
 def main() -> int:
+    """Run both delay benches, returning zero on success or two for missing inputs."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         sys.stderr.write("ERROR: iverilog/vvp not found on PATH\n")
         return 2
@@ -285,7 +368,8 @@ def main() -> int:
     cases = make_cases()
     for case in cases:
         cosim_one_case(case)
-    print(f"All {len(cases)} cases passed (bit-true).")
+    print(f"All {len(cases)} free-running cases passed (bit-true).")
+    cosim_delay_hold()
     return 0
 
 
@@ -297,8 +381,16 @@ def _pytest_param_id(case: StimulusCase) -> str:
 try:
     import pytest
 
+    @pytest.mark.skipif(
+        not (shutil.which("iverilog") and shutil.which("vvp")), reason="iverilog/vvp not installed"
+    )
+    def test_delay_hold() -> None:
+        """Compare every tap across arbitrary holds and reset pulses."""
+        cosim_delay_hold()
+
     @pytest.mark.parametrize("case", make_cases(), ids=_pytest_param_id)
     def test_cosim_case(case: StimulusCase) -> None:
+        """Check one free-running tap against the independent Python calculation."""
         if shutil.which("iverilog") is None or shutil.which("vvp") is None:
             pytest.skip("iverilog/vvp not installed")
         cosim_one_case(case)

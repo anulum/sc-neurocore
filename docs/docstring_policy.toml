@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6195
+expected_file_count = 6196
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24811,3 +24811,7 @@ rationale = "Reports unscaled time limits on changed Python and page test lines.
 [[file]]
 path = "tests/test_tools/test_time_limit_ratchet.py"
 rationale = "Exercises changed limits, file moves and deliberate expiry against real Git trees."
+
+[[file]]
+path = "tools/cosim_axonal_delay_verilog.py"
+rationale = "The delay benches compare held and free-running taps with a Python model."
