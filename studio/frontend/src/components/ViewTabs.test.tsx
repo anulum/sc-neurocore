@@ -41,14 +41,16 @@ afterEach(async () => {
  * @param active - The active view.
  * @param onSelect - What a choice does.
  * @param availability - Each view's availability.
+ * @param groups - The views that are listed.
  */
 async function show(
   active: ViewTab,
   onSelect: (view: ViewTab) => void = () => undefined,
   availability: (view: ViewTab) => ViewTabAvailability = ALL_AVAILABLE,
+  groups = GROUPS,
 ): Promise<void> {
   await act(async () => {
-    root?.render(<ViewTabs active={active} availability={availability} groups={GROUPS} onSelect={onSelect} />);
+    root?.render(<ViewTabs active={active} availability={availability} groups={groups} onSelect={onSelect} />);
     await Promise.resolve();
   });
 }
@@ -85,6 +87,28 @@ describe("ViewTabs", () => {
     });
     expect(document.activeElement).toBe(second);
     expect(chosen).toEqual([next, next]);
+  });
+
+  it("leaves every other key to the browser", async () => {
+    const chosen: ViewTab[] = [];
+    await show("trace", (view) => { chosen.push(view); });
+    const selected = container.querySelector<HTMLButtonElement>("[role=tab][aria-selected=true]");
+    selected?.focus();
+    const keys = ["a", "Tab", "ArrowDown", "Escape"].map((key) => new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    await act(async () => { for (const key of keys) selected?.dispatchEvent(key); await Promise.resolve(); });
+    expect(keys.map((key) => key.defaultPrevented)).toEqual([false, false, false, false]);
+    expect(document.activeElement).toBe(selected);
+    expect(chosen).toEqual([]);
+  });
+
+  it("is reached with Tab at its first open view while the active one is not listed", async () => {
+    // As with a result that has no phase plane, while the page still shows that view.
+    const listed = viewTabGroups({ sourceMode: "model", hasPhase: false, hasIsi: false });
+    const [first, second] = listed.flatMap((group) => group.views).map(({ view }) => view);
+    await show("phase", undefined, (view) => ({ available: view !== first, message: "" }), listed);
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+    expect(tabs.filter((tab) => tab.getAttribute("aria-selected") === "true")).toEqual([]);
+    expect(tabs.filter((tab) => tab.tabIndex === 0).map((tab) => tab.id)).toEqual([viewTabId(second ?? "trace")]);
   });
 
   it("keeps an unavailable view out of reach and says why", async () => {

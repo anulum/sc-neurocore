@@ -50,6 +50,19 @@ describe("VerilogPreview", () => {
     expect(html).not.toContain("Switch to ODE mode");
   });
 
+  it("names both ways from equations to RTL", () => {
+    const { sourceMode } = useStudioStore.getState();
+    useStudioStore.setState({ sourceMode: "ode" });
+    try {
+      // Drawn as the page draws it, from the state that a page keeps.
+      const place = document.createElement("div");
+      const page = createRoot(place);
+      act(() => { page.render(<VerilogPreview />); });
+      expect(place.textContent).toContain("“Generate RTL” or “Emit SystemVerilog” in the header to compile RTL from the equations.");
+      act(() => { page.unmount(); });
+    } finally { useStudioStore.setState({ sourceMode }); }
+  });
+
   it("shows the compiled source under its name and the parity report of the real tools", async () => {
     const server = await startCandidateTestServer();
     const dom = window as unknown as Window;
