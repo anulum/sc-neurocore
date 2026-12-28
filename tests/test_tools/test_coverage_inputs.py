@@ -347,3 +347,35 @@ def test_desktop_installation_merges_need_every_trace(
         assert result.returncode == 1 and prefix.name in result.stderr, result.stderr
         assert not merged.exists()
         assert {path: path.read_bytes() for path in files} == files
+
+
+def test_desktop_runtime_merge_needs_every_trace(tmp_path: Path, traces: tuple[Path, Path]) -> None:
+    """Run the check between the cohort and its merge on complete, lost and damaged traces.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Stands for the runner's temporary folder, one per loss.
+    traces : tuple[Path, Path]
+        Measurements of a run and of its idle child.
+    """
+    job = _desktop_job("studio-desktop-runtime.yml", "assembly")
+    script = _step(job, "Qualify the complete six-module cohort and exact coverage")["run"]
+    imports, _, body = script.partition("python - <<'PY'\n")[2].partition("root = Path.cwd()\n")
+    before_merge, _, merge = body.partition("for name, arguments in [\n")
+    check = before_merge.rpartition("environment=environment\n)\n")[2]
+    assert check and '("combine", ["combine"' in merge
+    for loss in ("", "missing", "idle", "cut"):
+        diagnostics = tmp_path / f"loss-{loss}"
+        prefix = diagnostics / ".coverage"
+        files = _lay_traces(prefix, traces, loss)
+        names = (
+            f"diagnostics, deadline = Path({str(diagnostics)!r}), time.time() + {time_limit(60)}\n"
+        )
+        result = _run(
+            sys.executable, "-c", imports + names + check, COVERAGE_FILE=str(prefix), PYTHONPATH="."
+        )
+        assert (result.returncode == 0) == (not loss), result.stderr
+        said = (diagnostics / "coverage-inputs" / "stderr").read_text(encoding="utf-8")
+        assert (prefix.name in said) == bool(loss), said
+        assert {path: path.read_bytes() for path in files} == files

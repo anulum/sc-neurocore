@@ -454,6 +454,11 @@ jobs:
           run_assembly_command(
               command, math.floor(deadline - time.time()), diagnostics / "cohort", environment=environment
           )
+          run_assembly_command(
+              [sys.executable, "-B", "tools/coverage_inputs.py", "--parallel", os.environ["COVERAGE_FILE"]],
+              math.floor(deadline - time.time()),
+              diagnostics / "coverage-inputs",
+          )
           for name, arguments in [
               ("combine", ["combine", "--keep", str(diagnostics)]),
               ("json", ["json", "-o", str(diagnostics / "coverage.json")]),
