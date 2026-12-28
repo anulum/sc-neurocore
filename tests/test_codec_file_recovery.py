@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -19,9 +21,16 @@ import pytest
 from sc_neurocore.bci_studio.bci_studio import SpikeCodec
 from sc_neurocore.cli import main
 from sc_neurocore.cli.codec.file import iter_codec_packets, read_codec_header
-from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.cli.codec.recording import (
+    Progress,
+    RecordingOptions,
+    decode_recording,
+    encode_recording,
+)
 from sc_neurocore.spike_codec import describe_codec, list_codec_descriptors, probe_codec
 from tools.installed_codec_cases import acquisition
+
+_FRAME_ROWS = 257
 
 
 def _routes() -> list[tuple[str, str, str, str]]:
@@ -35,10 +44,97 @@ def _routes() -> list[tuple[str, str, str, str]]:
     return routes
 
 
+def _recording_options(codec: str, variant: str, rate: int) -> RecordingOptions:
+    """Use the same packet boundaries and precision on every retry."""
+    return RecordingOptions(
+        codec,
+        variant,
+        frame_rows=_FRAME_ROWS,
+        sample_rate_hz=rate,
+        codec_options={"timing_precision": 4} if variant == "lossy" else {},
+    )
+
+
 def _preserved(output: Path, original: bytes) -> None:
     """Check the previous result and the absence of unpublished intermediates."""
     assert output.read_bytes() == original
     assert not tuple(output.parent.glob(".sc-neurocore-codec-*"))
+
+
+@contextmanager
+def _interrupt_last_window(destination: Path, rows: int) -> Iterator[Progress]:
+    """Check what another reader sees at the last callback and after cancellation."""
+    observed: list[int] = []
+
+    def published() -> bytes | None:
+        """Read the visible destination without consulting the staged output."""
+        return destination.read_bytes() if destination.exists() else None
+
+    previous = published()
+
+    def interrupt(done: int, total: int) -> None:
+        """Interrupt after every input row has been processed."""
+        assert total == rows
+        observed.append(done)
+        if done == total:
+            assert published() == previous
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        yield interrupt
+    assert observed == [*range(_FRAME_ROWS, rows, _FRAME_ROWS), rows]
+    assert published() == previous
+    assert not tuple(destination.parent.glob(".sc-neurocore-codec-*"))
+
+
+@pytest.mark.parametrize(("codec", "variant", "writer", "reader"), _routes())
+def test_last_progress_precedes_publication(
+    tmp_path: Path, codec: str, variant: str, writer: str, reader: str
+) -> None:
+    """Retry a new recording and a longer replacement, including every single-field export."""
+    raster, samples, rate = acquisition(None)
+    values = raster if describe_codec(codec).input_kind == "binary_raster" else samples
+    source = tmp_path / "source.npy"
+    packet = tmp_path / "recording.sc-codec"
+    archive = tmp_path / "export.npz"
+    reference = tmp_path / "reference.npz"
+    options = _recording_options(codec, variant, rate)
+    for rows in (2 * _FRAME_ROWS, len(values)):
+        replace = rows == len(values)
+        np.save(source, values[:rows], allow_pickle=False)
+        with _interrupt_last_window(packet, rows) as stop:
+            encode_recording(
+                source, packet, options, backend=writer, overwrite=replace, progress=stop
+            )
+        written = encode_recording(source, packet, options, backend=writer, overwrite=replace)
+        assert written.header.rows == rows and written.backend == writer
+        decode_recording(packet, reference, backend="python", overwrite=replace)
+        with _interrupt_last_window(archive, rows) as stop:
+            decode_recording(packet, archive, backend=reader, overwrite=replace, progress=stop)
+        assert (
+            decode_recording(packet, archive, backend=reader, overwrite=replace).backend == reader
+        )
+        with (
+            np.load(reference, allow_pickle=False) as expected,
+            np.load(archive, allow_pickle=False) as actual,
+        ):
+            assert actual.files == expected.files and actual.files
+            for field in expected.files:
+                array = tmp_path / f"{field}.npy"
+                with _interrupt_last_window(array, rows) as stop:
+                    decode_recording(
+                        packet,
+                        array,
+                        backend=reader,
+                        field_name=field,
+                        overwrite=replace,
+                        progress=stop,
+                    )
+                decode_recording(packet, array, backend=reader, field_name=field, overwrite=replace)
+                np.testing.assert_array_equal(actual[field], expected[field], strict=True)
+                np.testing.assert_array_equal(
+                    np.load(array, allow_pickle=False), expected[field], strict=True
+                )
 
 
 @pytest.mark.parametrize(("codec", "variant", "writer", "reader"), _routes())
@@ -58,13 +154,7 @@ def test_restart_after_late_file_failure(
     packet = tmp_path / "recording"
     reference = tmp_path / "reference.npz"
     output = tmp_path / "result.npz"
-    options = RecordingOptions(
-        codec,
-        variant,
-        frame_rows=257,
-        sample_rate_hz=rate,
-        codec_options={"timing_precision": 4} if variant == "lossy" else {},
-    )
+    options = _recording_options(codec, variant, rate)
     assert encode_recording(source, packet, options, backend=writer).backend == writer
     original = packet.read_bytes()
     expected = decode_recording(packet, reference, backend="python")

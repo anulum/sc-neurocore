@@ -1971,10 +1971,15 @@ The seeded simulation uses the same five repetitions per backend.
 
 The earlier full and waveform writers used the standard library
 Zstandard implementation on this interpreter. Their payloads
-measured 9,894 and 792 bytes respectively. Both backends
-matched the reference for that compression format. All 28 NPZ exports matched the Linux files byte for byte. Only the
-framed full waveform differed, at 10,104 bytes on Windows and 9,798
-on Linux. The other 27 framed files matched.
+measured 9,894 and 792 bytes respectively. Both backends matched the
+reference for that compression format.
+
+All 28 NPZ exports had the same size on Windows and Linux. The digests
+matched for the array names, data types, shapes and values. Those
+digests exclude ZIP metadata, which can vary between systems.
+
+Of the 28 framed recordings, 27 matched byte for byte. The full
+waveform recording measured 10,104 bytes on Windows and 9,798 on Linux.
 
 ## Recording codec command-line benchmarks
 

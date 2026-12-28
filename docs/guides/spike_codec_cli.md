@@ -190,11 +190,15 @@ SHA-256 trailer. WFC2 also checks the CRC-32 of each frame before reporting
 its rows. When importing legacy RLE, an extra run can invalidate the input
 after the final window.
 
-Wait for successful return before publishing a download. Interrupting an
-encode or decode in the progress callback discards the pending file and
-preserves any previous destination. Restart from the beginning with an intact
-source. Use `--force` only if the successful retry should replace that
-destination. For `encode_recording`, the `max_output_bytes` limit includes
+Wait for successful return before publishing a download. If the progress
+callback raises `KeyboardInterrupt` even at the final row, the writer
+discards the pending file. A reader opening the destination still sees
+the earlier recording, NPZ archive or NPY array. A new destination stays
+absent. Restart from the beginning with an intact source. Pass
+`overwrite=True` in Python or `--force` on the command line only if the
+successful retry should replace the earlier file.
+
+For `encode_recording`, the `max_output_bytes` limit includes
 the header, packet lengths and final digest. A limit equal to the complete
 encoded size permits the write.
 
@@ -285,7 +289,10 @@ Verification checks the recording's integrity. An older recording can also
 pass. Compare the shape and values in `check.npy` with the original binary
 raster. For a decoded NPZ archive, decode the trusted input to a fresh path
 with the same options and compare the array names, shapes, data types and
-values.
+values. Linux and Windows can produce different NPZ checksums for the same
+arrays because the ZIP directory records which system wrote each entry.
+When checking a download, compare the original file with its published
+digest before opening it. A fresh export has its own digest.
 
 The staged file named `output` can be a hard link to the published file.
 Editing or truncating it can change the published data. Once you have
