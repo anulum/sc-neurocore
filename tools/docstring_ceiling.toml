@@ -1239,4 +1239,3 @@
 "tools/verify_ibm_heron.py" = { D103 = 7 }
 "tools/version_surface_audit.py" = { DOC105 = 4 }
 "tools/vivado_report.py" = { D103 = 1 }
-"tools/yosys_synth.py" = { DOC105 = 2, DOC203 = 1 }

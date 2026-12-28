@@ -10,112 +10,32 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import runpy
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-
-def _load_tool() -> Any:
-    """Load the production synthesis command without starting synthesis.
-
-    Returns
-    -------
-    Any
-        Command module exposing the resource reader and CLI entry point.
-    """
-    repo_root = Path(__file__).resolve().parents[2]
-    tool_path = repo_root / "tools" / "yosys_synth.py"
-    spec = importlib.util.spec_from_file_location("yosys_synth", tool_path)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_yosys_synth_allow_skips_rejects_zero_synthesis_evidence(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Refuse an artifact run when every native synthesis attempt fails.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Scoped command arguments, discovery and native-result substitutions.
-    """
-    tool = _load_tool()
-
-    monkeypatch.setattr(
-        tool.shutil, "which", lambda name: "/usr/bin/yosys" if name == "yosys" else None
-    )
-    monkeypatch.setattr(tool, "preprocess_hdl", lambda _module: [])
-    monkeypatch.setattr(tool, "MODULES", ["sc_lif_neuron"])
-    monkeypatch.setattr(
-        tool,
-        "run_synth",
-        lambda module, sources: tool.SynthResult(
-            module, 0, 0, 0, 0, False, "synthesis timed out (120s)"
-        ),
-    )
-
-    monkeypatch.setattr(sys, "argv", ["yosys_synth.py"])
-    assert tool.main() == 1
-
-    monkeypatch.setattr(sys, "argv", ["yosys_synth.py", "--allow-skips"])
-    assert tool.main() == 1
-
-
-def test_yosys_synth_allow_skips_accepts_partial_synthesis_evidence(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Retain partial results only under the explicit artifact skip policy.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Scoped discovery and one successful plus one failed synthesis result.
-    """
-    tool = _load_tool()
-
-    monkeypatch.setattr(
-        tool.shutil,
-        "which",
-        lambda name: f"/usr/bin/{name}" if name in {"yosys", "sv2v"} else None,
-    )
-    monkeypatch.setattr(tool, "preprocess_hdl", lambda _module: [])
-    monkeypatch.setattr(tool, "MODULES", ["working", "unsupported"])
-
-    def _run_synth(module: str, _sources: list[Path]) -> Any:
-        if module == "working":
-            return tool.SynthResult(module, 1, 2, 0, 0, True)
-        return tool.SynthResult(module, 0, 0, 0, 0, False, "unsupported")
-
-    monkeypatch.setattr(tool, "run_synth", _run_synth)
-    monkeypatch.setattr(sys, "argv", ["yosys_synth.py", "--allow-skips"])
-    assert tool.main() == 0
+from tools import yosys_synth as tool
 
 
 def test_yosys_synth_uses_top_specific_dependency_closures(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Collect exactly the HDL dependencies of each requested top.
 
     Parameters
     ----------
+    tmp_path : Path
+        Empty search path for native tools.
     monkeypatch : pytest.MonkeyPatch
         Scoped discovery without an external SystemVerilog converter.
     """
-    tool = _load_tool()
-    monkeypatch.setattr(tool.shutil, "which", lambda _name: None)
+    monkeypatch.setenv("PATH", str(tmp_path))
 
     encoder_sources = tool.preprocess_hdl("sc_bitstream_encoder")
     assert [source.name for source in encoder_sources] == ["sc_bitstream_encoder.v"]
@@ -135,7 +55,6 @@ def test_yosys_synth_uses_top_specific_dependency_closures(
 
 def test_yosys_synth_parses_cell_name_before_count_from_last_stat_block() -> None:
     """Read only the final legacy table and aggregate each FPGA cell family."""
-    tool = _load_tool()
     output = """
 1. Printing statistics.
      LUT6                          999
@@ -197,7 +116,7 @@ def test_yosys_synth_reads_both_native_lif_resource_tables(output: str, luts: in
     luts : int
         Independently summed LUT count for that measured netlist.
     """
-    assert _load_tool().parse_stat_output(output) == {
+    assert tool.parse_stat_output(output) == {
         "luts": luts,
         "ffs": 49,
         "bram": 0,
@@ -234,7 +153,6 @@ def test_missing_synthesis_tools_cannot_yield_success(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Distinguish missing Yosys from a missing SystemVerilog converter."""
-    tool = _load_tool()
     module = "sc_axil_cfg"
     yosys = shutil.which("yosys")
     assert yosys is not None
@@ -256,6 +174,29 @@ def test_missing_synthesis_tools_cannot_yield_success(
     assert not row["ok"] and "needs sv2v" in row["error"]
 
 
+def test_yosys_synth_allow_skips_accepts_partial_synthesis_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Allow a missing converter alongside a real successful synthesis."""
+    yosys = shutil.which("yosys")
+    assert yosys is not None
+    (tmp_path / "yosys").symlink_to(yosys)
+    report = tmp_path / "partial.json"
+    with monkeypatch.context() as context:
+        context.setenv("PATH", str(tmp_path))
+        context.setattr(
+            sys, "argv", ["yosys_synth.py", "--module", "sc_axil_cfg", "--json", str(report)]
+        )
+        assert tool.main() == 1
+    skipped = tool.SynthResult(**json.loads(report.read_text())["modules"][0])
+    assert not skipped.ok and "needs sv2v" in skipped.error
+    encoder = "sc_bitstream_encoder"
+    measured = tool.run_synth(encoder, tool.preprocess_hdl(encoder))
+    assert measured.ok
+    assert tool.exit_code([measured, skipped], allow_skips=True) == 0
+    assert tool.exit_code([measured, skipped], allow_skips=False) == 1
+
+
 def test_broken_axi_closure_preserves_native_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -268,7 +209,6 @@ def test_broken_axi_closure_preserves_native_errors(
     complete tree is synthesised for real in
     ``test_native_synthesis_cli_records_converted_axi_resources``.
     """
-    tool = _load_tool()
     module = "sc_axil_cfg"
     rtl = (tool.REPO_ROOT / "hdl" / f"{module}.v").read_text()
     monkeypatch.setattr(tool, "REPO_ROOT", tmp_path)
@@ -286,32 +226,41 @@ def test_broken_axi_closure_preserves_native_errors(
     result = tool.run_synth(module, sources)
     assert not result.ok and "ERROR" in result.error
     assert result.error in tool.format_markdown([result])
+    monkeypatch.setattr(sys, "argv", ["yosys_synth.py", "--module", module, "--markdown"])
+    assert tool.main() == 1
+    output = capsys.readouterr().out
+    assert "ERROR" in output and "TIMEOUT" not in output
     assert tool.parse_stat_output(result.error) == dict.fromkeys(("luts", "ffs", "bram", "dsp"), 0)
 
 
-def test_native_yosys_timeout_keeps_the_failed_top(
-    monkeypatch: pytest.MonkeyPatch,
+def test_native_yosys_timeout_keeps_the_failed_top() -> None:
+    """Reject an expired real synthesis even beside a successful module."""
+    top = "sc_lif_neuron"
+    expired = tool.run_synth(top, tool.preprocess_hdl(top), reference_seconds=1e-9)
+    assert expired.module == top and not expired.ok
+    assert "timed out" in expired.error
+    assert not any((expired.luts, expired.ffs, expired.bram, expired.dsp))
+    assert "TIMEOUT:" in tool.format_markdown([expired])
+    encoder = "sc_bitstream_encoder"
+    measured = tool.run_synth(encoder, tool.preprocess_hdl(encoder))
+    assert measured.ok and measured.ffs > 0
+    for allow in (False, True):
+        assert tool.exit_code([expired], allow_skips=allow) == 1
+        assert tool.exit_code([measured, expired], allow_skips=allow) == 1
+        assert tool.exit_code([measured], allow_skips=allow) == 0
+
+
+def test_yosys_synth_allow_skips_rejects_zero_synthesis_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Expire a real synthesis process early and retain the configured deadline and top."""
-    tool = _load_tool()
-    module = "sc_lif_neuron"
-    sources = tool.preprocess_hdl(module)
-    run = subprocess.run
-
-    def constrained(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
-        """Apply a shorter outer budget to the actual Yosys command.
-
-        Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here
-        and in the review record: the wrapper fixes its deadline at 120 seconds,
-        which no test may spend, so the real Yosys run gets a shorter budget and
-        expires for real; the 120-second figure in the report is the wrapper's own.
-        """
-        assert command[0] == "yosys" and options["timeout"] == 120
-        options["timeout"] = 0.001
-        return run(command, **options)
-
-    monkeypatch.setattr(subprocess, "run", constrained)
-    result = tool.run_synth(module, sources)
-    assert result.module == module and not result.ok
-    assert "timed out (120s)" in result.error
-    assert not any((result.luts, result.ffs, result.bram, result.dsp))
+    """Report real process expiry on the console, in Markdown and in JSON."""
+    report = tmp_path / "timeout.json"
+    args = ["yosys_synth.py", "--module", "sc_lif_neuron", "--markdown", "--json", str(report)]
+    for flags in ([], ["--allow-skips"]):
+        monkeypatch.setattr(sys, "argv", [*args, *flags])
+        assert tool.main(reference_seconds=1e-9) == 1
+        output = capsys.readouterr().out
+        assert "TIMEOUT (" in output and "TIMEOUT:" in output and "SKIP" not in output
+        (row,) = json.loads(report.read_text())["modules"]
+        assert row["module"] == "sc_lif_neuron" and not row["ok"]
+        assert "timed out" in row["error"] and "120s" not in row["error"]

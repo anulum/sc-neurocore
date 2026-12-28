@@ -24,6 +24,8 @@ on:
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
       - "tools/yosys_synth.*"
+      - "tools/host_limits.py"
+      - "tests/test_tools/test_yosys_synth.py"
       - "tools/formal*.py"
       - "tests/test_tools/test_formal*.py"
   pull_request:
@@ -31,6 +33,9 @@ on:
       - ".github/workflows/yosys-synth.yml"
       - ".github/workflows/hdl-toolchain.yml"
       - "hdl/**"
+      - "tools/yosys_synth.*"
+      - "tools/host_limits.py"
+      - "tests/test_tools/test_yosys_synth.py"
       - "tools/formal*.py"
       - "tests/test_tools/test_formal*.py"
 
@@ -49,6 +54,7 @@ jobs:
   synthesize:
     if: github.event_name != 'push' || github.ref_type != 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     needs: [hdl-toolchain]
     permissions:
       contents: read
@@ -78,19 +84,25 @@ jobs:
           cat "$RUNNER_TEMP/scn-hdl/PROVENANCE.txt"
           echo "$RUNNER_TEMP/scn-hdl/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/scn-hdl/bin/yosys" -V
+          test "$("$RUNNER_TEMP/scn-hdl/bin/sv2v" --numeric-version)" = "0.0.13"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.11"
 
       - name: Run synthesis (Xilinx 7-series target)
-        run: python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown --allow-skips
+        id: synthesis
+        env:
+          COLUMNS: "4096"
+        run: python tools/yosys_synth.py --json "$RUNNER_TEMP/yosys_synth.json" --markdown
 
       - name: Upload synthesis results
+        if: ${{ !cancelled() && (steps.synthesis.outcome == 'success' || steps.synthesis.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: yosys-synth-results
-          path: benchmarks/results/yosys_synth.json
+          path: ${{ runner.temp }}/yosys_synth.json
+          if-no-files-found: error
 
   formal-all:
     if: github.event_name == 'workflow_dispatch' && inputs.run_all_formal

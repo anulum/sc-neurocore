@@ -624,24 +624,28 @@ and is faster at 10,000 neurons. V21 stores only the connections too; no record 
 ## 12. FPGA Resource Utilization
 
 Synthesis tooling (`tools/yosys_synth.py`) targets Xilinx 7-series via Yosys
-`synth_xilinx`. Yosys is not installed on this machine; run when available:
+`synth_xilinx`. Run from the repository root with Yosys on PATH.
 
 ```bash
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown
 ```
 
-CI runs this command with `--allow-skips` so timeout-limited hosted runners
-still publish `benchmarks/results/yosys_synth.json` as evidence. A skipped
-module is not a hardware timing claim; it records that the bounded CI runner
-could not complete that module inside the configured synthesis timeout. Local
-or release-grade FPGA evidence should rerun without `--allow-skips` on an
-isolated synthesis host.
+Each Yosys run starts with a 120-second reference limit. The runner scales
+that limit by the current load per available processor, with a minimum
+factor of one and a ceiling of four hours. A timeout marks the module
+`TIMEOUT` in the console and Markdown table. The JSON row has `ok: false`
+and gives the limit in `error`. The command writes the report and exits
+with code 1 even when other modules succeeded.
 
-Target modules: `sc_bitstream_encoder`, `sc_lif_neuron`, `sc_bitstream_synapse`,
-`sc_dotproduct_to_current`, `sc_firing_rate_bank`, `sc_dense_layer_core`,
-`sc_neurocore_top`.
+CI requires a result for every selected module. It uploads the current
+run’s JSON report even when a module fails. For local runs without a
+SystemVerilog converter, `--allow-skips` accepts a partial report if at
+least one module succeeds and none times out.
 
-Estimated: `sc_bitstream_encoder` < 100 LUTs (pending Yosys validation).
+The default targets are `sc_bitstream_encoder`, `sc_lif_neuron`,
+`sc_bitstream_synapse`, `sc_dotproduct_to_current`, `sc_firing_rate_bank`,
+`sc_axil_cfg`, `sc_dense_layer_core`, `sc_dense_layer_top`,
+`sc_dense_matrix_layer` and `sc_neurocore_top`.
 
 ---
 
@@ -705,8 +709,7 @@ python benchmarks/benchmark_advanced_modules.py
 # FPGA synthesis (requires yosys in PATH)
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown
 
-# CI artifact mode: record timeout skips without treating hosted-runner
-# synthesis incompletion as a design failure.
+# Local partial reports still fail on a synthesis timeout.
 python tools/yosys_synth.py --json benchmarks/results/yosys_synth.json --markdown --allow-skips
 ```
 

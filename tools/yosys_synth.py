@@ -34,6 +34,13 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.host_limits import time_limit
+
+REFERENCE_SECONDS = 120
+
 MODULES = [
     "sc_bitstream_encoder",
     "sc_lif_neuron",
@@ -105,6 +112,10 @@ class SynthResult:
     error: str = ""
 
 
+class SynthTimeout(SynthResult):
+    """A started synthesis that exhausted its time limit."""
+
+
 def parse_stat_output(text: str) -> dict[str, int]:
     """Extract resources from the last Yosys statistics block.
 
@@ -120,7 +131,7 @@ def parse_stat_output(text: str) -> dict[str, int]:
 
     Returns
     -------
-    dict of str to int
+    dict[str, int]
         LUT, flip-flop, block-RAM and DSP totals from the final table.
     """
     blocks = text.split("Printing statistics.")
@@ -179,11 +190,8 @@ def preprocess_hdl(module: str) -> list[Path]:
 def _build_yosys_commands(module: str, sources: list[Path]) -> str:
     """Generate inline Yosys commands.
 
-    `-DSYNTHESIS` disables simulation-only `$readmemh` initial blocks
-    (e.g. in `sc_dense_int8_sparse.v`) that reference weight hex files
-    that only exist inside cosim temp directories. Real FPGA builds
-    write the weight ROM through AXI at boot time, so skipping the
-    init during resource-count synthesis does not affect results.
+    The SYNTHESIS define excludes simulation-only initialisers. Designs
+    requiring trained weights need a synthesis-visible source for them.
     """
     cmds = [f"read_verilog -DSYNTHESIS {f}" for f in sources]
     cmds.append(f"synth_xilinx -top {module} -flatten")
@@ -191,15 +199,19 @@ def _build_yosys_commands(module: str, sources: list[Path]) -> str:
     return "; ".join(cmds)
 
 
-def run_synth(module: str, sources: list[Path]) -> SynthResult:
+def run_synth(
+    module: str, sources: list[Path], *, reference_seconds: float = REFERENCE_SECONDS
+) -> SynthResult:
     """Synthesize a source closure and preserve native failure details.
 
     Parameters
     ----------
     module : str
         Top-level HDL module to synthesize for Xilinx 7-series.
-    sources : list of Path
+    sources : list[Path]
         Ordered HDL dependency closure for the requested top.
+    reference_seconds : float, default=REFERENCE_SECONDS
+        Time allowed on an idle host before scaling for current load.
 
     Returns
     -------
@@ -212,14 +224,14 @@ def run_synth(module: str, sources: list[Path]) -> SynthResult:
             ["yosys", "-p", yosys_cmds],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=time_limit(reference_seconds),
             cwd=str(REPO_ROOT),
             check=True,
         )
     except FileNotFoundError:
         return SynthResult(module, 0, 0, 0, 0, False, "yosys not found in PATH")
-    except subprocess.TimeoutExpired:
-        return SynthResult(module, 0, 0, 0, 0, False, "synthesis timed out (120s)")
+    except subprocess.TimeoutExpired as exc:
+        return SynthTimeout(module, 0, 0, 0, 0, False, f"synthesis timed out ({exc.timeout:g}s)")
     except subprocess.CalledProcessError as e:
         err = e.stderr[:500] if e.stderr else "unknown error"
         return SynthResult(module, 0, 0, 0, 0, False, err)
@@ -235,12 +247,32 @@ def run_synth(module: str, sources: list[Path]) -> SynthResult:
     )
 
 
+def exit_code(results: list[SynthResult], *, allow_skips: bool) -> int:
+    """Require measured evidence and reject every timeout.
+
+    Parameters
+    ----------
+    results : list[SynthResult]
+        Results for all selected modules.
+    allow_skips : bool
+        Accept a partial report when some modules were skipped.
+
+    Returns
+    -------
+    int
+        One for missing evidence, a timeout or a disallowed skip, otherwise zero.
+    """
+    if not any(row.ok for row in results) or any(isinstance(row, SynthTimeout) for row in results):
+        return 1
+    return 0 if allow_skips or all(row.ok for row in results) else 1
+
+
 def format_markdown(results: list[SynthResult]) -> str:
     """Format resource counts and native failures as a Markdown table.
 
     Parameters
     ----------
-    results : list of SynthResult
+    results : list[SynthResult]
         Ordered synthesis results, including any failed module.
 
     Returns
@@ -253,13 +285,19 @@ def format_markdown(results: list[SynthResult]) -> str:
         "|--------|-----:|----:|-----:|----:|--------|",
     ]
     for r in results:
-        status = "OK" if r.ok else f"SKIP: {r.error}"
+        failure = "TIMEOUT" if isinstance(r, SynthTimeout) else "SKIP"
+        status = "OK" if r.ok else f"{failure}: {r.error}"
         lines.append(f"| `{r.module}` | {r.luts} | {r.ffs} | {r.bram} | {r.dsp} | {status} |")
     return "\n".join(lines)
 
 
-def main() -> int:
+def main(*, reference_seconds: float = REFERENCE_SECONDS) -> int:
     """Run the requested synthesis tops and write their optional report.
+
+    Parameters
+    ----------
+    reference_seconds : float, default=REFERENCE_SECONDS
+        Idle-host budget for each module, scaled at the start of each run.
 
     Returns
     -------
@@ -273,7 +311,7 @@ def main() -> int:
     ap.add_argument(
         "--allow-skips",
         action="store_true",
-        help="return success when skipped modules are recorded as artifact evidence",
+        help="accept partial synthesis results unless a module timed out",
     )
     args = ap.parse_args()
 
@@ -293,9 +331,11 @@ def main() -> int:
             continue
         print(f"  Synthesizing {mod}...", end=" ", flush=True)
         sources = preprocess_hdl(mod)
-        r = run_synth(mod, sources)
+        r = run_synth(mod, sources, reference_seconds=reference_seconds)
         if r.ok:
             print(f"{r.luts} LUTs, {r.ffs} FFs")
+        elif isinstance(r, SynthTimeout):
+            print(f"TIMEOUT ({r.error})")
         else:
             print(f"SKIP ({r.error})")
         results.append(r)
@@ -321,9 +361,7 @@ def main() -> int:
         Path(args.json).write_text(json.dumps(payload, indent=2) + "\n")
         print(f"\nResults written to {args.json}")
 
-    if not any(result.ok for result in results):
-        return 1
-    return 0 if args.allow_skips or all(result.ok for result in results) else 1
+    return exit_code(results, allow_skips=args.allow_skips)
 
 
 if __name__ == "__main__":
