@@ -262,7 +262,12 @@ dispersion remains visible rather than being discarded.
 - `test_em_learner.py`: controlled sufficient statistics, monotonicity,
   held-out likelihood, convergence, and fail-closed behavior.
 - `test_predictive_world_model.py`: planning-facing mean/covariance forecasts.
-- `test_predictive_model_backends.py`: loader and FFI boundaries.
+- `test_kalman_filter_on_hosts.py`: laid-out hosts on which a kernel is missing,
+  damaged, something else, or the only one.
+- `test_kalman_filter_with_foreign_kernels.py`: kernels of another version whose
+  answer is refused.
+- `test_predictive_model_backends_probe_and_resolve.py`: the refusal of the
+  automatic choice when no backend is left.
 - `test_predictive_model_julia_host.py`: hosts whose Julia lane cannot run.
 - `test_predictive_model_architecture.py`: facade identity, pickle compatibility,
   responsibility ownership, import DAG, structured solves, and module bounds.
@@ -271,7 +276,8 @@ dispersion remains visible rather than being discarded.
 
 Focused tests cover every executable line in the seven Python responsibility
 modules. The only uncovered branch arcs are the exits of static `Protocol`
-declarations; no coverage exclusions or test skips are used.
+declarations; no coverage exclusions are used. A case is skipped only where its
+kernel is not on the host; the hosted runs have all five.
 
 ## API reference
 

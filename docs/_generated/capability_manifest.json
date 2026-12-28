@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6109
+    "test_files": 6107
   },
   "documentation": {
     "public_pages": [
@@ -9471,21 +9471,19 @@
       "tests/test_wong_wang_mojo_parity.py",
       "tests/test_wong_wang_parity.py",
       "tests/test_world_model/_predictive_model_test_support.py",
+      "tests/test_world_model/kalman_filter_hosts.py",
       "tests/test_world_model/linear_gaussian_ssm_support.py",
-      "tests/test_world_model/predictive_model_backends_support.py",
       "tests/test_world_model/test_em_learner.py",
       "tests/test_world_model/test_kalman_filter.py",
+      "tests/test_world_model/test_kalman_filter_on_hosts.py",
+      "tests/test_world_model/test_kalman_filter_with_foreign_kernels.py",
       "tests/test_world_model/test_linear_gaussian_filter_result.py",
       "tests/test_world_model/test_linear_gaussian_smooth_result.py",
       "tests/test_world_model/test_linear_gaussian_ssm_parameters.py",
       "tests/test_world_model/test_linear_gaussian_ssm_random.py",
       "tests/test_world_model/test_predictive_model.py",
       "tests/test_world_model/test_predictive_model_architecture.py",
-      "tests/test_world_model/test_predictive_model_backends_c_abi_loader.py",
-      "tests/test_world_model/test_predictive_model_backends_marshalling.py",
-      "tests/test_world_model/test_predictive_model_backends_native_runners.py",
       "tests/test_world_model/test_predictive_model_backends_probe_and_resolve.py",
-      "tests/test_world_model/test_predictive_model_backends_rust_loader.py",
       "tests/test_world_model/test_predictive_model_benchmark.py",
       "tests/test_world_model/test_predictive_model_julia_host.py",
       "tests/test_world_model/test_predictive_world_model.py",

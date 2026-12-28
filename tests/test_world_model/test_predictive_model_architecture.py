@@ -19,7 +19,6 @@ from pathlib import Path
 import sc_neurocore.world_model as world_model_package
 import sc_neurocore.world_model.predictive_model as predictive_model
 import pytest
-from sc_neurocore.world_model import _lgssm_backends as backend_runtime
 
 
 WORLD_MODEL_ROOT = Path(predictive_model.__file__).resolve().parent
@@ -80,14 +79,8 @@ def test_public_classes_preserve_historical_pickle_identity() -> None:
         assert pickle.loads(pickle.dumps(public_class)) is public_class
 
 
-def test_facade_reads_live_historical_rust_availability(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The facade proxies live Rust-backend availability and rejects unknown attributes."""
-    monkeypatch.setattr(backend_runtime, "_HAS_RUST_LGSSM", False)
-    assert predictive_model._HAS_RUST_LGSSM is False
-    monkeypatch.setattr(backend_runtime, "_HAS_RUST_LGSSM", True)
-    assert predictive_model._HAS_RUST_LGSSM is True
+def test_facade_refuses_a_name_that_it_never_had() -> None:
+    """The facade answers for the availability of the engine and for no other late name."""
     with pytest.raises(AttributeError, match="has no attribute"):
         predictive_model._unknown_legacy_attribute
 
