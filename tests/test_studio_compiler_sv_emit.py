@@ -21,6 +21,7 @@ from starlette.testclient import TestClient
 from sc_neurocore.neurons.equation_builder import from_equations
 from tests.bit_true_cosim_support import _rows, _testbench
 from tests.studio_compiler_support import LIF_EQ, LIF_IR_REQUEST, client as client
+from tools.host_limits import time_limit
 
 
 class TestSVEmit:
@@ -95,10 +96,15 @@ def test_studio_rtl_exports_execute_signed_minimum(
         cwd=tmp_path,
         capture_output=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(120),
     )
     run = subprocess.run(
-        ["vvp", "run.vvp"], cwd=tmp_path, capture_output=True, text=True, check=True, timeout=60
+        ["vvp", "run.vvp"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(120),
     )
     step = (-32768 * 26) >> 8
     assert _rows(run.stdout) == [["0", str(step * index)] for index in range(1, 5)]
