@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestFaultInjectorInjectContracts from former test_fault_injection_module.py
+# SC-NeuroCore — TestFaultInjectorInjectContracts from former test_fault_injection_module.py
 
 """Focused suite: TestFaultInjectorInjectContracts from former test_fault_injection_module.py."""
 
@@ -53,9 +53,9 @@ class TestFaultInjectorInjectContracts:
 
         injector = FaultInjector(seed=1)
         with pytest.raises(ValueError, match="finite"):
-            injector.inject(np.array([0.0, np.nan, 1.0]), FaultModel.GAUSSIAN_NOISE, 0.1)
+            injector.inject(np.array([0.0, np.nan, 1.0]), FaultModel.GAUSSIAN_NOISE, noise_std=0.1)
         with pytest.raises(ValueError, match="within"):
-            injector.inject(np.array([0.0, 1.2, 1.0]), FaultModel.GAUSSIAN_NOISE, 0.1)
+            injector.inject(np.array([0.0, 1.2, 1.0]), FaultModel.GAUSSIAN_NOISE, noise_std=0.1)
 
     @pytest.mark.parametrize(
         "model",

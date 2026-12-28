@@ -40,10 +40,12 @@ from sc_neurocore.fault_injection import (
 | `STUCK_AT_0` | a latch-up holds a cell at 0 | sets each bit to 0 with probability `ber` |
 | `STUCK_AT_1` | a latch-up holds a cell at 1 | sets each bit to 1 with probability `ber` |
 | `DROPOUT` | a pulse is lost | the same operation as `STUCK_AT_0` |
-| `GAUSSIAN_NOISE` | analogue noise before the threshold | adds normal noise with standard deviation `ber` and thresholds at 0.5 |
+| `GAUSSIAN_NOISE` | analogue noise before the threshold | adds normal noise with standard deviation `noise_std` and thresholds at 0.5 |
 
-`GAUSSIAN_NOISE` reads the argument `ber` as the standard deviation of the noise, not as a
-probability. With the BER of a radiation profile it changes nothing on a binary stream.
+`GAUSSIAN_NOISE` has no bit error rate: its strength is `noise_std`, a finite value of at least 0.
+Without `noise_std` it still reads `ber` as the standard deviation, as releases before 5.0.0 did,
+and gives a `DeprecationWarning`. The BER of a radiation profile is far too small for that and
+changes nothing on a binary stream.
 
 ## 4. Radiation profiles
 
@@ -72,9 +74,10 @@ custom = RadiationProfile(
 
 ## 5. Injection
 
-`FaultInjector(seed=42).inject(bitstream, model, ber)` takes a one-dimensional array and
+`FaultInjector(seed=42).inject(bitstream, model, ber, noise_std=None)` takes a one-dimensional array and
 returns a changed copy and the number of bits affected. The input stays as it was. For the
 stuck-at models and `DROPOUT` the count holds only the bits that really changed.
+`noise_std` together with a discrete model, or with a BER, raises `ValueError`.
 `inject_at_positions(bitstream, positions)` flips the named bits.
 
 An empty or two-dimensional array, a BER outside `[0, 1]` and, for the four discrete models,

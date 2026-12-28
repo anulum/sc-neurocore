@@ -16,6 +16,7 @@ for LEO, GEO, and deep-space applications.
 from __future__ import annotations
 
 import time
+import warnings
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, List, Tuple
@@ -31,6 +32,56 @@ class FaultModel(Enum):
     STUCK_AT_1 = "stuck_at_1"
     GAUSSIAN_NOISE = "gaussian_noise"
     DROPOUT = "dropout"
+
+
+# The value that a faulty bit takes. A flipped bit and a noisy one depend on the bit itself.
+_FORCED_BIT = {FaultModel.STUCK_AT_0: 0, FaultModel.STUCK_AT_1: 1, FaultModel.DROPOUT: 0}
+
+
+def _noise_level(model: FaultModel, ber: float, noise_std: float | None) -> tuple[float, float]:
+    """Check the strength of a fault and separate the two quantities.
+
+    Parameters
+    ----------
+    model : FaultModel
+        Fault model that is applied.
+    ber : float
+        Bit error rate. For Gaussian noise the standard deviation, as before ``noise_std``.
+    noise_std : float | None
+        Standard deviation of Gaussian noise.
+
+    Returns
+    -------
+    tuple[float, float]
+        Bit error rate and standard deviation; one of them is 0.
+
+    Raises
+    ------
+    ValueError
+        If a value is out of range or does not belong to the model.
+    """
+    if isinstance(ber, bool) or not isinstance(ber, int | float) or not 0.0 <= ber <= 1.0:
+        raise ValueError("ber must be a finite value in [0, 1]")
+    if model is not FaultModel.GAUSSIAN_NOISE:
+        if noise_std is not None:
+            raise ValueError("noise_std belongs to gaussian_noise")
+        return float(ber), 0.0
+    if noise_std is None:
+        if ber:
+            warnings.warn(
+                "gaussian_noise reads ber as the standard deviation of the noise; "
+                "give it as noise_std",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+        return 0.0, float(ber)
+    if ber:
+        raise ValueError("gaussian_noise takes noise_std and no ber")
+    if isinstance(noise_std, bool) or not isinstance(noise_std, int | float):
+        raise ValueError("noise_std must be a finite value of at least 0")
+    if not np.isfinite(noise_std) or noise_std < 0.0:
+        raise ValueError("noise_std must be a finite value of at least 0")
+    return 0.0, float(noise_std)
 
 
 @dataclass
@@ -174,7 +225,35 @@ class FaultInjectionResult:
 
 @dataclass
 class ResilienceReport:
-    """Error statistics of a Monte-Carlo fault-injection run at one fault model and BER."""
+    """Error statistics of a Monte-Carlo fault-injection run with one fault model.
+
+    Attributes
+    ----------
+    fault_model : str
+        Value of the :class:`FaultModel`.
+    ber : float
+        Bit error rate; 0 for Gaussian noise.
+    bitstream_length : int
+        Bits in each stream.
+    num_trials : int
+        Number of streams.
+    mean_error : float
+        Mean of the absolute error of the encoded probability.
+    std_error : float
+        Standard deviation of that error.
+    max_error : float
+        Largest error.
+    p95_error : float
+        95th percentile of the error.
+    p99_error : float
+        99th percentile of the error.
+    mean_bits_flipped : float
+        Mean number of bits that changed.
+    wall_time_ms : float
+        Duration of the run.
+    noise_std : float, default=0.0
+        Standard deviation of Gaussian noise; 0 for the other models.
+    """
 
     fault_model: str
     ber: float
@@ -187,6 +266,7 @@ class ResilienceReport:
     p99_error: float
     mean_bits_flipped: float
     wall_time_ms: float
+    noise_std: float = 0.0
 
     def __post_init__(self) -> None:
         """Reject an unknown fault model, a non-finite or out-of-range field, or unordered error percentiles.
@@ -210,6 +290,7 @@ class ResilienceReport:
             "p99_error",
             "mean_bits_flipped",
             "wall_time_ms",
+            "noise_std",
         )
         for field_name in numeric_fields:
             value = getattr(self, field_name)
@@ -223,13 +304,19 @@ class ResilienceReport:
                 raise ValueError(f"{field_name} must be a positive integer")
         if self.ber < 0.0 or self.ber > 1.0:
             raise ValueError("ber must be in [0, 1]")
-        for field_name in ("mean_error", "std_error", "max_error", "p95_error", "p99_error"):
+        for field_name in (
+            "mean_error",
+            "std_error",
+            "max_error",
+            "p95_error",
+            "p99_error",
+            "wall_time_ms",
+            "noise_std",
+        ):
             if getattr(self, field_name) < 0.0:
                 raise ValueError(f"{field_name} must be non-negative")
         if self.mean_bits_flipped < 0.0 or self.mean_bits_flipped > self.bitstream_length:
             raise ValueError("mean_bits_flipped must be in [0, bitstream_length]")
-        if self.wall_time_ms < 0.0:
-            raise ValueError("wall_time_ms must be non-negative")
         if self.p95_error < self.mean_error:
             raise ValueError("p95_error must be >= mean_error")
         if self.p99_error < self.p95_error:
@@ -243,10 +330,13 @@ class ResilienceReport:
         Returns
         -------
         str
-            Fault model, BER, length, trials, error statistics, mean bits flipped and wall time.
+            Fault model, its strength, length, trials, error statistics, mean bits flipped and
+            wall time.
         """
+        gaussian = self.fault_model == FaultModel.GAUSSIAN_NOISE.value
+        strength = f"noise std: {self.noise_std:.2e}" if gaussian else f"BER: {self.ber:.2e}"
         return (
-            f"Fault: {self.fault_model}, BER: {self.ber:.2e}, "
+            f"Fault: {self.fault_model}, {strength}, "
             f"N={self.bitstream_length}, Trials={self.num_trials}\n"
             f"  Mean Error: {self.mean_error:.6f} ± {self.std_error:.6f}\n"
             f"  P95: {self.p95_error:.6f}, P99: {self.p99_error:.6f}, "
@@ -268,11 +358,70 @@ class FaultInjector:
         self,
         bitstream: np.ndarray[Any, Any],
         model: FaultModel,
-        ber: float,
+        ber: float = 0.0,
+        *,
+        noise_std: float | None = None,
     ) -> Tuple[np.ndarray[Any, Any], int]:
-        """Inject faults into a boolean bitstream.
+        """Inject faults into a copy of a bitstream.
 
-        Returns (corrupted_bitstream, num_bits_affected).
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            One-dimensional stream of zeros and ones. Gaussian noise also takes values between.
+        model : FaultModel
+            Fault model to apply.
+        ber : float, default=0.0
+            Probability of a fault in each bit. Gaussian noise still reads it as the standard
+            deviation when ``noise_std`` is missing, with a :class:`DeprecationWarning`.
+        noise_std : float | None, default=None
+            Standard deviation of the noise that ``FaultModel.GAUSSIAN_NOISE`` adds before it
+            decides each bit at 0.5.
+
+        Returns
+        -------
+        Tuple[np.ndarray[Any, Any], int]
+            The changed stream and the number of bits that changed.
+
+        Raises
+        ------
+        ValueError
+            If the stream, the model or the strength of the fault is not valid.
+        """
+        if not isinstance(model, FaultModel):
+            raise ValueError("model must be a FaultModel")
+        ber, noise_std = _noise_level(model, ber, noise_std)
+        self._check_stream(bitstream, model)
+        if not ber and not noise_std:
+            return bitstream.copy(), 0
+
+        n = len(bitstream)
+        if model is FaultModel.GAUSSIAN_NOISE:
+            noisy = bitstream.astype(np.float64) + self.rng.normal(0, noise_std, n)
+            corrupted = (noisy > 0.5).astype(bitstream.dtype)
+        else:
+            mask = self.rng.random(n) < ber
+            corrupted = bitstream.copy()
+            if model is FaultModel.BIT_FLIP:
+                corrupted[mask] = 1 - corrupted[mask]
+            else:
+                corrupted[mask] = _FORCED_BIT[model]
+        return corrupted, int(np.sum(corrupted != bitstream))
+
+    @staticmethod
+    def _check_stream(bitstream: np.ndarray[Any, Any], model: FaultModel) -> None:
+        """Refuse a stream that the fault model cannot change.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            Stream to check.
+        model : FaultModel
+            Fault model that is applied.
+
+        Raises
+        ------
+        ValueError
+            If the stream has a wrong type, shape or value.
         """
         if not isinstance(bitstream, np.ndarray):
             raise ValueError("bitstream must be a numpy.ndarray")
@@ -280,67 +429,16 @@ class FaultInjector:
             raise ValueError("bitstream must be a 1-D array")
         if bitstream.size == 0:
             raise ValueError("bitstream must be non-empty")
-        if not isinstance(model, FaultModel):
-            raise ValueError("model must be a FaultModel")
-        if isinstance(ber, bool) or not isinstance(ber, int | float):
-            raise ValueError("ber must be a finite value in [0, 1]")
-        if not np.isfinite(float(ber)) or float(ber) < 0.0 or float(ber) > 1.0:
-            raise ValueError("ber must be a finite value in [0, 1]")
-        if model in (
-            FaultModel.BIT_FLIP,
-            FaultModel.STUCK_AT_0,
-            FaultModel.STUCK_AT_1,
-            FaultModel.DROPOUT,
-        ):
-            unique_values = np.unique(bitstream)
-            if not np.isin(unique_values, np.array([0, 1])).all():
+        if model is not FaultModel.GAUSSIAN_NOISE:
+            if not np.isin(bitstream, [0, 1]).all():
                 raise ValueError("discrete fault models require binary bitstreams")
-        if model == FaultModel.GAUSSIAN_NOISE:
-            if not np.issubdtype(bitstream.dtype, np.number):
-                raise ValueError("gaussian_noise requires numeric bitstreams")
-            values = bitstream.astype(np.float64)
-            if not np.isfinite(values).all():
-                raise ValueError("gaussian_noise requires finite bitstream values")
-            if (values < 0.0).any() or (values > 1.0).any():
-                raise ValueError("gaussian_noise requires values within [0, 1]")
-        if ber == 0.0:
-            return bitstream.copy(), 0
-
-        corrupted = bitstream.copy()
-        n = len(bitstream)
-
-        if model == FaultModel.BIT_FLIP:
-            mask = self.rng.random(n) < ber
-            corrupted = np.logical_xor(bitstream, mask)
-            return corrupted.astype(bitstream.dtype), int(np.sum(mask))
-
-        if model == FaultModel.STUCK_AT_0:
-            mask = self.rng.random(n) < ber
-            corrupted[mask] = 0
-            affected = int(np.sum(mask & bitstream.astype(bool)))
-            return corrupted, affected
-
-        if model == FaultModel.STUCK_AT_1:
-            mask = self.rng.random(n) < ber
-            corrupted[mask] = 1
-            affected = int(np.sum(mask & ~bitstream.astype(bool)))
-            return corrupted, affected
-
-        if model == FaultModel.GAUSSIAN_NOISE:
-            # For continuous-valued SC streams (e.g., analog approximation)
-            noise = self.rng.normal(0, ber, n)
-            corrupted = np.clip(bitstream.astype(np.float64) + noise, 0, 1)
-            corrupted = (corrupted > 0.5).astype(bitstream.dtype)
-            changed = int(np.sum(corrupted != bitstream))
-            return corrupted, changed
-
-        if model == FaultModel.DROPOUT:
-            mask = self.rng.random(n) < ber
-            corrupted[mask] = 0
-            affected = int(np.sum(mask & bitstream.astype(bool)))
-            return corrupted, affected
-
-        raise ValueError(f"unsupported fault model: {model}")
+            return
+        if not np.issubdtype(bitstream.dtype, np.number):
+            raise ValueError("gaussian_noise requires numeric bitstreams")
+        if not np.isfinite(bitstream).all():
+            raise ValueError("gaussian_noise requires finite bitstream values")
+        if (bitstream < 0.0).any() or (bitstream > 1.0).any():
+            raise ValueError("gaussian_noise requires values within [0, 1]")
 
     def inject_at_positions(
         self,
@@ -397,12 +495,39 @@ class ResilienceBenchmark:
         self,
         *,
         fault_model: FaultModel,
-        ber: float,
+        ber: float = 0.0,
         bitstream_length: int = 1024,
         probability: float = 0.5,
         num_trials: int = 1000,
+        noise_std: float | None = None,
     ) -> ResilienceReport:
-        """Run Monte-Carlo fault injection trials."""
+        """Inject faults into random bitstreams and collect the errors.
+
+        Parameters
+        ----------
+        fault_model : FaultModel
+            Fault model to apply.
+        ber : float, default=0.0
+            Probability of a fault in each bit; see :meth:`FaultInjector.inject`.
+        bitstream_length : int, default=1024
+            Bits in each stream.
+        probability : float, default=0.5
+            Share of ones that the streams encode.
+        num_trials : int, default=1000
+            Number of streams.
+        noise_std : float | None, default=None
+            Standard deviation of Gaussian noise.
+
+        Returns
+        -------
+        ResilienceReport
+            Statistics of the error of the encoded probability.
+
+        Raises
+        ------
+        ValueError
+            If an argument is out of range or does not belong to the fault model.
+        """
         if not isinstance(fault_model, FaultModel):
             raise ValueError("fault_model must be a FaultModel")
         if (
@@ -421,10 +546,7 @@ class ResilienceBenchmark:
             or float(probability) > 1.0
         ):
             raise ValueError("probability must be a finite value in [0, 1]")
-        if isinstance(ber, bool) or not isinstance(ber, int | float):
-            raise ValueError("ber must be a finite value in [0, 1]")
-        if not np.isfinite(float(ber)) or float(ber) < 0.0 or float(ber) > 1.0:
-            raise ValueError("ber must be a finite value in [0, 1]")
+        ber, noise_std = _noise_level(fault_model, ber, noise_std)
 
         errors = []
         bits_flipped_list = []
@@ -434,7 +556,9 @@ class ResilienceBenchmark:
             bs = self._generate_bitstream(bitstream_length, probability)
             original_pc = int(np.sum(bs))
 
-            corrupted, n_flipped = self.injector.inject(bs, fault_model, ber)
+            corrupted, n_flipped = self.injector.inject(
+                bs, fault_model, ber, noise_std=noise_std if noise_std else None
+            )
             corrupted_pc = int(np.sum(corrupted))
 
             result = FaultInjectionResult(
@@ -468,6 +592,7 @@ class ResilienceBenchmark:
             p99_error=float(np.percentile(errors_arr, 99)),
             mean_bits_flipped=float(np.mean(flipped_arr)),
             wall_time_ms=wall_time,
+            noise_std=noise_std,
         )
 
     def sweep_ber(
@@ -479,7 +604,31 @@ class ResilienceBenchmark:
         probability: float = 0.5,
         num_trials: int = 500,
     ) -> List[ResilienceReport]:
-        """Sweep across multiple BER values to produce a degradation curve."""
+        """Run the benchmark for several bit error rates.
+
+        Parameters
+        ----------
+        fault_model : FaultModel
+            Fault model to apply. For Gaussian noise call :meth:`run` with ``noise_std`` instead.
+        ber_range : List[float]
+            Bit error rates in rising order.
+        bitstream_length : int, default=1024
+            Bits in each stream.
+        probability : float, default=0.5
+            Share of ones that the streams encode.
+        num_trials : int, default=500
+            Number of streams for each rate.
+
+        Returns
+        -------
+        List[ResilienceReport]
+            One report for each rate.
+
+        Raises
+        ------
+        ValueError
+            If the list is empty, not in rising order or holds a value outside [0, 1].
+        """
         if not isinstance(fault_model, FaultModel):
             raise ValueError("fault_model must be a FaultModel")
         if not isinstance(ber_range, list) or not ber_range:

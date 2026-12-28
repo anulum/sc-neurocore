@@ -33234,7 +33234,34 @@ Popcounts of one bitstream before and after injection, with the number of bits a
   - Return the absolute difference between the two encoded probabilities.
 
 ### Class `ResilienceReport`
-Error statistics of a Monte-Carlo fault-injection run at one fault model and BER.
+Error statistics of a Monte-Carlo fault-injection run with one fault model.
+
+Attributes
+----------
+fault_model : str
+    Value of the :class:`FaultModel`.
+ber : float
+    Bit error rate; 0 for Gaussian noise.
+bitstream_length : int
+    Bits in each stream.
+num_trials : int
+    Number of streams.
+mean_error : float
+    Mean of the absolute error of the encoded probability.
+std_error : float
+    Standard deviation of that error.
+max_error : float
+    Largest error.
+p95_error : float
+    95th percentile of the error.
+p99_error : float
+    99th percentile of the error.
+mean_bits_flipped : float
+    Mean number of bits that changed.
+wall_time_ms : float
+    Duration of the run.
+noise_std : float, default=0.0
+    Standard deviation of Gaussian noise; 0 for the other models.
 
 - **__post_init__**()
   - Reject an unknown fault model, a non-finite or out-of-range field, or unordered error percentiles.
@@ -33245,8 +33272,8 @@ Error statistics of a Monte-Carlo fault-injection run at one fault model and BER
 Applies configurable faults to SC bitstreams.
 
 - **__init__**(seed)
-- **inject**(bitstream, model, ber)
-  - Inject faults into a boolean bitstream.
+- **inject**(bitstream, model, ber, \*, noise_std)
+  - Inject faults into a copy of a bitstream.
 - **inject_at_positions**(bitstream, positions)
   - Flip specific bit positions (deterministic injection).
 
@@ -33254,10 +33281,10 @@ Applies configurable faults to SC bitstreams.
 Monte-Carlo resilience benchmarking harness.
 
 - **__init__**(seed)
-- **run**(\*, fault_model, ber, bitstream_length, probability, num_trials)
-  - Run Monte-Carlo fault injection trials.
+- **run**(\*, fault_model, ber, bitstream_length, probability, num_trials, noise_std)
+  - Inject faults into random bitstreams and collect the errors.
 - **sweep_ber**(\*, fault_model, ber_range, bitstream_length, probability, num_trials)
-  - Sweep across multiple BER values to produce a degradation curve.
+  - Run the benchmark for several bit error rates.
 
 ---
 

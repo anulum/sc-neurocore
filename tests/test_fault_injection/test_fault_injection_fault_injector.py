@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestFaultInjector from former test_fault_injection.py
+# SC-NeuroCore — TestFaultInjector from former test_fault_injection.py
 
 """Focused suite: TestFaultInjector from former test_fault_injection.py."""
 
@@ -56,7 +56,7 @@ class TestFaultInjector(unittest.TestCase):
     def test_gaussian_noise(self) -> None:
         """Gaussian noise changes some bits of the stream."""
         bs = np.ones(1000, dtype=np.uint8)
-        corrupted, changed = self.injector.inject(bs, FaultModel.GAUSSIAN_NOISE, ber=0.3)
+        corrupted, changed = self.injector.inject(bs, FaultModel.GAUSSIAN_NOISE, noise_std=0.3)
         self.assertGreater(changed, 0)
 
     def test_dropout(self) -> None:
