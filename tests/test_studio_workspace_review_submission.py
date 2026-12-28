@@ -106,6 +106,20 @@ def test_a_key_does_not_stand_for_another_comment(client: TestClient, study: Pat
     assert _send(client, "Second.", submission_key=KEY).json() == accepted.json()
 
 
+def test_a_stored_comment_is_found_after_its_revision_was_removed(
+    client: TestClient, study: Path
+) -> None:
+    """The answer says that the comment is stored; a new comment on that revision is refused."""
+    first = _send(client, "Why this step?", submission_key=KEY)
+    stored = study.read_bytes()
+    (study.parent / "revisions" / "1.json").unlink()
+    again = _send(client, "Why this step?", submission_key=KEY)
+    assert (again.status_code, again.json()) == (200, first.json())
+    late = _send(client, "And this one?", submission_key=OTHER_KEY)
+    assert (late.status_code, late.json()) == (404, {"detail": "Project 'study' has no revision 1"})
+    assert study.read_bytes() == stored
+
+
 def test_a_key_belongs_to_one_account(client: TestClient, study: Path, root: Path) -> None:
     """Two accounts that chose the same key store two comments, each found by its own author."""
     store = WorkspaceStore(root=root)

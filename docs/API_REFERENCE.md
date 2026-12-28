@@ -71239,8 +71239,8 @@ state_sha256 : str | None, default=None
 submission_key : str | None, default=None
     Name of this submission, chosen by the caller for one intent and kept for a retry.
     If the author stored this comment under it before, that comment is returned and
-    nothing is added. It has 16 to 64 ASCII letters, digits and hyphens, such as a
-    UUID. None adds a comment every time.
+    nothing is added, also when the revision is gone since. It has 16 to 64 ASCII
+    letters, digits and hyphens, such as a UUID. None adds a comment every time.
 
 Returns
 -------

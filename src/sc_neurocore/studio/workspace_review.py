@@ -284,8 +284,8 @@ def add_comment(
     submission_key : str | None, default=None
         Name of this submission, chosen by the caller for one intent and kept for a retry.
         If the author stored this comment under it before, that comment is returned and
-        nothing is added. It has 16 to 64 ASCII letters, digits and hyphens, such as a
-        UUID. None adds a comment every time.
+        nothing is added, also when the revision is gone since. It has 16 to 64 ASCII
+        letters, digits and hyphens, such as a UUID. None adds a comment every time.
 
     Returns
     -------
@@ -322,6 +322,12 @@ def add_comment(
         raise WorkspaceReviewMissing(name)
     with store.lock(name):
         store.require_project(name, project_id)
+        comments = _read(store, name)
+        stored = _already_stored(
+            comments, author, submission_key, (revision, reply_to, text), state_sha256
+        )
+        if stored is not None:
+            return stored
         try:
             document = store.load(name, revision=revision)
             digest = state_digest(document.get("state") or {})
@@ -329,12 +335,6 @@ def add_comment(
             raise WorkspaceReviewMissing(name) from exc
         except (ValueError, TypeError, OverflowError) as exc:
             raise WorkspaceReviewStorageError(_unreadable_revision(revision)) from exc
-        comments = _read(store, name)
-        stored = _already_stored(
-            comments, author, submission_key, (revision, reply_to, text), state_sha256
-        )
-        if stored is not None:
-            return stored
         about = [] if state_sha256 is None else [state_sha256]
         answered = {
             comment.comment_id: comment.state_sha256
