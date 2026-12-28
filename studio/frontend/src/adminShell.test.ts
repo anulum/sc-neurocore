@@ -370,9 +370,10 @@ const operatorStatus: StudioOperatorStatus = {
  * A single case asserting the whole model reports the first field that moved
  * and hides every other; one case per section reports each independently.
  *
+ * @param changes - The payloads that differ in a case.
  * @returns The model.
  */
-function fullModel(): AdminShellModel {
+function fullModel(changes: Partial<Parameters<typeof buildAdminShellModel>[0]> = {}): AdminShellModel {
   return buildAdminShellModel({
     auditArchive,
     auditArchivePurge,
@@ -400,6 +401,7 @@ function fullModel(): AdminShellModel {
     jobRecords: [jobRecord],
     jobStatus,
     operatorStatus,
+    ...changes,
   });
 }
 
@@ -640,6 +642,54 @@ describe("admin shell model", () => {
       routePolicyLabel: "enforced",
       schemaVersion: "studio.operator.status.v1",
     });
+  });
+
+  it("says which settings have no limit, are off, or cannot be held", () => {
+    const { operator } = fullModel({
+      operatorStatus: {
+        ...operatorStatus,
+        browser_login: { ...operatorStatus.browser_login, max_retry_after_seconds: 12.25 },
+        resource_limits: {
+          ...operatorStatus.resource_limits,
+          eda_process_cpu_seconds: null, eda_process_limits_supported: false, eda_process_memory_bytes: null,
+        },
+        route_policies: { ...operatorStatus.route_policies, enforced: false, protected_routes_audited: false },
+      },
+    });
+
+    expect(operator).toMatchObject({
+      browserLoginMaxRetryAfter: "12.3s", edaCpuLimit: "unbounded", edaLimitSupport: "unsupported",
+      edaMemoryLimit: "unbounded", routePolicyAuditLabel: "incomplete", routePolicyLabel: "disabled",
+    });
+  });
+
+  it("does not call a queue without a place to keep its jobs a ready one", () => {
+    expect(fullModel({ operatorStatus: { ...operatorStatus, jobs: { ...jobStatus, configured: false } } }).jobs).toMatchObject({
+      configured: false, healthLabel: "unconfigured",
+    });
+  });
+
+  it("says that an archive has not been finished", () => {
+    const entry = { ...at(auditArchiveRetention.entries, 0), finished_at_utc: null };
+    expect(fullModel({ auditArchiveRetention: { ...auditArchiveRetention, entries: [entry] } }).auditArchive.listedEntries)
+      .toMatchObject([{ finishedAt: "unfinished", jobId: "sj_new" }]);
+  });
+
+  it("lists an artefact the bundle does not describe, and an entry that says nothing of itself", () => {
+    const replay = { replay_route: "POST /api/simulate" };
+    const { evidenceBundle: shown } = fullModel({
+      evidenceBundle: {
+        ...evidenceBundle, artifact_paths: ["evidence/lost.json"], manifest: { entries: [replay, {}, "no record"] },
+      },
+    });
+
+    expect(shown.artifacts).toEqual([{
+      relativePath: "evidence/lost.json", sha256: "unknown", sha256Label: "unknown", sizeBytes: null, sizeLabel: "unknown",
+    }]);
+    expect(shown.entries).toEqual([
+      { classification: "unclassified", detail: "POST /api/simulate", index: 0, source: "POST /api/simulate", type: "unknown" },
+      { classification: "unclassified", detail: "manifest entry", index: 1, source: "bundle", type: "unknown" },
+    ]);
   });
 
   it("summarises readiness posture", () => {

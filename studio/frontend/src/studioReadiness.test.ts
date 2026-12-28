@@ -197,4 +197,30 @@ describe("studio readiness model", () => {
     expect(buildStudioReadinessModel(operatorStatus({ jobs: { ...jobs, ...open } })).items.find(({ key }) => key === "jobs"))
       .toMatchObject({ action, status: "warning" });
   });
+
+  it.each<[string, Partial<StudioOperatorStatus>, Record<string, string>]>([
+    ["protected routes nobody audits", { route_policies: { ...operatorStatus().route_policies, protected_routes_audited: false } },
+      { key: "routes", action: "Audit protected routes", status: "blocked", value: "audit incomplete" }],
+    ["accounts beside a header anyone can send", { identity: { configured: true, header_principal_allowed: true, mode: "service_account" } },
+      { key: "identity", action: "Disable header fallback", status: "warning", value: "service_account + header" }],
+    ["another kind of identity", { identity: { configured: true, header_principal_allowed: false, mode: "header_principal" } },
+      { key: "identity", action: "Bootstrap admin identity", status: "blocked", value: "header_principal" }],
+    ["an audit file that cannot be written", { audit: { ...operatorStatus().audit, healthy: false, last_error: "append failed" } },
+      { key: "audit", action: "Repair audit sink", status: "warning", value: "unhealthy" }],
+    ["a healthy audit kept in memory", { audit: { ...operatorStatus().audit, sink_type: "memory" } },
+      { key: "audit", action: "Repair audit sink", status: "warning", value: "memory" }],
+    ["limits this host cannot hold", { resource_limits: { ...operatorStatus().resource_limits, eda_process_limits_supported: false } },
+      { key: "resources", action: "Confirm host limit support", status: "warning", value: "host unsupported" }],
+    ["jobs without an end", { resource_limits: { ...operatorStatus().resource_limits, job_default_timeout_seconds: 0 } },
+      { key: "resources", action: "Set runtime ceilings", status: "blocked", value: "incomplete" }],
+    ["tools without a limit of memory", { resource_limits: { ...operatorStatus().resource_limits, eda_process_memory_bytes: null } },
+      { key: "resources", action: "Set runtime ceilings", status: "blocked", value: "incomplete" }],
+    ["a capability that works only in part", { capabilities: { ...operatorStatus().capabilities, degraded_count: 1, healthy_count: 9 } },
+      { key: "capabilities", action: "Review degraded capability", status: "warning", value: "9/10 healthy" }],
+  ])("points an otherwise ready operator at %s", (_name, change, expected) => {
+    const model = buildStudioReadinessModel(operatorStatus(change));
+
+    expect(model.items.filter(({ status }) => status !== "ready")).toMatchObject([expected]);
+    expect(model).toMatchObject({ actionLabel: expected.action, posture: expected.status, readyCount: 6 });
+  });
 });

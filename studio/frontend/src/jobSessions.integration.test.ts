@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { at } from "./arrayAt";
 import { canSubmitAnalysisJob, createAnalysisJobSession, type AnalysisJobViewState } from "./analysisJob";
 import {
   fetchStudioJobAtStatusRoute, fetchStudioJobs, submitAnalysisJob, submitModelScanJob, type AnalysisJobRequestBody,
@@ -280,6 +281,17 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     // Whatever the service took on is ended, so that it does not keep the next case waiting.
     for (const { job_id, status } of (await fetchStudioJobs()).jobs) if (["pending", "running"].includes(status)) await cancel(job_id);
   });
+});
+
+it("follows the address of a receipt however it is written, and asks nothing for an empty one", async () => {
+  const { job: { job_id } } = await submitAnalysisJob(CURVE);
+  requests.length = 0;
+  const forms = [`/api/studio/jobs/${job_id}`, `/studio/jobs/${job_id}`, `studio/jobs/${job_id}`, ` /api/studio/jobs/${job_id}\n`];
+  for (const form of forms) expect(await fetchStudioJobAtStatusRoute(form)).toMatchObject({ job_id });
+  expect(requests).toEqual(forms.map(() => `GET /api/studio/jobs/${job_id}`));
+  await expect(fetchStudioJobAtStatusRoute("  ")).rejects.toThrow("empty_status_route");
+  expect(requests).toHaveLength(forms.length);
+  await jobReaches(() => fetchStudioJobAtStatusRoute(at(forms, 0)), "completed");
 });
 
 it("goes on asking about a job whose machine cannot be reached, until it is known to have ended", async () => {

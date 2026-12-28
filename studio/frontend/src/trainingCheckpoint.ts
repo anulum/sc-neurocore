@@ -27,6 +27,7 @@ import type {
   TrainingWeightArtifact,
   TrainingWeightCheckpoint,
 } from "./api/client";
+import { failureText } from "./failureText";
 
 /** The only checkpoint schema this build reads. */
 const CHECKPOINT_SCHEMA_VERSION = "studio.training.checkpoint.v1";
@@ -55,12 +56,7 @@ export function parseTrainingCheckpointPayload(text: string): TrainingCheckpoint
     // The original is attached, not merely quoted: its message says what was
     // wrong and its stack says where, and a caller that logs only the symptom
     // would otherwise lose the second half.
-    throw new Error(
-      error instanceof Error
-        ? `Training checkpoint JSON is invalid: ${error.message}`
-        : "Training checkpoint JSON is invalid.",
-      { cause: error },
-    );
+    throw new Error(`Training checkpoint JSON is invalid: ${failureText(error)}`, { cause: error });
   }
   return validateTrainingCheckpointPayload(parsed);
 }

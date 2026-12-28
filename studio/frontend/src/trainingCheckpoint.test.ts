@@ -127,4 +127,40 @@ describe("training checkpoint import validation", () => {
       "checkpoint_sha256 must be a lowercase SHA-256 digest",
     );
   });
+
+  it("reads a file that names only what it must", () => {
+    const { weight_checkpoint, ...payload } = checkpointPayload();
+    const { schema_version, weights_artifact } = weight_checkpoint as Record<string, unknown>;
+    const least = { ...payload, config: {}, evidence_summary: null, final_metrics: null };
+
+    expect(validateTrainingCheckpointPayload(least)).toEqual(least);
+    expect(validateTrainingCheckpointPayload({ ...least, weight_checkpoint: null }).weight_checkpoint).toBeNull();
+    const weights = { schema_version, weights_artifact };
+    expect(validateTrainingCheckpointPayload({ ...least, weight_checkpoint: weights }).weight_checkpoint).toEqual(weights);
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["a configuration that is a list", { config: [] }, "Training checkpoint config must be a JSON object."],
+    ["a data set that is no text", { config: { dataset: 3 } }, "Training checkpoint config.dataset must be a string."],
+    ["a switch that is no yes or no", { config: { learn_beta: "yes" } }, "Training checkpoint config.learn_beta must be a boolean."],
+    ["layers that are no list", { config: { hidden: 128 } }, "Training checkpoint config.hidden must be a numeric array."],
+    ["a layer that is no number", { config: { hidden: [128, "64"] } }, "Training checkpoint config.hidden must be a numeric array."],
+    ["no evidence at all", { evidence_summary: undefined }, "Training checkpoint requires evidence_summary."],
+    ["evidence that is a text", { evidence_summary: "seen" }, "Training checkpoint evidence_summary must be an object or null."],
+    ["a metric that is no number", { final_metrics: { train_accuracy: "0.75" } }, "Training checkpoint final_metrics.train_accuracy must be a finite number."],
+    ["an empty job name", { job_id: "" }, "Training checkpoint requires job_id."],
+  ])("refuses %s and names the field", (_name, change, message) => {
+    expect(() => validateTrainingCheckpointPayload({ ...checkpointPayload(), ...change })).toThrow(new Error(message));
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["weights without a byte", { weights_artifact: { relative_path: "training/model_state.pt", sha256: digest, size_bytes: 0 } },
+      "Training checkpoint weight_checkpoint.weights_artifact.size_bytes must be a positive integer."],
+    ["half a parameter", { parameter_count: 9610.5 }, "Training checkpoint weight_checkpoint.parameter_count must be a non-negative integer."],
+    ["fewer than no parameters", { parameter_count: -1 }, "Training checkpoint weight_checkpoint.parameter_count must be a non-negative integer."],
+  ])("refuses %s in the record of the weights", (_name, change, message) => {
+    const payload = checkpointPayload();
+    payload.weight_checkpoint = { ...(payload.weight_checkpoint as Record<string, unknown>), ...change };
+    expect(() => validateTrainingCheckpointPayload(payload)).toThrow(new Error(message));
+  });
 });
