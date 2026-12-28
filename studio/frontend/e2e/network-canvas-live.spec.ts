@@ -1026,6 +1026,69 @@ test("the label of a projection of a population to itself stands clear of the po
   await expect(page.getByRole("region", { name: "Projection Exc 0 → Exc 0", exact: true })).toBeVisible();
 });
 
+test("labels of different populations can be read and clicked wherever the populations are put", async ({ page }) => {
+  await openCanvas(page);
+  for (const kind of ["+ Exc", "+ Inh", "+ Exc", "+ Inh"]) {
+    await page.getByRole("button", { name: kind, exact: true }).click();
+  }
+  const nodes = page.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(4);
+  const node = (label: string) => nodes.filter({ hasText: label });
+  // Where the toolbar puts them, both lines have the same middle.
+  for (const [from, to] of [["Exc 0", "Inh 3"], ["Inh 1", "Exc 2"]] as const) {
+    await node(from).locator(".react-flow__handle.source").dragTo(node(to).locator(".react-flow__handle.target"));
+  }
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+  const there = projectionLabel(page, "excitatory"), up = projectionLabel(page, "inhibitory");
+  await expect(there).toHaveCount(1);
+  await expect(up).toHaveCount(1);
+
+  const clear = async () => {
+    // A label over a point where projections begin or end would take the drag that draws one.
+    const things = [there, up, ...await nodes.all(), ...await nodes.locator(".react-flow__handle").all()];
+    const apart = await Promise.all([there, up].flatMap((label, i) =>
+      things.slice(i + 1).map((thing) => drawnApart(label, thing))));
+    return apart.every(Boolean);
+  };
+  const editor = page.getByRole("region", { name: /^Projection / });
+  const bothAnswer = async () => {
+    await expect.poll(clear).toBe(true);
+    for (const [label, name] of [[there, "Projection Exc 0 → Inh 3"], [up, "Projection Inh 1 → Exc 2"]] as const) {
+      await label.click();
+      await expect(editor).toHaveAccessibleName(name);
+    }
+  };
+  await bothAnswer();
+  // Then the end of one line is moved onto the place of the labels, and past it.
+  for (let step = 0; step < 3; step += 1) {
+    const box = await node("Inh 3").boundingBox();
+    if (box === null) throw new Error("The population is not drawn.");
+    await page.mouse.move(box.x + box.width / 2, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 70, box.y - 15, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await node("Inh 3").boundingBox())?.x ?? box.x).toBeLessThan(box.x - 40);
+    await bothAnswer();
+  }
+});
+
+test("the label of a projection that runs behind a population stands clear of it", async ({ page }) => {
+  await openCanvas(page);
+  const nodes = page.locator(".react-flow__node");
+  for (let i = 0; i < 3; i += 1) await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  await expect(nodes).toHaveCount(3);
+  const node = (label: string) => nodes.filter({ hasText: label });
+  await node("Exc 0").locator(".react-flow__handle.source").dragTo(node("Exc 2").locator(".react-flow__handle.target"));
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  const label = projectionLabel(page, "excitatory");
+  await expect(label).toHaveCount(1);
+  for (const thing of [...await nodes.all(), ...await nodes.locator(".react-flow__handle").all()]) {
+    await expect.poll(() => drawnApart(label, thing)).toBe(true);
+  }
+  await label.click();
+  await expect(page.getByRole("region", { name: "Projection Exc 0 → Exc 2", exact: true })).toBeVisible();
+});
+
 test("a frame around populations chooses them and opens no projection", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

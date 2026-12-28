@@ -271,27 +271,21 @@ export default function NetworkCanvas() {
     const labels = new Map(JSON.parse(populationLabels) as [string, string][]);
     const lanes = projectionLanes(graphProjections);
     return graphProjections.map((e) => {
-      const lane = lanes.get(e.id);
       const name = `Projection ${studioProjectionEnds(e, labels)}`;
       return {
         id: e.id,
+        type: "projection",
         // The name of its editor. The library would say the internal identifiers of both populations.
         ariaLabel: name,
         selected: e.id === selectedProjectionId,
         source: e.source,
         target: e.target,
-        label: studioProjectionLabel(e),
+        data: { ...lanes.get(e.id), name, text: studioProjectionLabel(e) },
         // The line itself is coloured in the style sheet, which knows the focus.
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: e.id === selectedProjectionId ? "var(--accent)" : "var(--text-muted)",
         },
-        labelStyle: { fontSize: "var(--fs-meta)", fill: "var(--text-secondary)" },
-        // The default label plate is white, which left the muted label text
-        // unreadable on it.
-        labelBgStyle: { fill: "var(--bg-secondary)" },
-        // Alone between its populations it is the library's own line.
-        ...(lane !== undefined && { type: "projection", data: { ...lane, name } }),
       };
     });
   }, [graphProjections, populationLabels, selectedProjectionId]);

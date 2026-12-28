@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Tests for the line and the label of a projection that has a lane of its own
+// SC-NeuroCore — Tests for the line and the label of a projection on the network canvas
 
 // @vitest-environment happy-dom
 
@@ -55,7 +55,7 @@ function Canvas({ nodes }: { nodes: Node[] }) {
   const [edges, setEdges] = useState<Edge[]>(() => {
     const lanes = projectionLanes(PROJECTIONS);
     return PROJECTIONS.map((ends) => ({
-      ...ends, type: "projection", label: `w of ${ends.id}`, data: { ...lanes.get(ends.id), name: `Projection ${ends.id}` },
+      ...ends, type: "projection", data: { ...lanes.get(ends.id), name: `Projection ${ends.id}`, text: `w of ${ends.id}` },
     }));
   });
   return (
@@ -71,10 +71,11 @@ const labels = () => [...host.querySelectorAll<HTMLElement>(".react-flow__edgela
  * Show a canvas and wait for its labels.
  *
  * @param nodes - The populations.
+ * @param count - How many labels it has to have.
  */
-async function show(nodes: Node[]): Promise<void> {
+async function show(nodes: Node[], count = PROJECTIONS.length): Promise<void> {
   root.render(<Canvas nodes={nodes} />);
-  await expect.poll(() => labels().length, { timeout: hostTime(120_000), interval: 20 }).toBe(PROJECTIONS.length);
+  await expect.poll(() => labels().length, { timeout: hostTime(120_000), interval: 20 }).toBe(count);
 }
 
 /** Where each label is written, by its text. */
@@ -101,11 +102,18 @@ it("writes each label at the middle of its own line, and that of a loop above it
   ]));
 });
 
-it("writes the label of a loop above the ends of its line while the height of its population is not known", async () => {
-  await show([population("a", 100, 100), population("b", 300, 300, 64)]);
-  // The ends of the line are at 132.
-  await expect.poll(() => places().get("Projection own: w of own"), { timeout: hostTime(120_000), interval: 20 })
-    .toBe("translate(-50%, -50%) translate(170px, 118px)");
+it("writes no label for a population that is not measured yet, and all of them once it is", async () => {
+  const before = places();
+  await show([population("a", 100, 100), population("b", 300, 300, 64)], 0);
+  await show(NODES);
+  expect(places()).toEqual(before);
+});
+
+it("moves a label out from behind a population that is put on its line", async () => {
+  const before = places();
+  await show([...NODES, population("c", 200, 200, 64)]);
+  await expect.poll(places, { timeout: hostTime(120_000), interval: 20 }).not.toEqual(before);
+  expect(places().get("Projection own: w of own")).toBe(before.get("Projection own: w of own"));
 });
 
 it("chooses the projection whose label is clicked", async () => {
