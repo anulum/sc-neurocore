@@ -49,8 +49,9 @@ def test_install_profile_docs_list_studio_testclient_transport() -> None:
 def test_studio_extra_installs_what_the_canvas_nir_export_imports() -> None:
     """The canvas offers NIR export and import, so the Studio extra installs nir.
 
-    It carries the same pin as the ``nir`` extra: the NIR bridge and the
-    Studio read and write the same files.
+    Both extras have the same upper bound. Studio needs a later release than the bridge, which
+    leaves the reset potential out for a NIR without that field: Studio writes it always, and
+    1.0.7 is the first release that fills it in when it reads an older file.
     """
     optional_dependencies = _optional_dependencies()
 
@@ -58,7 +59,10 @@ def test_studio_extra_installs_what_the_canvas_nir_export_imports() -> None:
         pin for pin in optional_dependencies["nir"] if re.split(r"[<>=!~\[; ]", pin)[0] == "nir"
     ]
     assert nir_pins == ["nir>=1.0,<1.0.9"]
-    assert "nir>=1.0,<1.0.9" in optional_dependencies["studio"]
+    for extra in ("studio", "full"):
+        assert "nir>=1.0.7,<1.0.9" in optional_dependencies[extra]
+    hub = (REPO_ROOT / "requirements" / "hub.in").read_text(encoding="utf-8")
+    assert "nir>=1.0.7" in hub.splitlines()
 
 
 def test_studio_extra_installs_what_candidate_packages_import() -> None:

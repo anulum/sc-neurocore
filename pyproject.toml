@@ -121,9 +121,10 @@ full = [
     "onnx",
     "torch>=2.0",
     "safetensors>=0.8.0",
-    # nir 1.0.8 made Flatten.input_type mandatory. The bridge supplies it explicitly;
+    # Studio writes reset potentials, which NIR has since 1.0.6 and reads from older files since
+    # 1.0.7. nir 1.0.8 made Flatten.input_type mandatory. The bridge supplies it explicitly;
     # keep the upper bound fail-closed until the next NIR schema line is validated.
-    "nir>=1.0,<1.0.9",
+    "nir>=1.0.7,<1.0.9",
     # The hosted job API needs FastAPI 0.141.1 for its discriminated request schemas and AnyIO
     # 4.14.2 for its worker threads; the storage protocol needs Pydantic 2.12 for
     # Field(exclude_if=...). With FastAPI 0.100 the application factory fails at start.
@@ -187,10 +188,10 @@ studio = [
     "uvicorn[standard]>=0.20",
     "httpx>=0.27",
     "httpx2>=2.18.2,<3",
-    "nir>=1.0,<1.0.9",
+    "nir>=1.0.7,<1.0.9",
     "pint>=0.23",
     "sympy>=1.12",
-] # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
+] # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files with reset potentials, which 1.0.7 is the first to read from older files; pint and sympy: candidate units and equation diffs
 desktop = ["PySide6-WebEngine==6.12.1.140"]
 federation = ["scpn-studio-platform>=0.11.3,<0.12"] # Hub federation vertical (sc_neurocore.federation)
 docs = [
