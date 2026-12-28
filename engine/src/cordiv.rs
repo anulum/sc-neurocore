@@ -70,22 +70,29 @@ pub fn cordiv_packed(num_packed: &[u64], den_packed: &[u64], length: usize) -> V
     out
 }
 
-/// Compute adaptive bitstream length via Hoeffding bound.
-/// Returns minimum length (rounded up to power of 2) for target precision.
+/// The longest stream that [`adaptive_length_hoeffding`] plans.
+pub const LONGEST_STREAM: usize = 65_536;
+
+/// Bits after which a stream stays within `epsilon` of its probability with the given confidence.
+///
+/// This is the bound of Hoeffding, `ln(2 / (1 - confidence)) / (2 epsilon^2)`, without a limit. It
+/// has a meaning for an `epsilon` above zero and a confidence between zero and one.
+pub fn hoeffding_bits(epsilon: f64, confidence: f64) -> f64 {
+    -((1.0 - confidence) / 2.0).ln() / (2.0 * epsilon * epsilon)
+}
+
+/// The smallest power of two from 64 that holds [`hoeffding_bits`], up to [`LONGEST_STREAM`].
+///
+/// The longest stream is also the answer where the bound needs more bits or has no meaning, so a
+/// caller that relies on the error compares `hoeffding_bits` with the result.
 pub fn adaptive_length_hoeffding(epsilon: f64, confidence: f64) -> usize {
-    let delta = 1.0 - confidence;
-    if delta <= 0.0 || epsilon <= 0.0 {
-        return 65536;
+    let needed = hoeffding_bits(epsilon, confidence);
+    let meant = epsilon > 0.0 && confidence > 0.0 && confidence < 1.0;
+    if meant && needed <= LONGEST_STREAM as f64 {
+        (needed.ceil() as usize).max(64).next_power_of_two()
+    } else {
+        LONGEST_STREAM
     }
-    let l = -(delta / 2.0).ln() / (2.0 * epsilon * epsilon);
-    let l_int = l.ceil() as usize;
-    let l_int = l_int.max(64);
-    // Round up to power of 2
-    let mut p = 1usize;
-    while p < l_int {
-        p *= 2;
-    }
-    p.min(65536)
 }
 
 #[cfg(test)]
@@ -133,5 +140,40 @@ mod tests {
         let l_coarse = adaptive_length_hoeffding(0.1, 0.95);
         let l_fine = adaptive_length_hoeffding(0.01, 0.95);
         assert!(l_fine > l_coarse);
+    }
+
+    #[test]
+    fn a_length_holds_the_bits_of_the_bound() {
+        for (epsilon, length) in [
+            (0.5, 64),
+            (0.1, 256),
+            (0.01, 32_768),
+            (0.0054, LONGEST_STREAM),
+        ] {
+            let needed = hoeffding_bits(epsilon, 0.95);
+            assert_eq!(adaptive_length_hoeffding(epsilon, 0.95), length);
+            assert!(needed <= length as f64, "{epsilon} needs {needed}");
+        }
+        assert!(hoeffding_bits(0.005, 0.95) > LONGEST_STREAM as f64);
+        assert_eq!(adaptive_length_hoeffding(0.005, 0.95), LONGEST_STREAM);
+    }
+
+    #[test]
+    fn a_bound_without_a_meaning_gives_the_longest_stream() {
+        let nan = f64::NAN;
+        for (epsilon, confidence) in [
+            (0.0, 0.9),
+            (-0.1, 0.9),
+            (nan, 0.9),
+            (0.1, nan),
+            (0.1, 1.0),
+            (0.1, 0.0),
+            (0.1, -3.0),
+        ] {
+            assert_eq!(
+                adaptive_length_hoeffding(epsilon, confidence),
+                LONGEST_STREAM
+            );
+        }
     }
 }

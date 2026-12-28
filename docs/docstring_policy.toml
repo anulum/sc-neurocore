@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6888
+expected_file_count = 6889
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -879,6 +879,10 @@ rationale = "The way of an event between dies, in the reports and in the circuit
 [[file]]
 path = "tests/test_ci_gates_are_independent.py"
 rationale = "Hosted gates that do not hide one another"
+
+[[file]]
+path = "tests/test_cordiv_engine_bindings.py"
+rationale = "Engine bindings of the stochastic division and of the stream length, against the Python function."
 
 [[file]]
 path = "tests/test_cosim_izhikevich.py"
