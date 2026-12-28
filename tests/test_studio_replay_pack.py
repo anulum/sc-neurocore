@@ -606,7 +606,6 @@ class TestRefusalsBeforeExecution:
         with pytest.raises(ReplayRejected, match="file size limit"):
             build_replay_pack(
                 {
-                    "mode": "ode",
                     "equations": [f"dv{index}/dt = -v{index} + I" for index in range(18)],
                     "duration": 10_000,
                     "dt": 0.1,

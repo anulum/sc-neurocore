@@ -27,7 +27,6 @@ from sc_neurocore.studio.replay_notebook import NOTEBOOK_FORMAT, notebook_from_p
 from sc_neurocore.studio.replay_pack import build_replay_pack
 
 MODEL_REQUEST = {
-    "mode": "model",
     "name": "AdExNeuron",
     "current": 500.0,
     "duration": 20.0,
@@ -51,7 +50,7 @@ def notebook() -> dict[str, Any]:
     client = TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     )
-    response = client.post("/api/export/replay-notebook", json=MODEL_REQUEST)
+    response = client.post("/api/export/replay-notebook", json={"mode": "model", **MODEL_REQUEST})
     assert response.status_code == 200, response.text
     document = response.json()
     assert isinstance(document, dict)
@@ -105,7 +104,6 @@ def test_an_equation_experiment_says_it_has_no_published_source() -> None:
     """State that an authored equation experiment has no attached published source."""
     pack = build_replay_pack(
         {
-            "mode": "ode",
             "equations": ["dv/dt = -v / 10 + I"],
             "threshold": "v > 1",
             "reset": "v = 0",
