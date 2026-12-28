@@ -17,6 +17,8 @@ import shutil
 import pytest
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.compiler.function_call_domains import function_call_contracts
+from sc_neurocore.neurons.equation_builder import from_equations
 from tests.cli_test_support import run_cli
 
 
@@ -516,3 +518,114 @@ def test_cli_accepts_representable_equations(
     """Allow signed limits, wider words, rounded guards, reciprocals and maps without dt."""
     assert run_cli("compile", f"dv/dt = {expression}", *options, "-o", str(tmp_path)) == 0
     assert (tmp_path / "sc_equation_neuron.v").is_file()
+
+
+@pytest.mark.parametrize("lowering", ["lut-v1", "v2"])
+def test_compile_says_how_far_the_functions_of_the_circuit_are_off(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], lowering: str
+) -> None:
+    """The error of each call is told, and advice comes only with the coarse tables.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the output.
+    capsys : pytest.CaptureFixture[str]
+        What the command prints.
+    lowering : str
+        How the functions are built.
+    """
+    model = "dv/dt = exp(-v) - v / 10 + I"
+    assert run_cli("compile", model, "--function-lowering", lowering, "-o", str(tmp_path)) == 0
+
+    told = capsys.readouterr().out
+    (call,) = function_call_contracts(from_equations(model), 16, 8, function_lowering=lowering)
+    assert call.accuracy is not None
+    error, (place,) = call.accuracy.max_error, call.accuracy.worst_inputs
+    assert error is not None
+    found = f"largest error {error:.3g} ({error * 256:.3g} LSB) at {place:.6g}\n"
+    assert call.accuracy.exhaustive
+    assert f"  equation v: exp(-v): {found}" in told
+    assert (error > 2.0**-8) is (lowering == "lut-v1")
+    assert ("--function-lowering v2" in told) is (lowering == "lut-v1")
+
+
+def test_compile_tells_the_error_of_both_datapaths(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The narrow and the wide datapath have tables of their own.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the output.
+    capsys : pytest.CaptureFixture[str]
+        What the command prints.
+    """
+    narrow = ("--lp-precision", "Q4.4", "--hp-precision", "Q8.8")
+    options = ("--adaptive-precision", *narrow, "-o", str(tmp_path))
+    assert run_cli("compile", "dv/dt = tanh(v) - v / 2 + I", *options) == 0
+
+    told = capsys.readouterr().out
+    assert "  LP equation v: tanh(v): largest error " in told
+    assert "  HP equation v: tanh(v): largest error " in told
+
+
+def test_compile_names_each_place_of_a_function_and_how_much_was_tried(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One call in two equations gives two lines, and a sample is not called complete.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the output.
+    capsys : pytest.CaptureFixture[str]
+        What the command prints.
+    """
+    model = "dv/dt = sin(w) - v; dw/dt = sin(w) - w + I"
+    wide = ("--data-width", "32", "--fraction", "16")
+    assert run_cli("compile", model, *wide, "-o", str(tmp_path)) == 0
+
+    told = capsys.readouterr().out.splitlines()
+    for equation in ("v", "w"):
+        (line,) = [one for one in told if one.startswith(f"  equation {equation}: sin(w): ")]
+        tried, _, possible = (
+            line.rpartition(", ")[2].removesuffix(" values tried").partition(" of ")
+        )
+        assert 0 < int(tried) < int(possible) == 2**32
+
+
+def test_compile_names_a_function_that_never_has_a_value(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The logarithm of a negative number has no exact value to compare with.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the output.
+    capsys : pytest.CaptureFixture[str]
+        What the command prints.
+    """
+    assert run_cli("compile", "dv/dt = log(0 - 2) + I", "-o", str(tmp_path)) == 0
+    told = capsys.readouterr().out
+    assert "  equation v: log(0 - 2): error unknown, its argument is never where the" in told
+    assert "Fixed tables" not in told
+
+
+def test_compile_of_a_model_without_functions_tells_no_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A leaky integrator has no table to speak of.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the output.
+    capsys : pytest.CaptureFixture[str]
+        What the command prints.
+    """
+    assert run_cli("compile", "dv/dt = -v / 10 + I", "-o", str(tmp_path)) == 0
+    told = capsys.readouterr().out
+    assert "largest error" not in told and "Fixed tables" not in told

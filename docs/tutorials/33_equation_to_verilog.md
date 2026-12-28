@@ -72,6 +72,21 @@ The equivalent CLI command writes `build/trial.v`.
 sc-neurocore compile "dv/dt = exp(I) - v" --module-name trial --function-lowering v2 -o build
 ```
 
+The command says how far each function of the circuit is from the exact one, in units
+of the model and in steps (LSB) of the chosen format. It tries every value that the
+argument can take, or says how many of them it tried:
+
+```text
+  equation v: exp(I): largest error 13.1 (3.36e+03 LSB) at 4.74609
+  Fixed tables (lut-v1). --function-lowering v2 computes these functions
+  more closely; compare the spikes of both circuits with your model.
+```
+
+An error of this size can change when a model fires. The
+[co-simulation guide](../guides/cosimulation_guide.md) has a measured case: in 200
+steps at a drive of 20, `resonate_fire` fires 64 times in Python and with `v2` in
+Q16.16, and once with the tables.
+
 To see the difference, drive `I_t` with signed code −3 (−3/256 in Q8.8)
 after reset. At the first active clock edge, `v_out` takes code 253 with
 `v2` and 226 with `lut-v1`. Use the same mode when generating a reference

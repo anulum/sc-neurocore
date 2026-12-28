@@ -15,6 +15,24 @@ import argparse
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 
+def _datapath_formats(args: argparse.Namespace) -> list[tuple[str, int, int]]:
+    """Return the label, the word width and the fraction of each datapath; the last is external."""
+    from sc_neurocore.compiler.validation import _coerce_precision
+
+    if not args.adaptive_precision:
+        return [("", args.data_width, args.fraction)]
+    formats = []
+    for tag, precision, width, fraction in (
+        ("lp", args.lp_precision, args.lp_width, args.lp_frac),
+        ("hp", args.hp_precision, args.hp_width, args.hp_frac),
+    ):
+        bits, frac, *_ = _coerce_precision(
+            precision, default_width=width, default_frac=fraction, tag=tag
+        )
+        formats.append((tag.upper() + " ", bits, frac))
+    return formats
+
+
 def checked_format(
     args: argparse.Namespace, neuron: EquationNeuron, param_ports: list[str]
 ) -> tuple[int, int]:
@@ -42,20 +60,8 @@ def checked_format(
     from sc_neurocore.compiler.equation_lowering import prepare_neuron
     from sc_neurocore.compiler.hardware_numeric_contract import _operand_format_hint, _quantities
     from sc_neurocore.compiler.neuron_ports import checked_param_ports
-    from sc_neurocore.compiler.validation import _coerce_precision
 
-    formats: list[tuple[str, int, int]] = [("", args.data_width, args.fraction)]
-    if args.adaptive_precision:
-        formats = []
-        for tag, precision, width, fraction in (
-            ("lp", args.lp_precision, args.lp_width, args.lp_frac),
-            ("hp", args.hp_precision, args.hp_width, args.hp_frac),
-        ):
-            bits, frac, *_ = _coerce_precision(
-                precision, default_width=width, default_frac=fraction, tag=tag
-            )
-            formats.append((tag.upper() + " ", bits, frac))
-
+    formats = _datapath_formats(args)
     # Use only the encoding pass. Generating kernels and measuring function
     # approximation errors is unnecessary for checking the input words.
     live = checked_param_ports(neuron, param_ports)
@@ -80,6 +86,56 @@ def checked_format(
                     )
                 raise ValueError(message)
     return formats[-1][1:]
+
+
+def function_error_lines(args: argparse.Namespace, neuron: EquationNeuron) -> list[str]:
+    """Say how far the functions of the circuit are from the exact ones.
+
+    A model that fires in the simulation can stay silent in a circuit whose tables are too
+    coarse for it, and nothing in the generated file shows that.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Precision, lowering and adaptive mode requested on the command line.
+    neuron : EquationNeuron
+        Model whose operands fit the requested formats.
+
+    Returns
+    -------
+    list[str]
+        One line for each function call and datapath with the largest error that the
+        measurement found, in units of the model and in LSB of the format. The line says how
+        many values were tried where that is not every value that the argument can take.
+        Advice follows when a fixed table is off by more than one LSB. A model without
+        functions gives no line.
+    """
+    from sc_neurocore.compiler.function_call_domains import function_call_contracts
+
+    lines: dict[str, None] = {}
+    coarse = False
+    for label, bits, frac in _datapath_formats(args):
+        for call in function_call_contracts(
+            neuron, bits, frac, function_lowering=args.function_lowering
+        ):
+            line, measured = f"  {label}{call.location}: {call.expression}: ", call.accuracy
+            if measured is None or measured.max_error is None:
+                reason = call.refusal or "its argument is never where the function is defined"
+                lines[f"{line}error unknown, {reason}"] = None
+                continue
+            steps = measured.max_error * 2.0**frac
+            place = ", ".join(f"{value:.6g}" for value in measured.worst_inputs)
+            line += f"largest error {measured.max_error:.3g} ({steps:.3g} LSB) at {place}"
+            if not measured.exhaustive:
+                line += (
+                    f", {measured.codes_evaluated} of {measured.domain_cardinality} values tried"
+                )
+            lines[line] = None
+            coarse = coarse or steps > 1
+    if coarse and args.function_lowering == "lut-v1":
+        lines["  Fixed tables (lut-v1). --function-lowering v2 computes these functions"] = None
+        lines["  more closely; compare the spikes of both circuits with your model."] = None
+    return list(lines)
 
 
 def compile_rtl(

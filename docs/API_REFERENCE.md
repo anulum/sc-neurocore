@@ -13811,6 +13811,28 @@ Raises
 ValueError
     A port, format or encoded operand is invalid for a selected datapath.
 
+### Function `function_error_lines(args, neuron)`
+Say how far the functions of the circuit are from the exact ones.
+
+A model that fires in the simulation can stay silent in a circuit whose tables are too
+coarse for it, and nothing in the generated file shows that.
+
+Parameters
+----------
+args : argparse.Namespace
+    Precision, lowering and adaptive mode requested on the command line.
+neuron : EquationNeuron
+    Model whose operands fit the requested formats.
+
+Returns
+-------
+list&#91;str&#93;
+    One line for each function call and datapath with the largest error that the
+    measurement found, in units of the model and in LSB of the format. The line says how
+    many values were tried where that is not every value that the argument can take.
+    Advice follows when a fixed table is off by more than one LSB. A model without
+    functions gives no line.
+
 ### Function `compile_rtl(args, neuron, param_ports, pipeline_stages, pipeline_points_list)`
 Resolve automatic pipeline stages and emit the selected hardware.
 

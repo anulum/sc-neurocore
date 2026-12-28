@@ -549,7 +549,7 @@ def _emit_equation(args: argparse.Namespace) -> int:
     from sc_neurocore.neurons.equation_builder import from_equations
     from sc_neurocore.neurons.equation_refusals import EquationRefusal
 
-    from ._equation_rtl import checked_format, compile_rtl
+    from ._equation_rtl import checked_format, compile_rtl, function_error_lines
 
     # One text may hold the whole system; the builder takes one text for each equation.
     equations = _statements(args.model)
@@ -586,7 +586,8 @@ def _emit_equation(args: argparse.Namespace) -> int:
         return 1
     print(f"[1/4] Parsed ODE: {args.model}")
     print(f"  State variables: {list(neuron.equations.keys())}")
-    print(f"  Parameters: {list(neuron.parameters.keys())}")
+    parameters = f"  Parameters: {list(neuron.parameters.keys())}"
+    print(parameters, *function_error_lines(args, neuron), sep="\n")
 
     # Resolve one input format for both companions before touching existing files.
     hls_src = None
