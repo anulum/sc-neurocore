@@ -191,6 +191,26 @@ describe("reduceAnalysisJob", () => {
     expect(canSubmitAnalysisJob(state)).toBe(true);
   });
 
+  it("follows a job that runs already when its receipt comes, and refuses the receipt of another analysis", () => {
+    const asked = reduceAnalysisJob(initialAnalysisJobState(), { type: "submit_started", analysis: "fi_curve" });
+    expect(reduceAnalysisJob(asked, { type: "submit_succeeded", receipt: receipt({ job: jobRecord({ status: "running" }) }) }))
+      .toMatchObject({ phase: "running", jobId: "sj_a1", error: null });
+
+    const other = reduceAnalysisJob(asked, { type: "submit_succeeded", receipt: receipt({ analysis: "heatmap" }) });
+    expect(other).toMatchObject({ phase: "malformed", analysis: "fi_curve", jobId: null, statusRoute: null });
+    expect(other.error).toBeTruthy();
+    expect(canSubmitAnalysisJob(other)).toBe(true);
+  });
+
+  it("takes neither a receipt nor a result for an analysis that was never asked for", () => {
+    const missing = { phase: "malformed", error: "analysis_job_session_kind_missing", result: null };
+    expect(reduceAnalysisJob(initialAnalysisJobState(), { type: "submit_succeeded", receipt: receipt() }))
+      .toEqual({ ...initialAnalysisJobState(), ...missing });
+    const adopted = { ...initialAnalysisJobState(), jobId: "sj_a1" };
+    expect(reduceAnalysisJob(adopted, { type: "poll", record: jobRecord({ status: "completed", result: fiResult }) }))
+      .toEqual({ ...adopted, ...missing });
+  });
+
   it("rejects poll id/kind mismatch as malformed without success result", () => {
     let state = reduceAnalysisJob(initialAnalysisJobState(), {
       type: "submit_started",
