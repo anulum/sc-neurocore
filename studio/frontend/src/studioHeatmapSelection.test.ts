@@ -128,6 +128,6 @@ it("refuses stale, blank and inexact cells before changing the experiment", asyn
   delete legacy.randomness;
   await refuse(legacy, "no recorded seed");
   setState({ heatmapExperimentKey: null });
-  await refuse(map, "other settings");
+  await refuse(map, "A later run of this heatmap was refused, failed or has not finished.");
   expect(getState().modelParams.seed).toBe(9223372036854775807n);
 });

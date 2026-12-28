@@ -35,7 +35,10 @@ export async function selectStudioHeatmapPoint(
     return;
   }
   try {
-    if (state.heatmapResult !== heatmap || state.heatmapExperimentKey === null
+    if (state.heatmapResult === heatmap && state.heatmapExperimentKey === null) {
+      throw new Error("A later run of this heatmap was refused, failed or has not finished. Run the sweep again before selecting a point.");
+    }
+    if (state.heatmapResult !== heatmap
       || state.heatmapExperimentKey !== studioAnalysisKey(studioSimulationConfigInput(state), "heatmap", state)) {
       throw new Error("This heatmap was computed with other settings than those on the page now. Run the sweep again before selecting a point.");
     }

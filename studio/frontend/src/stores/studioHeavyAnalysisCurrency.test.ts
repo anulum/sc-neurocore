@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
+import { selectStudioHeatmapPoint } from "../studioHeatmapSelection";
 import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
@@ -264,4 +265,24 @@ it("attests the heatmap itself and withdraws it on a failed rerun", async () => 
   expect(await jobStatus(server)).toBe("failed");
   expect(get().heatmapExperimentKey).toBeNull();
   expect(get().heatmapResult).toBe(old);
+});
+
+it("withdraws the heatmap when the next one is refused by its axes, and gives that reason at its cells", async () => {
+  get().setSweepParam("tau_m");
+  get().setSweepParamY("C");
+  await get().runHeatmap();
+  const { error, heatmapResult: map, odeParams } = get();
+  if (map === null) throw new Error(`The live service returned no heatmap: ${error ?? "no reason"}`);
+  get().setSweepParamY("");
+  await get().runHeatmap();
+  expect(get().error).toBe("analysis_selection_heatmap_param_y_blank");
+  expect(submitted).toHaveLength(1);
+  expect(get().heatmapResult).toBe(map);
+
+  // With the axes set back the settings are those of the map again, so they are not the reason.
+  get().setSweepParamY("C");
+  await settle();
+  await selectStudioHeatmapPoint(map, 0, 0, get, useStudioStore.setState);
+  expect(get().error).toBe("A later run of this heatmap was refused, failed or has not finished. Run the sweep again before selecting a point.");
+  expect(get().odeParams).toEqual(odeParams);
 });
