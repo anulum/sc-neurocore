@@ -19,6 +19,8 @@ from typing import Any, Optional, cast
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
+
 
 def pack_bitstream(bitstream: np.ndarray[Any, Any] | list[int]) -> np.ndarray[Any, Any]:
     """Pack a uint8 bitstream into uint64 words for 64-way parallel processing.
@@ -26,15 +28,21 @@ def pack_bitstream(bitstream: np.ndarray[Any, Any] | list[int]) -> np.ndarray[An
     Parameters
     ----------
     bitstream : numpy.ndarray of shape (N,) or (Batch, N), uint8, or list[int]
-        Input bits valued in ``{0, 1}``. Python lists are accepted for the
-        one-dimensional compatibility path and are converted to ``uint8``.
+        Input bits valued in ``{0, 1}``, in any boolean, integer or real type. Python
+        lists are accepted for the one-dimensional compatibility path.
 
     Returns
     -------
     numpy.ndarray of shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64
         The packed 64-bit words.
+
+    Raises
+    ------
+    ValueError
+        If the input holds something else than zeros and ones, or has another number
+        of dimensions.
     """
-    bits_np = np.asarray(bitstream, dtype=np.uint8)
+    bits_np = as_bit_array(bitstream, "bitstream", allow_empty=True)
 
     if bits_np.ndim == 1:
         # 1D case: single bitstream

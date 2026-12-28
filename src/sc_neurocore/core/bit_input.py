@@ -8,15 +8,16 @@
 
 """One validated conversion of caller input to a bit array.
 
-A bit array is a non-empty boolean, integer or real array in which every
+A bit array is a boolean, integer or real array in which every
 element equals 0 or 1 *as given*. The check reads the original values;
 conversion to one byte per bit happens only afterwards, so a value such as
 ``0.9``, ``256``, ``-1``, ``NaN`` or infinity is refused and is never turned
 into a bit by the conversion. Text, bytes, objects and complex numbers are
 refused by their element type.
 
-The shape rule belongs to the caller: the cross-correlation diagnostics need
-a one-dimensional stream, the bipolar primitives take any shape.
+The rules on shape and size belong to the caller: the cross-correlation
+diagnostics need a one-dimensional stream, the bipolar primitives take any
+shape, and packing takes a stream without bits, which the others refuse.
 """
 
 from __future__ import annotations
@@ -32,7 +33,9 @@ UInt8Array = NDArray[np.uint8]
 _BIT_CONTAINER_KINDS = frozenset("biuf")
 
 
-def as_bit_array(bits: Any, name: str, *, one_dimensional: bool = False) -> UInt8Array:
+def as_bit_array(
+    bits: Any, name: str, *, one_dimensional: bool = False, allow_empty: bool = False
+) -> UInt8Array:
     """Return ``bits`` as one byte per bit after checking the original values.
 
     The element type, the dimension, the size and every value are checked on
@@ -47,6 +50,8 @@ def as_bit_array(bits: Any, name: str, *, one_dimensional: bool = False) -> UInt
         Name of the caller's argument, used in every refusal.
     one_dimensional : bool, default False
         Require exactly one dimension. When false, any shape is admitted.
+    allow_empty : bool, default False
+        Admit an array without elements.
 
     Returns
     -------
@@ -59,7 +64,7 @@ def as_bit_array(bits: Any, name: str, *, one_dimensional: bool = False) -> UInt
     ValueError
         If the input is a nested sequence of unequal lengths, has an element
         type other than boolean, integer or real, breaks the shape rule, is
-        empty, or holds a value other than 0 and 1.
+        empty without ``allow_empty``, or holds a value other than 0 and 1.
     """
     shape_rule = "one-dimensional" if one_dimensional else "a rectangular array"
     try:
@@ -71,7 +76,7 @@ def as_bit_array(bits: Any, name: str, *, one_dimensional: bool = False) -> UInt
         raise ValueError(f"{name} must be a boolean, integer or real array of 0/1 bits")
     if one_dimensional and original.ndim != 1:
         raise ValueError(f"{name} must be one-dimensional")
-    if original.size == 0:
+    if original.size == 0 and not allow_empty:
         raise ValueError(f"{name} must be non-empty")
     if not np.all((original == 0) | (original == 1)):
         raise ValueError(f"{name} must contain only 0/1 bits")

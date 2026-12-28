@@ -20,6 +20,8 @@ from typing import Any, TypeAlias, cast
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
+
 # ---------------------------------------------------------------------------
 # Backend detection
 # ---------------------------------------------------------------------------
@@ -178,7 +180,14 @@ def gpu_pack_bitstream(bits: BackendArray) -> BackendArray:
     Returns
     -------
         Packed uint64 array, shape ``(ceil(N/64),)`` or ``(B, ceil(N/64))``.
+
+    Raises
+    ------
+    ValueError
+        If the input holds something else than zeros and ones, or has another number
+        of dimensions. The values are checked on the host.
     """
+    checked = as_bit_array(to_host(bits), "bits", allow_empty=True)
     if _gpu_enabled():  # pragma: no cover
         try:
             bits = cp.asarray(bits, dtype=cp.uint8)
@@ -207,7 +216,7 @@ def gpu_pack_bitstream(bits: BackendArray) -> BackendArray:
             _mark_gpu_runtime_broken(exc)
 
     _warn_cpu_fallback()
-    return _numpy_pack_bitstream(to_host(bits))
+    return _numpy_pack_bitstream(checked)
 
 
 def gpu_vec_and(a: BackendArray, b: BackendArray) -> BackendArray:

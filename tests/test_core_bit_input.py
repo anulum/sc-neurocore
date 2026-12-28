@@ -53,3 +53,14 @@ def test_result_never_shares_memory_with_the_input(one_dimensional: bool) -> Non
     assert not np.shares_memory(result, bits)
     result[0] = 0
     assert bits.tolist() == [1, 0, 1]
+
+
+def test_only_who_asks_for_it_gets_an_empty_array() -> None:
+    """The element type is checked in an empty array as well."""
+    empty = as_bit_array(np.zeros((2, 0)), "bits", allow_empty=True)
+    assert empty.shape == (2, 0)
+    assert empty.dtype == np.uint8
+    with pytest.raises(ValueError, match="bits must be non-empty"):
+        as_bit_array(np.zeros((2, 0)), "bits")
+    with pytest.raises(ValueError, match="bits must be a boolean, integer or real array"):
+        as_bit_array(np.array([], dtype=object), "bits", allow_empty=True)

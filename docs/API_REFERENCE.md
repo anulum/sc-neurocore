@@ -1836,6 +1836,12 @@ Returns
 -------
     Packed uint64 array, shape ``(ceil(N/64),)`` or ``(B, ceil(N/64))``.
 
+Raises
+------
+ValueError
+    If the input holds something else than zeros and ones, or has another number
+    of dimensions. The values are checked on the host.
+
 ### Function `gpu_vec_and(a, b)`
 Bitwise AND on packed uint64 arrays (SC multiplication).
 
@@ -4932,13 +4938,19 @@ Pack a uint8 bitstream into uint64 words for 64-way parallel processing.
 Parameters
 ----------
 bitstream : numpy.ndarray of shape (N,) or (Batch, N), uint8, or list&#91;int&#93;
-    Input bits valued in ``{0, 1}``. Python lists are accepted for the
-    one-dimensional compatibility path and are converted to ``uint8``.
+    Input bits valued in ``{0, 1}``, in any boolean, integer or real type. Python
+    lists are accepted for the one-dimensional compatibility path.
 
 Returns
 -------
 numpy.ndarray of shape (ceil(N / 64),) or (Batch, ceil(N / 64)), uint64
     The packed 64-bit words.
+
+Raises
+------
+ValueError
+    If the input holds something else than zeros and ones, or has another number
+    of dimensions.
 
 ### Function `unpack_bitstream(packed, original_length, original_shape)`
 Unpack uint64 words into a uint8 bitstream, including empty streams.
@@ -26458,7 +26470,7 @@ Preserves sign information (unlike unipolar to_sc_weights).
 
 ## Module `core.bit_input`
 
-### Function `as_bit_array(bits, name, *, one_dimensional)`
+### Function `as_bit_array(bits, name, *, one_dimensional, allow_empty)`
 Return ``bits`` as one byte per bit after checking the original values.
 
 The element type, the dimension, the size and every value are checked on
@@ -26473,6 +26485,8 @@ name : str
     Name of the caller's argument, used in every refusal.
 one_dimensional : bool, default False
     Require exactly one dimension. When false, any shape is admitted.
+allow_empty : bool, default False
+    Admit an array without elements.
 
 Returns
 -------
@@ -26485,7 +26499,7 @@ Raises
 ValueError
     If the input is a nested sequence of unequal lengths, has an element
     type other than boolean, integer or real, breaks the shape rule, is
-    empty, or holds a value other than 0 and 1.
+    empty without ``allow_empty``, or holds a value other than 0 and 1.
 
 ---
 

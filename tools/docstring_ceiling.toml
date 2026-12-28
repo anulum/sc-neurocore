@@ -138,7 +138,7 @@
 "src/sc_neurocore/accel/rust/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/rust/safety/__init__.py" = { D104 = 1 }
 "src/sc_neurocore/accel/sc_inference.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/accel/vector_ops.py" = { DOC105 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/vector_ops.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/adapters/holonomic/__init__.py" = { D401 = 1 }
 "src/sc_neurocore/adapters/holonomic/dna_storage.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 2 }
 "src/sc_neurocore/adapters/holonomic/grn.py" = { D100 = 1, D105 = 1, D200 = 2, D205 = 1 }

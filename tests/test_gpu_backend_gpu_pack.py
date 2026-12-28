@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.accel.gpu_backend import (
     gpu_pack_bitstream,
     to_device,
@@ -49,3 +50,16 @@ class TestGPUPack:
         bits = xp.zeros(64, dtype=xp.uint8)
         packed = gpu_pack_bitstream(bits)
         assert int(to_host(packed)[0]) == 0
+
+    @pytest.mark.parametrize("value", [2, 256, -1, 0.9, np.nan])
+    def test_what_is_no_bit_is_refused(self, value: float) -> None:
+        """The packed words hold the bits that were given, or none."""
+        with pytest.raises(ValueError, match="bits must contain only 0/1 bits"):
+            gpu_pack_bitstream(to_device(np.array([1, value, 0])))
+
+    @pytest.mark.parametrize("shape", [(0,), (2, 0)])
+    def test_no_bits_are_packed_into_no_words(self, shape: tuple[int, ...]) -> None:
+        """An empty stream is packed and not refused."""
+        packed = to_host(gpu_pack_bitstream(to_device(np.zeros(shape, dtype=np.uint8))))
+        assert packed.shape == shape
+        assert packed.dtype == np.uint64

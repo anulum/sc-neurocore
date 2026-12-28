@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6722
+expected_file_count = 6723
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26947,3 +26947,7 @@ rationale = "Compare converted layers with their sources."
 [[file]]
 path = "src/sc_neurocore/swarm/fitness.py"
 rationale = "Scores the coverage, formation and efficiency of a swarm."
+
+[[file]]
+path = "tests/accel/test_vector_ops_packing.py"
+rationale = "Checks the packing of bits, its padding and what it refuses."

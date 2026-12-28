@@ -9,6 +9,7 @@
 """Round-trip, padding, dtype, empty, and input-container packing contracts."""
 
 import numpy as np
+import pytest
 
 from sc_neurocore.accel.vector_ops import pack_bitstream, unpack_bitstream
 
@@ -66,3 +67,17 @@ def test_unpack_2d_without_shape_splits_evenly_per_batch() -> None:
     packed = pack_bitstream(bits)
     unpacked = unpack_bitstream(packed, bits.size, original_shape=None)
     assert np.array_equal(unpacked, bits)
+
+
+@pytest.mark.parametrize("shape", [(3,), (1, 3)])
+@pytest.mark.parametrize("value", [2, 256, -1, 0.9, np.nan])
+def test_pack_bitstream_refuses_what_is_no_bit(shape: tuple[int, ...], value: float) -> None:
+    """A carry into the next bit, a wrapped or a cut value would be another stream."""
+    with pytest.raises(ValueError, match="bitstream must contain only 0/1 bits"):
+        pack_bitstream(np.array([1, value, 0]).reshape(shape))
+
+
+@pytest.mark.parametrize("dtype", [np.bool_, np.int8, np.int64, np.float64])
+def test_pack_bitstream_takes_bits_of_any_type(dtype: type[np.generic]) -> None:
+    """Zeros and ones are the same bits in every container."""
+    assert pack_bitstream(np.array([1, 0, 1, 1], dtype=dtype)).tolist() == [13]
