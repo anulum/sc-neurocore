@@ -18,6 +18,7 @@
 import { at } from "../arrayAt";
 import type { ImportedTrace, SimulateResponse } from "../api/client";
 import {
+  axisPosition,
   drawAxes,
   drawHorizontalAxisText,
   drawInPanel,
@@ -138,6 +139,8 @@ export function drawTraceView(
   // Apply zoom viewport if set
   const zTMin = isNaN(zoom.xMin) ? tMin : zoom.xMin;
   const zTMax = isNaN(zoom.xMax) ? tMax : zoom.xMax;
+  const timePosition = axisPosition(zTMin, zTMax);
+  const toX = (moment: number): number => frame.left + timePosition(moment) * frame.plotWidth;
 
   // Only samples in this time window contribute to the comparison scale.
   const importedTrace = options.importedTrace;
@@ -219,7 +222,7 @@ export function drawTraceView(
     ctx.strokeStyle = "rgba(255,82,82,0.2)"; ctx.lineWidth = 1;
     drawInPanel(ctx, frame.left, statesTop, frame.plotWidth, voltH, () => {
       for (const idx of result.spikes) {
-        const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
+        const x = toX((idx + 1) * result.dt);
         ctx.beginPath(); ctx.moveTo(x, statesTop); ctx.lineTo(x, statesTop + voltH); ctx.stroke();
       }
     });
@@ -233,7 +236,7 @@ export function drawTraceView(
     iMax = Math.max(iMax, sample);
   }
   if (iMin === iMax) [iMin, iMax] = roomAround(iMin, iMax, 0.05);
-  iMax += (iMax - iMin) * 0.1;
+  iMax = roomAround(iMin, iMax, 0.1)[1];
   drawAxes(ctx, frame.left, curY, frame.plotWidth, currentH, zTMin, zTMax, iMin, iMax, { y: "drive", numbered: false });
   drawLine(ctx, frame.left, curY, frame.plotWidth, currentH, time, I, zTMin, zTMax, iMin, iMax, "#ffb74d", 1.5);
 
@@ -245,7 +248,7 @@ export function drawTraceView(
     ctx.strokeStyle = "#ff5252"; ctx.lineWidth = 1.5;
     drawInPanel(ctx, frame.left, rasY, frame.plotWidth, rasterH, () => {
       for (const idx of result.spikes) {
-        const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
+        const x = toX((idx + 1) * result.dt);
         ctx.beginPath(); ctx.moveTo(x, rasY + 2); ctx.lineTo(x, rasY + rasterH - 2); ctx.stroke();
       }
     });
@@ -257,7 +260,7 @@ export function drawTraceView(
   const zoomed = !isNaN(zoom.xMin);
   const shown = [zTMin, zTMax].map((edge) => Number(edge.toFixed(digits)).toString()).join("–");
   drawHorizontalAxisText(ctx, frame.left, frame.height - frame.bottom, frame.plotWidth,
-    ticks.map(({ text, value }) => ({ text, x: frame.left + ((value - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth })),
+    ticks.map(({ text, value }) => ({ text, x: toX(value) })),
     zoomed ? `time (ms), zoomed to ${shown} (double-click to reset)` : "time (ms)",
     zoomed ? "#4fc3f7" : undefined);
 

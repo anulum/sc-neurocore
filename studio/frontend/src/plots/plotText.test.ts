@@ -85,6 +85,18 @@ describe("axisTicks", () => {
     expect(axisTicks(NaN, 1, 4)).toEqual([]);
     expect(axisTicks(3, 3, 4)).toEqual([{ value: 3, text: "3" }]);
   });
+
+  it("numbers an axis that ends at the largest number, and one that is wider than it", () => {
+    const most = Number.MAX_VALUE;
+
+    expect(numbers(0, most)).toEqual(["0", "5e+307", "1e+308", "1.5e+308"]);
+    expect(numbers(-most, most)).toEqual(["-1e+308", "0", "1e+308"]);
+    expect(numbers(-most, most, 6)).toEqual(["-1.5e+308", "-1e+308", "-5e+307", "0", "5e+307", "1e+308", "1.5e+308"]);
+    expect(axisTicks(most, -most, 6)).toEqual(axisTicks(-most, most, 6).reverse());
+    // The one round step that a single number asks for would be 2e308, which is infinite.
+    expect(numbers(0, most, 1)).toEqual(["0", "1e+308"]);
+    expect(numbers(-most, most, 1)).toEqual(["-1e+308", "0", "1e+308"]);
+  });
 });
 
 describe("drawAxisNumbers", () => {

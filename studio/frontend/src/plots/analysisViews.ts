@@ -29,6 +29,7 @@ import type {
   SimulateResponse,
 } from "../api/client";
 import {
+  axisPosition,
   drawAxes,
   drawLine,
   PLOT_AXIS as AXIS,
@@ -70,9 +71,7 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     return;
   }
   const { low, high, peak } = domain;
-  const padding = low === high ? Math.max(1, Math.abs(low) * 0.05) : 0;
-  const xMin = low - padding;
-  const xMax = high + padding;
+  const [xMin, xMax] = low === high ? roomAround(low, high, 0.05) : [low, high];
   const yMax = Math.max(at(fiResult.rates, peak), 1) * 1.1;
   drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax, { x: "I (model units)", y: "f (Hz)" });
   if (low === high) {
@@ -106,14 +105,14 @@ export function drawIsiHistogramView(ctx: CanvasRenderingContext2D, frame: PlotF
 
   drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, maxCount * 1.1, { x: "ISI (ms)", y: "count" });
   ctx.fillStyle = "rgba(79, 195, 247, 0.6)";
-  const xRange = xMax - xMin || 1;
+  const across = axisPosition(xMin, xMax);
   for (const [i, count] of hist.counts.entries()) {
     const edge = at(hist.edges, i);
-    const bx = frame.left + ((edge - xMin) / xRange) * frame.plotWidth;
+    const bx = frame.left + across(edge) * frame.plotWidth;
     // The last bin has no right edge when the server sent one edge per
     // count instead of one more; falling back to the bin's own left edge
     // draws it with zero width rather than a NaN rectangle.
-    const bw = (((hist.edges[i + 1] ?? edge) - edge) / xRange) * frame.plotWidth;
+    const bw = (across(hist.edges[i + 1] ?? edge) - across(edge)) * frame.plotWidth;
     const bh = (count / (maxCount * 1.1)) * ph;
     ctx.fillRect(bx, frame.top + ph - bh, Math.max(bw - 1, 1), bh);
   }
@@ -136,11 +135,12 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
   if (!isFinite(yMin)) { yMin = -80; yMax = 40; }
   [yMin, yMax] = roomAround(yMin, yMax, 0.05);
   drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: bifResult.param_name, y: "V attractor" });
+  const [across, up] = [axisPosition(xMin, xMax), axisPosition(yMin, yMax)];
   ctx.fillStyle = "rgba(79,195,247,0.5)";
   for (const [i, paramValue] of param_values.entries()) {
-    const x = frame.left + ((paramValue - xMin) / (xMax - xMin || 1)) * frame.plotWidth;
+    const x = frame.left + across(paramValue) * frame.plotWidth;
     for (const v of attractors[i] ?? []) {
-      const y = frame.top + ph - ((v - yMin) / (yMax - yMin)) * ph;
+      const y = frame.top + ph - up(v) * ph;
       ctx.fillRect(x - 1, y - 1, 2, 2);
     }
   }
@@ -359,7 +359,7 @@ export function drawSpikeTriggeredAverageView(ctx: CanvasRenderingContext2D, fra
   drawAxes(ctx, frame.left, area.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: "time from the spike (ms)", y: staResult.variable });
   drawLine(ctx, frame.left, area.top, frame.plotWidth, ph, staResult.time_ms, staResult.average, xMin, xMax, yMin, yMax, "#4fc3f7", 2);
   // Vertical line at t=0
-  const x0 = frame.left + ((0 - xMin) / (xMax - xMin)) * frame.plotWidth;
+  const x0 = frame.left + axisPosition(xMin, xMax)(0) * frame.plotWidth;
   ctx.strokeStyle = "#ff5252"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
   ctx.beginPath(); ctx.moveTo(x0, area.top); ctx.lineTo(x0, area.top + ph); ctx.stroke();
   ctx.setLineDash([]);

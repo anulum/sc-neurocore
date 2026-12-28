@@ -32,6 +32,7 @@ import {
   characterisationThreshold,
 } from "../characterisationPresentation";
 import {
+  axisPosition,
   drawAxes,
   drawLine,
   PLOT_AXIS as AXIS,
@@ -146,15 +147,16 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   [yMin, yMax] = roomAround(yMin, yMax, PHASE_ROOM);
 
   drawAxes(ctx, frame.left, top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0), y: at(vars, 1) });
+  const [across, up] = [axisPosition(xMin, xMax), axisPosition(yMin, yMax)];
+  const toX = (value: number) => frame.left + across(value) * frame.plotWidth;
+  const toY = (value: number) => top + ph - up(value) * ph;
   if (nullclineResult !== null) {
     const { grid } = nullclineResult;
-    const [across, up] = grid === undefined ? [0, 0] : [at(grid.x, 1) - at(grid.x, 0), at(grid.y, 1) - at(grid.y, 0)];
-    const toX = (value: number) => frame.left + ((value - xMin) / (xMax - xMin)) * frame.plotWidth;
-    const toY = (value: number) => top + ph - ((value - yMin) / (yMax - yMin)) * ph;
+    const [cellWidth, cellHeight] = grid === undefined ? [0, 0] : [at(grid.x, 1) - at(grid.x, 0), at(grid.y, 1) - at(grid.y, 0)];
     for (const [{ points }, colour] of [[nullclineResult.nullcline_0, "#ff5252"], [nullclineResult.nullcline_1, "#81c784"]] as const) {
       ctx.fillStyle = colour;
       for (const point of points) {
-        const [left, right] = [toX(at(point, 0)), toX(at(point, 0) + across)], [bottom, above] = [toY(at(point, 1)), toY(at(point, 1) + up)];
+        const [left, right] = [toX(at(point, 0)), toX(at(point, 0) + cellWidth)], [bottom, above] = [toY(at(point, 1)), toY(at(point, 1) + cellHeight)];
         // Two pixels at least, so that a cell of a fine grid and an answer without its grid can be seen.
         const [halfWidth, halfHeight] = [Math.max(2, right - left) / 2, Math.max(2, bottom - above) / 2];
         const [x0, x1] = [Math.max(frame.left, (left + right) / 2 - halfWidth), Math.min(frame.left + frame.plotWidth, (left + right) / 2 + halfWidth)];
@@ -169,21 +171,13 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
     ctx.strokeStyle = `rgba(79, 195, 247, ${alpha})`;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(
-      frame.left + ((at(xData, i - 1) - xMin) / (xMax - xMin)) * frame.plotWidth,
-      top + ph - ((at(yData, i - 1) - yMin) / (yMax - yMin)) * ph
-    );
-    ctx.lineTo(
-      frame.left + ((at(xData, i) - xMin) / (xMax - xMin)) * frame.plotWidth,
-      top + ph - ((at(yData, i) - yMin) / (yMax - yMin)) * ph
-    );
+    ctx.moveTo(toX(at(xData, i - 1)), toY(at(yData, i - 1)));
+    ctx.lineTo(toX(at(xData, i)), toY(at(yData, i)));
     ctx.stroke();
   }
   // Start and end markers
-  const sx = frame.left + ((at(xData, 0) - xMin) / (xMax - xMin)) * frame.plotWidth;
-  const sy = top + ph - ((at(yData, 0) - yMin) / (yMax - yMin)) * ph;
   ctx.fillStyle = "#81c784";
-  ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(toX(at(xData, 0)), toY(at(yData, 0)), 4, 0, Math.PI * 2); ctx.fill();
 }
 
 /** How many parameters the picture of a characterisation names. */
@@ -251,8 +245,9 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
     drawLine(ctx, fiX, fiY, fiW, fiH, segment.map(([x]) => x), segment.map(([, rate]) => rate),
       curMin, curMax, 0, rMax, "#4fc3f7", 2);
   }
+  const across = axisPosition(curMin, curMax);
   for (const sample of samples) {
-    const x = fiX + ((sample.current - curMin) / (curMax - curMin || 1)) * fiW;
+    const x = fiX + across(sample.current) * fiW;
     if (sample.status === "measured") {
       ctx.fillStyle = "#4fc3f7";
       ctx.fillRect(x - 2, fiY + fiH * (1 - sample.rate / rMax) - 2, 4, 4);

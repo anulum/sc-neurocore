@@ -115,6 +115,12 @@ describe("drawFICurveView", () => {
     expect(linesIn(drawing, BLUE)).toEqual([]);
   });
 
+  it("numbers the axis of a single point at the largest current there is", () => {
+    const drawing = draw(drawFICurveView, { analysis_metadata: METADATA, currents: [Number.MAX_VALUE], rates: [5] });
+
+    expect(labels(drawing)).toEqual(expect.arrayContaining(["1.73e+308", "1.79e+308"]));
+  });
+
   it("says that an empty sweep has no points, and draws no axes for it", () => {
     const drawing = draw(drawFICurveView, { analysis_metadata: METADATA, currents: [], rates: [] });
 
@@ -182,6 +188,17 @@ describe("drawBifurcationView", () => {
     const drawing = draw(drawBifurcationView, { analysis_metadata: METADATA, attractors: [[value], [value]], param_name: "I", param_values: [0, 1] });
 
     expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138], [388, 138]]);
+  });
+
+  it("marks attractors and parameters that are farther apart than the largest number", () => {
+    const drawing = draw(drawBifurcationView, {
+      analysis_metadata: METADATA, attractors: [[-1.7e308], [0], [1.7e308]], param_name: "I", param_values: [-1.6e308, 0, 1.6e308],
+    });
+
+    // The vertical axis reaches as far as numbers do, on both sides.
+    const off = 130 * (1.7e308 / Number.MAX_VALUE);
+    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138 + off], [220, 138], [388, 138 - off]].map((point) =>
+      point.map((value) => Number(value.toFixed(2)))));
   });
 
   it("marks the attractors of a sweep of one value at the left edge, and those of an empty sweep nowhere", () => {

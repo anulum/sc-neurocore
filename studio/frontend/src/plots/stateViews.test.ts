@@ -306,6 +306,15 @@ describe("drawCharacterizeView", () => {
     expect(corners).toHaveLength(3);
   });
 
+  it("marks the rates of currents that are farther apart than the largest number", () => {
+    const measured = (currents: number[]) => sized(characterised({
+      ...silent, max_rate: 12,
+      fi_curve: { currents, rates: [0, 6, 12], statuses: ["measured", "measured", "measured"], reasons: [null, null, null] },
+    }), 4, 4).map(middle);
+
+    expect(measured([-1.6e308, 0, 1.6e308])).toEqual(measured([-1, 0, 1]));
+  });
+
   it("draws the axes of a characterisation without currents", () => {
     const drawing = characterised({ ...silent, fi_curve: { currents: [], rates: [] } });
 

@@ -172,6 +172,12 @@ describe("drawTraceView", () => {
     expect(line?.map(([, y]) => y)).toEqual([121, 121]);
   });
 
+  it("draws a drive that goes from one end of all numbers to the other", () => {
+    const drawing = draw(completedRun({ v: [-65, -60, -20] }, { current_trace: [-Number.MAX_VALUE, 0, Number.MAX_VALUE] }));
+
+    expect(linesIn(drawing, DRIVE)).toEqual([[[52, 264], [220, 244], [388, 224]]]);
+  });
+
   it.each([5, 1e17, -1e300])("draws a drive of %d that never changes near the middle of its panel, not along its edge", (value) => {
     const [line] = linesIn(draw({ ...run(), current_trace: [value, value, value, value] }), DRIVE);
 

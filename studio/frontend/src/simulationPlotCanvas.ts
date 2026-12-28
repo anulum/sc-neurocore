@@ -92,7 +92,7 @@ export function drawHorizontalAxisText(
  * @param stop - The value at the end of the axis.
  * @returns The fractional position of a sample along that axis.
  */
-function axisPosition(start: number, stop: number): (value: number) => number {
+export function axisPosition(start: number, stop: number): (value: number) => number {
   const span = stop - start || 1;
   if (Number.isFinite(span)) return (value) => (value - start) / span;
   const origin = start / 2;
