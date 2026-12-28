@@ -115,6 +115,21 @@ def test_an_edited_pack_is_refused_before_it_runs(sealed: dict[str, Any], name: 
     assert set(refused.value.differences) <= set(outcome["differences"])
 
 
+@pytest.mark.parametrize("key", ["rate_hz", "isi_mean_ms", "isi_cv"])
+def test_a_statistic_may_be_undefined_and_not_missing(key: str) -> None:
+    """A run without a spike seals two of its statistics as null; none of them may be left out."""
+    pack = build_replay_pack(FIRING | {"current": 0.1})
+    statistics = pack["expectation"]["statistics"]
+    assert statistics == {"rate_hz": 0.0, "isi_mean_ms": None, "isi_cv": None}
+    assert replay_pack(pack)["verdict"] == "match"
+
+    del statistics[key]
+
+    with pytest.raises(ReplayRejected, match="contradicts itself") as refused:
+        replay_pack(pack)
+    assert refused.value.differences == (f"statistics: {key} is missing",)
+
+
 def test_every_contradiction_of_a_pack_is_named(sealed: dict[str, Any]) -> None:
     """Two edits give two differences, and the reason tells the first one."""
     pack = copy.deepcopy(sealed)

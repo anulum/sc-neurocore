@@ -598,8 +598,16 @@ def _summary_faults(name: str, block: object) -> list[str]:
     return faults
 
 
+def _statistic_agrees(sealed: object, given: float | None, bound: float) -> bool:
+    """Tell whether a sealed statistic is the given one; ``None`` stands for an undefined one."""
+    number = _as_double(sealed)
+    if number is None or given is None:
+        return sealed is None and given is None
+    return math.isclose(number, given, rel_tol=1e-9, abs_tol=bound)
+
+
 def _statistic_faults(expectation: Mapping[str, Any], *, rounded: bool) -> list[str]:
-    """Name every sealed statistic that the sealed spike events do not give."""
+    """Name every statistic that is missing or that the sealed spike events do not give."""
     sealed = expectation.get("statistics")
     if not isinstance(sealed, Mapping):
         return ["statistics: missing or not an object"]
@@ -611,14 +619,12 @@ def _statistic_faults(expectation: Mapping[str, Any], *, rounded: bool) -> list[
         return ["statistics: the sealed steps give no firing rate"]
     faults = []
     for key, bound in _ROUNDED_STATISTICS.items():
-        want, got = sealed.get(key), given[key]
-        number = _as_double(want)
-        if number is None or got is None:
-            agrees = want is None and got is None
-        else:
-            agrees = math.isclose(number, got, rel_tol=1e-9, abs_tol=bound if rounded else 0.0)
-        if not agrees:
-            faults.append(f"statistics: sealed {key} {want!r}, the sealed events give {got!r}")
+        if key not in sealed:
+            faults.append(f"statistics: {key} is missing")
+        elif not _statistic_agrees(sealed[key], given[key], bound if rounded else 0.0):
+            faults.append(
+                f"statistics: sealed {key} {sealed[key]!r}, the sealed events give {given[key]!r}"
+            )
     return faults
 
 

@@ -221,7 +221,8 @@ their digest and their number, the first, last, smallest and largest value of a 
 trace with its samples, and the three run statistics with the spike events. A pack
 where they do not agree was damaged or edited after it was written, so it is refused
 with every place named in `differences`, and never reported as a match. A number that
-a double cannot hold is refused in the same way. Release 4.3.0
+a double cannot hold is refused in the same way, and so is a missing statistic: one
+that the events do not define stands there as `null`. Release 4.3.0
 rounded the statistics; packs up to version 3 may differ by that rounding.
 
 Simulation, graph execution and analysis refusals carry deliberately authored
