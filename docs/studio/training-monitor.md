@@ -146,8 +146,11 @@ The SSE endpoint tails a retained training job's bounded event log through the
 manager even when the serving API process has no local proxy. Active and
 `unknown` records keep the stream open with heartbeats until their durable
 status resolves. Terminal records yield their recorded events followed by one
-terminal outcome when the event log has no terminal frame. The training status
-and stream routes refuse records of another Studio job kind.
+terminal outcome when the event log has no terminal frame. The recorded events
+are the whole log, however long it is, in the order in which the run wrote them.
+The `isolated` storage preview keeps the logs of the `live_retain` jobs that
+finished last; the stream of an earlier run has the terminal outcome alone.
+The training status and stream routes refuse records of another Studio job kind.
 An interrupted record emits an `interrupted` SSE event; the browser keeps that
 status distinct from a training failure and closes the stream. A failed
 computation still emits `error`.

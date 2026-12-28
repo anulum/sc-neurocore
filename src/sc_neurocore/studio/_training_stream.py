@@ -18,12 +18,14 @@ import time
 
 from sc_neurocore.studio._training_control import _get_registered_job, _sync_proxy_job
 from sc_neurocore.studio._training_events import (
+    TRAINING_EVENT_LOG_SLICE_BYTES,
     _event_from_platform_record,
     _owner_allowed,
     _read_live_training_events,
 )
 from sc_neurocore.studio.platform.jobs_failures import public_job_error
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
+from sc_neurocore.studio.platform.jobs_models import StudioJobRecord
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 from sc_neurocore.studio.platform.training_weights import is_training_run
 
@@ -55,6 +57,14 @@ def _event_from_proxy(job: object) -> dict[str, object]:
     return {"event": "error", "data": {"message": message}, "timestamp": time.time()}
 
 
+def _durable_record(job_manager: StudioJobService, job_id: str) -> StudioJobRecord | None:
+    """Return the durable record of one job, or ``None`` when the manager holds none."""
+    try:
+        return job_manager.record(job_id)
+    except KeyError:
+        return None
+
+
 def _stream_metrics(
     job_id: str,
     job_manager: StudioJobService | None = None,
@@ -62,7 +72,10 @@ def _stream_metrics(
     actor: str | None = None,
     is_admin: bool = True,
 ) -> Iterator[str]:
-    """Yield live and retained events with per-subscriber fan-out and owner authz."""
+    """Yield live and retained events with per-subscriber fan-out and owner authz.
+
+    The log of a run that has ended is read to its end, one bounded slice at a time.
+    """
     job = _get_registered_job(job_id)
     if job_manager is None and (
         job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
@@ -71,16 +84,13 @@ def _stream_metrics(
         return
 
     live_event_offset = 0
-    live_event_buffer = ""
+    live_event_buffer = b""
     finished_polls = 0
     subscription = job._event_hub.subscribe(job.status) if job is not None else nullcontext(None)
     with subscription as sub_queue:
         while True:
             if job_manager is not None:
-                try:
-                    record = job_manager.record(job_id)
-                except KeyError:
-                    record = None
+                record = _durable_record(job_manager, job_id)
                 if record is not None and (
                     not is_training_run(record)
                     or not _owner_allowed(record.owner, actor=actor, is_admin=is_admin)
@@ -95,6 +105,7 @@ def _stream_metrics(
                 if record is not None:
                     if job is not None:
                         _sync_proxy_job(job, record.status, record.error, record.result)
+                    slice_start = live_event_offset
                     live_events, live_event_offset, live_event_buffer = _read_live_training_events(
                         job_manager, job_id, offset=live_event_offset, buffer=live_event_buffer
                     )
@@ -103,6 +114,11 @@ def _stream_metrics(
                         if event.get("event") in ("completed", "stopped", "error"):
                             return
                     if record.status in TERMINAL_STATUSES:
+                        # The record was read before this slice, and a slice that is not full
+                        # reached the end of the log: nothing written before the run ended
+                        # is left behind it.
+                        if live_event_offset - slice_start == TRAINING_EVENT_LOG_SLICE_BYTES:
+                            continue
                         yield _frame(
                             _event_from_platform_record(record.status, record.error, record.result)
                         )

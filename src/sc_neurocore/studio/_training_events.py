@@ -26,6 +26,8 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import worker_job_error
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 
 TRAINING_EVENT_LOG_ARTIFACT_PATH = "training/events.jsonl"
+#: Bytes of the event log that one read takes, so that no reader holds a long log whole.
+TRAINING_EVENT_LOG_SLICE_BYTES = 64 * 1024
 
 _TRAINING_STATUS_BY_PLATFORM_STATUS: dict[StudioJobStatus, str] = {
     "pending": "running",
@@ -107,24 +109,29 @@ def _read_live_training_events(
     job_id: str,
     *,
     offset: int,
-    buffer: str,
-) -> tuple[list[dict[str, object]], int, str]:
-    """Read complete JSONL Training Monitor events appended by a worker."""
+    buffer: bytes,
+) -> tuple[list[dict[str, object]], int, bytes]:
+    """Read the events that one slice of a worker's JSONL log completes.
+
+    The line that the slice cuts is returned as bytes: the cut may lie within a character.
+    """
     payload, new_offset = job_manager.read_live_artifact_bytes(
-        job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=offset
+        job_id,
+        TRAINING_EVENT_LOG_ARTIFACT_PATH,
+        offset=offset,
+        max_bytes=TRAINING_EVENT_LOG_SLICE_BYTES,
     )
     if not payload:
         return [], new_offset, buffer
-    lines = (buffer + payload.decode("utf-8")).splitlines(keepends=True)
-    next_buffer = lines.pop() if lines and not lines[-1].endswith("\n") else ""
+    *lines, next_buffer = (buffer + payload).split(b"\n")
     events: list[dict[str, object]] = []
     for line in lines:
         stripped = line.strip()
         if not stripped:
             continue
         try:
-            event = json.loads(stripped)
-        except json.JSONDecodeError:
+            event = json.loads(stripped.decode("utf-8"))
+        except ValueError:
             continue
         if isinstance(event, dict):
             copied = dict(event)

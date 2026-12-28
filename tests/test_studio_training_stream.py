@@ -12,18 +12,35 @@ from __future__ import annotations
 
 import json
 import hashlib
+import queue
 import threading
 import time
+import tracemalloc
+from collections.abc import Callable, Iterator
+from itertools import islice
 from pathlib import Path
 from typing import cast
 
+import pytest
 from fastapi.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs import (
+    StudioJobArtifactUnavailable,
+    StudioJobContext,
+    StudioJobManager,
+)
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
-from sc_neurocore.studio.training import get_training_status, stream_metrics
+from sc_neurocore.studio.training import (
+    TRAINING_EVENT_LOG_ARTIFACT_PATH,
+    get_training_status,
+    stream_metrics,
+)
+from tools.host_limits import time_limit
+
+# The most that one read of a live artefact returns when the caller names no size.
+_SLICE = 64 * 1024
 
 
 def _event(frame: str) -> dict[str, object]:
@@ -204,3 +221,274 @@ def test_training_stream_requires_valid_bearer_under_route_policy(tmp_path: Path
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert _event(response.text)["event"] == "completed"
+
+
+def _training_manager(tmp_path: Path) -> StudioJobManager:
+    """Return a manager of training jobs below ``tmp_path``."""
+    return StudioJobManager(
+        root=tmp_path / "jobs",
+        allowed_kinds=frozenset({"training"}),
+        default_timeout_seconds=time_limit(60),
+    )
+
+
+def _epoch(number: int, note: str = "x" * 900) -> dict[str, object]:
+    """Return the event of one epoch, about a kilobyte long."""
+    return {"event": "epoch", "data": {"epoch": number, "note": note}, "timestamp": float(number)}
+
+
+def _finished_run(manager: StudioJobManager, write: Callable[[StudioJobContext], object]) -> str:
+    """Run a training job that writes its event log, and return it once it has ended."""
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        write(context)
+        return {"final_metrics": {"val_accuracy": 0.9}}
+
+    record = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
+    assert manager.wait(record.job_id, timeout_seconds=time_limit(60)).status == "completed"
+    return record.job_id
+
+
+def _log_path(tmp_path: Path, job_id: str) -> Path:
+    """Return the event log of one run."""
+    return tmp_path / "jobs" / job_id / TRAINING_EVENT_LOG_ARTIFACT_PATH
+
+
+@pytest.mark.parametrize("ends_itself", [True, False], ids=["terminal-line", "no-terminal-line"])
+def test_a_reopened_page_receives_the_whole_log_of_a_finished_run(
+    tmp_path: Path, ends_itself: bool
+) -> None:
+    """A log of several slices arrives in order, each line once, then one terminal event."""
+    settings = StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))
+    manager = cast(StudioJobManager, create_app(settings).state.studio_job_manager)
+    logged = [_epoch(number) for number in range(300)]
+    if ends_itself:
+        logged.append({"event": "completed", "data": {"val_accuracy": 0.9}, "timestamp": 300.0})
+
+    def write(context: StudioJobContext) -> None:
+        for event in logged:
+            context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, event)
+
+    job_id = _finished_run(manager, write)
+    assert _log_path(tmp_path, job_id).stat().st_size > 4 * _SLICE
+    reopened = TestClient(create_app(settings), base_url="http://127.0.0.1")
+
+    response = reopened.get(f"/api/training/stream/{job_id}")
+
+    assert response.status_code == 200
+    events = [_event(frame) for frame in response.text.split("\n\n") if frame]
+    assert events[: len(logged)] == logged
+    ends = events[300:]
+    assert [(end["event"], end["data"]) for end in ends] == [("completed", {"val_accuracy": 0.9})]
+
+
+@pytest.mark.parametrize("edge", ["between-lines", "within-a-character"])
+def test_a_slice_may_end_anywhere_in_the_log(tmp_path: Path, edge: str) -> None:
+    """An event is neither lost, doubled nor changed where one read ends and the next begins."""
+    note = "€" * 300 + "a line\u2028and the next"
+    logged = [_epoch(number, note) for number in range(200)]
+    lines = [json.dumps(event, ensure_ascii=False).encode() + b"\n" for event in logged]
+    cut = 0 if edge == "between-lines" else lines[40].index("€".encode()) + 1
+    log = b" " * (_SLICE - len(b"".join(lines[:40])) - cut) + b"".join(lines)
+    assert (log[_SLICE - 1 : _SLICE] == b"\n") == (edge == "between-lines")
+    assert len(log) > 2 * _SLICE
+    manager = _training_manager(tmp_path)
+    job_id = _finished_run(
+        manager, lambda context: context.write_artifact(TRAINING_EVENT_LOG_ARTIFACT_PATH, log)
+    )
+
+    events = [_event(frame) for frame in stream_metrics(job_id, manager)]
+
+    assert events[:-1] == logged
+    assert events[-1]["event"] == "completed"
+
+
+def test_a_line_that_is_not_text_costs_only_itself(tmp_path: Path) -> None:
+    """Bytes that are no UTF-8 are passed over like any other row that cannot be read."""
+    first, last = (json.dumps(_epoch(number)).encode() + b"\n" for number in (1, 2))
+    log = first + b'{"event": "epoch", "data": "\xff"}\n' + last
+    manager = _training_manager(tmp_path)
+    job_id = _finished_run(
+        manager, lambda context: context.write_artifact(TRAINING_EVENT_LOG_ARTIFACT_PATH, log)
+    )
+
+    events = [_event(frame) for frame in stream_metrics(job_id, manager)]
+
+    assert events[:-1] == [_epoch(1), _epoch(2)]
+    assert events[-1]["event"] == "completed"
+
+
+def test_a_line_that_is_no_event_costs_only_itself(tmp_path: Path) -> None:
+    """A row that is no JSON, no object or empty is passed over, and the rows around it stay."""
+    first, last = (json.dumps(_epoch(number)).encode() + b"\n" for number in (1, 2))
+    log = first + b"no event\n" + b"[1, 2]\n" + b"   \n" + last
+    manager = _training_manager(tmp_path)
+    job_id = _finished_run(
+        manager, lambda context: context.write_artifact(TRAINING_EVENT_LOG_ARTIFACT_PATH, log)
+    )
+
+    events = [_event(frame) for frame in stream_metrics(job_id, manager)]
+
+    assert events[:-1] == [_epoch(1), _epoch(2)]
+    assert events[-1]["event"] == "completed"
+
+
+def test_an_event_longer_than_two_slices_arrives_whole(tmp_path: Path) -> None:
+    """Slices that end no line are kept until the line ends."""
+    logged = [_epoch(1), _epoch(2, "€" * _SLICE), _epoch(3)]
+    log = b"".join(json.dumps(event, ensure_ascii=False).encode() + b"\n" for event in logged)
+    assert len(log) > 3 * _SLICE
+    manager = _training_manager(tmp_path)
+    job_id = _finished_run(
+        manager, lambda context: context.write_artifact(TRAINING_EVENT_LOG_ARTIFACT_PATH, log)
+    )
+
+    events = [_event(frame) for frame in stream_metrics(job_id, manager)]
+
+    assert events[:-1] == logged
+    assert events[-1]["event"] == "completed"
+
+
+def test_lines_written_before_a_run_ends_reach_a_reader_that_saw_it_running(
+    tmp_path: Path,
+) -> None:
+    """A run writes several slices and ends while its reader holds the last event it had."""
+    manager = _training_manager(tmp_path)
+    resume = threading.Event()
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, _epoch(0))
+        assert resume.wait(timeout=time_limit(30))
+        for number in range(1, 300):
+            context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, _epoch(number))
+        return {"final_metrics": {}}
+
+    record = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
+    stream = stream_metrics(record.job_id, manager)
+    events: list[dict[str, object]] = []
+    try:
+        while _epoch(0) not in events:
+            events.append(_event(next(stream)))
+        assert manager.record(record.job_id).status == "running"
+        resume.set()
+        assert manager.wait(record.job_id, timeout_seconds=time_limit(60)).status == "completed"
+        events.extend(_event(frame) for frame in stream)
+    finally:
+        resume.set()
+        stream.close()
+
+    said = [event for event in events if event["event"] != "heartbeat"]
+    assert said[:-1] == [_epoch(number) for number in range(300)]
+    assert said[-1]["event"] == "completed"
+
+
+def _reader_in_the_second_slice(tmp_path: Path) -> tuple[StudioJobManager, str, Iterator[str], int]:
+    """Return a finished run of 300 epochs, its stream and the epochs read, one past a slice."""
+    manager = _training_manager(tmp_path)
+
+    def write(context: StudioJobContext) -> None:
+        for number in range(300):
+            context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, _epoch(number))
+
+    job_id = _finished_run(manager, write)
+    log = _log_path(tmp_path, job_id)
+    seen = log.read_bytes()[:_SLICE].count(b"\n") + 1
+    stream = stream_metrics(job_id, manager)
+    assert [_event(next(stream)) for _ in range(seen)] == [_epoch(n) for n in range(seen)]
+    return manager, job_id, stream, seen
+
+
+@pytest.mark.parametrize("fate", ["deleted", "shortened", "purged"])
+def test_a_log_that_goes_away_under_its_reader_ends_the_stream(tmp_path: Path, fate: str) -> None:
+    """The reader keeps what it had of the log and is told the end instead of waiting for more."""
+    manager, job_id, stream, seen = _reader_in_the_second_slice(tmp_path)
+    log = _log_path(tmp_path, job_id)
+    if fate == "deleted":
+        log.unlink()
+    elif fate == "shortened":
+        with log.open("r+b") as handle:
+            handle.truncate(10)
+    else:
+        manager.purge_terminal_record(job_id)
+
+    rest = [_event(frame) for frame in stream]
+
+    assert rest[:-1] == [_epoch(number) for number in range(seen, seen + len(rest) - 1)]
+    assert seen + len(rest) - 1 < 300
+    if fate == "purged":
+        assert rest[-1] == {"event": "error", "data": {"message": "Job not found"}}
+    else:
+        assert (rest[-1]["event"], rest[-1]["data"]) == ("completed", {"val_accuracy": 0.9})
+
+
+def test_a_log_that_can_no_longer_be_read_breaks_the_stream_off(tmp_path: Path) -> None:
+    """A log replaced by a link out of the job's directory is refused, not waited for."""
+    manager, job_id, stream, _ = _reader_in_the_second_slice(tmp_path)
+    log = _log_path(tmp_path, job_id)
+    log.rename(tmp_path / "elsewhere.jsonl")
+    log.symlink_to(tmp_path / "elsewhere.jsonl")
+
+    with pytest.raises(StudioJobArtifactUnavailable):
+        list(stream)
+
+
+def test_the_stream_of_a_run_whose_worker_did_not_stop_ends(tmp_path: Path) -> None:
+    """A timed-out worker that adds a line for every one read cannot hold its reader."""
+    manager = _training_manager(tmp_path)
+    wanted: queue.Queue[int] = queue.Queue()
+    written: queue.Queue[int] = queue.Queue()
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        for number in range(200):
+            context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, _epoch(number))
+        written.put(199)
+        for number in iter(wanted.get, 0):
+            context.append_artifact_event(TRAINING_EVENT_LOG_ARTIFACT_PATH, _epoch(number, ""))
+            written.put(number)
+        written.put(0)
+        return {}
+
+    record = manager.submit(
+        kind="training",
+        owner="studio-training",
+        request_id=None,
+        task=task,
+        timeout_seconds=1.0,  # expires: the run has to end by its limit while its worker goes on
+    )
+    events: list[dict[str, object]] = []
+    try:
+        assert manager.wait(record.job_id, timeout_seconds=time_limit(60)).status == "timed_out"
+        assert manager.unreaped_workers == (record.job_id,)
+        assert written.get(timeout=time_limit(30)) == 199
+        for frame in islice(stream_metrics(record.job_id, manager), 1000):
+            events.append(_event(frame))
+            wanted.put(199 + len(events))
+            assert written.get(timeout=time_limit(30)) == 199 + len(events)
+    finally:
+        wanted.put(0)
+    assert written.get(timeout=time_limit(30)) == 0
+
+    assert events[-1]["event"] == "stopped"
+    assert len(events) > 200
+    assert [event["timestamp"] for event in events[:-1]] == list(range(len(events) - 1))
+
+
+def test_a_long_log_is_not_held_in_memory(tmp_path: Path) -> None:
+    """Reading eight mebibytes takes the memory of a slice, not that of the log."""
+    line = json.dumps(_epoch(0)).encode() + b"\n"
+    count = 8 * 1024 * 1024 // len(line)
+    manager = _training_manager(tmp_path)
+    job_id = _finished_run(
+        manager,
+        lambda context: context.write_artifact(TRAINING_EVENT_LOG_ARTIFACT_PATH, line * count),
+    )
+
+    tracemalloc.start()
+    try:
+        frames = sum(1 for _ in stream_metrics(job_id, manager))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert frames == count + 1
+    assert peak < 1024 * 1024
