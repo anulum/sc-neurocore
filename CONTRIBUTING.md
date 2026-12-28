@@ -535,9 +535,8 @@ controls, store ownership and project/session custody with per-file statement,
 branch, function and line thresholds of 100%. Its Inspector integration starts
 the real FastAPI server and native compiler workers; the Python environment
 must provide the Studio runtime and the matching native engine. Set
-`SC_NEUROCORE_STUDIO_COMPILER_PYTHON` to select that interpreter and
-`SC_NEUROCORE_STUDIO_COMPILER_API_ORIGIN` to select a test-owned IPv4 loopback
-port; without it each run takes a free one. CI runs it in the primary native lane.
+`SC_NEUROCORE_STUDIO_COMPILER_PYTHON` to select that interpreter. The server
+takes a free loopback port when it starts. CI runs it in the primary native lane.
 The run keeps API logs and jobs below `TMPDIR`; set
 `SC_NEUROCORE_STUDIO_COMPILER_COVERAGE_DIR` for its coverage reports.
 The DOM test observes download payloads; the real browser cases separately

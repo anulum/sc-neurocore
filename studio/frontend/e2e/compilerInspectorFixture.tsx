@@ -25,8 +25,6 @@ import { hostTime, serviceJobSeconds } from "../src/hostTime";
 import { useStudioStore } from "../src/stores/studio";
 
 const initial = useStudioStore.getState();
-// The page's own origin: the configuration chose a free loopback port for this run.
-const origin = new URL(window.location.href);
 const namespace = mkdtempSync(join(tmpdir(), "studio-inspector-live-"));
 let server: ChildProcess | null = null;
 let closed = Promise.resolve();
@@ -39,24 +37,20 @@ export let container: HTMLDivElement;
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 beforeAll(async () => {
-  if (origin.hostname !== "127.0.0.1" || origin.protocol !== "http:") {
-    throw new Error("The Inspector integration server requires a test-owned IPv4 loopback origin.");
-  }
   const log = createWriteStream(join(namespace, "server.log"));
-  // The child binds the run's port itself and announces it only once it holds it. A port that is already
-  // held makes the bind fail, so the child exits without an announcement and this file fails closed.
+  // The system gives the child a free port when it binds, and the child announces it once it holds it.
+  // A port chosen earlier could belong to somebody else by then.
   const running = spawn(process.env.SC_NEUROCORE_STUDIO_COMPILER_PYTHON ?? "python", ["-u", "-c", [
-    "import json, socket, sys, uvicorn",
+    "import json, os, socket, uvicorn",
     "from sc_neurocore.studio.app import create_app",
     "sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)",
-    // As uvicorn does: rebinding past the previous file's closed connections, never past a live listener.
-    "sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)",
-    "sock.bind((sys.argv[1], int(sys.argv[2])))",
+    "sock.bind(('127.0.0.1', 0))",
     "sock.listen(128)",
-    "print(json.dumps({'port': sock.getsockname()[1]}), flush=True)",
+    "port = sock.getsockname()[1]",
+    "os.environ['SC_NEUROCORE_STUDIO_CORS_ORIGINS'] = f'http://127.0.0.1:{port}'",
+    "print(json.dumps({'port': port}), flush=True)",
     "uvicorn.run(create_app(), fd=sock.fileno(), log_level='warning')",
-  ].join("\n"), origin.hostname, origin.port], { env: { ...process.env,
-    SC_NEUROCORE_STUDIO_CORS_ORIGINS: origin.origin,
+  ].join("\n")], { env: { ...process.env,
     SC_NEUROCORE_STUDIO_JOB_ROOT: join(namespace, "jobs"),
     SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(namespace, "audit.jsonl"),
     SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(namespace, "projects"),
@@ -72,7 +66,7 @@ beforeAll(async () => {
   running.once("exit", (code, signal) => {
     if (!stopping) endedEarly = `code ${String(code)}, signal ${String(signal)}`;
   });
-  const held = await new Promise<string>((accept, reject) => {
+  const origin = await new Promise<string>((accept, reject) => {
     const deadline = setTimeout(() => { reject(new Error(`Inspector API announced no port: ${said}`)); }, hostTime(120_000));
     createInterface({ input: running.stdout }).once("line", (line) => {
       clearTimeout(deadline);
@@ -80,16 +74,16 @@ beforeAll(async () => {
         const announced: unknown = JSON.parse(line);
         if (typeof announced !== "object" || announced === null || !("port" in announced)
           || typeof announced.port !== "number") throw new Error(`Inspector API announced ${line}`);
-        accept(String(announced.port));
+        accept(`http://127.0.0.1:${String(announced.port)}/`);
       } catch (error: unknown) { reject(error instanceof Error ? error : new Error(String(error))); }
     });
     // "close" comes after the last output, "exit" may come before it.
     running.once("close", () => {
       clearTimeout(deadline);
-      reject(new Error(`Inspector API exited before it held ${origin.host}: ${said}`));
+      reject(new Error(`Inspector API exited before it held a port: ${said}`));
     });
   });
-  if (held !== origin.port) throw new Error(`Inspector API holds port ${held}, not the page's ${origin.port}.`);
+  (window as unknown as Window).happyDOM.setURL(origin);
   await vi.waitFor(async () => {
     if (running.exitCode !== null) throw new Error(`Inspector API exited ${String(running.exitCode)}: ${said}`);
     const healthy = await new Promise<boolean>((resolve) => {
