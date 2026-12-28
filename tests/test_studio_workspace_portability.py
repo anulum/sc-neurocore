@@ -96,9 +96,23 @@ def _stored(root: Path) -> dict[Path, bytes]:
 def test_a_stored_value_that_would_be_lost_is_named_and_kept(
     client: TestClient, root: Path, state: str, field: str, fault: str
 ) -> None:
-    """Refuse to open, export or copy the revision; keep the file and its neighbour."""
+    """Keep both files and return a digest only for the state that can be opened.
+
+    Parameters
+    ----------
+    client : TestClient
+        Studio serving the project directory.
+    root : Path
+        Directory holding two saves of the same project.
+    state : str
+        JSON text to put in the second revision on disk.
+    field : str
+        Location the reader should name in its refusal.
+    fault : str
+        Reason that the state cannot be opened, exported or copied.
+    """
     store = WorkspaceStore(root=root)
-    store.save("demo", {"note": "sound"}, expected_revision=None)
+    first = store.save("demo", {"note": "sound"}, expected_revision=None)
     store.save("demo", {"note": "replaced"}, expected_revision=1)
     path = root / "demo" / "revisions" / "2.json"
     text = path.read_text(encoding="utf-8").replace('{\n    "note": "replaced"\n  }', state)
@@ -121,7 +135,11 @@ def test_a_stored_value_that_would_be_lost_is_named_and_kept(
         answers
     )
     history = client.get("/api/project/demo/revisions").json()["revisions"]
-    assert [entry["revision"] for entry in history] == [1, 2]
+    assert first.state_sha256 is not None
+    assert [(entry["revision"], entry["state_sha256"]) for entry in history] == [
+        (1, first.state_sha256),
+        (2, None),
+    ]
     assert client.get("/api/project/load/demo?revision=1").json()["state"] == {"note": "sound"}
     assert _stored(root) == before
 
@@ -163,12 +181,23 @@ def test_a_value_that_would_be_lost_is_not_saved_or_imported(
 def test_the_deepest_state_that_is_saved_can_be_opened_and_moved(
     client: TestClient, innermost: str
 ) -> None:
-    """Carry a state of the last allowed level through every answer, unchanged."""
+    """Carry a state at the last allowed level through history, export and import.
+
+    Parameters
+    ----------
+    client : TestClient
+        Studio serving both the saved project and the imported copy.
+    innermost : str
+        JSON text of the number or empty container at the deepest level.
+    """
     state = '{"a":' * _DEEPEST + innermost + "}" * _DEEPEST
 
     saved = _post(client, "/api/project/save", f'{{"name": "deep", "state": {state}}}')
 
     assert saved.status_code == 200, saved.text
+    history = client.get("/api/project/deep/revisions").json()["revisions"]
+    assert saved.json()["state_sha256"] is not None
+    assert [entry["state_sha256"] for entry in history] == [saved.json()["state_sha256"]]
     loaded = client.get("/api/project/load/deep")
     exported = client.get("/api/project/deep/export")
     assert (loaded.status_code, exported.status_code) == (200, 200)
@@ -178,6 +207,37 @@ def test_the_deepest_state_that_is_saved_can_be_opened_and_moved(
     )
     assert imported.status_code == 200, imported.text
     assert client.get("/api/project/load/moved").json()["state"] == json.loads(state)
+
+
+def test_recovering_an_old_project_does_not_select_an_unopenable_revision(
+    client: TestClient, root: Path
+) -> None:
+    """Keep the stored files when a matching legacy copy cannot be opened.
+
+    Parameters
+    ----------
+    client : TestClient
+        Studio serving the project directory.
+    root : Path
+        Directory with the pre-revision file and its interrupted adoption.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    flat = root / "old.json"
+    flat.write_text('{"saved_at": 1.0, "state": {"a": 1}}', encoding="utf-8")
+    assert WorkspaceStore(root=root).adopt_legacy("old")
+    revision = root / "old" / "revisions" / "1.json"
+    head = root / "old" / "head.json"
+    head.unlink()
+    for path in (flat, revision):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["state"] = json.loads(_nested(_DEEPEST + 1))
+        path.write_text(json.dumps(data), encoding="utf-8")
+    before = _stored(root)
+
+    assert not WorkspaceStore(root=root).adopt_legacy("old")
+    history = client.get("/api/project/old/revisions").json()["revisions"]
+    assert [(row["revision"], row["state_sha256"]) for row in history] == [(1, None)]
+    assert _stored(root) == before
 
 
 def test_a_project_file_from_before_revisions_is_not_adopted_with_a_lost_value(

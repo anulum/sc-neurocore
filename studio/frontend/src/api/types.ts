@@ -2721,7 +2721,7 @@ export interface ProjectRevision {
   /** Null when the stored file records no usable time. */
   saved_at: number | null;
   schema_version: string;
-  /** Null when the stored state holds a number that JSON cannot express. */
+  /** Null when Studio cannot open the stored state unchanged. */
   state_sha256: string | null;
 }
 

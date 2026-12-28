@@ -107,9 +107,10 @@ state, computed from another text form, so it did not match the history.
 
 The history of `GET /api/project/{name}/revisions` holds the revisions that the
 list counts. One that cannot be read is missing from both and hides no other
-revision. A save time that is not a finite number is reported as empty in both,
-and so is the digest of a state that holds a number JSON cannot express. A
-pre-revision project without a usable save time gets the time at which it is
+revision. A save time that is not a finite number is reported as empty in both.
+The history reports `state_sha256` as `null` for a state that cannot be opened
+unchanged. Studio checks the state before formatting it for the digest.
+A pre-revision project without a usable save time gets the time at which it is
 first opened.
 
 A name under which nothing is stored has no history: the answer is HTTP 404 for
@@ -136,8 +137,10 @@ HTTP 422 and names the place of the value:
 ```
 
 The stored revision stays as it is and in the history, and the revisions beside it
-can be opened. To use it again, repair the value in a copy of its file and import
-that copy as a new project.
+can be opened. When recovering an interrupted conversion of an old project, Studio
+leaves both files in place if either cannot be opened unchanged. A matching pair
+alone cannot make that revision current. To use it again, repair the value in a
+copy of its file and import that copy as a new project.
 
 ## One writer at a time
 

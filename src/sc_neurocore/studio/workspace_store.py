@@ -232,8 +232,8 @@ class WorkspaceRevision:
         Unix timestamp the revision was written, or None when the stored file records no
         usable time. A save always records one.
     state_sha256 : str | None
-        Digest of the canonical state JSON, or None when the stored state holds a number
-        that is not finite, which that JSON cannot express. No save writes such a state.
+        Digest of the canonical state JSON, or None when the state cannot be opened
+        unchanged. The history keeps the revision in either case.
     parent : int | None
         The revision this one was saved from.
     project_id : str | None, default=None
@@ -298,7 +298,7 @@ def state_digest(state: Mapping[str, Any]) -> str:
 
 
 def _stored_state_digest(state: Mapping[str, Any]) -> str | None:
-    """Return the digest of a stored state, or None when canonical JSON cannot express it.
+    """Return the digest of a stored state only if Studio can open it unchanged.
 
     Parameters
     ----------
@@ -308,9 +308,11 @@ def _stored_state_digest(state: Mapping[str, Any]) -> str | None:
     Returns
     -------
     str | None
-        The digest, or None for a state that holds a number that is not finite.
+        The digest, or None for a non-portable state.
     """
     try:
+        # Count the revision level before indentation adds space at every level of the state.
+        require_portable({"state": state})
         return state_digest(state)
     except ValueError:
         return None
@@ -498,6 +500,8 @@ class WorkspaceStore:
             stored = read_document(self._revision_path(name, 1))
             if recorded is None:
                 revision["saved_at"] = recorded_time(stored)
+            require_portable(stored)
+            require_portable(revision)
             # The texts are compared because Python takes 1, 1.0 and True for equal.
             same = dump_canonical(stored) == dump_canonical(revision)
         except ValueError:

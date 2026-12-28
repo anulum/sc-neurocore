@@ -16,7 +16,7 @@ import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { addReviewComment, listReviewComments, saveProject } from "../api/projectApi";
+import { addReviewComment, listProjectRevisions, listReviewComments, saveProject } from "../api/projectApi";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { signOutBegins, signOutEnds } from "../personAtPage";
 import { useStudioStore } from "../stores/studio";
@@ -84,13 +84,16 @@ async function write(text: string): Promise<void> {
   await expect.poll(() => field().value).toBe(text);
 }
 
+/** Match the field itself. The digits alone can also occur in the save time or the project name. */
+const durationField = '"duration": 120';
+
 /**
  * Change the state in the file of revision 2 by hand, as a repair does. The first one gives the project its identity.
  *
  * @param from - The value of the state that is changed.
  * @param to - What it becomes.
  */
-async function changeRevision(from = "120", to = "121"): Promise<void> {
+async function changeRevision(from: string, to: string): Promise<void> {
   const path = join(server?.root ?? "", "projects", name, "revisions", "2.json");
   const text = await readFile(path, "utf-8");
   expect(text.split(from)).toHaveLength(2);
@@ -461,6 +464,31 @@ describe("a discussion", () => {
     expect(host.textContent).not.toContain("No comments");
   });
 
+  it("names an unreadable revision and shows its original comment again after repair", async () => {
+    lookAway();
+    const saved = await saveProject(name, { duration: 120 }, 1);
+    open(saved);
+    await addReviewComment(name, 2, "Why this duration?", null);
+    const history = await listProjectRevisions(name);
+    expect(history.revisions.map((row) => row.state_sha256)).toEqual([saved.state_sha256, saved.state_sha256]);
+
+    // The revision, its state and 254 lists put the number beyond the 255 levels the service can return.
+    const nested = `"duration": ${"[".repeat(254)}120${"]".repeat(254)}`;
+    await changeRevision(durationField, nested);
+    look();
+    await expect.poll(alerts).toEqual([
+      "The discussion could not be loaded: revision 2, which the review is about, cannot be read. No comment was shown or added, and the file is unchanged.",
+    ]);
+    expect(host.textContent).not.toContain("No comments");
+    expect((await listProjectRevisions(name)).revisions.map((row) => row.state_sha256)).toEqual([saved.state_sha256, null]);
+
+    await changeRevision(nested, durationField);
+    button("Retry")?.click();
+    await expect.poll(shown).toEqual(["Why this duration?"]);
+    expect(alerts()).toEqual([]);
+    expect(await listProjectRevisions(name)).toEqual(history);
+  });
+
   it("on a state that the revision no longer has is shown without a reply, and a reply begun before is refused and kept", async () => {
     open(await saveProject(name, { duration: 120 }, 1));
     await addReviewComment(name, 2, "Why 120 ms?", null);
@@ -469,7 +497,7 @@ describe("a discussion", () => {
     await expect.poll(() => button("Reply")).toBeDefined();
     button("Reply")?.click();
     await write("Because of the slow variable");
-    await changeRevision();
+    await changeRevision(durationField, '"duration": 121');
     button("Add reply")?.click();
     await expect.poll(alerts).toEqual([CHANGED]);
     expect(field().value).toBe("Because of the slow variable");

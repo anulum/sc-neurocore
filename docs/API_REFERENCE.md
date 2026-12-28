@@ -79970,8 +79970,8 @@ saved_at : float | None
     Unix timestamp the revision was written, or None when the stored file records no
     usable time. A save always records one.
 state_sha256 : str | None
-    Digest of the canonical state JSON, or None when the stored state holds a number
-    that is not finite, which that JSON cannot express. No save writes such a state.
+    Digest of the canonical state JSON, or None when the state cannot be opened
+    unchanged. The history keeps the revision in either case.
 parent : int | None
     The revision this one was saved from.
 project_id : str | None, default=None
