@@ -598,27 +598,25 @@ export default function NetworkCanvas() {
       </div>
       </div>
 
-      {pipelineRunning && (
-        <p role="status" className="panel-note" data-testid="pipeline-running" style={{ margin: 0, padding: "6px 12px" }}>
-          {PIPELINE_RUNNING_MESSAGE}
-        </p>
-      )}
-      {/* Pipeline result */}
-      {pipelineResult && (
-        <div style={{
-          padding: "6px 12px", borderTop: "1px solid var(--border)",
-          fontSize: "var(--fs-body)", color: pipelineResult.success ? "var(--text-secondary)" : "#ff5252",
-          background: pipelineResult.success ? CANVAS_TINTS.pipelineSucceeded : CANVAS_TINTS.pipelineFailed,
-        }}>
-          {pipelineResult.success
+      {/* The region is there before the first run: one that comes with its first text is not read out. */}
+      <div style={pipelineResult === null ? undefined : {
+        padding: "6px 12px", borderTop: "1px solid var(--border)",
+        fontSize: "var(--fs-body)", color: pipelineResult.success ? "var(--text-secondary)" : "#ff5252",
+        background: pipelineResult.success ? CANVAS_TINTS.pipelineSucceeded : CANVAS_TINTS.pipelineFailed,
+      }}>
+        <div role="status" data-testid="pipeline-status">
+          {pipelineRunning && (
+            <p className="panel-note" style={{ margin: 0, padding: "6px 12px" }}>{PIPELINE_RUNNING_MESSAGE}</p>
+          )}
+          {pipelineResult && (pipelineResult.success
             ? `Pipeline complete: ${pipelineResult.pipeline} → ${pipelineResult.target.toUpperCase()}`
-            : `Pipeline failed at ${pipelineResult.step}: ${pipelineFailureReason(pipelineResult)}`}
-          {pipelineCosimSummary(pipelineResult) !== null && (
+            : `Pipeline failed at ${pipelineResult.step}: ${pipelineFailureReason(pipelineResult)}`)}
+          {pipelineResult && pipelineCosimSummary(pipelineResult) !== null && (
             <div style={{ marginTop: 2 }}>{pipelineCosimSummary(pipelineResult)}</div>
           )}
-          <PipelineEvidenceStrip evidence={buildPipelineEvidenceModel(pipelineResult)} />
         </div>
-      )}
+        {pipelineResult && <PipelineEvidenceStrip evidence={buildPipelineEvidenceModel(pipelineResult)} />}
+      </div>
 
       {/* Sim results summary */}
       {graphSimResult?.success && <GraphResultSummary result={graphSimResult} />}

@@ -13,7 +13,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { PipelineCosimStep } from "../src/api/client";
 import { startCandidateTestServer } from "../src/candidateTestServer";
-import NetworkCanvas from "../src/components/NetworkCanvas";
+import NetworkCanvas, { PIPELINE_RUNNING_MESSAGE } from "../src/components/NetworkCanvas";
 import { useStudioStore } from "../src/stores/studio";
 
 it("discards delayed pipeline evidence after editing the network", async () => {
@@ -57,6 +57,9 @@ it("discards delayed pipeline evidence after editing the network", async () => {
       },
     };
     act(() => { root.render(<NetworkCanvas />); });
+    // A region that comes with its first text is not read out, so this one is there before any run.
+    const announced = container.querySelector('[data-testid="pipeline-status"]');
+    expect([announced?.getAttribute("role"), announced?.textContent]).toEqual(["status", ""]);
 
     click("Table view");
     click("+ Exc");
@@ -66,7 +69,7 @@ it("discards delayed pipeline evidence after editing the network", async () => {
     act(() => { state().updatePopulation(population.id, { count: 1 }); });
     click("Pipeline → ICE40");
     await wait(() => responses.length === 1);
-    expect(container.querySelector('[data-testid="pipeline-running"]')).toBeTruthy();
+    expect(announced?.textContent).toBe(PIPELINE_RUNNING_MESSAGE);
     click("+ Inh");
     await wait(() => state().graphPopulations.length === 2);
     expect(responses).toEqual([200]);
@@ -77,6 +80,7 @@ it("discards delayed pipeline evidence after editing the network", async () => {
     await wait(() => !state().isSimulating);
     expect(state().pipelineResult).toBeNull();
     expect(container.textContent).not.toMatch(/Pipeline (complete|failed)/);
+    expect(announced?.textContent).toBe("");
 
     click("Pipeline → ICE40");
     await wait(() => !state().isSimulating);
@@ -84,11 +88,14 @@ it("discards delayed pipeline evidence after editing the network", async () => {
       success: true, target: "ice40",
       steps: { simulate: { n_total: 1 }, cosimulate: { rtl_matches_bit_true_model: true } },
     });
-    expect(container.textContent).toMatch(/Pipeline complete: .* → ICE40/);
+    expect(announced?.textContent).toMatch(/^Pipeline complete: .* → ICE40/);
     // The sentence names the numbers of this very run.
     const { cosimulate, simulate } = state().pipelineResult?.steps as { cosimulate: PipelineCosimStep; simulate: { n_steps: number } };
     expect(cosimulate).toMatchObject({ steps: simulate.n_steps, run_steps: simulate.n_steps });
-    expect(container.textContent).toContain(`reproduces its bit-true model on all ${String(simulate.n_steps)} steps`);
+    expect(announced?.textContent).toContain(`reproduces its bit-true model on all ${String(simulate.n_steps)} steps`);
+    // The rows of the evidence can be read on the page and are not all read out.
+    expect(container.textContent).toContain("POST /api/pipeline/run");
+    expect(announced?.textContent).not.toContain("POST /api/pipeline/run");
     const completed = state().pipelineResult;
     act(() => { state().updatePopulation(population.id, { position: { x: 240, y: 180 } }); });
     expect(state().pipelineResult).toBe(completed);
@@ -117,7 +124,8 @@ it("discards delayed pipeline evidence after editing the network", async () => {
     click("Pipeline → ICE40");
     await wait(() => !state().isSimulating);
     expect(state().pipelineResult).toMatchObject({ success: false, step: "lower" });
-    expect(container.textContent).toContain("Pipeline failed at lower");
+    expect(announced?.textContent).toMatch(/^Pipeline failed at lower: /);
+    expect(announced?.isConnected).toBe(true);
     click("+ Inh");
     await wait(() => state().graphPopulations.length === 2);
     expect(container.textContent).not.toContain("Pipeline failed");
