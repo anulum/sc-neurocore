@@ -13,29 +13,9 @@ from __future__ import annotations
 import importlib
 import sys
 from types import ModuleType, SimpleNamespace
-from typing import Any
 
 import numpy as np
 import pytest
-
-
-def test_circt_success_writes_exported_verilog(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
-    """Successful verify/export writes the exact CIRCT stdout artifact."""
-    module = importlib.import_module("sc_neurocore.compiler.mlir_emitter")
-    responses = iter(
-        (
-            SimpleNamespace(returncode=0, stdout="", stderr=""),
-            SimpleNamespace(returncode=0, stdout="module ok;", stderr=""),
-        )
-    )
-    monkeypatch.setattr(module.subprocess, "run", lambda *_args, **_kwargs: next(responses))
-    mlir = tmp_path / "model.mlir"
-    verilog = tmp_path / "model.sv"
-    mlir.write_text("module", encoding="utf-8")
-    module._lower_with_circt("circt-opt", mlir, verilog)
-    assert verilog.read_text(encoding="utf-8") == "module ok;"
 
 
 def test_evolution_native_import_and_distance(monkeypatch: pytest.MonkeyPatch) -> None:

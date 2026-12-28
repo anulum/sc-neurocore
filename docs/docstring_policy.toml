@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7085
+expected_file_count = 7086
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1096,6 +1096,10 @@ rationale = "Weights of a trained network in the packed layer."
 [[file]]
 path = "tests/test_layers/test_vectorized_layer_packed_forward.py"
 rationale = "Packed streams of the dense layer and what it computes with them."
+
+[[file]]
+path = "tests/test_mlir_emitter.py"
+rationale = "MLIR text of the emitter and the bundle that a CIRCT tool completes."
 
 [[file]]
 path = "tests/test_neuron_descriptor_coverage_closure.py"

@@ -6,9 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for MLIR Emitter
 
+"""MLIR text of the emitter, and the bundle with and without a CIRCT tool on the host."""
+
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ _CIRCT_OPT = shutil.which("circt-opt")
 
 
 def test_mlir_emitter_basic() -> None:
+    """A pipeline of generators, a product and a selection has an operation for each."""
     emitter = MLIREmitter("sc_neuron")
 
     # Simulate a small SC circuit: (X AND Y) MUX Z
@@ -39,10 +41,9 @@ def test_mlir_emitter_basic() -> None:
     assert "hw.instance" in mlir
     assert "hw.output" in mlir
 
-    # print(mlir)
-
 
 def test_mlir_emitter_emits_xor_operation() -> None:
+    """The exclusive or has an operation of its own."""
     emitter = MLIREmitter("test_xor")
     lhs_and_rhs = emitter.emit_and("in1", "in2")
 
@@ -52,6 +53,7 @@ def test_mlir_emitter_emits_xor_operation() -> None:
 
 
 def test_mlir_emitter_emits_mux_operation() -> None:
+    """The selection has an operation of its own."""
     emitter = MLIREmitter("test_mux")
 
     emitter.emit_mux("cond", "t", "f")
@@ -68,6 +70,7 @@ def test_mlir_emitter_empty_pipeline_drives_typed_false_constant() -> None:
 
 
 def test_mlir_bundle_writes_manifest(tmp_path: Path) -> None:
+    """Without a tool the bundle holds the module and claims no Verilog."""
     emitter = MLIREmitter("native_sc_top")
     lhs = emitter.emit_lfsr(8, 0x5A)
     rhs = emitter.emit_lfsr(8, 0xC3)
@@ -93,6 +96,7 @@ def test_mlir_bundle_writes_manifest(tmp_path: Path) -> None:
 
 
 def test_mlir_bundle_rejects_unsafe_module_name(tmp_path: Path) -> None:
+    """A name that no hardware language takes is refused."""
     emitter = MLIREmitter("native-sc/top")
     emitter.emit_and("%lhs", "%rhs")
 
@@ -109,68 +113,72 @@ def test_write_bundle_run_circt_without_tool_fails_closed(tmp_path: Path) -> Non
         emitter.write_bundle(tmp_path, circt_opt="no_such_circt_opt", run_circt=True)
 
 
-def test_bundle_run_circt_verify_failure_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def _tool(folder: Path, *, verify: int, export: int) -> str:
+    """Write a program that a host may have under the name of the CIRCT tool.
+
+    Parameters
+    ----------
+    folder : Path
+        An existing directory of the test.
+    verify : int
+        Exit status when it is asked to check a module.
+    export : int
+        Exit status when it is asked for Verilog.
+
+    Returns
+    -------
+    str
+        Its path. It prints one line of Verilog, and on the error stream what it was asked for.
+    """
+    program = folder / "circt-opt"
+    program.write_text(
+        "#!/bin/sh\n"
+        'echo "asked for $1" >&2\n'
+        f'[ "$1" = --verify-diagnostics ] && exit {verify}\n'
+        "echo 'module from_the_tool;'\n"
+        f"exit {export}\n",
+        encoding="utf-8",
+    )
+    program.chmod(0o755)
+    return str(program)
+
+
+@pytest.mark.parametrize(
+    ("verify", "export", "reason"),
+    [
+        (1, 0, "circt-opt --verify-diagnostics rejected the emitted MLIR:\nasked for --verify"),
+        (0, 1, "circt-opt --export-verilog failed:\nasked for --export-verilog"),
+    ],
+    ids=["verify", "export"],
+)
+def test_a_tool_that_refuses_the_module_leaves_no_verilog(
+    tmp_path: Path, verify: int, export: int, reason: str
 ) -> None:
-    """A CIRCT verifier rejection is reported before any Verilog claim is written."""
-
-    def fake_run(
-        cmd: list[str],
-        *,
-        capture_output: bool,
-        text: bool,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        assert capture_output is True
-        assert text is True
-        assert check is False
-        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="verify failed")
-
-    emitter = MLIREmitter("verify_reject")
+    """The caller reads what the tool said, and no file claims a lowering."""
+    emitter = MLIREmitter("refused")
     emitter.emit_xor("%a", "%b")
-    monkeypatch.setattr("shutil.which", lambda _tool: "/toolchain/circt-opt")
-    monkeypatch.setattr("subprocess.run", fake_run)
-
-    with pytest.raises(SCCompilerError, match="verify-diagnostics rejected"):
-        generate_mlir_bundle(emitter, tmp_path, run_circt=True)
-
-    assert not (tmp_path / "verify_reject.v").exists()
+    tool = _tool(tmp_path, verify=verify, export=export)
+    with pytest.raises(SCCompilerError) as caught:
+        generate_mlir_bundle(emitter, tmp_path / "bundle", circt_opt=tool, run_circt=True)
+    assert str(caught.value).startswith(reason)
+    assert [path.name for path in (tmp_path / "bundle").iterdir()] == ["refused.mlir"]
 
 
-def test_bundle_run_circt_export_failure_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A CIRCT export failure is reported without writing a stale Verilog claim."""
-    calls: list[list[str]] = []
-
-    def fake_run(
-        cmd: list[str],
-        *,
-        capture_output: bool,
-        text: bool,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        assert capture_output is True
-        assert text is True
-        assert check is False
-        calls.append(cmd)
-        if "--verify-diagnostics" in cmd:
-            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="export failed")
-
-    emitter = MLIREmitter("export_reject")
+def test_the_verilog_of_the_bundle_is_what_the_tool_printed(tmp_path: Path) -> None:
+    """The bundle keeps the output unchanged and names the program that made it."""
+    emitter = MLIREmitter("kept")
     emitter.emit_xor("%a", "%b")
-    monkeypatch.setattr("shutil.which", lambda _tool: "/toolchain/circt-opt")
-    monkeypatch.setattr("subprocess.run", fake_run)
-
-    with pytest.raises(SCCompilerError, match="export-verilog failed"):
-        generate_mlir_bundle(emitter, tmp_path, run_circt=True)
-
-    assert any("--verify-diagnostics" in call for call in calls)
-    assert any("--export-verilog" in call for call in calls)
-    assert not (tmp_path / "export_reject.v").exists()
+    tool = _tool(tmp_path, verify=0, export=0)
+    bundle = generate_mlir_bundle(emitter, tmp_path / "bundle", circt_opt=tool, run_circt=True)
+    assert bundle.verilog_path == str(tmp_path / "bundle" / "kept.v")
+    assert Path(bundle.verilog_path).read_text(encoding="utf-8") == "module from_the_tool;\n"
+    manifest = json.loads(Path(bundle.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["circt"] == {
+        "tool": tool,
+        "tool_path": tool,
+        "available": True,
+        "executed": True,
+    }
 
 
 @pytest.mark.skipif(_CIRCT_OPT is None, reason="circt-opt not installed")
@@ -192,8 +200,3 @@ def test_bundle_run_circt_lowers_and_records_execution(tmp_path: Path) -> None:
     assert manifest["circt"]["executed"] is True
     assert manifest["claim_status"]["circt_lowering_executed"] is True
     assert manifest["claim_status"]["verilog_generated_from_mlir"] is True
-
-
-if __name__ == "__main__":
-    test_mlir_emitter_basic()
-    print("MLIR Emitter test passed!")
