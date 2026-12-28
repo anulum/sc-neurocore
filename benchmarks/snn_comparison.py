@@ -901,21 +901,22 @@ def run_v14_sobol(bp: BrunelParams) -> VariantResult:
 # V15: JAX vectorized — JIT-compiled LIF layer
 # ---------------------------------------------------------------------------
 def run_v15_jax(bp: BrunelParams) -> VariantResult:
-    """Run the JAX layer, or say that JAX is not installed."""
-    try:
-        from sc_neurocore import JaxSCDenseLayer
-        from sc_neurocore.accel.jax_backend import jnp, HAS_JAX
+    """Run the network with the dense layer on JAX, or say why JAX is absent."""
+    from sc_neurocore import JaxSCDenseLayer
+    from sc_neurocore.accel.jax_backend import jnp, require_jax
+    from sc_neurocore.exceptions import SCDependencyError
 
-        if not HAS_JAX:
-            raise ImportError("JAX not available")
-    except (ImportError, RuntimeError):
+    try:
+        require_jax("V15")
+    except SCDependencyError as absence:
+        missing = isinstance(absence.__cause__, ModuleNotFoundError)
         return VariantResult(
             variant="v15_jax_vectorized",
             total_spikes=0,
             mean_rate_hz=0.0,
             wall_time_s=0.0,
             status="skipped",
-            reason="JAX not installed",
+            reason="JAX not installed" if missing else "JAX does not load on this host",
         )
 
     params = translate_v15_jax(bp)
@@ -929,6 +930,9 @@ def run_v15_jax(bp: BrunelParams) -> VariantResult:
         neuron_params=params["neuron_params"],
         seed=bp.seed,
     )
+    # A synaptic event is a jump of the voltage before the leak, as in V1 and V20. The
+    # layer adds the current after the leak and multiplies it with the time of the step.
+    current_per_mv = (1.0 - bp.dt / bp.tau_mem) / bp.dt
 
     conn_mask = rng.random((bp.n_total, bp.n_total)) < params["conn_prob"]
     np.fill_diagonal(conn_mask, False)
@@ -945,7 +949,7 @@ def run_v15_jax(bp: BrunelParams) -> VariantResult:
         ext_events = jnp.array(rng.poisson(_brunel_ext_lambda(bp), bp.n_total).astype(float))
         I_syn = jnp.dot(prev_spikes, w_jax)
         I_total = ext_events * params["weight_exc"] + I_syn
-        spikes_jax = layer.step(I_total, values="currents")
+        spikes_jax = layer.step(I_total * current_per_mv, values="currents")
         prev_spikes = spikes_jax.astype(float)
         spike_count += int(jnp.sum(spikes_jax))
 

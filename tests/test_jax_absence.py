@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
+from importlib.machinery import EXTENSION_SUFFIXES
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -70,6 +71,16 @@ print(json.dumps({
 """
 
 
+#: Asks for the JAX variant of the Brunel network; the folder of the benchmarks is the argument.
+RUN_THE_BENCHMARK_VARIANT = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import snn_comparison
+result = snn_comparison.run_v15_jax(snn_comparison.BrunelParams(n_exc=8, n_inh=2, sim_ms=1.0))
+print(json.dumps({"status": result.status, "reason": result.reason}))
+"""
+BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
+
 #: Imports JAX alone and prints what that raises.
 IMPORT_JAX = """
 import json
@@ -113,10 +124,10 @@ class BrokenJax:
     environment: dict[str, str]
     raised: str
 
-    def run(self, script: str) -> dict[str, Any]:
+    def run(self, script: str, *arguments: str) -> dict[str, Any]:
         """Run *script* with this interpreter and return what it printed."""
         return run_in_reduced_interpreter(
-            Path(sys.executable), script, environment=self.environment
+            Path(sys.executable), script, *arguments, environment=self.environment
         )
 
 
@@ -155,6 +166,35 @@ def test_a_jax_that_does_not_load_is_not_called_missing(broken_jax: BrokenJax) -
     assert said["functions"] == dict.fromkeys(FUNCTIONS, ["ImportError", broken, raised])
     assert said["pack"] == ["SCDependencyError", f"jax_pack_bitstream needs JAX. {broken}", raised]
     assert said["layer"] == ["SCDependencyError", f"JaxSCDenseLayer needs JAX. {broken}", raised]
+
+
+def test_a_jax_with_a_damaged_module_is_not_called_missing(tmp_path: Path) -> None:
+    """Its native module is empty here, which the loader reports as an ImportError as well."""
+    environment = tmp_path / "environment"
+    python = reduced_interpreter(environment, withheld=["jax", "jaxlib"])
+    (site_packages,) = environment.glob("lib/python*/site-packages")
+    (site_packages / "jax").mkdir()
+    (site_packages / "jax" / "__init__.py").write_text("from jax import _native\n")
+    (site_packages / "jax" / f"_native{EXTENSION_SUFFIXES[0]}").touch()
+    said = run_in_reduced_interpreter(python, USE_THE_BACKEND)
+    broken = "JAX is installed but cannot be loaded on this host; the cause of this error says why"
+    assert said["layer"] == [
+        "SCDependencyError",
+        f"JaxSCDenseLayer needs JAX. {broken}",
+        "ImportError",
+    ]
+    assert run_in_reduced_interpreter(python, RUN_THE_BENCHMARK_VARIANT, str(BENCHMARKS)) == {
+        "status": "skipped",
+        "reason": "JAX does not load on this host",
+    }
+
+
+def test_the_benchmark_variant_says_that_jax_is_missing(without_jax: Path) -> None:
+    """The variant is skipped, not failed."""
+    assert run_in_reduced_interpreter(without_jax, RUN_THE_BENCHMARK_VARIANT, str(BENCHMARKS)) == {
+        "status": "skipped",
+        "reason": "JAX not installed",
+    }
 
 
 def test_the_holonomic_adapters_step_with_numpy(without_jax: Path) -> None:
