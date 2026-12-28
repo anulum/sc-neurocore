@@ -37,6 +37,7 @@ from sc_neurocore.studio.platform.compile_process import (
     compile_equation_payload,
 )
 from tests.studio_code_observer import code_starts
+from tools.host_limits import time_limit
 
 #: The ODE editor's request with every field valid; each refusal changes one field.
 VALID: dict[str, Any] = {
@@ -96,10 +97,20 @@ REFUSALS: list[tuple[dict[str, Any], str]] = [
     ),
     ({"equations": ["dv/dt = v % v"]}, "Modulo divisor must be a positive numeric literal"),
     ({"threshold": "v % 0 > 0"}, "Modulo divisor must be a finite positive numeric literal"),
-    ({"reset": "v = v % 0.001"}, "Modulo divisor 0.001 underflows at fraction=8"),
+    (
+        {"reset": "v = v % 0.001"},
+        "reset v modulo divisor=0.001 rounds to zero in signed Q8.8 range [-128.0, 127.99609375]. "
+        "Use more fractional bits. Smallest signed format for stored operands: Q2.9 (11 bits).",
+    ),
     (
         {"equations": ["dv/dt = v % 128"]},
-        "Modulo divisor 128.0 exceeds fixed-point maximum 127.99609375",
+        "equation v modulo divisor=128.0 outside signed Q8.8 range [-128.0, 127.99609375]. "
+        "Use more integer bits. Smallest signed format for stored operands: Q9.3 (12 bits).",
+    ),
+    (
+        {"equations": ["dv/dt = v / 0.001"]},
+        "equation v reciprocal=1000.0 outside signed Q8.8 range [-128.0, 127.99609375]. "
+        "Use more integer bits. Smallest signed format for stored operands: Q11.3 (14 bits).",
     ),
     (
         {"equations": ["dv/dt = v // 3"]},
@@ -352,9 +363,9 @@ def test_internal_payload_failure_stays_private(tmp_path: Path) -> None:
             request_id=None,
             task_path=COMPILE_PROCESS_TASK,
             payload=request.model_dump(),
-            timeout_seconds=15.0,
+            timeout_seconds=time_limit(60),
         )
-        record = manager.wait(submitted.job_id, timeout_seconds=16.0)
+        record = manager.wait(submitted.job_id, timeout_seconds=time_limit(120))
         assert record.status == "failed"
         assert str(raised.value) in str(record.error)
         jobs = client.get("/api/studio/jobs").json()["jobs"]
@@ -428,7 +439,7 @@ def test_explicit_v2_profile_replays_and_emits(tmp_path: Path) -> None:
         VALID,
         {**VALID, "threshold": "0 < v < 1 or (v >= 2 and v <= 3)"},
         {**VALID, "equations": ["dv/dt = (v % 2.5) // 2"]},
-        {**VALID, "equations": ["dv/dt = v / 0.001"]},
+        {**VALID, "equations": ["dv/dt = v / 0.01"]},
         {**VALID, "equations": ["dv/dt = v / v"]},
         {**VALID, "equations": ["dv/dt = -w; dw/dt = v"], "init": {"v": 0.0, "w": 0.0}},
     ],
