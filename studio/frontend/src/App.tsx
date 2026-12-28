@@ -68,7 +68,7 @@ import OperatorWorkbenchPanel from "./components/OperatorWorkbenchPanel";
 import StudioReadinessPanel from "./components/StudioReadinessPanel";
 import { buildProjectEvidenceModel } from "./projectEvidence";
 import { computeGuidedFlowState } from "./guidedFlowState";
-import type { GuidedFlowCapabilityMap, GuidedFlowInputs } from "./guidedFlowState";
+import type { GuidedFlowCapabilityMap, GuidedFlowInputs, GuidedFlowStepKey } from "./guidedFlowState";
 import { buildGuidedRunController } from "./guidedRunController";
 import { studioStageAttemptFailure, studioStageExperimentKey, studioStageFailureIsStale } from "./stores/studioStageFailure";
 import { buildOperatorWorkbenchState } from "./operatorWorkbenchState";
@@ -295,6 +295,17 @@ export default function App() {
         return;
     }
   };
+  /**
+   * Take a step whose run records its own failure, and hand that failure to the guided run.
+   *
+   * @param stage - The step.
+   * @param run - Its run, which resolves also when it failed.
+   */
+  const attempt = async (stage: GuidedFlowStepKey, run: () => Promise<void>) => {
+    await run();
+    const failure = studioStageAttemptFailure(stage, useStudioStore.getState());
+    if (failure !== null) throw new Error(failure);
+  };
   const guidedRun = buildGuidedRunController({
     analysisRunning: panelAnalysisOnView(s),
     capabilityMessages: guidedCapabilityMessages,
@@ -316,12 +327,8 @@ export default function App() {
       const failure = useStudioStore.getState()[`${operatorWorkbench.evidenceExportTarget}EvidenceBundleError`];
       if (failure !== null) throw new Error(failure);
     },
-    runAnalysis: evidenceSession.runAnalysisIntoCart,
-    runCompile: async () => {
-      await s.runCompile();
-      const failure = studioStageAttemptFailure("compile", useStudioStore.getState());
-      if (failure !== null) throw new Error(failure);
-    },
+    runAnalysis: () => attempt("analyse", evidenceSession.runAnalysisIntoCart),
+    runCompile: () => attempt("compile", s.runCompile),
     runCosim: async () => {
       await s.runCosim();
       const latest = useStudioStore.getState();
@@ -338,7 +345,7 @@ export default function App() {
         || s.synthTargetRevision !== current.synthTargetRevision)) return;
       s.recordStageOutcome(stage, failure);
     },
-    runSimulation: evidenceSession.runSimulationIntoCart,
+    runSimulation: () => attempt("simulate", evidenceSession.runSimulationIntoCart),
     runSynthesis: async () => {
       await s.runSynthesis();
       const failure = synthesisAttemptFailure(useStudioStore.getState());
