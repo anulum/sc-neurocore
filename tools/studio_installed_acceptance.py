@@ -29,171 +29,181 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
+import socket
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
-UI_PATH = "/studios/sc-neurocore/"
-_ASSET = re.compile(r'(?:src|href)="(/studios/sc-neurocore/[^"]+)"')
+if __name__ == "__main__":
+    # Release workflows execute this file directly, outside a package.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.host_limits import time_limit
+from tools.studio_installed_http import (
+    UI_PATH as UI_PATH,
+    AcceptanceFailure as AcceptanceFailure,
+    Response as Response,
+    asset_paths as asset_paths,
+    check_served as check_served,
+    fetch as fetch,
+)
+
 _LOCATE = (
     "import json, sc_neurocore\n"
-    "from sc_neurocore.neurons.models import _CLASS_TO_MODULE\n"
-    "print(json.dumps({'package': sc_neurocore.__file__, 'catalogue': len(_CLASS_TO_MODULE)}))\n"
+    "from sc_neurocore.neurons.model_registry import MODEL_MODULES\n"
+    "print(json.dumps({'package': sc_neurocore.__file__, 'catalogue': sorted(MODEL_MODULES)}))\n"
 )
 
 
-def installation_environment() -> dict[str, str]:
-    """Return the environment an installation runs in, as a user starts it.
+class Installation(TypedDict):
+    """The installed package path and every class name in its registry."""
 
-    ``PYTHONPATH`` and ``PYTHONHOME`` of the caller are dropped: a caller that
-    points them at a source tree would otherwise have the installation import
-    that tree, and the acceptance would examine something no user runs.
-    ``BROWSER`` names the command :mod:`webbrowser` runs; ``true`` opens nothing.
+    package: str
+    catalogue: list[str]
+
+
+def installation_environment() -> dict[str, str]:
+    """Set the environment for the interpreter and the server.
+
+    Returns
+    -------
+    dict[str, str]
+        A copy without the caller's Python import paths. Asking the browser
+        controller to run the command true keeps the check headless.
     """
     kept = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
     return {**kept, "BROWSER": "true"}
 
 
-class AcceptanceFailure(RuntimeError):
-    """An installed Studio did not serve what a user needs."""
+def locate_installation(
+    python: str, *, checkout: Path, timeout: float | None = None
+) -> Installation:
+    """Find the registry through the interpreter of the installation under test.
 
+    Parameters
+    ----------
+    python : str
+        Interpreter used for the installed server.
+    checkout : Path
+        Source directory the interpreter must not import from.
+    timeout : float | None, default=None
+        Seconds to wait for the import. Defaults to a host-scaled limit.
 
-@dataclass(frozen=True)
-class Response:
-    """One HTTP exchange, without following redirects."""
-
-    status: int
-    headers: dict[str, str]
-    body: bytes
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: object, **kwargs: object) -> None:
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
-
-
-def fetch(url: str, *, timeout: float = 10.0) -> Response:
-    """GET ``url`` without following redirects.
-
-    Raises
-    ------
-    urllib.error.URLError
-        When nothing answers at ``url``.
-    """
-    try:
-        with _OPENER.open(url, timeout=timeout) as reply:
-            return Response(
-                reply.status, {k.lower(): v for k, v in reply.headers.items()}, reply.read()
-            )
-    except urllib.error.HTTPError as reply:
-        return Response(reply.code, {k.lower(): v for k, v in reply.headers.items()}, reply.read())
-
-
-def asset_paths(index_html: str) -> list[str]:
-    """Return every asset the interface page loads from its published path, in order."""
-    return list(dict.fromkeys(_ASSET.findall(index_html)))
-
-
-def locate_installation(python: str, *, checkout: Path) -> dict[str, object]:
-    """Return where ``python`` imports ``sc_neurocore`` from and its catalogue size.
+    Returns
+    -------
+    Installation
+        Installed package location and model names.
 
     Raises
     ------
     AcceptanceFailure
-        When the package does not import, or imports from ``checkout``.
+        When the package does not import, or imports from the checkout.
     """
+    seconds = time_limit(120) if timeout is None else timeout
     with tempfile.TemporaryDirectory() as neutral:
-        located = subprocess.run(
-            [python, "-c", _LOCATE],
-            capture_output=True,
-            cwd=neutral,
-            env=installation_environment(),
-            text=True,
-            timeout=120,
-            check=False,
-        )
+        try:
+            located = subprocess.run(
+                [python, "-c", _LOCATE],
+                capture_output=True,
+                cwd=neutral,
+                env=installation_environment(),
+                text=True,
+                timeout=seconds,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise AcceptanceFailure(
+                f"{python} did not import sc_neurocore within {seconds:g} s"
+            ) from exc
+        except OSError as exc:
+            raise AcceptanceFailure(f"could not start {python} — {exc}") from exc
     if located.returncode != 0:
-        raise AcceptanceFailure(f"sc_neurocore does not import: {located.stderr.strip()}")
-    found: dict[str, object] = json.loads(located.stdout)
-    package = Path(str(found["package"])).resolve()
+        raise AcceptanceFailure(f"sc_neurocore does not import — {located.stderr.strip()}")
+    found: Installation = json.loads(located.stdout)
+    package = Path(found["package"]).resolve()
     if package.is_relative_to(checkout.resolve()):
         raise AcceptanceFailure(
-            f"sc_neurocore imports from the checkout ({package}), not an installation"
+            f"sc_neurocore imports from the checkout ({package}), expected an installation"
         )
     return found
 
 
-def check_served(origin: str, *, catalogue: int) -> dict[str, object]:
-    """Require the root redirect, the interface, its assets and the whole catalogue.
-
-    Raises
-    ------
-    AcceptanceFailure
-        Naming the first check that did not hold.
-    """
-    root = fetch(f"{origin}/")
-    if root.status not in (302, 307) or root.headers.get("location") != UI_PATH:
-        raise AcceptanceFailure(
-            f"the root answered {root.status} to {root.headers.get('location')!r}, not a redirect to {UI_PATH}"
-        )
-    page = fetch(f"{origin}{UI_PATH}")
-    assets = asset_paths(page.body.decode("utf-8", "replace")) if page.status == 200 else []
-    if not assets:
-        raise AcceptanceFailure(
-            f"the interface page answered {page.status} and names no asset under {UI_PATH}"
-        )
-    for asset in assets:
-        served = fetch(f"{origin}{asset}")
-        if served.status != 200 or not served.body:
-            raise AcceptanceFailure(f"the asset {asset} answered {served.status}")
-    models = fetch(f"{origin}/api/models")
-    listed = len(json.loads(models.body)) if models.status == 200 else None
-    if listed != catalogue:
-        raise AcceptanceFailure(
-            f"the catalogue listed {listed} models; the installed registry maps {catalogue}"
-        )
-    return {"assets": len(assets), "models": listed}
-
-
 def wait_until_listening(origin: str, server: subprocess.Popen[str], *, timeout: float) -> None:
-    """Return once the server answers its health route.
+    """Wait for a successful reply to the health request.
+
+    Parameters
+    ----------
+    origin : str
+        Local URL of the Studio process.
+    server : subprocess.Popen[str]
+        Process to check between requests.
+    timeout : float
+        Seconds allowed for startup, including the health requests.
 
     Raises
     ------
     AcceptanceFailure
-        When the server exits first or does not answer within ``timeout`` seconds.
+        When the server exits first or fails to answer within the startup limit.
     """
+    url = f"{origin}/api/health"
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
+    interval = time_limit(2)
+    while (remaining := deadline - time.monotonic()) > 0:
         if server.poll() is not None:
             raise AcceptanceFailure(
                 f"the Studio exited with status {server.returncode} before listening"
             )
         try:
-            if fetch(f"{origin}/api/health", timeout=2).status == 200:
+            if fetch(url, timeout=min(interval, remaining)).status == 200:
                 return
-        except (urllib.error.URLError, ConnectionError):
+        except AcceptanceFailure:
+            # A connection refusal or incomplete reply during startup can be transient.
             pass
-        time.sleep(0.5)
-    raise AcceptanceFailure(f"the Studio did not answer within {timeout:g} s")
+        time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+    raise AcceptanceFailure(f"GET {url} did not answer within {timeout:g} s")
 
 
-def accept(python: str, *, port: int, checkout: Path, timeout: float = 120.0) -> dict[str, object]:
+def stop_server(server: subprocess.Popen[str], *, timeout: float) -> None:
+    """Stop and reap the launched server, even if its parent blocked SIGTERM.
+
+    Parameters
+    ----------
+    server : subprocess.Popen[str]
+        The child launched for this check.
+    timeout : float
+        Seconds to allow for orderly shutdown before a forced stop.
+    """
+    server.terminate()
+    try:
+        server.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait(timeout=timeout)
+
+
+def accept(
+    python: str, *, port: int, checkout: Path, timeout: float | None = None
+) -> dict[str, object]:
     """Launch the installed Studio through its CLI and run every check.
+
+    Parameters
+    ----------
+    python : str
+        Interpreter of the environment to check.
+    port : int
+        Unused loopback port for the launcher.
+    checkout : Path
+        Directory of the source tree.
+    timeout : float | None, default=None
+        Startup limit in seconds. By default, allow more time on a busy host.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The installation's package path and what was served.
 
     Raises
@@ -201,8 +211,15 @@ def accept(python: str, *, port: int, checkout: Path, timeout: float = 120.0) ->
     AcceptanceFailure
         When a check does not hold.
     """
-    found = locate_installation(python, checkout=checkout)
+    if not 1 <= port <= 65535:
+        raise AcceptanceFailure("Studio port must be in the range 1..65535")
     origin = f"http://127.0.0.1:{port}"
+    # An unrelated Studio on the selected port can already answer every check.
+    try:
+        with socket.create_server(("127.0.0.1", port)):
+            found = locate_installation(python, checkout=checkout)
+    except OSError as exc:
+        raise AcceptanceFailure(f"cannot reserve {origin} for the installation — {exc}") from exc
     with tempfile.TemporaryDirectory() as neutral:
         server = subprocess.Popen(
             [python, "-m", "sc_neurocore.cli", "studio", "--port", str(port)],
@@ -213,17 +230,28 @@ def accept(python: str, *, port: int, checkout: Path, timeout: float = 120.0) ->
             text=True,
         )
         try:
-            wait_until_listening(origin, server, timeout=timeout)
-            served = check_served(origin, catalogue=int(str(found["catalogue"])))
+            seconds = time_limit(120) if timeout is None else timeout
+            wait_until_listening(origin, server, timeout=seconds)
+            served = check_served(origin, catalogue=found["catalogue"])
         finally:
-            server.terminate()
-            server.wait(timeout=30)
+            stop_server(server, timeout=time_limit(30))
     return {"package": found["package"], **served}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the acceptance and print its report as JSON."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    """Run the acceptance and print its report as JSON.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Options to parse, or use the command line.
+
+    Returns
+    -------
+    int
+        Zero if all checks passed, one if the installation was refused.
+    """
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--python", required=True, help="interpreter of the installation to accept")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(

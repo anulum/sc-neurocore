@@ -2466,11 +2466,7 @@ jobs:
         # Build copies in source and unpacked sdist map to the same owned hook.
         if: matrix.coverage && matrix.shard-index == 2
         shell: bash
-        run: |
-          STUDIO_BUILD_COVERAGE_FILE="$PWD/.coverage-studio-build" python -m pytest tests/test_studio_distribution.py -q
-          python tools/coverage_inputs.py --parallel .coverage-studio-build
-          COVERAGE_FILE=.coverage-studio-build python -m coverage combine --rcfile=tests/studio_distribution.coveragerc
-          COVERAGE_FILE=.coverage-studio-build python -m coverage report --rcfile=tests/studio_distribution.coveragerc
+        run: bash .github/scripts/test-studio-distribution.sh
 
       - name: Studio Python-only wheel model clocks
         # The runner checks the installed modules against this checkout before merging.

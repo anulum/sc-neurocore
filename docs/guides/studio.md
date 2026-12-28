@@ -44,8 +44,22 @@ absent. The OpenAPI schema remains available in every profile. Release builds se
 `SC_NEUROCORE_STUDIO_UI=required`, which makes a build without the interface
 fail. Before the wheel can be published, the release workflow installs it into
 a clean environment, launches `sc-neurocore studio` from that installation and
-requires the root redirect, every asset the interface names and the whole
-model catalogue to be served (`tools/studio_installed_acceptance.py`).
+checks the root redirect and downloads every asset named on the interface
+page. It compares the model names from the running API with the registry
+inside the wheel. Each name must appear exactly once, in any order.
+
+To repeat the check from the repository, choose a free loopback port and
+point the tool at the Python interpreter of a separate installation.
+
+```bash
+python tools/studio_installed_acceptance.py --python /path/to/venv/bin/python --port 8765
+```
+
+The command prints a JSON report. On success it includes the package path
+and the counts of assets and models. On failure it returns exit code 1 and
+names the failed check. Network errors include the GET address and the
+time limit in seconds. Limits scale with the load on the host. The command
+stops its own server after the check, forcing it to exit if necessary.
 
 ## Quick Start
 

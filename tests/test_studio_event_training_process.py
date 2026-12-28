@@ -70,9 +70,11 @@ def experiment(tmp_path: Path) -> Iterator[tuple[TestClient, EventTrainingContra
 
 def test_http_event_training_exports_replayable_input_digests(
     experiment: tuple[TestClient, EventTrainingContract],
+    tmp_path: Path,
 ) -> None:
-    """Actual child training retains every input digest in its checkpoint."""
+    """Replay the event inputs and declared criterion in a second Studio with no jobs."""
     client, contract = experiment
+    criterion = {"metric": "val_loss", "threshold": 1.0, "rationale": "Held-out speaker loss"}
     response = client.post(
         "/api/training/start",
         json={
@@ -82,6 +84,7 @@ def test_http_event_training_exports_replayable_input_digests(
             "hidden": [4],
             "timesteps": 4,
             "seed": 7,
+            "preregistration": criterion,
             "event_data": contract.to_dict(),
         },
     )
@@ -114,6 +117,36 @@ def test_http_event_training_exports_replayable_input_digests(
     ]
     assert events[0]["data"]["input_data"] == contract.receipt()
     assert events[0]["data"]["input_admission"] == admit_event_training_input(contract, 3)
+
+    declared = checkpoint["config"]["preregistration"]
+    assert {key: declared[key] for key in criterion} == criterion
+    verdict = status["preregistration_verdict"]
+    assert verdict["preregistration_sha256"] == declared["sha256"]
+    assert verdict["direction"] == "at_most"
+    assert verdict["passed"] is (verdict["observed"] <= 1.0)
+
+    path = tmp_path / "speaker-run.json"
+    path.write_bytes(exported.content)
+    settings = StudioRuntimeSettings(
+        job_root_path=str(tmp_path / "destination"), job_default_timeout_seconds=time_limit(60.0)
+    )
+    with TestClient(
+        create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
+    ) as destination:
+        restored = destination.post(
+            "/api/training/checkpoint/import",
+            content=path.read_bytes(),
+            headers={"content-type": "application/json"},
+        )
+        assert restored.status_code == 200, restored.text
+        assert restored.json()["config"] == checkpoint["config"]
+        assert destination.get("/api/training/jobs").json() == []
+        started = destination.post("/api/training/start", json=restored.json()["config"])
+        assert started.status_code == 200, started.text
+        replay = _wait_terminal(destination, started.json()["job_id"])
+        assert replay["status"] == "completed", replay
+        assert replay["final_metrics"] == status["final_metrics"]
+        assert replay["preregistration_verdict"] == verdict
 
 
 def test_http_unconfigured_dataset_is_refused_before_job_allocation(

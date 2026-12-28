@@ -24,7 +24,7 @@ const required = [
   "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
-  "native-model-step", "recurrence-clock", "project-restart",
+  "native-model-step", "recurrence-clock", "project-restart", "training-checkpoint-transfer",
   "outdated-precision", "outdated-refused-settings", "outdated-comparison",
   "outdated-sweep", "outdated-characterisation", "outdated-plot",
   "trace-seed-and-drive", "trace-pointer", "trace-panel-resize", "trace-zoom",

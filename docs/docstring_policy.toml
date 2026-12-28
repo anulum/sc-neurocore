@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6644
+expected_file_count = 6648
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -2011,6 +2011,22 @@ rationale = "Describe mandatory coverage inputs and how child traces contribute 
 [[file]]
 path = "tests/test_tools/test_coverage_inputs.py"
 rationale = "Exercise coverage file validation with real measurements and worker processes."
+
+[[file]]
+path = "tests/test_tools/test_studio_installed_http.py"
+rationale = "Serve catalogue responses and UI builds to the installed Studio HTTP client."
+
+[[file]]
+path = "tools/studio_installed_http.py"
+rationale = "Verify the root redirect, UI assets and model names served by the installed application."
+
+[[file]]
+path = "tests/test_tools/test_studio_installed_acceptance.py"
+rationale = "Launch Python environments and exercise Studio startup and shutdown over loopback."
+
+[[file]]
+path = "tools/studio_installed_acceptance.py"
+rationale = "Launch an installed Studio outside the checkout and report the result."
 
 [[file]]
 path = "tests/test_tools/test_studio_branch_gate.py"
