@@ -38146,7 +38146,7 @@ Instead of compensating post-silicon, pre-distorts the bitstream
 encoding thresholds so that the effective computation matches ideal.
 
 - **compute_adjusted_thresholds**(ideal_weights, actual_conductances, model, q_bits)
-  - Return Q8.8 adjusted thresholds that absorb device error.
+  - Return Q8.8 adjusted thresholds that absorb device error, at most 65535.
 
 ### Class `WriteVerifyResult`
 Outcome of iterative write-verify programming.
@@ -38186,7 +38186,7 @@ Injects fab-realistic conductance variability into weight matrices.
 
 - **__init__**(model, seed)
 - **quantize_weights**(weights)
-  - Map floating-point weights &#91;0, 1&#93; to conductance levels.
+  - Map floating-point weights &#91;0, 1&#93; to conductance levels; NaN raises ``ValueError``.
 - **inject_d2d**(levels)
   - Apply device-to-device variability to quantised levels.
 - **inject_rw**(conductances)

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.memristor.memristor_mapper import (
     ConductanceModel,
     MemristorTechnology,
@@ -48,3 +49,28 @@ class TestSCAbsorbEncoder:
         )
         thresholds = SCAbsorbEncoder.compute_adjusted_thresholds(w, g_deviated, m)
         assert np.all(thresholds > 256)
+
+    @pytest.mark.parametrize("conductance", [1e-7, 1e-10, 1e-12, 2e-15])
+    def test_a_device_that_hardly_conducts_gets_the_largest_threshold(
+        self, conductance: float
+    ) -> None:
+        """The threshold stays at its bound, however far the device is off."""
+        m = ConductanceModel(MemristorTechnology.GENERIC)
+        thresholds = SCAbsorbEncoder.compute_adjusted_thresholds(
+            np.ones((1, 1)), np.array([[conductance]]), m
+        )
+        assert thresholds.tolist() == [[65535]]
+
+    @pytest.mark.parametrize(
+        ("weight", "conductance", "named"),
+        [(np.nan, 1e-4, "weights"), (0.5, np.nan, "conductances")],
+    )
+    def test_what_is_no_number_is_refused(
+        self, weight: float, conductance: float, named: str
+    ) -> None:
+        """No threshold is made up for a weight or a measurement that is missing."""
+        m = ConductanceModel(MemristorTechnology.GENERIC)
+        with pytest.raises(ValueError, match=f"{named} must not be NaN"):
+            SCAbsorbEncoder.compute_adjusted_thresholds(
+                np.array([[weight]]), np.array([[conductance]]), m
+            )

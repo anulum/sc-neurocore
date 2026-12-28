@@ -312,6 +312,23 @@ class AgingSimulator:
 # ── Stochastic Encoding Absorption ───────────────────────────────────
 
 
+def _weight_levels(weights: np.ndarray[Any, Any], num_levels: int) -> np.ndarray[Any, Any]:
+    """Return the conductance level of each weight; a weight outside [0, 1] takes the nearest end."""
+    if np.isnan(weights).any():
+        raise ValueError("weights must not be NaN")
+    # Clip first: an integer cannot hold every float.
+    levels: np.ndarray[Any, Any] = np.clip(np.round(weights * (num_levels - 1)), 0, num_levels - 1)
+    return levels.astype(int)
+
+
+def _threshold_codes(ratio: np.ndarray[Any, Any], scale: int) -> np.ndarray[Any, Any]:
+    """Return the 16-bit thresholds of the ratios of wanted to real conductance."""
+    if np.isnan(ratio).any():
+        raise ValueError("conductances must not be NaN")
+    codes: np.ndarray[Any, Any] = np.clip(np.round(ratio * scale), 0, 65535)
+    return codes.astype(np.int32)
+
+
 class SCAbsorbEncoder:
     """Adjusts SC encoding thresholds to absorb known device variability.
 
@@ -326,12 +343,11 @@ class SCAbsorbEncoder:
         model: ConductanceModel,
         q_bits: int = 8,
     ) -> np.ndarray[Any, Any]:
-        """Return Q8.8 adjusted thresholds that absorb device error."""
-        levels_ideal = np.clip(
-            np.round(ideal_weights * (model.num_levels - 1)).astype(int),
-            0,
-            model.num_levels - 1,
-        )
+        """Return Q8.8 adjusted thresholds that absorb device error, at most 65535.
+
+        A weight or a conductance that is NaN raises ``ValueError``.
+        """
+        levels_ideal = _weight_levels(ideal_weights, model.num_levels)
         g_ideal = np.array(
             [
                 [
@@ -342,12 +358,11 @@ class SCAbsorbEncoder:
             ]
         )
         ratio = np.where(
-            np.abs(actual_conductances) > 1e-15,
-            g_ideal / actual_conductances,
+            np.abs(actual_conductances) <= 1e-15,
             1.0,
+            g_ideal / actual_conductances,
         )
-        scale = 1 << q_bits
-        return np.clip(np.round(ratio * scale).astype(np.int32), 0, 65535)
+        return _threshold_codes(ratio, 1 << q_bits)
 
 
 # ── Write-Verify Programming ─────────────────────────────────────────
@@ -513,13 +528,8 @@ class VariabilityInjector:
         self.rng = np.random.default_rng(seed)
 
     def quantize_weights(self, weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Map floating-point weights [0, 1] to conductance levels."""
-        levels = np.clip(
-            np.round(weights * (self.model.num_levels - 1)).astype(int),
-            0,
-            self.model.num_levels - 1,
-        )
-        return np.asarray(levels)
+        """Map floating-point weights [0, 1] to conductance levels; NaN raises ``ValueError``."""
+        return _weight_levels(weights, self.model.num_levels)
 
     def inject_d2d(self, levels: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Apply device-to-device variability to quantised levels."""
@@ -595,15 +605,15 @@ class CompensationLUT:
     ) -> CompensationLUT:
         """Build compensation LUT from measured or modelled conductances.
 
-        If measured_g is None, generates from the model's nominal values.
+        If measured_g is None, generates from the model's nominal values. A
+        measured conductance that is NaN raises ``ValueError``.
         """
         nominal = np.array([model.target_conductance(i) for i in range(model.num_levels)])
         if measured_g is not None and len(measured_g) == model.num_levels:
             ratio = nominal / np.maximum(measured_g, 1e-15)
         else:
             ratio = np.ones(model.num_levels)
-        # Q8.8 fixed-point: multiply by 256, round to int
-        thresholds = np.clip(np.round(ratio * 256).astype(np.int32), 0, 65535)
+        thresholds = _threshold_codes(ratio, 256)
         return cls(
             device_id=device_id,
             nominal_levels=np.arange(model.num_levels),

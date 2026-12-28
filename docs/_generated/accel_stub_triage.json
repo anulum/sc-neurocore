@@ -5405,7 +5405,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 46,
+        "operators": 44,
         "basis": "a"
       },
       "stubs": [
@@ -5413,7 +5413,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/memristor_mapper.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "156/258",
+          "verbatim_line_share": "150/258",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5422,7 +5422,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/memristor/memristor_mapper.jl",
           "rule": "header",
-          "verbatim_line_share": "182/377",
+          "verbatim_line_share": "175/377",
           "loaders": [],
           "named_by": [],
           "declared": null

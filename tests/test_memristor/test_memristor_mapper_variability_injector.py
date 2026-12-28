@@ -21,6 +21,12 @@ from sc_neurocore.memristor.memristor_mapper import (
 class TestVariabilityInjector:
     """Quantisation and variability injected into weights."""
 
+    def test_weights_outside_the_range_take_the_nearest_end(self) -> None:
+        """However far they are out, and never the other end."""
+        m = ConductanceModel(MemristorTechnology.GENERIC)
+        levels = VariabilityInjector(m).quantize_weights(np.array([-1e19, -0.1, 1.1, 1e19]))
+        assert levels.tolist() == [0, 0, m.num_levels - 1, m.num_levels - 1]
+
     def test_quantize_weights(self) -> None:
         """Weights quantise onto the lowest and highest levels at the extremes."""
         m = ConductanceModel(MemristorTechnology.GENERIC)
