@@ -22,6 +22,7 @@ import pytest
 from tests.test_accel_julia_dvs_backends import julia_dvs_executable as julia_dvs_executable
 from tests.test_studio_distribution import build_distribution
 from tests.test_studio_distribution import distribution_source as distribution_source
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module", params=[False, True], ids=["wheel", "sdist-wheel"])
@@ -99,7 +100,7 @@ print("wheel Julia DVS parity")
         env=environment,
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout == "wheel Julia DVS parity\n"

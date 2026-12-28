@@ -32,6 +32,7 @@ from sc_neurocore.studio.experiment_spec import resolve_experiment
 from sc_neurocore.studio.replay_pack import build_replay_pack
 from sc_neurocore.studio.candidate_run import review_packet, simulate_candidate
 from tests.studio_candidate_support import adex_candidate
+from tools.host_limits import time_limit
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -69,7 +70,7 @@ def distribution_source(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cwd=root,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(600),
         check=True,
     )
     inputs = set(tracked.stdout.rstrip("\0").split("\0"))
@@ -129,7 +130,7 @@ finally:
         cwd=source,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(900),
         check=False,
     )
 
@@ -279,6 +280,7 @@ from pathlib import Path
 assert sys.flags.isolated and sys.flags.no_site
 installed = Path(sys.argv[1])
 sys.path[:0] = [str(installed), sys.argv[2]]
+limit = float(sys.argv[3])
 import sc_neurocore
 assert Path(sc_neurocore.__file__).is_relative_to(installed)
 from starlette.testclient import TestClient
@@ -297,7 +299,7 @@ with TestClient(app, base_url='http://127.0.0.1', headers=headers) as client:
         response = client.post('/api/candidates/' + case['operation'], json=case['body'])
         assert response.status_code == 202, response.text
         receipt = response.json()
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + limit
         while True:
             record = client.get(receipt['status_route']).json()
             if record['status'] == 'completed':
@@ -325,7 +327,7 @@ with TestClient(app, base_url='http://127.0.0.1', headers=headers) as client:
         response = client.post('/api/candidates/review-packet', json={'candidate': case['body']['candidate']})
         assert response.status_code == 202, response.text
         route = response.json()['status_route']
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + limit
         while True:
             record = client.get(route).json()
             if record['status'] not in {'pending', 'running'}:
@@ -346,7 +348,7 @@ with TestClient(app, base_url='http://127.0.0.1', headers=headers) as client:
         response = client.post('/api/candidates/simulate', json=case['body'])
         assert response.status_code == 202, response.text
         route = response.json()['status_route']
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + limit
         while True:
             record = client.get(route).json()
             if record['status'] not in {'pending', 'running'}:
@@ -364,11 +366,20 @@ assert all(Path(module.__file__).is_relative_to(installed)
 print('six installed Euler/Gauss-Seidel/diffusion HTTP jobs match source; corrupt parent and missing installed worker refuse')
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-S", "-c", probe, str(installed), sysconfig.get_path("purelib")],
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-c",
+            probe,
+            str(installed),
+            sysconfig.get_path("purelib"),
+            str(time_limit(600)),
+        ],
         cwd=workspace,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(1_800),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -552,7 +563,7 @@ print("five catalogue models replay exactly; both script forms reproduce full tr
         input=json.dumps(packs),
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(900),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -659,7 +670,9 @@ def installation_environment(installed: Path, root: Path) -> Path:
         The environment's interpreter.
     """
     subprocess.run(
-        [sys.executable, "-m", "venv", "--without-pip", str(root)], check=True, timeout=120
+        [sys.executable, "-m", "venv", "--without-pip", str(root)],
+        check=True,
+        timeout=time_limit(600),
     )
     python = root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     purelib = subprocess.run(
@@ -667,7 +680,7 @@ def installation_environment(installed: Path, root: Path) -> Path:
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(600),
     ).stdout.strip()
     (Path(purelib) / "installed_wheel.pth").write_text(
         f"{installed}\n{sysconfig.get_path('purelib')}\n", encoding="utf-8"

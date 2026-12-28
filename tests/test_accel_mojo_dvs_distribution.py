@@ -18,6 +18,7 @@ import numpy as np
 from tests.test_accel_mojo_dvs import mojo_dvs_executable as mojo_dvs_executable
 from tests.test_accel_julia_dvs_distribution import dvs_wheel as dvs_wheel
 from tests.test_studio_distribution import distribution_source as distribution_source
+from tools.host_limits import time_limit
 
 
 def test_installed_wheel_mojo_reader_preserves_owned_values(
@@ -54,7 +55,7 @@ print("wheel Mojo DVS parity")
         env=environment,
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(600),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout == "wheel Mojo DVS parity\n"

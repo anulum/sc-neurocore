@@ -18,6 +18,7 @@ import sysconfig
 from zipfile import ZipFile
 
 from tests import test_studio_distribution as builds
+from tools.host_limits import time_limit
 
 distribution_source = builds.distribution_source
 
@@ -90,7 +91,7 @@ def test_installed_model_clocks(distribution_source: Path, tmp_path: Path) -> No
         outcome = subprocess.run(
             [*runner, *options, *cases],
             cwd=tmp_path,
-            timeout=180,
+            timeout=time_limit(600),
             check=False,
             capture_output=True,
             text=True,

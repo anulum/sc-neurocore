@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6764
+expected_file_count = 6766
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27115,3 +27115,11 @@ rationale = "Reports of overflow and precision traps in fixed-point outputs."
 [[file]]
 path = "tests/test_fitting_cohorts.py"
 rationale = "Cohort studies: admission, sweeps, replay, comparison with measured trials and transport through a browser."
+
+[[file]]
+path = "tests/test_accel_julia_dvs_distribution.py"
+rationale = "The Julia DVS reader of an installed wheel returns the values NumPy reads from the same recording."
+
+[[file]]
+path = "tests/test_accel_mojo_dvs_distribution.py"
+rationale = "The Mojo DVS reader of an installed wheel returns the values NumPy reads from the same recording."

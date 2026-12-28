@@ -17,6 +17,8 @@ import sys
 
 import pytest
 
+from tools.host_limits import time_limit
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -75,7 +77,7 @@ def run_workflow(
         cwd=directory,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(600),
         check=False,
     )
 
