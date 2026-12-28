@@ -76374,9 +76374,10 @@ WorkspaceReplaced
     The name does not hold the project ``project_id`` any more.
 WorkspaceValueNotPortable
     The revision holds a value that would not arrive as it is.
+WorkspaceSchemaError
+    The stored document is not a workspace that this build reads.
 ValueError
-    The name is unusable, the stored document is not a workspace this
-    build reads, or it carries an unsafe HDL-facing identifier.
+    The name is unusable, or the document carries an unsafe HDL-facing identifier.
 
 ### Function `list_projects(*, actor, is_admin)`
 List every saved workspace accessible to ``actor`` with its current revision.
@@ -76596,7 +76597,7 @@ WorkspaceReplaced
 WorkspaceReviewStateChanged
     The revision does not hold the state any more that the comment is about.
 WorkspaceReviewStorageError
-    Saved review or revision data cannot be read safely.
+    The stored comments, or the revision that the comment is about, cannot be read safely.
 
 ### Function `export_project(name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document for transfer.
@@ -79781,6 +79782,10 @@ Its text names the damaged place and never what is stored there.
 - **to_public_detail**()
   - Return the public error detail, which holds no path and no stored text.
 
+### Class `WorkspaceReviewedRevisionUnreadable`
+The revision that a comment is about cannot be read; the comments are intact.
+
+
 ### Class `ReviewComment`
 One comment on one revision.
 
@@ -79834,7 +79839,9 @@ WorkspaceReviewStateChanged
     The revision holds another state than ``state_sha256``, or than the comment that
     this one answers was written about.
 WorkspaceReviewStorageError
-    Persisted review or revision data is damaged; nothing is appended.
+    The stored comments are damaged; nothing is appended.
+WorkspaceReviewedRevisionUnreadable
+    The revision cannot be read; nothing is appended.
 OSError
     The comment could not be stored; the file is as it was before.
 
@@ -79846,7 +79853,9 @@ Raises
 WorkspaceReviewMissing
     The workspace does not exist.
 WorkspaceReviewStorageError
-    Existing review records or their saved revisions are damaged.
+    The stored comments are damaged.
+WorkspaceReviewedRevisionUnreadable
+    A revision that a comment is about cannot be read.
 
 ---
 
@@ -79855,6 +79864,10 @@ WorkspaceReviewStorageError
 ### Class `WorkspaceSchemaError`
 Raised when a stored workspace cannot be read as one.
 
+Its text says what is wrong, and never what is stored or where.
+
+- **to_public_detail**()
+  - Return the path-free public error detail.
 
 ### Function `migrate_document(document)`
 Bring one stored workspace document forward to this schema.

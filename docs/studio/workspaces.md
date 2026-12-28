@@ -72,6 +72,20 @@ are refused, and the revisions beside it stay available. To copy a project, fork
 it or export and import it, and do not copy its directory. A project file from
 before revisions states no number and is read where it lies.
 
+A project that does not open is refused with HTTP 422 and the reason: a damaged
+file, a revision of another place, a damaged record of the current revision, or a
+project that a later release wrote, which asks for an upgrade of the package.
+The answer holds no path and nothing of what is stored:
+
+```json
+{
+  "detail": {
+    "error": "workspace_unreadable",
+    "reason": "revision 2 cannot be opened: the workspace revision is not valid JSON (Expecting ',' delimiter). Nothing was changed."
+  }
+}
+```
+
 `os.replace` is atomic on POSIX: a reader sees the old bytes or the new ones,
 never half of either. The directory is `fsync`ed after the rename, so the
 rename itself survives a power loss.
@@ -430,9 +444,8 @@ acquire the workspace lock receives the retryable `workspace_busy` HTTP 503 resp
 
 Studio reads all comments of a project before it shows them or adds one. Each line
 of `review.jsonl` must hold a complete comment with an id of its own, and a reply
-must answer an earlier comment on the same revision. If a line does not, or if a
-reviewed revision cannot be read, listing and commenting are refused with HTTP 500,
-which names the place:
+must answer an earlier comment on the same revision. If a line does not, listing
+and commenting are refused with HTTP 500, which names the place:
 
 ```json
 {
@@ -448,11 +461,15 @@ A last line that is complete but lacks its line feed is not damage: the next com
 starts on a line of its own. If the disk refuses a new comment, the file stays as it
 was.
 
+If a revision that a comment is about cannot be read, the comments are intact and
+the revision can be repaired. Listing and commenting are then refused with HTTP 422
+and the number of the revision, as opening it is.
+
 Library callers can distinguish `WorkspaceReviewRefused` and
 `ProjectNameRefused` (both `ValueError` subclasses), `WorkspaceReviewMissing`
-(`KeyError`) and `WorkspaceReviewStorageError` (`RuntimeError`). Only the
-deliberate refusals become explanatory HTTP 422 responses; stored text, decoder and
-filesystem diagnostics remain internal.
+(`KeyError`) and `WorkspaceReviewStorageError` (`RuntimeError`), of which
+`WorkspaceReviewedRevisionUnreadable` is the case of a revision. Stored text, decoder
+and filesystem diagnostics remain internal.
 
 ## Deleting and restoring
 

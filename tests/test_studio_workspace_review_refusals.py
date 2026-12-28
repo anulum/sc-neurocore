@@ -246,7 +246,7 @@ def test_corrupt_saved_revision_is_not_a_comment_refusal(
         GET if method == "GET" else POST,
         json={"body": "A valid review."} if method == "POST" else None,
     )
-    assert response.status_code == 500
+    assert response.status_code == 422
     assert response.json() == _damaged("revision 1, which the review is about, cannot be read")
     assert path.read_bytes() == payload
     assert (review_path.read_bytes() if review_path.exists() else None) == before

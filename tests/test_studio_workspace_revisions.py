@@ -517,7 +517,7 @@ class TestPublicProjectApi:
 
         result = project.import_project("w", {"nonsense": "private-payload-token"})
 
-        assert result["error"] == "Invalid workspace document"
+        assert result["error"].startswith("Invalid workspace document: ")
         assert "private-payload-token" not in result["error"]
 
     def test_a_legacy_single_file_project_is_still_readable(

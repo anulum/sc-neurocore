@@ -23,6 +23,15 @@ from tests.test_studio_workspace_routes import client as client
 from tests.test_studio_workspace_security import _auth, _policy_client
 
 
+def _damaged_head(fault: str) -> dict[str, dict[str, str]]:
+    """Return the public answer when nothing readable says which revision is current."""
+    reason = (
+        f"the record of the current revision cannot be read: {fault}. A revision can still be "
+        "opened by its number. Nothing was changed."
+    )
+    return {"detail": {"error": "workspace_unreadable", "reason": reason}}
+
+
 @pytest.mark.parametrize(
     ("member", "damage"),
     [
@@ -95,7 +104,10 @@ def test_project_listing_reports_a_head_with_invalid_revision_metadata(
             "/api/project/save",
             json={"name": "drifted", "state": {"note": "later"}, "expected_revision": expected},
         )
-        assert (refused.status_code, refused.json()) == (422, {"detail": "Invalid input"})
+        assert (refused.status_code, refused.json()) == (
+            422,
+            _damaged_head("the workspace head must name a positive integer revision"),
+        )
     assert path.read_bytes() == damaged_head
     assert client.get("/api/project/load/drifted?revision=1").json()["state"] == STATE
 
@@ -124,7 +136,7 @@ def test_unreadable_schema_metadata_leaves_other_projects_visible(
     ]
     rejected = client.get("/api/project/load/affected")
     assert rejected.status_code == 422
-    assert rejected.json() == {"detail": "Invalid input"}
+    assert rejected.json() == _damaged_head("the workspace schema number must be an integer")
     assert client.get("/api/project/load/affected?revision=1").json()["state"] == STATE
     assert path.read_bytes() == damaged_head
 

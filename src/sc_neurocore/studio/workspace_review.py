@@ -85,6 +85,10 @@ class WorkspaceReviewStorageError(RuntimeError):
         }
 
 
+class WorkspaceReviewedRevisionUnreadable(WorkspaceReviewStorageError):
+    """The revision that a comment is about cannot be read; the comments are intact."""
+
+
 @dataclass(frozen=True)
 class ReviewComment:
     """One comment on one revision."""
@@ -283,7 +287,9 @@ def add_comment(
         The revision holds another state than ``state_sha256``, or than the comment that
         this one answers was written about.
     WorkspaceReviewStorageError
-        Persisted review or revision data is damaged; nothing is appended.
+        The stored comments are damaged; nothing is appended.
+    WorkspaceReviewedRevisionUnreadable
+        The revision cannot be read; nothing is appended.
     OSError
         The comment could not be stored; the file is as it was before.
     """
@@ -311,7 +317,7 @@ def add_comment(
         except KeyError as exc:
             raise WorkspaceReviewMissing(name) from exc
         except (ValueError, TypeError, OverflowError) as exc:
-            raise WorkspaceReviewStorageError(_unreadable_revision(revision)) from exc
+            raise WorkspaceReviewedRevisionUnreadable(_unreadable_revision(revision)) from exc
         about = [] if state_sha256 is None else [state_sha256]
         answered = {
             comment.comment_id: comment.state_sha256
@@ -353,7 +359,9 @@ def list_comments(
     WorkspaceReviewMissing
         The workspace does not exist.
     WorkspaceReviewStorageError
-        Existing review records or their saved revisions are damaged.
+        The stored comments are damaged.
+    WorkspaceReviewedRevisionUnreadable
+        A revision that a comment is about cannot be read.
     """
     if not store.exists(name):
         raise WorkspaceReviewMissing(name)
@@ -371,7 +379,7 @@ def list_comments(
                 except KeyError:
                     digests[comment.revision] = None
                 except (ValueError, TypeError, OverflowError) as exc:
-                    raise WorkspaceReviewStorageError(
+                    raise WorkspaceReviewedRevisionUnreadable(
                         _unreadable_revision(comment.revision)
                     ) from exc
             current = digests[comment.revision]
@@ -404,6 +412,7 @@ __all__ = [
     "WorkspaceReviewRefused",
     "WorkspaceReviewStateChanged",
     "WorkspaceReviewStorageError",
+    "WorkspaceReviewedRevisionUnreadable",
     "add_comment",
     "list_comments",
 ]

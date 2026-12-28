@@ -628,7 +628,13 @@ class WorkspaceStore:
         self._adopt_legacy_held(name)
         path = self._head_path(name)
         if path.is_file():
-            return head_revision(read_document(path))
+            try:
+                return head_revision(read_document(path))
+            except WorkspaceSchemaError as exc:
+                raise WorkspaceSchemaError(
+                    f"the record of the current revision cannot be read: {exc}. A revision can "
+                    "still be opened by its number"
+                ) from exc
         if self._flat_document(name) is not None:
             raise WorkspaceRecoveryNeeded(self._stored_numbers(name))
         return None
@@ -877,7 +883,10 @@ class WorkspaceStore:
         path = self._revision_path(name, target)
         if target < 1 or not path.is_file():
             raise KeyError(f"{name}@{target}")
-        document = read_revision(path, name, target)
+        try:
+            document = read_revision(path, name, target)
+        except WorkspaceSchemaError as exc:
+            raise WorkspaceSchemaError(f"revision {target} cannot be opened: {exc}") from exc
         if recorded_time(document) is None:
             document["saved_at"] = None
         require_portable(document)

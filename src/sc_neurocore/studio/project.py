@@ -289,9 +289,10 @@ def load_project(
         The name does not hold the project ``project_id`` any more.
     WorkspaceValueNotPortable
         The revision holds a value that would not arrive as it is.
+    WorkspaceSchemaError
+        The stored document is not a workspace that this build reads.
     ValueError
-        The name is unusable, the stored document is not a workspace this
-        build reads, or it carries an unsafe HDL-facing identifier.
+        The name is unusable, or the document carries an unsafe HDL-facing identifier.
     """
     name = _safe_name(name)
     store = _store()
@@ -302,10 +303,6 @@ def load_project(
     except KeyError:
         target = "" if revision is None else f" revision {revision}"
         return {"error": f"Project '{name}'{target} not found"}
-    except WorkspaceValueNotPortable:
-        raise
-    except WorkspaceSchemaError as exc:
-        raise ValueError(f"Invalid project payload: {exc}") from exc
     _validate_hdl_identifiers(document)
     return {
         **document,
@@ -686,7 +683,7 @@ def comment_on_revision(
     WorkspaceReviewStateChanged
         The revision does not hold the state any more that the comment is about.
     WorkspaceReviewStorageError
-        Saved review or revision data cannot be read safely.
+        The stored comments, or the revision that the comment is about, cannot be read safely.
     """
     from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, add_comment
 
@@ -766,9 +763,9 @@ def import_project(
         created = store.import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)
     except WorkspaceValueNotPortable:
         raise
-    except WorkspaceSchemaError:
+    except WorkspaceSchemaError as exc:
         logger.exception("Studio workspace import rejected for %s", name)
-        return {"error": "Invalid workspace document"}
+        return {"error": f"Invalid workspace document: {exc}"}
     return {
         "imported": name,
         "revision": created.revision,

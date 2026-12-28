@@ -236,7 +236,14 @@ def test_a_file_beyond_the_limits_of_the_reader_hides_only_itself(
     assert (listed["revision"], listed["revision_count"]) == (2, 1)
     assert [entry["revision"] for entry in _history(client, "affected")] == [2]
     refused = client.get("/api/project/load/affected?revision=1")
-    assert (refused.status_code, refused.json()) == (422, {"detail": "Invalid input"})
+    reason = (
+        "revision 1 cannot be opened: the workspace revision holds a number too long or data "
+        "nested too deeply to read. Nothing was changed."
+    )
+    assert (refused.status_code, refused.json()) == (
+        422,
+        {"detail": {"error": "workspace_unreadable", "reason": reason}},
+    )
     assert path.read_bytes() == damage
 
 

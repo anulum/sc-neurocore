@@ -142,11 +142,60 @@ def test_no_route_takes_a_revision_for_what_its_place_says(
     assert (listed["other"]["revision"], listed["other"]["revision_count"]) == (2, 2)
     assert [entry["revision"] for entry in history] == [1]
     assert [answer.status_code for answer in refused] == [422] * len(refused)
-    assert [answer.status_code for answer in reviews] == [500, 500]
+    for answer in refused:
+        detail = answer.json()["detail"]
+        assert detail["error"] == "workspace_unreadable"
+        assert detail["reason"].startswith("revision 2 cannot be opened: the workspace ")
+        assert detail["reason"].endswith(" Nothing was changed.")
+    assert [answer.status_code for answer in reviews] == [422, 422]
+    for answer in reviews:
+        assert answer.json()["detail"]["reason"].startswith(
+            "revision 2, which the review is about, cannot be read."
+        )
     assert client.get("/api/project/load/demo?revision=1").json()["state"] == {"note": "first"}
     assert client.get("/api/project/demo/comments?revision=1").json()["comments"] == []
     after = {path: path.read_bytes() for path in root.rglob("*.json*") if path.is_file()}
     assert after == before
+
+
+@pytest.mark.parametrize(
+    ("replacement", "reason"),
+    [
+        (
+            _stating(schema_version="studio.workspace.v99"),
+            "the workspace has another schema than studio.workspace.v1, which this build reads. "
+            "Upgrade the package rather than downgrading the workspace",
+        ),
+        (
+            _stating(schema_number=99),
+            "the workspace has a later schema number than 1, the last that this build reads. "
+            "Upgrade the package rather than downgrading the workspace",
+        ),
+        (
+            lambda _: b'{"state":',
+            "the workspace revision is not valid JSON (Expecting value)",
+        ),
+        (_foreign, "the workspace revision holds an inconsistent project name"),
+    ],
+    ids=["other-schema", "later-schema", "cut-short", "foreign"],
+)
+def test_a_person_learns_why_a_project_does_not_open(
+    client: TestClient, current: Path, replacement: Callable[[Path], bytes], reason: str
+) -> None:
+    """Say what is wrong with the stored revision, not that the request was invalid."""
+    current.write_bytes(replacement(current))
+
+    refused = client.get("/api/project/load/demo")
+
+    assert (refused.status_code, refused.json()) == (
+        422,
+        {
+            "detail": {
+                "error": "workspace_unreadable",
+                "reason": f"revision 2 cannot be opened: {reason}. Nothing was changed.",
+            }
+        },
+    )
 
 
 def test_a_misplaced_revision_is_not_built_upon_but_saved_after(

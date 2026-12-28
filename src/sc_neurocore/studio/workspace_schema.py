@@ -57,7 +57,14 @@ WORKSPACE_STATE_BLOCKS = (
 
 
 class WorkspaceSchemaError(ValueError):
-    """Raised when a stored workspace cannot be read as one."""
+    """Raised when a stored workspace cannot be read as one.
+
+    Its text says what is wrong, and never what is stored or where.
+    """
+
+    def to_public_detail(self) -> dict[str, object]:
+        """Return the path-free public error detail."""
+        return {"error": "workspace_unreadable", "reason": f"{self}. Nothing was changed."}
 
 
 def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
@@ -103,9 +110,8 @@ def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
         }
     if stored != WORKSPACE_SCHEMA_VERSION:
         raise WorkspaceSchemaError(
-            f"unsupported workspace schema {stored!r}; this build reads "
-            f"{WORKSPACE_SCHEMA_VERSION}. Upgrade the package rather than downgrading the "
-            "workspace."
+            f"the workspace has another schema than {WORKSPACE_SCHEMA_VERSION}, which this "
+            "build reads. Upgrade the package rather than downgrading the workspace"
         )
     stored_number = document.get("schema_number", SCHEMA_VERSION)
     try:
@@ -118,8 +124,8 @@ def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
         raise WorkspaceSchemaError("the workspace schema number must be an integer")
     if number > SCHEMA_VERSION:
         raise WorkspaceSchemaError(
-            f"the workspace was written by schema number {number}; this build understands "
-            f"{SCHEMA_VERSION}."
+            f"the workspace has a later schema number than {SCHEMA_VERSION}, the last that this "
+            "build reads. Upgrade the package rather than downgrading the workspace"
         )
     if not isinstance(document.get("state"), Mapping):
         raise WorkspaceSchemaError("a workspace document must carry a 'state' object")
