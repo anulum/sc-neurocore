@@ -94,7 +94,7 @@ export default function VerilogPreview() {
               >
                 {verdict.label}
               </strong>
-              <span>{verdict.cycles}</span>
+              <span>{verdict.steps}</span>
               <span>{cosimResult.configuration.q_format}</span>
               <span>{cosimResult.configuration.integrator}</span>
               <span>{cosimResult.signals.length} signals</span>

@@ -56,7 +56,7 @@ describe("cosimVerdict", () => {
     const verdict = cosimVerdict(report());
     expect(verdict.pass).toBe(true);
     expect(verdict.label).toBe("RTL = bit-true C kernel");
-    expect(verdict.cycles).toBe("128 requested + 56 stress cycles");
+    expect(verdict.steps).toBe("128 requested + 56 stress steps");
     expect(verdict.mismatch).toBeNull();
     expect(verdict.title).toBe(
       "the Icarus Verilog RTL against the generated bit-true C kernel "
@@ -69,7 +69,7 @@ describe("cosimVerdict", () => {
     const mismatch = { cycle: 7, reference: {}, rtl: {}, signals: ["v_out"] };
     const verdict = cosimVerdict(report({ bit_exact: false, first_mismatch: mismatch }));
     expect(verdict.label).toBe("RTL ≠ bit-true C kernel");
-    expect(verdict.mismatch).toBe("cycle 7: v_out");
+    expect(verdict.mismatch).toBe("step 7: v_out");
   });
 
   it("names a mismatch only the stress schedule found", () => {
@@ -80,16 +80,26 @@ describe("cosimVerdict", () => {
       first_mismatch: { cycle: 17, reference: {}, rtl: {}, signals: ["spike_out", "v_out"] },
     };
     const verdict = cosimVerdict(report({ bit_exact: false, stress }));
-    expect(verdict.mismatch).toBe("stress cycle 17: spike_out, v_out");
+    expect(verdict.mismatch).toBe("stress step 17: spike_out, v_out");
   });
 
   it("keeps its caveats for a report without a stress run or boundary", () => {
     const verdict = cosimVerdict(report({ stress: undefined, boundary: undefined }));
-    expect(verdict.cycles).toBe("128 cycles");
+    expect(verdict.steps).toBe("128 steps");
     expect(verdict.title).toBe(
       "the RTL against the generated bit-true C kernel for the stimulus run "
       + "Not the model's scientific fidelity, and not a proof.",
     );
+  });
+
+  it("counts one step in the singular", () => {
+    const base = report({ sample_count: 1, stimulus: { current: 10, current_q: 655360, n_steps: 1 } });
+    expect(cosimVerdict(base).steps).toBe("1 requested + 56 stress steps");
+    expect(cosimVerdict({ ...base, stress: undefined }).steps).toBe("1 step");
+    const stress = base.stress && {
+      ...base.stress, sample_count: 1, schedule: [{ input_q: 0, steps: 1, reset_before: true }],
+    };
+    expect(cosimVerdict({ ...base, stress }).steps).toBe("1 requested + 1 stress step");
   });
 
   it("withholds success when requested evidence contradicts the flag", () => {
@@ -106,7 +116,7 @@ describe("cosimVerdict", () => {
     expect(cosimVerdict(report({ first_mismatch: mismatch })).pass).toBe(false);
   });
 
-  it("rejects incomplete and unrecognized evidence before synthesis", () => {
+  it("rejects incomplete and unrecognised evidence before synthesis", () => {
     const base = report();
     expect(hasCosimParity(null)).toBe(false);
     expect(hasCosimParity({ ...base, schema_version: "unknown" })).toBe(false);

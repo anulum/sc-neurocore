@@ -142,8 +142,8 @@ schedules.
 Studio offers co-simulation for Euler and discrete maps when the bit-true
 kernel mirrors the selected configuration. For example, select Poisson,
 Q16.16 and a seed of 123, then run 64 steps at an input of 500 Hz. The
-requested and stress traces compare the event bit on every cycle. The
-16 cycles after the mid-run reset repeat the first 16 requested events.
+requested and stress traces compare the event bit on every step. The
+16 steps after the mid-run reset repeat the first 16 requested events.
 
 The numeric contract records the LFSR16 seed and trial rule separately
 from any counter-based draws in the equations. The standalone compiler

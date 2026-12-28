@@ -7,6 +7,7 @@
 // SC-NeuroCore — What a co-simulation result establishes, in words
 
 import type { ModelCosimReport } from "./api/client";
+import { countText } from "./countText";
 
 /**
  * Compare two recorded SHA-256 values; two that are both missing or malformed do not match.
@@ -60,7 +61,8 @@ export function hasCosimParity<T extends ParityEvidence>(report: T | null): repo
 export interface CosimVerdict {
   pass: boolean;
   label: string;
-  cycles: string;
+  /** How many model steps were compared; a step can take several clock cycles. */
+  steps: string;
   mismatch: string | null;
   title: string;
 }
@@ -78,9 +80,9 @@ export interface CosimVerdict {
 export function cosimVerdict(report: ModelCosimReport): CosimVerdict {
   const stress = report.stress;
   const mismatch = report.first_mismatch
-    ? `cycle ${String(report.first_mismatch.cycle)}: ${report.first_mismatch.signals.join(", ")}`
+    ? `step ${String(report.first_mismatch.cycle)}: ${report.first_mismatch.signals.join(", ")}`
     : stress?.first_mismatch
-      ? `stress cycle ${String(stress.first_mismatch.cycle)}: ${stress.first_mismatch.signals.join(", ")}`
+      ? `stress step ${String(stress.first_mismatch.cycle)}: ${stress.first_mismatch.signals.join(", ")}`
       : null;
   const caveats = [
     report.boundary?.statement
@@ -93,9 +95,9 @@ export function cosimVerdict(report: ModelCosimReport): CosimVerdict {
     pass,
     label: pass ? "RTL = bit-true C kernel"
       : !report.bit_exact ? "RTL ≠ bit-true C kernel" : "Inconsistent co-simulation evidence",
-    cycles: stress
-      ? `${String(report.sample_count)} requested + ${String(stress.sample_count)} stress cycles`
-      : `${String(report.sample_count)} cycles`,
+    steps: stress
+      ? `${String(report.sample_count)} requested + ${countText(stress.sample_count, "stress step")}`
+      : countText(report.sample_count, "step"),
     mismatch,
     title: caveats.join(" "),
   };

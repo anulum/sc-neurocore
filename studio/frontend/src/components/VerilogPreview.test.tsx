@@ -14,10 +14,11 @@ import type * as Monaco from "monaco-editor";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
 import { fetchModelDetail } from "../api/modelsApi";
 import { startCandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import VerilogPreview from "./VerilogPreview";
 
@@ -100,7 +101,7 @@ describe("VerilogPreview", () => {
       const text = container.textContent;
       expect(text).toContain("RTL = bit-true C kernel");
       expect(text).not.toContain("BIT-EXACT PASS");
-      expect(text).toContain("128 requested");
+      expect(text).toContain(`128 requested + ${String(parity.stress?.sample_count)} stress steps`);
       expect(text).toContain("GCC + Icarus/VVP");
       expect(text).toContain(parity.rtl.trace_sha256.slice(0, 12));
       expect(text).toContain("compiled RTL match");
@@ -115,8 +116,68 @@ describe("VerilogPreview", () => {
           first_mismatch: { cycle: 3, signals: ["v_out"], reference: { v_out: 1 }, rtl: { v_out: 2 } },
         } });
       });
-      expect(container.textContent).toContain("cycle 3: v_out");
+      expect(container.textContent).toContain("step 3: v_out");
       expect(container.textContent).toContain("RTL ≠ bit-true C kernel");
+    } finally {
+      await act(async () => { root.unmount(); });
+      container.remove();
+      useStudioStore.setState(initial, true);
+      settings.requestHeaders = headers;
+      dom.happyDOM.setURL(previous);
+      await server.stop();
+    }
+  });
+});
+
+describe("the co-simulation the panel starts", () => {
+  it("runs from its button, belongs to the RTL it was made for, and is not offered without a path", async () => {
+    const server = await startCandidateTestServer();
+    const dom = window as unknown as Window;
+    const previous = dom.location.href;
+    const settings = dom.happyDOM.settings.fetch;
+    const headers = settings.requestHeaders;
+    const initial = useStudioStore.getState();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const button = () => container.querySelector<HTMLButtonElement>('[aria-label="Run selected model RTL co-simulation"]');
+    try {
+      dom.happyDOM.setURL(server.origin);
+      settings.requestHeaders = [{
+        url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+        headers: { "sec-fetch-site": "same-origin" },
+      }];
+      useStudioStore.setState({ sourceMode: "model" });
+      await useStudioStore.getState().selectModel("AdaptiveThresholdIFNeuron");
+      await useStudioStore.getState().runCompile();
+      expect(useStudioStore.getState()).toMatchObject({ cosimResult: null, error: null });
+      await act(async () => { root.render(<VerilogPreview />); });
+
+      await act(async () => { button()?.click(); });
+      expect(button()).toMatchObject({ disabled: true, textContent: "Running co-sim" });
+      await act(async () => {
+        await vi.waitFor(() => { expect(useStudioStore.getState().isSimulating).toBe(false); }, hostTime(120_000));
+      });
+      expect(useStudioStore.getState().error).toBeNull();
+      expect(button()).toMatchObject({ disabled: false, textContent: "Run RTL co-sim" });
+      expect(container.textContent).toContain("RTL = bit-true C kernel");
+      expect(container.textContent).toContain("compiled RTL match");
+
+      // The same model at another width is other RTL, and the finished run says nothing of it.
+      const wider = await compileModelVerilog({
+        model_name: "AdaptiveThresholdIFNeuron", integrator: "map", q_format: "Q16.16", params: {},
+      });
+      await act(async () => {
+        useStudioStore.setState({ verilogSrc: wider.verilog, compileTraceability: wider.compile_traceability });
+      });
+      expect(container.textContent).toContain("compiled RTL mismatch");
+      expect(container.textContent).not.toContain("compiled RTL match");
+
+      const withoutPath = await fetchModelDetail("GammaRenewalNeuron");
+      expect(withoutPath.compile_configuration).toBeNull();
+      await act(async () => { useStudioStore.setState({ modelDetail: withoutPath, cosimResult: null }); });
+      expect(button()?.disabled).toBe(true);
+      expect(container.textContent).toContain("has no bit-exact co-simulation path");
     } finally {
       await act(async () => { root.unmount(); });
       container.remove();

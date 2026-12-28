@@ -1857,7 +1857,7 @@ export interface CompileResponse {
 }
 
 /**
- * The first cycle at which RTL and reference disagreed, and on what.
+ * The first model step at which RTL and reference disagreed, and on what.
  *
  * Both sides' values are carried, not just the difference: which one is wrong
  * is not decidable from a delta.
