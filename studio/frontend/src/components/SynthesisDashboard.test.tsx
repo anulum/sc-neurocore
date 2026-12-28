@@ -432,6 +432,35 @@ it("compares a synthesised XOR across targets and shows a subsequent estimate wi
   });
 });
 
+it("says of a family without a router of its own that none is needed, and which command built the design", async () => {
+  await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
+    const target = panel.querySelector<HTMLSelectElement>('[aria-label="FPGA target"]');
+    if (!target) throw new Error("Missing target selector");
+    act(() => {
+      target.value = "gowin";
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await submitSynthesis(panel, "Synthesise");
+    const result = useStudioStore.getState().synthResult;
+    expect(result?.success, result?.error).toBe(true);
+    const provenance = result?.target_provenance;
+    expect([provenance?.pnr_tool, provenance?.tools.map(({ role }) => role)]).toEqual([null, ["synthesis"]]);
+    const version = provenance?.tools[0]?.version;
+    expect(version).toMatch(/^Yosys /u);
+    const title = Array.from(panel.querySelectorAll("div")).find((row) => row.textContent === "Target provenance");
+    const rows = Array.from(title?.parentElement?.children ?? [], (row) => row.textContent);
+    expect(rows).toEqual([
+      "Target provenance",
+      "Command: synth_gowin",
+      `Synthesis tool: yosys (available, ${String(version)})`,
+      "PnR: not configured (not required)",
+      "Evidence: synthesis",
+      "Status: completed",
+    ]);
+    expect(panel.textContent).toContain("GOWIN — Synthesis Results");
+  });
+});
+
 /** A memory of 31 iCE40 blocks, one more than the device has, beside a small one that two families build of cells without a counted cost. */
 const WIDE_STORE = `module wide_store(input clk, input write, input [7:0] at, input [495:0] value,
   output reg [495:0] kept, output [3:0] near);
