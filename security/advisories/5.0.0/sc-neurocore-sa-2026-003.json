@@ -1,0 +1,156 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      },
+      "text": "May be shared without restriction."
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "What could happen",
+        "text": "The file `head.json` records the owner of a project. When it was missing, for example after a backup had been restored in part, the name counted as unused. The next account that saved a project of that name owned the revisions, comments and data sets that were still stored there and could read them, and the former owner was refused."
+      },
+      {
+        "category": "general",
+        "title": "Who is affected",
+        "text": "Studio installations with more than one account."
+      },
+      {
+        "category": "other",
+        "title": "Versions",
+        "text": "Version 4.3.0 has the fault. Earlier versions were not examined one by one; treat them as affected. Only 5.0.0 has the repair."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ANULUM",
+      "namespace": "https://www.anulum.li",
+      "contact_details": "protoscience@anulum.li"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "SC-NEUROCORE-SA-2026-003 in the repository",
+        "url": "https://github.com/anulum/sc-neurocore/blob/v5.0.0/security/advisories/5.0.0/sc-neurocore-sa-2026-003.json"
+      },
+      {
+        "category": "external",
+        "summary": "Security policy",
+        "url": "https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md"
+      }
+    ],
+    "title": "A Studio account could take over a project whose owner record was lost",
+    "tracking": {
+      "id": "SC-NEUROCORE-SA-2026-003",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-28T07:12:04Z",
+      "current_release_date": "2026-12-28T07:12:04Z",
+      "revision_history": [
+        {
+          "date": "2026-12-28T07:12:04Z",
+          "number": "1",
+          "summary": "Published with version 5.0.0, which has the repair."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ANULUM",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sc-neurocore",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:pypi/<5.0.0",
+                "product": {
+                  "name": "sc-neurocore before 5.0.0",
+                  "product_id": "sc-neurocore-before-5.0.0"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "5.0.0",
+                "product": {
+                  "name": "sc-neurocore 5.0.0",
+                  "product_id": "sc-neurocore-5.0.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:pypi/sc-neurocore@5.0.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "A Studio account could take over a project whose owner record was lost",
+      "cwe": {
+        "id": "CWE-283",
+        "name": "Unverified Ownership"
+      },
+      "ids": [
+        {
+          "system_name": "SC-NeuroCore security advisory",
+          "text": "SC-NEUROCORE-SA-2026-003"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "The file `head.json` records the owner of a project. When it was missing, for example after a backup had been restored in part, the name counted as unused. The next account that saved a project of that name owned the revisions, comments and data sets that were still stored there and could read them, and the former owner was refused."
+        },
+        {
+          "category": "details",
+          "title": "CVSS v4.0",
+          "text": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:L/VA:L/SC:N/SI:N/SA:N, base score (CVSS-B) 6.1, Medium. No use of this fault against a system is known, so there is no threat-adjusted score."
+        },
+        {
+          "category": "details",
+          "title": "SSVC",
+          "text": "Exploitation: public proof of concept (the tests of the repair show the fault). Automatable: no. Technical impact: partial. Mission and well-being: low. Decision on CISA's tree: Track."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "sc-neurocore-before-5.0.0"
+        ],
+        "fixed": [
+          "sc-neurocore-5.0.0"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to 5.0.0. A save by an account is refused while a project without an owner record still holds stored work.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ],
+          "url": "https://pypi.org/project/sc-neurocore/5.0.0/"
+        },
+        {
+          "category": "mitigation",
+          "details": "Restore the folder of a project only as a whole, and check that each has its `head.json`.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ]
+        }
+      ]
+    }
+  ]
+}

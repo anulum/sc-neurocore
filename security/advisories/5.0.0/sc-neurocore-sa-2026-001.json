@@ -1,0 +1,156 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      },
+      "text": "May be shared without restriction."
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "What could happen",
+        "text": "NIR files are HDF5 files, and the reader did not check their structure. A data set with external storage or an external link made it open another file of the machine and use its bytes as weights, which the Studio returned to the person who had sent the file (`POST /api/nir/compile` and `POST /api/graph/import-nir`). A small file could also declare arrays or delays of any size, and the reader took the memory for them: a file of 35 kB took 183 MiB."
+      },
+      {
+        "category": "general",
+        "title": "Who is affected",
+        "text": "Everyone who opens NIR files of others with `from_nir`, the commands that read NIR files, or a Studio that other people can reach."
+      },
+      {
+        "category": "other",
+        "title": "Versions",
+        "text": "Version 4.3.0 has the fault. Earlier versions were not examined one by one; treat them as affected. Only 5.0.0 has the repair."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ANULUM",
+      "namespace": "https://www.anulum.li",
+      "contact_details": "protoscience@anulum.li"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "SC-NEUROCORE-SA-2026-001 in the repository",
+        "url": "https://github.com/anulum/sc-neurocore/blob/v5.0.0/security/advisories/5.0.0/sc-neurocore-sa-2026-001.json"
+      },
+      {
+        "category": "external",
+        "summary": "Security policy",
+        "url": "https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md"
+      }
+    ],
+    "title": "A crafted NIR file could read other files of the machine or exhaust its memory",
+    "tracking": {
+      "id": "SC-NEUROCORE-SA-2026-001",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-28T07:12:04Z",
+      "current_release_date": "2026-12-28T07:12:04Z",
+      "revision_history": [
+        {
+          "date": "2026-12-28T07:12:04Z",
+          "number": "1",
+          "summary": "Published with version 5.0.0, which has the repair."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ANULUM",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sc-neurocore",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:pypi/<5.0.0",
+                "product": {
+                  "name": "sc-neurocore before 5.0.0",
+                  "product_id": "sc-neurocore-before-5.0.0"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "5.0.0",
+                "product": {
+                  "name": "sc-neurocore 5.0.0",
+                  "product_id": "sc-neurocore-5.0.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:pypi/sc-neurocore@5.0.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "A crafted NIR file could read other files of the machine or exhaust its memory",
+      "cwe": {
+        "id": "CWE-73",
+        "name": "External Control of File Name or Path"
+      },
+      "ids": [
+        {
+          "system_name": "SC-NeuroCore security advisory",
+          "text": "SC-NEUROCORE-SA-2026-001"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "NIR files are HDF5 files, and the reader did not check their structure. A data set with external storage or an external link made it open another file of the machine and use its bytes as weights, which the Studio returned to the person who had sent the file (`POST /api/nir/compile` and `POST /api/graph/import-nir`). A small file could also declare arrays or delays of any size, and the reader took the memory for them: a file of 35 kB took 183 MiB."
+        },
+        {
+          "category": "details",
+          "title": "CVSS v4.0",
+          "text": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:H/SC:N/SI:N/SA:N, base score (CVSS-B) 7.2, High. No use of this fault against a system is known, so there is no threat-adjusted score."
+        },
+        {
+          "category": "details",
+          "title": "SSVC",
+          "text": "Exploitation: public proof of concept (the tests of the repair show the fault). Automatable: no. Technical impact: partial. Mission and well-being: low. Decision on CISA's tree: Track."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "sc-neurocore-before-5.0.0"
+        ],
+        "fixed": [
+          "sc-neurocore-5.0.0"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to 5.0.0. NIR files are checked before their values are read. A file has to hold all of its values itself, and their size in memory is limited. The Studio reads an uploaded file in a worker process. Damage in another part of a file is left to HDF5 and can still end the process that opens it, so open a file that you do not trust in a process of its own.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ],
+          "url": "https://pypi.org/project/sc-neurocore/5.0.0/"
+        },
+        {
+          "category": "mitigation",
+          "details": "Open only NIR files that you trust. Do not let others upload files to the Studio.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ]
+        }
+      ]
+    }
+  ]
+}

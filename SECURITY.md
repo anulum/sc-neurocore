@@ -46,8 +46,26 @@ security advisory when its fix is released. Each advisory carries:
 
 The fixing release also carries the advisory as a CSAF 2.0 document, from
 `security/advisories/<version>/`. CSAF 2.0 has no fields for CVSS v4.0 and
-SSVC, so the document states both in its notes. No advisory has been published
-so far.
+SSVC, so the document states both in its notes.
+
+Version 5.0.0 repairs these vulnerabilities. Our own review found them; nobody has
+reported one of them to us, and we know of no use against a system.
+
+| Advisory | Vulnerability | CVSS-B |
+|---|---|---|
+| [SC-NEUROCORE-SA-2026-001](security/advisories/5.0.0/sc-neurocore-sa-2026-001.json) | A crafted NIR file could read other files of the machine or exhaust its memory | 7.2 (High) |
+| [SC-NEUROCORE-SA-2026-002](security/advisories/5.0.0/sc-neurocore-sa-2026-002.json) | Names in a NIR file could write lines of their own into the generated Verilog | 7.1 (High) |
+| [SC-NEUROCORE-SA-2026-003](security/advisories/5.0.0/sc-neurocore-sa-2026-003.json) | A Studio account could take over a project whose owner record was lost | 6.1 (Medium) |
+| [SC-NEUROCORE-SA-2026-004](security/advisories/5.0.0/sc-neurocore-sa-2026-004.json) | A Studio account named local could read projects without an owner | 2.3 (Low) |
+| [SC-NEUROCORE-SA-2026-005](security/advisories/5.0.0/sc-neurocore-sa-2026-005.json) | Changing a Studio account removed the day on which it expires | 2.1 (Low) |
+| [SC-NEUROCORE-SA-2026-006](security/advisories/5.0.0/sc-neurocore-sa-2026-006.json) | The audit log of the Studio broke under parallel requests and could miss a change of an account | 5.3 (Medium) |
+| [SC-NEUROCORE-SA-2026-007](security/advisories/5.0.0/sc-neurocore-sa-2026-007.json) | The Studio page kept the work of a person after the sign-out | 2.4 (Low) |
+| [SC-NEUROCORE-SA-2026-008](security/advisories/5.0.0/sc-neurocore-sa-2026-008.json) | Tenants of the hypervisor could reach the memory of each other | 7.3 (High) |
+| [SC-NEUROCORE-SA-2026-009](security/advisories/5.0.0/sc-neurocore-sa-2026-009.json) | Noise that should protect data could be repeated, and the privacy budget of federated clients was counted too low | 7.1 (High) |
+| [SC-NEUROCORE-SA-2026-010](security/advisories/5.0.0/sc-neurocore-sa-2026-010.json) | Commitments of federated clients were never compared and ZKPVerifier accepted every input | 7.1 (High) |
+| [SC-NEUROCORE-SA-2026-011](security/advisories/5.0.0/sc-neurocore-sa-2026-011.json) | Importing the quantum cognition package put a folder outside the package first on the import path | 5.4 (Medium) |
+| [SC-NEUROCORE-SA-2026-012](security/advisories/5.0.0/sc-neurocore-sa-2026-012.json) | One stored result could make the leaderboard of the Studio fail for everyone | 5.3 (Medium) |
+| [SC-NEUROCORE-SA-2026-013](security/advisories/5.0.0/sc-neurocore-sa-2026-013.json) | Withdrawing the access of a Studio account could fail and leave its sessions open | 2.1 (Low) |
 
 ## Scope
 
@@ -199,7 +217,8 @@ of every earlier version ended when it was released.
   you do not trust with libNeuroML, PyTables or `pandas.read_hdf`.
 - **No third-party security audit.** The codebase has not been reviewed by an
   external security firm.
-- **No CVE history.** No vulnerabilities have been reported to date.
+- **No CVE history.** Nobody has reported a vulnerability to us so far. Those in the
+  [security advisories](#security-advisories) were found by our own review.
 
 Contributions to improve security coverage (fuzzing harnesses, static analysis
 integration, audit reports) are welcome.

@@ -1,0 +1,156 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      },
+      "text": "May be shared without restriction."
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "What could happen",
+        "text": "Importing `sc_neurocore.quantum_cognition` put `/agentic-shared` first on `sys.path`, or `agentic-shared` below the folder that `SC_NEUROCORE_GOTM_ROOT` names, and imported a module `llm` from there. Whoever could create that folder ran code in the process of the person who imported the package. On Windows the path lies at the root of the current drive, where ordinary accounts can usually create folders. In a checkout of the repository, importing `sc_neurocore.experiments.l7_symbolic_coupling` did the same with the folder `SCPN-CODEBASE/HolonomicAtlas/Simulations` below any parent folder of the module; the published package does not hold that module."
+      },
+      {
+        "category": "general",
+        "title": "Who is affected",
+        "text": "Everyone who imports the package on a machine that others use too."
+      },
+      {
+        "category": "other",
+        "title": "Versions",
+        "text": "Version 4.3.0 has the fault. Earlier versions were not examined one by one; treat them as affected. Only 5.0.0 has the repair."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ANULUM",
+      "namespace": "https://www.anulum.li",
+      "contact_details": "protoscience@anulum.li"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "SC-NEUROCORE-SA-2026-011 in the repository",
+        "url": "https://github.com/anulum/sc-neurocore/blob/v5.0.0/security/advisories/5.0.0/sc-neurocore-sa-2026-011.json"
+      },
+      {
+        "category": "external",
+        "summary": "Security policy",
+        "url": "https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md"
+      }
+    ],
+    "title": "Importing the quantum cognition package put a folder outside the package first on the import path",
+    "tracking": {
+      "id": "SC-NEUROCORE-SA-2026-011",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-28T07:12:04Z",
+      "current_release_date": "2026-12-28T07:12:04Z",
+      "revision_history": [
+        {
+          "date": "2026-12-28T07:12:04Z",
+          "number": "1",
+          "summary": "Published with version 5.0.0, which has the repair."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ANULUM",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sc-neurocore",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:pypi/<5.0.0",
+                "product": {
+                  "name": "sc-neurocore before 5.0.0",
+                  "product_id": "sc-neurocore-before-5.0.0"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "5.0.0",
+                "product": {
+                  "name": "sc-neurocore 5.0.0",
+                  "product_id": "sc-neurocore-5.0.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:pypi/sc-neurocore@5.0.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "Importing the quantum cognition package put a folder outside the package first on the import path",
+      "cwe": {
+        "id": "CWE-427",
+        "name": "Uncontrolled Search Path Element"
+      },
+      "ids": [
+        {
+          "system_name": "SC-NeuroCore security advisory",
+          "text": "SC-NEUROCORE-SA-2026-011"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "Importing `sc_neurocore.quantum_cognition` put `/agentic-shared` first on `sys.path`, or `agentic-shared` below the folder that `SC_NEUROCORE_GOTM_ROOT` names, and imported a module `llm` from there. Whoever could create that folder ran code in the process of the person who imported the package. On Windows the path lies at the root of the current drive, where ordinary accounts can usually create folders. In a checkout of the repository, importing `sc_neurocore.experiments.l7_symbolic_coupling` did the same with the folder `SCPN-CODEBASE/HolonomicAtlas/Simulations` below any parent folder of the module; the published package does not hold that module."
+        },
+        {
+          "category": "details",
+          "title": "CVSS v4.0",
+          "text": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N, base score (CVSS-B) 5.4, Medium. No use of this fault against a system is known, so there is no threat-adjusted score."
+        },
+        {
+          "category": "details",
+          "title": "SSVC",
+          "text": "Exploitation: public proof of concept (the tests of the repair show the fault). Automatable: no. Technical impact: total. Mission and well-being: low. Decision on CISA's tree: Track."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "sc-neurocore-before-5.0.0"
+        ],
+        "fixed": [
+          "sc-neurocore-5.0.0"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to 5.0.0. Neither import changes `sys.path` any more.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ],
+          "url": "https://pypi.org/project/sc-neurocore/5.0.0/"
+        },
+        {
+          "category": "mitigation",
+          "details": "Do not import the package on such a machine, or make sure that nobody else can create the folder.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ]
+        }
+      ]
+    }
+  ]
+}

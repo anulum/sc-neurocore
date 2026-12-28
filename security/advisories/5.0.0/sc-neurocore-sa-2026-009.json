@@ -1,0 +1,156 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      },
+      "text": "May be shared without restriction."
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "What could happen",
+        "text": "`FederatedClient` replaced the generator it was given by one made from the number of the client, so whoever knew the number could compute the noise and remove it. The nonce of a commitment came from the same generator. `SpikeLevelDP` drew its noise from the seed 42 unless the caller named another one, and with `mechanism=\"subsampling\"` it reported a finite cost although leaving out spikes hides none of those that remain. The accountant charged one bit stream for all gradients of a client, used a formula that ran the wrong way, and checked the budget only after the data had been sent."
+      },
+      {
+        "category": "general",
+        "title": "Who is affected",
+        "text": "Programs that rely on the differential privacy of `sc_neurocore.federated` or `sc_neurocore.privacy`. Epsilons and certificates of earlier versions are not valid."
+      },
+      {
+        "category": "other",
+        "title": "Versions",
+        "text": "Version 4.3.0 has the fault. Earlier versions were not examined one by one; treat them as affected. Only 5.0.0 has the repair."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ANULUM",
+      "namespace": "https://www.anulum.li",
+      "contact_details": "protoscience@anulum.li"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "SC-NEUROCORE-SA-2026-009 in the repository",
+        "url": "https://github.com/anulum/sc-neurocore/blob/v5.0.0/security/advisories/5.0.0/sc-neurocore-sa-2026-009.json"
+      },
+      {
+        "category": "external",
+        "summary": "Security policy",
+        "url": "https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md"
+      }
+    ],
+    "title": "Noise that should protect data could be repeated, and the privacy budget of federated clients was counted too low",
+    "tracking": {
+      "id": "SC-NEUROCORE-SA-2026-009",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-28T07:12:04Z",
+      "current_release_date": "2026-12-28T07:12:04Z",
+      "revision_history": [
+        {
+          "date": "2026-12-28T07:12:04Z",
+          "number": "1",
+          "summary": "Published with version 5.0.0, which has the repair."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ANULUM",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sc-neurocore",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:pypi/<5.0.0",
+                "product": {
+                  "name": "sc-neurocore before 5.0.0",
+                  "product_id": "sc-neurocore-before-5.0.0"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "5.0.0",
+                "product": {
+                  "name": "sc-neurocore 5.0.0",
+                  "product_id": "sc-neurocore-5.0.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:pypi/sc-neurocore@5.0.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "Noise that should protect data could be repeated, and the privacy budget of federated clients was counted too low",
+      "cwe": {
+        "id": "CWE-335",
+        "name": "Incorrect Usage of Seeds in Pseudo-Random Number Generator (PRNG)"
+      },
+      "ids": [
+        {
+          "system_name": "SC-NeuroCore security advisory",
+          "text": "SC-NEUROCORE-SA-2026-009"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "`FederatedClient` replaced the generator it was given by one made from the number of the client, so whoever knew the number could compute the noise and remove it. The nonce of a commitment came from the same generator. `SpikeLevelDP` drew its noise from the seed 42 unless the caller named another one, and with `mechanism=\"subsampling\"` it reported a finite cost although leaving out spikes hides none of those that remain. The accountant charged one bit stream for all gradients of a client, used a formula that ran the wrong way, and checked the budget only after the data had been sent."
+        },
+        {
+          "category": "details",
+          "title": "CVSS v4.0",
+          "text": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N, base score (CVSS-B) 7.1, High. No use of this fault against a system is known, so there is no threat-adjusted score."
+        },
+        {
+          "category": "details",
+          "title": "SSVC",
+          "text": "Exploitation: public proof of concept (the tests of the repair show the fault). Automatable: no. Technical impact: partial. Mission and well-being: low. Decision on CISA's tree: Track."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "sc-neurocore-before-5.0.0"
+        ],
+        "fixed": [
+          "sc-neurocore-5.0.0"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to 5.0.0. The update alone does not protect: the defaults still repeat a simulation. Give every client a generator that nobody can repeat, such as `np.random.default_rng()`, set `clip_norm` of `FederatedRound`, and create `SpikeLevelDP` with `seed=None` and randomised response; its other mechanism, subsampling, protects nothing and now reports an infinite cost. Do not use `amplified_epsilon` for a `FederatedRound`: the draw of its clients follows from the number of the round, so it hides nobody, although the description of `poisson_subsample` promised a gain. A client now uses the generator it is given, a nonce comes from the operating system, the accountant charges every bit that is sent and refuses a round before it would pass the target.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ],
+          "url": "https://pypi.org/project/sc-neurocore/5.0.0/"
+        },
+        {
+          "category": "mitigation",
+          "details": "Do not send data that needs this protection. Treat gradients and spikes sent with earlier versions as sent without noise.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ]
+        }
+      ]
+    }
+  ]
+}

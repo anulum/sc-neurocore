@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6623
+expected_file_count = 6624
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -1007,6 +1007,10 @@ rationale = "Document how interval and code bounds are checked against fixed-poi
 [[file]]
 path = "src/sc_neurocore/compiler/validation.py"
 rationale = "Document precision coercion and the integer codes used by adaptive hysteresis."
+
+[[file]]
+path = "tests/test_security_advisory_documents.py"
+rationale = "Holds the security advisories of a release to the promises of the security policy."
 
 [[file]]
 path = "tests/test_security_commitment.py"

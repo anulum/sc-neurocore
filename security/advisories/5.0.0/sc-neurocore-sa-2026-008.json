@@ -1,0 +1,156 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      },
+      "text": "May be shared without restriction."
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "What could happen",
+        "text": "The hypervisor accepted a region whose addresses overlap those of another one and gave the two to different tenants. It also accepted a tenant that was registered with the number of a region in use, and it kept the firewall rules and the saved state of a removed tenant for a later one with the same id."
+      },
+      {
+        "category": "general",
+        "title": "Who is affected",
+        "text": "Programs that share one device between tenants with `sc_neurocore.hypervisor`."
+      },
+      {
+        "category": "other",
+        "title": "Versions",
+        "text": "Version 4.3.0 has the fault. Earlier versions were not examined one by one; treat them as affected. Only 5.0.0 has the repair."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ANULUM",
+      "namespace": "https://www.anulum.li",
+      "contact_details": "protoscience@anulum.li"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "SC-NEUROCORE-SA-2026-008 in the repository",
+        "url": "https://github.com/anulum/sc-neurocore/blob/v5.0.0/security/advisories/5.0.0/sc-neurocore-sa-2026-008.json"
+      },
+      {
+        "category": "external",
+        "summary": "Security policy",
+        "url": "https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md"
+      }
+    ],
+    "title": "Tenants of the hypervisor could reach the memory of each other",
+    "tracking": {
+      "id": "SC-NEUROCORE-SA-2026-008",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-28T07:12:04Z",
+      "current_release_date": "2026-12-28T07:12:04Z",
+      "revision_history": [
+        {
+          "date": "2026-12-28T07:12:04Z",
+          "number": "1",
+          "summary": "Published with version 5.0.0, which has the repair."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ANULUM",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sc-neurocore",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:pypi/<5.0.0",
+                "product": {
+                  "name": "sc-neurocore before 5.0.0",
+                  "product_id": "sc-neurocore-before-5.0.0"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "5.0.0",
+                "product": {
+                  "name": "sc-neurocore 5.0.0",
+                  "product_id": "sc-neurocore-5.0.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:pypi/sc-neurocore@5.0.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "Tenants of the hypervisor could reach the memory of each other",
+      "cwe": {
+        "id": "CWE-1260",
+        "name": "Improper Handling of Overlap Between Protected Memory Ranges"
+      },
+      "ids": [
+        {
+          "system_name": "SC-NeuroCore security advisory",
+          "text": "SC-NEUROCORE-SA-2026-008"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "The hypervisor accepted a region whose addresses overlap those of another one and gave the two to different tenants. It also accepted a tenant that was registered with the number of a region in use, and it kept the firewall rules and the saved state of a removed tenant for a later one with the same id."
+        },
+        {
+          "category": "details",
+          "title": "CVSS v4.0",
+          "text": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N, base score (CVSS-B) 7.3, High. No use of this fault against a system is known, so there is no threat-adjusted score."
+        },
+        {
+          "category": "details",
+          "title": "SSVC",
+          "text": "Exploitation: public proof of concept (the tests of the repair show the fault). Automatable: no. Technical impact: partial. Mission and well-being: low. Decision on CISA's tree: Track."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "sc-neurocore-before-5.0.0"
+        ],
+        "fixed": [
+          "sc-neurocore-5.0.0"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to 5.0.0. Overlapping regions and tenants that bring a region or an active state with them are refused, and the rules and the state of a tenant end with its registration.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ],
+          "url": "https://pypi.org/project/sc-neurocore/5.0.0/"
+        },
+        {
+          "category": "mitigation",
+          "details": "Check the address ranges of the regions before they are added, register tenants without a region, and never use an id again.",
+          "product_ids": [
+            "sc-neurocore-before-5.0.0"
+          ]
+        }
+      ]
+    }
+  ]
+}
