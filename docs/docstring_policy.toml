@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6224
+expected_file_count = 6226
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -24667,6 +24667,14 @@ rationale = "Clears the working folders of a stopped worker and names them for i
 [[file]]
 path = "tests/test_studio_jobs_worker_scratch.py"
 rationale = "Real workers end in every way a job can end and leave no unfinished file."
+
+[[file]]
+path = "src/sc_neurocore/utils/released_names.py"
+rationale = "Former names give their value, a warning and the reason; every other name is refused."
+
+[[file]]
+path = "tests/test_utils_released_names.py"
+rationale = "A real program imports a former name and is told the line that needs a change."
 
 [[file]]
 path = "tests/test_studio_workspace_review_submission.py"

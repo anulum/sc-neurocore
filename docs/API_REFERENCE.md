@@ -76124,6 +76124,36 @@ Thread-safe component registry with namespace support.
 
 ---
 
+## Module `utils.released_names`
+
+### Function `released_names(module, names)`
+Return a module ``__getattr__`` that still serves names of an earlier release.
+
+A name that a module has no use for any more can be imported until the next major release. Each
+access gives a :class:`DeprecationWarning`, and any other name an :class:`AttributeError`. The
+module annotates the names without giving them a value, so that readers and type checkers see
+them::
+
+    logger: logging.Logger
+    __getattr__ = released_names(
+        __name__, {"logger": (lambda: logging.getLogger(__name__), "Nothing is logged here.")}
+    )
+
+Parameters
+----------
+module : str
+    ``__name__`` of the module.
+names : Mapping&#91;str, tuple&#91;Callable&#91;&#91;&#93;, object&#93;, str&#93;&#93;
+    For each name what makes its value, and a sentence that says why it is not needed or what
+    takes its place.
+
+Returns
+-------
+Callable&#91;&#91;str&#93;, object&#93;
+    The function that a module calls ``__getattr__``.
+
+---
+
 ## Module `utils.rng`
 
 ### Class `RNG`
