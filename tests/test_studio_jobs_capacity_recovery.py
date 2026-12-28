@@ -29,6 +29,7 @@ from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_hold_
 from tests.studio_jobs_support import job_interpreter
 from tests.studio_seccomp_support import run_child
 from tests.studio_job_process_support import supervised_worker
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -42,7 +43,7 @@ def test_dead_supervisor_does_not_release_a_live_orphan_process(
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(10.0),
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -55,14 +56,14 @@ def _check_orphan(manager: StudioJobManager, ledger: StudioJobLedger, metadata: 
     """Verify the reservation through supervisor death, reaping and reconciliation."""
     tmp_path = ledger.path.parent
     task = "tests.studio_job_tasks:peer_cancel_process_task"
-    with supervised_worker(ledger, task, timeout_seconds=20.0) as worker:
+    with supervised_worker(ledger, task, timeout_seconds=time_limit(20.0)) as worker:
         worker_pid = worker.group
         child = worker.supervisor
         # Fault-inject an unschedulable group, including its independent guard.
         # Recovery must retain custody even when automatic cleanup cannot run.
         os.killpg(worker_pid, signal.SIGSTOP)
         child.kill()
-        child.wait(timeout=3.0)
+        child.wait(timeout=time_limit(3.0))
         decisions = manager.reconcile()
         assert len(decisions) == 1 and decisions[0].status == "interrupted"
         os.kill(worker_pid, 0)
@@ -79,7 +80,7 @@ def _check_orphan(manager: StudioJobManager, ledger: StudioJobLedger, metadata: 
             manager.submit(kind="analysis", owner="observer", request_id=None, task=lambda ctx: {})
 
     # A zombie has stopped executing but still holds its group identity.
-    deadline = time.monotonic() + 3.0
+    deadline = time.monotonic() + time_limit(3.0)
     while True:
         try:
             os.killpg(worker_pid, 0)
@@ -140,11 +141,12 @@ def _verify_unreadable_boot(root: Path, job_id: str) -> None:
     result = run_child(
         """
 import json, resource, sys
+from tools.host_limits import time_limit
 from pathlib import Path
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 
 observer = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({"analysis"}),
-    default_timeout_seconds=10.0, max_concurrent_jobs=1, max_queued_jobs=0, reconcile=False)
+    default_timeout_seconds=time_limit(10.0), max_concurrent_jobs=1, max_queued_jobs=0, reconcile=False)
 job = sys.argv[2]
 limits = resource.getrlimit(resource.RLIMIT_NOFILE)
 try:
@@ -174,7 +176,7 @@ def test_dead_supervisor_releases_queue_or_thread_capacity(tmp_path: Path, queue
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(10.0),
         max_concurrent_jobs=1,
         max_queued_jobs=1,
     )
@@ -188,24 +190,25 @@ def test_dead_supervisor_releases_queue_or_thread_capacity(tmp_path: Path, queue
             kind="analysis",
             owner="owner",
             request_id=None,
-            task=lambda context: {"released": release.wait(10.0)},
+            task=lambda context: {"released": release.wait(time_limit(10.0))},
         )
 
     script = """
 import threading
+from tools.host_limits import time_limit
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
-    default_timeout_seconds=30.0,max_concurrent_jobs=1,max_queued_jobs=1)
+    default_timeout_seconds=time_limit(30.0),max_concurrent_jobs=1,max_queued_jobs=1)
 def hold_thread(context):
     context.write_artifact("started", "child")
-    return {"released": threading.Event().wait(30)}
+    return {"released": threading.Event().wait(time_limit(30.0))}
 m.submit(kind='analysis',owner='child',request_id=None,task=hold_thread)
-threading.Event().wait(30)
+threading.Event().wait(time_limit(30.0))
 """
     try:
         with job_interpreter(
             script, str(tmp_path), before_release=occupy_slot if queued else None
         ) as child:
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + time_limit(3.0)
             key = "queued" if queued else "running"
             while manager.status().admission[key] != 1:
                 assert child.poll() is None
@@ -225,14 +228,14 @@ threading.Event().wait(30)
                     time.sleep(0.01)
             assert child.poll() is None
             child.kill()
-            child.wait(timeout=3.0)
+            child.wait(timeout=time_limit(3.0))
         manager.reconcile()
         release.set()
         recovered = manager.list_records(actor="child")
         assert [job.job_id for job in recovered] == [job.job_id for job in admitted]
         assert [job.status for job in recovered] == ([] if queued else ["interrupted"])
         if first is not None:
-            outcome = manager.wait(first.job_id, 2.0)
+            outcome = manager.wait(first.job_id, time_limit(2.0))
             assert outcome.status == "completed" and outcome.result == {"released": True}
         snapshot = manager.status().admission
         assert snapshot["running"] == snapshot["queued"] == 0
@@ -242,13 +245,13 @@ threading.Event().wait(30)
             request_id=None,
             task=lambda context: {"job": context.job_id},
         )
-        accepted = manager.wait(fresh.job_id, 2.0)
+        accepted = manager.wait(fresh.job_id, time_limit(2.0))
         assert accepted.status == "completed" and accepted.result == {"job": fresh.job_id}
     finally:
         release.set()
         try:
             if first is not None:
-                manager.wait(first.job_id, 2.0)
+                manager.wait(first.job_id, time_limit(2.0))
         finally:
             manager.close()
 

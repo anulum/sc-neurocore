@@ -26,9 +26,10 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_ident
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors, process_exited
 from sc_neurocore.studio.platform.jobs_worker_registration import REGISTRATION_GRANT_SECONDS
 from tests.studio_jobs_support import job_interpreter
-from tools.host_limits import time_limit
+from tools.host_limits import this_host, time_limit
 
 _SUPERVISOR = """
+from tools.host_limits import time_limit
 manager = StudioJobManager(
     root=Path(sys.argv[1]), allowed_kinds=frozenset({"analysis"}),
     default_timeout_seconds=float(sys.argv[3]), max_concurrent_jobs=1, max_queued_jobs=0,
@@ -37,7 +38,7 @@ try:
     job = manager.submit_process_task(
         kind="analysis", owner="child", request_id=None, task_path=sys.argv[2], payload={},
     )
-    manager.wait(job.job_id, timeout_seconds=float(sys.argv[3]) + 30.0)
+    manager.wait(job.job_id, timeout_seconds=float(sys.argv[3]) + time_limit(30.0))
 finally:
     manager.close()
 """
@@ -136,13 +137,13 @@ def supervised_worker(
         finally:
             if child.poll() is None:
                 child.kill()
-            child.wait(timeout=3.0)
+            child.wait(timeout=time_limit(3.0))
             try:
                 worker.require_leader()
                 os.killpg(worker.group, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + time_limit(3.0)
             while group_survivors(worker.group) and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert not group_survivors(worker.group), "Test worker group survived cleanup"
@@ -153,9 +154,9 @@ def wait_for_descendant_job(
 ) -> StudioJobRecord:
     """Time the direct worker from its group marker, including reaping in the outer wait.
 
-    The worker must exit within five seconds. Its descendant can still be
-    alive while the supervisor attempts cleanup, particularly when group
-    signals are refused. Both deadlines share the same starting point.
+    The worker has five seconds on an idle host. Its descendant may still be
+    alive while the supervisor tries to reap it. Both deadlines use the
+    same host pressure and start when the group marker arrives.
 
     Parameters
     ----------
@@ -164,7 +165,7 @@ def wait_for_descendant_job(
     job_id : str
         Job whose first action publishes the worker's process group.
     timeout_seconds : float
-        Total allowance for direct exit and supervisor cleanup after startup.
+        Reference seconds for direct exit and supervisor cleanup after startup.
 
     Returns
     -------
@@ -189,10 +190,13 @@ def wait_for_descendant_job(
             raise TimeoutError(f"{job_id} did not publish its group")
         time.sleep(0.05)
     started = time.monotonic()
+    host = this_host()
+    total = time_limit(timeout_seconds, host=host)
+    exit_limit = min(total, time_limit(5.0, host=host))
     worker = int(marker)
     while not process_exited(worker):
-        if time.monotonic() - started >= 5.0:
+        if time.monotonic() - started >= exit_limit:
             manager.cancel(job_id)
             raise TimeoutError(f"Worker {worker} did not exit after publishing its group")
         time.sleep(0.01)
-    return manager.wait(job_id, max(0.0, timeout_seconds - (time.monotonic() - started)))
+    return manager.wait(job_id, max(0.0, total - (time.monotonic() - started)))

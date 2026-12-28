@@ -217,12 +217,12 @@ def _completed_training(
     manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
     # Wait on the actual job instead of repeatedly rebuilding the training
     # evidence summary while the worker is writing the checkpoint.
-    terminal = manager.wait(job_id, timeout_seconds=60.0)
+    terminal = manager.wait(job_id, timeout_seconds=time_limit(60.0))
     assert terminal.execution_model == "process"
     if terminal.status != "completed":
         if terminal.status not in TERMINAL_STATUSES:
             manager.cancel(job_id)
-            stopped = manager.wait(job_id, timeout_seconds=60.0)
+            stopped = manager.wait(job_id, timeout_seconds=time_limit(60.0))
             assert stopped.status in TERMINAL_STATUSES, f"Training worker still active for {job_id}"
         log, _ = manager.read_live_artifact_bytes(job_id, "training/events.jsonl", offset=0)
         stages = [
@@ -272,7 +272,7 @@ def test_large_event_checkpoint_resumes_after_application_reopen(
     config = _configuration(root)
     monkeypatch.setenv(DATASET_ROOT_ENV, str(root))
     settings = StudioRuntimeSettings(
-        job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=60
+        job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(60.0)
     )
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}

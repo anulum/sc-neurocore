@@ -20,6 +20,7 @@ import pytest
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from tests.studio_job_process_support import supervised_worker
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("collect_supervisor", [False, True])
@@ -36,7 +37,7 @@ def test_supervisor_death_stops_worker_without_reconciliation(
 
     with (
         closing(StudioJobLedger(root=tmp_path)) as ledger,
-        supervised_worker(ledger, task, timeout_seconds=30.0) as worker,
+        supervised_worker(ledger, task, timeout_seconds=time_limit(30.0)) as worker,
     ):
         child = worker.supervisor
         group = worker.group
@@ -46,20 +47,20 @@ def test_supervisor_death_stops_worker_without_reconciliation(
             descendant = int(worker.marker.with_name("descendant.pid").read_text())
             assert os.getpgid(descendant) == group
             worker_stat = Path(f"/proc/{group}/stat")
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + time_limit(3.0)
             while worker_stat.read_text().rsplit(")", 1)[-1].split()[0] != "S":
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
         child.kill()
         if collect_supervisor:
-            child.wait(timeout=3.0)
+            child.wait(timeout=time_limit(3.0))
         else:
             stat = Path(f"/proc/{child.pid}/stat")
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + time_limit(3.0)
             while stat.read_text().rsplit(")", 1)[-1].split()[0] != "Z":
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
-        deadline = time.monotonic() + 3.0
+        deadline = time.monotonic() + time_limit(3.0)
         while group_survivors(group) and time.monotonic() < deadline:
             time.sleep(0.01)
         assert not group_survivors(group), "Managed compute outlived its dead supervisor"
