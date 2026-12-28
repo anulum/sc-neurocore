@@ -6495,7 +6495,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/quantum/hybrid_pipeline.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "16/54",
+      "verbatim_line_share": "4/54",
       "transcription_candidates": []
     },
     {
@@ -6537,7 +6537,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/quantum/qec.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "34/121",
+      "verbatim_line_share": "28/121",
       "transcription_candidates": []
     },
     {

@@ -2130,7 +2130,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/quantum/hybrid_pipeline.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "32/52",
+      "verbatim_line_share": "5/52",
       "transcription_candidates": []
     },
     {
@@ -3271,7 +3271,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/bridges/photonic_noc.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "232/263",
+      "verbatim_line_share": "231/263",
       "transcription_candidates": []
     },
     {

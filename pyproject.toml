@@ -355,7 +355,6 @@ optional_dependencies_dev_groups = ["dev", "dev-full", "docs"]
 [tool.deptry.per_rule_ignores]
 DEP001 = [
     "dwave",
-    "gdstk",
     "lava",
     "llm",
     "meep",
@@ -386,7 +385,6 @@ DEP002 = [
     "torch-hd",
 ]
 DEP003 = [
-    "gdstk",
     "psutil",
     "sc_neurocore_engine",
     "setuptools",
@@ -884,7 +882,6 @@ module = [
     'juliacall.*',
     'gdsfactory.*',
     'meep.*',
-    'gdstk.*',
     'dimod.*',
     'dwave.*',
     'nupack.*',

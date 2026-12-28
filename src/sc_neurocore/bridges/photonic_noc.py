@@ -14,8 +14,9 @@ specifications, modeling:
 - **Waveguide routing** — optical paths between processing elements
 - **MZI-based gates** — Mach-Zehnder interferometer SC computation
 - **Wavelength-division multiplexing** — parallel bitstream channels
-- **Power budget analysis** — insertion loss, crosstalk, optical SNR
-- **GDSII layout export** — photonic design automation integration
+- **Power budget analysis** — insertion loss, power margin, crosstalk
+
+The design is written as JSON. There is no layout export.
 
 Architecture
 ------------
@@ -26,12 +27,6 @@ Architecture
          ↓               ↓                  ↓                 ↓
     Populations      Topology          MZI cascade        Loss model
     Projections     Routing table      WDM channels       OSNR check
-
-Dependencies
-------------
-
-- ``numpy`` — required
-- ``gdstk`` — optional, soft-imported for GDSII export
 """
 
 from __future__ import annotations
@@ -54,16 +49,6 @@ _MZI_INSERTION_LOSS_DB = 0.5  # dB per MZI stage
 _CROSSING_LOSS_DB = 0.08  # dB per waveguide crossing
 _DETECTOR_SENSITIVITY_DBM = -20.0  # minimum detectable
 _LASER_POWER_DBM = 0.0  # on-chip source power
-
-# ── Soft imports ──────────────────────────────────────────────────────
-
-try:
-    import gdstk
-
-    _HAS_GDSTK = True
-except ImportError:
-    gdstk = None
-    _HAS_GDSTK = False
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -89,15 +74,15 @@ class WaveguideSegment:
         Source node index.
     target : int
         Target node index.
-    length_um : float
+    length_um : float, default=100.0
         Physical length in micrometers.
-    wavelength_nm : float
-        Operating wavelength (default 1550 nm).
-    loss_db : float
+    wavelength_nm : float, default=1550.0
+        Operating wavelength.
+    loss_db : float, default=0.0
         Total insertion loss for this segment.
-    n_crossings : int
+    n_crossings : int, default=0
         Number of waveguide crossings.
-    wg_type : WaveguideType
+    wg_type : WaveguideType, default=WaveguideType.STRIP
         Waveguide geometry type.
     """
 
@@ -119,21 +104,21 @@ class MZIGate:
 
     Attributes
     ----------
-    gate_id : str
+    gate_id : str, default=""
         Unique gate identifier.
-    operation : str
-        Gate operation type (AND, OR, NOT, MUL, ADD).
-    input_ports : list[int]
+    operation : str, default="MUL"
+        Gate operation type (AND, OR, NOT, MUL, ADD, THRESHOLD).
+    input_ports : list[int], default=field(default_factory=list)
         Input waveguide port indices.
-    output_port : int
+    output_port : int, default=0
         Output waveguide port index.
-    phase_shift_rad : float
+    phase_shift_rad : float, default=0.0
         Applied phase shift in radians.
-    arm_length_um : float
+    arm_length_um : float, default=200.0
         MZI arm length in micrometers.
-    insertion_loss_db : float
+    insertion_loss_db : float, default=_MZI_INSERTION_LOSS_DB
         Total insertion loss.
-    extinction_ratio_db : float
+    extinction_ratio_db : float, default=20.0
         On/off extinction ratio.
     """
 
@@ -153,15 +138,15 @@ class WDMChannel:
 
     Attributes
     ----------
-    channel_id : int
+    channel_id : int, default=0
         Channel index.
-    wavelength_nm : float
-        Center wavelength.
-    bandwidth_nm : float
-        Channel bandwidth (default 0.8 nm for DWDM).
-    signal_name : str
+    wavelength_nm : float, default=1550.0
+        Centre wavelength.
+    bandwidth_nm : float, default=0.8
+        Channel bandwidth.
+    signal_name : str, default=""
         Associated SC signal name.
-    power_dbm : float
+    power_dbm : float, default=_LASER_POWER_DBM
         Launch power.
     """
 
@@ -178,19 +163,19 @@ class PhotonicCircuitDesign:
 
     Attributes
     ----------
-    name : str
+    name : str, default=""
         Design name.
-    waveguides : list[WaveguideSegment]
+    waveguides : list[WaveguideSegment], default=field(default_factory=list)
         All waveguide segments.
-    mzi_gates : list[MZIGate]
+    mzi_gates : list[MZIGate], default=field(default_factory=list)
         All MZI computing stages.
-    wdm_channels : list[WDMChannel]
+    wdm_channels : list[WDMChannel], default=field(default_factory=list)
         WDM channel assignments.
-    n_nodes : int
+    n_nodes : int, default=0
         Number of processing element nodes.
-    routing_table : dict[tuple[int, int], list[int]]
-        Hop-by-hop routing table.
-    total_area_um2 : float
+    routing_table : Dict[tuple[int, int], list[int]], default=field(default_factory=dict)
+        Hop-by-hop routing table; the compiler leaves it empty.
+    total_area_um2 : float, default=0.0
         Estimated chip area.
     """
 
@@ -215,10 +200,10 @@ class WaveguideRouter:
 
     Parameters
     ----------
-    pitch_um : float
-        Node-to-node pitch in micrometers (default 250).
-    loss_db_per_cm : float
-        Waveguide propagation loss (default 2.0 dB/cm).
+    pitch_um : float, default=250.0
+        Node-to-node pitch in micrometers.
+    loss_db_per_cm : float, default=_WAVEGUIDE_LOSS_DB_CM
+        Waveguide propagation loss, 2.0 dB/cm unless given.
     """
 
     def __init__(
@@ -238,14 +223,15 @@ class WaveguideRouter:
 
         Parameters
         ----------
-        adjacency : np.ndarray
+        adjacency : np.ndarray[Any, Any]
             N×N weight matrix.
-        node_labels : list[str] | None
-            Optional node labels.
+        node_labels : list[str] | None, default=None
+            Not used; the segments carry node indices.
 
         Returns
         -------
         list[WaveguideSegment]
+            One segment for each pair of nodes that a weight connects in either direction.
         """
         n = adjacency.shape[0]
         segments: list[WaveguideSegment] = []
@@ -298,8 +284,8 @@ class MZICompiler:
 
     Parameters
     ----------
-    arm_length_um : float
-        Default MZI arm length (default 200 μm).
+    arm_length_um : float, default=200.0
+        MZI arm length in micrometers.
     """
 
     _PHASE_MAP = {
@@ -326,19 +312,28 @@ class MZICompiler:
         Parameters
         ----------
         gate_type : str
-            Gate operation (AND, OR, NOT, MUL, ADD, THRESHOLD).
+            Gate operation (AND, OR, NOT, MUL, ADD, THRESHOLD), in any case.
         input_ports : list[int]
             Input waveguide port indices.
         output_port : int
             Output waveguide port index.
-        gate_id : str
-            Unique identifier.
+        gate_id : str, default=""
+            Unique identifier. Without one the gate is named after operation and output.
 
         Returns
         -------
         MZIGate
+            The gate with the phase shift of its operation.
+
+        Raises
+        ------
+        ValueError
+            If no phase shift is known for the operation.
         """
-        phase = self._PHASE_MAP.get(gate_type.upper(), math.pi / 2)
+        phase = self._PHASE_MAP.get(gate_type.upper())
+        if phase is None:
+            known = ", ".join(self._PHASE_MAP)
+            raise ValueError(f"unknown photonic gate {gate_type!r}; known gates: {known}")
 
         return MZIGate(
             gate_id=gate_id or f"mzi_{gate_type}_{output_port}",
@@ -358,12 +353,13 @@ class MZICompiler:
 
         Parameters
         ----------
-        gates : list[dict]
+        gates : list[Dict[str, Any]]
             Each: ``type``, ``inputs`` (list[int]), ``output`` (int).
 
         Returns
         -------
         list[MZIGate]
+            One gate for each specification, in the same order.
         """
         mzi_list: list[MZIGate] = []
         for i, g in enumerate(gates):
@@ -387,25 +383,19 @@ class WDMAssigner:
 
     Parameters
     ----------
-    base_wavelength_nm : float
-        Starting wavelength (default 1550.0 nm).
-    channel_spacing_nm : float
-        Channel spacing (default 0.8 nm for 100 GHz DWDM).
-    max_channels : int
+    base_wavelength_nm : float, default=1550.0
+        Starting wavelength.
+    channel_spacing_nm : float, default=0.8
+        Channel spacing; 0.8 nm is the grid of 100 GHz.
+    max_channels : int, default=96
         Hard cap on the number of channels the assigner will emit.
-        Default 96 follows the ITU-T G.694.1 DWDM C-band grid at
+        96 follows the ITU-T G.694.1 DWDM C-band grid at
         50 GHz spacing (~0.4 nm). At the default 0.8 nm spacing the
         physical C-band (~1530-1565 nm, ~35 nm) only fits ~44
         channels — the cap protects callers from silently spilling
         into invalid wavelengths. Pass a larger value (or
         ``max_channels=0`` to disable) for multi-band (C+L+S)
         designs.
-
-    Raises
-    ------
-    ValueError
-        From :meth:`assign` when ``len(signal_names)`` exceeds
-        ``max_channels`` and ``max_channels > 0``.
     """
 
     def __init__(
@@ -429,12 +419,13 @@ class WDMAssigner:
         ----------
         signal_names : list[str]
             SC signal names.
-        power_dbm : float
+        power_dbm : float, default=_LASER_POWER_DBM
             Launch power per channel.
 
         Returns
         -------
         list[WDMChannel]
+            One channel for each signal, at rising wavelengths.
 
         Raises
         ------
@@ -471,7 +462,7 @@ class WDMAssigner:
 
 
 class PowerBudgetAnalyzer:
-    """Optical power budget and OSNR analysis.
+    """Optical power budget of every path.
 
     Computes end-to-end power budget for each path in the photonic
     circuit, flagging paths that exceed the detector sensitivity.
@@ -485,10 +476,20 @@ class PowerBudgetAnalyzer:
     ) -> Dict[str, Any]:
         """Run power budget analysis.
 
+        Parameters
+        ----------
+        design : PhotonicCircuitDesign
+            Waveguides and gates of the circuit.
+        laser_power_dbm : float, default=_LASER_POWER_DBM
+            Power at the start of every path.
+        detector_sensitivity_dbm : float, default=_DETECTOR_SENSITIVITY_DBM
+            Least power that a detector needs.
+
         Returns
         -------
-        dict
-            ``paths``, ``worst_margin_db``, ``n_failed``, ``total_loss_db``.
+        Dict[str, Any]
+            ``paths`` (losses, received power, margin and verdict of each waveguide),
+            ``worst_margin_db``, ``n_failed``, ``n_paths`` and the two power levels.
         """
         paths: list[Dict[str, Any]] = []
         worst_margin = float("inf")
@@ -545,20 +546,24 @@ class SCToPhotonic:
 
     Parameters
     ----------
-    pitch_um : float
-        Mesh pitch (default 250 μm).
-    arm_length_um : float
-        MZI arm length (default 200 μm).
+    pitch_um : float, default=250.0
+        Mesh pitch in micrometers.
+    arm_length_um : float, default=200.0
+        MZI arm length in micrometers.
+    max_channels : int, default=96
+        Largest number of wavelength channels, one for each node; 0 removes the limit. See
+        ``WDMAssigner``.
     """
 
     def __init__(
         self,
         pitch_um: float = 250.0,
         arm_length_um: float = 200.0,
+        max_channels: int = 96,
     ) -> None:
         self._router = WaveguideRouter(pitch_um=pitch_um)
         self._mzi = MZICompiler(arm_length_um=arm_length_um)
-        self._wdm = WDMAssigner()
+        self._wdm = WDMAssigner(max_channels=max_channels)
 
     def compile(
         self,
@@ -571,18 +576,20 @@ class SCToPhotonic:
 
         Parameters
         ----------
-        adjacency : np.ndarray
+        adjacency : np.ndarray[Any, Any]
             N×N weight matrix.
-        node_labels : list[str] | None
-            Node labels.
-        gate_specs : list[dict] | None
-            Optional MZI gate specifications.
-        name : str
+        node_labels : list[str] | None, default=None
+            Names of the nodes; ``pe0``, ``pe1`` and so on without them.
+        gate_specs : list[Dict[str, Any]] | None, default=None
+            Gates for ``MZICompiler.compile_network``. Without them every node with an input
+            gets one gate.
+        name : str, default="sc_photonic"
             Design name.
 
         Returns
         -------
         PhotonicCircuitDesign
+            Waveguides, gates, channels and the estimated area.
         """
         n = adjacency.shape[0]
         labels = node_labels or [f"pe{i}" for i in range(n)]
@@ -630,12 +637,12 @@ class ThermalPhaseShifter:
 
     Parameters
     ----------
-    heater_length_um : float
-        Heater length (default 100 μm).
-    dn_dt : float
-        Thermo-optic coefficient (default 1.86e-4 K⁻¹ for Si).
-    thermal_resistance_kw : float
-        Heater thermal resistance (default 10 K/mW).
+    heater_length_um : float, default=100.0
+        Heater length in micrometers.
+    dn_dt : float, default=1.86e-4
+        Thermo-optic coefficient per kelvin; the default is that of silicon.
+    thermal_resistance_kw : float, default=10.0
+        Heater thermal resistance in kelvin per milliwatt.
     """
 
     def __init__(
@@ -651,6 +658,13 @@ class ThermalPhaseShifter:
     def power_for_phase(self, phase_rad: float, wavelength_nm: float = 1550.0) -> float:
         """Compute electrical power needed for a given phase shift.
 
+        Parameters
+        ----------
+        phase_rad : float
+            Phase shift in radians.
+        wavelength_nm : float, default=1550.0
+            Operating wavelength.
+
         Returns
         -------
         float
@@ -664,10 +678,15 @@ class ThermalPhaseShifter:
     def analyze_design(self, design: PhotonicCircuitDesign) -> Dict[str, Any]:
         """Compute total power budget for all MZI phase shifters.
 
+        Parameters
+        ----------
+        design : PhotonicCircuitDesign
+            Circuit whose gates are heated.
+
         Returns
         -------
-        dict
-            Per-gate power and total.
+        Dict[str, Any]
+            ``gate_powers``, ``total_power_mw`` and ``n_gates``.
         """
         gate_powers: list[Dict[str, Any]] = []
         total_mw = 0.0
@@ -700,8 +719,8 @@ class CrosstalkAnalyzer:
 
     Parameters
     ----------
-    adjacent_xt_db : float
-        Adjacent-channel crosstalk (default -25 dB).
+    adjacent_xt_db : float, default=-25.0
+        Crosstalk from one neighbouring channel in decibels.
     """
 
     def __init__(self, adjacent_xt_db: float = -25.0) -> None:
@@ -710,10 +729,16 @@ class CrosstalkAnalyzer:
     def analyze(self, channels: list[WDMChannel]) -> Dict[str, Any]:
         """Analyze crosstalk between WDM channels.
 
+        Parameters
+        ----------
+        channels : list[WDMChannel]
+            Channels that share a waveguide.
+
         Returns
         -------
-        dict
-            ``worst_xt_db``, ``per_channel``, ``osnr_db``.
+        Dict[str, Any]
+            ``per_channel`` (neighbours, crosstalk and power above it of each channel),
+            ``worst_xt_db`` and ``n_channels``.
         """
         per_channel: list[Dict[str, Any]] = []
         worst_xt = -math.inf
@@ -796,17 +821,22 @@ def export_photonic_json(design: PhotonicCircuitDesign, path: str) -> None:
             for ch in design.wdm_channels
         ],
     }
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
 def visualize_photonic(design: PhotonicCircuitDesign) -> str:
-    """Generate ASCII visualization of a photonic design.
+    """Draw a photonic design as text.
+
+    Parameters
+    ----------
+    design : PhotonicCircuitDesign
+        Design to draw; at most ten waveguides and ten gates are listed.
 
     Returns
     -------
     str
-        Multi-line ASCII representation.
+        Several lines of text.
     """
     lines: list[str] = [
         f"┌{'=' * 56}┐",

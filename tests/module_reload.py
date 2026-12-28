@@ -24,8 +24,6 @@ back on teardown keeps the canonical identities other modules hold valid.
 
 from __future__ import annotations
 
-import contextlib
-from collections.abc import Iterator
 from types import ModuleType
 
 
@@ -38,17 +36,3 @@ def restore_module_namespace(module: ModuleType, snapshot: dict[str, object]) ->
     """Restore a module namespace to ``snapshot`` in place (the module object is preserved)."""
     vars(module).clear()
     vars(module).update(snapshot)
-
-
-@contextlib.contextmanager
-def preserve_module_identity(module: ModuleType) -> Iterator[None]:
-    """Restore ``module``'s original class identities after a reload-based test.
-
-    Wrap the ``importlib.reload`` + assertions so that, however the module is mutated inside,
-    the exact class objects other modules imported by value are put back on exit.
-    """
-    snapshot = snapshot_module_namespace(module)
-    try:
-        yield
-    finally:
-        restore_module_namespace(module, snapshot)

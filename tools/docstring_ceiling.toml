@@ -200,7 +200,6 @@
 "src/sc_neurocore/bridges/dna_thermodynamics.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC203 = 3 }
 "src/sc_neurocore/bridges/dna_types.py" = { DOC605 = 3 }
 "src/sc_neurocore/bridges/dna_views.py" = { DOC105 = 1 }
-"src/sc_neurocore/bridges/photonic_noc.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 11, DOC203 = 3, DOC605 = 4 }
 "src/sc_neurocore/chiplet/_rtl_die.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/chiplet/_rtl_links.py" = { DOC101 = 3, DOC103 = 3, DOC109 = 3, DOC110 = 3 }
 "src/sc_neurocore/chiplet/_rtl_top.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4 }

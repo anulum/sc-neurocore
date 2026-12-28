@@ -40,7 +40,6 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | Module | Where it is imported | How | Verdict |
 |---|---|---|---|
 | `dwave` | `bridges/annealing_backends.py` | under a guard | D-Wave's cloud sampler (`dwave-system`) needs an account; the `annealing` extra provides the local samplers. |
-| `gdstk` | `bridges/photonic_noc.py` | under a guard | Installed with `gdsfactory` by the `optics` extra. Follow-up: declare it when that extra is next revised. |
 | `lava` | `integrations/lava_bridge.py` (9) | under a guard | The Intel Lava bridge is optional and not offered as an extra. |
 | `llm` | `quantum_cognition/gotm_brain.py`, `quantum_cognition/__main__.py` | under a guard | The research module's language-model client. |
 | `meep` | `optics/_photonic_meep.py` | inside functions | Meep is distributed through conda, not PyPI. |
@@ -71,8 +70,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 
 ## Follow-ups
 
-Each is a separate change with its own review; none is made automatically.
+This is a separate change with its own review; it is not made automatically.
 
-1. The `chemistry` extra, `networkx` in the `full` and `research` extras, and `libNeuroML` in the `neuroml` extra:
-   remove, or document what installs them for.
-2. `gdstk`: declare it in the `optics` extra.
+The `chemistry` extra, `networkx` in the `full` and `research` extras, and `libNeuroML` in the `neuroml` extra:
+remove, or document what installs them for.

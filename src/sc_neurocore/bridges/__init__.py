@@ -22,7 +22,7 @@ Each bridge follows the same pattern:
 3. Simulate the compiled design (classical fallback available).
 4. Export to the substrate's toolchain format.
 
-All external dependencies (NUPACK, D-Wave Ocean, gdstk) use soft imports
+All external dependencies (NUPACK, D-Wave Ocean) use soft imports
 with graceful fallback to internal simulation engines.
 """
 

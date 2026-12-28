@@ -4,35 +4,16 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Limits of the photonic Network-on-Chip bridge
 
 """Edge contracts for the photonic Network-on-Chip bridge."""
 
 from __future__ import annotations
 
-import importlib
-import sys
-from types import ModuleType
-
+import numpy as np
 import pytest
 
 import sc_neurocore.bridges.photonic_noc as photonic_noc
-from tests.module_reload import preserve_module_identity
-
-
-def test_optional_gdstk_import_branch_records_available_exporter(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reload the bridge with a present GDS module and restore import state."""
-    fake_gdstk = ModuleType("gdstk")
-    monkeypatch.setitem(sys.modules, "gdstk", fake_gdstk)
-
-    # Restore the module's original class identities on exit; a bare reload-to-restore
-    # would leave fresh classes that sibling modules' by-value imports fail isinstance on.
-    with preserve_module_identity(photonic_noc):
-        importlib.reload(photonic_noc)
-
-        assert photonic_noc._HAS_GDSTK is True
-        assert vars(photonic_noc)["gdstk"] is fake_gdstk
 
 
 def test_power_budget_counts_failed_detector_paths() -> None:
@@ -87,3 +68,25 @@ def test_visualization_reports_truncated_waveguide_inventory() -> None:
     rendering = photonic_noc.visualize_photonic(design)
 
     assert "... and 1 more" in rendering
+
+
+@pytest.mark.parametrize("name", ["XOR", "bar", ""])
+def test_an_unknown_gate_is_refused_with_the_known_names(name: str) -> None:
+    """A gate without a phase shift would get the phase of a multiplication."""
+    with pytest.raises(ValueError, match=f"unknown photonic gate '{name}'; known gates: AND, MUL"):
+        photonic_noc.MZICompiler().compile_gate(name, [0, 1], 2)
+    gates = [{"type": name, "inputs": [0, 1], "output": 2}]
+    with pytest.raises(ValueError, match="unknown photonic gate"):
+        photonic_noc.SCToPhotonic().compile(np.eye(3, k=1), gate_specs=gates)
+
+
+def test_the_compiler_takes_a_channel_limit() -> None:
+    """More than 96 nodes need another limit, and a smaller one is kept as well."""
+    chain = np.eye(97, k=1)
+    with pytest.raises(ValueError, match="97 signals exceeds the max_channels cap of 96"):
+        photonic_noc.SCToPhotonic().compile(chain)
+    for limit in (0, 97):
+        design = photonic_noc.SCToPhotonic(max_channels=limit).compile(chain)
+        assert len({channel.wavelength_nm for channel in design.wdm_channels}) == 97
+    with pytest.raises(ValueError, match="cap of 2"):
+        photonic_noc.SCToPhotonic(max_channels=2).compile(np.eye(3, k=1))

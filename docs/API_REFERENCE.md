@@ -12177,15 +12177,15 @@ source : int
     Source node index.
 target : int
     Target node index.
-length_um : float
+length_um : float, default=100.0
     Physical length in micrometers.
-wavelength_nm : float
-    Operating wavelength (default 1550 nm).
-loss_db : float
+wavelength_nm : float, default=1550.0
+    Operating wavelength.
+loss_db : float, default=0.0
     Total insertion loss for this segment.
-n_crossings : int
+n_crossings : int, default=0
     Number of waveguide crossings.
-wg_type : WaveguideType
+wg_type : WaveguideType, default=WaveguideType.STRIP
     Waveguide geometry type.
 
 
@@ -12197,21 +12197,21 @@ via thermo-optic or electro-optic phase shifting.
 
 Attributes
 ----------
-gate_id : str
+gate_id : str, default=""
     Unique gate identifier.
-operation : str
-    Gate operation type (AND, OR, NOT, MUL, ADD).
-input_ports : list&#91;int&#93;
+operation : str, default="MUL"
+    Gate operation type (AND, OR, NOT, MUL, ADD, THRESHOLD).
+input_ports : list&#91;int&#93;, default=field(default_factory=list)
     Input waveguide port indices.
-output_port : int
+output_port : int, default=0
     Output waveguide port index.
-phase_shift_rad : float
+phase_shift_rad : float, default=0.0
     Applied phase shift in radians.
-arm_length_um : float
+arm_length_um : float, default=200.0
     MZI arm length in micrometers.
-insertion_loss_db : float
+insertion_loss_db : float, default=_MZI_INSERTION_LOSS_DB
     Total insertion loss.
-extinction_ratio_db : float
+extinction_ratio_db : float, default=20.0
     On/off extinction ratio.
 
 
@@ -12220,15 +12220,15 @@ Wavelength-division multiplexing channel.
 
 Attributes
 ----------
-channel_id : int
+channel_id : int, default=0
     Channel index.
-wavelength_nm : float
-    Center wavelength.
-bandwidth_nm : float
-    Channel bandwidth (default 0.8 nm for DWDM).
-signal_name : str
+wavelength_nm : float, default=1550.0
+    Centre wavelength.
+bandwidth_nm : float, default=0.8
+    Channel bandwidth.
+signal_name : str, default=""
     Associated SC signal name.
-power_dbm : float
+power_dbm : float, default=_LASER_POWER_DBM
     Launch power.
 
 
@@ -12237,19 +12237,19 @@ Complete photonic NoC design.
 
 Attributes
 ----------
-name : str
+name : str, default=""
     Design name.
-waveguides : list&#91;WaveguideSegment&#93;
+waveguides : list&#91;WaveguideSegment&#93;, default=field(default_factory=list)
     All waveguide segments.
-mzi_gates : list&#91;MZIGate&#93;
+mzi_gates : list&#91;MZIGate&#93;, default=field(default_factory=list)
     All MZI computing stages.
-wdm_channels : list&#91;WDMChannel&#93;
+wdm_channels : list&#91;WDMChannel&#93;, default=field(default_factory=list)
     WDM channel assignments.
-n_nodes : int
+n_nodes : int, default=0
     Number of processing element nodes.
-routing_table : dict&#91;tuple&#91;int, int&#93;, list&#91;int&#93;&#93;
-    Hop-by-hop routing table.
-total_area_um2 : float
+routing_table : Dict&#91;tuple&#91;int, int&#93;, list&#91;int&#93;&#93;, default=field(default_factory=dict)
+    Hop-by-hop routing table; the compiler leaves it empty.
+total_area_um2 : float, default=0.0
     Estimated chip area.
 
 
@@ -12260,10 +12260,10 @@ Uses a mesh topology with shortest-path (Manhattan) routing.
 
 Parameters
 ----------
-pitch_um : float
-    Node-to-node pitch in micrometers (default 250).
-loss_db_per_cm : float
-    Waveguide propagation loss (default 2.0 dB/cm).
+pitch_um : float, default=250.0
+    Node-to-node pitch in micrometers.
+loss_db_per_cm : float, default=_WAVEGUIDE_LOSS_DB_CM
+    Waveguide propagation loss, 2.0 dB/cm unless given.
 
 - **__init__**(pitch_um, loss_db_per_cm)
 - **route**(adjacency, node_labels)
@@ -12279,8 +12279,8 @@ Maps SC gates to photonic MZI operations:
 
 Parameters
 ----------
-arm_length_um : float
-    Default MZI arm length (default 200 μm).
+arm_length_um : float, default=200.0
+    MZI arm length in micrometers.
 
 - **__init__**(arm_length_um)
 - **compile_gate**(gate_type, input_ports, output_port, gate_id)
@@ -12293,13 +12293,13 @@ Assign WDM channels to SC signal paths.
 
 Parameters
 ----------
-base_wavelength_nm : float
-    Starting wavelength (default 1550.0 nm).
-channel_spacing_nm : float
-    Channel spacing (default 0.8 nm for 100 GHz DWDM).
-max_channels : int
+base_wavelength_nm : float, default=1550.0
+    Starting wavelength.
+channel_spacing_nm : float, default=0.8
+    Channel spacing; 0.8 nm is the grid of 100 GHz.
+max_channels : int, default=96
     Hard cap on the number of channels the assigner will emit.
-    Default 96 follows the ITU-T G.694.1 DWDM C-band grid at
+    96 follows the ITU-T G.694.1 DWDM C-band grid at
     50 GHz spacing (~0.4 nm). At the default 0.8 nm spacing the
     physical C-band (~1530-1565 nm, ~35 nm) only fits ~44
     channels — the cap protects callers from silently spilling
@@ -12307,18 +12307,12 @@ max_channels : int
     ``max_channels=0`` to disable) for multi-band (C+L+S)
     designs.
 
-Raises
-------
-ValueError
-    From :meth:`assign` when ``len(signal_names)`` exceeds
-    ``max_channels`` and ``max_channels > 0``.
-
 - **__init__**(base_wavelength_nm, channel_spacing_nm, max_channels)
 - **assign**(signal_names, power_dbm)
   - Assign a WDM channel to each signal.
 
 ### Class `PowerBudgetAnalyzer`
-Optical power budget and OSNR analysis.
+Optical power budget of every path.
 
 Computes end-to-end power budget for each path in the photonic
 circuit, flagging paths that exceed the detector sensitivity.
@@ -12331,12 +12325,15 @@ Top-level compiler: SC network → photonic NoC design.
 
 Parameters
 ----------
-pitch_um : float
-    Mesh pitch (default 250 μm).
-arm_length_um : float
-    MZI arm length (default 200 μm).
+pitch_um : float, default=250.0
+    Mesh pitch in micrometers.
+arm_length_um : float, default=200.0
+    MZI arm length in micrometers.
+max_channels : int, default=96
+    Largest number of wavelength channels, one for each node; 0 removes the limit. See
+    ``WDMAssigner``.
 
-- **__init__**(pitch_um, arm_length_um)
+- **__init__**(pitch_um, arm_length_um, max_channels)
 - **compile**(adjacency, node_labels, gate_specs, name)
   - Compile SC network into a photonic design.
 
@@ -12345,12 +12342,12 @@ Thermo-optic phase shifter model for MZI tuning.
 
 Parameters
 ----------
-heater_length_um : float
-    Heater length (default 100 μm).
-dn_dt : float
-    Thermo-optic coefficient (default 1.86e-4 K⁻¹ for Si).
-thermal_resistance_kw : float
-    Heater thermal resistance (default 10 K/mW).
+heater_length_um : float, default=100.0
+    Heater length in micrometers.
+dn_dt : float, default=1.86e-4
+    Thermo-optic coefficient per kelvin; the default is that of silicon.
+thermal_resistance_kw : float, default=10.0
+    Heater thermal resistance in kelvin per milliwatt.
 
 - **__init__**(heater_length_um, dn_dt, thermal_resistance_kw)
 - **power_for_phase**(phase_rad, wavelength_nm)
@@ -12363,8 +12360,8 @@ Analyze inter-channel crosstalk in WDM systems.
 
 Parameters
 ----------
-adjacent_xt_db : float
-    Adjacent-channel crosstalk (default -25 dB).
+adjacent_xt_db : float, default=-25.0
+    Crosstalk from one neighbouring channel in decibels.
 
 - **__init__**(adjacent_xt_db)
 - **analyze**(channels)
@@ -12381,12 +12378,17 @@ path : str
     Output file path.
 
 ### Function `visualize_photonic(design)`
-Generate ASCII visualization of a photonic design.
+Draw a photonic design as text.
+
+Parameters
+----------
+design : PhotonicCircuitDesign
+    Design to draw; at most ten waveguides and ten gates are listed.
 
 Returns
 -------
 str
-    Multi-line ASCII representation.
+    Several lines of text.
 
 ---
 

@@ -28,7 +28,7 @@ SC Network adjacency  →  Waveguide Router  →  MZI Compiler  →  Power Budge
 ```
 
 The output is a `PhotonicCircuitDesign` data class with a JSON exporter. There is
-no GDSII export (§8.2).
+no layout export (§8.2).
 
 This bridge does **not** simulate end-to-end SC bitstream computation
 in the optical domain. It produces a layout + power-budget analysis;
@@ -84,7 +84,9 @@ the two power levels; `_C_VACUUM`, `_SI_REFRACTIVE_INDEX` and
 
 ```python
 class SCToPhotonic:
-    def __init__(self, pitch_um: float = 250.0, arm_length_um: float = 200.0): ...
+    def __init__(
+        self, pitch_um: float = 250.0, arm_length_um: float = 200.0, max_channels: int = 96
+    ): ...
 
     def compile(
         self,
@@ -139,7 +141,7 @@ Maps an operation to a phase shift:
 - `compile_network(gates) -> list[MZIGate]` — each entry has the keys `type`,
   `inputs` and `output`
 
-Another operation name is not refused: it gets π/2.
+Upper and lower case count as the same name. Another name raises `ValueError`.
 
 ### 4.3 `WDMAssigner`
 
@@ -226,10 +228,9 @@ measured circuit.
 The module-level constants cannot be set through the API, except the waveguide loss
 (`WaveguideRouter`) and the power levels (`PowerBudgetAnalyzer`).
 
-### 8.2 No GDSII export
+### 8.2 No layout export
 
-The module imports `gdstk` when it is installed and never calls it. `export_photonic_json`
-is the only file output.
+`export_photonic_json` is the only file output; there is no GDSII file.
 
 ### 8.3 No physical-layer simulation
 
@@ -242,10 +243,11 @@ process variation.
 
 Routing assumes a 2-D mesh; there are no 3-D or via topologies.
 
-### 8.5 At most 96 nodes
+### 8.5 One channel for each node
 
-`SCToPhotonic.compile` gives every node a channel of its own and uses the default cap of
-`WDMAssigner`, so a matrix with more than 96 nodes raises `ValueError`.
+`SCToPhotonic.compile` gives every node a wavelength of its own. A matrix with more nodes than
+`max_channels`, 96 unless given, raises `ValueError`. `SCToPhotonic(max_channels=0)` removes the
+limit; the wavelengths then leave the C-band, which the design does not check.
 
 ---
 

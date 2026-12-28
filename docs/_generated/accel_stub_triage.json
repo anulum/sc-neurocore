@@ -2028,7 +2028,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 22,
+        "operators": 21,
         "basis": "b"
       },
       "stubs": [
@@ -2036,7 +2036,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/photonic_noc.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "232/263",
+          "verbatim_line_share": "231/263",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7694,7 +7694,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 12,
+        "operators": 22,
         "basis": "a"
       },
       "stubs": [
@@ -7702,7 +7702,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/hybrid_pipeline.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "32/52",
+          "verbatim_line_share": "5/52",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7711,7 +7711,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/hybrid_pipeline.jl",
           "rule": "header",
-          "verbatim_line_share": "16/54",
+          "verbatim_line_share": "4/54",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -7817,7 +7817,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/qec.jl",
           "rule": "header",
-          "verbatim_line_share": "34/121",
+          "verbatim_line_share": "28/121",
           "loaders": [],
           "named_by": [],
           "declared": null

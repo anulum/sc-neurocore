@@ -989,7 +989,7 @@ style.
 
 ### 17.2 Soft Import Pattern
 
-All external dependencies (NUPACK, gdstk, D-Wave Ocean) use try/except
+All external dependencies (NUPACK, D-Wave Ocean) use try/except
 with graceful fallback:
 
 ```python
