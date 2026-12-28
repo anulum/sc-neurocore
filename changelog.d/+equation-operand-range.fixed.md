@@ -15,8 +15,8 @@ equation and produce extra spikes or miss spikes. For example, in Q8.8 the
 AdEx capacitance 200 became −56 and the Poisson rate conversion factor
 0.001 became zero.
 
-The equation compiler now rejects these 21 combinations of bundled defaults
-and signed formats. They account for 168 of 1,608 compilation cases across
+The equation compiler now rejects these 22 combinations of bundled defaults
+and signed formats. They account for 176 of 1,608 compilation cases across
 Verilog, native IR, bit-true C and Rust in both function modes.
 
 All four targets ran the examples below in both function modes. Start with
@@ -28,7 +28,7 @@ workload before deployment.
 | Old format | Missing capacity | Example format | Affected model schemas |
 |---|---|---|---|
 | Q8.8 | More integer bits | Q9.8 | `adex`, `coba_lif`, `iqif`, `sc_four_state_glif`, `sc_resetting_mat` |
-| Q8.8 | More integer bits | Q16.16 | `izhikevich` |
+| Q8.8 | More integer bits | Q16.16 | `brunel_wang`, `izhikevich` |
 | Q8.8 | More fractional bits | Q8.9 | `hindmarsh_rose`, `ibarz_tanaka_map`, `rulkov_map`, `sc_upward_crossing_rulkov_map` |
 | Q8.8 | More fractional bits | Q8.11 | `compte_wm` |
 | Q8.8 | More fractional bits | Q16.16 | `connor_stevens`, `fitzhugh_rinzel`, `glif`, `hodgkin_huxley`, `pernarowski`, `poisson` |

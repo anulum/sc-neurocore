@@ -501,6 +501,7 @@ def test_v2_only_functions_require_an_explicit_profile(name: str) -> None:
     ("profile", "width", "field"),
     [
         ("adex", 16, "parameter C=200"),
+        ("brunel_wang", 16, "equation k1 literal=1000"),
         ("coba_lif", 16, "parameter c_m=200"),
         ("compte_wm", 16, "parameter g_nmda=0.000381"),
         ("connor_stevens", 16, "time step dt/6=0.00166"),

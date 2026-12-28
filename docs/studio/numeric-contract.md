@@ -36,8 +36,9 @@ and check the trajectory separately.
 
 Choose a format that also works for the operations in the model. For example,
 Q8.9 holds the stored values of the bundled Connor–Stevens and Hodgkin–Huxley
-models. The native compiler still cannot rule out division by zero in
-`v2` at that precision. The same issue affects the Medvedev map at Q13.9.
+models. At that precision the native compiler still cannot rule out division by
+zero, for Hodgkin–Huxley in `v2` and for Connor–Stevens in both function modes.
+The same issue affects the Medvedev map at Q13.9, in both modes too.
 Q16.16 allows all three models to generate Verilog, native IR and bit-true
 C and Rust source in both function modes.
 
