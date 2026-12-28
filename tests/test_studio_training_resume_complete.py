@@ -239,12 +239,15 @@ GENERATORS = "rng_state"
         (GENERATORS, 2, ("python", "version"), "state of the python generator is 'damaged'"),
         (GENERATORS, "0", ("python", "gauss_next"), "state of the python generator is 'damaged'"),
         (GENERATORS, NAN, ("python", "gauss_next"), "state of the python generator is 'damaged'"),
+        (GENERATORS, 1, ("python", "gauss_next"), "state of the python generator is 'damaged'"),
         (GENERATORS, [1, 2], ("python", "keys"), "state of the python generator is 'damaged'"),
         (GENERATORS, [0] * 625, ("python", "keys"), "state of the python generator is 'damaged'"),
         (GENERATORS, 2**32 + 5, ("python", "keys", 3), "of the python generator is 'damaged'"),
         (GENERATORS, 625, ("python", "keys", 624), "state of the python generator is 'damaged'"),
         (OPTIMISER, None, ("param_groups",), "resume param_groups is 'absent'"),
         (OPTIMISER, [], ("param_groups",), "optimiser state is 'incomplete'"),
+        (OPTIMISER, 5, ("param_groups",), "optimiser state is 'incomplete'"),
+        (OPTIMISER, ({},), ("param_groups",), "optimiser state is 'incomplete'"),
         (OPTIMISER, None, ("param_groups", 0, "params"), "needs 'the same params'"),
         (OPTIMISER, None, ("param_groups", 0, "lr"), "needs 'the same lr'"),
         (OPTIMISER, None, ("param_groups", 0, "betas"), "needs 'the same betas'"),
@@ -266,7 +269,10 @@ GENERATORS = "rng_state"
         (OPTIMISER, torch.tensor(NAN), ("state", 1, "step"), "optimiser state is 'not finite'"),
         (OPTIMISER, torch.tensor(1), ("state", 0, "step"), "state is 'torch.int64 ()' but"),
         (OPTIMISER, torch.full((3,), NAN), ("state", 1, "exp_avg"), "state is 'not finite' but"),
+        (OPTIMISER, NAN, ("state", 1, "exp_avg", 1), "state is 'not finite' but"),
+        (OPTIMISER, float("inf"), ("state", 1, "exp_avg_sq", 1), "state is 'not finite' but"),
         (OPTIMISER, torch.full((3,), -1.0), ("state", 1, "exp_avg_sq"), "state is 'negative'"),
+        (OPTIMISER, -1e-9, ("state", 1, "exp_avg_sq", 1), "state is 'negative'"),
         (
             OPTIMISER,
             torch.full((3,), 1e300, dtype=torch.float64),
@@ -285,11 +291,25 @@ GENERATORS = "rng_state"
 def test_a_position_without_a_part_is_refused_before_anything_changes(
     part: str, value: object, path: tuple[Any, ...], named: str
 ) -> None:
-    """The missing part is named, and the optimiser and the generators stay as they were."""
+    """The missing part is named, and the optimiser and the generators stay as they were.
+
+    Parameters
+    ----------
+    part : str
+        The table of the saved position that is damaged.
+    value : object
+        What it holds instead, or ``None`` where the entry is taken out.
+    path : tuple[Any, ...]
+        The entry.
+    named : str
+        What the refusal says.
+    """
     saved = _captured(_optimiser())
     table = getattr(saved, part)
     damaged = _without(table, *path) if value is None else _with(table, value, *path)
     fresh = _optimiser()
+    # A step more than the saved one: moments loaded before the refusal would be seen.
+    fresh.step()
     before = copy.deepcopy(fresh.state_dict())
     random.seed(1)
     np.random.seed(1)
@@ -304,6 +324,35 @@ def test_a_position_without_a_part_is_refused_before_anything_changes(
     assert _draws() == expected
     assert same_state(fresh.state_dict(), before)
     assert public_job_error(job_failure(refused.value)) == TRAINING_RESUME_INCOMPLETE
+    assert worker_refusal_code(refused.value) == "training_resume_incomplete"
+
+
+@pytest.mark.parametrize("payload", [[1], "position", 5, None, {}])
+def test_a_position_that_is_no_table_is_refused(payload: Any) -> None:
+    """A checkpoint may hold any value where its position belongs.
+
+    Parameters
+    ----------
+    payload : Any
+        What stands in place of the position.
+    """
+    with pytest.raises(TrainingResumeMismatch, match="absent"):
+        resume_state_from_payload(payload)
+
+
+@pytest.mark.parametrize("generator", ["numpy", "python"])
+def test_the_largest_word_of_a_generator_is_a_word(generator: str) -> None:
+    """Every 32-bit number may stand in the state of a generator.
+
+    Parameters
+    ----------
+    generator : str
+        The generator whose state holds it.
+    """
+    optimiser = _optimiser()
+    saved = _captured(optimiser)
+    state = _with(saved.rng_state, 2**32 - 1, generator, "keys", 3)
+    assert _apply(replace(saved, rng_state=state), optimiser) == 1
 
 
 def test_a_whole_position_is_restored_and_a_setting_of_a_newer_torch_does_not_matter() -> None:
@@ -451,6 +500,46 @@ def test_a_direct_caller_with_another_global_generator_is_told_so() -> None:
     assert refused.value.actual == "PCG64"
 
 
+@pytest.mark.parametrize("model_kind", ["spiking", "qcfs_conversion"])
+def test_a_run_names_the_data_that_it_is_judged_on(
+    tmp_path: Path, mnist: Path, model_kind: str
+) -> None:
+    """Another label of the evaluation makes other data for both kinds of a run.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory of the two runs.
+    mnist : Path
+        The files that they read.
+    model_kind : str
+        What is trained.
+    """
+    labels = mnist / "t10k-labels-idx1-ubyte"
+    named = []
+    for number in range(2):
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        job = TrainingJob({**TRAINING, "model_kind": model_kind}, job_id=f"run-{number}")
+        job.run_blocking(
+            StudioJobContext(
+                job_id=job.id,
+                work_dir=folder,
+                cancel_event=threading.Event(),
+                max_artifact_bytes=50_000_000,
+            )
+        )
+        begun = job.metrics.get_nowait()
+        assert begun["event"] == "config"
+        named.append(begun["data"]["dataset_fingerprint"])
+        content = bytearray(labels.read_bytes())
+        content[-1] = (content[-1] + 1) % 10
+        labels.write_bytes(content)
+    assert named[0] != named[1]
+    assert all(name.startswith("sha256:") for name in named)
+    assert "sha256:unavailable" not in named
+
+
 class Rows:
     """A data set that hands out its samples one by one."""
 
@@ -476,6 +565,41 @@ def test_every_sample_of_every_loader_counts() -> None:
     assert dataset_fingerprint(first) == dataset_fingerprint(again) != dataset_fingerprint(second)
     assert dataset_fingerprint(first, second) != dataset_fingerprint(second, first)
     assert dataset_fingerprint(first, object()) == "sha256:unavailable"
+
+
+def test_the_size_of_a_batch_counts() -> None:
+    """The same samples in other batches give other steps."""
+    rows = Rows([(torch.tensor([float(place)]), place) for place in range(6)])
+    two, three = (
+        dataset_fingerprint(torch.utils.data.DataLoader(rows, batch_size=size)) for size in (2, 3)
+    )
+    assert two != three
+
+
+class HalfStored(Rows):
+    """A data set whose inputs are a tensor and whose labels are a list."""
+
+    data = torch.ones(3)
+    targets = [1]
+
+
+def test_a_data_set_with_one_stored_tensor_is_read_sample_by_sample() -> None:
+    """Its tensor alone does not say what it serves."""
+    one, other = (
+        dataset_fingerprint(torch.utils.data.DataLoader(HalfStored([(torch.tensor([value]), 0)])))
+        for value in (0.0, 1.0)
+    )
+    assert one != other
+
+
+def test_the_type_of_an_array_counts() -> None:
+    """The same bytes as numbers of another type are other values."""
+    content = np.array([1, 2], dtype=np.int64)
+    prints = {
+        dataset_fingerprint(torch.utils.data.DataLoader(Rows([content.view(kind)])))
+        for kind in ("int32", "uint32", "float32")
+    }
+    assert len(prints) == 3
 
 
 @pytest.mark.parametrize(
@@ -532,8 +656,14 @@ def test_the_borders_between_samples_count() -> None:
 
 @pytest.mark.parametrize(
     "sample",
-    [object(), np.array([object()]), [1, {2}], torch.ones(3, dtype=torch.bfloat16)],
-    ids=["object", "array-of-objects", "set", "type-without-an-array"],
+    [
+        object(),
+        np.array([object()]),
+        [1, {2}],
+        torch.ones(3, dtype=torch.bfloat16),
+        torch.ones(2, dtype=torch.complex64).conj(),
+    ],
+    ids=["object", "array-of-objects", "set", "type-without-an-array", "unresolved-conjugate"],
 )
 def test_a_sample_of_an_unknown_kind_makes_the_data_unnamed(sample: Any) -> None:
     """Such data can be trained on, but no later run can show that it has the same."""
@@ -553,3 +683,38 @@ def test_the_transform_of_stored_tensors_counts(mnist: Path) -> None:
         for transform in (plain, transforms.ToTensor(), shifted)
     )
     assert dataset_fingerprint(one) == dataset_fingerprint(same) != dataset_fingerprint(other)
+
+
+class Shifted:
+    """A transform of labels that says by how much it moves them."""
+
+    def __init__(self, distance: int) -> None:
+        self._distance = distance
+
+    def __call__(self, label: int) -> int:
+        """Return the moved label."""
+        return (label + self._distance) % 10
+
+    def __repr__(self) -> str:
+        """Name the transform with its distance."""
+        return f"Shifted({self._distance})"
+
+
+def test_the_transform_of_stored_labels_counts(mnist: Path) -> None:
+    """The same files with other labels are other data.
+
+    Parameters
+    ----------
+    mnist : Path
+        The files.
+    """
+    from torchvision import datasets
+
+    root = str(mnist.parents[1])
+    one, same, other = (
+        dataset_fingerprint(
+            torch.utils.data.DataLoader(datasets.MNIST(root, target_transform=Shifted(distance)))
+        )
+        for distance in (1, 1, 2)
+    )
+    assert one == same != other
