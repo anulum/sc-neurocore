@@ -2782,9 +2782,9 @@ wcwidth==0.9.6 \
     --hash=sha256:f5abf60c3663c16585af59769d54413db6325e74e5bce43708c99cf61e4c85fc \
     --hash=sha256:fa1f2b5e307ddaa6ca2aa2d8ecc035a1770cc7ce50589a27f7eba007748498e2
     # via prompt-toolkit
-webcolors==26.12.0 \
-    --hash=sha256:dfc3030135848330f096f3a126b0666aa3cb25ba7c2cbd65a49e58f5f76eb3ea \
-    --hash=sha256:eae3e939bd63ad0416a3e10b862fe8a925a2e02feff9ff7be29f593597c9c050
+webcolors==26.12.1 \
+    --hash=sha256:e4a3403af39480235f5ff5f8419f45c1d6979ceb928b54fbf49d08796df868d3 \
+    --hash=sha256:ebe6cfbd9bf586f2f5c5a8e6708655955292c71f55adbaaa22a200522fa0eab4
     # via jsonschema
 websocket-client==1.9.2 \
     --hash=sha256:0fcb57545848be86992e128218fd96dd87a6769ffdb1a968dff79632b85604d0 \
