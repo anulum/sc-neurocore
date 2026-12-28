@@ -19,6 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 _ENTITIES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"})
 _MAX_SVG_DIMENSION = 16384
 _MAX_LABEL_CHARACTERS = 10
+_SAMPLE_SIDE = 4
 
 
 COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ce93d8"]
@@ -154,6 +155,26 @@ def _described(description: str) -> list[str]:
     return [f"<desc>{description.translate(_ENTITIES)}</desc>"] if description else []
 
 
+def _trace(
+    time: list[float],
+    values: list[float],
+    to_x: Callable[[float], float],
+    to_y: Callable[[float], float],
+    colour: str,
+) -> Iterator[str]:
+    """Draw one series, keeping the sample coordinates even when no segment joins them."""
+    pts = " ".join(f"{to_x(time[i]):.1f},{to_y(values[i]):.1f}" for i in _plot_indices(values))
+    yield f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.5"/>'
+    if len(values) == 1:
+        # A one-point polyline has no segment to paint. Match the browser export.
+        x = to_x(time[0]) - _SAMPLE_SIDE / 2
+        y = to_y(values[0]) - _SAMPLE_SIDE / 2
+        yield (
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{_SAMPLE_SIDE}" '
+            f'height="{_SAMPLE_SIDE}" fill="{colour}"/>'
+        )
+
+
 def traces_to_svg(
     time: list[float],
     states: dict[str, list[float]],
@@ -272,10 +293,7 @@ def traces_to_svg(
 
     # Traces (downsampled to <=2000 points)
     for vi, name in enumerate(var_names):
-        values = states[name]
-        pts = " ".join(f"{to_x(time[i]):.1f},{to_y(values[i]):.1f}" for i in _plot_indices(values))
-        colour = COLORS[vi % len(COLORS)]
-        lines.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
+        lines.extend(_trace(time, states[name], to_x, to_y, COLORS[vi % len(COLORS)]))
 
     # Spikes, all of them, with their number
     if spike_times_ms is None and spikes is not None:

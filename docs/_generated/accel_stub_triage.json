@@ -4890,7 +4890,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/jax_dense_layer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "4/22",
+          "verbatim_line_share": "3/22",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4899,7 +4899,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/layers/jax_dense_layer.jl",
           "rule": "header",
-          "verbatim_line_share": "4/40",
+          "verbatim_line_share": "3/40",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9767,7 +9767,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 10,
+        "operators": 11,
         "basis": "a"
       },
       "stubs": [
@@ -9832,7 +9832,7 @@
         "numeric": [
           "pure numeric calls with multiplicative operators"
         ],
-        "operators": 4,
+        "operators": 3,
         "basis": "b"
       },
       "stubs": [
@@ -9896,7 +9896,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 27,
+        "operators": 29,
         "basis": "b"
       },
       "stubs": [

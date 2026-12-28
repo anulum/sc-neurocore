@@ -14,6 +14,7 @@ import math
 import re
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 from starlette.testclient import TestClient
@@ -235,3 +236,39 @@ def test_progress_websocket_closes_when_policy_audit_fails(tmp_path: Path) -> No
 
     assert exc_info.value.code == 1011
     assert not (audit / "studio.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    ("model", "positions"),
+    [
+        ("SCLapicqueLIFNeuron", {"#4fc3f7": 190.0}),
+        ("AdExNeuron", {"#4fc3f7": 360.0, "#81c784": 20.0}),
+    ],
+)
+def test_svg_paints_each_isolated_state(
+    tmp_path: Path, model: str, positions: dict[str, float]
+) -> None:
+    """One step needs a visible mark at each state, two steps already draw a segment."""
+    request = {"name": model, "current": 1.0, "protocol": "constant", "dt": 0.1}
+    with _client(tmp_path) as client:
+        for steps in (1, 2):
+            response = client.post("/api/export/svg", json={**request, "duration": steps * 0.1})
+            assert response.status_code == 200, response.text
+            figure = ElementTree.fromstring(response.content)
+            traces = figure.findall("{http://www.w3.org/2000/svg}polyline")
+            assert len(traces) == len(positions)
+            assert all(len(trace.attrib["points"].split()) == steps for trace in traces)
+            marks = [
+                item.attrib
+                for item in figure.findall("{http://www.w3.org/2000/svg}rect")
+                if item.get("fill") in positions
+            ]
+            if steps == 2:
+                assert not marks
+                continue
+            assert len(marks) == len(positions)
+            assert {mark["fill"] for mark in marks} == positions.keys()
+            for mark in marks:
+                assert float(mark["width"]) == float(mark["height"]) == 4
+                assert float(mark["x"]) + 2 == 60
+                assert float(mark["y"]) + 2 == positions[mark["fill"]]

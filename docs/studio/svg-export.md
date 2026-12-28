@@ -58,6 +58,9 @@ The generated SVG:
 
 ## Downsampling
 
+For a run with one sample, both the browser and the server draw a four-pixel
+square centred on each state value in its trace colour.
+
 The polylines use the display projection. Above 5,000 simulation steps the
 server reduces the trace for plotting. Both SVG renderers keep up to 2,000
 points per state. For longer display traces they keep the first and last
