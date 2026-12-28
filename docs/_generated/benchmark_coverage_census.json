@@ -4649,7 +4649,9 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "pyproject.toml",
+        "requirements/maturin.txt"
       ],
       "currency": "outdated",
       "name": "spike_raster_examples.json"
@@ -4681,7 +4683,10 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "pyproject.toml",
+        "requirements/hub.txt",
+        "requirements/maturin.txt"
       ],
       "currency": "outdated",
       "name": "waveform_container_quality.json"
@@ -4707,7 +4712,9 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "pyproject.toml",
+        "requirements/maturin.txt"
       ],
       "currency": "outdated",
       "name": "waveform_example.json"
@@ -4724,6 +4731,9 @@
         "Cargo.lock",
         "engine/Cargo.toml",
         "engine/src/analysis/waveform.rs",
+        "pyproject.toml",
+        "requirements/hub.txt",
+        "requirements/maturin.txt",
         "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/network/population.py",
         "src/sc_neurocore/network/stimulus.py"

@@ -7,5 +7,5 @@
 # SC-NeuroCore — the oldest base dependencies pyproject.toml accepts, and what runs the tests on them
 pytest==9.2.0
 pytest-xdist==3.9.0
-hypothesis==6.178.0
+hypothesis==6.179.0
 filelock==4.7.0

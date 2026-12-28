@@ -539,9 +539,9 @@ tomli==2.5.0 \
     --hash=sha256:f79203b3965b4000e91808aaa7c040206093f2b8bf86f455982f2274c9ccf442 \
     --hash=sha256:fd4dc129784e0c5335bd4e61dfcc4487499a013419e655cf2da1d091b7e0efdc
     # via -r requirements/lint.in
-types-defusedxml==0.7.0.20260504 \
-    --hash=sha256:2ab2828a3f97111ba1c16cee273ad4124a831fc9198c41bf8368ff6ea48ad300 \
-    --hash=sha256:a959e3a0a43b93e464bd625d91ec9193a2703ddc10443bdd627792485fae0b10
+types-defusedxml==0.7.0.20261226 \
+    --hash=sha256:c08b7a1da8ba7ad404b78dfbd70a13cf110d8a28341f03423573d61d238bff43 \
+    --hash=sha256:c383af62864f9d1e54855cf7ed6257df639d756e00e3732202ea492e505cec5a
     # via -r requirements/lint.in
 types-setuptools==84.2.0.20261204 \
     --hash=sha256:3965c19fe0184d73df7f3b1852e284491233b9b091ee036f0c26b80544c51762 \

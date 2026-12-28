@@ -1,0 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — changelog fragment
+-->
+
+The Python locks take the releases that came out in the last week of December, among them FastAPI 0.169.1, annotated-types
+0.9.0, coverage 7.18.1, Hypothesis 6.179.0, maturin 1.17.1 and juliacall 0.9.38. The snapshot tests run with syrupy 8.0.1.
+No package is lowered.
