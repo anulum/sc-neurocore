@@ -87,7 +87,7 @@ no measured accuracy figures for it.
 | Python models | **183 lazy-loaded classes / 176 source modules** |
 | Rust/compiled models | **208 Rust PyO3 wrappers / 180-model NetworkRunner** |
 | Neuromorphic-hardware neuron models | Loihi (CUBA, Loihi 2), TrueNorth, SpiNNaker (LIF, SpiNNaker 2), Akida, BrainScaleS AdEx, DYNAP-SE DPI |
-| Formal verification | **94 SymbiYosys proof jobs and 639 formal statements (430 assert, 135 assume, 74 cover)** |
+| Formal verification | **95 SymbiYosys proof jobs and 656 formal statements (439 assert, 139 assume, 78 cover)** |
 | Train-to-FPGA export | **Yes** |
 
 ## IQIF signed-integer polyglot batch loop

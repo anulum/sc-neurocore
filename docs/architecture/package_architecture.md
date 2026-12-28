@@ -65,7 +65,7 @@ graph TD
         K --> L[Verilog RTL<br/>AXI-Lite + LIF Core]
         K2 --> L
         L --> M[FPGA Bitstream<br/>Xilinx / Intel]
-        L --> V[Formal Verification<br/>94 proof jobs · catalogue + legacy]
+        L --> V[Formal Verification<br/>95 proof jobs · catalogue + legacy]
     end
 
     subgraph "Domain Bridges (optional)"
@@ -145,12 +145,12 @@ hdl/
   sc_event_neuron.v           -- Event-triggered LIF (membrane updates on events and leak ticks)
   sc_aer_router.v             -- AER event distribution to target neurons
   tb_sc_*.v                   -- Self-checking simulation testbenches
-  formal/ (94 proof jobs)     -- catalogue model checks + legacy SC cores
+  formal/ (95 proof jobs)     -- catalogue model checks + legacy SC cores
 ```
 
-Formal verification inventory: **94 SymbiYosys proof jobs and 639 formal
-statements (430 assert, 135 assume, 74 cover)** in `hdl/formal/` and the inline
-top-wrapper properties (22 non-catalogue jobs + **72 catalogue jobs** under
+Formal verification inventory: **95 SymbiYosys proof jobs and 656 formal
+statements (439 assert, 139 assume, 78 cover)** in `hdl/formal/` and the inline
+top-wrapper properties (23 non-catalogue jobs + **72 catalogue jobs** under
 `hdl/formal/catalogue/`). This counts unique job configurations and statements,
 including the inline `FORMAL` block in `hdl/sc_neurocore_top.v`; it is not a
 count of qualified passing results. Full qualification remains incomplete,
