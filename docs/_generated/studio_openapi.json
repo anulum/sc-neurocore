@@ -3506,6 +3506,30 @@
         "title": "PresetDefaultFlowVerifyRequest",
         "type": "object"
       },
+      "PresetRunErrorResponse": {
+        "description": "Explain a refused preset run or identify invalid fields in its request.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RequestValidationErrorItem"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "PresetRunErrorResponse",
+        "type": "object"
+      },
       "ProjectDataset": {
         "additionalProperties": false,
         "description": "Server-created association of an actor-owned import with a saved project revision.",
@@ -8171,11 +8195,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/PresetRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request fields or a refused run. An unknown action ID in action_overrides stops the whole run before any action starts."
           }
         },
         "summary": "Api Preset Actions Execute All"
@@ -8512,11 +8536,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/PresetRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request fields or a refused run. An unknown action ID in action_overrides stops the whole run before any action starts."
           }
         },
         "summary": "Api Preset Default Flow Run"
@@ -8561,11 +8585,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/PresetRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request fields or a refused run. An unknown action ID in action_overrides stops the whole run before any action starts."
           }
         },
         "summary": "Api Preset Default Flow Run From Contract"
@@ -8610,11 +8634,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/PresetRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request fields or a refused run. An unknown action ID in action_overrides stops the whole run before any action starts."
           }
         },
         "summary": "Api Preset Default Flow Run Guarded"

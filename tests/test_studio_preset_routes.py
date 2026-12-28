@@ -16,7 +16,7 @@ holds the curated actions to the shape that keeps them unreachable:
 - an action without a payload template, refused with 422 by the resolve,
   execute and execute-all routes and by the default flow;
 - an action whose identifier is not a string, skipped by execute-all and
-  refused by the default flow;
+  the default flow;
 - an action without a method, kept as ``None`` in the default-flow plan;
 - an action whose endpoint the execute route cannot run, refused by it.
 """
@@ -72,6 +72,141 @@ def valid_run(client: TestClient) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
+    "route",
+    [
+        "actions/execute-all",
+        "default-flow/run",
+        "default-flow/run-guarded",
+        "default-flow/run-from-contract",
+    ],
+)
+def test_unknown_action_override_never_runs_defaults(
+    client: TestClient, valid_contract: dict[str, Any], route: str
+) -> None:
+    """Reject a mistyped action even with a verified plan, then apply the corrected setting."""
+    endpoint = f"/api/presets/fpga_precision/{route}"
+    request = {
+        "default-flow/run-guarded": valid_contract["guarded_run_request_template"],
+        "default-flow/run-from-contract": {"contract": valid_contract},
+    }.get(route, {})
+    target = {"target_error_percent": 7}
+    typo = "auto_tune_adaptive_precisio"
+    action = "auto_tune_adaptive_precision"
+    refused = client.post(endpoint, json={**request, "action_overrides": {typo: target}})
+    assert refused.status_code == 422
+    assert refused.json() == {
+        "detail": f"Unknown action IDs in action_overrides: '{typo}'. "
+        f"Available action IDs: {action}, generate_adaptive_precision_formal_bundle."
+    }
+
+    invalid = client.post(endpoint, json={**request, "action_overrides": []})
+    assert invalid.status_code == 422
+    [field] = invalid.json()["detail"]
+    assert field["loc"] == ["body", "action_overrides"]
+    assert field["msg"] and field["type"]
+
+    document = client.get("/openapi.json").json()
+    operation = document["paths"]["/api/presets/{preset_id}/" + route]["post"]
+    error = operation["responses"]["422"]["content"]["application/json"]["schema"]
+    response = document["components"]["schemas"][error["$ref"].split("/")[-1]]
+    alternatives = response["properties"]["detail"]["anyOf"]
+    assert {"type": "string"} in alternatives
+    [fields] = [choice for choice in alternatives if choice["type"] == "array"]
+    assert fields["items"]["$ref"].endswith("/RequestValidationErrorItem")
+
+    mixed = client.post(
+        endpoint, json={**request, "action_overrides": {action: target, typo: target}}
+    )
+    assert mixed.status_code == 422
+    assert mixed.json() == refused.json()
+
+    bad_parameter = client.post(
+        endpoint, json={**request, "action_overrides": {action: {"target_error_percen": 7}}}
+    )
+    assert bad_parameter.status_code == 422
+    assert bad_parameter.json() == {"detail": "Invalid input"}
+
+    omitted = {key: value for key, value in request.items() if key != "action_overrides"}
+    implicit = client.post(endpoint, json=omitted)
+    explicit = client.post(endpoint, json={**omitted, "action_overrides": {}})
+    assert implicit.status_code == explicit.status_code == 200
+    defaults = implicit.json()
+    empty = explicit.json()
+    for response in (defaults, empty):
+        response.pop("execution_time_ms", None)
+        assert response["executed_count"] == 2
+        assert response["results"][0]["resolved_action"]["payload"]["target_error_percent"] == 6
+    assert defaults == empty
+
+    corrected = client.post(endpoint, json={**request, "action_overrides": {action: target}})
+    assert corrected.status_code == 200
+    tuning, bundle = corrected.json()["results"]
+    assert tuning["action_id"] == action
+    assert tuning["resolved_action"]["payload"]["target_error_percent"] == 7
+    assert bundle["resolved_action"]["payload"]["target_error_percent"] == 6
+
+
+@pytest.mark.parametrize(
+    ("saved", "message"),
+    [
+        (
+            {"auto_tune_adaptive_precisio": {"target_error_percent": 7}},
+            "Unknown action IDs in action_overrides: 'auto_tune_adaptive_precisio'. "
+            "Available action IDs: auto_tune_adaptive_precision, generate_adaptive_precision_formal_bundle.",
+        ),
+        ({"auto_tune_adaptive_precision": {"target_error_percent": 7}}, "Move action_overrides"),
+        (["auto_tune_adaptive_precision"], "Move action_overrides"),
+    ],
+)
+def test_saved_contract_cannot_hide_overrides(
+    client: TestClient, valid_contract: dict[str, Any], saved: object, message: str
+) -> None:
+    """Refuse settings saved inside the plan template instead of the run request."""
+    contract = deepcopy(valid_contract)
+    contract["guarded_run_request_template"]["action_overrides"] = saved
+    response = client.post(
+        "/api/presets/fpga_precision/default-flow/run-from-contract", json={"contract": contract}
+    )
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+
+
+@pytest.mark.parametrize("route", ["actions/execute-all", "default-flow/run"])
+def test_unknown_action_overrides_precede_payload_resolution(
+    client: TestClient, route: str
+) -> None:
+    """Name every unknown action before resolving even the first invalid tuning target."""
+    response = client.post(
+        f"/api/presets/fpga_precision/{route}",
+        json={
+            "action_overrides": {
+                "auto_tune_adaptive_precision": {"target_error_percent": 11},
+                "tuning": {},
+                "bundle": {},
+            }
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Unknown action IDs in action_overrides: 'bundle', 'tuning'. "
+        "Available action IDs: auto_tune_adaptive_precision, generate_adaptive_precision_formal_bundle."
+    )
+
+
+def test_unknown_action_override_on_preset_without_actions(client: TestClient) -> None:
+    """Explain why a tuning override cannot apply to the threshold experiment."""
+    response = client.post(
+        "/api/presets/threshold/actions/execute-all",
+        json={"action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7}}},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Unknown action IDs in action_overrides: 'auto_tune_adaptive_precision'. "
+        "This preset has no executable actions."
+    )
+
+
+@pytest.mark.parametrize(
     "overrides",
     [
         {"unknown": 1},
@@ -95,6 +230,7 @@ def test_preset_action_resolve_rejects_invalid_overrides(
 @pytest.mark.parametrize(
     ("method", "route", "payload"),
     [
+        ("get", "/api/presets/missing", None),
         ("get", "/api/presets/missing/actions", None),
         ("post", "/api/presets/missing/actions/action/resolve", {"overrides": {}}),
         ("post", "/api/presets/missing/actions/action/execute", {"overrides": {}}),
@@ -140,10 +276,11 @@ def test_preset_subroutes_reject_missing_preset(
     route: str,
     payload: dict[str, Any] | None,
 ) -> None:
-    """Return the declared missing-preset response across preset subroutes."""
+    """Identify the absent preset on both the lookup and the action routes."""
     response = client.get(route) if method == "get" else client.post(route, json=payload)
 
     assert response.status_code == 404
+    assert response.json() == {"detail": "Preset 'missing' not found"}
 
 
 @pytest.mark.parametrize("suffix", ["resolve", "execute"])
@@ -160,7 +297,7 @@ def test_preset_action_routes_reject_missing_action(
     assert response.status_code == 404
 
 
-def test_every_curated_preset_action_is_well_formed() -> None:
+def test_every_curated_preset_action_is_well_formed(client: TestClient) -> None:
     """Hold every curated action to the shape the action and flow routes rely on.
 
     The routes keep guards for an action without a string identifier, a method,
@@ -174,6 +311,7 @@ def test_every_curated_preset_action_is_well_formed() -> None:
         for action in get_preset_actions(str(preset["id"]))
     ]
 
+    routes = client.get("/openapi.json").json()["paths"]
     assert actions, "the catalogue declares at least one studio action"
     for preset_id, action in actions:
         assert isinstance(action["id"], str) and action["id"], (preset_id, action)
@@ -181,6 +319,14 @@ def test_every_curated_preset_action_is_well_formed() -> None:
         assert action["endpoint"] in EXECUTABLE_ENDPOINTS, (preset_id, action)
         assert isinstance(action["payload_template"], dict), (preset_id, action)
         assert get_preset_action(preset_id, action["id"]) == action
+        method, path = action["method"], action["endpoint"]
+        assert method.lower() in routes[path], (preset_id, action)
+        result = client.request(method, path, json=action["payload_template"])
+        assert result.status_code == 200, (preset_id, action, result.text)
+        if path == "/api/adaptive-precision/auto-tune":
+            assert result.json()["assignments"]
+        else:
+            assert result.json()["formal_manifest_json"]
     for preset in PRESETS:
         identifiers = [action["id"] for action in get_preset_actions(str(preset["id"]))]
         assert len(identifiers) == len(set(identifiers)), preset["id"]

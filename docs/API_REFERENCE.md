@@ -62704,6 +62704,10 @@ StudioJobCancelled
 
 ## Module `studio.api.presets`
 
+### Class `PresetRunErrorResponse`
+Explain a refused preset run or identify invalid fields in its request.
+
+
 ### Function `build_presets_router(context)`
 Build the preset and default-flow router over shared Studio runtime state.
 

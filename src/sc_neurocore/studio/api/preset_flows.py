@@ -15,6 +15,8 @@ import json
 import time
 from typing import Any
 
+from fastapi import HTTPException
+
 from sc_neurocore.studio.api.adaptive_precision import (
     _PRECISION_REQUEST_MODELS,
     _execute_resolved_preset_action,
@@ -70,6 +72,35 @@ def _default_flow_actions(preset_id: str) -> list[dict[str, Any]]:
         for action in actions
         if _is_executable_preset_action_endpoint(action.get("endpoint"))
     ]
+
+
+def _validate_action_ids(
+    actions: list[dict[str, Any]], action_overrides: dict[str, dict[str, Any]]
+) -> None:
+    """Reject unknown override targets before resolving or running any action."""
+    available = {action_id for action in actions if isinstance(action_id := action.get("id"), str)}
+    unknown = action_overrides.keys() - available
+    if unknown:
+        names = ", ".join(repr(name) for name in sorted(unknown))
+        guidance = (
+            f"Available action IDs: {', '.join(sorted(available))}."
+            if available
+            else "This preset has no executable actions."
+        )
+        raise HTTPException(422, f"Unknown action IDs in action_overrides: {names}. {guidance}")
+
+
+def _validate_contract_template(preset_id: str, guarded: dict[str, Any]) -> None:
+    """Keep run settings outside the saved plan so none can be silently ignored."""
+    saved = guarded.get("action_overrides", {})
+    if saved != {}:
+        if isinstance(saved, dict):
+            _validate_action_ids(_default_flow_actions(preset_id), saved)
+        raise HTTPException(
+            422,
+            "Move action_overrides out of the contract template and put it "
+            "next to contract in the run request.",
+        )
 
 
 def _build_default_flow_plan_payload(preset_id: str) -> dict[str, Any]:
@@ -132,6 +163,7 @@ def _execute_default_flow_with_overrides(
 ) -> dict[str, Any]:
     started = time.perf_counter()
     actions = _default_flow_actions(preset_id)
+    _validate_action_ids(actions, action_overrides)
     results: list[dict[str, Any]] = []
     action_order: list[str] = []
     for action in actions:

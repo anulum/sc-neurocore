@@ -38,13 +38,41 @@ exists in the checkout.
 | Synthesis and hardware handoff | `/api/synth*`, `/api/pipeline/run` |
 | Design and training | project, graph, training, export, and progress routes |
 
-Regenerate after an intentional API change:
+## Preset action settings
+
+Use `GET /api/presets/{preset_id}/actions` to look up the action IDs and
+their request templates. For instance, to change the tuning target in
+`POST /api/presets/fpga_precision/default-flow/run`, send this request body.
+
+```json
+{
+  "action_overrides": {
+    "auto_tune_adaptive_precision": {"target_error_percent": 7}
+  }
+}
+```
+
+The same settings work with `actions/execute-all`, `default-flow/run-guarded`
+and `default-flow/run-from-contract` under the same preset. Keep the plan
+and its fingerprints for a guarded run. For a saved contract, put
+`action_overrides` alongside `contract` in the request and leave the
+settings in `guarded_run_request_template` empty. Omitting the field or
+sending an empty object selects the defaults.
+
+If even one action ID is unknown, Studio returns HTTP 422 before starting
+any action. Read the text in `detail` for the unrecognised IDs and the
+available choices. When the request body itself has the wrong shape,
+`detail` is a list of field errors with a location, message and error type.
+
+## Refresh the reference
+
+Regenerate after an intentional API change.
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python tools/generate_studio_openapi.py
 ```
 
-Verify without modifying the committed reference:
+Check the saved reference against the current API without rewriting it.
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python tools/generate_studio_openapi.py --check

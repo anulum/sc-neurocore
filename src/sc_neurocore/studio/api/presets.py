@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from sc_neurocore.studio.api.adaptive_precision import (
     _execute_resolved_preset_action,
@@ -24,6 +25,8 @@ from sc_neurocore.studio.api.preset_flows import (
     _execute_default_flow_with_overrides,
     _resolve_action_payload,
     _sha256_json,
+    _validate_action_ids,
+    _validate_contract_template,
 )
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
@@ -35,6 +38,7 @@ from sc_neurocore.studio.api.schemas import (
     PresetDefaultFlowRunFromContractRequest,
     PresetDefaultFlowRunRequest,
     PresetDefaultFlowVerifyRequest,
+    RequestValidationErrorItem,
 )
 from sc_neurocore.studio.presets import (
     get_preset,
@@ -43,6 +47,23 @@ from sc_neurocore.studio.presets import (
     list_preset_action_catalog,
     list_presets,
 )
+
+
+class PresetRunErrorResponse(BaseModel):
+    """Explain a refused preset run or identify invalid fields in its request."""
+
+    detail: str | list[RequestValidationErrorItem]
+
+
+_RUN_ERRORS: dict[int | str, dict[str, Any]] = {
+    422: {
+        "model": PresetRunErrorResponse,
+        "description": (
+            "Invalid request fields or a refused run. An unknown action ID in "
+            "action_overrides stops the whole run before any action starts."
+        ),
+    }
+}
 
 
 def build_presets_router(context: StudioApiContext) -> APIRouter:
@@ -134,7 +155,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/presets/{preset_id}/actions/execute-all")
+    @router.post("/api/presets/{preset_id}/actions/execute-all", responses=_RUN_ERRORS)
     def api_preset_actions_execute_all(preset_id: str, req: PresetActionsExecuteAllRequest) -> Any:
         p = get_preset(preset_id)
         if not p:
@@ -147,6 +168,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
                 for action in actions
                 if _is_executable_preset_action_endpoint(action.get("endpoint"))
             ]
+            _validate_action_ids(executable_actions, req.action_overrides)
             results: list[dict[str, Any]] = []
             for action in executable_actions:
                 action_id = action.get("id")
@@ -180,7 +202,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/presets/{preset_id}/default-flow/run")
+    @router.post("/api/presets/{preset_id}/default-flow/run", responses=_RUN_ERRORS)
     def api_preset_default_flow_run(preset_id: str, req: PresetDefaultFlowRunRequest) -> Any:
         p = get_preset(preset_id)
         if not p:
@@ -256,7 +278,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/presets/{preset_id}/default-flow/run-guarded")
+    @router.post("/api/presets/{preset_id}/default-flow/run-guarded", responses=_RUN_ERRORS)
     def api_preset_default_flow_run_guarded(
         preset_id: str, req: PresetDefaultFlowGuardedRunRequest
     ) -> Any:
@@ -287,7 +309,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/presets/{preset_id}/default-flow/run-from-contract")
+    @router.post("/api/presets/{preset_id}/default-flow/run-from-contract", responses=_RUN_ERRORS)
     def api_preset_default_flow_run_from_contract(
         preset_id: str, req: PresetDefaultFlowRunFromContractRequest
     ) -> Any:
@@ -326,6 +348,7 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
             if not (order_match and fingerprints_match and plan_fingerprint_match):
                 raise ValueError("contract drift detected; refresh contract before run")
 
+            _validate_contract_template(preset_id, guarded)
             run_payload = _execute_default_flow_with_overrides(preset_id, req.action_overrides)
             run_payload["verification_gate"] = {
                 "order_match": order_match,

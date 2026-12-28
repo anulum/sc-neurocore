@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6640
+expected_file_count = 6641
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -6291,6 +6291,10 @@ rationale = "The precision comparison runs genuine fixed-point arithmetic and re
 [[file]]
 path = "tests/test_studio_preset_routes.py"
 rationale = "Exercise preset-flow validation through the public Studio API."
+
+[[file]]
+path = "tests/test_studio_preset_side_effects.py"
+rationale = "Observe actual bundle creation, including files removed before an HTTP reply."
 
 [[file]]
 path = "tests/test_studio_replay_notebook.py"
