@@ -36,6 +36,10 @@ module sc_shd_event_axi_formal (
     // LOAD_WORDS of the wrapper under proof; sc_shd_event_axi.sby sets the same value by chparam.
     localparam [31:0] F_LOAD_WORDS = 32'd2;
 
+`ifdef COMPLETION
+    wire f_core_done, f_core_done_d, f_done_sticky, f_rd_en;
+    wire [8:0] f_axi_araddr;
+`endif
     wire         f_core_busy;
     wire         f_core_error;
     wire         f_core_frame_ready;
@@ -110,6 +114,13 @@ module sc_shd_event_axi_formal (
         .expected_crc32  (f_expected_crc32),
         .crc_state       (f_crc_state),
         .frame_buf       (f_frame_buf),
+`ifdef COMPLETION
+        .core_done (f_core_done),
+        .core_done_d (f_core_done_d),
+        .done_sticky (f_done_sticky),
+        .rd_en (f_rd_en),
+        .axi_araddr (f_axi_araddr),
+`endif
         .core_busy       (f_core_busy),
         .core_error      (f_core_error),
         .core_frame_ready(f_core_frame_ready),
@@ -121,8 +132,12 @@ module sc_shd_event_axi_formal (
         .start_admissible(f_start_admissible),
         .loader_busy_err (f_loader_busy_err),
         .loader_range_err(f_loader_range_err),
+`ifdef COMPLETION
+        .commit_err      (f_commit_err)
+`else
         .commit_err      (f_commit_err),
         .\u_core.state   (f_core_state)
+`endif
     );
 
 `ifdef FORMAL
@@ -154,6 +169,56 @@ module sc_shd_event_axi_formal (
         end
     end
 
+`ifdef COMPLETION
+    // Abstract the core and load qualification. A gated core
+    // may hold done high while idle. The bus and status registers are real.
+    wire rise = f_core_done && !f_core_done_d;
+    wire busy = f_start_r || f_core_busy;
+    wire ctrl_read = f_rd_en && f_axi_araddr[8:2] == 0;
+    reg started = 0;
+    always @(posedge clk) begin
+        if (!rst_n) started <= 0;
+        else if (f_start_r) started <= 1;
+    end
+    always @(posedge clk) begin
+        if (past_valid) begin
+            if (!$past(rst_n)) begin
+                assume(!f_core_busy && !f_core_done);
+                assert(!busy && !f_done_sticky && !S_AXI_RVALID);
+                cover($past(started && rise));
+                cover($past(started && f_core_busy));
+            end else begin
+                if ($past(f_start_r))
+                    assume(f_core_busy && !f_core_done);
+                else if ($past(f_core_busy))
+                    assume(f_core_busy != f_core_done);
+                else
+                    assume(!f_core_busy && (!f_core_done || $past(f_core_done)));
+
+                if ($past(busy))
+                    assert(busy || rise);
+                if (f_start_r)
+                    assert(!f_done_sticky && !rise);
+                else if ($past(rise))
+                    assert(f_done_sticky);
+
+                // A simultaneous read observes the preceding request.
+                // The next read after restart belongs to the new request.
+                if ($past(ctrl_read)) begin
+                    assert(S_AXI_RVALID);
+                    assert(S_AXI_RDATA[1] == $past(busy));
+                    assert(S_AXI_RDATA[2] == $past(f_done_sticky || rise));
+                    if ($past(busy || rise))
+                        assert(|S_AXI_RDATA[2:1]);
+                    if ($past(f_start_r))
+                        assert(S_AXI_RDATA[2:1] == 2'b01);
+                    cover($past(rise) && S_AXI_RDATA[2]);
+                    cover($past(rise) && f_start_r && !f_done_sticky);
+                end
+            end
+        end
+    end
+`else
     // Core FSM reachable-state strengthening invariants for unbounded induction:
     always @(posedge clk) begin
         if (rst_n) begin
@@ -310,6 +375,7 @@ module sc_shd_event_axi_formal (
             cover(f_commit_refused && S_AXI_BVALID && (S_AXI_BRESP == 2'b10));
         end
     end
+`endif
 `endif
 endmodule
 `default_nettype wire

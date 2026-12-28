@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6196
+expected_file_count = 6197
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -10982,6 +10982,10 @@ rationale = "Pack 64-bit group words, compute IEEE CRC-32, and cosimulate sc_shd
 [[file]]
 path = "tests/test_shd_event_axi.py"
 rationale = "Verify sc_shd_event_axi T_MAX and register parity, formal proof configuration, bit-exact count and binary AXI cosimulation, and negative SLVERR refusals."
+
+[[file]]
+path = "tests/test_shd_event_completion.py"
+rationale = "Exercise the first idle CTRL read with two clock models and run the completion proof and covers."
 
 [[file]]
 path = "tests/test_wheel_excluded_imports_are_guarded.py"

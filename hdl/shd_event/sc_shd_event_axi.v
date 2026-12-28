@@ -329,6 +329,8 @@ module sc_shd_event_axi #(
         .out_packed (core_out_packed)
     );
 
+    // The read and the sticky register sample the completion edge together.
+    wire done_now           = done_sticky || (core_done && !core_done_d);
     wire wrapper_busy       = start_r || core_busy;
     wire status_frame_ready = core_frame_ready && !frame_valid_r && !start_r;
 
@@ -571,7 +573,7 @@ module sc_shd_event_axi #(
             end else begin
                 case (rd_word)
                     6'h00: axi_rdata <= {25'd0, commit_refused, core_overflow, core_error,
-                                         status_frame_ready, done_sticky, wrapper_busy, 1'b0};
+                                         status_frame_ready, done_now, wrapper_busy, 1'b0};
                     6'h01: axi_rdata <= {16'd0, t_orig_reg};
                     6'h24: axi_rdata <= {30'd0, auto_increment, 1'b0};
                     6'h25: axi_rdata <= {14'd0, load_target_reg};

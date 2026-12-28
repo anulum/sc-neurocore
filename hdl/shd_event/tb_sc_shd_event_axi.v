@@ -25,6 +25,15 @@
 
 `timescale 1ns / 1ps
 
+`ifdef SHD_TEST_LATCH
+// Functional low-transparent gate for the IHP adapter. No cell delays.
+module sg13g2_lgcp_1(input wire CLK, GATE, output wire GCLK);
+    reg held;
+    always @(*) if (!CLK) held <= GATE;
+    assign GCLK = CLK && held;
+endmodule
+`endif
+
 module tb_sc_shd_event_axi;
     parameter integer FRAC_BITS          = 0;
     parameter integer THETA1             = 1;
@@ -623,6 +632,35 @@ module tb_sc_shd_event_axi;
         end
 
         load_and_seal_network(BINARY_SPIKE_MODE == 0);
+
+        if ($test$plusargs("completion_edge")) begin
+            axi_write_ok(ADDR_T_ORIG, 32'd1);
+            axi_write_ok(ADDR_CTRL, 32'd1);
+            wait_frame_ready();
+            axi_write_ok(ADDR_SPIKE_COMMIT, 32'd1);
+            // Present ARVALID before the last S_NEXT edge. The registered
+            // ARREADY then accepts CTRL on the first idle core cycle.
+            wait (dut.u_core.state == dut.u_core.S_NEXT &&
+                  dut.u_core.t == 2 * dut.u_core.HALF);
+            fork
+                begin
+                    axi_read_ext(ADDR_CTRL, 3, rd_val);
+                    if (rd_val !== 32'd4)
+                        $fatal(1, "CTRL completion gap: %h", rd_val);
+                end
+                begin
+                    @(posedge clk);
+                    @(posedge clk);
+                    if ((arvalid && arready && dut.core_done && !dut.core_done_d) !== 1'b1)
+                        $fatal(1, "missed the CTRL completion edge");
+                end
+            join
+            axi_read(ADDR_CTRL, rd_val);
+            if (rd_val !== 32'd4) $fatal(1, "completion did not stick");
+            $display("PASS_CTRL_COMPLETION");
+            $fclose(fd);
+            $finish;
+        end
 
         if (POKE_RESERVED_SCALES != 0) begin
             axi_write_err(ADDR_SCALE_L1, 32'h0000_0751);

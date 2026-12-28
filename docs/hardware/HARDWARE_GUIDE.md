@@ -256,6 +256,25 @@ path: the current SHD cells guard their `$readmemh` calls with
 The shipped Vivado script and constraints target PYNQ-Z2; select and verify
 the actual board part, constraints and clock setup for another board.
 
+### Event wrapper completion and older boards
+
+In `sc_shd_event_axi`, read CTRL bit 1 for busy and bit 2 for done.
+A read accepted together with a new start samples the previous run.
+Wait for the start response before polling for the new result. A stalled
+read retains its original snapshot.
+
+Run `sby -f sc_shd_event_completion.sby` from `hdl/formal` to check the
+read response across completion, restart and reset. This job abstracts
+the compute core and seal. Keep the separate loader proof and full
+event simulations as additional checks.
+
+Boards using the 4.3.0 event wrapper need a rebuilt and verified bitstream.
+The old image can return zero for one clock at completion. Only a caller
+with exclusive ownership, a confirmed start and guaranteed absence of
+reset can use one fresh CTRL read to check that transient. Check all error
+flags and reject persistent idle. A second read cannot identify the run
+across a restart or reset. The driver continues to reject idle without done.
+
 ## 13. Next steps
 
 - Use BENCHMARKS.md to record performance and accuracy data.

@@ -218,7 +218,12 @@ group's earlier design study as Golden Reference #0, it computes the exact same
   (`0x000..0x0FC`) keeping every `0x00..0x8C` offset compatible with `hdl/pynq/sc_shd_driver.py`
   except `0x08..0x10`. Core `rst_n` is driven by `S_AXI_ARESETN` alone, `done_sticky`
   edge-detects `done`, `hdl/formal/sc_shd_event_axi.sby` proves and covers the loader,
-  reserved-offset, target-range, and stepping invariants, and `tools/cosim_shd_event_axi.py` /
+  reserved-offset, target-range, and stepping invariants.
+  `hdl/formal/sc_shd_event_completion.sby` checks CTRL through completion, reset and
+  restart with an abstract core and seal. Run both tasks from `hdl/formal` with
+  `sby -f sc_shd_event_completion.sby`. The event tests also align an AXI read with
+  the first idle cycle using a direct clock and a low-transparent latch.
+  `tools/cosim_shd_event_axi.py` /
   `tests/test_shd_event_axi.py` cosimulate count, binary, and negative AXI4-Lite flows against
   `tools/shd_int_reference.py`.
 - `hdl/pynq/sc_shd_driver.py` adds integrity-checked `load_network` over
