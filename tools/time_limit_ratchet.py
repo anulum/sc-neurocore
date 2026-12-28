@@ -131,9 +131,9 @@ def _wait_defaults(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast
             yield default
 
 
-def _candidates(tree: ast.Module) -> Iterator[ast.expr]:
+def _candidates(nodes: list[ast.AST]) -> Iterator[ast.expr]:
     """Find timeout expressions, excluding delays between attempts."""
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Call):
             yield from _call_limits(node)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -156,18 +156,30 @@ def _candidates(tree: ast.Module) -> Iterator[ast.expr]:
                 yield node.comparators[0]
 
 
-def _constants(tree: ast.Module) -> dict[str, ast.expr]:
-    """Index module assignments without executing test code."""
-    constants: dict[str, ast.expr] = {}
-    for node in tree.body:
+def _scopes(
+    scope: ast.AST, outer: dict[str, ast.expr]
+) -> Iterator[tuple[list[ast.AST], dict[str, ast.expr]]]:
+    """Give the nodes of a module and of each function with the assignments that they see."""
+    nodes = list(ast.iter_child_nodes(scope))
+    functions: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+    for node in nodes:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            functions.append(node)
+        else:
+            nodes.extend(ast.iter_child_nodes(node))
+    # A parameter hides the assignment of the same name outside its function.
+    parameters = {node.arg for node in nodes if isinstance(node, ast.arg)}
+    seen = {name: value for name, value in outer.items() if name not in parameters}
+    for node in nodes:
         if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    constants[target.id] = node.value
+            seen |= {
+                target.id: node.value for target in node.targets if isinstance(target, ast.Name)
+            }
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
-            constants[node.target.id] = node.value
-
-    return constants
+            seen[node.target.id] = node.value
+    yield nodes, seen
+    for function in functions:
+        yield from _scopes(function, seen)
 
 
 def _resolve(
@@ -180,6 +192,8 @@ def _resolve(
         return _resolve(constants[value.id], constants, (*seen, value.id))
     if isinstance(value, ast.UnaryOp):
         return _resolve(value.operand, constants, seen)
+    if isinstance(value, ast.IfExp):
+        return _resolve(value.body, constants, seen) | _resolve(value.orelse, constants, seen)
     if isinstance(value, ast.BinOp):
         left, right = _resolve(value.left, constants, seen), _resolve(value.right, constants, seen)
         return left | right if left and right else set()
@@ -219,7 +233,6 @@ def _child_limits(tree: ast.Module, rows: set[int]) -> dict[int, bool]:
 def _python_limits(source: str, rows: set[int]) -> dict[int, bool]:
     """Map changed numeric limits to their expiry explanations."""
     tree = ast.parse(source)
-    constants = _constants(tree)
     findings = _child_limits(tree, rows)
     if "expires:" not in source:
         reasons: set[int] = set()
@@ -229,10 +242,10 @@ def _python_limits(source: str, rows: set[int]) -> dict[int, bool]:
             for tok in tokenize.generate_tokens(io.StringIO(source).readline)
             if tok.type == tokenize.COMMENT and re.match(r"#\s*expires:\s*\S", tok.string)
         }
-    for expr in _candidates(tree):
-        literal = _resolve(expr, constants)
-        if literal:
-            for line in (literal & rows) or ({expr.lineno} & rows):
+    for nodes, constants in _scopes(tree, {}):
+        for expr in _candidates(nodes):
+            literal = _resolve(expr, constants)
+            for line in (literal & rows) or ({expr.lineno} & rows if literal else ()):
                 findings[line] = line in reasons
     return findings
 

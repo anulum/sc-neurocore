@@ -108,6 +108,36 @@ def _wait_running(*, seconds=10): pass
     assert "0 unscaled" in run(tmp_path, 0)
 
 
+def test_a_limit_is_followed_to_the_place_that_sets_it(tmp_path: Path) -> None:
+    """A limit in a variable of the function or behind a condition is a limit as well."""
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "commit", "-qm", "published", "--allow-empty")
+    (tmp_path / "test_names.py").write_text(
+        """limit = 5
+def test_job(slow):
+    seconds = 1800 if slow else 120
+    subprocess.run(cmd, timeout=seconds)
+    allowed: float = 7
+    async def inner():
+        event.wait(allowed)
+    event.wait(time_limit(3) if slow else 9)
+    scaled = time_limit(1800 if slow else 120)
+    subprocess.run(cmd, timeout=scaled)
+def wait_for_job(limit):
+    event.wait(limit)
+def test_other():
+    event.wait(seconds)
+    event.wait(limit)
+""",
+        encoding="utf-8",
+    )
+    git(tmp_path, "add", ".")
+    report = run(tmp_path, 1)
+    assert "4 unscaled limits, 0 explained expiries" in report, report
+    for row in (1, 3, 5, 8):
+        assert f"test_names.py:{row}:" in report
+
+
 @pytest.mark.skipif(
     not (TOOL.parents[1] / "studio/frontend/node_modules/typescript/lib/typescript.js").is_file(),
     reason="Page tests require the locked TypeScript installation in studio/frontend",

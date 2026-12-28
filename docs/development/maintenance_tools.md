@@ -704,8 +704,10 @@ it. The receipt of every audit command names the limit it ran under in
 Tests follow the same rule: a Python test takes its limits from `time_limit()`, a
 test of the Studio page from `hostTime()` in `studio/frontend/src/hostTime.ts`.
 `tools/time_limit_ratchet.py` compares the tests with a revision and refuses a
-fixed limit in a new or changed line. The CI compares every push with the commit
-`main` had before it:
+fixed limit in a new or changed line. In Python it follows a limit through the
+variables of the test and its module and through a choice such as
+`1800 if slow else 120`. The CI compares every push with the commit `main` had
+before it:
 
 ```bash
 git add tests studio/frontend
