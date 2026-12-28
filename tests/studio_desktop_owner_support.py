@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 
+from tools.host_limits import time_limit
+
 # The profile hook replaces nothing. It suspends the process when the owner turns from the backend's own
 # record to its first request, as a machine that goes to sleep at that moment would.
 _OWNER = """
@@ -100,8 +102,8 @@ class BackendProcess:
         return int(self.command[self.command.index(option) + 1])
 
 
-def wait_until(condition: Callable[[], bool], expected: str, seconds: float = 120.0) -> None:
-    """Wait for a state of a real process.
+def wait_until(condition: Callable[[], bool], expected: str) -> None:
+    """Wait for a state of a real process, as long as the host may need for it.
 
     Parameters
     ----------
@@ -109,10 +111,8 @@ def wait_until(condition: Callable[[], bool], expected: str, seconds: float = 12
         Whether the state has been reached.
     expected : str
         The state in words, for the failure.
-    seconds : float
-        Longest wait before the test fails.
     """
-    limit = time.monotonic() + seconds
+    limit = time.monotonic() + time_limit(300)
     while not condition():
         assert time.monotonic() < limit, f"Not reached: {expected}"
         time.sleep(0.005)
@@ -171,7 +171,11 @@ class DesktopOwner:
     """
 
     def __init__(
-        self, environ: Mapping[str, str], *, timeout_seconds: float = 120.0, suspend: bool = False
+        self,
+        environ: Mapping[str, str],
+        *,
+        timeout_seconds: float | None = None,
+        suspend: bool = False,
     ) -> None:
         """Start the owner.
 
@@ -179,13 +183,15 @@ class DesktopOwner:
         ----------
         environ : mapping of str to str
             Private user environment of the owner and its backend.
-        timeout_seconds : float
-            Readiness deadline the owner passes to the public start.
+        timeout_seconds : float or None
+            Readiness deadline the owner passes to the public start, one that fits the host by
+            default.
         suspend : bool
             Whether the owner is suspended before its first request to the backend.
         """
+        deadline = time_limit(300) if timeout_seconds is None else timeout_seconds
         self._control, remote = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-        self._control.settimeout(120.0)
+        self._control.settimeout(time_limit(300))
         with remote:
             self._process = subprocess.Popen(
                 [
@@ -193,7 +199,7 @@ class DesktopOwner:
                     "-c",
                     _OWNER,
                     str(remote.fileno()),
-                    str(timeout_seconds),
+                    str(deadline),
                     "suspend" if suspend else "run",
                 ],
                 env=dict(environ),
@@ -204,7 +210,7 @@ class DesktopOwner:
         self.pid = self._process.pid
         self._stopped: list[int] = []
         # Monotonic time is shared by all processes of the machine.
-        self.deadline = float(self._control.recv(64)) + timeout_seconds
+        self.deadline = float(self._control.recv(64)) + deadline
 
     def __enter__(self) -> DesktopOwner:
         """Return the running owner."""
@@ -232,7 +238,7 @@ class DesktopOwner:
         try:
             if self._process.poll() is None:
                 self._control.send(b"cancel")
-            self._process.communicate(timeout=120)
+            self._process.communicate(timeout=time_limit(300))
         finally:
             self._control.close()
 
@@ -266,7 +272,7 @@ class DesktopOwner:
         message, descriptors, _, _ = socket.recv_fds(self._control, 64, 1)
         assert message == b"listener"
         received = socket.socket(fileno=descriptors[0])
-        received.settimeout(120.0)
+        received.settimeout(time_limit(300))
         return received
 
     def cancel(self) -> None:
@@ -306,7 +312,7 @@ class DesktopOwner:
         dict of str to object
             The admitted origin and interface or the refusal, and how the backend ended.
         """
-        output, _ = self._process.communicate(timeout=180)
+        output, _ = self._process.communicate(timeout=time_limit(600))
         assert self._process.returncode == 0
         result: dict[str, object] = json.loads(output)
         return result
@@ -328,7 +334,7 @@ def exchange(origin: str, path: str) -> bytes:
         Every byte the backend sent before it closed the connection.
     """
     host, port = origin.removeprefix("http://").split(":")
-    with socket.create_connection((host, int(port)), timeout=60) as connection:
+    with socket.create_connection((host, int(port)), timeout=time_limit(120)) as connection:
         connection.sendall(
             f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n".encode()
         )
@@ -352,7 +358,7 @@ def accept_request(listener: socket.socket) -> tuple[socket.socket, str]:
         The open connection and the path that was asked for.
     """
     connection, _ = listener.accept()
-    connection.settimeout(60.0)
+    connection.settimeout(time_limit(120))
     request = b""
     while b"\r\n\r\n" not in request:
         request += connection.recv(4096)

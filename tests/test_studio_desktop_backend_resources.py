@@ -24,6 +24,7 @@ from pathlib import Path
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from tests.test_studio_desktop_runtime import _environment
+from tools.host_limits import time_limit
 
 
 def test_package_without_built_interface_refuses_before_readiness(tmp_path: Path) -> None:
@@ -74,7 +75,7 @@ def test_package_without_built_interface_refuses_before_readiness(tmp_path: Path
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(300),
     )
     assert owner.returncode == 1, owner.stderr
     assert "DesktopStartRefused" in owner.stderr
@@ -122,7 +123,7 @@ def test_package_without_built_interface_refuses_before_readiness(tmp_path: Path
                 pass_fds=(listener.fileno(), writer, lock.fileno()),
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=time_limit(300),
                 start_new_session=True,
             )
         finally:

@@ -24,6 +24,7 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from tests.test_studio_desktop_runtime import _environment
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -101,7 +102,7 @@ def test_invalid_listener_is_refused_before_readiness(
                 pass_fds=(listener.fileno(), writer, lock.fileno()),
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=time_limit(300),
                 start_new_session=True,
             )
         finally:

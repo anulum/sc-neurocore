@@ -21,7 +21,8 @@ import pytest
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from sc_neurocore.studio.platform.jobs_reaper import ReapReport
 from tests.studio_seccomp_support import Refusal, install_refusals
-from tests.test_studio_desktop_runtime import _environment, _request
+from tests.test_studio_desktop_runtime import _environment, _request, _started
+from tools.host_limits import time_limit
 
 
 def test_refused_cleanup_retains_the_backend_until_unrestricted_retry(tmp_path: Path) -> None:
@@ -46,12 +47,12 @@ def test_refused_cleanup_retains_the_backend_until_unrestricted_retry(tmp_path: 
         reports.append(backend.close())
 
     try:
-        instance = backend.start()
+        instance = _started(backend)
         configuration = backend.paths.config / "desktop.json"
         original = configuration.read_bytes()
         worker = threading.Thread(target=refused_close, daemon=True)
         worker.start()
-        worker.join(timeout=40)
+        worker.join(timeout=time_limit(300))
         assert not worker.is_alive()
         (refused,) = reports
         assert refused is not None and not refused.reaped

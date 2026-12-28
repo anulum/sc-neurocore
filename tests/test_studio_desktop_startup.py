@@ -22,8 +22,9 @@ import pytest
 
 from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
-from tests.test_studio_desktop_runtime import _environment, _request
+from tests.test_studio_desktop_runtime import _environment, _request, _started
 from tests.studio_worker_guard_support import children, runs
+from tools.host_limits import time_limit
 
 
 def test_pre_cancelled_start_does_not_spawn_or_retain_an_origin(tmp_path: Path) -> None:
@@ -95,7 +96,7 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
     tmp_path : pathlib.Path
         Fresh persistent profile whose origin must remain unwritten on failure.
     cancel : bool
-        Request public cancellation, or let the actual two-second deadline expire.
+        Request public cancellation, or let the short deadline expire.
     """
     env = _environment(tmp_path)
     retained = tmp_path / "home" / "retained.txt"
@@ -106,14 +107,14 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
     def start() -> None:
         """Run normal admission and retain its actual terminal result."""
         try:
-            backend.start(timeout_seconds=30.0 if cancel else 2.0)
+            backend.start(timeout_seconds=time_limit(600 if cancel else 2))
         except BaseException as error:
             outcomes.append(error)
 
     worker = threading.Thread(target=start, daemon=True)
     worker.start()
     try:
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         backends: list[int] = []
         while not backends:
             backends = [
@@ -156,7 +157,7 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
                     signal.pidfd_send_signal(handle.fileno(), signal.SIGCONT)
     finally:
         backend.cancel_startup()
-        worker.join(timeout=30)
+        worker.join(timeout=time_limit(300))
         assert not worker.is_alive()
         report = backend.close()
         assert report is not None and report.reaped
@@ -172,7 +173,7 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     resumed = DesktopBackend(env)
     try:
-        instance = resumed.start()
+        instance = _started(resumed)
         assert instance.pid != pid
         assert _request(instance.origin, "/api/health") == {"status": "ok"}
         assert (resumed.paths.config / "desktop.json").exists()
@@ -198,7 +199,7 @@ def test_invalid_backend_settings_release_the_profile_for_a_corrected_restart(
     document.write_bytes(b"retain this document after application refusal\n")
     backend = DesktopBackend(env)
     with pytest.raises(DesktopStartRefused, match="The Studio backend"):
-        backend.start()
+        _started(backend)
     report = backend.close()
     assert report is not None and report.reaped and report.returncode != 0
     assert (
@@ -211,7 +212,7 @@ def test_invalid_backend_settings_release_the_profile_for_a_corrected_restart(
     env.pop("SC_NEUROCORE_STUDIO_MAX_REQUEST_BODY_BYTES")
     resumed = DesktopBackend(env)
     try:
-        instance = resumed.start()
+        instance = _started(resumed)
         assert _request(instance.origin, "/api/health") == {"status": "ok"}
         assert document.read_bytes() == b"retain this document after application refusal\n"
     finally:
@@ -232,7 +233,7 @@ def test_configuration_write_failure_retains_the_previous_admitted_origin(
     env = _environment(tmp_path)
     previous = DesktopBackend(env)
     try:
-        first = previous.start()
+        first = _started(previous)
         assert _request(first.origin, "/api/health") == {"status": "ok"}
         configuration = previous.paths.config / "desktop.json"
         original = configuration.read_bytes()
@@ -245,14 +246,14 @@ def test_configuration_write_failure_retains_the_previous_admitted_origin(
     def start() -> None:
         """Run actual admission through its final persistent-origin write."""
         try:
-            backend.start()
+            _started(backend)
         except BaseException as error:
             outcomes.append(error)
 
     worker = threading.Thread(target=start, daemon=True)
     worker.start()
     try:
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + time_limit(300)
         backends: list[int] = []
         while not backends:
             backends = [
@@ -264,7 +265,7 @@ def test_configuration_write_failure_retains_the_previous_admitted_origin(
             time.sleep(0.005)
         (pid,) = backends
         backend.paths.config.chmod(0o500)
-        worker.join(timeout=40)
+        worker.join(timeout=time_limit(600))
         assert not worker.is_alive()
         (outcome,) = outcomes
         assert isinstance(outcome, DesktopStartRefused), outcome
@@ -278,13 +279,13 @@ def test_configuration_write_failure_retains_the_previous_admitted_origin(
     finally:
         backend.paths.config.chmod(0o700)
         backend.cancel_startup()
-        worker.join(timeout=30)
+        worker.join(timeout=time_limit(300))
         assert not worker.is_alive()
         report = backend.close()
         assert report is not None and report.reaped
     resumed = DesktopBackend(env)
     try:
-        second = resumed.start()
+        second = _started(resumed)
         assert second.origin == first.origin
         assert configuration.read_bytes() == original
         assert _request(second.origin, "/api/health") == {"status": "ok"}

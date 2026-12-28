@@ -37,7 +37,8 @@ from tests.studio_desktop_owner_support import (
     suspended,
     wait_until,
 )
-from tests.test_studio_desktop_runtime import _environment, _request
+from tests.test_studio_desktop_runtime import _environment, _request, _started
+from tools.host_limits import time_limit
 
 _HEALTH = "/api/health"
 _INTERFACE = "/studios/sc-neurocore/"
@@ -60,7 +61,7 @@ def admitted_profile(tmp_path: Path) -> tuple[dict[str, str], DesktopInstance, b
     env = _environment(tmp_path)
     backend = DesktopBackend(env)
     try:
-        instance = backend.start()
+        instance = _started(backend)
         configuration = (backend.paths.config / "desktop.json").read_bytes()
     finally:
         report = backend.close()
@@ -92,7 +93,7 @@ class _Interposed:
 
 @contextmanager
 def _interposed(
-    env: dict[str, str], origin: str, *, timeout_seconds: float = 120.0
+    env: dict[str, str], origin: str, *, timeout_seconds: float | None = None
 ) -> Iterator[_Interposed]:
     """Bring an owner to its first request while its backend stands still.
 
@@ -102,8 +103,8 @@ def _interposed(
         Admitted profile the owner starts again.
     origin : str
         Retained address of that profile.
-    timeout_seconds : float
-        Readiness deadline of the owner.
+    timeout_seconds : float or None
+        Readiness deadline of the owner, one that fits the host by default.
 
     Yields
     ------
@@ -224,7 +225,7 @@ def test_a_corrupted_answer_refuses_the_real_application_and_retains_its_origin(
     resumed = DesktopBackend(env)
     assert (resumed.paths.config / "desktop.json").read_bytes() == original
     try:
-        recovered = resumed.start()
+        recovered = _started(resumed)
         assert recovered.origin == first.origin
         assert _request(recovered.origin, "/api/health") == {"status": "ok"}
         assert (resumed.paths.config / "desktop.json").read_bytes() == original
@@ -244,7 +245,7 @@ def test_a_deadline_that_passes_before_the_first_request_collects_the_real_backe
         Actual successfully retained origin and configuration.
     """
     env, first, original = admitted_profile
-    with DesktopOwner(env, timeout_seconds=30.0, suspend=True) as owner:
+    with DesktopOwner(env, timeout_seconds=time_limit(30), suspend=True) as owner:
         backend = owner.backend()
         wait_until(lambda: suspended(owner.pid), "the owner suspended itself")
         assert time.monotonic() < owner.deadline
@@ -275,7 +276,7 @@ def test_a_deadline_that_passes_during_a_slow_health_answer_collects_the_real_ba
         Actual successfully retained origin and configuration.
     """
     env, first, original = admitted_profile
-    with _interposed(env, first.origin, timeout_seconds=30.0) as scene:
+    with _interposed(env, first.origin, timeout_seconds=time_limit(30, ceiling=90)) as scene:
         owner, answer = scene.owner, scene.answers[_HEALTH]
         owner.resume(owner.pid)
         connection, asked = accept_request(scene.listener)

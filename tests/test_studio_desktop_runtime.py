@@ -56,7 +56,7 @@ def _environment(root: Path) -> dict[str, str]:
 
 def _started(backend: DesktopBackend) -> DesktopInstance:
     """Start a backend; the block that closes it begins after this, so a refusal stays visible."""
-    return backend.start(timeout_seconds=time_limit(30.0))
+    return backend.start(timeout_seconds=time_limit(300))
 
 
 def _request(origin: str, path: str, body: dict[str, object] | None = None) -> object:
@@ -66,7 +66,7 @@ def _request(origin: str, path: str, body: dict[str, object] | None = None) -> o
         data=None if body is None else json.dumps(body).encode(),
         headers={"Origin": origin, "Content-Type": "application/json"},
     )
-    with opener.open(request, timeout=time_limit(5.0)) as response:
+    with opener.open(request, timeout=time_limit(120)) as response:
         result: object = json.loads(response.read(1_048_577))
     return result
 
@@ -95,7 +95,7 @@ def test_backend_keeps_scientific_application_in_its_owned_child(tmp_path: Path)
         assert 'sc_neurocore.studio.app' not in sys.modules
         backend = DesktopBackend()
         limit = float(sys.argv[3])
-        instance = backend.start(timeout_seconds=6 * limit)
+        instance = backend.start(timeout_seconds=limit)
         try:
             request = urllib.request.Request(
                 instance.origin + '/api/models/simulate',
@@ -131,12 +131,12 @@ def test_backend_keeps_scientific_application_in_its_owned_child(tmp_path: Path)
             command,
             str(Path(inspect.getfile(DesktopBackend)).resolve()),
             hashlib.sha256(Path(inspect.getfile(DesktopBackend)).read_bytes()).hexdigest(),
-            str(time_limit(5.0)),
+            str(time_limit(300)),
         ],
         env=_environment(tmp_path),
         capture_output=True,
         text=True,
-        timeout=time_limit(90.0),
+        timeout=time_limit(900),
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

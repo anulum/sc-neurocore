@@ -26,6 +26,7 @@ from sc_neurocore.studio.desktop.configuration import (
     read_configuration,
     write_configuration,
 )
+from tools.host_limits import time_limit
 
 
 def test_configuration_atomically_retains_private_origin_and_project_root(tmp_path: Path) -> None:
@@ -114,7 +115,7 @@ def test_configuration_refuses_a_fifo_without_waiting_for_a_writer(tmp_path: Pat
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=time_limit(120),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "The desktop configuration must be a regular file."

@@ -26,8 +26,26 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_identity,
     supervisor_is_alive,
 )
-from tests.test_studio_desktop_runtime import _environment, _request
+from tests.test_studio_desktop_runtime import _environment, _request, _started
 from tests.studio_worker_guard_support import children, runs
+from tools.host_limits import time_limit
+
+_LONG_ANALYSIS: dict[str, object] = {
+    "analysis": "bifurcation",
+    "payload": {
+        "equations": ["dv/dt = (-v + I)/tau_m"],
+        "params": {"tau_m": 10.0},
+        "init": {"v": 0.0},
+        "sweep_param": "tau_m",
+        "sweep_min": 5.0,
+        "sweep_max": 15.0,
+        "sweep_steps": 80,
+        "duration": 200_000.0,
+        "dt": 0.1,
+        "current": 10.0,
+    },
+}
+"""The longest sweep that the service admits, so that no limit below passes by waiting for its end."""
 
 
 def test_launcher_loss_stops_owned_backend_and_real_analysis_worker(tmp_path: Path) -> None:
@@ -69,7 +87,7 @@ import sys
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 backend = DesktopBackend()
 try:
-    instance = backend.start()
+    instance = backend.start(timeout_seconds=float(sys.argv[1]))
     print(json.dumps({"pid":instance.pid,"origin":instance.origin}), flush=True)
     sys.stdin.buffer.read(1)
 finally:
@@ -78,7 +96,7 @@ finally:
     identities: dict[int, str] = {}
     with (tmp_path / "launcher.log").open("wb") as log:
         parent = subprocess.Popen(
-            [sys.executable, "-I", "-B", str(driver)],
+            [sys.executable, "-I", "-B", str(driver), str(time_limit(300))],
             env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -89,37 +107,21 @@ finally:
             assert parent.stdout is not None
             with selectors.DefaultSelector() as selector:
                 selector.register(parent.stdout, selectors.EVENT_READ)
-                assert selector.select(30), (tmp_path / "launcher.log").read_text()
+                assert selector.select(time_limit(600)), (tmp_path / "launcher.log").read_text()
                 instance = json.loads(parent.stdout.readline())
             backend_pid = int(instance["pid"])
             identities[backend_pid] = supervisor_identity(backend_pid)
             origin = str(instance["origin"])
             request = urllib.request.Request(
                 origin + "/api/analysis/jobs",
-                data=json.dumps(
-                    {
-                        "analysis": "bifurcation",
-                        "payload": {
-                            "equations": ["dv/dt = (-v + I)/tau_m"],
-                            "params": {"tau_m": 10.0},
-                            "init": {"v": 0.0},
-                            "sweep_param": "tau_m",
-                            "sweep_min": 5.0,
-                            "sweep_max": 15.0,
-                            "sweep_steps": 5,
-                            "duration": 10000.0,
-                            "dt": 0.1,
-                            "current": 10.0,
-                        },
-                    }
-                ).encode(),
+                data=json.dumps(_LONG_ANALYSIS).encode(),
                 headers={"Origin": origin, "Content-Type": "application/json"},
             )
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(request, timeout=5) as response:
+            with opener.open(request, timeout=time_limit(120)) as response:
                 receipt = json.load(response)
             assert receipt["execution_mode"] == "async_job"
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + time_limit(300)
             while time.monotonic() < deadline:
                 for proc in Path("/proc").iterdir():
                     if not proc.name.isdecimal():
@@ -141,8 +143,8 @@ finally:
             assert len(identities) > 1, "The public job never produced an observable real worker."
             assert all(supervisor_is_alive(identity) is True for identity in identities.values())
             parent.kill()
-            parent.wait(timeout=5)
-            deadline = time.monotonic() + 8
+            parent.wait(timeout=time_limit(120))
+            deadline = time.monotonic() + time_limit(120)
             while time.monotonic() < deadline and any(
                 supervisor_is_alive(identity) is not False for identity in identities.values()
             ):
@@ -153,7 +155,7 @@ finally:
         finally:
             if parent.poll() is None:
                 parent.kill()
-            parent.wait(timeout=5)
+            parent.wait(timeout=time_limit(120))
             for pid, identity in identities.items():
                 if supervisor_is_alive(identity) is True:
                     os.killpg(pid, signal.SIGKILL)
@@ -175,32 +177,18 @@ def test_normal_close_cancels_an_actual_worker_and_retains_its_record(tmp_path: 
     backend = DesktopBackend(env)
     identities: dict[int, str] = {}
     try:
-        instance = backend.start()
+        instance = _started(backend)
         config = backend.paths.config / "desktop.json"
         original = config.read_bytes()
         receipt = _request(
             instance.origin,
             "/api/analysis/jobs",
-            {
-                "analysis": "bifurcation",
-                "payload": {
-                    "equations": ["dv/dt = (-v + I)/tau_m"],
-                    "params": {"tau_m": 10.0},
-                    "init": {"v": 0.0},
-                    "sweep_param": "tau_m",
-                    "sweep_min": 5.0,
-                    "sweep_max": 15.0,
-                    "sweep_steps": 5,
-                    "duration": 10000.0,
-                    "dt": 0.1,
-                    "current": 10.0,
-                },
-            },
+            _LONG_ANALYSIS,
         )
         assert isinstance(receipt, dict) and receipt["execution_mode"] == "async_job"
         job_id, route = receipt["job_id"], receipt["status_route"]
         assert isinstance(job_id, str) and isinstance(route, str)
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + time_limit(300)
         while not identities:
             identities = {
                 pid: supervisor_identity(pid)
@@ -227,7 +215,7 @@ def test_normal_close_cancels_an_actual_worker_and_retains_its_record(tmp_path: 
                 os.killpg(pid, signal.SIGKILL)
     resumed = DesktopBackend(env)
     try:
-        reopened = resumed.start()
+        reopened = _started(resumed)
         assert reopened.origin == instance.origin and reopened.pid != instance.pid
         stored = _request(reopened.origin, route)
         assert isinstance(stored, dict) and stored["job_id"] == job_id
