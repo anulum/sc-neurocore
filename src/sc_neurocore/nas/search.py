@@ -163,7 +163,8 @@ def nas(
         ``accuracy_fn`` returns no finite number.
     """
     if target not in TARGETS:
-        raise ValueError(f"Unknown target '{target}'. Options: {list(TARGETS)}")
+        problem = f"Unknown target '{target}'. Options: {list(TARGETS)}"
+        raise ValueError(problem)
     if population_size < 1 or generations < 0:
         raise ValueError("population_size must be at least 1 and generations at least 0")
     budget = TARGETS[target].total_luts if max_luts is None else max_luts

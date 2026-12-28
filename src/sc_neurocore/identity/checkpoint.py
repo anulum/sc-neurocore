@@ -16,12 +16,11 @@ from __future__ import annotations
 
 import time
 import warnings
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
-if TYPE_CHECKING:
-    from .substrate import IdentitySubstrate
+from .substrate import IdentitySubstrate
 
 #: The state variables of each population's neuron model; everything else is a parameter.
 _STATE = {
@@ -126,8 +125,6 @@ class Checkpoint:
         IdentitySubstrate
             The substrate, ready to continue.
         """
-        from .substrate import IdentitySubstrate
-
         data = np.load(path, allow_pickle=False)
         meta = data["metadata"]
         n_cortical, n_inhibitory, n_memory, seed = (

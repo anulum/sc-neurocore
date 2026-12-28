@@ -324,7 +324,8 @@ def _error_spread(method: str, p: float, confidence: float) -> float:
     if method == "variance":
         return p * (1.0 - p)
     if method not in {"chebyshev", "hoeffding"}:
-        raise ValueError(f"Unknown method: {method}. Use 'hoeffding', 'chebyshev', or 'variance'.")
+        problem = f"Unknown method: {method}. Use 'hoeffding', 'chebyshev', or 'variance'."
+        raise ValueError(problem)
     delta = 1.0 - confidence
     if delta <= 0.0 or confidence <= 0.0:
         raise ValueError("confidence must be in (0.0, 1.0)")
