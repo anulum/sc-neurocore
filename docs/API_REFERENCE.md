@@ -33184,7 +33184,7 @@ i_drive_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: 
 - **population_rate**(spike_log, dt, bin_ms)
   - Bin per-step spike booleans into a population rate (Hz).
 - **dominant_frequency**(spike_log, dt, bin_ms, f_min, f_max)
-  - Return the dominant frequency (Hz) in the population rate.
+  - Return the frequency of the rhythm in the population rate, in Hz.
 
 ---
 

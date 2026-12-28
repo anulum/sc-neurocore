@@ -719,7 +719,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spikeinterface.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "21/35",
+          "verbatim_line_share": "6/35",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2484,7 +2484,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/loaders.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "114/164",
+          "verbatim_line_share": "111/164",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

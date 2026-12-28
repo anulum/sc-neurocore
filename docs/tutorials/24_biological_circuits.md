@@ -177,17 +177,17 @@ for _ in range(1000):
     circuit.step(dt=0.1)
 spikes = [circuit.step(dt=0.1)[0] for _ in range(5000)]
 print(f"Mean rate: {np.mean(circuit.population_rate(spikes, dt=0.1)):.1f} Hz")
-print(f"Strongest line: {circuit.dominant_frequency(spikes, dt=0.1):.1f} Hz")
+print(f"Rhythm: {circuit.dominant_frequency(spikes, dt=0.1):.1f} Hz")
 ```
 
 ```text
 Mean rate: 40.0 Hz
-Strongest line: 40.0 Hz
+Rhythm: 40.5 Hz
 ```
 
 The frequency depends on the drive and on the decay of the inhibition: `i_drive_e_mean=3.0` gives a
-mean rate of about 83 Hz, `tau_gaba=18.0` one of about 26 Hz. In the second case
-`dominant_frequency` returns the first harmonic, 54 Hz, so compare it with the mean rate.
+mean rate of about 83 Hz, `tau_gaba=18.0` one of about 26 Hz. The mean rate counts whole volleys
+in the 500 ms; `dominant_frequency` reads the rhythm from the spectrum, so the two differ a little.
 
 ## Combine them
 

@@ -85,7 +85,7 @@ built raises `RuntimeError`.
 
 `reset_state()` draws new voltages and clears the conductances.
 `population_rate(log, dt, bin_ms)` turns a list of spike arrays into a rate, and
-`dominant_frequency(log, dt)` returns the strongest line of its spectrum (§8.1).
+`dominant_frequency(log, dt)` returns the frequency of its rhythm (§8.1).
 
 ---
 
@@ -180,12 +180,13 @@ PYTHONPATH=src python3 -m pytest tests/test_gamma_oscillation_*.py -q
 
 ## 8. Known limits
 
-### 8.1 `dominant_frequency` can return a harmonic
+### 8.1 `dominant_frequency` needs a rhythm
 
 The volleys are short, so the harmonics of the rhythm are about as strong as the
-fundamental. With `seed` 1, 2 and 3 the default circuit runs at 42 Hz and
-`dominant_frequency` returns 82 Hz. Compare the value with the mean rate of
-`population_rate`, or narrow the band with `f_max`.
+fundamental. `dominant_frequency` starts from the strongest line and goes down to
+the lowest line at a whole fraction of its frequency that is comparably strong.
+It returns a frequency for every rate that changes, also where the volleys come
+at irregular times, as at `i_drive_e_mean=1.4`; there the value means little.
 
 ### 8.2 No `run` method
 
