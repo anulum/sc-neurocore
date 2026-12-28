@@ -249,7 +249,7 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
         fm = result.folded_metrics
         print(
             f"  Folded datapath: {fm.populations} population(s), {fm.pe_instances} PE + "
-            f"{fm.shared_multipliers} shared multiplier(s) + {fm.state_ram_bits}-bit state BRAM, "
+            f"{fm.shared_multipliers} shared multiplier(s) + {fm.state_ram_bits}-bit state memory, "
             f"{fm.cycles_per_tick} cycles/tick "
             f"(collapses {fm.direct_neuron_instances} direct neuron instances)"
         )

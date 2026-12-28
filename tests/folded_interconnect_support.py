@@ -10,7 +10,7 @@
 
 For a single connection-less population driven by per-neuron external current,
 the direct interconnect instantiates one module per neuron; the folded one shares
-a single datapath PE + BRAM state across all neurons, one per cycle. Both are
+a single datapath PE and a state memory across all neurons, one per cycle. Both are
 co-simulated from the same current and their spike rasters must be identical: the
 direct module sampled every clock (step t), the folded sampled at each ``tick_done``
 (also step t). The PE arithmetic is already bit-exact (test_folded_datapath), so the

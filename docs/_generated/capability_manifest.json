@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6095
+    "test_files": 6096
   },
   "documentation": {
     "public_pages": [
@@ -5515,6 +5515,7 @@
       "tests/test_folded_interconnect_threshold_bias_heterogeneous.py",
       "tests/test_folded_resource_metrics.py",
       "tests/test_folded_signed_bus_words.py",
+      "tests/test_folded_state_memory.py",
       "tests/test_formal_evidence_module_name.py",
       "tests/test_formal_interval_domains.py",
       "tests/test_formal_network_fixture_simulation.py",

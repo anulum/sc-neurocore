@@ -140,21 +140,22 @@ def _simulate(sources: dict[str, str], testbench: str) -> list[list[int]]:
 
 
 def _testbench(interconnect: str, cycles: int) -> str:
-    """Return a testbench printing both neurons' states after every clock edge.
+    """Return a testbench printing both neurons' states after every step.
 
     The direct network steps every cycle. The folded sequencer writes each neuron's
-    state word in its own cycle of a tick (the first neuron of the next tick in the
-    cycle that commits the spikes), so its states are read as the sequence of
-    values each word takes.
+    state word in its own cycle of a tick, so its states are read when it reports the
+    end of the tick.
     """
     if interconnect == "direct":
         probe = "$signed(uut.p0_n0_v), $signed(uut.p0_n1_v)"
         extra = "wire [1:0] spike_bus;"
         ports = ".spike_bus(spike_bus)"
+        stepped = "1'b1"
     else:
         probe = "$signed(uut.state_bram_0[0]), $signed(uut.state_bram_0[1])"
         extra = "wire [1:0] spike_bus; wire tick_done;"
         ports = ".spike_bus(spike_bus), .tick_done(tick_done)"
+        stepped = "tick_done"
     return "\n".join(
         [
             "`timescale 1ns / 1ps",
@@ -166,7 +167,7 @@ def _testbench(interconnect: str, cycles: int) -> str:
             "initial begin",
             "  rst_n = 0; en = 1; #23; rst_n = 1;",
             f"  for (t = 0; t < {cycles}; t = t + 1) begin @(posedge clk); #1;",
-            f'    $display("D %0d %0d", {probe});',
+            f'    if ({stepped}) $display("D %0d %0d", {probe});',
             "  end",
             "  $finish;",
             "end",
@@ -191,19 +192,7 @@ def test_both_interconnects_draw_the_exact_reference(interconnect: str) -> None:
     if interconnect == "direct":
         rows = _simulate(sources, _testbench("direct", _STEPS))
     else:
-        samples = _simulate(sources, _testbench("folded", 8 * _STEPS))
-        columns = [_successive_values([row[k] for row in samples])[:_STEPS] for k in (0, 1)]
-        rows = [list(pair) for pair in zip(*columns)]
+        cycles = 3 * _STEPS  # one for each of the two neurons and one to commit the tick
+        rows = _simulate(sources, _testbench("folded", cycles))
     assert rows == _reference("exact")
     assert rows != _reference("standard")
-
-
-def _successive_values(column: list[int]) -> list[int]:
-    """Return the values a state word takes after reset, each once, in order."""
-    values: list[int] = []
-    previous = 0  # the reset value
-    for value in column:
-        if value != previous:
-            values.append(value)
-            previous = value
-    return values

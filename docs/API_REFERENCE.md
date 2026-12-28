@@ -50488,8 +50488,8 @@ Architectural resource summary of a folded (time-multiplexed) interconnect.
 Quantifies what the shared-datapath fold buys versus the direct interconnect's
 one-module-instance-per-neuron unrolling: one processing element per distinct
 neuron type is reused across every neuron of that type (a per-type PE pool), with
-per-neuron state held in BRAM, at the cost of ``cycles_per_tick`` cycles to advance
-the whole network by one timestep.
+per-neuron state held in one memory for each population, at the cost of
+``cycles_per_tick`` cycles to advance the whole network by one timestep.
 
 Attributes
 ----------
@@ -50497,7 +50497,7 @@ neurons : int
     Total neurons sharing the datapath across all folded populations.
 state_vars_per_neuron : int
     Widest per-neuron state-variable count across the folded types (the largest
-    BRAM word = ``state_vars_per_neuron`` × data width). Equal to the single type's
+    state word = ``state_vars_per_neuron`` × data width). Equal to the single type's
     count for a homogeneous network.
 pe_instances : int
     Physical processing elements instantiated: one per distinct neuron type. A
@@ -50507,7 +50507,7 @@ shared_multipliers : int
     across all populations and reused across each population's neurons. Spiking
     fan-in (recurrent or inter-population) is spike-gated and uses none.
 state_ram_bits : int
-    Total BRAM-backed neuron-state storage, in bits, summed over populations
+    Total neuron-state storage, in bits, summed over populations
     (each population contributes ``neurons`` × its type's state-var count × data width).
 cycles_per_tick : int
     Clock cycles to advance the whole network by one timestep
@@ -50522,6 +50522,12 @@ param_rom_bits : int
     (each contributes ``neurons`` × its count of per-neuron-varying parameters × data
     width). Zero for a network whose populations all have uniform parameters (the PE
     bakes them). The parameter-space analogue of ``state_ram_bits``.
+fan_in_columns : int
+    Source columns of the shared fan-in, summed over all connections. Each has an adder,
+    and those of ``shared_multipliers`` a product before it.
+weight_rom_bits : int
+    Total weight storage of the shared fan-in, in bits: one data-width word for each
+    source column and destination neuron.
 
 - **as_dict**()
   - Return a deterministic plain-``int`` mapping for manifests/JSON.
@@ -50650,8 +50656,8 @@ online_learning : Mapping&#91;str, Mapping&#91;str, Any&#93;&#93; | None, defaul
 interconnect : str | None, default=None
     ``None`` (default) auto-selects direct (small) or AER (large) wiring;
     ``"direct"`` forces direct; ``"folded"`` opts into the time-multiplexed
-    shared-datapath interconnect (one PE per neuron type + per-population BRAM
-    state, swept by a single sequencer), which supports the :func:`_can_fold`
+    shared-datapath interconnect (one PE per neuron type + one state memory per
+    population, swept by a single sequencer), which supports the :func:`_can_fold`
     subset: any number of populations with external-weighted, recurrent, or
     inter-population spiking fan-in.
 random_precision : str, default="standard"
@@ -50868,17 +50874,17 @@ Summarise the shared-datapath resources of a foldable graph.
 
 Counts one PE per distinct neuron type (the per-type pool), the shared
 weighted-fan-in multipliers (external-source and analogue-voltage-source columns —
-spiking recurrent or inter-population fan-in is spike-gated and uses none), the BRAM
-state-word storage summed over populations, the per-neuron parameter-ROM storage for
-heterogeneous populations, the cycles-per-tick, and the direct-path instance count the
-fold collapses.
+spiking recurrent or inter-population fan-in is spike-gated and uses none), the columns
+and the weight storage of the whole fan-in, the state storage summed over populations,
+the per-neuron parameter-ROM storage for heterogeneous populations, the cycles-per-tick,
+and the direct-path instance count the fold collapses.
 
 Parameters
 ----------
 qgraph : QuantisedGraph
     A graph satisfying :func:`can_fold`.
 data_width : int
-    Fixed-point data width (BRAM word sizing).
+    Fixed-point data width of a state, a weight and a parameter.
 
 Returns
 -------
@@ -50889,10 +50895,12 @@ FoldedResourceMetrics
 Generate a time-multiplexed (folded) top plus its per-type datapath PE pool.
 
 One combinational PE (:func:`compile_to_datapath`) per distinct neuron type and
-one BRAM-backed state array per population are shared across every neuron: a
-single sequencer steps one neuron per cycle, walking each population in turn,
-reading the addressed neuron's packed state from its BRAM, driving the population's
-PE with that state and the neuron's input current, and writing the next state back.
+one state memory per population are shared across every neuron: a single sequencer
+steps one neuron per cycle, walking each population in turn, driving the population's
+PE with the neuron's packed state and its input current, and writing the next state
+back. Each cycle also reads the state of the following neuron, so that a block RAM,
+which answers a cycle later, has it in time. A memory has no reset: until the first
+tick is complete, every neuron takes its initial state in place of the word read.
 Spikes accumulate over a tick into a global accumulator and commit to a single
 ``spike_bus`` in a dedicated cycle (``tick_done`` pulses), so the bus is race-free
 and stable for the whole next tick. Recurrent and inter-population spiking fan-in

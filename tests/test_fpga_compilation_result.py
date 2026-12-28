@@ -21,6 +21,7 @@ from sc_neurocore.nir_bridge.neuron_graph import NeuronGraph, NeuronSpec
 
 
 def test_folded_result_metrics_are_json_ready_and_pickle_stable() -> None:
+    """The metrics of a folded result give plain numbers and survive pickling."""
     graph = NeuronGraph(
         populations=[NeuronSpec("layer", "lif", 3)],
         connections=[],
@@ -42,11 +43,14 @@ def test_folded_result_metrics_are_json_ready_and_pickle_stable() -> None:
         "direct_neuron_instances": 3,
         "populations": 1,
         "param_rom_bits": 0,
+        "fan_in_columns": 0,
+        "weight_rom_bits": 0,
     }
     restored = pickle.loads(pickle.dumps(result.folded_metrics))
     assert restored == result.folded_metrics
 
 
 def test_result_types_keep_the_historical_public_module_path() -> None:
+    """Both result types still name the compiler module as their own."""
     assert FoldedResourceMetrics.__module__ == "sc_neurocore.nir_bridge.fpga_compiler"
     assert NetworkCompilationResult.__module__ == "sc_neurocore.nir_bridge.fpga_compiler"

@@ -130,17 +130,16 @@ def test_folded_recurrent_matches_direct() -> None:
     assert any("1" in row for row in direct_raster), "recurrent workload should spike"
 
 
-def test_folded_state_is_bram_backed_and_shares_one_pe() -> None:
-    """The folded state sits in block RAM behind one PE."""
+def test_folded_state_is_a_memory_and_shares_one_pe() -> None:
+    """The folded state sits in one memory behind one PE."""
     ng = _single_lif_graph()
     q = Q88(data_width=_DW, fraction=_FR)
     qgraph = quantise_graph(ng, q)
     pe_modules, folded_top = _build_top_folded(
         "sc_fold_test_folded", qgraph, data_width=_DW, fraction=_FR
     )
-    # Shared datapath: exactly one PE instance, BRAM state, a sequencer — no per-neuron unroll.
+    # Shared datapath: exactly one PE instance, one state memory, a sequencer — no per-neuron unroll.
     assert folded_top.count("pe_inst") == 1
-    assert 'ram_style = "block"' in folded_top
-    assert "state_bram" in folded_top
+    assert folded_top.count("reg [15:0] state_bram_") == 1
     assert "p0_n0_inst" not in folded_top  # the direct per-neuron instance name must be absent
     assert set(pe_modules) == {"lif_pe"}  # one PE module per distinct neuron type

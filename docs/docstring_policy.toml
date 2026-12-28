@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6751
+expected_file_count = 6754
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -739,6 +739,18 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_fisher_posner_contracts.py"
 rationale = "Refusals and reset of the Fisher-Posner neuron"
+
+[[file]]
+path = "tests/test_folded_resource_metrics.py"
+rationale = "Counted cells and memory of folded networks."
+
+[[file]]
+path = "tests/test_folded_state_memory.py"
+rationale = "The state of a folded network: same spikes after a reset, a pause and with one neuron, and one clocked memory in a synthesis."
+
+[[file]]
+path = "tests/test_fpga_compilation_result.py"
+rationale = "Result of a compilation for an FPGA: files, module names and resources."
 
 [[file]]
 path = "tests/test_layers/test_sc_learning_layer.py"
@@ -6994,7 +7006,7 @@ rationale = "Direct network top: one neuron instance per neuron, with parameter 
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/fpga_folded_interconnect.py"
-rationale = "Folded network top: per-type PE pool, BRAM state, sequencer, delays, analogue bus and the network step counter."
+rationale = "Folded network top: per-type PE pool, state memories, sequencer, delays, analogue bus and the network step counter."
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/quantise_params.py"

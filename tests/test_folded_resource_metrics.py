@@ -34,6 +34,7 @@ def _lif_pop(n: int, name: str = "pop0", ntype: str = "lif") -> NeuronSpec:
 
 
 def test_connectionless_metrics() -> None:
+    """A population without connections needs one element and no multiplier."""
     ng = NeuronGraph(
         populations=[_lif_pop(6)], connections=[], input_pop="pop0", output_pop="pop0", dt=1.0
     )
@@ -50,6 +51,7 @@ def test_connectionless_metrics() -> None:
 
 
 def test_weighted_external_metrics() -> None:
+    """Every external source column gets one multiplier, which all neurons share."""
     ng = NeuronGraph(
         populations=[_lif_pop(5)],
         connections=[ConnectionSpec(src="stim", dst="pop0", weights=np.ones((5, 3), np.float32))],
@@ -65,6 +67,7 @@ def test_weighted_external_metrics() -> None:
 
 
 def test_recurrent_excludes_spiking_multipliers() -> None:
+    """A connection that carries spikes adds columns and weights, but no multiplier."""
     # External weighted conn contributes multipliers; the spiking self-connection does not.
     ng = NeuronGraph(
         populations=[_lif_pop(5)],
@@ -78,9 +81,12 @@ def test_recurrent_excludes_spiking_multipliers() -> None:
     )
     m = _folded_resource_metrics(_quantised(ng), data_width=_DW)
     assert m.shared_multipliers == 3  # recurrent (spike-gated) adds no multiplier
+    assert m.fan_in_columns == 3 + 5  # but it adds its columns and their weights
+    assert m.weight_rom_bits == (5 * 3 + 5 * 5) * _DW
 
 
 def test_multistate_neuron_state_ram() -> None:
+    """A neuron with two state variables doubles the bits of the state memory."""
     # cuba_lif has two state variables (i_syn, v) → wider BRAM word.
     ng = NeuronGraph(
         populations=[_lif_pop(4, ntype="cuba_lif")],
@@ -95,6 +101,7 @@ def test_multistate_neuron_state_ram() -> None:
 
 
 def test_as_dict_round_trips_all_fields() -> None:
+    """The dictionary holds every field, also those that keep their default."""
     m = FoldedResourceMetrics(
         neurons=8,
         state_vars_per_neuron=2,
@@ -114,10 +121,13 @@ def test_as_dict_round_trips_all_fields() -> None:
         "direct_neuron_instances": 8,
         "populations": 1,
         "param_rom_bits": 0,
+        "fan_in_columns": 0,
+        "weight_rom_bits": 0,
     }
 
 
 def test_two_population_metrics_share_one_pe() -> None:
+    """Two populations of one neuron type share one element, and only the external input multiplies."""
     # Two LIF populations: an external-weighted input pop feeding a spiking output pop.
     inp = _lif_pop(4, name="inp")
     out = _lif_pop(3, name="out")
@@ -142,6 +152,7 @@ def test_two_population_metrics_share_one_pe() -> None:
 
 
 def test_mixed_type_metrics_count_one_pe_per_type() -> None:
+    """Each neuron type gets an element of its own, and the state memory adds up both widths."""
     # An LIF input pop feeding a two-state cuba_lif output pop → two distinct PEs.
     inp = _lif_pop(4, name="inp")
     out = _lif_pop(2, name="out", ntype="cuba_lif")
@@ -163,6 +174,7 @@ def test_mixed_type_metrics_count_one_pe_per_type() -> None:
 
 
 def test_compile_network_attaches_metrics_only_when_folded() -> None:
+    """Only a network that was compiled folded on request carries the metrics."""
     ng = NeuronGraph(
         populations=[_lif_pop(6)], connections=[], input_pop="pop0", output_pop="pop0", dt=1.0
     )

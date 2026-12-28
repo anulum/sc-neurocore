@@ -37,8 +37,8 @@ class FoldedResourceMetrics:
     Quantifies what the shared-datapath fold buys versus the direct interconnect's
     one-module-instance-per-neuron unrolling: one processing element per distinct
     neuron type is reused across every neuron of that type (a per-type PE pool), with
-    per-neuron state held in BRAM, at the cost of ``cycles_per_tick`` cycles to advance
-    the whole network by one timestep.
+    per-neuron state held in one memory for each population, at the cost of
+    ``cycles_per_tick`` cycles to advance the whole network by one timestep.
 
     Attributes
     ----------
@@ -46,7 +46,7 @@ class FoldedResourceMetrics:
         Total neurons sharing the datapath across all folded populations.
     state_vars_per_neuron : int
         Widest per-neuron state-variable count across the folded types (the largest
-        BRAM word = ``state_vars_per_neuron`` × data width). Equal to the single type's
+        state word = ``state_vars_per_neuron`` × data width). Equal to the single type's
         count for a homogeneous network.
     pe_instances : int
         Physical processing elements instantiated: one per distinct neuron type. A
@@ -56,7 +56,7 @@ class FoldedResourceMetrics:
         across all populations and reused across each population's neurons. Spiking
         fan-in (recurrent or inter-population) is spike-gated and uses none.
     state_ram_bits : int
-        Total BRAM-backed neuron-state storage, in bits, summed over populations
+        Total neuron-state storage, in bits, summed over populations
         (each population contributes ``neurons`` × its type's state-var count × data width).
     cycles_per_tick : int
         Clock cycles to advance the whole network by one timestep
@@ -71,6 +71,12 @@ class FoldedResourceMetrics:
         (each contributes ``neurons`` × its count of per-neuron-varying parameters × data
         width). Zero for a network whose populations all have uniform parameters (the PE
         bakes them). The parameter-space analogue of ``state_ram_bits``.
+    fan_in_columns : int
+        Source columns of the shared fan-in, summed over all connections. Each has an adder,
+        and those of ``shared_multipliers`` a product before it.
+    weight_rom_bits : int
+        Total weight storage of the shared fan-in, in bits: one data-width word for each
+        source column and destination neuron.
     """
 
     neurons: int
@@ -82,6 +88,8 @@ class FoldedResourceMetrics:
     direct_neuron_instances: int
     populations: int = 1
     param_rom_bits: int = 0
+    fan_in_columns: int = 0
+    weight_rom_bits: int = 0
 
     def as_dict(self) -> dict[str, int]:
         """Return a deterministic plain-``int`` mapping for manifests/JSON."""
@@ -95,6 +103,8 @@ class FoldedResourceMetrics:
             "direct_neuron_instances": self.direct_neuron_instances,
             "populations": self.populations,
             "param_rom_bits": self.param_rom_bits,
+            "fan_in_columns": self.fan_in_columns,
+            "weight_rom_bits": self.weight_rom_bits,
         }
 
 

@@ -49,6 +49,11 @@ from .quantise_params import QuantisedGraph
 from .refusals import NirRefusal
 
 
+#: Neurons of a population from which its state asks for block RAM, as ``storage_recommendation``
+#: advises. A smaller memory is left to the synthesis.
+_BLOCK_RAM_NEURONS = 65
+
+
 def _cond_mux(terms: Sequence[tuple[str, str]], default: str) -> str:
     """Fold ``(condition, value)`` pairs into a nested Verilog ternary expression.
 
@@ -385,17 +390,17 @@ def folded_resource_metrics(qgraph: QuantisedGraph, *, data_width: int) -> Folde
 
     Counts one PE per distinct neuron type (the per-type pool), the shared
     weighted-fan-in multipliers (external-source and analogue-voltage-source columns —
-    spiking recurrent or inter-population fan-in is spike-gated and uses none), the BRAM
-    state-word storage summed over populations, the per-neuron parameter-ROM storage for
-    heterogeneous populations, the cycles-per-tick, and the direct-path instance count the
-    fold collapses.
+    spiking recurrent or inter-population fan-in is spike-gated and uses none), the columns
+    and the weight storage of the whole fan-in, the state storage summed over populations,
+    the per-neuron parameter-ROM storage for heterogeneous populations, the cycles-per-tick,
+    and the direct-path instance count the fold collapses.
 
     Parameters
     ----------
     qgraph : QuantisedGraph
         A graph satisfying :func:`can_fold`.
     data_width : int
-        Fixed-point data width (BRAM word sizing).
+        Fixed-point data width of a state, a weight and a parameter.
 
     Returns
     -------
@@ -423,10 +428,11 @@ def folded_resource_metrics(qgraph: QuantisedGraph, *, data_width: int) -> Folde
         or conn.src in analogue_src_names
         or conn.src in graded_src_names
     )
+    shapes = [np.asarray(conn.weights).shape for conn in qgraph.connections]
     distinct_types = len({pop.neuron_type for pop in pops})
     # Per-neuron parameter ROM: each population contributes one data-width word per neuron
     # for every parameter that varies across its neurons (a uniform parameter is baked, no
-    # ROM). The parameter-space analogue of the state BRAM.
+    # ROM). The parameter-space analogue of the state array.
     param_rom_bits = sum(
         pop.n_neurons * len(_heterogeneous_param_names(pop, data_width)) * data_width
         for pop in pops
@@ -441,6 +447,8 @@ def folded_resource_metrics(qgraph: QuantisedGraph, *, data_width: int) -> Folde
         direct_neuron_instances=n_total,
         populations=len(pops),
         param_rom_bits=param_rom_bits,
+        fan_in_columns=sum(int(columns) for _, columns in shapes),
+        weight_rom_bits=sum(int(rows * columns) for rows, columns in shapes) * data_width,
     )
 
 
@@ -457,10 +465,12 @@ def build_folded_interconnect(
     """Generate a time-multiplexed (folded) top plus its per-type datapath PE pool.
 
     One combinational PE (:func:`compile_to_datapath`) per distinct neuron type and
-    one BRAM-backed state array per population are shared across every neuron: a
-    single sequencer steps one neuron per cycle, walking each population in turn,
-    reading the addressed neuron's packed state from its BRAM, driving the population's
-    PE with that state and the neuron's input current, and writing the next state back.
+    one state memory per population are shared across every neuron: a single sequencer
+    steps one neuron per cycle, walking each population in turn, driving the population's
+    PE with the neuron's packed state and its input current, and writing the next state
+    back. Each cycle also reads the state of the following neuron, so that a block RAM,
+    which answers a cycle later, has it in time. A memory has no reset: until the first
+    tick is complete, every neuron takes its initial state in place of the word read.
     Spikes accumulate over a tick into a global accumulator and commit to a single
     ``spike_bus`` in a dedicated cycle (``tick_done`` pulses), so the bus is race-free
     and stable for the whole next tick. Recurrent and inter-population spiking fan-in
@@ -611,7 +621,7 @@ def build_folded_interconnect(
     type_init_packed: dict[str, str] = {}
     # Parameters heterogeneous in ANY population of a type become that type's PE input
     # ports, streamed per-neuron from a parameter ROM (the parameter-space analogue of the
-    # state BRAM); a type whose populations are all uniform keeps every parameter baked.
+    # state memory); a type whose populations are all uniform keeps every parameter baked.
     type_het_param_sets: dict[str, set[str]] = cross_population_varying_params(
         pops, data_width=data_width, fraction=fraction
     )
@@ -657,7 +667,7 @@ def build_folded_interconnect(
     # ----- module header + saturating accumulator (module-scope, shared) -----
     lines: list[str] = [
         f"// Auto-generated folded (time-multiplexed) top-level network: {safe_module}",
-        "// SC-NeuroCore NIR → FPGA compiler — per-type shared datapath PE pool + BRAM state.",
+        "// SC-NeuroCore NIR → FPGA compiler — per-type shared datapath PE pool + state memory.",
         f"// Populations: {len(pops)} ({n_total} neurons); one neuron per cycle, shared spike bus.",
         *timing_comments(timing),
         "`timescale 1ns / 1ps",
@@ -692,6 +702,7 @@ def build_folded_interconnect(
         f"    reg [{pidx_w - 1}:0] pidx;  // active population",
         f"    reg [{idx_w - 1}:0] nidx;  // neuron within the active population",
         "    reg phase;  // 0 = process one neuron, 1 = commit tick",
+        "    reg primed;  // 1 = the state memories hold a complete tick",
         f"    reg [{n_total - 1}:0] spike_acc;",
         # One step counter for the network: every neuron steps once per tick, as each
         # neuron's own counter does in the direct path and in EquationNeuron.step.
@@ -777,7 +788,9 @@ def build_folded_interconnect(
     if plastic:
         lines.append("")
 
-    # Per-population state BRAMs (word width set by the population's neuron type).
+    # Per-population state memories (word width set by the population's neuron type). The
+    # synthesis may build a small one from registers or distributed RAM. No word is used that
+    # was read in the cycle of its own write, so Yosys need not add logic for that case.
     for pi, pop in enumerate(pops):
         sw = type_state_w[pop.neuron_type]
         lines.extend(
@@ -785,13 +798,17 @@ def build_folded_interconnect(
                 f"    // Population {pi}: {comment_text(pop.name)} "
                 f"({pop.neuron_type} x {pop.n_neurons}); "
                 f"spike_bus[{spike_offsets[pop.name]} +: {pop.n_neurons}]",
-                '    (* ram_style = "block" *)',
+                "    (* no_rw_check *)",
+                *(['    (* ram_style = "block" *)'] if pop.n_neurons >= _BLOCK_RAM_NEURONS else []),
                 f"    reg [{sw - 1}:0] state_bram_{pi} [0:{pop.n_neurons - 1}];",
+                f"    reg [{sw - 1}:0] state_read_{pi};",
+                f"    wire [{sw - 1}:0] state_word_{pi} = "
+                f"primed ? state_read_{pi} : {pop_init_packed[pi]};",
             ]
         )
     lines.append("")
 
-    # Per-neuron parameter ROMs — the parameter-space analogue of the state BRAM. For each
+    # Per-neuron parameter ROMs — the parameter-space analogue of the state memory. For each
     # parameter carried on a type's PE ports, every population of that type supplies a
     # per-neuron value addressed by `nidx`: a combinational case-ROM when the population is
     # heterogeneous in that parameter, a constant when it is uniform. The active population's
@@ -876,14 +893,14 @@ def build_folded_interconnect(
     lines.append("")
 
     # Per-type PE pool. Each PE's current state is the active same-type population's
-    # BRAM word; only the active population's PE outputs are written back each cycle.
+    # word; only the active population's PE outputs are written back each cycle.
     for ntype, mod in pe_module_name.items():
         svars = type_svars[ntype]
         sw = type_state_w[ntype]
         same_type = [pi for pi, pop in enumerate(pops) if pop.neuron_type == ntype]
         state_mux = _cond_mux(
-            [(f"pidx == {pidx_w}'d{pi}", f"state_bram_{pi}[nidx]") for pi in same_type],
-            default=f"state_bram_{same_type[0]}[nidx]",
+            [(f"pidx == {pidx_w}'d{pi}", f"state_word_{pi}") for pi in same_type],
+            default=f"state_word_{same_type[0]}",
         )
         lines.extend(
             [
@@ -942,17 +959,31 @@ def build_folded_interconnect(
         default=f"{idx_w}'d{pops[-1].n_neurons - 1}",
     )
     lines.append(f"    wire [{idx_w - 1}:0] cur_pop_last = {last_mux};")
-    lines.append("")
+    # The following neuron is the first one of a population after the last one of another and
+    # after the commit. Only then can it be the neuron that is written in the same cycle, and
+    # its word is read again before it is used.
+    lines.append(
+        f"    wire [{idx_w - 1}:0] nidx_next = "
+        f"(phase || nidx == cur_pop_last) ? {idx_w}'d0 : nidx + 1'b1;"
+    )
+    lines.extend(["", "    always @(posedge clk) begin", "        if (en) begin"])
+    for pi, pop in enumerate(pops):
+        lines.append(
+            f"            if (!phase && pidx == {pidx_w}'d{pi}) "
+            f"state_bram_{pi}[nidx] <= next_state_{pop.neuron_type};"
+        )
+        lines.append(f"            state_read_{pi} <= state_bram_{pi}[nidx_next];")
+    lines.extend(["        end", "    end", ""])
 
     # ----- sequencer FSM -----
     lines.extend(
         [
-            "    integer i;",
             "    always @(posedge clk or negedge rst_n) begin",
             "        if (!rst_n) begin",
             "            pidx <= 0;",
             "            nidx <= 0;",
             "            phase <= 1'b0;",
+            "            primed <= 1'b0;",
             "            spike_acc <= 0;",
             "            spike_bus <= 0;",
             "            tick_done <= 1'b0;",
@@ -973,11 +1004,6 @@ def build_folded_interconnect(
         lines.append("            val_acc <= 0;")
         for d in range(1, max_graded_delay + 1):
             lines.append(f"            val_bus_hist_{d} <= 0;")
-    for pi, pop in enumerate(pops):
-        lines.append(
-            f"            for (i = 0; i < {pop.n_neurons}; i = i + 1) "
-            f"state_bram_{pi}[i] <= {pop_init_packed[pi]};"
-        )
     lines.extend(
         [
             "        end else if (en) begin",
@@ -990,10 +1016,7 @@ def build_folded_interconnect(
         ntype = pop.neuron_type
         off = spike_offsets[pop.name]
         bus_idx = "nidx" if off == 0 else f"{off} + nidx"
-        writeback = (
-            f"spike_acc[{bus_idx}] <= pe_spike_{ntype}; "
-            f"state_bram_{pi}[nidx] <= next_state_{ntype};"
-        )
+        writeback = f"spike_acc[{bus_idx}] <= pe_spike_{ntype};"
         if pop.name in analogue_offsets:
             # Snapshot this analogue source neuron's next membrane voltage into v_acc;
             # it commits to v_bus at the tick boundary for the next tick's readers.
@@ -1027,6 +1050,7 @@ def build_folded_interconnect(
                 else []
             ),
             "                phase <= 1'b0;",
+            "                primed <= 1'b1;",
             "                pidx <= 0;",
             "                nidx <= 0;",
         ]

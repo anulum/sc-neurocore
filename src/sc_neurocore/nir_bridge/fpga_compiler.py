@@ -221,8 +221,8 @@ def compile_network_to_fpga(
     interconnect : str | None, default=None
         ``None`` (default) auto-selects direct (small) or AER (large) wiring;
         ``"direct"`` forces direct; ``"folded"`` opts into the time-multiplexed
-        shared-datapath interconnect (one PE per neuron type + per-population BRAM
-        state, swept by a single sequencer), which supports the :func:`_can_fold`
+        shared-datapath interconnect (one PE per neuron type + one state memory per
+        population, swept by a single sequencer), which supports the :func:`_can_fold`
         subset: any number of populations with external-weighted, recurrent, or
         inter-population spiking fan-in.
     random_precision : str, default="standard"

@@ -151,7 +151,7 @@ By default the interconnect is auto-selected by neuron count:
 
 A third, opt-in **folded** (time-multiplexed) interconnect is available for multi-layer
 networks. It shares one combinational processing element per neuron type (a per-type PE
-pool) across every neuron of that type, holds per-neuron state in a per-population BRAM,
+pool) across every neuron of that type, holds per-neuron state in one memory per population,
 and a single sequencer walks each population in turn — advancing the whole network in
 `neurons + 1` cycles per timestep and collapsing the direct path's one module instance
 per neuron to a handful of shared datapaths. A single global `spike_bus` is committed at
@@ -167,8 +167,15 @@ sc-neurocore compile-nir model.nir --interconnect folded -o build/
 ```python
 result = compile_network_to_fpga(graph, interconnect="folded")
 result.folded_metrics  # FoldedResourceMetrics: populations, pe_instances, shared_multipliers,
-                       # state_ram_bits, param_rom_bits, cycles_per_tick, direct_neuron_instances
+                       # state_ram_bits, param_rom_bits, cycles_per_tick, direct_neuron_instances,
+                       # fan_in_columns, weight_rom_bits
 ```
+
+The state memory has one clocked write port, one clocked read port and no reset, so that a
+synthesis can build it from block RAM. A population of 65 or more neurons asks for block RAM
+with `ram_style`; a smaller one is left to the synthesis, which uses block RAM, distributed RAM
+or registers. Until the first tick after a reset is complete, every neuron takes its initial state
+in place of the word read.
 
 The folded subset covers any number of populations of supported neuron types whose
 connections are connection-less, external-weighted, recurrent spiking, or inter-population
@@ -192,7 +199,7 @@ sequencer keeps neither a random threshold nor a former value for each neuron; u
 **Heterogeneous per-neuron parameters** fold too: a population whose neurons carry different
 parameters (a real NIR network almost always does) cannot bake one shared value into the
 per-type PE, so each varying parameter is carried on a PE input port and streamed from a
-per-neuron `case(nidx)` ROM — the parameter-space analogue of the state BRAM. Every neuron
+per-neuron `case(nidx)` ROM — the parameter-space analogue of the state memory. Every neuron
 then sees its own parameters, identical to the direct path's per-neuron `#(.P_X(...))`
 overrides (verified by golden co-simulation). Uniform parameters stay baked into the PE.
 `FoldedResourceMetrics.param_rom_bits` reports the parameter-ROM storage.
