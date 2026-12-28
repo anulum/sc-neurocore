@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7072
+expected_file_count = 7073
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -906,6 +906,10 @@ rationale = "Keep class identities when a test reloads a module"
 [[file]]
 path = "tests/studio_templates_support.py"
 rationale = "Fields that every equation template of Studio states."
+
+[[file]]
+path = "tests/test_accel/test_ffi_contiguity.py"
+rationale = "Arrays with gaps at the native correlation core and without it."
 
 [[file]]
 path = "tests/test_accel_dcls_tent_abi.py"
