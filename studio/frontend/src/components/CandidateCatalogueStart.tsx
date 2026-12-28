@@ -55,7 +55,7 @@ export default function CandidateCatalogueStart({ modelName, draft, onAdopt }: P
       {busy ? "Preparing catalogue draft…" : "Prepare catalogue draft"}
     </button>
     {error !== null && <p role="alert">{error}</p>}
-    {proposal !== null && proposal.parent_model === modelName && <>
+    {proposal?.parent_model === modelName && <>
       <p>Canonical schema {proposal.parent_schema}; SHA-256 {proposal.parent_schema_sha256}.</p>
       <p>Complete the candidate authors, reference tests, assumptions and any blank units before
         validation. Preparing this proposal does not change the current candidate or catalogue.</p>

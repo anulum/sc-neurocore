@@ -187,7 +187,9 @@ describe("the equation editor", () => {
     expect(input?.getAttribute("aria-label")).toMatch(/^Equations/);
     editor.focus();
     for (const shiftKey of [false, true]) {
-      const tab = new KeyboardEvent("keydown", { key: "Tab", code: "Tab", keyCode: 9, shiftKey, bubbles: true, cancelable: true });
+      const tab = new KeyboardEvent("keydown", { key: "Tab", code: "Tab", shiftKey, bubbles: true, cancelable: true });
+      // Monaco knows a key by its old number, which every browser still sends.
+      Object.defineProperty(tab, "keyCode", { value: 9 });
       input?.dispatchEvent(tab);
       expect(tab.defaultPrevented).toBe(false);
     }

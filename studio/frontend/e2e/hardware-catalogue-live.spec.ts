@@ -66,7 +66,8 @@ async function ownStudio(): Promise<{
   let service = serve();
   const pages = spawn(process.execPath, [join(import.meta.dirname, "../node_modules/vite/bin/vite.js"),
     ...(process.env.SC_NEUROCORE_STUDIO_LIVE_BUILT === "1" ? ["preview"] : []),
-    "--host", "127.0.0.1", "--port", new URL(ui).port, "--strictPort"], {
+    // The configuration serves the same folder, and Vite refuses a second server there unless it is told that this is meant.
+    "--host", "127.0.0.1", "--port", new URL(ui).port, "--strictPort", "--bypass-lock"], {
     cwd: join(import.meta.dirname, ".."), stdio: "ignore", env: { ...process.env, SC_NEUROCORE_STUDIO_API_ORIGIN: api },
   });
   const end = async () => { await ended(pages); await ended(service); await rm(files, { recursive: true }); };

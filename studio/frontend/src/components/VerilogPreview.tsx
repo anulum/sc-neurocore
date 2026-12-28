@@ -8,7 +8,7 @@
 
 import Editor from "@monaco-editor/react";
 import { useStudioStore } from "../stores/studio";
-import { cosimVerdict } from "../cosimVerdict";
+import { cosimVerdict, sameSha256 } from "../cosimVerdict";
 import CompileEvidenceBundle from "./CompileEvidenceBundle";
 
 /**
@@ -45,9 +45,7 @@ export default function VerilogPreview() {
   const cosimSupported = sourceMode === "model"
     && (modelDetail?.compile_configuration?.cosim_integrators ?? []).includes(modelIntegrator);
   const verdict = cosimResult && cosimVerdict(cosimResult);
-  const cosimMatchesCompile = cosimResult !== null
-    && compileTraceability !== null
-    && cosimResult.rtl.source_sha256 === compileTraceability.output.rtl_sha256;
+  const cosimMatchesCompile = sameSha256(cosimResult?.rtl.source_sha256, compileTraceability?.output.rtl_sha256);
 
   return (
     <div style={{ flex: 1, padding: 8, display: "flex", flexDirection: "column", overflow: "hidden" }}>

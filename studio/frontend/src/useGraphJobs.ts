@@ -86,7 +86,7 @@ export function useGraphJobs() {
 
   /** Withdraw only this hook's adopted result, preserving a later quick simulation. */
   const withdraw = useCallback((): void => {
-    if (applied.current !== null && useStudioStore.getState().graphSimResult === applied.current.result) {
+    if (useStudioStore.getState().graphSimResult === applied.current?.result) {
       useStudioStore.setState({ graphSimResult: null });
     }
     applied.current = null;

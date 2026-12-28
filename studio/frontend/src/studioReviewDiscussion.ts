@@ -67,7 +67,7 @@ const NOTHING_WRITTEN: StudioReviewDraft = { body: "", replyTo: null, sending: f
  * @returns Whether the words, the comment it answers and the state are the same.
  */
 export function studioReviewAsSent({ body, replyTo, submission }: StudioReviewDraft, stateSha256: string | null): boolean {
-  return submission !== null && submission.body === body && submission.replyTo === (replyTo?.comment_id ?? null)
+  return submission?.body === body && submission.replyTo === (replyTo?.comment_id ?? null)
     && submission.stateSha256 === stateSha256;
 }
 

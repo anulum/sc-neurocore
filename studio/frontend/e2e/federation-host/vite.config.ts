@@ -30,7 +30,7 @@ export default defineConfig({
   ],
   build: {
     target: "esnext",
-    rollupOptions: {
+    rolldownOptions: {
       input: { index: resolve(root, "index.html"), opaque: resolve(root, "opaque.html") },
     },
   },

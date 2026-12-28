@@ -30,7 +30,7 @@
     "@xyflow/react": "12.12.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "overrides": {
     "adm-zip": "0.6.1",
@@ -43,23 +43,23 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
-    "@module-federation/runtime": "2.9.3",
-    "@module-federation/vite": "1.24.0",
+    "@module-federation/runtime": "2.9.7",
+    "@module-federation/vite": "1.26.3",
     "@napi-rs/canvas": "1.2.1",
-    "@playwright/test": "1.65.2",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/coverage-v8": "5.1.2",
     "adm-zip": "0.6.1",
-    "eslint": "10.15.0",
-    "eslint-plugin-jsdoc": "65.4.7",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.10.3",
     "happy-dom": "21.0.4",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   },
   "packageManager": "npm@12.2.3"
 }

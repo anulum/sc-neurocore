@@ -231,7 +231,7 @@ export function studioProjectSavedFrom(
   pointer: StudioProjectRevisionPointer | null,
   name: string,
 ): StudioProjectRevisionPointer | null {
-  return pointer !== null && pointer.name === name ? pointer : null;
+  return pointer?.name === name ? pointer : null;
 }
 
 /**

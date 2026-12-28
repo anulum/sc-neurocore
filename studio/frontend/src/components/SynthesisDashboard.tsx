@@ -7,7 +7,7 @@
 // SC-NeuroCore — FPGA synthesis: runs, resource use, timing and provenance
 
 import { percentText } from "../measuredText";
-import { hasCosimParity } from "../cosimVerdict";
+import { hasCosimParity, sameSha256 } from "../cosimVerdict";
 import { useEffect, useState } from "react";
 import { useStudioStore } from "../stores/studio";
 import type {
@@ -358,9 +358,8 @@ export default function SynthesisDashboard() {
   const selectedTerminalTarget = synthTarget === "ice40" || synthTarget === "ecp5";
   const selectedTerminalReady = sourceMode !== "model" || (
     selectedTerminalTarget
-    && cosimResult !== null && hasCosimParity(cosimResult)
-    && compileTraceability !== null
-    && cosimResult.rtl.source_sha256 === compileTraceability.output.rtl_sha256
+    && hasCosimParity(cosimResult)
+    && sameSha256(cosimResult.rtl.source_sha256, compileTraceability?.output.rtl_sha256)
   );
   const activeSynthesisJobId = multiTargetResult
     ? latestMultiTargetSynthesisJobId

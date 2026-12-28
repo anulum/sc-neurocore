@@ -49,7 +49,7 @@ beforeAll(async () => {
       return Promise.resolve();
     },
     afterAsyncResponse: async ({ request }) => {
-      if (held !== null && new URL(request.url).pathname === held.path) await held.until;
+      if (new URL(request.url).pathname === held?.path) await held.until;
     },
   };
 });
