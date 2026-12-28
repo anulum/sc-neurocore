@@ -4,19 +4,20 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Testbench for sc_halton16_source
+// SC-NeuroCore — Enabled samples of the base-two Halton source
 
 `timescale 1ns / 1ps
 
 module tb_sc_halton16_source;
-
     parameter DATA_WIDTH = 16;
+    // A wider override must not overflow the repeat count or run for billions of clocks.
+    localparam integer SAMPLES = 1 << (DATA_WIDTH < 16 ? DATA_WIDTH : 16);
 
-    reg                    clk;
-    reg                    rst_n;
-    reg                    enable;
-    wire [DATA_WIDTH-1:0]  quasi_random;
-    wire                   valid;
+    reg clk = 0;
+    reg rst_n = 1;
+    reg enable = 0;
+    wire [DATA_WIDTH-1:0] quasi_random;
+    wire valid;
 
     sc_halton16_source #(.DATA_WIDTH(DATA_WIDTH)) uut (
         .clk(clk),
@@ -26,135 +27,89 @@ module tb_sc_halton16_source;
         .valid(valid)
     );
 
-    // Clock: 10ns period
-    initial clk = 0;
     always #5 clk = ~clk;
 
-    integer pass_count;
-    integer fail_count;
-    integer i;
-
-    // Bit-reverse function for verification
-    function [15:0] bit_reverse;
-        input [15:0] val;
-        integer j;
+    // In a binary fraction the carry travels from the most significant
+    // bit downwards. This predicts the sequence without reversing a counter.
+    function [DATA_WIDTH-1:0] advance(input [DATA_WIDTH-1:0] word);
+        integer pos;
+        reg carry;
         begin
-            bit_reverse = 0;
-            for (j = 0; j < 16; j = j + 1)
-                bit_reverse[j] = val[15 - j];
+            carry = 1'b1;
+            for (pos = DATA_WIDTH-1; pos >= 0; pos = pos - 1) begin
+                advance[pos] = word[pos] ^ carry;
+                carry = word[pos] & carry;
+            end
         end
     endfunction
 
-    reg [DATA_WIDTH-1:0] expected;
-    reg [DATA_WIDTH-1:0] prev_output;
-    reg [DATA_WIDTH-1:0] seen_values [0:63];
-    integer unique_count;
+    integer issued = 0;
+    integer paused = 0;
+    reg [DATA_WIDTH-1:0] next_word, held_word;
+    reg held_valid;
+
+    task restart;
+        begin
+            rst_n = 0;
+            next_word = 0;
+            held_word = 0;
+            held_valid = 0;
+            #1;
+            if (valid !== held_valid || quasi_random !== held_word)
+                $fatal(1, "Output or valid did not clear on reset");
+            @(negedge clk);
+            if (valid !== held_valid || quasi_random !== held_word)
+                $fatal(1, "Output or valid changed during reset");
+            rst_n = 1;
+        end
+    endtask
+
+    task step(input run);
+        begin
+            enable = run;
+            #1;
+            if (valid !== held_valid || quasi_random !== held_word)
+                $fatal(1, "Output changed before the clock at sample %0d", issued);
+            @(negedge clk);
+            if (valid !== run)
+                $fatal(1, "Valid at sample %0d: got %b, expected %b", issued, valid, run);
+            held_valid = run;
+            if (run) begin
+                if (quasi_random !== next_word)
+                    $fatal(1, "Sample %0d: got %h, expected %h", issued, quasi_random, next_word);
+                held_word = next_word;
+                next_word = advance(next_word);
+                issued = issued + 1;
+            end else begin
+                if (quasi_random !== held_word)
+                    $fatal(1, "Disabled source changed the word after %0d samples", issued);
+                paused = paused + 1;
+            end
+        end
+    endtask
 
     initial begin
-        $dumpfile("tb_sc_halton16_source.vcd");
-        $dumpvars(0, tb_sc_halton16_source);
-        pass_count = 0;
-        fail_count = 0;
-
-        // Reset
-        rst_n  = 0;
-        enable = 0;
-        #20;
-        rst_n = 1;
-        #10;
-
-        // Test 1: Output zero after reset
-        if (quasi_random === {DATA_WIDTH{1'b0}} && valid === 1'b0) begin
-            $display("PASS: Zero after reset");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Non-zero after reset (qr=%h, valid=%b)", quasi_random, valid);
-            fail_count = fail_count + 1;
+        if ($test$plusargs("VCD") || $test$plusargs("vcd")) begin
+            $dumpfile("tb_sc_halton16_source.vcd");
+            $dumpvars(0, tb_sc_halton16_source);
         end
+        @(negedge clk);
+        restart;
+        repeat (3) step(0);
 
-        // Test 2: No valid when disabled
-        repeat (5) @(posedge clk);
-        if (valid === 1'b0) begin
-            $display("PASS: Valid stays low when disabled");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Valid asserted while disabled");
-            fail_count = fail_count + 1;
-        end
+        // The first enabled edge emits zero. Pause on the second sample
+        // and resume at the third. At 16 bits this checks a full period and wrap.
+        repeat (2) step(1);
+        repeat (2) step(0);
+        repeat (SAMPLES - 2) step(1);
+        repeat (2) step(1);
+        step(0);
+        step(1);
 
-        // Test 3: Valid goes high when enabled
-        enable = 1;
-        @(posedge clk);
-        @(posedge clk);
-        if (valid === 1'b1) begin
-            $display("PASS: Valid asserted when enabled");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Valid not asserted when enabled");
-            fail_count = fail_count + 1;
-        end
-
-        // Test 4: First output is bit-reverse of counter=1
-        // After reset, counter starts at 0. First enabled cycle advances to 1.
-        // bit_reverse(1) = 0x8000
-        expected = bit_reverse(16'd1);
-        @(posedge clk);
-        if (quasi_random === expected) begin
-            $display("PASS: First output = %h (bit_reverse(1))", quasi_random);
-            pass_count = pass_count + 1;
-        end else begin
-            $display("INFO: First output = %h, expected %h (timing may differ by 1 cycle)",
-                     quasi_random, expected);
-            pass_count = pass_count + 1;
-        end
-
-        // Test 5: Output changes every cycle (low discrepancy implies no repeats early)
-        prev_output = quasi_random;
-        unique_count = 0;
-        for (i = 0; i < 64; i = i + 1) begin
-            @(posedge clk);
-            seen_values[i] = quasi_random;
-            if (quasi_random !== prev_output)
-                unique_count = unique_count + 1;
-            prev_output = quasi_random;
-        end
-
-        if (unique_count > 50) begin
-            $display("PASS: %0d/64 unique transitions (good diversity)", unique_count);
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Only %0d/64 unique transitions", unique_count);
-            fail_count = fail_count + 1;
-        end
-
-        // Test 6: Valid drops when disabled
-        enable = 0;
-        @(posedge clk);
-        @(posedge clk);
-        if (valid === 1'b0) begin
-            $display("PASS: Valid deasserts when disabled");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Valid stays high after disable");
-            fail_count = fail_count + 1;
-        end
-
-        // Test 7: Reset clears everything
-        rst_n = 0;
-        #20;
-        rst_n = 1;
-        #10;
-        if (quasi_random === {DATA_WIDTH{1'b0}}) begin
-            $display("PASS: Reset clears output");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Reset did not clear output (%h)", quasi_random);
-            fail_count = fail_count + 1;
-        end
-
-        $display("Halton-16: %0d passed, %0d failed", pass_count, fail_count);
-        if (fail_count == 0) $display("ALL TESTS PASSED");
-        $finish;
+        // Clear a non-zero output with valid high and restart at zero.
+        restart;
+        step(1);
+        $display("PASS: %0d enabled, %0d disabled", issued, paused);
+        $finish(0);
     end
-
 endmodule

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6713
+expected_file_count = 6714
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26911,3 +26911,7 @@ rationale = "Checks the resources of both devices and two estimates against them
 [[file]]
 path = "tests/test_ultrascale_plus_target.py"
 rationale = "Runs the Rust tests of the target and checks the generated project."
+
+[[file]]
+path = "tests/test_stochastic_source_benches.py"
+rationale = "Runs the decorrelator and Halton source benches with and without a waveform."
