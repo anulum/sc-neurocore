@@ -2,10 +2,11 @@
 
 # Tutorial 41: Estimate an FPGA Design
 
-`estimate` turns the sizes of a network into look-up tables, block RAM, power and energy for
-four FPGA targets. It needs no synthesis tool and answers at once. The answer is a rough one:
+`estimate` turns the sizes of a network into look-up tables, multipliers, block RAM, power and energy
+for four FPGA targets. It needs no synthesis tool and answers at once. The answer is a rough one:
 it compares variants of a network with each other, and it is no substitute for a synthesis. The
-section [What the numbers are worth](#what-the-numbers-are-worth) gives the measured distance.
+section [What the numbers are worth](#what-the-numbers-are-worth) says what is measured and what is
+assumed.
 
 ## A first estimate
 
@@ -20,19 +21,20 @@ print(report.summary())
 SC-NeuroCore Energy Estimate — artix7
 =======================================================
 
-  layer_0: 64->32 (2048 syn, L=256) -> 8640 LUTs, 1.51 mW
-  layer_1: 32->10 (320 syn, L=256) -> 2850 LUTs, 0.50 mW
+  layer_0: 64->32 (2048 syn, L=256) -> 36702 LUTs, 6.42 mW
+  layer_1: 32->10 (320 syn, L=256) -> 6648 LUTs, 1.16 mW
 
-  Infrastructure: 200 LUTs
+  Infrastructure: 272 LUTs
 
-  Total LUTs:     11,690
-  Total FFs:      3,552
+  Total LUTs:     43,622
+  Total FFs:      44,325
+  Multipliers:    168
   Total BRAM:     4.0 KB
-  Dynamic power:  2.05 mW
+  Dynamic power:  7.63 mW
   Latency:        516 cycles
-  Energy/inf:     10.56 nJ
+  Energy/inf:     39.39 nJ
   Clock:          100 MHz
-  Utilization:    18.4%
+  Utilization:    68.8%
   Fits on target: YES
 ```
 
@@ -45,51 +47,53 @@ A layer is given by its inputs and its neurons. The clock is 100 MHz unless you 
 network = [(64, 32), (32, 10)]
 for target in ("ice40", "ecp5", "artix7", "zynq"):
     r = estimate(network, target=target)
-    print(f"{target:7} {r.total_luts:5} LUTs  {r.utilization_pct:5.1f} %  "
-          f"{r.total_dynamic_power_mw:5.2f} mW  {r.energy_per_inference_nj:5.1f} nJ  fits: {r.fits_on_target}")
+    print(f"{target:7} {r.total_luts:6} LUTs  {r.utilization_pct:6.1f} %  "
+          f"{r.total_multipliers:3} multipliers  {r.energy_per_inference_nj:5.1f} nJ  fits: {r.fits_on_target}")
 ```
 
 ```text
-ice40   11690 LUTs  152.2 %   4.21 mW   21.7 nJ  fits: False
-ecp5    11690 LUTs   14.0 %   2.83 mW   14.6 nJ  fits: True
-artix7  11690 LUTs   18.4 %   2.05 mW   10.6 nJ  fits: True
-zynq    11690 LUTs   22.0 %   2.05 mW   10.6 nJ  fits: True
+ice40   135999 LUTs  1770.8 %    0 multipliers  252.6 nJ  fits: False
+ecp5     70030 LUTs    83.7 %  168 multipliers   87.4 nJ  fits: False
+artix7   43622 LUTs    68.8 %  168 multipliers   39.4 nJ  fits: True
+zynq     43622 LUTs    82.0 %  168 multipliers   39.4 nJ  fits: True
 ```
 
-`fits_on_target` asks three questions: do the look-up tables suffice, does the block RAM, and
-is the clock at most the maximum of the target. `utilization_pct` is the share of the look-up
-tables only. The summary names what is exceeded:
+`fits_on_target` asks four questions: do the look-up tables suffice, do the multipliers, does the
+block RAM, and is the clock at most the maximum of the target. `utilization_pct` is the share of the
+look-up tables only. The summary names what is exceeded:
 
 ```python
 large = estimate([(784, 128), (128, 10)], target="artix7")
 print(large.summary().splitlines()[-1].strip())
-print(f"{large.total_luts:,} LUTs, {large.total_bram_kb:.0f} KB of block RAM")
+print(f"{large.total_luts:,} LUTs, {large.total_multipliers} multipliers")
 ```
 
 ```text
-Fits on target: NO — exceeds the LUT budget
-156,094 LUTs, 198 KB of block RAM
+Fits on target: NO — exceeds the LUT and multiplier budget
+1,635,431 LUTs, 552 multipliers
 ```
 
-Every weight of this layer gets a gate of its own, so a network with 100,000 weights does not fit.
+Every weight of this layer gets a random number generator and a gate of its own, so a network with
+100,000 weights does not fit.
 [Network compilation](../guides/network_compilation.md) describes the folded design, which computes
 the neurons one after another.
 
 ## A design that works on events
 
-`event_driven=True` takes the smaller event-driven neuron and adds the encoder and the router for
-address events. Its gates count as switching in 10 % of the cycles instead of 50 %.
+`event_driven=True` puts the smaller event-driven neuron in the place of the clocked one and adds the
+encoder and the router for address events. Its gates count as switching in 10 % of the cycles instead of
+50 %. No shipped layer is built that way, so this row is a sum of measured blocks and no measured design.
 
 ```python
 clocked = estimate(network, target="artix7")
 events = estimate(network, target="artix7", event_driven=True)
 for name, r in (("clocked", clocked), ("events", events)):
-    print(f"{name:8} {r.total_luts:5} LUTs  {r.total_dynamic_power_mw:.3f} mW")
+    print(f"{name:8} {r.total_luts:6} LUTs  {r.total_dynamic_power_mw:.3f} mW")
 ```
 
 ```text
-clocked  11690 LUTs  2.046 mW
-events   10380 LUTs  0.363 mW
+clocked   43622 LUTs  7.634 mW
+events    42547 LUTs  1.489 mW
 ```
 
 The two shares of 10 % and 50 % are fixed. How often your network really spikes does not enter the
@@ -106,51 +110,61 @@ for length in (64, 256, 1024):
 ```
 
 ```text
-L=   64    132 cycles     2.7 nJ
-L=  256    516 cycles    10.6 nJ
-L= 1024   2052 cycles    42.0 nJ
+L=   64    132 cycles    10.1 nJ
+L=  256    516 cycles    39.4 nJ
+L= 1024   2052 cycles   156.6 nJ
 ```
 
 ## What is counted
 
-| Part | Look-up tables | Flip-flops |
-|------|----------------|------------|
-| Neuron | 120, or 85 when event-driven | 48, or 32 |
-| Encoder of an input | 40 | 16 |
-| Weight | 1 | 0 |
-| Sum over the inputs of a neuron | base-2 logarithm of the inputs | 0 |
-| Register interface | 200, and 160 more when event-driven | not counted |
+| Part | Look-up tables, multipliers and flip-flops |
+|------|--------------------------------------------|
+| Layer | the counter of the run |
+| Input | its bitstream encoder |
+| Weight | its bitstream encoder, its gate and its share of the sum |
+| Neuron | the block that turns the sum into a current, and `sc_lif_neuron` |
+| Once | the register interface; with `event_driven=True` also the encoder and the router of address events |
 
 - **Block RAM:** 16 bits for each weight of a layer with more than 1,024 weights.
 - **Dynamic power:** capacitance of a look-up table × voltage² × clock × look-up tables × share of
   the cycles in which they switch.
-- **Not counted:** static power, multipliers, routing, and the memory traffic of the block RAM.
+- **Not counted:** static power, the power of the multipliers, routing, and the memory traffic of the
+  block RAM.
 
 ## What the numbers are worth
 
-The costs in the table are assumptions. Set beside a synthesis of the shipped modules with Yosys
-0.33 and `synth_ice40`, for 16-bit words, they are far too low on a device without multipliers:
+The look-up tables are fitted to syntheses of `sc_dense_matrix_layer`, the layer that the package ships.
+[Energy Estimation](../api/energy.md#what-the-block-costs-are-worth) has the costs of each target and how
+far they lie beside the measured layers. The flip-flops and the multipliers agree exactly. Take another
+word length, another neuron or a layer of your own, and the estimate no longer describes your design.
 
-| Design | Estimate | Synthesis for iCE40 |
-|--------|----------|---------------------|
-| `sc_lif_neuron` | 120 | 1,403 |
-| `sc_dense_matrix_layer`, 4 inputs and 2 neurons | 412 | 3,472 |
-| `sc_dense_matrix_layer`, 8 inputs and 4 neurons | 844 | 7,527 |
-| `sc_dense_matrix_layer`, 16 inputs and 4 neurons | 1,200 | 8,615 |
+The clock is the weak point. The estimate counts with the one you pass, and no routed layer reached
+100 MHz. The line `Clock` says so, and you can count with a clock that a layer did reach:
 
-For Artix-7 the neuron alone comes close, with 109 look-up tables and two DSP slices. The block that
-turns the sum of a neuron into a current needs 729 more there, already with three inputs, and the
-estimate leaves it out. [Energy Estimation](../api/energy.md) lists the blocks for each target.
-
-Use the estimate to compare: twice the neurons, another bitstream length, another target. Before you
-choose a device, run the synthesis:
-
-```bash
-yosys -p "read_verilog -sv hdl/sc_lif_neuron.v; synth_ice40 -top sc_lif_neuron; stat"
+```python
+reached = estimate(network, target="ecp5").routed_clock_mhz
+slow = estimate(network, target="ecp5", clock_mhz=reached)
+print(slow.clock_text())
+print(f"{slow.total_latency_cycles / slow.clock_freq_mhz:.1f} µs, "
+      f"{slow.total_dynamic_power_mw:.2f} mW, {slow.energy_per_inference_nj:.1f} nJ")
 ```
 
-The power is as rough as the look-up tables it is made of. Only a measurement on the board, or the
-power report of the vendor's tool with the activity of your design, gives a number to publish.
+```text
+38 MHz
+13.5 µs, 6.47 mW, 87.4 nJ
+```
+
+A slower clock needs less power for a longer time, so the energy stays the same.
+
+The power is rougher than the look-up tables it is made of. Only a measurement on the board, or the
+power report of the vendor's tool with the activity of your design, gives a number to publish. Before you
+choose a device, run the synthesis of your design:
+
+```bash
+cd hdl
+yosys -p "read_verilog -sv sc_bitstream_encoder.v sc_bitstream_synapse.v sc_dotproduct_to_current.v \
+          sc_lif_neuron.v sc_dense_matrix_layer.v; synth_ecp5 -top sc_dense_matrix_layer; stat"
+```
 
 ## Wrong input
 

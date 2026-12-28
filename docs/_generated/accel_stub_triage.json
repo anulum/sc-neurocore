@@ -3084,7 +3084,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/estimator.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "72/91",
+          "verbatim_line_share": "59/91",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -3093,7 +3093,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/energy/estimator.jl",
           "rule": "header",
-          "verbatim_line_share": "62/112",
+          "verbatim_line_share": "51/112",
           "loaders": [],
           "named_by": [],
           "declared": null

@@ -6,10 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FPGA target models for energy estimation
 
-"""FPGA targets and assumed costs of the stochastic computing blocks.
+"""FPGA targets of the energy estimate, and the assumed block costs of former releases.
 
-The look-up tables and flip-flops of a block are assumptions, not results of a synthesis; the API
-page of the energy estimate gives measured numbers beside them. The power model is
+The estimate takes its resources from :mod:`sc_neurocore.energy.fpga_costs`, which holds measured
+numbers. The block costs in this module are assumptions, far too low for several blocks. Nothing in
+the package reads them any more; they stay for programs that import them. The power model is
 C_eff × V² × f × activity.
 """
 

@@ -8,35 +8,31 @@
 
 """Pre-synthesis area, latency, and power estimate for the folded interconnect.
 
-The folded (time-multiplexed) interconnect shares one combinational processing
-element per neuron *type* across every neuron of that type, holds per-neuron state
-in BRAM, and walks the network one neuron per cycle. Its resource profile is
-therefore unlike the fully-unrolled direct path that :mod:`sc_neurocore.energy.estimator`
-models (one neuron datapath per neuron); this module maps the architectural counts
-in a :class:`~sc_neurocore.nir_bridge.fpga_compilation_result.FoldedResourceMetrics` summary
-onto the same assumed per-block costs in :mod:`sc_neurocore.energy.fpga_models`, so both
-estimates are comparable and equally rough.
+The folded (time-multiplexed) interconnect shares one combinational processing element per neuron
+*type* across every neuron of that type, holds the state of each population in a memory, and walks
+the network one neuron per cycle. Its resources are therefore unlike those of the shipped dense
+layer that :mod:`sc_neurocore.energy.estimator` models. This module takes the counts of a
+:class:`~sc_neurocore.nir_bridge.fpga_compilation_result.FoldedResourceMetrics` summary and the
+costs that were fitted to syntheses of folded networks, see :mod:`sc_neurocore.energy.fpga_costs`.
 
-Modelled resource terms (each from an assumed block cost or the existing mux/multiply
-convention reused from :func:`sc_neurocore.energy.estimator.estimate`):
-
-* **PE pool** — one combinational neuron datapath per distinct type
-  (``pe_instances`` × the per-neuron LUT cost). The per-neuron state flip-flops of the
-  unrolled neuron are *not* charged: folded state lives in BRAM, not registers.
-* **Weighted-fan-in multipliers** — ``shared_multipliers`` signed ``data_width`` ×
-  ``data_width`` products (external and analogue-voltage source columns; spiking fan-in
-  is spike-gated and uses none). One DSP each on a target with DSP slices, else a
-  LUT-based multiply (``data_width² / 4`` LUTs).
-* **Weight/threshold/bias case-ROM** — the per-neuron constant ROM selected by the
-  sequencer index: a ``data_width``-wide mux over ``neurons`` rows per multiplier column
-  (``data_width × ⌈log₂ neurons⌉`` LUTs per column, the popcount-mux convention).
-* **Spike-bus double-buffer** — the per-tick spike accumulator plus the committed spike
-  bus, one flip-flop per neuron each (``2 × neurons``).
-* **Sequencer** — the ``(population, neuron)`` index counters plus the phase/tick flags.
-* **State BRAM** — ``state_ram_bits`` of packed per-neuron state.
-* **Latency** — ``cycles_per_tick`` cycles to advance the whole network one timestep
-  (one neuron per cycle plus the commit cycle), which the clock turns into seconds and,
-  with the dynamic power, into energy per tick.
+* **Processing elements** — the first one with the sequencer and the bus of the spikes, as the fit
+  gives them. Each further neuron type is charged as one more clocked neuron. The fit comes from
+  networks of leaky integrate-and-fire neurons: a type whose equations multiply or divide state
+  variables takes more, and more multipliers.
+* **Fan-in** — a fixed amount for each source column, which holds the gate or the shift of its
+  term and its share of the sum, and one for each word of the weights and of the parameters that
+  differ between the neurons.
+* **Products** — one signed product for each source column that a multiplier serves, in the
+  multipliers of the device or, on a device without any, in look-up tables. The look-up tables of a
+  product grow with the square of ``data_width``, the other ones in proportion to it.
+* **Flip-flops** — the spike accumulator and the committed bus, one of each per neuron, the
+  sequencer, and the word that each state memory reads. A block RAM holds that word itself, so a
+  synthesis may need fewer; a device without distributed RAM may build a very small state memory
+  from flip-flops and need more.
+* **State memory** — ``state_ram_bits``, charged as block RAM.
+* **Latency** — ``cycles_per_tick`` cycles to advance the whole network one timestep (one neuron per
+  cycle plus the commit cycle), which the clock turns into seconds and, with the dynamic power,
+  into energy per tick.
 """
 
 from __future__ import annotations
@@ -45,14 +41,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from .fpga_models import (
-    TARGETS,
-    LIF_NEURON,
-    EVENT_NEURON,
-    AXI_LITE,
-    AER_ENCODER,
-    AER_ROUTER,
-)
+from .fpga_costs import clock_text, costs_of, folded_costs_of
+from .fpga_models import TARGETS
 
 
 class FoldedMetrics(Protocol):
@@ -66,45 +56,50 @@ class FoldedMetrics(Protocol):
     @property
     def neurons(self) -> int:
         """Total neurons sharing the datapath across all folded populations."""
-        ...
+
+    @property
+    def state_vars_per_neuron(self) -> int:
+        """State variables of a neuron; of the widest type when there are several."""
 
     @property
     def pe_instances(self) -> int:
         """Physical processing elements instantiated, one per distinct neuron type."""
-        ...
 
     @property
     def shared_multipliers(self) -> int:
         """Multipliers in the shared weighted fan-in, summed over source columns."""
-        ...
 
     @property
     def state_ram_bits(self) -> int:
-        """Total BRAM-backed neuron-state storage, in bits."""
-        ...
+        """Total neuron-state storage, in bits."""
 
     @property
     def cycles_per_tick(self) -> int:
         """Clock cycles to advance the whole network by one timestep."""
-        ...
 
     @property
     def populations(self) -> int:
         """Number of folded populations sharing the sequencer and the spike bus."""
-        ...
 
     @property
     def param_rom_bits(self) -> int:
         """Total per-neuron parameter-ROM storage, in bits."""
-        ...
+
+    @property
+    def fan_in_columns(self) -> int:
+        """Source columns of the shared fan-in, those with a multiplier included."""
+
+    @property
+    def weight_rom_bits(self) -> int:
+        """Total weight storage of the shared fan-in, in bits."""
 
 
 @dataclass
 class FoldedAreaEstimate:
     """Area, latency, and power estimate for a folded-interconnect network.
 
-    All counts are pre-synthesis estimates from assumed per-block costs. They compare
-    architectures with each other and do not replace a synthesis.
+    All counts are pre-synthesis estimates from costs that were fitted to other networks. They
+    do not replace a synthesis.
     """
 
     target: str
@@ -117,9 +112,11 @@ class FoldedAreaEstimate:
     latency_cycles: int
     clock_freq_mhz: float
     dynamic_power_mw: float
-    # Flip-flop terms (the per-neuron spike-bus double-buffer and the sequencer counters).
+    # Flip-flop terms (the per-neuron spike-bus double-buffer, the sequencer counters and the
+    # words that the state memories read).
     spike_bus_ffs: int = 0
     sequencer_ffs: int = 0
+    state_read_ffs: int = 0
     # Computed in __post_init__ from the fields above.
     total_luts: int = field(init=False)
     total_ffs: int = field(init=False)
@@ -127,13 +124,16 @@ class FoldedAreaEstimate:
     energy_per_tick_nj: float = field(init=False)
     fits_on_target: bool = field(init=False)
     lut_utilisation_pct: float = field(init=False)
+    #: Highest clock that a routed folded network reached on this family; None where none was routed.
+    routed_clock_mhz: float | None = field(init=False)
 
     def __post_init__(self) -> None:
         """Derive the totals, the energy per tick and the fit against the target budget.
 
         ``total_bram_kb`` is in kilobytes (8192 bits); the target's block RAM is compared in
         bits. The fit requires the LUTs, DSPs, block RAM and clock to be within the target's
-        budgets.
+        budgets. It takes the clock of the fastest logic of the device: compare
+        ``clock_freq_mhz`` with ``routed_clock_mhz`` too.
 
         Raises
         ------
@@ -147,7 +147,7 @@ class FoldedAreaEstimate:
         if not math.isfinite(self.clock_freq_mhz) or self.clock_freq_mhz <= 0.0:
             raise ValueError("clock_freq_mhz must be finite and positive")
         self.total_luts = self.pe_luts + self.multiplier_luts + self.rom_luts + self.infra_luts
-        self.total_ffs = self.spike_bus_ffs + self.sequencer_ffs
+        self.total_ffs = self.spike_bus_ffs + self.sequencer_ffs + self.state_read_ffs
         self.total_bram_kb = self.bram_bits / 8192.0
 
         latency_s = self.latency_cycles / (self.clock_freq_mhz * 1e6)
@@ -160,8 +160,9 @@ class FoldedAreaEstimate:
             and self.clock_freq_mhz <= target_info.max_freq_mhz
         )
         self.lut_utilisation_pct = (self.total_luts / target_info.total_luts) * 100.0
+        self.routed_clock_mhz = folded_costs_of(target_info).clock_mhz
 
-    def as_dict(self) -> dict[str, float | int | str | bool]:
+    def as_dict(self) -> dict[str, float | int | str | bool | None]:
         """Return a plain mapping of the estimate (for JSON artefacts)."""
         return {
             "target": self.target,
@@ -175,11 +176,16 @@ class FoldedAreaEstimate:
             "total_bram_kb": self.total_bram_kb,
             "latency_cycles": self.latency_cycles,
             "clock_freq_mhz": self.clock_freq_mhz,
+            "routed_clock_mhz": self.routed_clock_mhz,
             "dynamic_power_mw": self.dynamic_power_mw,
             "energy_per_tick_nj": self.energy_per_tick_nj,
             "fits_on_target": self.fits_on_target,
             "lut_utilisation_pct": self.lut_utilisation_pct,
         }
+
+    def clock_text(self) -> str:
+        """Return the clock of the estimate and, when none reached it, that of the routed networks."""
+        return clock_text(self.clock_freq_mhz, self.routed_clock_mhz, "folded network")
 
     def summary(self) -> str:
         """Human-readable one-block summary."""
@@ -188,12 +194,13 @@ class FoldedAreaEstimate:
                 f"Folded area estimate — {self.target}",
                 f"  PE pool:        {self.pe_luts} LUTs",
                 f"  Multipliers:    {self.multiplier_luts} LUTs, {self.dsps} DSP",
-                f"  Weight ROM:     {self.rom_luts} LUTs",
+                f"  Fan-in:         {self.rom_luts} LUTs",
                 f"  Infrastructure: {self.infra_luts} LUTs",
                 f"  Total LUTs:     {self.total_luts:,}",
                 f"  Total FFs:      {self.total_ffs:,}",
-                f"  State BRAM:     {self.total_bram_kb:.2f} KB",
+                f"  State memory:   {self.total_bram_kb:.2f} KB",
                 f"  Latency:        {self.latency_cycles:,} cycles/tick",
+                f"  Clock:          {self.clock_text()}",
                 f"  Dynamic power:  {self.dynamic_power_mw:.2f} mW",
                 f"  Energy/tick:    {self.energy_per_tick_nj:.3f} nJ",
                 f"  LUT util:       {self.lut_utilisation_pct:.1f}%",
@@ -222,15 +229,15 @@ def estimate_folded_area(
         FPGA target key in :data:`sc_neurocore.energy.fpga_models.TARGETS`
         (``'ice40'``, ``'ecp5'``, ``'artix7'``, ``'zynq'``).
     data_width : int, default=16
-        Fixed-point data width (the multiply and ROM-mux widths).
+        Bits of a state, a weight and a parameter. The fitted networks have 16.
     clock_mhz : float, default=100.0
         Target clock frequency, used to turn cycles into time and energy.
     event_driven : bool, default=False
-        Charge the event-driven neuron cost and AER infrastructure instead of the
-        clock-driven LIF cost.
+        Charge every further processing element as the neuron that works on events, and add the
+        encoder and router of address events. The first element belongs to the fitted network.
     include_infra : bool, default=True
-        Add the AXI-Lite register-file (and AER, when ``event_driven``) infrastructure
-        LUTs.
+        Add the LUTs of the register interface, and of the encoder and router of address events
+        when ``event_driven``.
 
     Returns
     -------
@@ -246,44 +253,41 @@ def estimate_folded_area(
     if target_info is None:
         raise ValueError(f"Unknown target '{target}'. Options: {list(TARGETS)}")
 
-    neuron_cost = EVENT_NEURON if event_driven else LIF_NEURON
+    costs, folded = costs_of(target_info), folded_costs_of(target_info)
+    scale = data_width / 16
 
-    # One combinational neuron datapath per distinct type (the per-type PE pool); the
-    # per-neuron state flip-flops are replaced by BRAM, so only the datapath LUTs count.
-    pe_luts = metrics.pe_instances * neuron_cost.luts
+    # The fitted network holds one processing element; every other one adds a whole neuron.
+    neuron = costs.event_neuron if event_driven else costs.clocked_neuron
+    pe_luts = round(scale * (folded.network + (metrics.pe_instances - 1) * neuron.luts))
 
-    # Each shared weighted-fan-in multiply is one DSP on a DSP-bearing target, otherwise
-    # a LUT-based data_width × data_width multiplier.
-    if target_info.total_dsp > 0:
-        dsps = metrics.shared_multipliers
-        multiplier_luts = 0
-    else:
-        dsps = 0
-        multiplier_luts = metrics.shared_multipliers * ((data_width * data_width) // 4)
+    dsps = metrics.shared_multipliers * folded.multipliers(data_width)
+    multiplier_luts = round(metrics.shared_multipliers * folded.product * scale**2)
 
-    # The per-neuron weight/threshold/bias ROM is a data_width-wide mux over `neurons`
-    # rows for each multiplier column (the popcount-mux convention from estimate()).
-    rom_mux_depth = max(1, math.ceil(math.log2(max(metrics.neurons, 2))))
-    rom_luts = metrics.shared_multipliers * data_width * rom_mux_depth
-    # Per-neuron parameter ROM (heterogeneous populations): a data_width-wide mux over the
-    # addressed neuron for each varying parameter, the same distributed-ROM cost as the
-    # weight ROM. Approximate the varying-parameter column count from the stored bits (exact
-    # for a single folded population). Zero when every population has uniform parameters.
-    param_rom_columns = metrics.param_rom_bits // max(metrics.neurons * data_width, 1)
-    rom_luts += param_rom_columns * data_width * rom_mux_depth
+    # A parameter that differs between the neurons lies in a table like that of a weight.
+    words = (metrics.weight_rom_bits + metrics.param_rom_bits) / data_width
+    spiking_columns = metrics.fan_in_columns - metrics.shared_multipliers
+    rom_luts = round(
+        scale
+        * (
+            folded.multiplied_column * metrics.shared_multipliers
+            + folded.spiking_column * spiking_columns
+            + folded.weight * words
+        )
+    )
 
     # Spike accumulator + committed spike bus: one flip-flop per neuron each.
     spike_bus_ffs = 2 * metrics.neurons
-    # (population, neuron) index counters plus the phase and tick_done flags.
+    # (population, neuron) index counters plus the phase, tick_done and primed flags.
     pop_idx_w = max(1, (max(metrics.populations - 1, 1)).bit_length())
     neuron_idx_w = max(1, (max(metrics.neurons - 1, 1)).bit_length())
-    sequencer_ffs = pop_idx_w + neuron_idx_w + 2
+    sequencer_ffs = pop_idx_w + neuron_idx_w + 3
+    state_read_ffs = metrics.populations * metrics.state_vars_per_neuron * data_width
 
     infra_luts = 0
     if include_infra:
-        infra_luts = AXI_LITE.luts
+        infra_luts = costs.registers.luts
         if event_driven:
-            infra_luts += AER_ENCODER.luts + AER_ROUTER.luts
+            infra_luts += costs.event_encoder.luts + costs.event_router.luts
 
     total_luts = pe_luts + multiplier_luts + rom_luts + infra_luts
 
@@ -307,4 +311,5 @@ def estimate_folded_area(
         dynamic_power_mw=dynamic_power_mw,
         spike_bus_ffs=spike_bus_ffs,
         sequencer_ffs=sequencer_ffs,
+        state_read_ffs=state_read_ffs,
     )

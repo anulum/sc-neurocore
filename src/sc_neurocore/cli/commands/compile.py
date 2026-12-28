@@ -253,9 +253,8 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
             f"{fm.cycles_per_tick} cycles/tick "
             f"(collapses {fm.direct_neuron_instances} direct neuron instances)"
         )
-        # Map the folded resource counts onto the assumed per-block costs to
-        # report a pre-synthesis area/latency/power estimate (skips the non-FPGA 'web'
-        # target, which has no resource model).
+        # Report a pre-synthesis area/latency/power estimate from the folded resource counts
+        # (skips the non-FPGA 'web' target, which has no resource model).
         from sc_neurocore.energy import estimate_folded_area
         from sc_neurocore.energy.fpga_models import TARGETS
 
@@ -263,8 +262,9 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
             folded_area = estimate_folded_area(fm, target=args.target, data_width=data_width)
             print(
                 f"  Folded area (~est. {args.target}): {folded_area.total_luts} LUTs, "
-                f"{folded_area.dsps} DSP, {folded_area.total_bram_kb:.2f} KB BRAM, "
-                f"{folded_area.dynamic_power_mw:.2f} mW @ {folded_area.clock_freq_mhz:.0f} MHz "
+                f"{folded_area.total_ffs} FFs, {folded_area.dsps} DSP, "
+                f"{folded_area.total_bram_kb:.2f} KB state memory, "
+                f"{folded_area.dynamic_power_mw:.2f} mW @ {folded_area.clock_text()} "
                 f"({folded_area.lut_utilisation_pct:.1f}% LUTs, "
                 f"fits={'yes' if folded_area.fits_on_target else 'no'})"
             )

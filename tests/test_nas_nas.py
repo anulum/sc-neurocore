@@ -150,12 +150,12 @@ def test_networks_of_equal_value_stand_in_the_front_once() -> None:
 
 def test_a_network_over_the_budget_keeps_its_accuracy_and_leaves_the_front() -> None:
     """The budget decides about the front and does not change what the function returned."""
-    result = nas(_small_space(), "ice40", 10, 5, max_luts=2000, accuracy_fn=_score, seed=2)
-    over = [arch for arch in result.all_evaluated if arch.fitness_luts > 2000]
+    result = nas(_small_space(), "artix7", 10, 5, max_luts=3000, accuracy_fn=_score, seed=2)
+    over = [arch for arch in result.all_evaluated if arch.fitness_luts > 3000]
     assert over
     assert all(arch.fitness_accuracy == _score(arch) for arch in result.all_evaluated)
     assert result.pareto_front
-    assert max(arch.fitness_luts for arch in result.pareto_front) <= 2000
+    assert max(arch.fitness_luts for arch in result.pareto_front) <= 3000
 
 
 def test_the_search_finds_its_way_into_a_narrow_budget() -> None:

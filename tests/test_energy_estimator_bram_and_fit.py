@@ -29,6 +29,7 @@ from sc_neurocore.edge.power_thermal import (
 )
 from sc_neurocore.energy.estimator import EnergyReport, LayerEstimate, estimate
 from sc_neurocore.energy.folded_estimator import FoldedAreaEstimate
+from sc_neurocore.energy.fpga_costs import costs_of
 from sc_neurocore.energy.fpga_models import ICE40_HX8K, TARGETS, FPGATarget
 
 
@@ -165,6 +166,39 @@ def test_luts_over_the_target_do_not_fit_and_are_named() -> None:
     assert "exceeds the LUT budget" in over.summary()
 
 
+@pytest.mark.parametrize("target", ["ecp5", "artix7", "zynq"])
+def test_multipliers_over_the_target_do_not_fit_and_are_named(target: str) -> None:
+    """A layer with few inputs uses up the multipliers before the look-up tables."""
+    each = estimate([(1, 1)], target=target).total_multipliers
+    most = TARGETS[target].total_dsp // each
+    within, over = (estimate([(1, neurons)], target=target) for neurons in (most, most + 1))
+    assert within.fits_on_target
+    assert within.overrun() == ""
+    assert not over.fits_on_target
+    assert over.total_luts < TARGETS[target].total_luts
+    assert over.summary().endswith("Fits on target: NO — exceeds the multiplier budget")
+
+
+def test_an_ice40_computes_its_products_in_look_up_tables() -> None:
+    """The device has no multipliers, so the estimate asks for none."""
+    report = estimate([(4, 2)], target="ice40")
+    assert report.total_multipliers == TARGETS["ice40"].total_dsp == 0
+    assert report.fits_on_target
+
+
+def test_the_event_driven_blocks_change_every_layer() -> None:
+    """Each neuron has the other block, and the encoder and the router come once."""
+    costs = costs_of(TARGETS["artix7"])
+    clocked, events = (
+        estimate([(8, 4), (4, 2)], target="artix7", event_driven=driven) for driven in (False, True)
+    )
+    beside = costs.event_encoder.ffs + costs.event_router.ffs
+    for name, extra in (("ffs", beside), ("multipliers", 0)):
+        difference = getattr(costs.event_neuron, name) - getattr(costs.clocked_neuron, name)
+        change = getattr(events, f"total_{name}") - getattr(clocked, f"total_{name}")
+        assert change == 6 * difference + extra
+
+
 def test_the_old_kilobyte_field_name_is_refused() -> None:
     """``FPGATarget(total_bram_kb=...)`` fails: the field is ``total_bram_kbits``."""
     fields = {f.name: getattr(ICE40_HX8K, f.name) for f in dataclasses.fields(FPGATarget)}
@@ -180,3 +214,17 @@ def test_power_thermal_payload_is_v2_with_block_ram_in_kilobytes_and_kilobits() 
     assert payload["schema_version"] == SCHEMA_VERSION
     assert payload["target"]["total_bram_kbits"] == 128
     assert payload["target"]["total_bram_kb"] == 16.0
+
+
+def test_power_thermal_payload_has_the_multipliers_and_the_routed_clock() -> None:
+    """Both stand beside the look-up tables, for the network and for each layer."""
+    payload = build_power_thermal_model(
+        PowerThermalConfig(target="ecp5", layer_sizes=((4, 4), (4, 2)))
+    )
+    report = estimate([(4, 4), (4, 2)], target="ecp5")
+    resources = payload["resource_estimate"]
+    assert resources["total_multipliers"] == report.total_multipliers
+    assert resources["routed_clock_mhz"] == report.routed_clock_mhz
+    assert [layer["multipliers"] for layer in resources["layers"]] == [
+        layer.multipliers for layer in report.layers
+    ]

@@ -1,0 +1,942 @@
+{
+ "schema_version": "sc-neurocore.folded-network-resources.v1",
+ "measured": "2026-12-28",
+ "toolchain": {
+  "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+  "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version 0.6-3build5)",
+  "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+ },
+ "synthesis": {
+  "ice40": "synth_ice40 -flatten",
+  "ecp5": "synth_ecp5",
+  "xc7": "synth_xilinx -flatten -family xc7"
+ },
+ "routing": {
+  "ice40": "nextpnr-ice40 --hx8k --package ct256 --pcf-allow-unconstrained",
+  "ecp5": "nextpnr-ecp5 --85k --package CABGA756 --lpf-allow-unconstrained"
+ },
+ "circuits": [
+  {
+   "size": [
+    2,
+    64,
+    10
+   ],
+   "sha256": "0886cdfd3b554cdf3893c299c35d0dc3c1aa8df1a5122360cd821a21d5835deb"
+  },
+  {
+   "size": [
+    8,
+    32,
+    16
+   ],
+   "sha256": "cac4bf380dd8b6462ff8bdd47c4a194804839ba9bef21f538d7cce46c6bb9306"
+  },
+  {
+   "size": [
+    1,
+    16,
+    32
+   ],
+   "sha256": "c9d7f769367351a9c83c330f6a61fdc22f79081e63e0a61a903efe9c52557cf8"
+  },
+  {
+   "size": [
+    6,
+    24,
+    12
+   ],
+   "sha256": "2a296012032ba86dd785a1c675ac8495c34483ac24d2a53cc1bb5f736faa86a9"
+  },
+  {
+   "size": [
+    4,
+    16,
+    16
+   ],
+   "sha256": "ebf242fe156027c9a63b01ac8f7d58b66cd5b301c37dfd97355d412b8e93ccbf"
+  },
+  {
+   "size": [
+    2,
+    32,
+    8
+   ],
+   "sha256": "f1de6fdf6b55025866384d3bdec139a5cbde01850644ef7351bded0a8c790b80"
+  },
+  {
+   "size": [
+    3,
+    12,
+    12
+   ],
+   "sha256": "a22d07633cd57aa710f457fcb7525b3e4f018d4f39fb7a0ffc6c604ba9528476"
+  },
+  {
+   "size": [
+    8,
+    8,
+    4
+   ],
+   "sha256": "7d522c46c3adb51e16455ca36b01f797dbf233e3ea14e235d90c00763323faca"
+  },
+  {
+   "size": [
+    2,
+    8,
+    8
+   ],
+   "sha256": "948524488c5696befc1c47bda04a13fca70c9b77a75e26e72f4ba8483cc7bce8"
+  },
+  {
+   "size": [
+    4,
+    4,
+    8
+   ],
+   "sha256": "f14f3294942aef5c094f0aba1c5bfa3efbe86757affe2150b6a1200ff606abec"
+  },
+  {
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "sha256": "f72f06b5e30cb3bd023b4586833b3c36a85f5db469931a76a95c06ade572f7a0"
+  },
+  {
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "sha256": "1aa2a4e6ccd65157433e19d27b314030bcc1d1bda29811d30c5db1ac46962573"
+  }
+ ],
+ "networks": [
+  {
+   "family": "ecp5",
+   "size": [
+    2,
+    64,
+    10
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 610,
+    "L6MUX21": 1529,
+    "LUT4": 7274,
+    "MULT18X18D": 2,
+    "PFUMX": 2882,
+    "TRELLIS_DPR16X4": 20,
+    "TRELLIS_FF": 190
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    8,
+    32,
+    16
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 575,
+    "L6MUX21": 867,
+    "LUT4": 4754,
+    "MULT18X18D": 8,
+    "PFUMX": 1798,
+    "TRELLIS_DPR16X4": 12,
+    "TRELLIS_FF": 137
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    2,
+    64,
+    10
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 296,
+    "DSP48E1": 2,
+    "FDCE": 158,
+    "FDRE": 32,
+    "IBUF": 35,
+    "INV": 8,
+    "LUT1": 1,
+    "LUT2": 332,
+    "LUT3": 420,
+    "LUT4": 526,
+    "LUT5": 782,
+    "LUT6": 917,
+    "MUXF7": 95,
+    "MUXF8": 42,
+    "OBUF": 75,
+    "RAM32M": 3,
+    "RAM64M": 6
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    8,
+    32,
+    16
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 286,
+    "DSP48E1": 8,
+    "FDCE": 105,
+    "FDRE": 32,
+    "IBUF": 131,
+    "INV": 7,
+    "LUT2": 398,
+    "LUT3": 499,
+    "LUT4": 516,
+    "LUT5": 538,
+    "LUT6": 431,
+    "MUXF7": 45,
+    "MUXF8": 9,
+    "OBUF": 49,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    1,
+    16,
+    32
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 454,
+    "SB_DFFER": 105,
+    "SB_LUT4": 2467,
+    "SB_RAM40_4K": 2
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    1,
+    16,
+    32
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 397,
+    "L6MUX21": 403,
+    "LUT4": 2337,
+    "MULT18X18D": 1,
+    "PFUMX": 853,
+    "TRELLIS_DPR16X4": 12,
+    "TRELLIS_FF": 137
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    1,
+    16,
+    32
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 283,
+    "DSP48E1": 1,
+    "FDCE": 105,
+    "FDRE": 32,
+    "IBUF": 19,
+    "INV": 8,
+    "LUT1": 1,
+    "LUT2": 205,
+    "LUT3": 243,
+    "LUT4": 390,
+    "LUT5": 351,
+    "LUT6": 520,
+    "MUXF7": 69,
+    "MUXF8": 25,
+    "OBUF": 49,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    6,
+    24,
+    12
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 404,
+    "L6MUX21": 676,
+    "LUT4": 3565,
+    "MULT18X18D": 6,
+    "PFUMX": 1332,
+    "TRELLIS_DPR16X4": 12,
+    "TRELLIS_FF": 113
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    6,
+    24,
+    12
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 288,
+    "DSP48E1": 6,
+    "FDCE": 81,
+    "FDRE": 32,
+    "IBUF": 99,
+    "INV": 7,
+    "LUT1": 2,
+    "LUT2": 301,
+    "LUT3": 478,
+    "LUT4": 390,
+    "LUT5": 451,
+    "LUT6": 359,
+    "MUXF7": 27,
+    "MUXF8": 8,
+    "OBUF": 37,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    4,
+    16,
+    16
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 575,
+    "SB_DFFER": 72,
+    "SB_LUT4": 4257,
+    "SB_RAM40_4K": 2
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    2,
+    32,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 516,
+    "SB_DFFER": 89,
+    "SB_LUT4": 3245,
+    "SB_RAM40_4K": 2
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    4,
+    16,
+    16
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 395,
+    "L6MUX21": 475,
+    "LUT4": 2265,
+    "MULT18X18D": 4,
+    "PFUMX": 833,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 104
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    2,
+    32,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 397,
+    "L6MUX21": 761,
+    "LUT4": 3495,
+    "MULT18X18D": 2,
+    "PFUMX": 1364,
+    "TRELLIS_DPR16X4": 12,
+    "TRELLIS_FF": 121
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    4,
+    16,
+    16
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 285,
+    "DSP48E1": 4,
+    "FDCE": 72,
+    "FDRE": 32,
+    "IBUF": 67,
+    "INV": 6,
+    "LUT1": 8,
+    "LUT2": 285,
+    "LUT3": 380,
+    "LUT4": 286,
+    "LUT5": 400,
+    "LUT6": 288,
+    "MUXF7": 54,
+    "MUXF8": 21,
+    "OBUF": 33,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    2,
+    32,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 286,
+    "DSP48E1": 2,
+    "FDCE": 89,
+    "FDRE": 32,
+    "IBUF": 35,
+    "INV": 7,
+    "LUT2": 388,
+    "LUT3": 328,
+    "LUT4": 404,
+    "LUT5": 358,
+    "LUT6": 374,
+    "MUXF7": 29,
+    "MUXF8": 12,
+    "OBUF": 41,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    3,
+    12,
+    12
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 546,
+    "SB_DFFER": 56,
+    "SB_LUT4": 3319,
+    "SB_RAM40_4K": 2
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    3,
+    12,
+    12
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 314,
+    "L6MUX21": 235,
+    "LUT4": 1249,
+    "MULT18X18D": 3,
+    "PFUMX": 417,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 88
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    3,
+    12,
+    12
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 156,
+    "DSP48E1": 3,
+    "FDCE": 56,
+    "FDRE": 32,
+    "IBUF": 51,
+    "INV": 7,
+    "LUT1": 1,
+    "LUT2": 166,
+    "LUT3": 257,
+    "LUT4": 113,
+    "LUT5": 147,
+    "LUT6": 46,
+    "MUXF7": 2,
+    "MUXF8": 1,
+    "OBUF": 25,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    8,
+    8,
+    4
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 692,
+    "SB_DFFE": 80,
+    "SB_DFFER": 31,
+    "SB_LUT4": 6398,
+    "SB_RAM40_4K": 1
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    8,
+    8,
+    4
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 330,
+    "L6MUX21": 49,
+    "LUT4": 900,
+    "MULT18X18D": 8,
+    "PFUMX": 128,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 63
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    8,
+    8,
+    4
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 154,
+    "DSP48E1": 8,
+    "FDCE": 31,
+    "FDRE": 32,
+    "IBUF": 131,
+    "INV": 6,
+    "LUT1": 1,
+    "LUT2": 161,
+    "LUT3": 262,
+    "LUT4": 139,
+    "LUT5": 116,
+    "LUT6": 74,
+    "MUXF7": 2,
+    "MUXF8": 1,
+    "OBUF": 13,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    2,
+    8,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 506,
+    "SB_DFFER": 39,
+    "SB_LUT4": 2342,
+    "SB_RAM40_4K": 2
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    2,
+    8,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 309,
+    "L6MUX21": 63,
+    "LUT4": 632,
+    "MULT18X18D": 2,
+    "PFUMX": 150,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 71
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    2,
+    8,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 153,
+    "DSP48E1": 2,
+    "FDCE": 39,
+    "FDRE": 32,
+    "IBUF": 35,
+    "INV": 5,
+    "LUT2": 151,
+    "LUT3": 200,
+    "LUT4": 48,
+    "LUT5": 59,
+    "LUT6": 54,
+    "OBUF": 17,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    4,
+    4,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 569,
+    "SB_DFFE": 80,
+    "SB_DFFER": 31,
+    "SB_LUT4": 3408,
+    "SB_RAM40_4K": 1
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    4,
+    4,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 325,
+    "L6MUX21": 30,
+    "LUT4": 524,
+    "MULT18X18D": 4,
+    "PFUMX": 64,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 63
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    4,
+    4,
+    8
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 154,
+    "DSP48E1": 4,
+    "FDCE": 31,
+    "FDRE": 32,
+    "IBUF": 67,
+    "INV": 6,
+    "LUT2": 119,
+    "LUT3": 169,
+    "LUT4": 46,
+    "LUT5": 64,
+    "LUT6": 64,
+    "MUXF7": 2,
+    "MUXF8": 1,
+    "OBUF": 13,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 444,
+    "SB_DFFE": 144,
+    "SB_DFFER": 20,
+    "SB_LUT4": 1796
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 319,
+    "L6MUX21": 65,
+    "LUT4": 463,
+    "MULT18X18D": 2,
+    "PFUMX": 110,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 52
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 152,
+    "DSP48E1": 2,
+    "FDCE": 20,
+    "FDRE": 32,
+    "IBUF": 35,
+    "INV": 4,
+    "LUT2": 119,
+    "LUT3": 120,
+    "LUT4": 30,
+    "LUT5": 28,
+    "LUT6": 43,
+    "OBUF": 8,
+    "RAM32M": 6
+   }
+  },
+  {
+   "family": "ice40",
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 339,
+    "SB_DFFE": 128,
+    "SB_DFFER": 18,
+    "SB_LUT4": 916
+   }
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 294,
+    "L6MUX21": 28,
+    "LUT4": 364,
+    "MULT18X18D": 1,
+    "PFUMX": 73,
+    "TRELLIS_DPR16X4": 8,
+    "TRELLIS_FF": 50
+   }
+  },
+  {
+   "family": "xc7",
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 143,
+    "DSP48E1": 1,
+    "FDCE": 18,
+    "FDRE": 32,
+    "IBUF": 19,
+    "INV": 4,
+    "LUT2": 92,
+    "LUT3": 124,
+    "LUT4": 30,
+    "LUT5": 32,
+    "LUT6": 34,
+    "OBUF": 7,
+    "RAM32M": 6
+   }
+  }
+ ],
+ "products": [
+  {
+   "family": "ice40",
+   "width": 8,
+   "cells": {
+    "SB_CARRY": 11,
+    "SB_LUT4": 177
+   }
+  },
+  {
+   "family": "ice40",
+   "width": 12,
+   "cells": {
+    "SB_CARRY": 18,
+    "SB_LUT4": 422
+   }
+  },
+  {
+   "family": "ice40",
+   "width": 16,
+   "cells": {
+    "SB_CARRY": 28,
+    "SB_LUT4": 774
+   }
+  },
+  {
+   "family": "ice40",
+   "width": 24,
+   "cells": {
+    "SB_CARRY": 43,
+    "SB_LUT4": 1763
+   }
+  },
+  {
+   "family": "ecp5",
+   "width": 8,
+   "cells": {
+    "MULT18X18D": 1
+   }
+  },
+  {
+   "family": "ecp5",
+   "width": 12,
+   "cells": {
+    "MULT18X18D": 1
+   }
+  },
+  {
+   "family": "ecp5",
+   "width": 16,
+   "cells": {
+    "MULT18X18D": 1
+   }
+  },
+  {
+   "family": "ecp5",
+   "width": 24,
+   "cells": {
+    "CCU2C": 33,
+    "MULT18X18D": 4
+   }
+  },
+  {
+   "family": "xc7",
+   "width": 8,
+   "cells": {
+    "DSP48E1": 1,
+    "IBUF": 16,
+    "OBUF": 16
+   }
+  },
+  {
+   "family": "xc7",
+   "width": 12,
+   "cells": {
+    "DSP48E1": 1,
+    "IBUF": 24,
+    "OBUF": 24
+   }
+  },
+  {
+   "family": "xc7",
+   "width": 16,
+   "cells": {
+    "DSP48E1": 1,
+    "IBUF": 32,
+    "OBUF": 32
+   }
+  },
+  {
+   "family": "xc7",
+   "width": 24,
+   "cells": {
+    "DSP48E1": 2,
+    "IBUF": 48,
+    "OBUF": 48
+   }
+  }
+ ],
+ "clocks": [
+  {
+   "family": "ice40",
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "clock_mhz": 12.28
+  },
+  {
+   "family": "ice40",
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "clock_mhz": 9.35
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    1,
+    4,
+    2
+   ],
+   "clock_mhz": 15.77
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    2,
+    4,
+    3
+   ],
+   "clock_mhz": 14.42
+  },
+  {
+   "family": "ecp5",
+   "size": [
+    4,
+    16,
+    16
+   ],
+   "clock_mhz": 10.89
+  }
+ ]
+}

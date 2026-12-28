@@ -14,16 +14,18 @@ import numpy as np
 import pytest
 
 from sc_neurocore.energy.folded_estimator import FoldedAreaEstimate, estimate_folded_area
-from sc_neurocore.energy.fpga_models import LIF_NEURON
+from sc_neurocore.energy.fpga_costs import FOLDED_COSTS
 from tests.folded_area_estimator_support import _DW, _metrics
 
 
 def test_unknown_target_raises() -> None:
+    """An unknown device family is refused."""
     with pytest.raises(ValueError, match="Unknown target"):
         estimate_folded_area(_metrics(), target="web")
 
 
 def test_as_dict_and_summary_surface_the_estimate() -> None:
+    """The dictionary and the summary tell the totals of the estimate itself."""
     est = estimate_folded_area(_metrics(), target="ice40", data_width=_DW)
     d = est.as_dict()
     assert d["target"] == "ice40"
@@ -34,7 +36,24 @@ def test_as_dict_and_summary_surface_the_estimate() -> None:
     assert "LUTs" in text and "mW" in text and "ice40" in text
 
 
+def test_a_clock_that_no_routed_network_reached_is_named() -> None:
+    """The estimate says so beside the clock; a family that was not routed has nothing to say."""
+    reached = FOLDED_COSTS["ecp5"].clock_mhz
+    assert reached is not None
+    fast = estimate_folded_area(_metrics(), target="ecp5", clock_mhz=100.0)
+    assert fast.routed_clock_mhz == fast.as_dict()["routed_clock_mhz"] == reached < 100.0
+    note = f"100 MHz (no routed folded network reached more than {reached:.0f} MHz)"
+    assert fast.clock_text() == note
+    assert note in fast.summary()
+    slow = estimate_folded_area(_metrics(), target="ecp5", clock_mhz=2.0)
+    assert slow.clock_text() == "2 MHz"
+    unknown = estimate_folded_area(_metrics(), target="artix7", clock_mhz=100.0)
+    assert unknown.routed_clock_mhz is None
+    assert unknown.clock_text() == "100 MHz"
+
+
 def test_estimate_from_real_folded_compile() -> None:
+    """The metrics of a compiled network give the latency and the cost of one shared element."""
     # End-to-end: a real folded compile's metrics flow into the area estimate.
     from sc_neurocore.nir_bridge.fpga_compiler import compile_network_to_fpga
     from sc_neurocore.nir_bridge.neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
@@ -56,7 +75,7 @@ def test_estimate_from_real_folded_compile() -> None:
     est = estimate_folded_area(result.folded_metrics, target="ice40", data_width=16)
     assert isinstance(est, FoldedAreaEstimate)
     assert est.latency_cycles == result.folded_metrics.cycles_per_tick
-    assert est.pe_luts == result.folded_metrics.pe_instances * LIF_NEURON.luts
+    assert est.pe_luts == round(FOLDED_COSTS["ice40"].network)
     # Only the external 'stim'→'inp' connection (2 columns) multiplies; the inp→out
     # spiking fan-in is spike-gated, so the multiplier count matches the metrics.
     assert est.dsps == 0  # ice40

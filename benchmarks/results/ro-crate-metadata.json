@@ -433,6 +433,9 @@
           "@id": "delta_codec_backends.json"
         },
         {
+          "@id": "dense_layer_resources.json"
+        },
+        {
           "@id": "dna_mapper_benchmark.json"
         },
         {
@@ -455,6 +458,9 @@
         },
         {
           "@id": "experimental_solver_lif_subthreshold_exact.json"
+        },
+        {
+          "@id": "folded_network_resources.json"
         },
         {
           "@id": "formal/exceptions.json"
@@ -3248,6 +3254,14 @@
       "sha256": "d428c90dabc3f198808f72dcbe7bf9297d6dc674d95c40269ed2d13d5eea6055"
     },
     {
+      "@id": "dense_layer_resources.json",
+      "@type": "File",
+      "name": "dense_layer_resources.json",
+      "contentSize": "14831",
+      "encodingFormat": "application/json",
+      "sha256": "4361271f353829d42740cfb6b492902bc62eed5b8cd23552b6eb70849dccdc15"
+    },
+    {
       "@id": "dna_mapper_benchmark.json",
       "@type": "File",
       "name": "dna_mapper_benchmark.json",
@@ -3311,6 +3325,14 @@
       "contentSize": "1250",
       "encodingFormat": "application/json",
       "sha256": "284e400aa23faf4f52b80680383352e31e01afdace30e0b8a3affeac6410abab"
+    },
+    {
+      "@id": "folded_network_resources.json",
+      "@type": "File",
+      "name": "folded_network_resources.json",
+      "contentSize": "13303",
+      "encodingFormat": "application/json",
+      "sha256": "9d2fb983264b962af7f350ec17bdb4809a7d4848a52b85dea36935422f73fc95"
     },
     {
       "@id": "formal/exceptions.json",

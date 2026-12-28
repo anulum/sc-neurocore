@@ -12,9 +12,10 @@ Takes an SNN architecture description (layer sizes, neuron types,
 connectivity) and an FPGA target, returns estimated LUTs, BRAM,
 dynamic power (mW), and energy per inference (nJ) in <1 second.
 
-The block costs are assumptions and no result of a synthesis: they leave out the multipliers and
-the conversion of a neuron's sum to a current. The API page of the energy estimate sets them beside
-measured numbers. Use the estimate to compare variants, not to choose a device.
+The look-up tables, flip-flops and multipliers follow from syntheses of the shipped
+``sc_dense_matrix_layer`` and of the blocks beside it, see :mod:`sc_neurocore.energy.fpga_costs`.
+The API page of the energy estimate gives the error of the fit. The power is a rough model of
+the switching look-up tables and no measurement.
 """
 
 from __future__ import annotations
@@ -23,17 +24,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .fpga_models import (
-    TARGETS,
-    LIF_NEURON,
-    EVENT_NEURON,
-    BITSTREAM_ENCODER,
-    SC_SYNAPSE,
-    AXI_LITE,
-    AER_ENCODER,
-    AER_ROUTER,
-    BRAM_BITS_PER_WEIGHT,
-)
+from .fpga_costs import FFS_ENCODER, FFS_LAYER, clock_text, costs_of
+from .fpga_models import BRAM_BITS_PER_WEIGHT, TARGETS
 
 
 @dataclass
@@ -50,6 +42,8 @@ class LayerEstimate:
     bram_bits: int
     dynamic_power_mw: float
     latency_cycles: int
+    #: Hardware multipliers; 0 on a device that builds them from look-up tables.
+    multipliers: int = 0
 
 
 @dataclass
@@ -69,12 +63,17 @@ class EnergyReport:
     clock_freq_mhz: float = 100.0
     fits_on_target: bool = field(init=False)
     utilization_pct: float = field(init=False)
+    infra_ffs: int = 0
+    total_multipliers: int = field(init=False)
+    #: Highest clock that a routed layer reached on this family; None where none was routed.
+    routed_clock_mhz: float | None = field(init=False)
 
     def __post_init__(self) -> None:
-        """Derive the totals and the fit against the target's LUT, BRAM and clock budgets.
+        """Derive the totals and the fit against the LUTs, multipliers, BRAM and clock of the target.
 
         ``total_bram_kb`` is in kilobytes (8192 bits); the target's block RAM is compared in
-        bits. ``utilization_pct`` is the LUT utilisation.
+        bits. ``utilization_pct`` is the LUT utilisation. The fit takes the clock of the fastest
+        logic of the device: compare ``clock_freq_mhz`` with ``routed_clock_mhz`` too.
 
         Raises
         ------
@@ -88,7 +87,8 @@ class EnergyReport:
         if not np.isfinite(self.clock_freq_mhz) or self.clock_freq_mhz <= 0.0:
             raise ValueError("clock_freq_mhz must be finite and positive")
         self.total_luts = sum(l.luts for l in self.layers) + self.infra_luts
-        self.total_ffs = sum(l.ffs for l in self.layers)
+        self.total_ffs = sum(l.ffs for l in self.layers) + self.infra_ffs
+        self.total_multipliers = sum(l.multipliers for l in self.layers)
         bram_bits = sum(l.bram_bits for l in self.layers)
         self.total_bram_kb = bram_bits / 8192.0
         self.total_dynamic_power_mw = (
@@ -101,10 +101,16 @@ class EnergyReport:
 
         self.fits_on_target = (
             self.total_luts <= target_info.total_luts
+            and self.total_multipliers <= target_info.total_dsp
             and bram_bits <= target_info.total_bram_bits
             and self.clock_freq_mhz <= target_info.max_freq_mhz
         )
         self.utilization_pct = (self.total_luts / target_info.total_luts) * 100
+        self.routed_clock_mhz = costs_of(target_info).clock_mhz
+
+    def clock_text(self) -> str:
+        """Return the clock of the estimate and, when none reached it, that of the routed layers."""
+        return clock_text(self.clock_freq_mhz, self.routed_clock_mhz, "layer")
 
     def summary(self) -> str:
         """Human-readable summary."""
@@ -126,28 +132,31 @@ class EnergyReport:
                 "",
                 f"  Total LUTs:     {self.total_luts:,}",
                 f"  Total FFs:      {self.total_ffs:,}",
+                f"  Multipliers:    {self.total_multipliers:,}",
                 f"  Total BRAM:     {self.total_bram_kb:.1f} KB",
                 f"  Dynamic power:  {self.total_dynamic_power_mw:.2f} mW",
                 f"  Latency:        {self.total_latency_cycles:,} cycles",
                 f"  Energy/inf:     {self.energy_per_inference_nj:.2f} nJ",
-                f"  Clock:          {self.clock_freq_mhz:.0f} MHz",
+                f"  Clock:          {self.clock_text()}",
                 f"  Utilization:    {self.utilization_pct:.1f}%",
-                f"  Fits on target: {'YES' if self.fits_on_target else 'NO — ' + self._overrun()}",
+                f"  Fits on target: {'YES' if self.fits_on_target else 'NO — ' + self.overrun()}",
             ]
         )
         return "\n".join(lines)
 
-    def _overrun(self) -> str:
-        """Name the budgets the estimate exceeds on its target."""
+    def overrun(self) -> str:
+        """Name the budgets the estimate exceeds on its target; empty when it fits."""
         target_info = TARGETS[self.target]
         reasons = []
         if self.total_luts > target_info.total_luts:
             reasons.append("LUT")
+        if self.total_multipliers > target_info.total_dsp:
+            reasons.append("multiplier")
         if self.total_bram_kb > target_info.total_bram_kb:
             reasons.append("BRAM")
         if self.clock_freq_mhz > target_info.max_freq_mhz:
             reasons.append("clock")
-        return "exceeds the " + " and ".join(reasons) + " budget"
+        return "exceeds the " + " and ".join(reasons) + " budget" if reasons else ""
 
 
 def estimate(
@@ -173,17 +182,18 @@ def estimate(
         'lif' (clock-driven) or 'event' (event-driven); 'event' is the same as
         ``event_driven=True``.
     event_driven : bool, default=False
-        Use event-driven architecture (AER).
+        Take the neuron that works on events in place of the clocked one, and add the encoder and
+        the router of address events. No shipped layer is built that way.
     clock_mhz : float, default=100.0
         Target clock frequency.
     include_infra : bool, default=True
-        Include AXI/DMA infrastructure cost.
+        Include the register interface, and the encoder and router of address events.
 
     Returns
     -------
     EnergyReport
         Complete resource and power estimate. Its ``fits_on_target`` requires the LUTs, the
-        block RAM and the clock to be within the target's budgets.
+        multipliers, the block RAM and the clock to be within the target's budgets.
 
     Raises
     ------
@@ -210,23 +220,24 @@ def estimate(
                 raise ValueError("layer sizes must be positive integers")
     event_driven = event_driven or neuron_type == "event"
 
-    neuron_cost = EVENT_NEURON if event_driven else LIF_NEURON
+    costs = costs_of(target_info)
+    neuron = costs.event_neuron if event_driven else costs.clocked_neuron
+    # The fit holds for the clocked neuron, so another one adds its difference.
+    luts_neuron = costs.luts_neuron + neuron.luts - costs.clocked_neuron.luts
+    multipliers_neuron = (
+        costs.multipliers_neuron + neuron.multipliers - costs.clocked_neuron.multipliers
+    )
 
     layers = []
     for i, (n_in, n_out) in enumerate(layer_sizes):
         n_synapses = n_in * n_out
-        n_encoders = n_in
-
-        # LUT cost
-        luts_neurons = n_out * neuron_cost.luts
-        luts_synapses = n_synapses * SC_SYNAPSE.luts
-        luts_encoders = n_encoders * BITSTREAM_ENCODER.luts
-        # MUX trees for popcount: ~log2(n_in) LUTs per neuron
-        luts_mux = n_out * max(1, int(np.log2(max(n_in, 2))))
-        total_luts = luts_neurons + luts_synapses + luts_encoders + luts_mux
-
-        # FF cost
-        ffs = n_out * neuron_cost.ffs + n_encoders * BITSTREAM_ENCODER.ffs
+        total_luts = round(
+            costs.luts_layer
+            + costs.luts_input * n_in
+            + luts_neuron * n_out
+            + costs.luts_weight * n_synapses
+        )
+        ffs = FFS_LAYER + FFS_ENCODER * (n_in + n_synapses) + neuron.ffs * n_out
 
         # BRAM for weights (if too many for LUT registers)
         bram_bits = 0
@@ -257,15 +268,15 @@ def estimate(
                 bram_bits=bram_bits,
                 dynamic_power_mw=power_mw,
                 latency_cycles=latency,
+                multipliers=multipliers_neuron * n_out,
             )
         )
 
     # Infrastructure cost, powered at the same activity and clock as the layers
-    infra_luts = 0
-    if include_infra:
-        infra_luts = AXI_LITE.luts
-        if event_driven:
-            infra_luts += AER_ENCODER.luts + AER_ROUTER.luts
+    blocks = [costs.registers] if include_infra else []
+    if include_infra and event_driven:
+        blocks += [costs.event_encoder, costs.event_router]
+    infra_luts = sum(block.luts for block in blocks)
     activity = 0.1 if event_driven else 0.5
     infra_power_mw = (
         target_info.c_eff_per_lut_ff
@@ -284,4 +295,5 @@ def estimate(
         infra_luts=infra_luts,
         infra_dynamic_power_mw=infra_power_mw,
         clock_freq_mhz=clock_mhz,
+        infra_ffs=sum(block.ffs for block in blocks),
     )

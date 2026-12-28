@@ -210,14 +210,16 @@ on the result only for the folded path; the CLI prints it and writes a machine-r
 SC-NIR source-handoff role).
 
 `sc_neurocore.energy.estimate_folded_area(metrics, target=...)` turns that summary into a
-pre-synthesis area/latency/power estimate (`FoldedAreaEstimate`): it maps the folded counts
-onto the assumed per-block costs in `energy/fpga_models.py` — one PE per neuron type,
-a DSP (or LUT multiply on a DSP-less target) per shared multiplier, the weight-ROM mux, the
-spike-bus flip-flops, and `state_ram_bits` of BRAM — and converts `cycles_per_tick` into
-latency, time, and energy per tick. `compile-nir --interconnect folded` prints this estimate
-and records it under an `area_estimate` block in `folded_metrics.json` (skipped for the
-non-FPGA `web` target). The estimate compares variants of a circuit and does not replace a synthesis:
-[some blocks need many times the assumed look-up tables](../api/energy.md#what-the-block-costs-are-worth).
+pre-synthesis area/latency/power estimate (`FoldedAreaEstimate`). Look-up tables follow from the
+folded counts and from [costs fitted to synthesised networks](../api/energy.md#what-the-block-costs-are-worth):
+the sequencer, one PE per neuron type, the columns of the fan-in and the words of the weight and
+parameter ROMs. Each shared multiplier takes DSPs, or look-up tables on a target without them.
+Added to that are the spike-bus and sequencer flip-flops and `state_ram_bits` of memory, and
+`cycles_per_tick` becomes latency, time, and energy per tick at the clock you pass. No routed
+network came near the default of 100 MHz, and the estimate says so beside the clock.
+`compile-nir --interconnect folded` prints it and records it under an `area_estimate` block in
+`folded_metrics.json` (skipped for the non-FPGA `web` target). The fit holds for leaky
+integrate-and-fire neurons with 16-bit words; the estimate does not replace a synthesis.
 
 ---
 

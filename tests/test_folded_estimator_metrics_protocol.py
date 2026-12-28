@@ -84,6 +84,8 @@ def test_an_fpga_compile_summary_is_accepted_as_folded_metrics() -> None:
         direct_neuron_instances=8,
         populations=1,
         param_rom_bits=0,
+        fan_in_columns=6,
+        weight_rom_bits=6 * 8 * 16,
     )
     metrics: FoldedMetrics = summary
     estimate = estimate_folded_area(metrics, target="ecp5")

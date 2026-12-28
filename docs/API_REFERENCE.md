@@ -29986,9 +29986,13 @@ Resource estimate for one layer.
 Complete pre-silicon energy estimate for an SNN on an FPGA target.
 
 - **__post_init__**()
-  - Derive the totals and the fit against the target's LUT, BRAM and clock budgets.
+  - Derive the totals and the fit against the LUTs, multipliers, BRAM and clock of the target.
+- **clock_text**()
+  - Return the clock of the estimate and, when none reached it, that of the routed layers.
 - **summary**()
   - Human-readable summary.
+- **overrun**()
+  - Name the budgets the estimate exceeds on its target; empty when it fits.
 
 ### Function `estimate(layer_sizes, target, bitstream_length, neuron_type, event_driven, clock_mhz, include_infra)`
 Estimate FPGA resources and power for an SNN.
@@ -30005,17 +30009,18 @@ neuron_type : str, default='lif'
     'lif' (clock-driven) or 'event' (event-driven); 'event' is the same as
     ``event_driven=True``.
 event_driven : bool, default=False
-    Use event-driven architecture (AER).
+    Take the neuron that works on events in place of the clocked one, and add the encoder and
+    the router of address events. No shipped layer is built that way.
 clock_mhz : float, default=100.0
     Target clock frequency.
 include_infra : bool, default=True
-    Include AXI/DMA infrastructure cost.
+    Include the register interface, and the encoder and router of address events.
 
 Returns
 -------
 EnergyReport
     Complete resource and power estimate. Its ``fits_on_target`` requires the LUTs, the
-    block RAM and the clock to be within the target's budgets.
+    multipliers, the block RAM and the clock to be within the target's budgets.
 
 Raises
 ------
@@ -30036,29 +30041,37 @@ so it imports no compiler or bridge module, not even for type checking.
 
 - **neurons**()
   - Total neurons sharing the datapath across all folded populations.
+- **state_vars_per_neuron**()
+  - State variables of a neuron; of the widest type when there are several.
 - **pe_instances**()
   - Physical processing elements instantiated, one per distinct neuron type.
 - **shared_multipliers**()
   - Multipliers in the shared weighted fan-in, summed over source columns.
 - **state_ram_bits**()
-  - Total BRAM-backed neuron-state storage, in bits.
+  - Total neuron-state storage, in bits.
 - **cycles_per_tick**()
   - Clock cycles to advance the whole network by one timestep.
 - **populations**()
   - Number of folded populations sharing the sequencer and the spike bus.
 - **param_rom_bits**()
   - Total per-neuron parameter-ROM storage, in bits.
+- **fan_in_columns**()
+  - Source columns of the shared fan-in, those with a multiplier included.
+- **weight_rom_bits**()
+  - Total weight storage of the shared fan-in, in bits.
 
 ### Class `FoldedAreaEstimate`
 Area, latency, and power estimate for a folded-interconnect network.
 
-All counts are pre-synthesis estimates from assumed per-block costs. They compare
-architectures with each other and do not replace a synthesis.
+All counts are pre-synthesis estimates from costs that were fitted to other networks. They
+do not replace a synthesis.
 
 - **__post_init__**()
   - Derive the totals, the energy per tick and the fit against the target budget.
 - **as_dict**()
   - Return a plain mapping of the estimate (for JSON artefacts).
+- **clock_text**()
+  - Return the clock of the estimate and, when none reached it, that of the routed networks.
 - **summary**()
   - Human-readable one-block summary.
 
@@ -30074,15 +30087,15 @@ target : str, default='ice40'
     FPGA target key in :data:`sc_neurocore.energy.fpga_models.TARGETS`
     (``'ice40'``, ``'ecp5'``, ``'artix7'``, ``'zynq'``).
 data_width : int, default=16
-    Fixed-point data width (the multiply and ROM-mux widths).
+    Bits of a state, a weight and a parameter. The fitted networks have 16.
 clock_mhz : float, default=100.0
     Target clock frequency, used to turn cycles into time and energy.
 event_driven : bool, default=False
-    Charge the event-driven neuron cost and AER infrastructure instead of the
-    clock-driven LIF cost.
+    Charge every further processing element as the neuron that works on events, and add the
+    encoder and router of address events. The first element belongs to the fitted network.
 include_infra : bool, default=True
-    Add the AXI-Lite register-file (and AER, when ``event_driven``) infrastructure
-    LUTs.
+    Add the LUTs of the register interface, and of the encoder and router of address events
+    when ``event_driven``.
 
 Returns
 -------
@@ -30093,6 +30106,110 @@ Raises
 ------
 ValueError
     If ``target`` is not a known FPGA target.
+
+---
+
+## Module `energy.fpga_costs`
+
+### Class `BlockCost`
+Resources of one block, synthesised alone for words of 16 bits.
+
+
+### Class `FoldedCosts`
+Look-up tables of a folded network, fitted over networks of 16-bit words.
+
+Attributes
+----------
+network : float
+    One processing element, the sequencer and the bus of the spikes.
+multiplied_column : float
+    A source column whose value is multiplied by a weight, without the product itself.
+spiking_column : float
+    A source column whose spike gates a weight.
+weight : float
+    One word of the weights.
+product : int
+    One signed product of two 16-bit words; 0 where the device has multipliers for it.
+multiplier_inputs : tuple&#91;int, int&#93; | None
+    Widths of the signed words that one multiplier of the device takes; None without any.
+clock_mhz : float | None
+    Highest clock that a routed network reached; None where none was routed.
+
+- **multipliers**(width)
+  - Return how many multipliers of the device one signed product takes.
+
+### Class `FamilyCosts`
+Measured resources in one family of devices.
+
+Attributes
+----------
+luts_layer : float
+    Look-up tables of a layer whatever its size.
+luts_input : float
+    Look-up tables for each input: its bitstream encoder.
+luts_neuron : float
+    Look-up tables for each neuron: the clocked neuron and the block that turns its sum into a
+    current.
+luts_weight : float
+    Look-up tables for each weight: its bitstream encoder, its gate and its share of the sum.
+multipliers_neuron : int
+    Hardware multipliers for each neuron.
+clock_mhz : float | None
+    Highest clock that a routed layer reached; None where none was routed.
+clocked_neuron : BlockCost
+    ``sc_lif_neuron``.
+event_neuron : BlockCost
+    ``sc_event_neuron``.
+registers : BlockCost
+    ``sc_axil_cfg``, the register interface.
+event_encoder : BlockCost
+    ``sc_aer_encoder``.
+event_router : BlockCost
+    ``sc_aer_router``.
+
+
+### Function `costs_of(target)`
+Return the measured resources for the family of a target.
+
+Parameters
+----------
+target : FPGATarget
+    The device. An Artix-7 and the programmable logic of a Zynq-7000 are one family.
+
+Returns
+-------
+FamilyCosts
+    The resources.
+
+### Function `folded_costs_of(target)`
+Return the measured look-up tables of folded networks for the family of a target.
+
+Parameters
+----------
+target : FPGATarget
+    The device.
+
+Returns
+-------
+FoldedCosts
+    The look-up tables.
+
+### Function `clock_text(asked_mhz, routed_mhz, design)`
+Set the clock of an estimate beside the clock that routed designs reached.
+
+Parameters
+----------
+asked_mhz : float
+    Clock of the estimate.
+routed_mhz : float | None
+    Highest clock among the routed designs; None where none was routed.
+design : str
+    What was routed, for example ``"layer"``.
+
+Returns
+-------
+str
+    The clock, and what speaks against it.
 
 ---
 

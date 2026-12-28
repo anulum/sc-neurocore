@@ -22,7 +22,9 @@ def _metrics(
     shared_multipliers: int = 8,
     populations: int = 2,
     state_vars: int = 1,
+    spiking_columns: int = 0,
 ) -> FoldedResourceMetrics:
+    columns = shared_multipliers + spiking_columns
     return FoldedResourceMetrics(
         neurons=neurons,
         state_vars_per_neuron=state_vars,
@@ -32,4 +34,6 @@ def _metrics(
         cycles_per_tick=neurons + 1,
         direct_neuron_instances=neurons,
         populations=populations,
+        fan_in_columns=columns,
+        weight_rom_bits=neurons * columns * _DW,
     )

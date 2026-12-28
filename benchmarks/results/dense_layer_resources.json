@@ -1,0 +1,846 @@
+{
+ "schema_version": "sc-neurocore.dense-layer-resources.v1",
+ "measured": "2026-12-28",
+ "toolchain": {
+  "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+  "sv2v": "sv2v v0.0.13",
+  "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version 0.6-3build5)",
+  "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+ },
+ "synthesis": {
+  "ice40": "synth_ice40 -flatten",
+  "ecp5": "synth_ecp5",
+  "xc7": "synth_xilinx -flatten -family xc7"
+ },
+ "routing": {
+  "ice40": "nextpnr-ice40 --hx8k --package ct256 --pcf-allow-unconstrained",
+  "ecp5": "nextpnr-ecp5 --85k --package CABGA756 --lpf-allow-unconstrained"
+ },
+ "sources": {
+  "hdl/fixtures/dense_layer_clock_harness.v": "171abac46f7c75bb5adfe40ff21d702ee200749df4b73d5cc4993e2e903e6d6a",
+  "hdl/sc_aer_encoder.v": "0b2ab4c58f7d889c1f33973562dcde7e213515849d59bc2e1a35d019210cf959",
+  "hdl/sc_aer_priority_queue.v": "abafc7fc8bd23b355b7184462127d1dd9e2401b901e24ec30c42da2e48942c07",
+  "hdl/sc_aer_router.v": "a38def2400c561cec70199c4518667f68d4a63b95f489f0ac0f57ca9247a5b11",
+  "hdl/sc_axil_cfg.v": "db9b65db94279b9120f79c6353535e63f583107e227f5f038babf60a8a0207df",
+  "hdl/sc_bitstream_encoder.v": "c6516d22ac4fa396ed344fa05e2f3a2c4668c65f87f02e171fe081d708f3f733",
+  "hdl/sc_bitstream_synapse.v": "5627c0f5c360e36c6f0ddf9464c51f9abc8169c9da2530384de288b3da0b5036",
+  "hdl/sc_dense_matrix_layer.v": "02678dbe8e1d8a96090ea94991f0b260107a52ff67c5ebd6e3406ec0e8faf199",
+  "hdl/sc_dotproduct_to_current.v": "0d851419ad84a49281f24f9857ac27e47fa475a2e39bec0a1e2dbdb9c01708b0",
+  "hdl/sc_event_neuron.v": "210a1f10223ac176f9e1309af01cab6b148eede2e52615d5228ab2b576328fd7",
+  "hdl/sc_lif_neuron.v": "ecdc2a2aef608999904d8139e7e8dc09b92165ca2be66a4188f0a2d48bffdd31"
+ },
+ "layers": [
+  {
+   "family": "ice40",
+   "n_inputs": 32,
+   "n_neurons": 16,
+   "cells": {
+    "$scopeinfo": 1088,
+    "SB_CARRY": 12156,
+    "SB_DFFER": 545,
+    "SB_DFFR": 5004,
+    "SB_DFFS": 4517,
+    "SB_LUT4": 39704
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 32,
+   "n_neurons": 16,
+   "cells": {
+    "$scopeinfo": 1088,
+    "CCU2C": 6313,
+    "L6MUX21": 144,
+    "LUT4": 5192,
+    "MULT18X18D": 64,
+    "PFUMX": 237,
+    "TRELLIS_FF": 10066
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 32,
+   "n_neurons": 16,
+   "cells": {
+    "$scopeinfo": 1088,
+    "BUFG": 1,
+    "CARRY4": 2245,
+    "DSP48E1": 64,
+    "FDCE": 5549,
+    "FDPE": 4517,
+    "IBUF": 8803,
+    "INV": 785,
+    "LUT2": 1635,
+    "LUT3": 1345,
+    "LUT4": 2288,
+    "LUT5": 14,
+    "LUT6": 5809,
+    "OBUF": 19
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 16,
+   "n_neurons": 10,
+   "cells": {
+    "$scopeinfo": 356,
+    "SB_CARRY": 4492,
+    "SB_DFFER": 353,
+    "SB_DFFR": 1784,
+    "SB_DFFS": 1379,
+    "SB_LUT4": 20135
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 16,
+   "n_neurons": 10,
+   "cells": {
+    "$scopeinfo": 356,
+    "CCU2C": 2169,
+    "L6MUX21": 66,
+    "LUT4": 2056,
+    "MULT18X18D": 40,
+    "PFUMX": 123,
+    "TRELLIS_FF": 3516
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 16,
+   "n_neurons": 10,
+   "cells": {
+    "$scopeinfo": 356,
+    "BUFG": 1,
+    "CARRY4": 763,
+    "DSP48E1": 40,
+    "FDCE": 2137,
+    "FDPE": 1379,
+    "IBUF": 2915,
+    "INV": 503,
+    "LUT2": 601,
+    "LUT3": 561,
+    "LUT4": 798,
+    "LUT5": 24,
+    "LUT6": 1981,
+    "OBUF": 13
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 16,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 152,
+    "SB_CARRY": 1996,
+    "SB_DFFER": 161,
+    "SB_DFFR": 786,
+    "SB_DFFS": 643,
+    "SB_LUT4": 8266
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 16,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 152,
+    "CCU2C": 969,
+    "L6MUX21": 24,
+    "LUT4": 871,
+    "MULT18X18D": 16,
+    "PFUMX": 46,
+    "TRELLIS_FF": 1590
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 16,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 152,
+    "BUFG": 1,
+    "CARRY4": 337,
+    "DSP48E1": 16,
+    "FDCE": 947,
+    "FDPE": 643,
+    "IBUF": 1379,
+    "INV": 221,
+    "LUT2": 271,
+    "LUT3": 225,
+    "LUT4": 348,
+    "LUT5": 18,
+    "LUT6": 889,
+    "OBUF": 7
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 4,
+   "n_neurons": 8,
+   "cells": {
+    "$scopeinfo": 84,
+    "SB_CARRY": 1748,
+    "SB_DFFER": 289,
+    "SB_DFFR": 420,
+    "SB_DFFS": 329,
+    "SB_LUT4": 12847
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 4,
+   "n_neurons": 8,
+   "cells": {
+    "$scopeinfo": 84,
+    "CCU2C": 713,
+    "L6MUX21": 1,
+    "LUT4": 1005,
+    "MULT18X18D": 32,
+    "PFUMX": 83,
+    "TRELLIS_FF": 1038
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 4,
+   "n_neurons": 8,
+   "cells": {
+    "$scopeinfo": 84,
+    "BUFG": 1,
+    "CARRY4": 301,
+    "DSP48E1": 32,
+    "FDCE": 709,
+    "FDPE": 329,
+    "IBUF": 675,
+    "INV": 409,
+    "LUT2": 166,
+    "LUT3": 281,
+    "LUT4": 423,
+    "LUT5": 11,
+    "LUT6": 529,
+    "OBUF": 11
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 8,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 80,
+    "SB_CARRY": 1288,
+    "SB_DFFER": 161,
+    "SB_DFFR": 388,
+    "SB_DFFS": 361,
+    "SB_LUT4": 7284
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 8,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 80,
+    "CCU2C": 553,
+    "L6MUX21": 2,
+    "LUT4": 624,
+    "MULT18X18D": 16,
+    "PFUMX": 53,
+    "TRELLIS_FF": 910
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 8,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 80,
+    "BUFG": 1,
+    "CARRY4": 221,
+    "DSP48E1": 16,
+    "FDCE": 549,
+    "FDPE": 361,
+    "IBUF": 739,
+    "INV": 221,
+    "LUT2": 155,
+    "LUT3": 161,
+    "LUT4": 264,
+    "LUT5": 18,
+    "LUT6": 485,
+    "OBUF": 7
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 8,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 44,
+    "SB_CARRY": 746,
+    "SB_DFFER": 97,
+    "SB_DFFR": 200,
+    "SB_DFFS": 243,
+    "SB_LUT4": 3814
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 8,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 44,
+    "CCU2C": 329,
+    "L6MUX21": 17,
+    "LUT4": 384,
+    "MULT18X18D": 8,
+    "PFUMX": 48,
+    "TRELLIS_FF": 540
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 8,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 44,
+    "BUFG": 1,
+    "CARRY4": 129,
+    "DSP48E1": 8,
+    "FDCE": 297,
+    "FDPE": 243,
+    "IBUF": 483,
+    "INV": 127,
+    "LUT2": 95,
+    "LUT3": 81,
+    "LUT4": 152,
+    "LUT5": 16,
+    "LUT6": 283,
+    "OBUF": 5
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 4,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 44,
+    "SB_CARRY": 944,
+    "SB_DFFER": 161,
+    "SB_DFFR": 198,
+    "SB_DFFS": 211,
+    "SB_LUT4": 6512
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 4,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 44,
+    "CCU2C": 393,
+    "L6MUX21": 1,
+    "LUT4": 537,
+    "MULT18X18D": 16,
+    "PFUMX": 44,
+    "TRELLIS_FF": 570
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 4,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 44,
+    "BUFG": 1,
+    "CARRY4": 165,
+    "DSP48E1": 16,
+    "FDCE": 359,
+    "FDPE": 211,
+    "IBUF": 419,
+    "INV": 221,
+    "LUT2": 98,
+    "LUT3": 141,
+    "LUT4": 231,
+    "LUT5": 11,
+    "LUT6": 285,
+    "OBUF": 7
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 2,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 26,
+    "SB_CARRY": 719,
+    "SB_DFFER": 161,
+    "SB_DFFR": 138,
+    "SB_DFFS": 101,
+    "SB_LUT4": 6092
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 2,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 26,
+    "CCU2C": 313,
+    "L6MUX21": 1,
+    "LUT4": 493,
+    "MULT18X18D": 16,
+    "PFUMX": 40,
+    "TRELLIS_FF": 400
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 2,
+   "n_neurons": 4,
+   "cells": {
+    "$scopeinfo": 26,
+    "BUFG": 1,
+    "CARRY4": 137,
+    "DSP48E1": 16,
+    "FDCE": 299,
+    "FDPE": 101,
+    "IBUF": 259,
+    "INV": 221,
+    "LUT2": 62,
+    "LUT3": 133,
+    "LUT4": 217,
+    "LUT5": 11,
+    "LUT6": 185,
+    "OBUF": 7
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 4,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 24,
+    "SB_CARRY": 542,
+    "SB_DFFER": 97,
+    "SB_DFFR": 117,
+    "SB_DFFS": 122,
+    "SB_LUT4": 3338
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 4,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 24,
+    "CCU2C": 233,
+    "L6MUX21": 1,
+    "LUT4": 303,
+    "MULT18X18D": 8,
+    "PFUMX": 24,
+    "TRELLIS_FF": 336
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 4,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 24,
+    "BUFG": 1,
+    "CARRY4": 97,
+    "DSP48E1": 8,
+    "FDCE": 214,
+    "FDPE": 122,
+    "IBUF": 291,
+    "INV": 127,
+    "LUT2": 64,
+    "LUT3": 71,
+    "LUT4": 135,
+    "LUT5": 11,
+    "LUT6": 163,
+    "OBUF": 5
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 2,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 14,
+    "SB_CARRY": 413,
+    "SB_DFFER": 97,
+    "SB_DFFR": 77,
+    "SB_DFFS": 60,
+    "SB_LUT4": 3112
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 2,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 14,
+    "CCU2C": 185,
+    "L6MUX21": 1,
+    "LUT4": 279,
+    "MULT18X18D": 8,
+    "PFUMX": 22,
+    "TRELLIS_FF": 234
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 2,
+   "n_neurons": 2,
+   "cells": {
+    "$scopeinfo": 14,
+    "BUFG": 1,
+    "CARRY4": 81,
+    "DSP48E1": 8,
+    "FDCE": 174,
+    "FDPE": 60,
+    "IBUF": 195,
+    "INV": 127,
+    "LUT2": 44,
+    "LUT3": 67,
+    "LUT4": 127,
+    "LUT5": 11,
+    "LUT6": 103,
+    "OBUF": 5
+   }
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 1,
+   "n_neurons": 1,
+   "cells": {
+    "$scopeinfo": 5,
+    "SB_CARRY": 226,
+    "SB_DFFER": 65,
+    "SB_DFFR": 31,
+    "SB_DFFS": 21,
+    "SB_LUT4": 1622
+   }
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 1,
+   "n_neurons": 1,
+   "cells": {
+    "$scopeinfo": 5,
+    "CCU2C": 105,
+    "L6MUX21": 1,
+    "LUT4": 166,
+    "MULT18X18D": 4,
+    "PFUMX": 12,
+    "TRELLIS_FF": 117
+   }
+  },
+  {
+   "family": "xc7",
+   "n_inputs": 1,
+   "n_neurons": 1,
+   "cells": {
+    "$scopeinfo": 5,
+    "BUFG": 1,
+    "CARRY4": 40,
+    "DSP48E1": 4,
+    "FDCE": 96,
+    "FDPE": 21,
+    "IBUF": 131,
+    "INV": 80,
+    "LUT2": 14,
+    "LUT3": 33,
+    "LUT4": 78,
+    "LUT5": 11,
+    "LUT6": 42,
+    "OBUF": 4
+   }
+  }
+ ],
+ "blocks": [
+  {
+   "family": "ice40",
+   "module": "sc_lif_neuron",
+   "parameters": {},
+   "cells": {
+    "SB_CARRY": 105,
+    "SB_DFFER": 32,
+    "SB_DFFR": 17,
+    "SB_LUT4": 1396
+   }
+  },
+  {
+   "family": "ecp5",
+   "module": "sc_lif_neuron",
+   "parameters": {},
+   "cells": {
+    "CCU2C": 37,
+    "L6MUX21": 9,
+    "LUT4": 155,
+    "MULT18X18D": 2,
+    "PFUMX": 30,
+    "TRELLIS_FF": 49
+   }
+  },
+  {
+   "family": "xc7",
+   "module": "sc_lif_neuron",
+   "parameters": {},
+   "cells": {
+    "BUFG": 1,
+    "CARRY4": 15,
+    "DSP48E1": 2,
+    "FDCE": 49,
+    "IBUF": 66,
+    "INV": 32,
+    "LUT2": 25,
+    "LUT3": 22,
+    "LUT4": 36,
+    "LUT5": 3,
+    "LUT6": 40,
+    "OBUF": 17
+   }
+  },
+  {
+   "family": "ice40",
+   "module": "sc_event_neuron",
+   "parameters": {},
+   "cells": {
+    "SB_CARRY": 93,
+    "SB_DFFER": 16,
+    "SB_DFFR": 4,
+    "SB_DFFS": 4,
+    "SB_LUT4": 878
+   }
+  },
+  {
+   "family": "ecp5",
+   "module": "sc_event_neuron",
+   "parameters": {},
+   "cells": {
+    "CCU2C": 45,
+    "L6MUX21": 16,
+    "LUT4": 152,
+    "MULT18X18D": 1,
+    "PFUMX": 48,
+    "TRELLIS_FF": 24
+   }
+  },
+  {
+   "family": "xc7",
+   "module": "sc_event_neuron",
+   "parameters": {},
+   "cells": {
+    "BUFG": 1,
+    "CARRY4": 13,
+    "DSP48E1": 1,
+    "FDCE": 20,
+    "FDPE": 4,
+    "IBUF": 67,
+    "INV": 8,
+    "LUT2": 26,
+    "LUT3": 2,
+    "LUT4": 2,
+    "LUT5": 16,
+    "LUT6": 36,
+    "OBUF": 17
+   }
+  },
+  {
+   "family": "ice40",
+   "module": "sc_axil_cfg",
+   "parameters": {},
+   "cells": {
+    "SB_DFFESR": 303,
+    "SB_DFFESS": 3,
+    "SB_DFFSR": 4,
+    "SB_DFFSS": 1,
+    "SB_LUT4": 489
+   }
+  },
+  {
+   "family": "ecp5",
+   "module": "sc_axil_cfg",
+   "parameters": {},
+   "cells": {
+    "L6MUX21": 276,
+    "LUT4": 1131,
+    "PFUMX": 493,
+    "TRELLIS_FF": 311
+   }
+  },
+  {
+   "family": "xc7",
+   "module": "sc_axil_cfg",
+   "parameters": {},
+   "cells": {
+    "BUFG": 1,
+    "FDRE": 307,
+    "FDSE": 4,
+    "IBUF": 285,
+    "INV": 1,
+    "LUT2": 19,
+    "LUT3": 20,
+    "LUT4": 20,
+    "LUT5": 90,
+    "LUT6": 123,
+    "OBUF": 298
+   }
+  },
+  {
+   "family": "ice40",
+   "module": "sc_aer_encoder",
+   "parameters": {},
+   "cells": {
+    "SB_DFFER": 23,
+    "SB_DFFR": 129,
+    "SB_LUT4": 521
+   }
+  },
+  {
+   "family": "ecp5",
+   "module": "sc_aer_encoder",
+   "parameters": {},
+   "cells": {
+    "L6MUX21": 74,
+    "LUT4": 704,
+    "PFUMX": 172,
+    "TRELLIS_FF": 152
+   }
+  },
+  {
+   "family": "xc7",
+   "module": "sc_aer_encoder",
+   "parameters": {},
+   "cells": {
+    "BUFG": 1,
+    "FDCE": 152,
+    "IBUF": 146,
+    "INV": 1,
+    "LUT2": 74,
+    "LUT3": 154,
+    "LUT4": 79,
+    "LUT5": 64,
+    "LUT6": 43,
+    "MUXF7": 4,
+    "MUXF8": 1,
+    "OBUF": 25
+   }
+  },
+  {
+   "family": "ice40",
+   "module": "sc_aer_router",
+   "parameters": {
+    "N_SRC": 4,
+    "N_TGT": 16,
+    "MAX_FANOUT": 8,
+    "DATA_WIDTH": 8,
+    "TIMESTAMP_WIDTH": 8,
+    "PRIO_WIDTH": 2,
+    "PRIORITY_ENABLED": 1,
+    "QUEUE_DEPTH": 4,
+    "MAX_LATENCY_CYCLES": 1000
+   },
+   "cells": {
+    "$scopeinfo": 1,
+    "SB_CARRY": 33,
+    "SB_DFFER": 89,
+    "SB_DFFR": 67,
+    "SB_LUT4": 765
+   }
+  },
+  {
+   "family": "ecp5",
+   "module": "sc_aer_router",
+   "parameters": {
+    "N_SRC": 4,
+    "N_TGT": 16,
+    "MAX_FANOUT": 8,
+    "DATA_WIDTH": 8,
+    "TIMESTAMP_WIDTH": 8,
+    "PRIO_WIDTH": 2,
+    "PRIORITY_ENABLED": 1,
+    "QUEUE_DEPTH": 4,
+    "MAX_LATENCY_CYCLES": 1000
+   },
+   "cells": {
+    "$scopeinfo": 1,
+    "CCU2C": 16,
+    "L6MUX21": 161,
+    "LUT4": 997,
+    "MULT18X18D": 1,
+    "PFUMX": 328,
+    "TRELLIS_FF": 156
+   }
+  },
+  {
+   "family": "xc7",
+   "module": "sc_aer_router",
+   "parameters": {
+    "N_SRC": 4,
+    "N_TGT": 16,
+    "MAX_FANOUT": 8,
+    "DATA_WIDTH": 8,
+    "TIMESTAMP_WIDTH": 8,
+    "PRIO_WIDTH": 2,
+    "PRIORITY_ENABLED": 1,
+    "QUEUE_DEPTH": 4,
+    "MAX_LATENCY_CYCLES": 1000
+   },
+   "cells": {
+    "$scopeinfo": 1,
+    "BUFG": 1,
+    "CARRY4": 9,
+    "FDCE": 156,
+    "IBUF": 412,
+    "INV": 8,
+    "LUT2": 23,
+    "LUT3": 23,
+    "LUT4": 52,
+    "LUT5": 118,
+    "LUT6": 143,
+    "OBUF": 28
+   }
+  }
+ ],
+ "clocks": [
+  {
+   "family": "ice40",
+   "n_inputs": 1,
+   "n_neurons": 1,
+   "clock_mhz": 35.58
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 2,
+   "n_neurons": 2,
+   "clock_mhz": 31.75
+  },
+  {
+   "family": "ice40",
+   "n_inputs": 4,
+   "n_neurons": 2,
+   "clock_mhz": 27.68
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 1,
+   "n_neurons": 1,
+   "clock_mhz": 38.17
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 4,
+   "n_neurons": 4,
+   "clock_mhz": 32.04
+  },
+  {
+   "family": "ecp5",
+   "n_inputs": 16,
+   "n_neurons": 10,
+   "clock_mhz": 15.82
+  }
+ ]
+}
