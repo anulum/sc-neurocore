@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6706
+expected_file_count = 6707
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -75,6 +75,10 @@ rationale = "Runs timing proofs with SymbiYosys and says when a tool is missing.
 [[file]]
 path = "research/eschaton/__init__.py"
 rationale = "sc_neurocore.eschaton -- Tier: contrib (speculative / theoretical)."
+
+[[file]]
+path = "research/eschaton/computronium.py"
+rationale = "Bekenstein bound and Bremermann limit of a ball of matter."
 
 [[file]]
 path = "research/eschaton/heat_death.py"

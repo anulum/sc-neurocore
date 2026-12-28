@@ -10,27 +10,27 @@
 
 from __future__ import annotations
 
+import pytest
+
 
 class TestPlanckGrid:
     """The Planck-scale grid research module."""
 
     def test_bekenstein(self) -> None:
-        """The Bekenstein bound is positive."""
+        """The bound is the published 2.5769082e43 bits for each kilogram and metre of radius."""
         from eschaton.computronium import PlanckGrid
 
-        g = PlanckGrid(volume_cm3=1.0, mass_kg=1.0)
-        assert g.bekenstein_bound() > 0
+        ball = PlanckGrid(volume_cm3=4.18879020478639e6, mass_kg=2.0)  # radius of one metre
+        assert ball.bekenstein_bound() == pytest.approx(2 * 2.5769082e43, rel=1e-7)
 
     def test_bremermann(self) -> None:
-        """The Bremermann limit is positive."""
+        """The limit is the published 1.3563925e50 bits per second for each kilogram."""
         from eschaton.computronium import PlanckGrid
 
-        g = PlanckGrid()
-        assert g.bremermann_limit() > 0
+        assert PlanckGrid(mass_kg=2.0).bremermann_limit() == pytest.approx(2 * 1.3563925e50)
 
     def test_simulate_step(self) -> None:
-        """A simulation step returns a string (the check is on the type only)."""
+        """The text names both limits of one kilogram in a cubic centimetre."""
         from eschaton.computronium import PlanckGrid
 
-        g = PlanckGrid()
-        assert isinstance(g.simulate_step(), str)
+        assert PlanckGrid().simulate_step() == "Capacity: 1.60e+41 bits, Speed: 1.36e+50 ops/s"
