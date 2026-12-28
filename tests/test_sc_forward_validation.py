@@ -13,8 +13,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from sc_neurocore.accel import (
+    available_backends,
+    sc_forward,
     sc_forward_numpy,
 )
+
+BACKENDS = [name for name, found in available_backends().items() if found]
 
 
 class TestValidation:
@@ -51,3 +55,15 @@ class TestValidation:
         """An input that never or always fires passes its weight on as it is."""
         weights = np.array([[[2**64 - 1]], [[0]]], dtype=np.uint64)
         assert sc_forward_numpy(weights, np.array([probability]), 64).tolist() == [probability, 0]
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_weights_that_were_not_packed(self, backend: str) -> None:
+        """Every backend refuses fractions and Booleans, in an array and in a list; signed words keep their bits."""
+        words = np.array([[[-1]], [[1]]], dtype=np.int64)
+        expected = [1.0, 1 / 64]
+        assert sc_forward(words, np.ones(1), length=64, backend=backend).tolist() == expected
+        listed = [[[2**64 - 1]], [[1]]]
+        assert sc_forward(listed, np.ones(1), length=64, backend=backend).tolist() == expected
+        for weights in (np.full((1, 1, 1), 0.5), [[[0.5]]], np.ones((1, 1, 1), dtype=np.bool_)):
+            with pytest.raises(TypeError, match="weights_packed must be integers"):
+                sc_forward(weights, np.ones(1), length=64, backend=backend)

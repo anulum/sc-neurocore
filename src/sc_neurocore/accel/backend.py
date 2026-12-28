@@ -23,6 +23,8 @@ from abc import ABC, abstractmethod
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore._packed_words import as_packed_words
+
 from .backend_order import ACCELERATORS
 from .sc_inference import sc_forward_numpy
 
@@ -81,7 +83,7 @@ class RustBackend(Backend):
         """Run the compiled Rust stochastic forward pass."""
         from sc_neurocore_engine import py_sc_forward_packed
 
-        weights = np.ascontiguousarray(weights_packed, dtype=np.uint64)
+        weights = as_packed_words(weights_packed, "weights_packed")
         probs = np.ascontiguousarray(input_probs, dtype=np.float64).reshape(-1)
         if weights.ndim != 3:
             raise ValueError(

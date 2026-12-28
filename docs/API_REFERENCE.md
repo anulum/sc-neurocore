@@ -4298,6 +4298,8 @@ numpy.ndarray
 
 Raises
 ------
+TypeError
+    If ``weights_packed`` holds something else than integers, such as weights that were not packed.
 ValueError
     If shapes are inconsistent or probabilities lie outside ``&#91;0, 1&#93;``.
 

@@ -30,6 +30,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 import numpy.typing as npt
 
+from sc_neurocore._packed_words import as_packed_words
+
 from .vector_ops import pack_bitstream
 
 if TYPE_CHECKING:
@@ -121,10 +123,12 @@ def sc_forward_numpy(
 
     Raises
     ------
+    TypeError
+        If ``weights_packed`` holds something else than integers, such as weights that were not packed.
     ValueError
         If shapes are inconsistent or probabilities lie outside ``[0, 1]``.
     """
-    weights = np.ascontiguousarray(weights_packed, dtype=np.uint64)
+    weights = as_packed_words(weights_packed, "weights_packed")
     probs = np.ascontiguousarray(input_probs, dtype=np.float64).reshape(-1)
     n_out, n_in, _ = _validate_packed_weights(weights, probs, length)
 
