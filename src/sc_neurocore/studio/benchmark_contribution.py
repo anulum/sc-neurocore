@@ -26,6 +26,7 @@ Privacy is structural, not advisory:
 
 from __future__ import annotations
 
+import json
 import platform
 import re
 import time
@@ -182,6 +183,32 @@ def _find_forbidden(node: Any) -> str | None:
     return None
 
 
+def _backend_errors(backends: object) -> list[str]:
+    """Return why the measured backends cannot be ranked, or nothing.
+
+    The leaderboard compares ``speedup_over_python`` over all contributions, so one value
+    that is no number would take the answer away from everybody. A backend may leave it out.
+    """
+    if not isinstance(backends, list) or not backends:
+        return ["backends must be a non-empty list"]
+    for entry in backends:
+        if not isinstance(entry, dict) or "backend" not in entry or "median_call_ms" not in entry:
+            return ["each backend needs a name and median_call_ms"]
+        speedup = entry.get("speedup_over_python", 0.0)
+        if isinstance(speedup, bool) or not isinstance(speedup, (int, float)):
+            return ["speedup_over_python must be a number"]
+    return []
+
+
+def _is_json(payload: object) -> bool:
+    """Tell whether JSON can carry the payload, which has no name for NaN and infinity."""
+    try:
+        json.dumps(payload, allow_nan=False)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
 def validate_submission(payload: object) -> list[str]:
     """Return ordered authored schema/privacy violations without submitted text.
 
@@ -199,18 +226,7 @@ def validate_submission(payload: object) -> list[str]:
     workload = payload.get("workload")
     if not isinstance(workload, dict) or not {"n_channels", "n_taps"} <= set(workload):
         errors.append("workload must declare n_channels and n_taps")
-    backends = payload.get("backends")
-    if not isinstance(backends, list) or not backends:
-        errors.append("backends must be a non-empty list")
-    else:
-        for entry in backends:
-            if (
-                not isinstance(entry, dict)
-                or "backend" not in entry
-                or "median_call_ms" not in entry
-            ):
-                errors.append("each backend needs a name and median_call_ms")
-                break
+    errors += _backend_errors(payload.get("backends"))
     environment = payload.get("environment")
     if not isinstance(environment, dict):
         errors.append("environment is required")
@@ -230,6 +246,8 @@ def validate_submission(payload: object) -> list[str]:
     forbidden = _find_forbidden(payload)
     if forbidden is not None:
         errors.append("submission must not carry machine-identifying keys")
+    if not _is_json(payload):
+        errors.append("submission must hold JSON values with finite numbers")
     return errors
 
 
@@ -290,26 +308,26 @@ def databank_leaderboard(
     max_bytes: int = DEFAULT_DATABANK_MAX_BYTES,
     max_records: int = DEFAULT_DATABANK_MAX_RECORDS,
 ) -> dict[str, Any]:
-    """Aggregate the databank into a per-CPU, per-backend speed-up leaderboard."""
+    """Aggregate the databank into a per-CPU, per-backend speed-up leaderboard.
+
+    A stored row that :func:`validate_submission` refuses, from an edited file or an older
+    release, is left out; it stays in the databank.
+    """
     rows = load_databank(
         path=path, limit=limit, offset=offset, max_bytes=max_bytes, max_records=max_records
     )
     entries: list[dict[str, Any]] = []
     for row in rows:
-        fastest = max(
-            (b for b in row.get("backends", [])),
-            key=lambda b: b.get("speedup_over_python", 0.0),
-            default=None,
-        )
-        if fastest is None:
+        if validate_submission(row):
             continue
+        fastest = max(row["backends"], key=lambda b: b.get("speedup_over_python", 0.0))
         entries.append(
             {
-                "cpu": row.get("environment", {}).get("cpu", "unknown"),
-                "handle": row.get("contributor", {}).get("handle", ""),
+                "cpu": row["environment"].get("cpu", "unknown"),
+                "handle": row["contributor"].get("handle", ""),
                 "fastest_backend": fastest["backend"],
                 "speedup": fastest.get("speedup_over_python", 0.0),
-                "workload": row.get("workload", {}),
+                "workload": row["workload"],
             }
         )
     entries.sort(key=lambda e: e["speedup"], reverse=True)

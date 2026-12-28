@@ -122,6 +122,79 @@ def test_the_leaderboard_skips_a_stored_row_without_a_measured_backend(databank:
     assert [entry["handle"] for entry in board["entries"]] == ["ada"]
 
 
+def _with_speedup(run: dict[str, object], speedup: str) -> bytes:
+    """Return the request of a contribution whose fastest backend states ``speedup``."""
+    stated = json.loads(json.dumps(run))
+    stated["backends"][0]["speedup_over_python"] = "SPEEDUP"
+    request = json.dumps({"submission": stated, "handle": "mallory"})
+    return request.replace('"SPEEDUP"', speedup).encode()
+
+
+NOT_A_NUMBER = "speedup_over_python must be a number"
+NOT_JSON = "submission must hold JSON values with finite numbers"
+
+
+@pytest.mark.parametrize(
+    ("speedup", "reason"),
+    [
+        ('"fast"', NOT_A_NUMBER),
+        ("null", NOT_A_NUMBER),
+        ("true", NOT_A_NUMBER),
+        ("[9]", NOT_A_NUMBER),
+        ("NaN", NOT_JSON),
+        ("Infinity", NOT_JSON),
+    ],
+)
+def test_a_speedup_that_cannot_be_ranked_is_refused(
+    client: TestClient, databank: Path, speedup: str, reason: str
+) -> None:
+    """One such value would take the leaderboard away from everybody; the store stays as it was."""
+    run = _small_run()
+    bc.store_contribution(run, handle="ada", path=databank)
+    before = databank.read_bytes()
+    answer = client.post(
+        "/api/benchmarks/contribute",
+        content=_with_speedup(run, speedup),
+        headers={"content-type": "application/json"},
+    )
+    assert answer.status_code == 400, answer.text
+    assert reason in answer.json()["detail"]
+    assert databank.read_bytes() == before
+
+
+def test_a_backend_may_leave_its_speedup_out(client: TestClient) -> None:
+    """The field is optional, as before; such a backend ranks with a speed-up of zero."""
+    run = json.loads(json.dumps(_small_run()))
+    del run["backends"][1:]
+    del run["backends"][0]["speedup_over_python"]
+    sent = client.post("/api/benchmarks/contribute", json={"submission": run, "handle": "ada"})
+    assert sent.status_code == 200, sent.text
+    (entry,) = client.get("/api/benchmarks/databank").json()["entries"]
+    assert entry["speedup"] == 0.0
+
+
+def test_a_value_that_json_cannot_carry_is_refused() -> None:
+    """A caller in Python gets the same refusal instead of an error from the encoder."""
+    run = _small_run()
+    run["workload"] = {"n_channels": 64, "n_taps": {16}}
+    assert bc.validate_submission(run) == [NOT_JSON]
+
+
+@pytest.mark.parametrize("speedup", ['"fast"', "null", "NaN"])
+def test_a_stored_row_that_cannot_be_ranked_is_left_out(
+    client: TestClient, databank: Path, speedup: str
+) -> None:
+    """A row that an older release stored does not take the leaderboard away."""
+    run = _small_run()
+    bc.store_contribution(run, handle="ada", path=databank)
+    older = json.loads(_with_speedup(run, speedup))["submission"]
+    with databank.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(older) + "\n")
+    board = client.get("/api/benchmarks/databank")
+    assert board.status_code == 200, board.text
+    assert [entry["handle"] for entry in board.json()["entries"]] == ["ada"]
+
+
 def test_store_refuses_an_identifying_submission(databank: Path) -> None:
     """Refuse an identifying payload before creating any databank file."""
     leaky = _small_run()

@@ -55319,6 +55319,9 @@ Return one bounded page of stored contributions.
 ### Function `databank_leaderboard(*, path, limit, offset, max_bytes, max_records)`
 Aggregate the databank into a per-CPU, per-backend speed-up leaderboard.
 
+A stored row that :func:`validate_submission` refuses, from an edited file or an older
+release, is left out; it stays in the databank.
+
 ---
 
 ## Module `studio.benchmark_databank`
