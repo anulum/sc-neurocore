@@ -29,10 +29,11 @@ def test_cli_entrypoint_is_packaged_without_legacy_module() -> None:
 
 
 def test_command_modules_have_one_registration_boundary() -> None:
-    """Each command module is listed here and registers its commands through one function."""
+    """Each module is listed here; a command registers through one function, a helper has none."""
     command_files = sorted(COMMAND_ROOT.glob("*.py"))
     assert {path.stem for path in command_files} == {
         "__init__",
+        "_equation_rtl",
         "codec",
         "compile",
         "compile_ir",
@@ -54,15 +55,13 @@ def test_command_modules_have_one_registration_boundary() -> None:
         "train",
     }
     for path in command_files:
-        if path.stem == "__init__":
-            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         registrations = [
             node.name
             for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name.startswith("add_")
         ]
-        assert len(registrations) == 1, path
+        assert len(registrations) == (0 if path.stem.startswith("_") else 1), path
 
 
 def test_cli_parser_delegates_command_handlers_to_command_modules() -> None:
