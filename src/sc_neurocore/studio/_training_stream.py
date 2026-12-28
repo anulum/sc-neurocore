@@ -22,6 +22,7 @@ from sc_neurocore.studio._training_events import (
     _event_from_platform_record,
     _owner_allowed,
     _read_live_training_events,
+    _training_status_from_platform_status,
 )
 from sc_neurocore.studio.platform.jobs_failures import public_job_error
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
@@ -63,6 +64,27 @@ def _durable_record(job_manager: StudioJobService, job_id: str) -> StudioJobReco
         return job_manager.record(job_id)
     except KeyError:
         return None
+
+
+def _confirmed_events(
+    events: list[dict[str, object]], record: StudioJobRecord
+) -> Iterator[dict[str, object]]:
+    """Keep progress live and leave terminal diagnostics to the durable record.
+
+    A trainer logs its stop epoch before the manager distinguishes cancellation
+    from timeout or failure. Older tasks can finish normally with an explicit
+    stopped result and an empty stop frame. Keep that frame and its timestamp.
+    """
+    status = _training_status_from_platform_status(record.status, record.result)
+    for event in events:
+        kind = event.get("event")
+        if kind in ("error", "interrupted"):
+            continue
+        if kind == "stopped":
+            if record.status == "completed" and status == "stopped" and event.get("data") == {}:
+                yield event
+        elif kind != "completed" or status == "completed":
+            yield event
 
 
 def _stream_metrics(
@@ -109,7 +131,7 @@ def _stream_metrics(
                     live_events, live_event_offset, live_event_buffer = _read_live_training_events(
                         job_manager, job_id, offset=live_event_offset, buffer=live_event_buffer
                     )
-                    for event in live_events:
+                    for event in _confirmed_events(live_events, record):
                         yield _frame(event)
                         if event.get("event") in ("completed", "stopped", "error"):
                             return

@@ -34,10 +34,11 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 from sc_neurocore.studio.training import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
+    TrainingJob,
     get_training_status,
     stream_metrics,
 )
-from tools.host_limits import time_limit
+from tools.host_limits import this_host, time_limit
 
 # The most that one read of a live artefact returns when the caller names no size.
 _SLICE = 64 * 1024
@@ -53,20 +54,25 @@ def test_unregistered_live_training_stream_keeps_tail_and_terminal(tmp_path: Pat
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(60.0),
     )
     release = threading.Event()
 
     def task(context: StudioJobContext) -> dict[str, object]:
+        """Record the last epoch and publish the worker timestamp on release."""
         context.append_artifact_event(
             "training/events.jsonl",
             {"event": "epoch", "data": {"epoch": 1}, "timestamp": 1.0},
         )
-        release.wait(timeout=5.0)
+        assert release.wait(timeout=time_limit(30.0))
+        context.append_artifact_event(
+            "training/events.jsonl",
+            {"event": "completed", "data": {"train_accuracy": 0.75}, "timestamp": 2.0},
+        )
         return {"final_metrics": {"train_accuracy": 0.75}}
 
     record = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + time_limit(30.0)
     while True:
         payload, _ = manager.read_live_artifact_bytes(
             record.job_id, "training/events.jsonl", offset=0
@@ -86,10 +92,11 @@ def test_unregistered_live_training_stream_keeps_tail_and_terminal(tmp_path: Pat
         }
         assert _event(next(stream)) == {"event": "heartbeat"}
         release.set()
-        assert manager.wait(record.job_id, timeout_seconds=5.0).status == "completed"
+        assert manager.wait(record.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
         terminal = _event(next(stream))
         assert terminal["event"] == "completed"
         assert terminal["data"] == {"train_accuracy": 0.75}
+        assert terminal["timestamp"] == 2.0
         assert list(stream) == []
     finally:
         release.set()
@@ -101,12 +108,12 @@ def test_training_status_and_stream_refuse_other_job_kind(tmp_path: Path) -> Non
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training", "evidence"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(60.0),
     )
     record = manager.submit(
         kind="evidence", owner="studio-evidence", request_id=None, task=lambda _context: {}
     )
-    assert manager.wait(record.job_id, timeout_seconds=5.0).status == "completed"
+    assert manager.wait(record.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
     assert get_training_status(record.job_id, manager) == {
         "error": f"Job {record.job_id} not found"
     }
@@ -135,7 +142,7 @@ def test_restarted_interrupted_training_stream_keeps_recovery_verdict(tmp_path: 
     manager = StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=10.0,
+        default_timeout_seconds=time_limit(60.0),
     )
 
     events = [_event(frame) for frame in stream_metrics(created.job_id, manager)]
@@ -156,29 +163,28 @@ def test_restarted_http_training_stream_replays_terminal_record(tmp_path: Path) 
         request_id=None,
         task=lambda _context: {"final_metrics": {"val_accuracy": 0.8}},
     )
-    assert manager.wait(record.job_id, timeout_seconds=5.0).status == "completed"
-    restarted = TestClient(create_app(settings), base_url="http://127.0.0.1")
+    assert manager.wait(record.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
+        response = restarted.get(f"/api/training/stream/{record.job_id}")
 
-    response = restarted.get(f"/api/training/stream/{record.job_id}")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        event = _event(response.text)
+        assert event["event"] == "completed"
+        assert event["data"] == {"val_accuracy": 0.8}
+        assert isinstance(event["timestamp"], float)
 
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/event-stream")
-    event = _event(response.text)
-    assert event["event"] == "completed"
-    assert event["data"] == {"val_accuracy": 0.8}
-    assert isinstance(event["timestamp"], float)
-
-    other = manager.submit(
-        kind="analysis", owner="studio-analysis", request_id=None, task=lambda _context: {}
-    )
-    assert manager.wait(other.job_id, timeout_seconds=5.0).status == "completed"
-    assert restarted.get(f"/api/training/status/{other.job_id}").status_code == 404
-    other_stream = restarted.get(f"/api/training/stream/{other.job_id}")
-    assert other_stream.status_code == 200
-    assert _event(other_stream.text) == {
-        "event": "error",
-        "data": {"message": "Job not found"},
-    }
+        other = manager.submit(
+            kind="analysis", owner="studio-analysis", request_id=None, task=lambda _context: {}
+        )
+        assert manager.wait(other.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
+        assert restarted.get(f"/api/training/status/{other.job_id}").status_code == 404
+        other_stream = restarted.get(f"/api/training/stream/{other.job_id}")
+        assert other_stream.status_code == 200
+        assert _event(other_stream.text) == {
+            "event": "error",
+            "data": {"message": "Job not found"},
+        }
 
 
 def test_training_stream_requires_valid_bearer_under_route_policy(tmp_path: Path) -> None:
@@ -210,17 +216,17 @@ def test_training_stream_requires_valid_bearer_under_route_policy(tmp_path: Path
     record = manager.submit(
         kind="training", owner="training-viewer", request_id=None, task=lambda _context: {}
     )
-    assert manager.wait(record.job_id, timeout_seconds=5.0).status == "completed"
-    client = TestClient(app, base_url="http://127.0.0.1")
-    url = f"/api/training/stream/{record.job_id}"
+    assert manager.wait(record.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        url = f"/api/training/stream/{record.job_id}"
 
-    assert client.get(url).status_code == 401
-    assert client.get(url, headers={"authorization": "Bearer wrong-token"}).status_code == 401
-    response = client.get(url, headers={"authorization": "Bearer training-token"})
+        assert client.get(url).status_code == 401
+        assert client.get(url, headers={"authorization": "Bearer wrong-token"}).status_code == 401
+        response = client.get(url, headers={"authorization": "Bearer training-token"})
 
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/event-stream")
-    assert _event(response.text)["event"] == "completed"
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert _event(response.text)["event"] == "completed"
 
 
 def _training_manager(tmp_path: Path) -> StudioJobManager:
@@ -271,15 +277,16 @@ def test_a_reopened_page_receives_the_whole_log_of_a_finished_run(
 
     job_id = _finished_run(manager, write)
     assert _log_path(tmp_path, job_id).stat().st_size > 4 * _SLICE
-    reopened = TestClient(create_app(settings), base_url="http://127.0.0.1")
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as reopened:
+        response = reopened.get(f"/api/training/stream/{job_id}")
 
-    response = reopened.get(f"/api/training/stream/{job_id}")
-
-    assert response.status_code == 200
-    events = [_event(frame) for frame in response.text.split("\n\n") if frame]
-    assert events[: len(logged)] == logged
-    ends = events[300:]
-    assert [(end["event"], end["data"]) for end in ends] == [("completed", {"val_accuracy": 0.9})]
+        assert response.status_code == 200
+        events = [_event(frame) for frame in response.text.split("\n\n") if frame]
+        assert events[: len(logged)] == logged
+        ends = events[300:]
+        assert [(end["event"], end["data"]) for end in ends] == [
+            ("completed", {"val_accuracy": 0.9})
+        ]
 
 
 @pytest.mark.parametrize("edge", ["between-lines", "within-a-character"])
@@ -492,3 +499,137 @@ def test_a_long_log_is_not_held_in_memory(tmp_path: Path) -> None:
 
     assert frames == count + 1
     assert peak < 1024 * 1024
+
+
+def test_failed_weight_publication_overrides_worker_completion(tmp_path: Path) -> None:
+    """A real trainer can finish its epoch and then fail to fit the checkpoint."""
+    host = this_host()
+    settings = StudioRuntimeSettings(
+        job_root_path=str(tmp_path / "jobs"),
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+        job_max_artifact_bytes=16384,
+        job_default_timeout_seconds=time_limit(60.0, host=host),
+    )
+    app = create_app(settings)
+    manager = cast(StudioJobManager, app.state.studio_job_manager)
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
+        response = client.post(
+            "/api/training/start",
+            json={
+                "dataset": "synthetic",
+                "epochs": 1,
+                "batch_size": 1024,
+                "hidden": [4],
+                "timesteps": 1,
+            },
+        )
+        assert response.status_code == 200, response.text
+        job_id = response.json()["job_id"]
+        record = manager.wait(job_id, timeout_seconds=settings.job_default_timeout_seconds + 1.0)
+        assert record.execution_model == "process"
+        assert record.status == "failed", (record.status, record.public_error, host)
+        status = client.get(f"/api/training/status/{job_id}")
+        assert status.status_code == 200
+        assert status.json()["status"] == "failed"
+        assert status.json()["error"] == record.public_error
+        assert "size limit" in str(record.public_error)
+        assert not status.json().get("weight_checkpoint")
+        stream = client.get(f"/api/training/stream/{job_id}")
+        assert stream.status_code == 200
+        events = [_event(line) for line in stream.text.splitlines() if line.startswith("data:")]
+        assert any(event["event"] == "epoch" for event in events)
+        terminal = [
+            event for event in events if event["event"] in {"completed", "error", "stopped"}
+        ]
+        assert [event["event"] for event in terminal] == ["error"]
+        assert terminal[0]["data"] == {"message": record.public_error}
+
+
+def test_cooperative_stop_replays_as_a_stop_without_a_failure(tmp_path: Path) -> None:
+    """Replay a trainer's first stop boundary with the same outcome as the job."""
+    root = tmp_path / "jobs"
+    budget = time_limit(60.0, host=this_host())
+    manager = StudioJobManager(
+        root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=budget
+    )
+
+    def train(context: StudioJobContext) -> dict[str, object]:
+        """Stop the real trainer before the first batch and persist its events."""
+        trainer = TrainingJob(
+            {"dataset": "synthetic", "epochs": 1, "hidden": [4], "timesteps": 1},
+            job_id=context.job_id,
+            event_sink=lambda event: context.append_artifact_event(
+                TRAINING_EVENT_LOG_ARTIFACT_PATH, event
+            ),
+        )
+        trainer.stop()
+        return trainer.run_blocking(context)
+
+    job = manager.submit(kind="training", owner="operator", request_id=None, task=train)
+    record = manager.wait(job.job_id, timeout_seconds=budget + 1.0)
+    assert record.status == "cancelled", record.public_error
+    log = root / job.job_id / TRAINING_EVENT_LOG_ARTIFACT_PATH
+    stop = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert stop["event"] == "stopped"
+    assert "epoch" in stop["data"]
+
+    manager.close()
+    reopened = StudioJobManager(
+        root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=budget
+    )
+    status = get_training_status(job.job_id, reopened)
+    assert status["status"] == "stopped"
+    assert status["error"] is None
+    events = [_event(frame) for frame in stream_metrics(job.job_id, reopened)]
+    assert events[-1]["event"] == "stopped"
+    assert events[-1]["data"] == {"message": "Training stopped."}
+    reopened.close()
+
+
+def test_stopped_training_survives_a_successful_wrapper_after_restart(tmp_path: Path) -> None:
+    """A successful wrapper can report a stopped run in the retained training result."""
+    settings = StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))
+    app = create_app(settings)
+    manager = cast(StudioJobManager, app.state.studio_job_manager)
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        """Persist the last observed stop boundary before returning the wrapper result."""
+        context.append_artifact_event(
+            TRAINING_EVENT_LOG_ARTIFACT_PATH, {"event": "stopped", "data": {"epoch": 2}}
+        )
+        return {"training_status": "stopped"}
+
+    with TestClient(app):
+        job = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
+        record = manager.wait(job.job_id, timeout_seconds=time_limit(30.0))
+        assert record.status == "completed" and record.public_error is None
+
+    reopened = create_app(settings)
+    with TestClient(
+        reopened, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
+    ) as client:
+        status = client.get(f"/api/training/status/{job.job_id}")
+        listing = client.get("/api/training/jobs")
+        stream = client.get(f"/api/training/stream/{job.job_id}")
+        stop = client.post("/api/training/stop", json={"job_id": job.job_id})
+        assert (
+            status.status_code
+            == listing.status_code
+            == stream.status_code
+            == stop.status_code
+            == 200
+        )
+        events = [_event(frame) for frame in stream.text.splitlines() if frame.startswith("data:")]
+        assert len(events) == 1
+        assert listing.json()[0]["job_id"] == job.job_id
+        assert (
+            status.json()["status"],
+            listing.json()[0]["status"],
+            events[0]["event"],
+            stop.json()["status"],
+        ) == ("stopped", "stopped", "stopped", "stopped")
+        assert status.json()["error"] is None
+        assert events[0]["data"] == {"message": "Training stopped."}
+        retained = cast(StudioJobManager, reopened.state.studio_job_manager).record(job.job_id)
+        assert retained.status == "completed"
+        assert retained.result == {"training_status": "stopped"}

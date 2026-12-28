@@ -8,8 +8,9 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { get } from "node:http";
+import { connect, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -256,4 +257,61 @@ export async function startCandidateTestServer(
     await rm(root, { recursive: true });
     throw error;
   }
+}
+
+/**
+ * Hold a real view of two running jobs on a second Studio server.
+ * Only the job rows travel. The server that started the workers keeps
+ * their leases and remains the sole writer of their events.
+ *
+ * @param sourceRoot - Directory of the server running both jobs.
+ * @param reader - An independent, newly started Studio service.
+ * @param first - The run whose completion will arrive over the stream.
+ * @param second - The other run a reader can switch to.
+ * @returns The number of rows copied while the runs were still live.
+ */
+export function retainTrainingList(sourceRoot: string, reader: CandidateTestServer, first: string, second: string): number {
+  const ledger = new DatabaseSync(join(reader.root, "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
+  try {
+    ledger.prepare("ATTACH DATABASE ? AS source").run(join(sourceRoot, "jobs", "job_ledger.sqlite3"));
+    return Number(ledger.prepare(
+      "INSERT INTO main.jobs SELECT * FROM source.jobs WHERE job_id IN (?, ?) AND status IN ('pending', 'running')",
+    ).run(first, second).changes);
+  } finally { ledger.close(); }
+}
+
+/**
+ * Stand a wire between the page and the service that can be cut, as a lost network does.
+ *
+ * @param origin - Address of the Studio server to relay.
+ * @returns Its address, how many connections are open on it, how to cut them, and how to take it away.
+ */
+export async function wire(origin: string): Promise<{ origin: string; open: () => number; cut: () => void; close: () => Promise<void> }> {
+  const ends = new Set<Socket>();
+  const relay = createServer((page) => {
+    const service = connect(Number(new URL(origin).port), "127.0.0.1");
+    ends.add(page);
+    page.on("close", () => { ends.delete(page); service.destroy(); });
+    service.on("close", () => { page.destroy(); });
+    for (const end of [page, service]) end.on("error", () => { end.destroy(); });
+    page.pipe(service).pipe(page);
+  });
+  await new Promise<void>((resolve) => { relay.listen(0, "127.0.0.1", resolve); });
+  const address = relay.address();
+  if (address === null || typeof address === "string") throw new Error("No port was given out.");
+  const cut = () => { for (const end of ends) end.destroy(); };
+  return { origin: `http://127.0.0.1:${String(address.port)}`, open: () => ends.size, cut,
+    close: async () => { cut(); await new Promise((resolve) => { relay.close(resolve); }); } };
+}
+
+/**
+ * The processes the service works in: its own children.
+ *
+ * @param server - Local Studio process whose workers are being observed.
+ * @returns Their ids.
+ */
+export async function candidateWorkers(server: CandidateTestServer | undefined): Promise<number[]> {
+  const threads = `/proc/${String(server?.pid)}/task`;
+  const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
+  return lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
 }

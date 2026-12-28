@@ -46,6 +46,19 @@ and the panel does not offer a new Train action under that selection. A direct
 Stop request against a durable `unknown` record returns `unknown` without
 claiming cancellation.
 
+For a managed run, finishing the last epoch can precede saving the weights.
+The stream reports completion only after the job manager confirms success.
+If checkpoint publication fails, the stream retains the epoch metrics and
+reports the job error. A cooperative stop reports `stopped` with the message
+`Training stopped.` when the manager records cancellation without a reason.
+Older training tasks may return successfully with an explicit
+`training_status` of `stopped`. The jobs list, training status, stream and
+a repeated Stop request all report `stopped` for these runs. The underlying
+task record still shows that the task returned successfully.
+
+A timeout also reports `stopped` and includes the timeout reason. Recovery
+after an interruption reports `interrupted`. The same rules apply on replay.
+
 Each epoch emits:
 
 - **train_loss**, **val_loss** — spike count cross-entropy
@@ -745,7 +758,7 @@ data: {"event": "completed", "data": {"train_loss": 1.85, "val_accuracy": 0.42}}
 ```
 
 Event types: `config`, `batch`, `epoch`, `attach`, `attach_rejected`,
-`completed`, `stopped`, `error`, `heartbeat`.
+`completed`, `stopped`, `interrupted`, `error`, `heartbeat`.
 
 An `attach` with `"mode": "live"` names the `epoch` that begins with the given
 weights. An `attach_rejected` names the `epoch` that begins without them and the

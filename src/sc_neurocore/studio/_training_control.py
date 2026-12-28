@@ -90,12 +90,17 @@ def _start_training(
     ----------
     config : dict[str, Any]
         Raw training request payload.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Durable job manager for process-backed execution.
-    owner : str, optional
+    owner : str, default="studio-training"
         Authenticated actor identifier stamped onto the job record and proxy.
-    request_id : str or None, optional
+    request_id : str | None, default=None
         Optional caller request identifier forwarded to the job ledger.
+
+    Returns
+    -------
+    dict[str, Any]
+        The assigned job identifier and the initial running status.
 
     Raises
     ------
@@ -153,14 +158,25 @@ def _stop_training(
     ----------
     job_id : str
         Training Monitor job identifier.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Durable job manager owning persisted training records.
-    actor : str or None, optional
+    actor : str | None, default=None
         Requesting principal identifier checked against job ownership.
-    is_admin : bool, optional
+    is_admin : bool, default=True
         Whether the caller holds administrative access. Defaults to ``True``
         only for direct unauthenticated local Python facade callers; HTTP
         routes always pass explicit principal roles from ``_request_access``.
+
+    Returns
+    -------
+    dict[str, Any]
+        The job identifier and its stop or terminal status, or a lookup error.
+        A completed task that reports a stopped training run returns ``stopped``.
+
+    Raises
+    ------
+    StudioJobRejected
+        A refused cancellation resolves to an inconsistent job kind or state.
     """
     job = _get_registered_job(job_id)
     if job_manager is not None:
@@ -204,7 +220,10 @@ def _stop_training(
     if record.status == "unknown":
         return {"job_id": job_id, "status": "unknown"}
     if record.status in TERMINAL_STATUSES:
-        return {"job_id": job_id, "status": _training_status_from_platform_status(record.status)}
+        return {
+            "job_id": job_id,
+            "status": _training_status_from_platform_status(record.status, record.result),
+        }
     return {"job_id": job_id, "status": "stopping"}
 
 
@@ -271,7 +290,7 @@ def _list_jobs(
         return [
             {
                 "job_id": r.job_id,
-                "status": _training_status_from_platform_status(r.status),
+                "status": _training_status_from_platform_status(r.status, r.result),
                 "config": r.training_config,
             }
             for r in records
@@ -342,7 +361,7 @@ def _sync_proxy_job(
 ) -> None:
     """Update a parent-process proxy from platform terminal state."""
     if platform_status == "completed":
-        job.status = "completed"
+        job.status = _training_status_from_platform_status(platform_status, platform_result)
         final_metrics = (platform_result or {}).get("final_metrics")
         if isinstance(final_metrics, dict):
             job.final_metrics = dict(final_metrics)
@@ -381,7 +400,7 @@ def _status_from_platform_record(
             "final_metrics": final_metrics if isinstance(final_metrics, dict) else None,
             "job_id": record.job_id,
             "preregistration_verdict": verdict if isinstance(verdict, dict) else None,
-            "status": _training_status_from_platform_status(record.status),
+            "status": _training_status_from_platform_status(record.status, record.result),
             "weight_checkpoint": weight_checkpoint if isinstance(weight_checkpoint, dict) else None,
         },
         evidence_summary,

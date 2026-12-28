@@ -34,18 +34,18 @@ from sc_neurocore.studio._training_events import _json_event_payload
 from sc_neurocore.studio.training import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
     TrainingJob,
-    _register_job,
     start_training,
     stream_metrics,
 )
 from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
+from tools.host_limits import time_limit
 
 
-def _manager(root: Path, *, timeout: float = 10.0) -> StudioJobManager:
+def _manager(root: Path, *, timeout: float | None = None) -> StudioJobManager:
     return StudioJobManager(
         root=root,
         allowed_kinds=frozenset({"training"}),
-        default_timeout_seconds=timeout,
+        default_timeout_seconds=time_limit(60.0) if timeout is None else timeout,
     )
 
 
@@ -54,7 +54,7 @@ def _wait_for_status(
     job_id: str,
     statuses: set[str],
 ) -> StudioJobRecord:
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + time_limit(30.0)
     while True:
         record = manager.record(job_id)
         if record.status in statuses:
@@ -105,7 +105,7 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
             request_id=None,
             task=task,
         )
-        return manager.wait(record.job_id, timeout_seconds=10.0)
+        return manager.wait(record.job_id, timeout_seconds=time_limit(30.0))
 
     records = {
         "completed": submit(completed),
@@ -115,7 +115,10 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
         "cancelled": submit(cancelled),
     }
 
-    timeout_manager = _manager(tmp_path / "timed-out", timeout=0.01)
+    timeout_manager = _manager(
+        tmp_path / "timed-out",
+        timeout=0.01,  # expires: the stored outcome must be a timeout
+    )
 
     def slow(_context: StudioJobContext) -> dict[str, object]:
         time.sleep(0.1)
@@ -127,12 +130,12 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
         request_id=None,
         task=slow,
     )
-    timed_out = timeout_manager.wait(timed_out.job_id, timeout_seconds=1.0)
+    timed_out = timeout_manager.wait(timed_out.job_id, timeout_seconds=time_limit(30.0))
 
     release = threading.Event()
 
     def running(_context: StudioJobContext) -> dict[str, object]:
-        release.wait(timeout=5.0)
+        assert release.wait(timeout=time_limit(30.0))
         return {}
 
     running_record = manager.submit(
@@ -150,7 +153,7 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
     events["timed_out"] = _decode_sse(next(stream_metrics(timed_out.job_id, timeout_manager)))
     events["running"] = _decode_sse(next(stream_metrics(running_record.job_id, manager)))
     release.set()
-    manager.wait(running_record.job_id, timeout_seconds=10.0)
+    manager.wait(running_record.job_id, timeout_seconds=time_limit(30.0))
 
     assert events["completed"]["event"] == "completed"
     assert events["completed"]["data"] == {"train_accuracy": 0.75}
@@ -277,7 +280,8 @@ def test_stream_tolerates_partial_and_malformed_live_event_rows(tmp_path: Path) 
     release = threading.Event()
 
     def running(_context: StudioJobContext) -> dict[str, object]:
-        release.wait(timeout=5.0)
+        """Wait for the pending stream read before returning the final metrics."""
+        assert release.wait(timeout=time_limit(30.0))
         return {"final_metrics": {"train_accuracy": 1.0}}
 
     record = manager.submit(
@@ -287,28 +291,33 @@ def test_stream_tolerates_partial_and_malformed_live_event_rows(tmp_path: Path) 
         task=running,
     )
     _wait_for_status(manager, record.job_id, {"running"})
-    proxy = TrainingJob({}, job_id=record.job_id)
-    proxy.status = "running"
-    _register_job(proxy)
     event_path = manager_root / record.job_id / TRAINING_EVENT_LOG_ARTIFACT_PATH
     event_path.parent.mkdir(parents=True, exist_ok=True)
     event_path.write_bytes(
-        b'\nnot-json\n[]\n{"event":"epoch","data":{"epoch":0}}\n{"event":"completed"'
+        b'\nnot-json\n[]\n{"event":"epoch","data":{"epoch":0}}\n{"event":"epoch"'
     )
     stream = stream_metrics(record.job_id, manager)
 
     epoch_event = _decode_sse(next(stream))
     heartbeat = _decode_sse(next(stream))
     with event_path.open("ab") as handle:
-        handle.write(b',"data":{}}\n')
+        handle.write(b',"data":{"epoch":1}}\n{"event":"completed","data":{}}\n')
+    try:
+        second_epoch = _decode_sse(next(stream))
+        pending = _decode_sse(next(stream))
+    finally:
+        release.set()
+    assert manager.wait(record.job_id, timeout_seconds=time_limit(30.0)).status == "completed"
     completed_event = _decode_sse(next(stream))
-    release.set()
-    manager.wait(record.job_id, timeout_seconds=10.0)
 
     assert epoch_event == {"event": "epoch", "data": {"epoch": 0}}
     assert heartbeat == {"event": "heartbeat"}
-    assert completed_event == {"event": "completed", "data": {}}
+    assert second_epoch == {"event": "epoch", "data": {"epoch": 1}}
+    assert pending == {"event": "heartbeat"}
+    assert completed_event["event"] == "completed"
+    assert completed_event["data"] == {"train_accuracy": 1.0}
     assert list(stream) == []
+    manager.close()
 
 
 @pytest.mark.parametrize(

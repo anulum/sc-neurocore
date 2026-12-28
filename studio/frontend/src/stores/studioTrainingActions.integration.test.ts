@@ -8,15 +8,15 @@
 
 // @vitest-environment happy-dom
 
-import { appendFile, glob, readdir, readFile } from "node:fs/promises";
-import { connect, createServer, type Socket } from "node:net";
+import { appendFile, glob, readFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { join } from "node:path";
 
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { downloadTrainingCheckpoint, fetchTrainingJobs, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
-import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { candidateWorkers, jobReaches, retainTrainingList, startCandidateTestServer, wire, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -80,9 +80,10 @@ afterAll(async () => {
  * What the service itself answers a path with.
  *
  * @param path - The path.
+ * @param base - Origin of the service answering this page.
  * @returns The parsed body.
  */
-const answer = async (path: string) => parseStudioJson(await (await fetch(`${origin}${path}`)).text());
+const answer = async (path: string, base = origin) => parseStudioJson(await (await fetch(`${base}${path}`)).text());
 
 /**
  * The client's own message for a path nothing answers.
@@ -102,9 +103,9 @@ async function refusal(path: string): Promise<string> {
  * @param pause - The milliseconds between the two answers.
  */
 async function passReading(pause = 1_000): Promise<void> {
-  await answer("/api/training/surrogates");
+  await answer("/api/training/surrogates", window.location.origin);
   await new Promise((resolve) => { setTimeout(resolve, pause); });
-  await answer("/api/training/surrogates");
+  await answer("/api/training/surrogates", window.location.origin);
 }
 
 describe.each([
@@ -138,40 +139,6 @@ function holdAnswer(line: string): { answered: Promise<void>; release: () => voi
   releases.push(release);
   const answered = new Promise<void>((resolve) => { holds.set(line, { arrived: resolve, gate }); });
   return { answered, release };
-}
-
-/**
- * Stand a wire between the page and the service that can be cut, as a lost network does.
- *
- * @returns Its address, how many connections are open on it, how to cut them, and how to take it away.
- */
-async function wire(): Promise<{ origin: string; open: () => number; cut: () => void; close: () => Promise<void> }> {
-  const ends = new Set<Socket>();
-  const relay = createServer((page) => {
-    const service = connect(Number(new URL(origin).port), "127.0.0.1");
-    ends.add(page);
-    page.on("close", () => { ends.delete(page); service.destroy(); });
-    service.on("close", () => { page.destroy(); });
-    for (const end of [page, service]) end.on("error", () => { end.destroy(); });
-    page.pipe(service).pipe(page);
-  });
-  await new Promise<void>((resolve) => { relay.listen(0, "127.0.0.1", resolve); });
-  const address = relay.address();
-  if (address === null || typeof address === "string") throw new Error("No port was given out.");
-  const cut = () => { for (const end of ends) end.destroy(); };
-  return { origin: `http://127.0.0.1:${String(address.port)}`, open: () => ends.size, cut,
-    close: async () => { cut(); await new Promise((resolve) => { relay.close(resolve); }); } };
-}
-
-/**
- * The processes the service works in: its own children.
- *
- * @returns Their ids.
- */
-async function workers(): Promise<number[]> {
-  const threads = `/proc/${String(server?.pid)}/task`;
-  const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
-  return lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
 }
 
 const JOBS = "GET /api/training/jobs", START = "POST /api/training/start", STOP = "POST /api/training/stop";
@@ -264,7 +231,7 @@ describe("the runs of the service", () => {
     });
 
     it("bring back a run whose events were cut off", async () => {
-      const line = await wire();
+      const line = await wire(origin);
       try {
         dom.happyDOM.setURL(line.origin);
         await follow(running);
@@ -324,7 +291,7 @@ describe("the runs of the service", () => {
     });
 
     it("let go of the events of the one followed before", async () => {
-      const line = await wire();
+      const line = await wire(origin);
       try {
         await followOver(line);
         await get().selectTrainingJob(finished);
@@ -414,7 +381,7 @@ describe("the runs of the service", () => {
     });
 
     it.each(starts)("let go of the events of the run followed before (%s)", async (_, start) => {
-      const line = await wire();
+      const line = await wire(origin);
       try {
         await followOver(line);
         // The answer to a stop can tell the page of the end before the events do; until they do, they stay open.
@@ -643,7 +610,7 @@ describe("the runs of the service", () => {
     });
 
     it("stay ended when their events are cut off after the end", async () => {
-      const line = await wire();
+      const line = await wire(origin);
       try {
         dom.happyDOM.setURL(line.origin);
         await get().loadTrainingJobs();
@@ -666,11 +633,11 @@ describe("the runs of the service", () => {
     });
 
     it("say why one failed, and list it as failed", async () => {
-      const before = await workers();
+      const before = await candidateWorkers(server);
       get().setTrainingConfig("epochs", 1_000_000);
       await get().startTraining();
       const started = get().trainingJobId;
-      const own = async () => (await workers()).filter((id) => !before.includes(id));
+      const own = async () => (await candidateWorkers(server)).filter((id) => !before.includes(id));
       await expect.poll(own, { interval: 50 }).toHaveLength(1);
       for (const id of await own()) process.kill(id, "SIGKILL");
       await expect.poll(() => get().trainingStatus, { interval: 50 }).toBe("failed");
@@ -710,7 +677,7 @@ describe("the runs of the service", () => {
       expect(requests).toEqual([]);
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingEpochs: [] });
 
-      const line = await wire();
+      const line = await wire(origin);
       try {
         dom.happyDOM.setURL(line.origin);
         const deliver = await followKept(running);
@@ -834,52 +801,94 @@ describe("the runs of the service", () => {
       expect(listedAs(finished)).toBe("running");
     });
 
-    it("are listed as they are while the service has not recorded their end, and with it once it has", async () => {
+    it("keep reading epochs after a premature completion and stop only with the record", async () => {
       get().setTrainingConfig("epochs", 1_000_000);
       await get().startTraining();
       const started = get().trainingJobId ?? "";
       await expect.poll(() => get().trainingEpochs.length, { timeout: hostTime(240_000), interval: 50 }).toBeGreaterThan(0);
-      requests.length = 0;
-      // The worker writes its last event before the service seals the run; here it writes one and goes on.
-      for await (const file of glob(`jobs/**/${started}/**/training/events.jsonl`, { cwd: server?.root ?? "" })) {
-        await appendFile(join(server?.root ?? "", file), `${JSON.stringify({ event: "completed", data: {}, timestamp: 0 })}\n`);
-      }
-      await expect.poll(() => get().trainingStatus, { interval: 50 }).toBe("completed");
-      await expect.poll(() => asked(JOBS), { interval: 50 }).toBe(1);
-      expect(asked(statusOf(started))).toBeGreaterThanOrEqual(40);
-      await expect.poll(() => get().trainingJobsLoading, { interval: 20 }).toBe(false);
-      expect(listedAs(started)).toBe("running");
-      expect(get()).toMatchObject({ trainingPreregistrationVerdict: null, trainingJobsError: null });
-      // From now on two seconds lie between two readings. A busy host can only make it more.
-      const late = asked(statusOf(started)), since = Date.now();
-      await passReading(5_000);
-      expect(asked(statusOf(started)) - late).toBeLessThanOrEqual(1 + (Date.now() - since) / 2_000);
-
-      // Followed again, it tells of its end again. Once another run is followed, neither its state nor the list is read any more.
-      const read = asked(statusOf(started));
-      await get().selectTrainingJob(started);
-      await expect.poll(() => asked(statusOf(started)), { interval: 20 }).toBeGreaterThan(read + 2);
-      expect(get().trainingStatus).toBe("completed");
-      await get().selectTrainingJob(running);
-      requests.length = 0;
-      // The state is read four times a second at first, and later every two seconds.
-      await passReading(3_000);
-      expect([asked(statusOf(started)), asked(JOBS)]).toEqual([0, 0]);
-
-      // The service records the end long after the forty quick readings, and the reader does nothing for it.
-      await get().selectTrainingJob(started);
-      requests.length = 0;
-      await expect.poll(() => asked(JOBS), { interval: 50 }).toBe(1);
-      expect(listedAs(started)).toBe("running");
+      const root = server?.root ?? "";
+      const paths: string[] = [];
+      for await (const path of glob(`jobs/**/${started}/**/training/events.jsonl`, { cwd: root })) paths.push(path);
+      expect(paths).toHaveLength(1);
+      const log = join(root, paths[0] ?? "");
+      const premature = JSON.stringify({ event: "completed", data: {}, timestamp: 0 });
+      await appendFile(log, `${premature}\n`);
+      // Wait for the page to pass the misplaced line, even if older epochs were in flight.
+      const prefix = (await readFile(log, "utf8")).split(premature);
+      expect(prefix).toHaveLength(2);
+      const earlier = (prefix[0] ?? "").split("\n").filter((line) => /"event"\s*:\s*"epoch"/.test(line)).length;
+      expect(earlier).toBeGreaterThan(0);
+      await expect.poll(() => get().trainingEpochs.at(-1)?.epoch, { interval: 50 }).toBeGreaterThan(earlier);
+      expect(get().trainingStatus).toBe("running");
       await stopTraining(started);
       await expect.poll(() => listedAs(started), { interval: 50 }).toBe("stopped");
-      expect(get().trainingJobsError).toBeNull();
+      expect(get()).toMatchObject({ trainingStatus: "stopped", trainingJobsError: null });
+    });
+
+    it("are listed as they are while the reader is behind, and with their end once it catches up", async () => {
+      const reader = await startCandidateTestServer();
+      try {
+        await follow(running);
+        const criterion = { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." } as const;
+        const started = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 3, preregistration: criterion }))).job_id;
+        expect(retainTrainingList(server?.root ?? "", reader, started, running)).toBe(2);
+        await jobReaches(() => fetchTrainingStatus(started), "completed");
+        await get().loadTrainingJobs();
+
+        // The status and list come from the older ledger. The stream comes from the writer.
+        const followWriter = async () => {
+          dom.happyDOM.setURL(reader.origin);
+          const status = holdAnswer(statusOf(started)), stream = holdAnswer(eventsOf(started));
+          const choice = get().selectTrainingJob(started);
+          await status.answered;
+          dom.happyDOM.setURL(origin);
+          status.release();
+          await choice;
+          await stream.answered;
+          expect(get().trainingStatus).toBe("running");
+          dom.happyDOM.setURL(reader.origin);
+          stream.release();
+        };
+        requests.length = 0;
+        await followWriter();
+        await expect.poll(() => get().trainingStatus, { interval: 50 }).toBe("completed");
+        await expect.poll(() => asked(JOBS), { interval: 50 }).toBe(1);
+        expect(asked(statusOf(started))).toBeGreaterThanOrEqual(41);
+        await expect.poll(() => get().trainingJobsLoading, { interval: 20 }).toBe(false);
+        expect(listedAs(started)).toBe("running");
+        expect(get()).toMatchObject({ trainingPreregistrationVerdict: null, trainingJobsError: null });
+
+        const late = asked(statusOf(started)), since = Date.now();
+        await passReading(5_000);
+        expect(asked(statusOf(started)) - late).toBeLessThanOrEqual(1 + (Date.now() - since) / 2_000);
+        const read = asked(statusOf(started));
+        await followWriter();
+        await expect.poll(() => asked(statusOf(started)), { interval: 20 }).toBeGreaterThan(read + 2);
+        expect(get().trainingStatus).toBe("completed");
+        dom.happyDOM.setURL(origin);
+        await get().selectTrainingJob(running);
+        requests.length = 0;
+        await passReading(3_000);
+        expect([asked(statusOf(started)), asked(JOBS)]).toEqual([0, 0]);
+
+        await followWriter();
+        await expect.poll(() => asked(JOBS), { interval: 50 }).toBe(1);
+        await expect.poll(() => get().trainingJobsLoading, { interval: 20 }).toBe(false);
+        expect(listedAs(started)).toBe("running");
+        dom.happyDOM.setURL(origin);
+        await expect.poll(() => listedAs(started), { interval: 50 }).toBe("completed");
+        expect(get().trainingPreregistrationVerdict).toMatchObject({ metric: criterion.metric, passed: true });
+        expect(get().trainingJobsError).toBeNull();
+      } finally {
+        dom.happyDOM.setURL(origin);
+        await reader.stop();
+      }
     });
   });
 
   it("are let go when a checkpoint takes their place, even one of the same run", async () => {
     const checkpoint = await (await downloadTrainingCheckpoint(running)).text();
-    const line = await wire();
+    const line = await wire(origin);
     try {
       await followOver(line);
       await get().importTrainingCheckpointText(checkpoint);
@@ -916,7 +925,7 @@ describe("the runs of the service", () => {
     beforeAll(async () => { checkpoint = await (await downloadTrainingCheckpoint(finished)).text(); });
 
     it("with their events", async () => {
-      const line = await wire();
+      const line = await wire(origin);
       try {
         await followOver(line);
         await get().logoutBrowserUser();

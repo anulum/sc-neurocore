@@ -42,8 +42,20 @@ _TRAINING_STATUS_BY_PLATFORM_STATUS: dict[StudioJobStatus, str] = {
 }
 
 
-def _training_status_from_platform_status(platform_status: StudioJobStatus) -> str:
-    """Map a platform job status into the Training Monitor vocabulary."""
+def _training_status_from_platform_status(
+    platform_status: StudioJobStatus, platform_result: dict[str, object] | None
+) -> str:
+    """Respect an explicit training stop inside a successfully returned task.
+
+    Older wrappers return a result when the trainer stops. Only a completed
+    wrapper can refine its outcome this way. A failure or interruption of
+    the task itself remains authoritative.
+    """
+    if (
+        platform_status == "completed"
+        and (platform_result or {}).get("training_status") == "stopped"
+    ):
+        return "stopped"
     return _TRAINING_STATUS_BY_PLATFORM_STATUS[platform_status]
 
 
@@ -53,7 +65,7 @@ def _event_from_platform_record(
     platform_result: dict[str, object] | None,
 ) -> dict[str, Any]:
     """Return an SSE event synthesized from a platform job record."""
-    training_status = _training_status_from_platform_status(platform_status)
+    training_status = _training_status_from_platform_status(platform_status, platform_result)
     now = time.time()
     if training_status == "completed":
         final_metrics = (platform_result or {}).get("final_metrics")
