@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6830
+expected_file_count = 6832
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27379,3 +27379,11 @@ rationale = "Hold the Kalman filter to its own refusal on hosts whose Julia lane
 [[file]]
 path = "tests/test_chiplet/test_hierarchical_partitioner_dispatch_absent_kernels.py"
 rationale = "Refusals of the partitioner on real hosts without one of its native kernels."
+
+[[file]]
+path = "tests/test_chiplet/test_hierarchical_partitioner_core_requested_parts.py"
+rationale = "The partitioner returns as many parts as were requested."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_bisection.py"
+rationale = "Bisection of the hierarchical partitioner: merging, cutting and the number of parts."

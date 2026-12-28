@@ -31,6 +31,9 @@ class BisectionMixin:
             return [vertices]
 
         coarsened, mapping = self._coarsen(vertices, adjacency, graph)
+        if len(coarsened) < k:
+            # A half of so few merged vertices could hold fewer vertices than the parts it is to give.
+            coarsened, mapping = vertices, {vertex: [vertex] for vertex in vertices}
         left, right = self._spectral_bisect(coarsened, adjacency, graph)
         left = self._uncoarsen(left, mapping)
         right = self._uncoarsen(right, mapping)

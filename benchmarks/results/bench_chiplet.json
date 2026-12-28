@@ -4,9 +4,9 @@
   "numpy": "2.5.5",
   "n_repeats": 30,
   "load_average": [
-    21.98974609375,
-    18.8857421875,
-    19.94140625
+    21.4658203125,
+    22.41748046875,
+    21.95458984375
   ],
   "cpu_affinity": [
     10
@@ -22,7 +22,7 @@
     "hierarchical_backend_runtime.py": "d8381a927de0dba677bf2938fbfe16870a84818486ea1900820f4702dd08fa8f",
     "hierarchical_backends.py": "162ab20fd4bee5b25a56c0088ca0b8a9186729433c25524d1258d88f7100823d",
     "hierarchical_balancing.py": "0510f31442b9b17dca09d552b59cc50e4f6624f44881a2b0c92667e9e091b27c",
-    "hierarchical_bisection.py": "47f5253f51c8be3f499ed8621112d12166067e43e819f9250391e98be4ec4703",
+    "hierarchical_bisection.py": "4b6b36233825e3307cd5e2283a2267945ffbc46bcabef34650a2dd2c67ca5c22",
     "hierarchical_boundary.py": "c1f6fa11925ed4d2a506e1888b14cef6fd6ba00feda1fcc5301418933da0d26b",
     "hierarchical_core.py": "a29cf3afdc41b6691d78fdd9424171cfdf847f51419eb751b5ec1cdab30dd81c",
     "hierarchical_graph.py": "c68200d5eda63efbeb42baaa5152ffeac5bacd79f4c144198acb3ebf9f9fd391",
@@ -42,110 +42,110 @@
     {
       "suite": "chiplet_gen",
       "op": "make_torus(2, 2)",
-      "median_ms": 0.022862106561660767,
-      "min_ms": 0.017490005120635033
+      "median_ms": 0.016825972124934196,
+      "min_ms": 0.012180069461464882
     },
     {
       "suite": "chiplet_gen",
       "op": "make_torus(4, 4)",
-      "median_ms": 0.08034706115722656,
-      "min_ms": 0.06584799848496914
+      "median_ms": 0.04849489778280258,
+      "min_ms": 0.045958906412124634
     },
     {
       "suite": "chiplet_gen",
       "op": "make_torus(8, 8)",
-      "median_ms": 0.2923558931797743,
-      "min_ms": 0.2683431375771761
+      "median_ms": 0.21118787117302418,
+      "min_ms": 0.18674996681511402
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=16)",
-      "median_ms": 0.009326962754130363,
-      "min_ms": 0.009142095223069191
+      "median_ms": 0.005520181730389595,
+      "min_ms": 0.004738103598356247
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=64)",
-      "median_ms": 0.02771196886897087,
-      "min_ms": 0.01567811705172062
+      "median_ms": 0.0209747813642025,
+      "min_ms": 0.017807120457291603
     },
     {
       "suite": "chiplet_gen",
       "op": "compute_decorrelation_seeds (n_links=256)",
-      "median_ms": 0.067488057538867,
-      "min_ms": 0.06256205961108208
+      "median_ms": 0.051040900871157646,
+      "min_ms": 0.04284689202904701
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=4)",
-      "median_ms": 0.002043088898062706,
-      "min_ms": 0.00144285149872303
+      "median_ms": 0.0018710270524024963,
+      "min_ms": 0.0015441328287124634
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=16)",
-      "median_ms": 0.006927875801920891,
-      "min_ms": 0.00630086287856102
+      "median_ms": 0.006500165909528732,
+      "min_ms": 0.005297129973769188
     },
     {
       "suite": "chiplet_gen",
       "op": "estimate_package_energy (n_dies=64)",
-      "median_ms": 0.027378089725971222,
-      "min_ms": 0.02504885196685791
+      "median_ms": 0.01820293255150318,
+      "min_ms": 0.01677987165749073
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=4)",
-      "median_ms": 0.04722503945231438,
-      "min_ms": 0.03984500654041767
+      "median_ms": 0.04594004712998867,
+      "min_ms": 0.02937205135822296
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=16)",
-      "median_ms": 0.11027604341506958,
-      "min_ms": 0.09560608305037022
+      "median_ms": 0.07328996434807777,
+      "min_ms": 0.05788588896393776
     },
     {
       "suite": "chiplet_gen",
       "op": "simulate_thermal (n_dies=64)",
-      "median_ms": 0.3465560730546713,
-      "min_ms": 0.28195884078741074
+      "median_ms": 0.2995319664478302,
+      "min_ms": 0.1997218932956457
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=2)",
-      "median_ms": 0.3002739977091551,
-      "min_ms": 0.24156388826668262
+      "median_ms": 0.23608212359249592,
+      "min_ms": 0.16673491336405277
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=8)",
-      "median_ms": 1.7403000965714455,
-      "min_ms": 1.4335720334202051
+      "median_ms": 1.3174531050026417,
+      "min_ms": 1.0469171684235334
     },
     {
       "suite": "chiplet_gen",
       "op": "ChipletGenerator.generate (n_dies=32)",
-      "median_ms": 38.30311982892454,
-      "min_ms": 29.17505893856287
+      "median_ms": 25.592306861653924,
+      "min_ms": 19.430726999416947
     },
     {
       "suite": "partitioner",
       "op": "partition (V=50, P=2)",
-      "median_ms": 1.3628790620714426,
-      "min_ms": 0.8575320243835449
+      "median_ms": 0.7076810579746962,
+      "min_ms": 0.5868601147085428
     },
     {
       "suite": "partitioner",
       "op": "partition (V=100, P=4)",
-      "median_ms": 2.3869010619819164,
-      "min_ms": 1.4456871431320906
+      "median_ms": 1.340018818154931,
+      "min_ms": 1.279168063774705
     },
     {
       "suite": "partitioner",
       "op": "partition (V=200, P=4)",
-      "median_ms": 5.608560983091593,
-      "min_ms": 3.954157931730151
+      "median_ms": 2.701294841244817,
+      "min_ms": 2.4127159267663956
     }
   ],
   "backends": {

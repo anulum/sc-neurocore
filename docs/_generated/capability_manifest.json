@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6098
+    "test_files": 6099
   },
   "documentation": {
     "public_pages": [
@@ -4555,6 +4555,7 @@
       "tests/test_chiplet/test_hierarchical_partitioner_core_partition_scaling_is_linearish.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_pre_existing_edge_cases.py",
       "tests/test_chiplet/test_hierarchical_partitioner_core_refine_backend_validation.py",
+      "tests/test_chiplet/test_hierarchical_partitioner_core_requested_parts.py",
       "tests/test_chiplet/test_hierarchical_partitioner_dispatch_absent_kernels.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_correlation_aware_graph.py",
       "tests/test_chiplet/test_hierarchical_partitioner_graph_edge_cache_correctness.py",
