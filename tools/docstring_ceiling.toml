@@ -514,7 +514,6 @@
 "src/sc_neurocore/neurons/models/atype_k_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/av_ron_cardiac.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/neurons/models/balanced_resonate_and_fire.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/neurons/models/benda_herz.py" = { D105 = 1 }
 "src/sc_neurocore/neurons/models/bertram_phantom.py" = { D100 = 1, D102 = 2, D105 = 1 }
 "src/sc_neurocore/neurons/models/bk_neuron.py" = { D100 = 1, D105 = 1 }
 "src/sc_neurocore/neurons/models/booth_rinzel.py" = { D100 = 1, D102 = 2, D105 = 1 }

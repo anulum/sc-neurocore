@@ -40,6 +40,7 @@ class BendaHerzNeuron:
     dt: float = 0.1
 
     def __post_init__(self) -> None:
+        """Refuse a state or a parameter outside the range of the model."""
         if not math.isfinite(self.a) or self.a < 0.0:
             raise ValueError("a must be finite and non-negative")
         if not math.isfinite(self.phase) or not 0.0 <= self.phase < 1.0:
@@ -64,8 +65,10 @@ class BendaHerzNeuron:
         return rate
 
     def _rhs(self, adaptation: float, current: float) -> tuple[float, float]:
-        if not math.isfinite(adaptation) or adaptation < 0.0:
-            raise ValueError("adaptation RK4 stage must be finite and non-negative")
+        if not math.isfinite(adaptation):
+            raise ValueError("adaptation RK4 stage must be finite")
+        # Adaptation is never negative: a stage that a step takes below zero counts as zero.
+        adaptation = max(adaptation, 0.0)
         rate = self._f_onset(current - adaptation)
         da = (self.adaptation_slope * rate - adaptation) / self.tau_a
         return da, rate / 1000.0

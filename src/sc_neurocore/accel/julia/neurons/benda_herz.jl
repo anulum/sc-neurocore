@@ -47,9 +47,14 @@ function valid(s::BendaHerzNeuronState)::Bool
         isfinite(s.tau_a) && s.tau_a > 0.0 && isfinite(s.dt) && s.dt > 0.0
 end
 
-"""Return the derivatives of adaptation and phase, not a number for a stage outside the range of the model."""
-function rhs(s::BendaHerzNeuronState, a::Float64, current::Float64)
-    isfinite(a) && a >= 0.0 && isfinite(current - a) || return (NaN, NaN)
+"""
+Return the derivatives of adaptation and phase, not a number for a stage that is not finite.
+
+A stage below zero counts as zero: adaptation is never negative.
+"""
+function rhs(s::BendaHerzNeuronState, stage::Float64, current::Float64)
+    a = max(stage, 0.0)
+    isfinite(stage) && isfinite(current - a) || return (NaN, NaN)
     rate = s.onset_gain * sqrt(max(current - a - s.rheobase, 0.0))
     ((s.adaptation_slope * rate - a) / s.tau_a, rate / 1000.0)
 end

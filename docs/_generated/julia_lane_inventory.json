@@ -3732,7 +3732,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/neurons/benda_herz.jl",
-      "sha256": "5135bf40d48204a417a82d18dbee0124b205c6ed3c203363eb210ae489cf46ce",
+      "sha256": "1005ecd5354457ebfb1820bf8de2bbef1555b848815d565438e19c04b1c51864",
       "parses": true,
       "authoritative": false,
       "loaded": true,

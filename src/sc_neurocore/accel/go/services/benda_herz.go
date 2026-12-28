@@ -25,11 +25,13 @@ func (s BendaHerzNeuronState) Valid() bool {
 		finite(s.AdaptationSlope) && s.AdaptationSlope >= 0 && finite(s.TauA) && s.TauA > 0 && finite(s.Dt) && s.Dt > 0
 }
 
-// rhs returns the derivatives of adaptation and phase, and false for a stage outside the range of the model.
+// rhs returns the derivatives of adaptation and phase, and false for a stage that is no finite number.
+// A stage below zero counts as zero: adaptation is never negative.
 func (s BendaHerzNeuronState) rhs(a, current float64) (float64, float64, bool) {
-	if !finite(a) || a < 0 || !finite(current-a) {
+	if !finite(a) || !finite(current-math.Max(a, 0)) {
 		return 0, 0, false
 	}
+	a = math.Max(a, 0)
 	rate := s.OnsetGain * math.Sqrt(math.Max(current-a-s.Rheobase, 0))
 	return (s.AdaptationSlope*rate - a) / s.TauA, rate / 1000.0, finite(rate)
 }

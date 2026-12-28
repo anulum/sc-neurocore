@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 23,
-    "outdated": 157,
+    "current": 22,
+    "outdated": 158,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2606,7 +2606,10 @@
       "name": "bench_asic_flow.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/neurons/models/benda_herz.py"
+      ],
+      "currency": "outdated",
       "name": "bench_benda_herz.json"
     },
     {

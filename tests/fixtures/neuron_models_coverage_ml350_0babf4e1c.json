@@ -1084,6 +1084,14 @@
   ],
   "files_measured": 177,
   "files_measured_since": {
+    "src/sc_neurocore/neurons/models/benda_herz.py": {
+      "missing_lines": 0,
+      "percent": 100.0,
+      "statements": 66,
+      "tests": [
+        "tests/test_model_benda_herz_source_fidelity.py"
+      ]
+    },
     "src/sc_neurocore/neurons/models/brunel_wang.py": {
       "missing_lines": 0,
       "percent": 100.0,

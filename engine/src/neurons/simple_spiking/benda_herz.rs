@@ -53,10 +53,11 @@ impl BendaHerzNeuron {
         self.onset_gain * (current - a - self.rheobase).max(0.0).sqrt()
     }
 
-    /// Derivatives of the adaptation and the phase at one stage, or `None` where the adaptation
-    /// is negative or a value leaves the finite numbers.
-    fn rhs(&self, current: f64, a: f64) -> Option<(f64, f64)> {
-        if !a.is_finite() || a < 0.0 || !(current - a).is_finite() {
+    /// Derivatives of the adaptation and the phase at one stage, or `None` where a value leaves
+    /// the finite numbers. A stage below zero counts as zero: adaptation is never negative.
+    fn rhs(&self, current: f64, stage: f64) -> Option<(f64, f64)> {
+        let a = stage.max(0.0);
+        if !stage.is_finite() || !(current - a).is_finite() {
             return None;
         }
         let rate = self.rate(current, a);
@@ -83,8 +84,8 @@ impl BendaHerzNeuron {
 
     /// Advance one sample, returning `-1` if validation fails atomically.
     ///
-    /// The validation covers the current, the parameters, the state after the step and the
-    /// adaptation at each Runge-Kutta stage, which is finite and never negative.
+    /// The validation covers the current, the parameters, the state after the step and that every
+    /// Runge-Kutta stage is finite.
     pub fn step(&mut self, current: f64) -> i32 {
         if !self.valid() || !current.is_finite() {
             return -1;
@@ -170,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stage_out_of_the_model_is_refused_although_the_end_of_the_step_is_not() {
+    fn a_stage_or_a_state_out_of_the_model_is_refused() {
         let refused = [
             (
                 BendaHerzNeuron {
@@ -196,12 +197,49 @@ mod tests {
                 },
                 1.0e300,
             ),
+            (
+                BendaHerzNeuron {
+                    onset_gain: 1.0e150,
+                    adaptation_slope: 1.0e10,
+                    ..BendaHerzNeuron::new()
+                },
+                1.0e300,
+            ),
+            (
+                BendaHerzNeuron {
+                    onset_gain: 1.0,
+                    adaptation_slope: 1.0e307,
+                    tau_a: 0.1,
+                    dt: 2.0,
+                    ..BendaHerzNeuron::new()
+                },
+                1.0,
+            ),
+            (
+                BendaHerzNeuron {
+                    a: 3.0,
+                    onset_gain: 1.0,
+                    adaptation_slope: 1.2e308,
+                    tau_a: 1.0,
+                    ..BendaHerzNeuron::new()
+                },
+                4.0,
+            ),
         ];
         for (mut neuron, current) in refused {
             let before = (neuron.a, neuron.phase);
             assert_eq!(neuron.step(current), -1, "{neuron:?}");
             assert_eq!((neuron.a, neuron.phase), before);
         }
+    }
+
+    #[test]
+    fn a_weak_drive_takes_the_adaptation_from_zero_to_the_drive() {
+        let mut neuron = BendaHerzNeuron::new();
+        for _ in 0..2000 {
+            assert_eq!(neuron.step(1.0e-6), 0);
+        }
+        assert!((0.9e-6..=1.1e-6).contains(&neuron.a), "{neuron:?}");
     }
 
     #[test]

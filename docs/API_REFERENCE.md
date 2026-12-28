@@ -44467,6 +44467,7 @@ Reference: Benda, J. & Herz, A. V. M. (2003), Neural Computation 15,
 2523–2564, DOI 10.1162/089976603322385063.
 
 - **__post_init__**()
+  - Refuse a state or a parameter outside the range of the model.
 - **step**(current)
   - Advance one sample and emit the paper's deterministic phase spike.
 - **reset**()

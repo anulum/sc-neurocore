@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6740
+expected_file_count = 6741
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -519,6 +519,10 @@ rationale = "Deterministic Python execution of the working-memory network."
 [[file]]
 path = "src/sc_neurocore/network/step_observer.py"
 rationale = "Contract of an object that follows a running network step by step."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/benda_herz.py"
+rationale = "Benda-Herz rate adaptation with a deterministic phase"
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/file_admission.py"

@@ -32,8 +32,14 @@ def _valid_configuration(
 
 
 @always_inline
-def _valid_stage(a: Float64, current: Float64) -> Bool:
-    return isfinite(a) and a >= 0.0 and isfinite(current - a)
+def _valid_stage(stage: Float64, current: Float64) -> Bool:
+    return isfinite(stage) and isfinite(current - _adaptation(stage))
+
+
+@always_inline
+def _adaptation(stage: Float64) -> Float64:
+    """Return the adaptation of a stage: it is never negative, so a stage below zero counts as zero."""
+    return 0.0 if stage < 0.0 else stage
 
 
 @always_inline
@@ -83,13 +89,16 @@ def benda_herz_simulate_c(
         var current = currents[index]
         var r1 = _rate(a, current, gain, rheobase)
         var k1 = (slope * r1 - a) / tau
-        var a2 = a + 0.5 * dt * k1
+        var s2 = a + 0.5 * dt * k1
+        var a2 = _adaptation(s2)
         var r2 = _rate(a2, current, gain, rheobase)
         var k2 = (slope * r2 - a2) / tau
-        var a3 = a + 0.5 * dt * k2
+        var s3 = a + 0.5 * dt * k2
+        var a3 = _adaptation(s3)
         var r3 = _rate(a3, current, gain, rheobase)
         var k3 = (slope * r3 - a3) / tau
-        var a4 = a + dt * k3
+        var s4 = a + dt * k3
+        var a4 = _adaptation(s4)
         var r4 = _rate(a4, current, gain, rheobase)
         var k4 = (slope * r4 - a4) / tau
         var next_a = a + scale * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
@@ -97,9 +106,9 @@ def benda_herz_simulate_c(
         # A rate that is not finite leaves the phase not finite: no rate is negative, so none cancels another.
         if not (
             _valid_stage(a, current)
-            and _valid_stage(a2, current)
-            and _valid_stage(a3, current)
-            and _valid_stage(a4, current)
+            and _valid_stage(s2, current)
+            and _valid_stage(s3, current)
+            and _valid_stage(s4, current)
             and isfinite(next_a)
             and next_a >= 0.0
             and next_phase < 2.0

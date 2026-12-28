@@ -40,7 +40,9 @@ impl BendaHerzNeuron {
         }
     }
 
-    fn rhs(&self, a: f64, current: f64) -> (f64, f64) {
+    /// A stage below zero counts as zero: adaptation is never negative.
+    fn rhs(&self, stage: f64, current: f64) -> (f64, f64) {
+        let a = if stage < 0.0 { 0.0 } else { stage };
         let rate = self.onset_gain * (current - a - self.rheobase).max(0.0).sqrt();
         (
             (self.adaptation_slope * rate - a) / self.tau_a,

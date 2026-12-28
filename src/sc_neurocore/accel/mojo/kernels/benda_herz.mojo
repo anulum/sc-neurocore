@@ -13,6 +13,10 @@ fn benda_herz_rate(a: Float64, current: Float64, onset_gain: Float64,
     var drive = max(current - a - rheobase, 0.0)
     return onset_gain * sqrt(drive)
 
+fn benda_herz_adaptation(stage: Float64) -> Float64:
+    """Return the adaptation of a stage: it is never negative, so a stage below zero counts as zero."""
+    return 0.0 if stage < 0.0 else stage
+
 fn benda_herz_step(a: Float64, phase: Float64, current: Float64,
                    onset_gain: Float64, rheobase: Float64,
                    adaptation_slope: Float64, tau_a: Float64,
@@ -20,13 +24,13 @@ fn benda_herz_step(a: Float64, phase: Float64, current: Float64,
     """Return the source RK4 adaptation, phase, and deterministic event."""
     var r1 = benda_herz_rate(a, current, onset_gain, rheobase)
     var k1a = (adaptation_slope*r1-a)/tau_a
-    var a2 = a + 0.5*dt*k1a
+    var a2 = benda_herz_adaptation(a + 0.5*dt*k1a)
     var r2 = benda_herz_rate(a2, current, onset_gain, rheobase)
     var k2a = (adaptation_slope*r2-a2)/tau_a
-    var a3 = a + 0.5*dt*k2a
+    var a3 = benda_herz_adaptation(a + 0.5*dt*k2a)
     var r3 = benda_herz_rate(a3, current, onset_gain, rheobase)
     var k3a = (adaptation_slope*r3-a3)/tau_a
-    var a4 = a + dt*k3a
+    var a4 = benda_herz_adaptation(a + dt*k3a)
     var r4 = benda_herz_rate(a4, current, onset_gain, rheobase)
     var k4a = (adaptation_slope*r4-a4)/tau_a
     var scale = dt / 6.0
