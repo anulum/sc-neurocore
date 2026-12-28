@@ -137,6 +137,56 @@ test("the canvas builds a graph the live server validates and runs", async ({ pa
   expect(body.spec?.graph_sha256).toMatch(/^[0-9a-f]{64}$/);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the canvas and its zoom buttons look the same on a computer set to ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await openCanvas(page);
+    await addTwoConnectedPopulations(page);
+    const canvas = page.locator(".react-flow");
+    const style = (element: Locator, name: string) => element.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), name);
+    /** The colour of one of the page's own variables, as the browser gives it for an element. */
+    const own = (name: string) => canvas.evaluate((node, variable) => {
+      const sample = node.appendChild(document.createElement("i"));
+      sample.style.color = `var(${variable})`;
+      const { color } = getComputedStyle(sample);
+      sample.remove();
+      return color;
+    }, name);
+    const [ground, text, plate, line] = [await own("--bg-primary"), await own("--text-primary"), await own("--bg-tertiary"), await own("--control-border")];
+    expect(new Set([ground, text, plate, line]).size).toBe(4);
+
+    const frame = await canvas.boundingBox();
+    const boxes: { across: number; down: number; width: number; height: number }[] = [];
+    if (frame === null) throw new Error("The canvas is not drawn.");
+    for (const name of ["Zoom In", "Zoom Out", "Fit View"]) {
+      const button = canvas.getByRole("button", { name, exact: true });
+      expect([await style(button, "background-color"), await style(button, "color"), await style(button, "border-bottom-color")], name).toEqual([plate, text, line]);
+      expect([await style(button, "padding-top"), await style(button, "border-bottom-width")], name).toEqual(["4px", "1px"]);
+      const box = await button.boundingBox();
+      if (box === null) throw new Error(`The button ${name} is not drawn.`);
+      boxes.push({ across: Math.round(frame.x + frame.width - box.x - box.width), down: Math.round(box.y - (boxes[0]?.down ?? 0)), width: box.width, height: box.height });
+    }
+    // Square buttons, one under the other, 15 pixels from the right edge of the canvas.
+    const top = boxes[0]?.down ?? 0;
+    expect(boxes).toEqual([top, 26, 52].map((down) => ({ across: 15, down, width: 26, height: 26 })));
+    // The page's ground is seen through the canvas, and a ring marks where a projection is drawn from.
+    const drawnFrom = canvas.getByLabel("Drag a projection from Exc 0", { exact: true });
+    expect([await style(drawnFrom, "background-color"), await style(drawnFrom, "border-top-color")]).toEqual([ground, text]);
+    expect(await canvas.evaluate((node) => {
+      let element: Element | null = node;
+      while (element !== null && getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)") element = element.parentElement;
+      return element === null ? null : getComputedStyle(element).backgroundColor;
+    })).toBe(ground);
+
+    const width = async () => (await page.locator(".react-flow__node").first().boundingBox())?.width ?? 0;
+    const fitted = await width();
+    await canvas.getByRole("button", { name: "Zoom Out", exact: true }).click();
+    await expect.poll(width).toBeLessThan(fitted);
+    await canvas.getByRole("button", { name: "Fit View", exact: true }).click();
+    await expect.poll(async () => Math.abs(await width() - fitted)).toBeLessThan(0.5);
+  });
+}
+
 test("a population asked for just before another session is opened stays out of its network", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

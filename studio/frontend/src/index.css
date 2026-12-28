@@ -1531,9 +1531,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* The React Flow attribution stays visible (hiding it is reserved for its Pro
    subscribers), in the Studio's own colours: its default grey on a light grey
-   plate measured 1.25:1 against the 4.5:1 text threshold. The canvas loads
-   React Flow's stylesheet in a lazy chunk, after this file, so these rules
-   must outrank its equal selectors by specificity, not by source order. */
+   plate measured 1.25:1 against the 4.5:1 text threshold. */
 .react-flow .react-flow__attribution {
   background: var(--bg-secondary);
 }
@@ -1550,11 +1548,30 @@ input[type="range"]::-moz-range-thumb {
 .react-flow .react-flow__attribution a {
   color: var(--text-secondary);
 }
-/* Its zoom buttons are white and take the colour of the text around them, which is light here. */
+/* Its dark palette has a ground, buttons and rings on the populations of its own. */
 .react-flow {
+  --xy-background-color: transparent;
+  --xy-handle-background-color: var(--bg-primary);
+  --xy-handle-border-color: var(--text-primary);
   --xy-controls-button-background-color: var(--bg-tertiary);
   --xy-controls-button-background-color-hover: var(--bg-hover);
   --xy-controls-button-border-color: var(--control-border);
+  --xy-controls-button-color: var(--text-primary);
+  --xy-controls-button-color-hover: var(--text-primary);
+}
+/* React Flow's stylesheet is a CSS layer, and every rule outside a layer beats it, also this page's rules for all
+   elements and all buttons. Where they would take its spacing and its buttons apart, its own values stand. */
+.react-flow .react-flow__panel {
+  margin: revert-layer;
+}
+.react-flow .react-flow__attribution {
+  padding: revert-layer;
+}
+.react-flow .react-flow__controls-button {
+  padding: revert-layer;
+  border: revert-layer;
+  background: revert-layer;
+  color: revert-layer;
 }
 
 /*

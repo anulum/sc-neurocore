@@ -17,12 +17,12 @@
  * frontend.
  *
  * These cases drive the real change batches through the canvas library's own
- * `applyNodeChanges`, which move nodes and never delete one, and a deletion
+ * `NodeChangeset`, which moves nodes and never deletes one, and a deletion
  * through the store action the canvas calls and the request the server would
  * receive — so a deleted node cannot come back and cannot be referenced by a run.
  */
 
-import { applyNodeChanges, type EdgeChange, type NodeChange } from "@xyflow/react";
+import { NodeChangeset, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "./api/client";
@@ -74,13 +74,14 @@ const PROJECTIONS = [
 const NODES = POPULATIONS.map((p) => ({ id: p.id, position: p.position, data: {} }));
 
 /**
- * Run a change batch through the canvas library's own `applyNodeChanges`.
+ * Run a change batch through the canvas library's own `NodeChangeset`.
  *
  * The moves have to be derived from what the library actually produces, not
  * from a batch hand-written to look like it.
  */
 function movesFor(changes: NodeChange[]): ReturnType<typeof studioNodeMoves> {
-  return studioNodeMoves(changes, applyNodeChanges(changes, NODES), POPULATIONS);
+  const batch = new NodeChangeset(changes);
+  return studioNodeMoves(batch.toArray(), batch.applyTo(NODES), POPULATIONS);
 }
 
 describe("reading a canvas change batch", () => {

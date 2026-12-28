@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
-    "@xyflow/react": "12.12.1",
+    "@xyflow/react": "13.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.1"

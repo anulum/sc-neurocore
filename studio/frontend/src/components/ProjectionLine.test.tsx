@@ -8,7 +8,7 @@
 
 // @vitest-environment happy-dom
 
-import { applyEdgeChanges, Position, ReactFlow, type Edge, type Node } from "@xyflow/react";
+import { Position, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import { useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -60,7 +60,7 @@ function Canvas({ nodes }: { nodes: Node[] }) {
   });
   return (
     <ReactFlow nodes={nodes} edges={edges} edgeTypes={edgeTypes}
-      onEdgesChange={(changes) => { setEdges((now) => applyEdgeChanges(changes, now)); }} />
+      onEdgesChange={(changes) => { setEdges((now) => changes.applyTo(now)); }} />
   );
 }
 

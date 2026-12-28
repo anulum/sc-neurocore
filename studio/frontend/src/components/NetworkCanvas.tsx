@@ -18,12 +18,11 @@ import {
   type OnNodesChange,
   type OnConnect,
   type OnDelete,
-  applyNodeChanges,
   Handle,
   MarkerType,
   Position,
   useReactFlow,
-  useStore,
+  useViewportStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { countText } from "../countText";
@@ -60,9 +59,10 @@ import GraphJobsPanel from "./GraphJobsPanel";
  * How the canvas frames its populations: never closer than 1:1.
  *
  * Fitting a single node zoomed to twice its size, and the next population
- * was then placed outside the view: "+ Inh" appeared to do nothing.
+ * was then placed outside the view: "+ Inh" appeared to do nothing. A share of
+ * the canvas stays free on each side; a bare number would be pixels.
  */
-const CANVAS_FIT = { maxZoom: 1, padding: 0.2 } as const;
+const CANVAS_FIT = { maxZoom: 1, padding: "8%" } as const;
 
 /**
  * The keys that delete what is chosen on the canvas.
@@ -87,8 +87,8 @@ function FitOnPopulationCount({ count }: { count: number }) {
   const { fitView } = useReactFlow();
   // The size ReactFlow has measured, not the size the page last laid out:
   // a fit requested when the run summary appeared used the old height.
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
   useEffect(() => {
     if (count === 0 || width === 0 || height === 0) return undefined;
     // One frame later: a node added in this render is not yet measured, and
@@ -303,13 +303,13 @@ export default function NetworkCanvas() {
   }, [nodes, edges, tableView]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
-    const next = applyNodeChanges(changes, nodes);
+    const next = changes.applyTo(nodes);
     // In a controlled flow selection must be written back along with positions.
     // Keep the single-object editor separate from the group being duplicated.
-    if (changes.some(change => change.type === "select")) {
+    if (changes.getByType("select").length > 0) {
       selectPopulations(next.filter(node => node.selected).map(node => node.id));
     }
-    for (const move of studioNodeMoves(changes, next, graphPopulations)) {
+    for (const move of studioNodeMoves(changes.toArray(), next, graphPopulations)) {
       updatePopulation(move.id, { position: move.position });
     }
   }, [nodes, graphPopulations, updatePopulation, selectPopulations]);
@@ -317,7 +317,7 @@ export default function NetworkCanvas() {
   // Enter and Escape on a projection reach the canvas only as such a change.
   const framing = useRef(false);
   const onEdgesChange: OnEdgesChange = useCallback((changes) => {
-    const chosen = studioChosenProjection(changes, selectedProjectionId, framing.current);
+    const chosen = studioChosenProjection(changes.toArray(), selectedProjectionId, framing.current);
     if (chosen !== selectedProjectionId) selectProjection(chosen);
   }, [selectProjection, selectedProjectionId]);
 
@@ -568,6 +568,10 @@ export default function NetworkCanvas() {
             edgeTypes={edgeTypes}
             fitView
             fitViewOptions={CANVAS_FIT}
+            // The page has one palette, so the canvas must not follow the computer's.
+            forceColorMode="dark"
+            // A chosen projection is marked by its line and stays below the populations.
+            elevateEdgesOnSelect={false}
             style={{ background: "var(--bg-primary)" }}
           >
             <FitOnPopulationCount count={graphPopulations.length} />

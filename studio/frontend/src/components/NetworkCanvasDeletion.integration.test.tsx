@@ -124,8 +124,10 @@ describe("a frame drawn on the network canvas", () => {
   it("chooses the populations in it and opens none of the connections between them", async () => {
     const pane = host.querySelector(".react-flow__pane");
     if (pane === null) throw new Error("The canvas has no pane.");
+    // The canvas reads from the pointer, too, that Shift is still held.
     const point = (kind: string, at: number) => pane.dispatchEvent(new PointerEvent(kind, {
       bubbles: true, cancelable: true, button: 0, clientX: at, clientY: at, isPrimary: true, pointerId: 1, pointerType: "mouse",
+      shiftKey: true,
     }));
     const shift = async (kind: string) => {
       await act(async () => {
