@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use crate::codecs::isi::{decode_raster, encode_raster, Entropy};
+use crate::row_order_binding::row_major;
 
 /// Encode a C-contiguous int8 raster and return the packet and encoded event count.
 #[pyfunction]
@@ -34,9 +35,8 @@ fn isi_encode_raster<'py>(
         }
     };
     let shape = raster.shape();
-    let values = raster
-        .as_slice()
-        .map_err(|_| PyValueError::new_err("ISI raster must be C-contiguous"))?;
+    let values =
+        row_major(&raster).map_err(|_| PyValueError::new_err("ISI raster must be C-contiguous"))?;
     let (packet, events) = encode_raster(values, shape[0], shape[1], precision, entropy)
         .map_err(PyValueError::new_err)?;
     Ok((PyBytes::new(py, &packet), events))

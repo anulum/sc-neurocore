@@ -14,6 +14,7 @@ use pyo3::types::PyBytes;
 use crate::codecs::spike_events::{
     highpass, lowpass, threshold_factor, SpikeEventConfig, SpikeEventDecoder, SpikeEventEncoder,
 };
+use crate::row_order_binding::row_major;
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PySpikeEventEncoder>()?;
@@ -87,7 +88,7 @@ impl PySpikeEventEncoder {
             )));
         }
         let samples = shape[0];
-        let data = window.as_slice()?;
+        let data = row_major(&window)?;
         let inner = &mut self.inner;
         let packet = py
             .detach(|| inner.encode(data, samples))

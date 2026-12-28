@@ -15,6 +15,7 @@ use pyo3::types::PyBytes;
 
 use crate::codecs::delta::{decode_raster, encode_raster};
 use crate::codecs::isi::Entropy;
+use crate::row_order_binding::row_major;
 
 /// Encode a contiguous binary int8 raster and return bytes and pre-quantisation counts.
 #[pyfunction]
@@ -36,8 +37,7 @@ fn delta_encode_raster<'py>(
         }
     };
     let shape = raster.shape();
-    let values = raster
-        .as_slice()
+    let values = row_major(&raster)
         .map_err(|_| PyValueError::new_err("DSCX raster must be C-contiguous"))?;
     let result = encode_raster(values, shape[0], shape[1], group_size, precision, entropy)
         .map_err(PyValueError::new_err)?;

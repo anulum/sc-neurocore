@@ -17,6 +17,7 @@ use pyo3::types::PyList;
 
 use crate::fixed_point_lif_binding::array_allocation::{zeros_1d, zeros_2d};
 use crate::fixed_point_lif_binding::snapshot_slice;
+use crate::row_order_binding::row_major;
 use crate::{layer, runtime_control_binding::ensure_parallel_runtime};
 
 #[path = "dense_layer/sequences.rs"]
@@ -158,8 +159,7 @@ impl DenseLayer {
                 self.inner.n_inputs, n_inputs
             )));
         }
-        let flat_inputs = inputs
-            .as_slice()
+        let flat_inputs = row_major(&inputs)
             .map_err(|error| PyValueError::new_err(format!("Array not contiguous: {error}")))?;
         let owned_inputs = snapshot_slice(flat_inputs, "dense input snapshot cannot be allocated")?;
         drop(inputs);
@@ -224,8 +224,7 @@ impl DenseLayer {
         packed_inputs: PyReadonlyArray2<'py, u64>,
     ) -> PyResult<Bound<'py, PyArray1<f64>>> {
         let shape = packed_inputs.shape();
-        let flat = packed_inputs
-            .as_slice()
+        let flat = row_major(&packed_inputs)
             .map_err(|error| PyValueError::new_err(format!("Array not contiguous: {error}")))?;
         let admitted = self
             .inner

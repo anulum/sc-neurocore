@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use crate::codecs::waveform_codec as kernels;
+use crate::row_order_binding::row_major;
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(waveform_codec_noise_thresholds, module)?)?;
@@ -43,8 +44,7 @@ fn contiguous<'a, T: numpy::Element, D: numpy::ndarray::Dimension>(
     array: &'a numpy::PyReadonlyArray<'_, T, D>,
     name: &str,
 ) -> PyResult<&'a [T]> {
-    array
-        .as_slice()
+    row_major(array)
         .map_err(|error| PyValueError::new_err(format!("{name} must be C-contiguous: {error}")))
 }
 

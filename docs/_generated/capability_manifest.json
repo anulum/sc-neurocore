@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6112
+    "test_files": 6113
   },
   "documentation": {
     "public_pages": [
@@ -7681,6 +7681,7 @@
       "tests/test_rk4_hodgkin_huxley_substep_parity.py",
       "tests/test_rk4_neurons_backend_contract.py",
       "tests/test_robotics.py",
+      "tests/test_row_order_engine_binding.py",
       "tests/test_rstdp_synapse_rtl.py",
       "tests/test_rtl_lowering_refusals.py",
       "tests/test_rtl_overflow_parity.py",

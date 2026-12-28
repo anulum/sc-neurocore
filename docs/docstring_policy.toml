@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6889
+expected_file_count = 6890
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -935,6 +935,10 @@ rationale = "Drift, seeds and bounds of the learning layer"
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"
 rationale = "What the repetition code corrects and refuses"
+
+[[file]]
+path = "tests/test_row_order_engine_binding.py"
+rationale = "Refuse matrices whose rows do not lie one after the other."
 
 [[file]]
 path = "tests/test_schema_text_patterns.py"

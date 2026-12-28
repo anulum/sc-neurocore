@@ -16,6 +16,7 @@ use pyo3::types::PyBytes;
 use crate::codecs::waveform_stream::{detect_adc_bits, StreamDecoder, StreamEncoder};
 #[cfg(feature = "gpu")]
 use crate::codecs::waveform_stream_gpu::GpuStreamEncoder;
+use crate::row_order_binding::row_major;
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyWaveformLosslessEncoder>()?;
@@ -115,8 +116,7 @@ fn copy_window(window: &PyReadonlyArray2<'_, i16>, channels: usize) -> PyResult<
             "window has the wrong number of channels",
         ));
     }
-    let values = window
-        .as_slice()
+    let values = row_major(window)
         .map_err(|error| PyValueError::new_err(format!("window must be C-contiguous: {error}")))?;
     Ok((shape[0], values.to_vec()))
 }

@@ -120,6 +120,8 @@ mod rall_dendrite_binding;
 pub mod recorder;
 pub mod recurrent;
 pub mod rk4_neurons;
+#[path = "bindings/row_order.rs"]
+mod row_order_binding;
 #[path = "bindings/runtime_control.rs"]
 mod runtime_control_binding;
 pub mod sc_compte_wm_network;

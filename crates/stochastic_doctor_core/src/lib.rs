@@ -1166,6 +1166,7 @@ mod tests {
 mod python {
     use super::*;
     use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
+    use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
     /// Compute SCC between two 1D uint8 bitstreams.
@@ -1213,6 +1214,10 @@ mod python {
         let n = shape[0];
         let stream_len = shape[1];
         let flat = streams.as_slice()?;
+        // `as_slice` also grants Fortran order, whose slice runs down the columns.
+        if !streams.is_c_contiguous() {
+            return Err(PyValueError::new_err("streams must be C-contiguous"));
+        }
         let mut out = vec![0.0f64; n * n];
         scc_batch_impl(flat, n, stream_len, &mut out);
         Ok(PyArray1::from_vec(py, out))

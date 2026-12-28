@@ -103,6 +103,15 @@ def test_doctor_boolean_byte_statistics(doctor_module: ModuleType) -> None:
     assert variance == 0.0625
 
 
+def test_doctor_correlation_refuses_streams_stored_by_columns(doctor_module: ModuleType) -> None:
+    """One stream is one row, so a matrix in Fortran order is refused, not read as another."""
+    streams = np.array([[1, 1, 1, 0], [0, 0, 1, 1], [1, 0, 1, 0]], dtype=np.uint8)
+    correlations = doctor_module.py_scc_batch(streams).reshape(3, 3)
+    assert correlations[0, 1] == doctor_module.py_scc_bytes(streams[0], streams[1])
+    with pytest.raises(ValueError, match="C-contiguous"):
+        doctor_module.py_scc_batch(np.asfortranarray(streams))
+
+
 def test_doctor_histogram_uses_boolean_observations(doctor_module: ModuleType) -> None:
     """Byte histograms use the same nonzero normalisation as SCC and precision."""
     result = doctor_module.py_histogram(np.array([255, 0, 2, 0], dtype=np.uint8), 2)

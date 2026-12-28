@@ -170,6 +170,12 @@ fn py_update_spike_world_model(
             "world-model update dimensions must match",
         ));
     }
+    // `as_slice_mut` also grants Fortran order, whose slice runs down the columns.
+    if weights.is_fortran_contiguous() && !weights.is_c_contiguous() {
+        return Err(PyValueError::new_err(
+            "world-model weights must be C-contiguous",
+        ));
+    }
     // Keep the GIL while mutating storage owned by NumPy.
     crate::predictive_coding::update_world_model(
         weights.as_slice_mut()?,

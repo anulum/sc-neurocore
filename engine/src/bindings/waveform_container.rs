@@ -14,6 +14,7 @@ use pyo3::types::PyBytes;
 use crate::codecs::waveform_container::{
     self, EncodedWaveform, SectionCompression, WaveformConfig, WaveformMode, WaveformSamples,
 };
+use crate::row_order_binding::row_major;
 
 /// Register whole-container operations independently of the existing kernel exports.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -93,9 +94,8 @@ fn copy_matrix<T: numpy::Element + Copy>(
     matrix: PyReadonlyArray2<'_, T>,
 ) -> PyResult<(usize, usize, Vec<T>)> {
     let shape = matrix.shape();
-    let samples = matrix
-        .as_slice()
-        .map_err(|_| PyValueError::new_err("waveform must be C-contiguous"))?;
+    let samples =
+        row_major(&matrix).map_err(|_| PyValueError::new_err("waveform must be C-contiguous"))?;
     Ok((shape[0], shape[1], samples.to_vec()))
 }
 

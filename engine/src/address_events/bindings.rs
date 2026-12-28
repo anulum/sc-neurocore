@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use super::{decode_raster, encode_raster};
+use crate::row_order_binding::row_major;
 
 type EncodedPacket<'py> = (Bound<'py, PyBytes>, usize, usize);
 
@@ -26,8 +27,7 @@ fn address_event_encode_raster<'py>(
     neuron_bits: u16,
 ) -> PyResult<EncodedPacket<'py>> {
     let shape = samples.shape();
-    let slice = samples
-        .as_slice()
+    let slice = row_major(&samples)
         .map_err(|_| PyValueError::new_err("AER raster must be C-contiguous"))?;
     let result = encode_raster(slice, shape[0], shape[1], timestamp_bits, neuron_bits)
         .map_err(PyValueError::new_err)?;

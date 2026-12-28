@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use super::{decode_frame, decode_raster, encode_frame, encode_raster, DecodedRaster};
+use crate::row_order_binding::row_major;
 
 type BoundPacket<'py> = (Bound<'py, PyBytes>, usize, usize, usize);
 
@@ -30,9 +31,8 @@ fn raster_stream_encode_frame<'py>(
     samples: PyReadonlyArray2<'py, i8>,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let shape = samples.shape();
-    let raster = samples
-        .as_slice()
-        .map_err(|_| PyValueError::new_err("raster must be C-contiguous"))?;
+    let raster =
+        row_major(&samples).map_err(|_| PyValueError::new_err("raster must be C-contiguous"))?;
     let packet = encode_frame(raster, shape[0], shape[1]).map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &packet))
 }
@@ -57,9 +57,8 @@ fn raster_stream_encode_raster<'py>(
     window_size: usize,
 ) -> PyResult<BoundPacket<'py>> {
     let shape = samples.shape();
-    let raster = samples
-        .as_slice()
-        .map_err(|_| PyValueError::new_err("raster must be C-contiguous"))?;
+    let raster =
+        row_major(&samples).map_err(|_| PyValueError::new_err("raster must be C-contiguous"))?;
     let output =
         encode_raster(raster, shape[0], shape[1], window_size).map_err(PyValueError::new_err)?;
     Ok((
