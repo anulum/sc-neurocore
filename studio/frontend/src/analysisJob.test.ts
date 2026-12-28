@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AnalysisJobReceipt, StudioJobRecord } from "./api/client";
 import {
+  analysisJobPhaseLabel,
   canSubmitAnalysisJob,
   initialAnalysisJobState,
   isAnalysisJobBusy,
@@ -119,7 +120,7 @@ describe("reduceAnalysisJob", () => {
     ).toBe("submitting");
   });
 
-  it("fails on terminal failure and path-redacts poll errors", () => {
+  it("fails on terminal failure, and calls a job whose state was refused neither failed nor running", () => {
     let state = reduceAnalysisJob(initialAnalysisJobState(), {
       type: "submit_started",
       analysis: "fi_curve",
@@ -137,10 +138,11 @@ describe("reduceAnalysisJob", () => {
     expect(failed.result).toBeNull();
 
     const redacted = reduceAnalysisJob(state, {
-      type: "poll_failed",
+      type: "poll_refused",
       message: "boom /home/anulum/secret",
     });
-    expect(redacted.phase).toBe("failed");
+    expect(redacted).toMatchObject({ phase: "unread", jobId: state.jobId, result: null });
+    expect([analysisJobPhaseLabel(redacted.phase), canSubmitAnalysisJob(redacted)]).toEqual(["state not read", true]);
     expect(redacted.error).toContain("[path]");
     expect(redacted.error).not.toContain("/home/anulum");
   });

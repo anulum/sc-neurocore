@@ -37,16 +37,17 @@ import {
   validateModelScanJobResult,
   validateModelScanPollRecord,
 } from "./modelScanJobValidation";
-import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
+import { lostPollText, nextPollWait, pollWasLost, refusedPollText } from "./jobPolling";
 import { jobWithoutResultText } from "./jobWithoutResult";
 import { errorText } from "./failureText";
 
 export { validateModelScanJobResult } from "./modelScanJobValidation";
 
-/** Terminal and in-flight phases shown to the operator (no invented progress %). */
 /**
  * Where a scan is. `failed`, `cancelled` and `timed_out` are the server's
  * verdicts on the job; `malformed` is this build's verdict on the answer.
+ * `unread` is no verdict: the service did not tell the state, and the scan may
+ * still be running.
  */
 export type ModelScanJobPhase =
   | "idle"
@@ -59,6 +60,7 @@ export type ModelScanJobPhase =
   | "timed_out"
   | "interrupted"
   | "unknown"
+  | "unread"
   | "malformed";
 
 /** Everything the control needs: where the scan is, and what it found. */
@@ -78,7 +80,7 @@ export type ModelScanJobEvent =
   | { type: "submit_failed"; message: string }
   | { type: "poll"; record: StudioJobRecord }
   | { type: "poll_lost"; message: string }
-  | { type: "poll_failed"; message: string };
+  | { type: "poll_refused"; message: string };
 
 /** The phases in which a scan is still going. */
 const BUSY_PHASES: ReadonlySet<ModelScanJobPhase> = new Set([
@@ -170,6 +172,8 @@ export function modelScanJobPhaseLabel(phase: ModelScanJobPhase): string {
       return "interrupted";
     case "unknown":
       return "unknown";
+    case "unread":
+      return "state not read";
     case "malformed":
       return "invalid";
   }
@@ -277,12 +281,12 @@ export function reduceModelScanJob(
     }
     case "poll_lost":
       return { ...state, error: publicErrorMessage(event.message), phase: "unknown" };
-    case "poll_failed":
+    case "poll_refused":
       return {
         ...state,
         behaviors: {},
         error: publicErrorMessage(event.message),
-        phase: "failed",
+        phase: "unread",
         scanMetadata: null,
       };
     case "poll": {
@@ -426,13 +430,14 @@ export function createModelScanJobSession(
     options.onChange?.(state);
   };
 
-  const poll = async (gen: number, route: string, lostBefore = 0): Promise<void> => {
+  const poll = async (gen: number, jobId: string, route: string, lostBefore = 0): Promise<void> => {
     let event: ModelScanJobEvent;
     try {
       event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      const reason = errorText(error, "The state of the scan could not be read.");
-      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
+      const reason = errorText(error, "no reason was given");
+      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) }
+        : { type: "poll_refused", message: refusedPollText(JOB, jobId, reason) };
     }
     if (!owns(gen)) return;
     apply(event);
@@ -440,7 +445,7 @@ export function createModelScanJobSession(
       const lost = event.type === "poll_lost" ? lostBefore + 1 : 0;
       timer = setTimeoutFn(() => {
         timer = null;
-        if (owns(gen)) void poll(gen, route, lost);
+        if (owns(gen)) void poll(gen, jobId, route, lost);
       }, nextPollWait(pollIntervalMs, lost));
     }
   };
@@ -471,7 +476,8 @@ export function createModelScanJobSession(
       }
       if (!owns(gen)) return;
       apply({ type: "submit_succeeded", receipt });
-      if (owns(gen) && state.statusRoute !== null) await poll(gen, state.statusRoute);
+      const { jobId, statusRoute } = state;
+      if (owns(gen) && jobId !== null && statusRoute !== null) await poll(gen, jobId, statusRoute);
     },
   };
 }

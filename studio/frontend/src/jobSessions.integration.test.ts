@@ -283,6 +283,37 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
   });
 });
 
+it("goes on asking while the service cannot read the record of a job, and takes the result once it can", async () => {
+  if (server === undefined) throw new Error("The service is missing.");
+  let release: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => { release = resolve; });
+  open.push(release);
+  // The page does not get to ask before both jobs have ended, so that nothing but the page still reads their records.
+  const hold = ({ jobId }: { jobId: string | null }) => { if (jobId !== null) held.request ??= until; };
+  const jobs = [follow("analysis", hold), follow("scan", hold)];
+  const started = jobs.map((job) => job.start(CURVE));
+  const ledger = new DatabaseSync(join(server.root, "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
+  /** Change the stored list of files of both jobs. */
+  const change = (to: string) => {
+    expect(Number(ledger.prepare(`UPDATE jobs SET artifacts = ${to} WHERE job_id IN (?, ?)`).run(...jobs.map(id)).changes)).toBe(2);
+  };
+  try {
+    await expect.poll(() => jobs.map((job) => ledger.prepare("SELECT status FROM jobs WHERE job_id = ?").get(id(job))?.status), { timeout: hostTime(600_000) })
+      .toEqual(["completed", "completed"]);
+    change("'unreadable ' || artifacts");
+    try {
+      release();
+      for (const job of jobs) await reaches(job, "unknown");
+      expect(jobs.map((job) => [job.free(), job.holdsResult()])).toEqual([[false, false], [false, false]]);
+      for (const { states } of jobs) expect(states.at(-1)?.error).toMatch(/^The service did not answer \(.+\)/);
+    } finally { change("substr(artifacts, length('unreadable ') + 1)"); }
+  } finally { ledger.close(); }
+  for (const job of jobs) await reaches(job, "completed");
+  await Promise.all(started);
+  expect(jobs.map((job) => [job.holdsResult(), job.states.at(-1)?.error])).toEqual([[true, null], [true, null]]);
+  expect(requests.filter((line) => line.startsWith("POST "))).toHaveLength(2);
+});
+
 it("follows the address of a receipt however it is written, and asks nothing for an empty one", async () => {
   const { job: { job_id } } = await submitAnalysisJob(CURVE);
   requests.length = 0;

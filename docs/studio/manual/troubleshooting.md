@@ -68,6 +68,7 @@ while resolving a build mismatch so the same profile can reopen its sessions.
 | Phase/ISI tab absent | Required state variables or spike intervals | Obtain an applicable successful result; the tab is context-dependent |
 | Metric is undefined | Too few spikes, incompatible inputs or invalid analysis contract | Preserve the reason and adjust the experiment, not the reported value |
 | Raw export is missing or bounded | Element budget and omission reason | Reduce work for full custody, or retain the explicitly limited result |
+| An analysis or a scan says `state not read` | Whether you were signed out, or the page now talks to another service | The job may still be running under the number in the message. Return to the service where it was started, or sign in again, before you start the same work once more |
 | Async result never becomes current | Changed experiment, cancellation or connection loss | Inspect its retained job status and rerun for current inputs if necessary |
 
 ## Projects, downloads and replay

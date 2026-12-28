@@ -19,7 +19,8 @@
  * the server's own timeout is what ends a job that never finishes, and
  * inventing a second, shorter deadline here would report a running job as
  * failed. For the same reason a question that got no answer is asked again,
- * less often each time (`jobPolling.ts`); only a refusal ends the watching.
+ * less often each time (`jobPolling.ts`); only a refusal ends the watching, and
+ * then the page says that the job may still be running.
  *
  * What to show is decided in `analysisJob.ts`; this module owns only timers,
  * generations and disposal.
@@ -38,7 +39,7 @@ import {
   type AnalysisJobEvent,
   type AnalysisJobViewState,
 } from "./analysisJob";
-import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
+import { lostPollText, nextPollWait, pollWasLost, refusedPollText } from "./jobPolling";
 import { errorText } from "./failureText";
 
 /** The two routes a session needs: submit one job, then ask about it. */
@@ -107,14 +108,15 @@ export function createAnalysisJobSession(
 
   // Both the first read and every scheduled read cross the same two boundaries.
   // Disposal advances the generation, including during a synchronous notification.
-  const poll = async (gen: number, route: string, lostBefore = 0): Promise<void> => {
+  const poll = async (gen: number, jobId: string, route: string, lostBefore = 0): Promise<void> => {
     if (gen !== generation) return;
     let event: AnalysisJobEvent;
     try {
       event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      const reason = errorText(error, "The state of the analysis could not be read.");
-      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
+      const reason = errorText(error, "no reason was given");
+      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) }
+        : { type: "poll_refused", message: refusedPollText("The analysis", jobId, reason) };
     }
     if (gen !== generation) return;
     const next = apply(event);
@@ -122,7 +124,7 @@ export function createAnalysisJobSession(
       const lost = event.type === "poll_lost" ? lostBefore + 1 : 0;
       timer = setTimeoutFn(() => {
         timer = null;
-        void poll(gen, route, lost);
+        void poll(gen, jobId, route, lost);
       }, nextPollWait(pollIntervalMs, lost));
     }
   };
@@ -148,10 +150,10 @@ export function createAnalysisJobSession(
         event = { type: "submit_failed", message: errorText(error, "The analysis could not be started.") };
       }
       if (gen !== generation) return;
-      // Only a validated receipt supplies a route. A refusal or malformed
-      // receipt clears it, so neither can revive an earlier job.
-      const { statusRoute } = apply(event);
-      if (statusRoute !== null) await poll(gen, statusRoute);
+      // Only a validated receipt supplies a job and its route. A refusal or
+      // malformed receipt clears both, so neither can revive an earlier job.
+      const { jobId, statusRoute } = apply(event);
+      if (jobId !== null && statusRoute !== null) await poll(gen, jobId, statusRoute);
     },
   };
 }

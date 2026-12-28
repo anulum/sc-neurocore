@@ -208,7 +208,7 @@ it("says why a job has failed, and offers the next one", async () => {
 });
 
 it.each<AnalysisJobPhase>([
-  "submitting", "pending", "running", "completed", "failed", "cancelled", "timed_out", "interrupted", "unknown", "malformed",
+  "submitting", "pending", "running", "completed", "failed", "cancelled", "timed_out", "interrupted", "unknown", "unread", "malformed",
 ])("has words for the phase %s", (name) => {
   const html = renderToStaticMarkup(<AnalysisJobControl busy={false} canSubmit request={{ ok: false, error: "analysis_request_dt_invalid" }}
     selectedAnalysisLabel="f-I curve" startJob={() => undefined} state={{ ...initialAnalysisJobState(), phase: name }} />);

@@ -19,7 +19,8 @@
  * `malformed` is this build's verdict on the *answer*: the job succeeded and
  * returned something that is not the analysis it claimed to be. An operator
  * needs to know which of those happened, because one is a job to rerun and the
- * other is a server to fix.
+ * other is a server to fix. `unread` is neither: the service would not tell the
+ * state of the job, which may still be running.
  *
  * Every error message the reducer stores passes through `publicErrorMessage`,
  * so a server error quoting a filesystem path does not put that path on
@@ -50,7 +51,9 @@ import { jobWithoutResultText } from "./jobWithoutResult";
 /**
  * Where a job is. The three terminal failures are distinct on purpose:
  * `failed`, `cancelled` and `timed_out` are the server's verdicts on the job,
- * and `malformed` is this build's verdict on the answer it returned.
+ * and `malformed` is this build's verdict on the answer it returned. `unread`
+ * is no verdict at all: the service did not tell the state, and the job may
+ * still be running.
  */
 export type AnalysisJobPhase =
   | "idle"
@@ -63,6 +66,7 @@ export type AnalysisJobPhase =
   | "timed_out"
   | "interrupted"
   | "unknown"
+  | "unread"
   | "malformed";
 
 /**
@@ -85,7 +89,7 @@ export type AnalysisJobEvent =
   | { type: "submit_failed"; message: string }
   | { type: "poll"; record: StudioJobRecord }
   | { type: "poll_lost"; message: string }
-  | { type: "poll_failed"; message: string };
+  | { type: "poll_refused"; message: string };
 
 /** The phases in which a job is still going. */
 const BUSY: ReadonlySet<AnalysisJobPhase> = new Set([
@@ -165,6 +169,8 @@ export function analysisJobPhaseLabel(phase: AnalysisJobPhase): string {
       return "interrupted";
     case "unknown":
       return "unknown";
+    case "unread":
+      return "state not read";
     case "malformed":
       return "invalid";
     default: {
@@ -267,11 +273,11 @@ export function reduceAnalysisJob(
     }
     case "poll_lost":
       return { ...state, error: publicErrorMessage(event.message), phase: "unknown" };
-    case "poll_failed":
+    case "poll_refused":
       return {
         ...state,
         error: publicErrorMessage(event.message),
-        phase: "failed",
+        phase: "unread",
         result: null,
       };
     case "poll": {

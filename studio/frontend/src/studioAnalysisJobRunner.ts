@@ -53,18 +53,19 @@ import {
   type AnalysisJobReactBinding,
 } from "./useAnalysisJob";
 
-/** The phases in which a job has stopped, however it stopped. */
+/** The phases that a run does not leave again: its job has stopped, or the page can no longer follow it. */
 const TERMINAL_PHASES: ReadonlySet<AnalysisJobPhase> = new Set([
   "completed",
   "failed",
   "cancelled",
   "timed_out",
   "interrupted",
+  "unread",
   "malformed",
 ]);
 
 /**
- * Whether a job in this phase has stopped.
+ * Whether a run in this phase has come to its end.
  *
  * @param phase - The phase.
  * @returns Whether it is terminal.

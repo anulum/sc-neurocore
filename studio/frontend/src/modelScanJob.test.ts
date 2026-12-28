@@ -264,12 +264,14 @@ describe("reduceModelScanJob", () => {
     expect(bare).toMatchObject({ phase: "malformed", error: "model_scan_metadata_missing", scanMetadata: null });
   });
 
-  it.each(["submit_failed", "poll_lost", "poll_failed"] as const)("leaves the folders of the service out of what %s says", (type) => {
+  it.each([
+    ["submit_failed", "failed", "failed"], ["poll_lost", "unknown", "unknown"], ["poll_refused", "unread", "state not read"],
+  ] as const)("leaves the folders of the service out of what %s says", (type, phase, label) => {
     const at = reduceModelScanJob(
       reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" }), { type: "submit_succeeded", receipt: receipt() });
     const said = reduceModelScanJob(at, { type, message: "No room at /var/lib/studio/secret" });
     expect(said.error).toBe("No room at [path]");
-    expect(said.phase).toBe(type === "poll_lost" ? "unknown" : "failed");
+    expect([said.phase, modelScanJobPhaseLabel(said.phase)]).toEqual([phase, label]);
   });
 
   it("rejects poll records for a different job id or kind as malformed", () => {
@@ -330,7 +332,8 @@ describe("catalogue scan guards", () => {
     await session.startScan();
     expect(session.getState().error).toBe("The scan could not be started.");
     await session.startScan();
-    expect(session.getState().error).toBe("The state of the scan could not be read.");
+    expect(session.getState()).toMatchObject({ phase: "unread",
+      error: "The state of the job could not be read (no reason was given). The scan may still be running at the service, as job sj_scan_1." });
     await session.startScan();
     expect(session.getState().error).toBe(jobWithoutResultText("The scan", "failed"));
   });

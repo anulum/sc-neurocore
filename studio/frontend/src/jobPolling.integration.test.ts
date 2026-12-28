@@ -15,7 +15,7 @@ import type { AnalysisJobViewState } from "./analysisJob";
 import { StudioRequestError } from "./api/http";
 import { fetchStudioJobAtStatusRoute, submitModelScanJob } from "./api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
-import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
+import { lostPollText, nextPollWait, pollWasLost, refusedPollText } from "./jobPolling";
 import { createModelScanJobSession, type ModelScanJobSession, type ModelScanJobViewState } from "./modelScanJob";
 import { useStudioStore } from "./stores/studio";
 import { parseStudioJson } from "./studioJson";
@@ -132,8 +132,10 @@ describe("the questions about a job", () => {
     ["a request that took too long", new StudioRequestError("Request Timeout", 408, undefined), true],
     ["too many requests", new StudioRequestError("Too Many Requests", 429, undefined), true],
     ["a session that has ended", new StudioRequestError("Unauthorized", 401, undefined), false],
+    ["a job of somebody else", new StudioRequestError("Forbidden", 403, undefined), false],
     ["a job nobody knows", new StudioRequestError("Unknown Studio job", 404, undefined), false],
-    ["a fault of the service", new StudioRequestError("Internal Server Error", 500, undefined), false],
+    ["a refusal with the highest number", new StudioRequestError("Refused", 499, undefined), false],
+    ["a fault of the service", new StudioRequestError("Internal Server Error", 500, undefined), true],
     ["an answer that is not whole", readingError('{"phase": '), false],
     ["an answer with a seed that cannot be kept exactly", readingError('{"seed": 1e300}'), false],
   ])("tells whether one was lost: %s", (_name, error, lost) => {
@@ -192,10 +194,16 @@ describe("an analysis whose service cannot be reached for a while", () => {
 
   it("ends when the service that answers does not know the job", async () => {
     const { running, states } = runAndLose((lost) => { if (lost === 2) turnTo(stranger?.origin); });
-    await expect.poll(() => states.at(-1)?.phase).toBe("failed");
+    await expect.poll(() => states.at(-1)?.phase).toBe("unread");
     expect(states.filter(({ phase }) => phase === "unknown")).toHaveLength(2);
-    expect(await running).toMatchObject({ ok: false, stage: "session", state: { phase: "failed", result: null } });
-    expect(states.at(-1)?.error).not.toContain("did not answer");
+    const outcome = await running;
+    expect(outcome).toMatchObject({ ok: false, stage: "session", state: { phase: "unread", result: null } });
+    // The first service still computes it, so nothing says that it failed.
+    const { error, jobId } = states.at(-1) ?? {};
+    expect(jobId).toMatch(/^sj_/);
+    expect(error).toMatch(/^The state of the job could not be read \(.+\)\. The analysis may still be running at the service, as job sj_/);
+    expect(error).toContain(`as job ${String(jobId)}.`);
+    expect(outcome.ok ? null : outcome.error).toBe(error);
     const asked = requests.length;
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     expect(requests).toHaveLength(asked);
@@ -278,17 +286,21 @@ describe("a catalogue scan whose service cannot be reached for a while", () => {
     const phases: string[] = [];
     const session = scan(({ phase, jobId }) => {
       phases.push(phase);
-      if (jobId !== null && phase !== "failed") turnTo(phase === "unknown" ? stranger?.origin : gone);
+      if (jobId !== null && phase !== "unread") turnTo(phase === "unknown" ? stranger?.origin : gone);
     });
     await session.startScan();
-    await expect.poll(() => phases.at(-1)).toBe("failed");
+    await expect.poll(() => phases.at(-1)).toBe("unread");
     expect(phases).toContain("unknown");
-    expect(session.getState().error).not.toContain("did not answer");
+    const { error, jobId } = session.getState();
+    expect(error).toMatch(/^The state of the job could not be read \(.+\)\. The scan may still be running at the service, as job sj_/);
+    expect(error).toContain(`as job ${String(jobId)}.`);
   });
 });
 
 describe("what the reader is told", () => {
   it("names the reason and that the job goes on", () => {
     expect(lostPollText("no route")).toBe("The service did not answer (no route). The job goes on there, and its state is asked for again.");
+    expect(refusedPollText("The scan", "sj_1", "no access"))
+      .toBe("The state of the job could not be read (no access). The scan may still be running at the service, as job sj_1.");
   });
 });

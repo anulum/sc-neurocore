@@ -9,14 +9,18 @@
 /**
  * A job goes on at the service whether or not the page hears of it. A question
  * that got no answer says nothing about the job, so the page asks again, less
- * and less often, until the service answers. Only an answer ends the watching:
- * the state of the job, or a refusal to tell it.
+ * and less often, until the service answers. The same holds for a fault of the
+ * service. Only an answer ends the watching: the state of the job, or a refusal
+ * to tell it. A refusal says nothing about the job either, so the page does not
+ * call it failed.
  */
 
 import { StudioRequestError } from "./api/http";
 
 /** With these a gateway, or a service that is too busy, says that the question did not get through. */
-const NOT_THROUGH: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+const NOT_THROUGH: ReadonlySet<number> = new Set([408, 429]);
+/** From this number on the service, or a gateway before it, has a fault of its own. */
+const FIRST_FAULT = 500;
 
 /**
  * The longest time between two questions while the service does not answer. It
@@ -36,7 +40,7 @@ export const LONGEST_POLL_WAIT_MS = 10_000;
  * @returns Whether no answer about the job arrived.
  */
 export function pollWasLost(error: unknown): boolean {
-  if (error instanceof StudioRequestError) return NOT_THROUGH.has(error.status);
+  if (error instanceof StudioRequestError) return NOT_THROUGH.has(error.status) || error.status >= FIRST_FAULT;
   return error instanceof TypeError || error instanceof DOMException;
 }
 
@@ -49,6 +53,18 @@ export function pollWasLost(error: unknown): boolean {
  */
 export function nextPollWait(interval: number, lost: number): number {
   return lost === 0 ? interval : Math.max(interval, Math.min(interval * 2 ** lost, LONGEST_POLL_WAIT_MS));
+}
+
+/**
+ * Say that the page no longer hears of a job, and which one it is.
+ *
+ * @param job - What the job is called, such as "The analysis".
+ * @param jobId - Its number at the service.
+ * @param reason - Why the service did not tell its state.
+ * @returns The sentences for the reader.
+ */
+export function refusedPollText(job: string, jobId: string, reason: string): string {
+  return `The state of the job could not be read (${reason}). ${job} may still be running at the service, as job ${jobId}.`;
 }
 
 /**
