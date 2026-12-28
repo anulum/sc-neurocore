@@ -205,12 +205,12 @@ export interface SimulationRandomness {
  * coincidence.
  */
 export interface SimulationExperiment {
-  schema_version: "studio.experiment-spec.v1";
+  schema_version: "studio.experiment-spec.v2";
   source: "model" | "ode";
   model?: Record<string, string>;
   equations?: { equations: string[]; threshold: string | null; reset: string | null; detection?: "crossing"; variables: string[]; equation_sha256: string };
   numerical: { method: string; family: string; dt: number; dt_source: string; substeps: number; time_unit: string };
-  steps: { n_steps: number; duration_requested_ms: number; duration_effective_ms: number; synchronous_limit: number };
+  steps: { n_steps: number; duration_requested_ms: number; duration_effective_ms: number };
   parameters: Record<string, number | bigint | null>;
   initial_state: Record<string, number | null>;
   initial_state_source: string;
@@ -2846,14 +2846,14 @@ export interface CodegenResponse {
 }
 
 /**
- * A sealed `studio.replay-pack.v3` document from `/api/export/replay-pack`.
+ * A sealed `studio.replay-pack.v4` document from `/api/export/replay-pack`.
  *
  * The fields the UI needs are named; the specification, expectation and
  * environment blocks travel opaquely to the file the user saves, because their
  * contract belongs to the Python replay runner, not to the browser.
  */
 export interface ReplayPack {
-  schema_version: "studio.replay-pack.v3";
+  schema_version: "studio.replay-pack.v4";
   source: "model" | "ode";
   request: Record<string, unknown>;
   experiment: Record<string, unknown>;

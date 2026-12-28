@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6748
+expected_file_count = 6749
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -671,6 +671,10 @@ rationale = "Immutable contracts shared by Studio policy and audit components."
 [[file]]
 path = "src/sc_neurocore/studio/simulation_cache.py"
 rationale = "Keep the results of recent simulations for requests that ask for the same run."
+
+[[file]]
+path = "src/sc_neurocore/studio/simulation_manifest.py"
+rationale = "The run manifest of a Studio simulation and its digests."
 
 [[file]]
 path = "src/sc_neurocore/studio/workspace_portability.py"

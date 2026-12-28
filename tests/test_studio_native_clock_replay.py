@@ -78,7 +78,7 @@ def test_new_export_counts_the_exact_decimal_boundary() -> None:
     """The third step at 0.3 ms belongs to a new run without changing the old two."""
     archived = load_replay_pack(_ARCHIVE / "adex.json")
     current = build_replay_pack(archived["request"])
-    assert current["schema_version"] == "studio.replay-pack.v3"
+    assert current["schema_version"] == "studio.replay-pack.v4"
     assert current["experiment_identity_sha256"] != archived["experiment_identity_sha256"]
     assert current["experiment"]["steps"]["n_steps"] == 3
     assert current["experiment"]["steps"]["duration_effective_ms"] == pytest.approx(0.3)
@@ -96,7 +96,7 @@ def test_new_export_schedules_native_seconds_in_milliseconds() -> None:
         build_replay_pack(archived["request"])
     assert refusal.value.field == "duration"
     current = build_replay_pack({**archived["request"], "duration": 30.0})
-    assert current["schema_version"] == "studio.replay-pack.v3"
+    assert current["schema_version"] == "studio.replay-pack.v4"
     assert current["experiment"]["numerical"]["dt"] == 0.01
     assert current["experiment"]["numerical"]["time_unit"] == "s"
     assert current["experiment"]["numerical"]["step_ms"] == 10.0
@@ -147,7 +147,7 @@ def test_equation_replay_includes_the_last_complete_decimal_step() -> None:
             "current": 1.0,
         }
     )
-    assert current["schema_version"] == "studio.replay-pack.v3"
+    assert current["schema_version"] == "studio.replay-pack.v4"
     assert current["experiment"]["steps"]["n_steps"] == 3
     outcome = replay_pack(current)
     assert outcome["verdict"] == "match"

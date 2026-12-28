@@ -23,7 +23,9 @@ scientific blocks of the specification — model revision, numerical profile,
 steps, parameters, initial state, protocol, randomness, backend — and
 deliberately excludes the runtime block and the cache key. The identity is what
 must be unchanged for a replay to mean anything; the runtime is what must be
-*reported* when it differs.
+*reported* when it differs. How many steps a route admits is a condition of the
+run and no part of the experiment. Packs up to version 3 sealed that limit, so
+the installed experiment is written in their form before the two are compared.
 
 **The complete expectation.** Every spike event, full scalar and vector samples
 with a digest per trace, the initial and final state, the drive digest and the
@@ -75,10 +77,12 @@ from sc_neurocore.studio.model_run_contract import (
 )
 from sc_neurocore.studio.simulation import MAX_STEPS
 
-REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v3"
-SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS = frozenset(
-    {REPLAY_PACK_SCHEMA_VERSION, "studio.replay-pack.v2", "studio.replay-pack.v1"}
-)
+REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v4"
+_LEGACY_CLOCK_VERSIONS = frozenset({"studio.replay-pack.v1", "studio.replay-pack.v2"})
+#: Versions that sealed the step limit of a route with the experiment.
+_SEALED_LIMIT_VERSIONS = _LEGACY_CLOCK_VERSIONS | {"studio.replay-pack.v3"}
+SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS = _SEALED_LIMIT_VERSIONS | {REPLAY_PACK_SCHEMA_VERSION}
+_SEALED_LIMIT_SPEC_VERSION = "studio.experiment-spec.v1"
 DEFAULT_STATE_TOLERANCE = 0.0
 MAX_PACK_BYTES = 32 * 1024 * 1024
 
@@ -156,20 +160,25 @@ class ReplayAdmission:
     descriptor_revision : Mapping[str, object] | None, default=None
         The ``sealed`` and the ``installed`` digest of a model descriptor that
         changed although its contract did not.
+    sealed_step_limit : object, default=None
+        The step limit that a pack up to version 3 holds beside the steps.
     """
 
     spec: ExperimentSpec
     identity_sha256: str
     runtime_differences: tuple[str, ...] = ()
     descriptor_revision: Mapping[str, object] | None = None
+    sealed_step_limit: object = None
 
     @property
     def installed_identity_sha256(self) -> str:
         """Return the identity digest of the experiment as it resolves here.
 
-        It differs from the sealed one only by an admitted descriptor revision.
+        It is written in the form of the pack, so it differs from the sealed one
+        only by an admitted descriptor revision.
         """
-        return experiment_identity_sha256(self.spec.public)
+        public = _with_step_limit(self.spec.public, self.sealed_step_limit)
+        return experiment_identity_sha256(public)
 
 
 def _canonical_json(value: Any) -> Any:
@@ -317,7 +326,8 @@ def pinned_experiment(
     request : Mapping[str, Any]
         The original request.
     resolved : ExperimentSpec
-        The experiment resolved from that request; its step limit is kept.
+        The experiment resolved from that request. The pinned form is admitted with
+        as many steps as it has.
 
     Returns
     -------
@@ -326,8 +336,7 @@ def pinned_experiment(
         from it.
     """
     sealed = pinned_request(request, resolved)
-    limit = resolved.public["steps"]["synchronous_limit"]
-    return sealed, resolve_experiment(sealed, max_steps=limit)
+    return sealed, resolve_experiment(sealed, max_steps=max(MAX_STEPS, resolved.n_steps))
 
 
 def replay_expectation(result: Mapping[str, Any]) -> dict[str, Any]:
@@ -573,6 +582,29 @@ def _admit_runtime(pack: Mapping[str, Any], *, allow_runtime_drift: bool) -> tup
     return differences
 
 
+def _sealed_step_limit(document: Mapping[str, Any]) -> object:
+    """Return the step limit that a pack of an earlier version holds, if it does."""
+    steps = document["experiment"].get("steps")
+    if document["schema_version"] not in _SEALED_LIMIT_VERSIONS or not isinstance(steps, Mapping):
+        return None
+    return steps.get("synchronous_limit")
+
+
+def _with_step_limit(public: Mapping[str, Any], limit: object) -> Mapping[str, Any]:
+    """Return a specification as an earlier version sealed it under a step limit.
+
+    The limit comes from the pack. It has no say in the comparison, because the
+    limit of the present caller has already admitted the run.
+    """
+    if limit is None:
+        return public
+    return {
+        **public,
+        "schema_version": _SEALED_LIMIT_SPEC_VERSION,
+        "steps": {**public["steps"], "synchronous_limit": limit},
+    }
+
+
 def _descriptor_revision(
     sealed: Mapping[str, Any], installed: Mapping[str, Any]
 ) -> dict[str, object] | None:
@@ -637,8 +669,7 @@ def verify_replay_pack(
         spec = resolve_experiment(
             request,
             max_steps=max_steps,
-            legacy_clock=document["schema_version"]
-            in {"studio.replay-pack.v1", "studio.replay-pack.v2"},
+            legacy_clock=document["schema_version"] in _LEGACY_CLOCK_VERSIONS,
         )
     except ExperimentRejected as exc:
         raise ReplayRejected(
@@ -651,7 +682,8 @@ def verify_replay_pack(
             stage="identity",
             reason="the sealed request no longer resolves here",
         ) from exc
-    public = spec.public
+    limit = _sealed_step_limit(document)
+    public = _with_step_limit(spec.public, limit)
     identity = experiment_identity_sha256(public)
     revision = None
     if identity != document["experiment_identity_sha256"]:
@@ -683,6 +715,7 @@ def verify_replay_pack(
         identity_sha256=document["experiment_identity_sha256"],
         runtime_differences=runtime_differences,
         descriptor_revision=revision,
+        sealed_step_limit=limit,
     )
 
 

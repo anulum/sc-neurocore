@@ -64578,7 +64578,7 @@ Generate a script that replays a saved pack and compares it in full.
 Parameters
 ----------
 pack_filename : str, default="replay_pack.json"
-    Name of the ``studio.replay-pack.v3`` file the script reads, relative
+    Name of the ``studio.replay-pack.v4`` file the script reads, relative
     to the script's working directory.
 
 Returns
@@ -66236,7 +66236,7 @@ field : str
     Request field that failed.
 reason : str
     Deliberately authored reason; never generated exception text.
-execution_mode : {"refused", "job_required"}
+execution_mode : ExecutionMode, default="refused"
     ``job_required`` when the run is valid but too large for the
     synchronous route and must be submitted as a job.
 
@@ -66253,7 +66253,6 @@ never returned to a client; ``cacheable`` is ``False`` for a fresh
 stochastic trial.
 
 - **__init__**(source, public, run_kwargs, cacheable, n_steps, dt, duration_ms)
-  - Snapshot inputs without retaining mutable aliases to callers or exports.
 - **public**()
   - Return an independent JSON projection of the sealed specification.
 - **run_kwargs**()
@@ -66271,16 +66270,21 @@ Resolve a catalogue-model request into its effective experiment.
 
 Parameters
 ----------
-request : mapping
+request : Mapping&#91;str, Any&#93;
     The fields of :data:`MODEL_REQUEST_FIELDS`; only ``name`` is required.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Positive integer step limit for this caller. A larger run is rejected
     with ``execution_mode = job_required`` when a job can answer the request.
-legacy_clock : bool
+legacy_clock : bool, default=False
     Restore the sampling convention of a sealed v1 or v2 replay only.
 has_job : bool, default=True
     Whether a job can answer the request, so that a run above ``max_steps`` is
     referred to it.
+
+Returns
+-------
+ExperimentSpec
+    Validated numerical settings and execution inputs.
 
 Raises
 ------
@@ -66333,34 +66337,39 @@ specification, cache identity and simulation observation layout.
 
 Parameters
 ----------
-request : mapping
+request : Mapping&#91;str, Any&#93;
     The fields of :data:`ODE_REQUEST_FIELDS`; only ``equations`` is required.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Positive integer limit on the number of complete time steps.
-legacy_clock : bool
+legacy_clock : bool, default=False
     Restore the sampling convention of a sealed v1 or v2 replay only.
 has_job : bool, default=True
     Whether a job can answer the request, so that a run above ``max_steps`` is
     referred to it.
 
+Returns
+-------
+ExperimentSpec
+    Validated numerical settings and execution inputs.
+
 Raises
 ------
 ExperimentRejected
     A field that no equation run uses, an unparsable equation, two names that an
-    equation reads as one, crossings asked for beside a reset, a seed on noise-free equations, no complete step or an
-    oversized run.
+    equation reads as one, crossings asked for beside a reset, a seed on
+    noise-free equations, no complete step or an oversized run.
 
 ### Function `resolve_experiment(request, *, max_steps, legacy_clock, has_job)`
 Resolve a model or equation request into its effective experiment.
 
 Parameters
 ----------
-request : mapping
+request : Mapping&#91;str, Any&#93;
     The fields of :data:`ODE_REQUEST_FIELDS` when it has ``equations``, else those of
     :data:`MODEL_REQUEST_FIELDS`.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Positive integer limit on the number of complete time steps.
-legacy_clock : bool
+legacy_clock : bool, default=False
     Restore the sampling convention of a sealed v1 or v2 replay only.
 has_job : bool, default=True
     Whether a job can answer the request, so that a run above ``max_steps`` is
@@ -66418,6 +66427,16 @@ ModelSimulationFailure
 
 ### Function `run_experiment(spec)`
 Execute a resolved experiment and attach its specification to the result.
+
+Parameters
+----------
+spec : ExperimentSpec
+    The experiment to run.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The result of the run, with the public specification under ``experiment``.
 
 Raises
 ------
@@ -77347,6 +77366,8 @@ runtime_differences : tuple&#91;str, ...&#93;, default=()
 descriptor_revision : Mapping&#91;str, object&#93; | None, default=None
     The ``sealed`` and the ``installed`` digest of a model descriptor that
     changed although its contract did not.
+sealed_step_limit : object, default=None
+    The step limit that a pack up to version 3 holds beside the steps.
 
 - **installed_identity_sha256**()
   - Return the identity digest of the experiment as it resolves here.
@@ -77404,7 +77425,8 @@ Parameters
 request : Mapping&#91;str, Any&#93;
     The original request.
 resolved : ExperimentSpec
-    The experiment resolved from that request; its step limit is kept.
+    The experiment resolved from that request. The pinned form is admitted with
+    as many steps as it has.
 
 Returns
 -------
@@ -77978,47 +78000,47 @@ maxsize : int, default=64
 ### Class `StudioSimulationRunManifest`
 Path-free metadata for one Studio simulation result.
 
-Parameters
+Attributes
 ----------
-source:
+source : SimulationSource
     Simulation surface that produced the result.
-input_sha256:
+input_sha256 : str
     SHA-256 digest of the canonical request payload.
-result_sha256:
+result_sha256 : str
     SHA-256 digest of the canonical result payload without this manifest.
-raw_sha256:
+raw_sha256 : str
     SHA-256 digest of the canonical ``raw`` block (full-resolution traces,
     spikes and clock rules), empty when the result carries no raw block.
-dt:
+dt : float
     Effective simulation time step in milliseconds.
-n_steps:
+n_steps : int
     Number of executed simulation steps.
-sample_count:
+sample_count : int
     Number of display samples returned in ``time``.
-spike_count:
+spike_count : int
     Number of spikes detected during the simulation.
-state_variables:
+state_variables : tuple&#91;str, ...&#93;
     Sorted names of the state variables recorded at every step.
-raw_included:
+raw_included : bool
     Whether the raw block carries the full-resolution traces.
-layout_source:
+layout_source : str
     Where the state layout came from (``descriptor``, ``equations`` or
     ``undeclared``), empty for a result without a layout.
-state_custody_complete:
+state_custody_complete : bool
     Whether every declared variable was recorded and nothing undeclared
     changed during the run.
-observation_clock:
+observation_clock : str
     Clock rule of the recorded samples (``post-step``), empty when the
     result carries none.
-experiment_sha256:
+experiment_sha256 : str, default=""
     SHA-256 digest of the resolved experiment specification
-    (``studio.experiment-spec.v1``), empty when the result carries none.
-trial:
+    (``studio.experiment-spec.v2``), empty when the result carries none.
+trial : str, default=""
     ``replay`` (deterministic replay of a recorded trial) or ``fresh``
     (independent stochastic trial with a drawn seed), empty when absent.
-evidence_classification:
+evidence_classification : StudioEvidenceClassification, default="simulation"
     Stable evidence lane label for simulation runs.
-status:
+status : StudioEvidenceStatus, default="completed"
     Terminal status for this simulation evidence object.
 
 - **to_public_dict**()
@@ -78029,11 +78051,11 @@ Build digest-backed reproducibility metadata for a simulation result.
 
 Parameters
 ----------
-source:
+source : SimulationSource
     Simulation surface that produced the result.
-request_payload:
+request_payload : Mapping&#91;str, Any&#93;
     Request body used to run the simulation.
-result_payload:
+result_payload : Mapping&#91;str, Any&#93;
     Result payload after classification, without relying on local paths.
 
 Returns

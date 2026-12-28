@@ -75,8 +75,7 @@ def _request_literal(request: dict[str, Any]) -> str:
 
 def _limit_argument(spec: ExperimentSpec) -> str:
     """Return the argument that a run longer than the default limit resolves with."""
-    limit = spec.public["steps"]["synchronous_limit"]
-    return "" if limit == MAX_STEPS else f", max_steps={limit}"
+    return "" if spec.n_steps <= MAX_STEPS else f", max_steps={spec.n_steps}"
 
 
 def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) -> str:
@@ -104,7 +103,7 @@ def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) ->
         If ``request`` resolves to another experiment than ``spec``; the script
         would refuse itself on the installation that wrote it.
     """
-    limit = spec.public["steps"]["synchronous_limit"]
+    limit = max(MAX_STEPS, spec.n_steps)
     if resolve_experiment(request, max_steps=limit).experiment_sha256 != spec.experiment_sha256:
         raise ValueError(
             "the request resolves to another experiment than the specification; "
@@ -121,7 +120,7 @@ def generate_replay_script(pack_filename: str = "replay_pack.json") -> str:
     Parameters
     ----------
     pack_filename : str, default="replay_pack.json"
-        Name of the ``studio.replay-pack.v3`` file the script reads, relative
+        Name of the ``studio.replay-pack.v4`` file the script reads, relative
         to the script's working directory.
 
     Returns

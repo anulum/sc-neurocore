@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio endpoints codegen
+# SC-NeuroCore — Studio endpoints codegen
 
 """The export endpoints: what they return, and what they refuse."""
 
@@ -302,7 +302,7 @@ class TestReplayPackEndpoint:
         )
         assert r.status_code == 200
         pack = r.json()
-        assert pack["schema_version"] == "studio.replay-pack.v3"
+        assert pack["schema_version"] == "studio.replay-pack.v4"
         assert len(pack["experiment_identity_sha256"]) == 64
         assert pack["expectation"]["n_steps"] == 1000
         assert pack["expectation"]["spikes"] == sorted(pack["expectation"]["spikes"])

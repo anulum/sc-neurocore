@@ -412,7 +412,7 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
   // What the browser wrote to disk is what the server sealed.
   const saved = JSON.parse(readFileSync(packPath, "utf-8")) as ReplayPack;
   expect(saved).toEqual(served);
-  expect(saved.schema_version).toBe("studio.replay-pack.v3");
+  expect(saved.schema_version).toBe("studio.replay-pack.v4");
   expect(saved.request).toMatchObject({
     name: MODEL_NAME,
     dt: Number(REQUESTED_DT),

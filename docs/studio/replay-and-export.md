@@ -12,7 +12,7 @@ somewhere else. A **replay pack** additionally carries what the run produced, so
 another installation can check that it still produces it.
 
 Both are built from the resolved experiment — the same
-`studio.experiment-spec.v1` the Studio runs — so the time step, the drive
+`studio.experiment-spec.v2` the Studio runs — so the time step, the drive
 protocol, the initial state, the parameter overrides and the randomness travel
 with the export instead of being reconstructed from a guess.
 
@@ -124,7 +124,7 @@ accepted names are `MODEL_REQUEST_FIELDS` and `ODE_REQUEST_FIELDS` of
 ## The replay pack
 
 `POST /api/export/replay-pack`, or the **Replay pack** button, seals a
-`studio.replay-pack.v3` document:
+`studio.replay-pack.v4` document:
 
 | Block | Contents |
 |---|---|
@@ -135,9 +135,15 @@ accepted names are `MODEL_REQUEST_FIELDS` and `ODE_REQUEST_FIELDS` of
 | `environment` | Package version, interpreter, NumPy, platform, machine |
 | `runner` | How to replay it |
 
-Version 3 seals the complete step count on the decimal time grid.
+Versions 3 and 4 seal the complete step count on the decimal time grid.
 The replay command still executes existing version 1 and 2 documents
 on their original time grid, so their recorded traces remain comparable.
+
+Versions 1 to 3 also sealed the step limit of the route that ran the experiment,
+100,000 for a direct run and 2,000,000 for a job. The same experiment therefore
+had two identities, and a pack was refused under the other limit. Version 4 leaves
+the limit out. A pack of an earlier version replays under any limit that admits
+its steps.
 
 Run it anywhere the package is installed:
 
@@ -173,7 +179,9 @@ only together with the printed verdict.
 `experiment_identity_sha256` covers the model revision, the numerical profile,
 the step count, the parameters, the initial state, the protocol, the randomness
 contract and the backend. It deliberately excludes the runtime block: a
-different interpreter is drift to *report*, not a different experiment.
+different interpreter is drift to *report*, not a different experiment. The step
+limit of the route is no part of it either. A run with more steps than the limit
+is refused before anything runs.
 
 The digest describes the JSON value, not the Python object. A pack that a
 browser saved has been through JavaScript's single number type, which narrows

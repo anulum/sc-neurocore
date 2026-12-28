@@ -204,6 +204,22 @@ def _replay_in_a_fresh_process(
     return reported
 
 
+def _as_version_3(pack: dict[str, Any], limit: int) -> dict[str, Any]:
+    """Return a pack as version 3 sealed it, with the step limit of its route."""
+    public = pack["experiment"]
+    experiment = {
+        **public,
+        "schema_version": "studio.experiment-spec.v1",
+        "steps": {**public["steps"], "synchronous_limit": limit},
+    }
+    return {
+        **pack,
+        "schema_version": "studio.replay-pack.v3",
+        "experiment": experiment,
+        "experiment_identity_sha256": experiment_identity_sha256(experiment),
+    }
+
+
 class TestPinning:
     """Requests sealed into a pack pin exactly what replay needs, and nothing else."""
 
@@ -653,6 +669,54 @@ class TestRefusalsBeforeExecution:
             del block["samples"]
         del pack["expectation"]["vector_states"]
         assert replay_pack(pack)["verdict"] == "match"
+
+    @pytest.mark.parametrize("sealed_limit", [100_000, 2_000_000])
+    @pytest.mark.parametrize("current_limit", [240, 100_000, 2_000_000])
+    def test_a_version_3_pack_replays_whatever_limit_it_was_sealed_under(
+        self, sealed_limit: int, current_limit: int
+    ) -> None:
+        """The limit in an earlier pack describes its route, and the run has 240 steps."""
+        pack = _as_version_3(build_replay_pack(LAPICQUE), sealed_limit)
+        outcome = replay_pack(pack, max_steps=current_limit)
+        assert outcome["verdict"] == "match"
+        sealed = pack["experiment_identity_sha256"]
+        assert outcome["experiment_identity_sha256"] == sealed
+        assert outcome["installed_experiment_identity_sha256"] == sealed
+
+    def test_a_replay_with_too_small_a_limit_is_refused(self) -> None:
+        """A pack of either form needs a limit that admits its 240 steps."""
+        pack = build_replay_pack(LAPICQUE)
+        assert "synchronous_limit" not in pack["experiment"]["steps"]
+        for version in (pack, _as_version_3(pack, 100_000)):
+            with pytest.raises(ReplayRejected, match="240 steps") as refusal:
+                replay_pack(version, max_steps=239)
+            assert refusal.value.differences == ("duration",)
+
+    def test_a_version_3_pack_with_other_steps_is_another_experiment(self) -> None:
+        """Only the limit is set aside; the number of steps and the timing are compared."""
+        pack = _as_version_3(build_replay_pack(LAPICQUE), 2_000_000)
+        pack["experiment"]["steps"]["duration_requested_ms"] = 61.0
+        pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack)
+        assert refusal.value.differences == ("steps",)
+
+    def test_a_version_4_pack_with_a_limit_is_refused(self) -> None:
+        """The present form has no such field, so a relabelled document does not pass."""
+        pack = _as_version_3(build_replay_pack(LAPICQUE), 100_000)
+        pack["schema_version"] = REPLAY_PACK_SCHEMA_VERSION
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack)
+        assert refusal.value.differences == ("schema_version", "steps")
+
+    def test_a_pack_whose_steps_are_no_table_is_refused(self) -> None:
+        """A damaged block is named like any other difference."""
+        pack = _as_version_3(build_replay_pack(LAPICQUE), 100_000)
+        pack["experiment"]["steps"] = [240]
+        pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack)
+        assert refusal.value.differences == ("schema_version", "steps")
 
     def test_an_unsupported_schema_is_refused(self) -> None:
         """An unknown schema version is refused at the schema stage, by name."""

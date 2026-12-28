@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio simulation run manifests
+# SC-NeuroCore — Studio simulation run manifests
 
 """Path-free reproducibility manifests for Studio simulation runs.
 
@@ -45,47 +45,47 @@ SimulationSource: TypeAlias = Literal["ode", "model"]
 class StudioSimulationRunManifest:
     """Path-free metadata for one Studio simulation result.
 
-    Parameters
+    Attributes
     ----------
-    source:
+    source : SimulationSource
         Simulation surface that produced the result.
-    input_sha256:
+    input_sha256 : str
         SHA-256 digest of the canonical request payload.
-    result_sha256:
+    result_sha256 : str
         SHA-256 digest of the canonical result payload without this manifest.
-    raw_sha256:
+    raw_sha256 : str
         SHA-256 digest of the canonical ``raw`` block (full-resolution traces,
         spikes and clock rules), empty when the result carries no raw block.
-    dt:
+    dt : float
         Effective simulation time step in milliseconds.
-    n_steps:
+    n_steps : int
         Number of executed simulation steps.
-    sample_count:
+    sample_count : int
         Number of display samples returned in ``time``.
-    spike_count:
+    spike_count : int
         Number of spikes detected during the simulation.
-    state_variables:
+    state_variables : tuple[str, ...]
         Sorted names of the state variables recorded at every step.
-    raw_included:
+    raw_included : bool
         Whether the raw block carries the full-resolution traces.
-    layout_source:
+    layout_source : str
         Where the state layout came from (``descriptor``, ``equations`` or
         ``undeclared``), empty for a result without a layout.
-    state_custody_complete:
+    state_custody_complete : bool
         Whether every declared variable was recorded and nothing undeclared
         changed during the run.
-    observation_clock:
+    observation_clock : str
         Clock rule of the recorded samples (``post-step``), empty when the
         result carries none.
-    experiment_sha256:
+    experiment_sha256 : str, default=""
         SHA-256 digest of the resolved experiment specification
-        (``studio.experiment-spec.v1``), empty when the result carries none.
-    trial:
+        (``studio.experiment-spec.v2``), empty when the result carries none.
+    trial : str, default=""
         ``replay`` (deterministic replay of a recorded trial) or ``fresh``
         (independent stochastic trial with a drawn seed), empty when absent.
-    evidence_classification:
+    evidence_classification : StudioEvidenceClassification, default="simulation"
         Stable evidence lane label for simulation runs.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Terminal status for this simulation evidence object.
     """
 
@@ -143,11 +143,11 @@ def build_simulation_run_manifest(
 
     Parameters
     ----------
-    source:
+    source : SimulationSource
         Simulation surface that produced the result.
-    request_payload:
+    request_payload : Mapping[str, Any]
         Request body used to run the simulation.
-    result_payload:
+    result_payload : Mapping[str, Any]
         Result payload after classification, without relying on local paths.
 
     Returns

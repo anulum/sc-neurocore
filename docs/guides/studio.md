@@ -754,7 +754,7 @@ simulation accepts a nonzero `bias` only with the `sine` protocol.
   different experiment, and runs it through the public runner — so the time
   step, drive protocol, initial state, parameters and randomness travel with
   the export instead of being guessed from the model's constructor
-- **Replay pack**: a sealed `studio.replay-pack.v3` document with the
+- **Replay pack**: a sealed `studio.replay-pack.v4` document with the
   re-resolvable request, the specification, its identity digest, the complete
   expectation (every spike event, full scalar/vector state samples bound to
   trace digests, initial and final state, drive digest) and the environment
@@ -784,7 +784,7 @@ a subsequent execution or its cache identity.
 Before anything runs, a simulation request (`/api/simulate`,
 `/api/models/simulate`, `/api/multi-simulate`, or the `simulate` kind of
 `/api/analysis/jobs`) is resolved into one `experiment`
-(`studio.experiment-spec.v1`) that the response returns and whose digest keys
+(`studio.experiment-spec.v2`) that the response returns and whose digest keys
 the result cache:
 
 - `model` — class, module SHA-256, descriptor SHA-256 and contract digest,

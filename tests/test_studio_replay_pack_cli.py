@@ -69,7 +69,7 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
     historical = Path(__file__).parent / "fixtures" / f"studio_replay_v2_decimal_{source}.json"
     old_pack = json.loads(historical.read_text(encoding="utf-8"))
     new_pack = build_replay_pack(old_pack["request"])
-    assert new_pack["schema_version"] == "studio.replay-pack.v3"
+    assert new_pack["schema_version"] == "studio.replay-pack.v4"
     assert new_pack["experiment_identity_sha256"] != old_pack["experiment_identity_sha256"]
     exported = tmp_path / "decimal-grid.json"
     exported.write_text(json.dumps(new_pack), encoding="utf-8")

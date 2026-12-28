@@ -44,7 +44,7 @@ from sc_neurocore.studio.experiment_spec import (
     run_model_analysis_sample,
 )
 from sc_neurocore.studio.model_run_contract import ModelInputError
-from sc_neurocore.studio.simulation import MAX_STEPS, simulate
+from sc_neurocore.studio.simulation import simulate
 from sc_neurocore._version import VERSION
 from tests.package_copy import copy_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
@@ -201,7 +201,6 @@ class TestEffectiveConfiguration:
             "n_steps": 50,
             "duration_requested_ms": 5.0,
             "duration_effective_ms": pytest.approx(5.0),
-            "synchronous_limit": MAX_STEPS,
         }
         assert public["initial_state"] == {"v": -65.0, "theta": -50.0}
         assert public["parameters"]["tau_theta"] == 50.0
@@ -314,6 +313,29 @@ class TestEffectiveConfiguration:
         assert info.value.field == "equations"
         with pytest.raises(ModelInputError):
             resolve_model_experiment({"name": ATIF, "protocol": "sawtooth"})
+
+    @pytest.mark.parametrize(
+        "request_fields",
+        [
+            {"name": ATIF, "dt": 0.1, "duration": 0.8, "current": 5.0},
+            {"equations": ["dv/dt = I"], "dt": 0.1, "duration": 0.8, "current": 5.0},
+        ],
+        ids=["model", "equations"],
+    )
+    def test_the_limit_of_the_route_is_no_part_of_the_experiment(
+        self, request_fields: dict[str, Any]
+    ) -> None:
+        """The same eight steps are one experiment for a direct run and for a job."""
+        direct = resolve_experiment(request_fields, max_steps=8)
+        job = resolve_experiment(request_fields, max_steps=JOB_MAX_STEPS)
+        assert direct.n_steps == 8
+        assert direct.public == job.public
+        assert run_experiment(direct) == run_experiment(job)
+        with pytest.raises(ExperimentRejected, match="8 steps") as refused:
+            resolve_experiment(request_fields, max_steps=7)
+        assert refused.value.field == "duration"
+        longer = resolve_experiment({**request_fields, "duration": 0.9})
+        assert longer.experiment_sha256 != direct.experiment_sha256
 
     def test_oversized_synchronous_run_is_refused_not_shortened(self) -> None:
         """Route oversized runs to jobs and refuse durations without one complete step."""

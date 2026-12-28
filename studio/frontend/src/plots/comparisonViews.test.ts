@@ -202,9 +202,9 @@ describe("drawMultiModelView", () => {
 
   it("says which drive the runs had, that its units are each model's, and that each has its own defaults", () => {
     const driven = (name: string) => completedRun({ v: [-65, -60] }, { model_name: name, experiment: {
-      schema_version: "studio.experiment-spec.v1", source: "model", model: { name },
+      schema_version: "studio.experiment-spec.v2", source: "model", model: { name },
       numerical: { method: "euler", family: "explicit", dt: 0.1, dt_source: "request", substeps: 1, time_unit: "ms" },
-      steps: { n_steps: 2, duration_requested_ms: 0.2, duration_effective_ms: 0.2, synchronous_limit: 100 },
+      steps: { n_steps: 2, duration_requested_ms: 0.2, duration_effective_ms: 0.2 },
       parameters: {}, initial_state: { v: -65 }, initial_state_source: "model",
       protocol: { kind: "constant", current: 10, frequency_hz: null },
       randomness: { kind: "none", seed: null, seed_source: "none", trial: "replay", effective_trial: "replay", generator: null },

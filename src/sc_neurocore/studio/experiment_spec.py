@@ -87,7 +87,8 @@ from sc_neurocore.studio.simulation import (
 )
 from sc_neurocore.studio.state_layout import declared_state
 
-EXPERIMENT_SCHEMA_VERSION = "studio.experiment-spec.v1"
+#: Version 1 also held the step limit of the route that resolved the request.
+EXPERIMENT_SCHEMA_VERSION = "studio.experiment-spec.v2"
 JOB_MAX_STEPS = 2_000_000
 SIMULATION_JOB_ROUTE = "POST /api/analysis/jobs"
 DEFAULT_NOISE_SEED = 0
@@ -145,7 +146,7 @@ class ExperimentRejected(AuthoredRefusal):
         Request field that failed.
     reason : str
         Deliberately authored reason; never generated exception text.
-    execution_mode : {"refused", "job_required"}
+    execution_mode : ExecutionMode, default="refused"
         ``job_required`` when the run is valid but too large for the
         synchronous route and must be submitted as a job.
     """
@@ -230,7 +231,7 @@ class ExperimentSpec:
         dt: float,
         duration_ms: float,
     ) -> None:
-        """Snapshot inputs without retaining mutable aliases to callers or exports."""
+        # The JSON text keeps no mutable alias to the caller or to an export.
         object.__setattr__(self, "source", source)
         object.__setattr__(self, "_public_json", json.dumps(public, allow_nan=False))
         object.__setattr__(self, "_run_kwargs_json", json.dumps(run_kwargs, allow_nan=False))
@@ -578,16 +579,21 @@ def resolve_model_experiment(
 
     Parameters
     ----------
-    request : mapping
+    request : Mapping[str, Any]
         The fields of :data:`MODEL_REQUEST_FIELDS`; only ``name`` is required.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Positive integer step limit for this caller. A larger run is rejected
         with ``execution_mode = job_required`` when a job can answer the request.
-    legacy_clock : bool
+    legacy_clock : bool, default=False
         Restore the sampling convention of a sealed v1 or v2 replay only.
     has_job : bool, default=True
         Whether a job can answer the request, so that a run above ``max_steps`` is
         referred to it.
+
+    Returns
+    -------
+    ExperimentSpec
+        Validated numerical settings and execution inputs.
 
     Raises
     ------
@@ -619,7 +625,6 @@ def resolve_model_experiment(
             "n_steps": n_steps,
             "duration_requested_ms": duration,
             "duration_effective_ms": n_steps * inputs.step_ms,
-            "synchronous_limit": max_steps,
         },
         "parameters": inputs.effective_parameters(),
         "initial_state": {spec.name: spec.declared_init for spec in declared},
@@ -829,22 +834,27 @@ def resolve_ode_experiment(
 
     Parameters
     ----------
-    request : mapping
+    request : Mapping[str, Any]
         The fields of :data:`ODE_REQUEST_FIELDS`; only ``equations`` is required.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Positive integer limit on the number of complete time steps.
-    legacy_clock : bool
+    legacy_clock : bool, default=False
         Restore the sampling convention of a sealed v1 or v2 replay only.
     has_job : bool, default=True
         Whether a job can answer the request, so that a run above ``max_steps`` is
         referred to it.
 
+    Returns
+    -------
+    ExperimentSpec
+        Validated numerical settings and execution inputs.
+
     Raises
     ------
     ExperimentRejected
         A field that no equation run uses, an unparsable equation, two names that an
-        equation reads as one, crossings asked for beside a reset, a seed on noise-free equations, no complete step or an
-        oversized run.
+        equation reads as one, crossings asked for beside a reset, a seed on
+        noise-free equations, no complete step or an oversized run.
     """
     max_steps = _experiment_limit(max_steps)
     _require_known_fields(request, ODE_REQUEST_FIELDS)
@@ -938,7 +948,6 @@ def resolve_ode_experiment(
             "n_steps": n_steps,
             "duration_requested_ms": duration,
             "duration_effective_ms": n_steps * dt,
-            "synchronous_limit": max_steps,
         },
         "parameters": params,
         "initial_state": initial_state,
@@ -989,12 +998,12 @@ def resolve_experiment(
 
     Parameters
     ----------
-    request : mapping
+    request : Mapping[str, Any]
         The fields of :data:`ODE_REQUEST_FIELDS` when it has ``equations``, else those of
         :data:`MODEL_REQUEST_FIELDS`.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Positive integer limit on the number of complete time steps.
-    legacy_clock : bool
+    legacy_clock : bool, default=False
         Restore the sampling convention of a sealed v1 or v2 replay only.
     has_job : bool, default=True
         Whether a job can answer the request, so that a run above ``max_steps`` is
@@ -1077,6 +1086,16 @@ def require_first_step(spec: ExperimentSpec) -> None:
 
 def run_experiment(spec: ExperimentSpec) -> dict[str, Any]:
     """Execute a resolved experiment and attach its specification to the result.
+
+    Parameters
+    ----------
+    spec : ExperimentSpec
+        The experiment to run.
+
+    Returns
+    -------
+    dict[str, Any]
+        The result of the run, with the public specification under ``experiment``.
 
     Raises
     ------
