@@ -718,6 +718,30 @@ test("at twice the zoom the page does not scroll sideways", async ({ page }) => 
 });
 
 for (const width of [1280, 640]) {
+  test(`no view lets the page be scrolled past its end in a window of ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openWorkbench(page);
+    /** How far the page goes on below the frame that holds all of it. */
+    const beyond = () => page.evaluate(() => {
+      const frame = document.querySelector(".studio");
+      if (frame === null) throw new Error("The page has no frame.");
+      const { scrollHeight, scrollTop } = document.documentElement;
+      return scrollHeight - Math.ceil(frame.getBoundingClientRect().bottom + scrollTop);
+    });
+    const found: Record<string, number> = {};
+    let opened = 0;
+    for (const tab of await page.getByRole("tab").all()) {
+      if (await tab.isDisabled()) continue;
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      opened += 1;
+      const pixels = await beyond();
+      if (pixels > 0) found[await tab.innerText()] = pixels;
+    }
+    expect(opened).toBeGreaterThan(15);
+    expect(found).toEqual({});
+  });
+
   test(`every model in the library shows its whole name and its badges in a window of ${width} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await openWorkbench(page);

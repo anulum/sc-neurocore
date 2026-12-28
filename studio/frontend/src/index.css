@@ -888,6 +888,10 @@ div.auth-control {
   flex-direction: column;
   border-right: 1px solid var(--border);
   overflow-y: auto;
+  /* A text in it that only a screen reader gets stands outside the flow. It
+     has to scroll with the panel: placed by the page, it made the page as long
+     as the whole panel, and the page could be scrolled into empty space. */
+  position: relative;
 }
 
 .panel-section {
