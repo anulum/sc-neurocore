@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -24,8 +25,10 @@ import numpy as np
 import pytest
 
 from tests.engine_requirement import require_engine
-from tests.mpi_ranks import RUN_ON_MPI, RankRun, run_ranks
+from tests.mpi_ranks import RUN_ON_MPI, RankRun, run_ranks, start_ranks
 from tools.host_limits import time_limit
+
+TUTORIAL = Path(__file__).resolve().parents[1] / "docs/tutorials/36_mpi_distributed.md"
 
 
 @pytest.mark.parametrize("ranks", [1, 2, 3])
@@ -257,3 +260,18 @@ def test_without_an_mpi_library_the_package_loads_and_the_backend_says_so(tmp_pa
         ),
         "cause": "RuntimeError",
     }
+
+
+@pytest.mark.parametrize("ranks", [1, 3])
+def test_the_program_of_the_tutorial_prints_what_the_page_states(
+    tmp_path: Path, ranks: int
+) -> None:
+    """The page says that the output does not depend on the number of ranks."""
+    page = TUTORIAL.read_text(encoding="utf-8")
+    source = re.findall(r"^```python\n(.*?)^```$", page, re.M | re.S)[0]
+    stated = re.findall(r"^```text\n(.*?)^```$", page, re.M | re.S)[0]
+    program = tmp_path / "ring.py"
+    program.write_text(source, encoding="utf-8")
+    finished = start_ranks(ranks, str(program))
+    assert finished.returncode == 0, finished.stderr
+    assert finished.stdout == stated

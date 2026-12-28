@@ -342,7 +342,8 @@ mpirun -np 4 python my_large_network.py
 ```
 
 In the script, build the network as above and run it with `network.run(duration=1.0, backend="mpi")`. The
-populations are then distributed over the processes.
+populations are then distributed over the processes; [Tutorial 36](../tutorials/36_mpi_distributed.md) shows
+a complete program.
 
 ## What's Next?
 

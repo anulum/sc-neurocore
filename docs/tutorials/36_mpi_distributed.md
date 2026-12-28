@@ -39,16 +39,17 @@ if any(monitor.count for monitor in monitors):
 spikes of the groups: [52, 694, 77, 895]
 ```
 
-`HAS_MPI` is true when the package `mpi4py` is installed. Then the program runs on as many processes as you start:
+`HAS_MPI` is true when the package `mpi4py` is installed and finds an MPI library. Then the program runs on as many
+processes as you start:
 
 ```bash
 sudo apt install openmpi-bin libopenmpi-dev   # Debian and Ubuntu; other systems have a package of Open MPI or MPICH
-pip install mpi4py
+pip install "sc-neurocore[mpi]"
 mpirun -np 2 python ring.py
 ```
 
-One process or two give the same four numbers. Every process runs the whole program, but only the first one, rank 0,
-receives the spikes. That is why the last lines ask whether there are any.
+Any number of processes gives the same four numbers. Every process runs the whole program, but only the first one,
+rank 0, receives the spikes. That is why the last lines ask whether there are any.
 
 ## 2. Who does what
 
@@ -67,6 +68,10 @@ This has consequences:
   processes.
 - **A message has one byte for each neuron**, whether it fires or not.
 - **Memory is not shared out.** Every process builds the whole network with all its connections.
+- **Each neuron draws its own noise.** A model that draws from the global generator of NumPy gives other numbers with
+  another number of processes.
+- **The Rust engine needs no switch.** A process steps its populations with it when all of them are models of the
+  engine with their default parameters and in their first state; in Python otherwise, as here.
 
 The repository has no record of the speed with several processes. Measure it with your own network: run it with one
 process, then with two and four, and compare.
@@ -78,7 +83,8 @@ process, then with two and four, and compare.
 - input objects (`PoissonInput`, `StepCurrent`, `TimedArray`),
 - projections that learn (`plasticity="stdp"`),
 - a `StateMonitor`, or observers of single steps,
-- `spike_gating` or `fim_lambda`.
+- `spike_gating` or `fim_lambda`,
+- on several processes, a model whose neurons hold something that cannot leave a process, such as an open file.
 
 It names the reason:
 
@@ -97,8 +103,9 @@ except NotImplementedError as reason:
 embedded stimuli are not supported by the MPI backend; use backend='python' or provide rank-local currents externally
 ```
 
-`SpikeMonitor` and `RateMonitor` work and are filled on rank 0. After the run each process knows the potentials of
-its own populations only.
+`SpikeMonitor` and `RateMonitor` work and are filled on rank 0. After the run every process holds the state of all
+populations, so the network can go on, with this backend or with another one. An error in one process ends the run in
+all of them.
 
 ## 4. On a cluster
 
@@ -118,6 +125,6 @@ srun python ring.py
 
 ## Further reading
 
-- [Network](../api/network.md) lists the parameters.
+- [Network](../api/network.md) lists the parameters, and [MPI runner](../api/mpi_runner.md) the steps of a run.
 - [Tutorial 05: Rust Engine Performance](05_rust_engine_performance.md) is the other way to more speed.
 - The [documentation of mpi4py](https://mpi4py.readthedocs.io/) says how to install it for other systems.

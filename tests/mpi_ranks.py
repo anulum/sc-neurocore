@@ -68,11 +68,49 @@ class RankRun:
     ranks: list[Any]
 
 
-def run_ranks(ranks: int, case: str, folder: Path, program: Path = NETWORK_RANKS) -> RankRun:
-    """Run one case of a program on *ranks* MPI ranks.
+def start_ranks(ranks: int, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a Python program on *ranks* MPI ranks and return how it ended.
 
     The test is skipped where the launcher or ``mpi4py`` is missing. The launcher
     ends all ranks when the time limit is over, so a run that hangs is an error.
+
+    Parameters
+    ----------
+    ranks : int
+        Number of processes.
+    *arguments : str
+        The path of the program and its arguments.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        Exit status of the launcher and what it and the ranks printed.
+    """
+    pytest.importorskip("mpi4py")
+    launcher = shutil.which("mpirun")
+    if launcher is None:
+        pytest.skip("mpirun is not on the PATH: install openmpi-bin")
+    # Open MPI reads its options from the environment too; other launchers ignore these.
+    environment = {
+        **os.environ,
+        "OMPI_ALLOW_RUN_AS_ROOT": "1",
+        "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM": "1",
+        "OMPI_MCA_rmaps_base_oversubscribe": "1",
+        "OMPI_MCA_hwloc_base_binding_policy": "none",
+        "OMPI_MCA_mpi_yield_when_idle": "1",
+    }
+    return subprocess.run(
+        [launcher, "-n", str(ranks), sys.executable, *arguments],
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=time_limit(60),
+        check=False,
+    )
+
+
+def run_ranks(ranks: int, case: str, folder: Path, program: Path = NETWORK_RANKS) -> RankRun:
+    """Run one case of a program on *ranks* MPI ranks.
 
     Parameters
     ----------
@@ -90,28 +128,7 @@ def run_ranks(ranks: int, case: str, folder: Path, program: Path = NETWORK_RANKS
     RankRun
         Exit status, output and the record of each rank.
     """
-    pytest.importorskip("mpi4py")
-    launcher = shutil.which("mpirun")
-    if launcher is None:
-        pytest.skip("mpirun is not on the PATH: install openmpi-bin")
-    # Open MPI reads its options from the environment too; other launchers ignore these.
-    environment = {
-        **os.environ,
-        "OMPI_ALLOW_RUN_AS_ROOT": "1",
-        "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM": "1",
-        "OMPI_MCA_rmaps_base_oversubscribe": "1",
-        "OMPI_MCA_hwloc_base_binding_policy": "none",
-        "OMPI_MCA_mpi_yield_when_idle": "1",
-    }
-    command = [launcher, "-n", str(ranks), sys.executable, str(program), case, str(folder)]
-    finished = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        env=environment,
-        timeout=time_limit(60),
-        check=False,
-    )
+    finished = start_ranks(ranks, str(program), case, str(folder))
     records = [folder / f"rank_{rank}.json" for rank in range(ranks)]
     return RankRun(
         finished.returncode,
