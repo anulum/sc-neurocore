@@ -57,7 +57,7 @@ class FrozenNeuron:
     history: list[float] = field(default_factory=list)
 
     def step(self, current: float) -> int:
-        """Remember the input."""
+        """Append the input to the history."""
         self.history.append(current)
         return 0
 
@@ -136,7 +136,7 @@ class KeepingNeuron:
         self.v = 0.0
 
     def step(self, current: float) -> int:
-        """Add the bent input."""
+        """Add the bent input to the state."""
         self.v += self.shape(current)
         return 0
 
@@ -195,7 +195,7 @@ class CachingNeuron:
         self.unit = "mV"
 
     def step(self, current: float) -> int:
-        """Add the input."""
+        """Add the input to the state."""
         self.v += current
         return 0
 

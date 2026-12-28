@@ -31,6 +31,7 @@ def _sensory_vector(agent: SwarmAgent, *, chemical: float = 0.0) -> FloatArray:
 
 
 def test_agent_config_rejects_invalid_runtime_domains() -> None:
+    """The refusal names the setting that is out of its range."""
     with pytest.raises(ValueError, match="n_sensory"):
         AgentConfig(n_sensory=0)
     with pytest.raises(ValueError, match="membrane_decay"):
@@ -42,11 +43,13 @@ def test_agent_config_rejects_invalid_runtime_domains() -> None:
 
 
 def test_agent_rejects_invalid_identifier() -> None:
+    """An agent has no negative number."""
     with pytest.raises(ValueError, match="agent_id"):
         SwarmAgent(AgentConfig(n_hidden=4), agent_id=-1)
 
 
 def test_agent_think_rejects_malformed_sensory_without_mutating_state() -> None:
+    """A sensory value that is no number leaves the agent as it was."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=1))
     membrane_before = agent.membrane.copy()
     rates_before = agent.firing_rate.copy()
@@ -63,6 +66,7 @@ def test_agent_think_rejects_malformed_sensory_without_mutating_state() -> None:
 
 
 def test_agent_think_rejects_wrong_size_and_non_numeric_sensory() -> None:
+    """The input has one number per sensor."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=2))
 
     with pytest.raises(ValueError, match="sensory"):
@@ -72,6 +76,7 @@ def test_agent_think_rejects_wrong_size_and_non_numeric_sensory() -> None:
 
 
 def test_agent_think_rejects_non_finite_candidate_state_without_mutating() -> None:
+    """A membrane that would overflow is refused and not stored."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=2))
     agent.weights = np.full(agent.n_weights, np.finfo(np.float64).max, dtype=np.float64)
     membrane_before = agent.membrane.copy()
@@ -85,6 +90,7 @@ def test_agent_think_rejects_non_finite_candidate_state_without_mutating() -> No
 
 
 def test_agent_think_uses_full_sensory_vector_and_clamps_chemical_output() -> None:
+    """Speed, turn and chemical output stay in their ranges."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, max_speed=1.5, seed=2))
     speed, turn = agent.think(_sensory_vector(agent, chemical=2.0))
 
@@ -94,6 +100,7 @@ def test_agent_think_uses_full_sensory_vector_and_clamps_chemical_output() -> No
 
 
 def test_agent_weights_reject_malformed_vectors_without_mutating() -> None:
+    """Weights of another shape, size or kind leave the old ones in place."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=3))
     original = agent.weights.copy()
 
@@ -112,6 +119,7 @@ def test_agent_weights_reject_malformed_vectors_without_mutating() -> None:
 
 
 def test_agent_reset_rejects_invalid_arena_without_mutating_state() -> None:
+    """A refused arena leaves the position and the heading."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=4))
     agent.reset(np.random.default_rng(10), width=10.0, height=5.0)
     position_before = agent.position.copy()
@@ -129,6 +137,7 @@ def test_agent_reset_rejects_invalid_arena_without_mutating_state() -> None:
 
 
 def test_agent_reset_default_rng_preserves_weight_vector() -> None:
+    """A reset draws a place inside the arena and keeps the weights."""
     agent = SwarmAgent(AgentConfig(n_hidden=4, seed=4))
     weights_before = agent.weights.copy()
 
@@ -142,6 +151,7 @@ def test_agent_reset_default_rng_preserves_weight_vector() -> None:
 
 
 def test_evolver_config_rejects_invalid_domains() -> None:
+    """The refusal names the setting, and a small population has fewer elites."""
     with pytest.raises(ValueError, match="pop_size"):
         EvolverConfig(pop_size=0)
     with pytest.raises(ValueError, match="n_elite"):
@@ -161,6 +171,7 @@ def test_evolver_config_rejects_invalid_domains() -> None:
 
 
 def test_evolver_rejects_malformed_individual_weights() -> None:
+    """An individual with a weight that is no number is not evaluated."""
     cfg = EvolverConfig(
         pop_size=4,
         n_elite=2,
@@ -178,6 +189,7 @@ def test_evolver_rejects_malformed_individual_weights() -> None:
 
 
 def test_evolver_generation_rejects_non_finite_mutation_result() -> None:
+    """A mutation that overflows ends the generation."""
     cfg = EvolverConfig(
         pop_size=2,
         n_elite=1,
@@ -195,6 +207,7 @@ def test_evolver_generation_rejects_non_finite_mutation_result() -> None:
 
 
 def test_evolver_runs_with_fields_and_returns_best_weight_copy() -> None:
+    """One generation has one finite fitness, and the caller gets a copy."""
     cfg = EvolverConfig(
         pop_size=4,
         n_elite=2,
@@ -241,6 +254,7 @@ def test_the_best_weights_belong_to_the_best_fitness() -> None:
 
 
 def test_evolver_run_rejects_negative_generation_count() -> None:
+    """A negative number of generations is refused."""
     cfg = EvolverConfig(
         pop_size=4,
         n_elite=2,

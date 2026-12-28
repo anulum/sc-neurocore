@@ -817,7 +817,7 @@
 "src/sc_neurocore/sleep/circadian_optimizer.py" = { D100 = 1, DOC102 = 1, DOC103 = 1 }
 "src/sc_neurocore/sleep/protocol_library.py" = { D100 = 1, DOC605 = 2 }
 "src/sc_neurocore/sleep/report_generator.py" = { D100 = 1, DOC605 = 1 }
-"src/sc_neurocore/sleep/sleep_optimizer.py" = { D100 = 1, DOC102 = 1, DOC103 = 1, DOC605 = 1 }
+"src/sc_neurocore/sleep/sleep_optimizer.py" = { DOC102 = 1, DOC103 = 1, DOC605 = 1 }
 "src/sc_neurocore/snn_optimizer/passes.py" = { DOC105 = 3, DOC203 = 1 }
 "src/sc_neurocore/spatial/representations.py" = { D100 = 1, D102 = 2, D105 = 1, D200 = 1, D205 = 2, D401 = 1 }
 "src/sc_neurocore/spatial/transformer_3d.py" = { D100 = 1, D105 = 1, D205 = 2 }

@@ -6,9 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Closed-loop sleep optimisation engine
 
-from __future__ import annotations
-from typing import Any, Optional
-
 """Closed-loop sleep optimisation engine.
 
 Combines the sleep-stage detector, a selected protocol, and an adaptive
@@ -16,7 +13,9 @@ audio pipeline into a tick-by-tick optimiser that tracks stage progression,
 detects unwanted awakenings, and triggers re-induction sequences.
 """
 
+from __future__ import annotations
 
+from typing import Any, Optional
 from dataclasses import dataclass, field
 from typing import Dict, List
 
