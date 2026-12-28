@@ -24,7 +24,7 @@ Platform            Latency   Throughput      Power     Energy Notes
                        (ms)      (inf/s)       (mW)       (nJ)
 ---------------------------------------------------------------------------
 fpga_artix7            0.01     193798.4       7.63      39.39 fits, 69% of the LUTs, at 100 MHz
-fpga_ice40             0.01     193798.4      48.96     252.63 exceeds the LUT budget, 1771% of the LUTs, at 100 MHz (no routed layer reached more than 36 MHz)
+fpga_ice40             0.01     193798.4      49.87     257.30 exceeds the LUT budget, 1804% of the LUTs, at 100 MHz (no routed layer reached more than 34 MHz)
 rust                   0.42       2381.0   10000.00 4200000.00 assumes 0.1 µs per neuron and step
 python                 4.20        238.1   10000.00 42000000.00 assumes 1 µs per neuron and step
 ```
@@ -44,10 +44,10 @@ fpga_artix7   5.16 µs   39.4 nJ
              fits, 69% of the LUTs, at 100 MHz
 fpga_zynq     5.16 µs   39.4 nJ
              fits, 82% of the LUTs, at 100 MHz
-fpga_ecp5     5.16 µs   87.4 nJ
-             exceeds the multiplier budget, 84% of the LUTs, at 100 MHz (no routed layer reached more than 38 MHz)
-fpga_ice40    5.16 µs  252.6 nJ
-             exceeds the LUT budget, 1771% of the LUTs, at 100 MHz (no routed layer reached more than 36 MHz)
+fpga_ecp5     5.16 µs   86.6 nJ
+             exceeds the multiplier budget, 83% of the LUTs, at 100 MHz (no routed layer reached more than 39 MHz)
+fpga_ice40    5.16 µs  257.3 nJ
+             exceeds the LUT budget, 1804% of the LUTs, at 100 MHz (no routed layer reached more than 34 MHz)
 ```
 
 A name that is not known gives a row that says so, and no error:
