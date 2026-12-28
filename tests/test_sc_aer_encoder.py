@@ -15,6 +15,8 @@ import subprocess
 
 import pytest
 
+from tools.host_limits import time_limit
+
 
 @pytest.mark.parametrize("neurons", [4, 128])
 @pytest.mark.parametrize("timestamp_width", [8, 16])
@@ -40,12 +42,12 @@ def test_encoder_emits_each_pending_address_once_with_clocked_priority(
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert compiled.returncode == 0, compiled.stdout + compiled.stderr
     simulated = subprocess.run(
-        ["vvp", str(image)], capture_output=True, text=True, timeout=30, check=False
+        ["vvp", str(image)], capture_output=True, text=True, timeout=time_limit(30), check=False
     )
     assert simulated.returncode == 0, simulated.stdout + simulated.stderr
     assert f"PASS N={neurons} cases={neurons + 20}" in simulated.stdout

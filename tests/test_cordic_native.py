@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.compiler import emit_cordic_c, emit_cordic_rust, evaluate_cordic
+from tools.host_limits import time_limit
 
 
 def _operands(width: int, fraction: int) -> list[tuple[int, int]]:
@@ -101,14 +102,16 @@ fn main() {{
 
 def _build_and_read(tmp_path: Path, command: list[str], output: str) -> list[int]:
     """Build a native executable and decode its actual result codes."""
-    subprocess.run(command, cwd=tmp_path, check=True, capture_output=True, text=True, timeout=90)
+    subprocess.run(
+        command, cwd=tmp_path, check=True, capture_output=True, text=True, timeout=time_limit(90)
+    )
     result = subprocess.run(
         [str(tmp_path / output)],
         cwd=tmp_path,
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return [int(line) for line in result.stdout.splitlines()]
 

@@ -36,11 +36,13 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.equation_random import RandomDraws
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
 from tests.test_folded_datapath import _dual_testbench
+from tools.host_limits import time_limit
 
 
 def _traces(
     neuron: EquationNeuron, dw: int, fr: int, steps: int
 ) -> tuple[list[list[str]], list[list[str]]]:
+    """Compare the generated random draws of the RTL and C kernels."""
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         (tmp / "m.v").write_text(compile_to_verilog(neuron, "m", dw, fr))
@@ -49,11 +51,15 @@ def _traces(
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(neuron, "m", data_width=dw, fraction=fr)
@@ -70,11 +76,11 @@ def _traces(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     return rtl, c
@@ -185,11 +191,11 @@ def test_rust_kernel_draws_what_the_c_kernel_draws() -> None:
             ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         rust = _rows(
             subprocess.run(
-                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     rtl, c = _traces(neuron, 32, 16, 80)
@@ -237,10 +243,14 @@ def test_folded_pe_draws_what_the_module_draws() -> None:
             + [str(tmp / f) for f in ("inst.v", "pe.v", "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+            ["vvp", str(tmp / "s")],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         ).stdout
     match = re.search(r"MISMATCHES=(\d+) SPIKES=(\d+)", out)
     assert match, out
@@ -257,11 +267,15 @@ def _rtl(neuron: EquationNeuron, source: str, clocks: int, dw: int, fr: int) -> 
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         return _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
 

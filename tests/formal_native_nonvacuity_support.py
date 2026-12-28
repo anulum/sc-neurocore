@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import errno
 import json
+from math import ceil
 import os
 import socket
 from pathlib import Path
@@ -24,6 +25,7 @@ from typing import TYPE_CHECKING
 
 from tools.formal_evidence_validation import digest, object_fields, read_object
 from tools.formal_log_normalization import NORMALIZER_ID, normalize_native_log
+from tools.host_limits import time_limit
 
 if TYPE_CHECKING:
     from tests.formal_native_evidence_support import NativeEvidence
@@ -58,8 +60,13 @@ def read_cgroup_file(cgroup: Path, name: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The file content, or None when the cgroup no longer exists.
+
+    Raises
+    ------
+    OSError
+        If a read fails for a reason other than cgroup removal.
     """
     try:
         return (cgroup / name).read_text()
@@ -76,7 +83,7 @@ def collect_native_audit(evidence: NativeEvidence, *, resource_parent: bool = Fa
     ----------
     evidence : NativeEvidence
         Actual primary fixture whose original prepared model is retained.
-    resource_parent : bool, optional
+    resource_parent : bool, default=False
         Audit prepared assertions after a real resource stop, without asserting PASS.
     """
     from tests.formal_native_evidence_support import _state
@@ -86,6 +93,7 @@ def collect_native_audit(evidence: NativeEvidence, *, resource_parent: bool = Fa
     control = ["sudo", "systemctl"] if hosted else ["systemctl", "--user"]
     launcher = ["sudo", "systemd-run"] if hosted else ["systemd-run", "--user"]
     unit = "scn-formal-enable-test-" + uuid.uuid4().hex + ".service"
+    stop_grace = ceil(time_limit(5))
     command = [
         *launcher,
         "--unit=" + unit,
@@ -94,7 +102,7 @@ def collect_native_audit(evidence: NativeEvidence, *, resource_parent: bool = Fa
         "--property=MemoryMax=" + str(policy.memory_bytes),
         "--property=MemorySwapMax=0",
         "--property=RuntimeMaxSec=" + str(policy.timeout_seconds) + "s",
-        "--property=TimeoutStopSec=5s",
+        f"--property=TimeoutStopSec={stop_grace}s",
         "--property=KillMode=control-group",
         "--property=MemoryAccounting=yes",
         "--property=RemainAfterExit=yes",
@@ -124,8 +132,8 @@ def collect_native_audit(evidence: NativeEvidence, *, resource_parent: bool = Fa
     peak = 0
     events: dict[str, int] = {}
     try:
-        subprocess.run(command, capture_output=True, text=True, check=True, timeout=15)
-        deadline = time.monotonic() + policy.timeout_seconds + 5
+        subprocess.run(command, capture_output=True, text=True, check=True, timeout=time_limit(15))
+        deadline = time.monotonic() + policy.timeout_seconds + stop_grace
         while True:
             state = _state(control, unit)
             if state["ControlGroup"]:
@@ -175,7 +183,9 @@ def collect_native_audit(evidence: NativeEvidence, *, resource_parent: bool = Fa
             "invocation_id": state["InvocationID"],
         }
     finally:
-        subprocess.run([*control, "stop", unit], capture_output=True, check=True, timeout=15)
+        subprocess.run(
+            [*control, "stop", unit], capture_output=True, check=True, timeout=time_limit(15)
+        )
         closing = _state(control, unit)
         assert closing["ActiveState"] in ("inactive", "failed") and closing["MainPID"] == "0"
         assert cgroup is None or not (read_cgroup_file(cgroup, "cgroup.procs") or "").split()
@@ -236,7 +246,7 @@ def bind_audit(root: Path) -> dict[str, object]:
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Separate artifact and review references for native contract controls.
     """
     artifact_path = root / "nonvacuity.json"

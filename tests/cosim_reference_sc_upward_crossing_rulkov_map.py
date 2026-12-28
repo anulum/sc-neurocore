@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 
 def sc_upward_crossing_rulkov_q1616_trace(
@@ -65,14 +66,14 @@ def sc_upward_crossing_rulkov_q1616_trace(
             ["iverilog", "-g2012", "-o", str(output_path), str(rtl_path), str(testbench_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(output_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     scale = float(1 << 16)

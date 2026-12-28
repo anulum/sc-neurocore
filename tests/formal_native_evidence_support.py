@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+from math import ceil
 import os
 import pwd
 from pathlib import Path
@@ -36,6 +37,7 @@ from tests.formal_native_nonvacuity_support import (
     collect_native_audit,
     read_cgroup_file,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = Path("hdl/formal/catalogue/sc_mccullochpittsneuron.sby")
@@ -50,7 +52,7 @@ def copy_identity_conversion(source: Path, repository: Path, entry: dict[str, ob
         Checkout containing the actual independently reviewed public records.
     repository : Path
         Isolated test repository whose other source and review files are copied.
-    entry : dict of str to object
+    entry : dict[str, object]
         Actual indexed receipt with its optional identity conversion binding.
     """
     if "identity_conversion" not in entry:
@@ -70,7 +72,7 @@ def copy_identity_conversion(source: Path, repository: Path, entry: dict[str, ob
 class NativeEvidence:
     """Retain real result files and the policy used by their qualification.
 
-    Parameters
+    Attributes
     ----------
     repository : Path
         Copied unchanged tracked job and collected native evidence.
@@ -78,7 +80,7 @@ class NativeEvidence:
         Explicit local qualification profile and bounded service limits.
     provenance : str
         Actual SDK provenance.
-    solvers : dict of str to Path
+    solvers : dict[str, Path]
         Actual solver executables.
     """
 
@@ -92,7 +94,7 @@ class NativeEvidence:
 
         Returns
         -------
-        dict of str to object
+        dict[str, object]
             Index entry for this test-only case. This fixture metadata is
             explicitly not an independent production attestation.
         """
@@ -151,14 +153,14 @@ def _state(control: list[str], unit: str) -> dict[str, str]:
 
     Parameters
     ----------
-    control : list of str
+    control : list[str]
         System or user systemctl invocation.
     unit : str
         Owned transient service.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Actual native service properties.
     """
     fields = (
@@ -177,30 +179,14 @@ def _state(control: list[str], unit: str) -> dict[str, str]:
         "MemorySwapMax",
     )
     command = [*control, "show", unit, *[f"--property={name}" for name in fields]]
-    result = subprocess.run(command, capture_output=True, text=True, check=True, timeout=15)
+    result = subprocess.run(
+        command, capture_output=True, text=True, check=True, timeout=time_limit(15)
+    )
     return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
 
 
-def collect_native(
-    repository: Path, *, cover_mode: bool = False, named_default: bool = False
-) -> NativeEvidence:
-    """Prove an unchanged tiny tracked job inside a real finite cgroup.
-
-    Parameters
-    ----------
-    repository : Path
-        Empty owned fixture directory.
-    cover_mode : bool, optional
-        Run the same reset property as a real native reachability task.
-    named_default : bool, optional
-        Use a declared task named default with task-conditional options.
-
-    Returns
-    -------
-    NativeEvidence
-        Real PASS, log, actual monotonic wall, cgroup peak and closed process tree.
-        Its 128 MiB, sixty-second local policy must fail the production policy.
-    """
+def _prepare_job(repository: Path, cover_mode: bool, named_default: bool) -> None:
+    """Copy the tracked job and apply the requested proof mode and task naming."""
     directory = repository / JOB.parent
     directory.mkdir(parents=True)
     for suffix in (".sby", ".v", "_formal.v"):
@@ -222,17 +208,44 @@ def collect_native(
             .replace("depth ", "default: depth ")
             .replace("smtbmc z3", "default: smtbmc z3")
         )
+
+
+def collect_native(
+    repository: Path, *, cover_mode: bool = False, named_default: bool = False
+) -> NativeEvidence:
+    """Prove an unchanged tiny tracked job inside a real finite cgroup.
+
+    Parameters
+    ----------
+    repository : Path
+        Empty owned fixture directory.
+    cover_mode : bool, default=False
+        Run the same reset property as a real native reachability task.
+    named_default : bool, default=False
+        Use a declared task named default with task-conditional options.
+
+    Returns
+    -------
+    NativeEvidence
+        Real PASS, log, actual monotonic wall, cgroup peak and closed process tree.
+        The 128 MiB local policy must fail production qualification.
+    """
+    _prepare_job(repository, cover_mode, named_default)
     inputs = resolve_job(repository, JOB)
     yosys, sby, z3 = (_tool(name) for name in ("yosys", "sby", "z3"))
     provenance = (yosys.parent.parent / "PROVENANCE.txt").read_text()
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
     control = ["sudo", "systemctl"] if hosted else ["systemctl", "--user"]
     launcher = ["sudo", "systemd-run"] if hosted else ["systemd-run", "--user"]
+    # Admit the budget once. The supervisor and the receipt must agree even
+    # when the load changes during the proof.
+    runtime = ceil(time_limit(60))
     policy = EvidencePolicy(
-        "local qualification", 128 * 1024**2, 60, "local qualification", 128 * 1024**2, 60
+        "local qualification", 128 * 1024**2, runtime, "local qualification", 128 * 1024**2, runtime
     )
     unit = "scn-formal-receipt-test-" + uuid.uuid4().hex + ".service"
     log = repository / "native.log"
+    stop_grace = ceil(time_limit(5))
     command = [
         *launcher,
         "--unit=" + unit,
@@ -240,8 +253,8 @@ def collect_native(
         "--property=WorkingDirectory=" + str(inputs.directory),
         "--property=MemoryMax=" + str(policy.memory_bytes),
         "--property=MemorySwapMax=0",
-        "--property=RuntimeMaxSec=60s",
-        "--property=TimeoutStopSec=5s",
+        f"--property=RuntimeMaxSec={policy.timeout_seconds}s",
+        f"--property=TimeoutStopSec={stop_grace}s",
         "--property=KillMode=control-group",
         "--property=MemoryAccounting=yes",
         "--property=RemainAfterExit=yes",
@@ -257,6 +270,7 @@ def collect_native(
                 "PYTHONPATH",
                 "PYTHONDONTWRITEBYTECODE",
                 "PYTHONPYCACHEPREFIX",
+                "TMPDIR",
             )
             if key in os.environ
         ],
@@ -270,8 +284,8 @@ def collect_native(
     events: dict[str, int] = {}
     cgroup: Path | None = None
     try:
-        subprocess.run(command, capture_output=True, text=True, check=True, timeout=15)
-        deadline = time.monotonic() + 65
+        subprocess.run(command, capture_output=True, text=True, check=True, timeout=time_limit(15))
+        deadline = time.monotonic() + policy.timeout_seconds + stop_grace
         while True:
             state = _state(control, unit)
             if state["ControlGroup"]:
@@ -317,12 +331,18 @@ def collect_native(
             "toolchain": {
                 **source_pins(provenance),
                 "binary_sha256": {"yosys": digest(yosys), "sby": digest(sby)},
-                "yosys_version": subprocess.check_output([str(yosys), "-V"], text=True).strip(),
-                "sby_version": subprocess.check_output([str(sby), "--version"], text=True).strip(),
+                "yosys_version": subprocess.check_output(
+                    [str(yosys), "-V"], text=True, timeout=time_limit(30)
+                ).strip(),
+                "sby_version": subprocess.check_output(
+                    [str(sby), "--version"], text=True, timeout=time_limit(30)
+                ).strip(),
                 "solver": {
                     "name": "z3",
                     "sha256": digest(z3),
-                    "version": subprocess.check_output([str(z3), "--version"], text=True).strip(),
+                    "version": subprocess.check_output(
+                        [str(z3), "--version"], text=True, timeout=time_limit(30)
+                    ).strip(),
                 },
             },
             "measurement": {
@@ -344,7 +364,7 @@ def collect_native(
                 "peak_memory_bytes": peak,
                 "memory_limit_bytes": int(state["MemoryMax"]),
                 "swap_limit_bytes": int(state["MemorySwapMax"]),
-                "time_limit_seconds": 60,
+                "time_limit_seconds": policy.timeout_seconds,
                 "oom_events": {
                     name: events[name] for name in ("oom", "oom_kill", "oom_group_kill")
                 },
@@ -352,7 +372,9 @@ def collect_native(
             },
         }
     finally:
-        subprocess.run([*control, "stop", unit], capture_output=True, check=True, timeout=15)
+        subprocess.run(
+            [*control, "stop", unit], capture_output=True, check=True, timeout=time_limit(15)
+        )
         closing = _state(control, unit)
         assert closing["ActiveState"] == "inactive" and closing["MainPID"] == "0", closing
         assert cgroup is None or not (read_cgroup_file(cgroup, "cgroup.procs") or "").split()

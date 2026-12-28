@@ -19,9 +19,11 @@ import pytest
 
 from sc_neurocore.hdl_gen.online_learning_emitter import OnlineO1LearningEmitter
 from sc_neurocore.learning.online_o1 import OnlineO1Config, OnlineO1Synapse
+from tools.host_limits import time_limit
 
 
 def _simulate(tmp_path: Path, config: OnlineO1Config, body: str, standard: str = "2012") -> str:
+    """Simulate an online learning lane with the requested arithmetic settings."""
     (tmp_path / "lane.v").write_text(OnlineO1LearningEmitter(config=config).generate())
     (tmp_path / "tb.v").write_text(
         "module tb; reg clk=0, rst_n=0, step_en=0, pre_spike=0, post_spike=0; "
@@ -45,14 +47,18 @@ def _simulate(tmp_path: Path, config: OnlineO1Config, body: str, standard: str =
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     (tmp_path / "compile.log").write_text(compiled.stdout + compiled.stderr)
     assert compiled.returncode == 0, compiled.stderr
     assert "SystemVerilog" not in compiled.stderr, compiled.stderr
     result = subprocess.run(
-        ["vvp", str(tmp_path / "sim")], capture_output=True, text=True, timeout=20, check=True
+        ["vvp", str(tmp_path / "sim")],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(20),
+        check=True,
     )
     (tmp_path / "simulation.log").write_text(result.stdout + result.stderr)
     return result.stdout

@@ -26,6 +26,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("rounding", ["truncate", "nearest", "bankers"])
@@ -107,10 +108,10 @@ def test_native_equation_expression_matches_clocked_public_compiler(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observations = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     assert len([line for line in observations if line.startswith("OBS ")]) == len(samples)
     if root := os.environ.get("SCN_IR_CIRCT_RECEIPT_DIR"):

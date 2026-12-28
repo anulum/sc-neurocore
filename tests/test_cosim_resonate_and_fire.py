@@ -31,6 +31,7 @@ from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.resonate_and_fire import ResonateAndFireNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 _DATA_WIDTH = 64
@@ -40,6 +41,8 @@ _Q3232 = Q88(data_width=_DATA_WIDTH, fraction=_FRACTION)
 
 
 class _Config(TypedDict):
+    """Initial state and integration parameters for one resonator trajectory."""
+
     x: float
     y: float
     b: float
@@ -60,17 +63,20 @@ _DRIVES = tuple(3.0 + 0.6 * math.sin(index * 0.11) for index in range(64))
 
 
 def _signed_literal(value: int) -> str:
+    """Format a signed drive for the Q32.32 resonator bench."""
     if value < 0:
         return f"-{_DATA_WIDTH}'sd{-value}"
     return f"{_DATA_WIDTH}'sd{value}"
 
 
 def _base_schema() -> dict[str, object]:
+    """Read the original resonator parameters from the catalogue TOML file."""
     with (_SCHEMA_DIR / "resonate_fire.toml").open("rb") as handle:
         return tomllib.load(handle)
 
 
 def _configured_schema(config: _Config) -> dict[str, object]:
+    """Apply the case parameters to an independent copy of the resonator schema."""
     schema = deepcopy(_base_schema())
     state = schema["state"]
     parameters = schema["parameters"]
@@ -98,6 +104,7 @@ def _q3232_rtl_trace(
     *,
     rtl: str | None = None,
 ) -> list[tuple[float, float, int]]:
+    """Simulate the selected lowering and collect Q32.32 state and spike words."""
     neuron = UniversalNeuron(_configured_schema(config))
     module_name = "sc_resonate_and_fire_q3232"
     if rtl is None:
@@ -155,14 +162,14 @@ def _q3232_rtl_trace(
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     rows = re.findall(
@@ -178,6 +185,7 @@ def _hand_trace(
     config: _Config,
     drives: tuple[float, ...],
 ) -> list[tuple[float, float, int]]:
+    """Advance the hand-written resonator with the chosen initial conditions."""
     hand = ResonateAndFireNeuron(**config)
     rows = []
     for drive in drives:

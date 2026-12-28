@@ -20,12 +20,14 @@ import pytest
 from sc_neurocore.neurons.models.aihara_map_neuron import AiharaMapNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_aihara_map.v"
 
 
 def _rtl_trace(n_steps: int) -> list[tuple[int, float]]:
+    """Read events and map state from an Icarus run of the Aihara RTL."""
     testbench = f"""`timescale 1ns/1ps
 module tb_aihara;
 reg clk = 1'b0;
@@ -54,10 +56,10 @@ endmodule
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         run = subprocess.run(
-            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=30
+            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=time_limit(30)
         )
     rows = re.findall(r"^AIHARA_TRACE (\d+) (-?\d+)$", run.stdout, re.MULTILINE)
     assert len(rows) == n_steps

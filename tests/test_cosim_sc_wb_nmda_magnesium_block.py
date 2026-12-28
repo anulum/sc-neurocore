@@ -23,6 +23,7 @@ from sc_neurocore.neurons.models import SCWBNMDAMagnesiumBlockNeuron
 from sc_neurocore.utils.numerics import trunc_div
 from tests.cosim_support import HAS_IVERILOG
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RTL = _ROOT / "hdl/formal/catalogue/sc_wb_nmda_magnesium_block.v"
@@ -36,14 +37,17 @@ _SUB_DT = round(0.01 * _SCALE)
 
 
 def _q(value: float) -> int:
+    """Scale a source value into a Q32.32 word."""
     return round(value * _SCALE)
 
 
 def _qmul(left: int, right: int) -> int:
+    """Return the signed Q32.32 product of two state words."""
     return (left * right) >> 32
 
 
 def _exact_rates(voltage: float) -> tuple[float, ...]:
+    """Evaluate the source channel rates before quantization."""
     d_m = voltage + 35.0
     alpha_m = 1.0 if abs(d_m) < 1.0e-7 else 0.1 * d_m / (1.0 - math.exp(-d_m / 10.0))
     beta_m = 4.0 * math.exp(-(voltage + 60.0) / 18.0)
@@ -69,6 +73,7 @@ _DRIVE_SAMPLES = tuple(
 
 
 def _drive(current: int) -> int:
+    """Use the sampled current response with its lower and upper clamps."""
     if current <= 0:
         return 0
     if current >= _q(20.0):
@@ -79,6 +84,7 @@ def _drive(current: int) -> int:
 
 
 def _rates(voltage: int) -> tuple[int, ...]:
+    """Compute the voltage-dependent rates from the quantized table."""
     if voltage <= _V_MIN:
         return _RATE_SAMPLES[0]
     if voltage >= _V_MAX:
@@ -92,6 +98,7 @@ def _rates(voltage: int) -> tuple[int, ...]:
 
 
 def _integer_trace(current: float, steps: int) -> npt.NDArray[np.int64]:
+    """Step the voltage, channel gates and NMDA activation in integer arithmetic."""
     v, h, n, s_nmda = _V_REST, _q(0.6), _q(0.32), 0
     encoded_current = _q(current)
     rows: list[tuple[int, ...]] = []
@@ -125,11 +132,13 @@ def _integer_trace(current: float, steps: int) -> npt.NDArray[np.int64]:
 
 
 def _literal(value: float) -> str:
+    """Render a signed Q32.32 drive as a Verilog constant."""
     encoded = _q(value)
     return f"-64'sd{-encoded}" if encoded < 0 else f"64'sd{encoded}"
 
 
 def _rtl_trace(current: float, steps: int) -> npt.NDArray[np.int64]:
+    """Read channel and synapse states from the simulated magnesium block model."""
     drives: list[str] = []
     for _ in range(steps):
         drives.extend(
@@ -163,9 +172,14 @@ def _rtl_trace(current: float, steps: int) -> npt.NDArray[np.int64]:
             check=True,
             capture_output=True,
             text=True,
+            timeout=time_limit(120),
         )
         output = subprocess.run(
-            ["vvp", str(binary)], check=True, capture_output=True, text=True
+            ["vvp", str(binary)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         ).stdout
     rows = re.findall(
         r"^SC_NMDA_TRACE (-?\d+) (-?\d+) (-?\d+) (-?\d+) ([01])$",
@@ -177,6 +191,7 @@ def _rtl_trace(current: float, steps: int) -> npt.NDArray[np.int64]:
 
 
 def _source_trace(current: float, steps: int) -> npt.NDArray[np.float64]:
+    """Record the source voltage and gate sequence for the same drive."""
     neuron = SCWBNMDAMagnesiumBlockNeuron()
     rows = []
     for _ in range(steps):
@@ -203,7 +218,7 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr
 

@@ -72,7 +72,9 @@ def _bind_route_report(packet: Path) -> None:
 
 def _encoder(report: dict[str, Any]) -> dict[str, Any]:
     """Find the encoder job in a real Dense compiler packet."""
-    return next(job for job in report["jobs"] if job["module"] == "sc_bitstream_encoder")
+    encoder = next(job for job in report["jobs"] if job["module"] == "sc_bitstream_encoder")
+    assert isinstance(encoder, dict)
+    return encoder
 
 
 @pytest.mark.parametrize(
@@ -623,7 +625,7 @@ def test_a_real_formal_timeout_does_not_require_a_completed_log(
         output,
         cycles=8,
         synthesis_target="gowin",
-        formal_timeout_s=0.000001,
+        formal_timeout_s=0.000001,  # expires: require a timed-out proof record
         pnr_timeout_s=TOOL_TIMEOUT_S,
     )
     job = _encoder(read_json(output / _REPORT))

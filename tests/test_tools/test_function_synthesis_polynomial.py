@@ -16,12 +16,14 @@ import time
 import pytest
 
 from tools.function_synthesis_polynomial import ExactWordPolynomials, Polynomial, WordProofWork
+from tools.host_limits import time_limit
 
 
 def _evaluate(ring: ExactWordPolynomials, polynomial: Polynomial, bits: dict[str, int]) -> int:
     """Evaluate retained expressions independently with Python integer multiplication and floor."""
 
     def atom_value(identity: int) -> int:
+        """Recover an input bit or the floor of a shifted polynomial."""
         definition = ring.atom_definitions[identity]
         if definition[0] == "bit":
             return bits[definition[1]]
@@ -130,7 +132,7 @@ def test_invalid_floor_slice_and_signed_width_are_refused() -> None:
 
 def test_materialised_work_observation_preserves_exact_signed_arithmetic() -> None:
     """Observed nested floors and wraps retain every independent integer result."""
-    work = WordProofWork(time.monotonic() + 30)
+    work = WordProofWork(time.monotonic() + time_limit(30))
     ring = ExactWordPolynomials(observer=work.observe)
     word = ring.add(*(ring.scale(ring.boolean(f"x{i}"), 1 << i) for i in range(6)))
     signed = ring.signed_wrap(word, 6)
@@ -163,7 +165,7 @@ def test_materialised_work_observation_preserves_exact_signed_arithmetic() -> No
 
 def test_observed_and_unobserved_real_expressions_have_identical_canonical_results() -> None:
     """Instrumentation leaves actual atoms, polynomial coefficients and exceptions unchanged."""
-    work = WordProofWork(time.monotonic() + 30)
+    work = WordProofWork(time.monotonic() + time_limit(30))
     results = []
     errors = []
     for ring in [ExactWordPolynomials(), ExactWordPolynomials(observer=work.observe)]:
@@ -222,7 +224,7 @@ def test_actual_work_records_refuse_invalid_counters_and_distinguish_exhaustion(
     damage: str,
 ) -> None:
     """A retained real algebra ledger must match recomputed work and a bounded elapsed time."""
-    work = WordProofWork(time.monotonic() + 30)
+    work = WordProofWork(time.monotonic() + time_limit(30))
     ring = ExactWordPolynomials(observer=work.observe)
     ring.multiply(ring.add(ring.boolean("a"), ring.constant(1)), ring.boolean("b"))
     record = work.to_dict()

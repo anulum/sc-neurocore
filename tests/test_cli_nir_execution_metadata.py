@@ -12,24 +12,31 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
+import runpy
 import socket
 import subprocess
 import sys
 import time
-from typing import Any
 import urllib.error
 import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import nir
 import numpy as np
-
 from sc_neurocore.nir_bridge import from_nir, to_nir
 
 _ROOT = Path(__file__).resolve().parents[1]
+# The installed-wheel job runs outside the repository. Load just the helper
+# so the CLI still imports the installed package with no source path added.
+time_limit: Callable[[float], float] = runpy.run_path(str(_ROOT / "tools" / "host_limits.py"))[
+    "time_limit"
+]
 
 
 def _saved_model(tmp_path: Path) -> Path:
+    """Save a two-neuron model with a non-default integration step."""
     graph = nir.NIRGraph(
         nodes={
             "input": nir.Input(np.array([2])),
@@ -49,18 +56,20 @@ def _saved_model(tmp_path: Path) -> Path:
 
 
 def _env() -> dict[str, str]:
+    """Keep the installed wheel isolated when invoking the CLI from its profile."""
     if os.environ.get("SC_NEUROCORE_INSTALLED_INTEROP") == "1":
         return {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
     return dict(os.environ, PYTHONPATH=str(_ROOT / "src"))
 
 
 def _cli(*arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a NIR command in a fresh interpreter with the current host allowance."""
     return subprocess.run(
         [sys.executable, "-m", "sc_neurocore.cli", *arguments],
         env=_env(),
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(40),
     )
 
 
@@ -104,12 +113,13 @@ def test_map_nir_inherits_clock_at_the_actual_file_boundary(tmp_path: Path) -> N
 
 
 def _post(port: int, endpoint: str, value: dict[str, Any]) -> dict[str, Any]:
+    """Send an inference command to the running model and decode the reply."""
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}/{endpoint}",
         data=json.dumps(value).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=3) as response:
+    with urllib.request.urlopen(request, timeout=time_limit(3)) as response:
         result: dict[str, Any] = json.load(response)
     return result
 
@@ -129,14 +139,14 @@ def test_serve_replays_the_saved_clock_over_actual_http_requests(tmp_path: Path)
         text=True,
     )
     try:
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + time_limit(15)
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 stdout, stderr = process.communicate()
                 raise AssertionError(stdout + stderr)
             try:
                 with urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/health", timeout=0.2
+                    f"http://127.0.0.1:{port}/health", timeout=time_limit(0.2)
                 ) as response:
                     assert json.load(response) == {"status": "ok"}
                 break
@@ -160,4 +170,4 @@ def test_serve_replays_the_saved_clock_over_actual_http_requests(tmp_path: Path)
         )
     finally:
         process.terminate()
-        process.communicate(timeout=5)
+        process.communicate(timeout=time_limit(5))

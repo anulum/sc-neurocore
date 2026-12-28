@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import NATIVE_PARTITION, NativePartition
 from tools.function_synthesis_partition import (
     Leaf,
     bounded_bdd_incomplete,
@@ -27,8 +28,7 @@ from tools.function_synthesis_partition import (
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import run_function_synthesis
-
-NativePartition = tuple[Path, SynthesisToolchain, int]
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -81,13 +81,19 @@ def test_partition_domain_verifier_refuses_nonoriginal_geometry(width: int) -> N
 
 
 @pytest.fixture(scope="module")
-def native_partition(tmp_path_factory: pytest.TempPathFactory) -> NativePartition:
-    """Run a real compiler function, native miter construction and complete partition API."""
+def native_partition(
+    tmp_path_factory: pytest.TempPathFactory, pytestconfig: pytest.Config
+) -> NativePartition:
+    """Acquire the complete partition once per worker and verify it again before reuse."""
+    if NATIVE_PARTITION in pytestconfig.stash:
+        directory, tools, width = pytestconfig.stash[NATIVE_PARTITION]
+        assert read_partitioned_bdd(directory, tools, width)["covered_assignments"] == 1 << width
+        return directory, tools, width
     base = tmp_path_factory.mktemp("native-input-partition")
-    tools = SynthesisToolchain.inspect(base / "inspection")
+    tools = SynthesisToolchain.inspect(base / "inspection", timeout=time_limit(30))
     case = SynthesisCase("ceil", 16, 8)
     mapped = base / "mapping"
-    run_function_synthesis(case, mapped, tools)
+    run_function_synthesis(case, mapped, tools, synthesis_timeout=time_limit(240))
     directory = base / "proof"
     directory.mkdir()
     for name in ("reference.aig", "mapped.aig"):
@@ -100,9 +106,10 @@ def native_partition(tmp_path_factory: pytest.TempPathFactory) -> NativePartitio
         ],
         directory,
         directory / "miter.log",
-        timeout=90.0,
+        timeout=time_limit(90.0),
     )
     prove_partitioned_bdd(directory, tools, case.input_bits)
+    pytestconfig.stash[NATIVE_PARTITION] = directory, tools, case.input_bits
     return directory, tools, case.input_bits
 
 
@@ -307,7 +314,7 @@ def test_partition_refuses_a_real_nonzero_original_output_miter(
         ],
         directory,
         directory / "fault-export.log",
-        timeout=90.0,
+        timeout=time_limit(90.0),
     )
     with pytest.raises(ValueError, match="nonzero original-output difference"):
         prove_partitioned_bdd(directory, tools, width)
@@ -335,7 +342,7 @@ def test_native_partition_nonzero_leaf_cannot_be_relabelled_complete(
             ],
             changed,
             changed / "identity-miter.log",
-            timeout=90.0,
+            timeout=time_limit(90.0),
         )
         prove_partitioned_bdd(changed, tools, width)
         assert read_partitioned_bdd(changed, tools, width)["leaf_prefixes"] == [""]

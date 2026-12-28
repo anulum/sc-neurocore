@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 22,
-    "outdated": 158,
+    "current": 23,
+    "outdated": 157,
     "reviewed": 0,
     "unbound": 177
   },
@@ -508,6 +508,7 @@
             "benchmarks/bench_model_dpi_neuron.py",
             "hdl/formal/catalogue/sc_dpineuron.v",
             "src/sc_neurocore/accel/dpi_neuron.py",
+            "tests/cosim_reference_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
@@ -524,6 +525,7 @@
           "changed": [
             "benchmarks/bench_model_dpi_neuron.py",
             "src/sc_neurocore/accel/dpi_neuron.py",
+            "tests/cosim_reference_dpi_neuron.py",
             "tests/test_dpi_neuron_backend_loading.py",
             "tests/test_dpi_neuron_backends_auto_dispatch.py",
             "tests/test_dpi_neuron_backends_backend_parity.py",
@@ -2356,6 +2358,7 @@
             "engine/src/neurons/trivial/theta.rs",
             "src/sc_neurocore/accel/theta.py",
             "src/sc_neurocore/neurons/descriptor_generator.py",
+            "tests/test_cosim_theta.py",
             "tools/emit_catalogue_formal.py",
             "tools/readiness_evidence_index.py"
           ],
@@ -4593,20 +4596,21 @@
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/verify.rs",
         "engine/src/ir/word.rs",
+        "hdl/sc_bitstream_encoder.v",
+        "hdl/sc_dense_layer_core.v",
         "hdl/sc_dense_matrix_layer.v",
+        "hdl/sc_lif_neuron.v",
+        "src/sc_neurocore/hdl/primitives/sc_bitstream_encoder.v",
+        "src/sc_neurocore/hdl/primitives/sc_dense_layer_core.v",
         "src/sc_neurocore/hdl/primitives/sc_dense_matrix_layer.v",
+        "src/sc_neurocore/hdl/primitives/sc_lif_neuron.v",
         "src/sc_neurocore/hdl/resources.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/hdl/resources.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {

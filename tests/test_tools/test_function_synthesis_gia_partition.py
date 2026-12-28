@@ -22,13 +22,15 @@ from tools.function_synthesis_aiger import (
 )
 from tools.function_synthesis_gia_partition import check_partitioned_outputs
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tests.function_synthesis_inputs import withhold_native_inputs
+from tools.host_limits import time_limit
 
 
 def _native_pair(
     root: Path, result: str
 ) -> tuple[Path, SynthesisToolchain, tuple[tuple[str, ...], tuple[str, ...]]]:
     """Export two equivalent native implementations with different majority gates."""
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     interface = AigerInterface(
         frozenset(f"argument0[{index}]" for index in range(3)),
         frozenset(f"result[{index}]" for index in range(4)),
@@ -55,7 +57,7 @@ def _native_pair(
             ],
             root,
             root / f"{label}-export.log",
-            timeout=90,
+            timeout=time_limit(90),
         )
         tools.run(
             [
@@ -65,7 +67,7 @@ def _native_pair(
             ],
             root,
             root / f"{label}-io.log",
-            timeout=90,
+            timeout=time_limit(90),
         )
         orders.append(read_aiger_port_order(root / f"{label}-io.log", interface))
     assert orders[0] == orders[1]
@@ -95,7 +97,6 @@ def real_pair(
 def test_actual_repeated_outputs_are_completely_proved_and_tampering_is_refused(
     real_pair: tuple[Path, SynthesisToolchain, tuple[tuple[str, ...], tuple[str, ...]]],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     interrupted_stages: tuple[str, ...],
     comparisons: int,
 ) -> None:
@@ -103,24 +104,13 @@ def test_actual_repeated_outputs_are_completely_proved_and_tampering_is_refused(
     root, tools, order = real_pair
     source = (root / "reference-plain.aig", root / "candidate-plain.aig")
     comparison = tmp_path / "comparison"
-    native_run = SynthesisToolchain.run
-    interrupted = {comparison / stage / "equivalence.log" for stage in interrupted_stages}
-
-    def shorter_comparisons(
-        toolchain: SynthesisToolchain,
-        command: list[str],
-        directory: Path,
-        log: Path,
-        *,
-        timeout: float,
-    ) -> None:
-        """Require real elapsed native commands at recorded branch points."""
-        seconds = 0.0001 if log in interrupted else timeout
-        native_run(toolchain, command, directory, log, timeout=seconds)
-
-    monkeypatch.setattr(SynthesisToolchain, "run", shorter_comparisons)
-    args = (*source, *order, tools, comparison, 90.0)
-    result = check_partitioned_outputs(*args, acquire=True)
+    interrupted = {
+        comparison / stage / "equivalence.log": comparison / stage / "reference.aig"
+        for stage in interrupted_stages
+    }
+    args = (*source, *order, tools, comparison, time_limit(3, ceiling=90))
+    with withhold_native_inputs(interrupted):
+        result = check_partitioned_outputs(*args, acquire=True)
     assert result["representative_original_output_indices"] == [[0]]
     assert result["input_bits"] == 3 and result["output_bits"] == 4
     assert result["native_comparisons"] == comparisons
@@ -174,7 +164,7 @@ def test_actual_repeated_outputs_are_completely_proved_and_tampering_is_refused(
             ],
             tmp_path,
             comparison_log,
-            timeout=90,
+            timeout=time_limit(90),
         )
         check_equivalent_verdict(comparison_log)
     path.write_bytes(path.read_bytes() + b"\n")
@@ -182,44 +172,23 @@ def test_actual_repeated_outputs_are_completely_proved_and_tampering_is_refused(
         check_partitioned_outputs(*args, acquire=False)
 
 
-def test_two_output_subgroups_are_proved_one_original_output_at_a_time(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_two_output_subgroups_are_proved_one_original_output_at_a_time(tmp_path: Path) -> None:
     """Require all four native leaves after the complete multi-output comparison expires."""
     root, tools, order = _native_pair(
         tmp_path, "{(majority ^ a), ~(majority ^ a), majority, ~majority}"
     )
     comparison = root / "comparison"
     group = comparison / "group-000"
-    native_run = SynthesisToolchain.run
-
-    def expire_original_group(
-        toolchain: SynthesisToolchain,
-        command: list[str],
-        directory: Path,
-        log: Path,
-        *,
-        timeout: float,
-    ) -> None:
-        """Exercise the operating-system deadline on the actual four-output CEC."""
-        native_run(
-            toolchain,
-            command,
-            directory,
-            log,
-            timeout=0.0001 if log == group / "equivalence.log" else timeout,
-        )
-
-    monkeypatch.setattr(SynthesisToolchain, "run", expire_original_group)
     args = (
         root / "reference-plain.aig",
         root / "candidate-plain.aig",
         *order,
         tools,
         comparison,
-        90.0,
+        time_limit(3, ceiling=90),
     )
-    result = check_partitioned_outputs(*args, acquire=True)
+    with withhold_native_inputs({group / "equivalence.log": group / "reference.aig"}):
+        result = check_partitioned_outputs(*args, acquire=True)
     assert result["representative_original_output_indices"] == [[0, 1, 2, 3]]
     assert result["native_comparisons"] == 5
     for half in ("first", "second"):

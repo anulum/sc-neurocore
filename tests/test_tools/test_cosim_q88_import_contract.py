@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -39,7 +40,7 @@ def test_cosim_q88_tool_import_preserves_cwd(tmp_path: Path) -> None:
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
 
     assert result.returncode == 0, result.stderr
@@ -64,7 +65,7 @@ def test_cosim_q88_cli_requires_checkpoint_sha256(tmp_path: Path) -> None:
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
 
     assert result.returncode == 2

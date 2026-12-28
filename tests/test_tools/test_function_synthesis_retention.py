@@ -16,6 +16,7 @@ import json
 import os
 import selectors
 import shutil
+import signal
 import subprocess
 import sys
 from contextlib import ExitStack
@@ -23,12 +24,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import stop_synthesis_worker
 from tools import function_synthesis_retention as retention
 from tools.function_synthesis_cache import CachedFunctionSynthesis, FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_retention import materialize_artifacts, retain_artifacts
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import read_function_synthesis_measurement
+from tools.host_limits import time_limit
 
 RetentionCase = tuple[FunctionSynthesisCache, CachedFunctionSynthesis, SynthesisToolchain]
 
@@ -37,9 +40,13 @@ RetentionCase = tuple[FunctionSynthesisCache, CachedFunctionSynthesis, Synthesis
 def retention_case(tmp_path_factory: pytest.TempPathFactory) -> RetentionCase:
     """Acquire an actual native mapping and its complete retained equivalence proof."""
     root = tmp_path_factory.mktemp("native-retained-proof")
-    tools = SynthesisToolchain.inspect(root / "toolchain")
+    tools = SynthesisToolchain.inspect(root / "toolchain", timeout=time_limit(30))
     cache = FunctionSynthesisCache(root / "cache", tools)
-    result = cache.measure(SynthesisCase("floor", 8, 0))
+    result = cache.measure(
+        SynthesisCase("floor", 8, 0),
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     return cache, result, tools
 
 
@@ -88,7 +95,7 @@ def test_complete_native_proof_survives_lossless_retention(retention_case: Reten
 def test_interrupted_restore_leaves_published_cache_untouched(
     retention_case: RetentionCase, tmp_path: Path, operation: str
 ) -> None:
-    """Kill a real cache reader during restoration and read the sole published result again."""
+    """Verify that both normal and forced termination leave the published proof readable."""
     cache, entry = _copy_case(retention_case, tmp_path / "cache")
     source = Path(__file__).resolve().parents[2]
     script = """
@@ -101,12 +108,16 @@ sys.path[:0] = [str(source / "src"), str(source)]
 from tools.function_synthesis_cache import FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 cache = FunctionSynthesisCache(
-    Path(sys.argv[2]), SynthesisToolchain.inspect(Path(sys.argv[3]))
+    Path(sys.argv[2]), SynthesisToolchain.inspect(Path(sys.argv[3]), timeout=time_limit(30))
 )
 case = SynthesisCase("floor", 8, 0)
 operation = sys.argv[4]
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+mask = signal.SIG_BLOCK if sys.argv[5] == "SIGKILL" else signal.SIG_UNBLOCK
+signal.pthread_sigmask(mask, {signal.SIGTERM})
 result = cache.get(case) if operation == "open_artifacts" else None
 
 def wait_during_restore(event: str, args: tuple[object, ...]) -> None:
@@ -125,36 +136,40 @@ else:
     with result.open_artifacts():
         raise AssertionError("Expected to stop during restoration")
 """
-    with subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            script,
-            str(source),
-            str(cache.directory),
-            str(tmp_path / "reader-toolchain"),
-            operation,
-        ],
-        cwd=source,
-        stdout=subprocess.PIPE,
-        text=True,
-    ) as reader:
-        assert reader.stdout is not None
-        try:
-            with selectors.DefaultSelector() as selector:
-                selector.register(reader.stdout, selectors.EVENT_READ)
-                assert selector.select(timeout=45), "Reader did not reach native proof restoration"
-            line = reader.stdout.readline().strip()
-            assert line, "Reader exited before native proof restoration"
-            view = Path(line)
-        finally:
-            reader.kill()
-            reader.wait(timeout=5)
-    assert view.parent == cache.directory and view.is_dir()
-    assert list(entry.parent.iterdir()) == [entry]
-    again = cache.get(SynthesisCase("floor", 8, 0))
-    assert again is not None and again.measurement == retention_case[1].measurement
-    shutil.rmtree(view)
+    for expected in (signal.SIGTERM, signal.SIGKILL):
+        with subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                script,
+                str(source),
+                str(cache.directory),
+                str(tmp_path / expected.name),
+                operation,
+                expected.name,
+            ],
+            cwd=source,
+            stdout=subprocess.PIPE,
+            text=True,
+        ) as reader:
+            assert reader.stdout is not None
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(reader.stdout, selectors.EVENT_READ)
+                    assert selector.select(timeout=time_limit(45)), (
+                        "Reader did not reach native proof restoration"
+                    )
+                line = reader.stdout.readline().strip()
+                assert line, "Reader exited before native proof restoration"
+                view = Path(line)
+            finally:
+                stop_synthesis_worker(reader)
+        assert reader.returncode == -expected
+        assert view.parent == cache.directory and view.is_dir()
+        assert list(entry.parent.iterdir()) == [entry]
+        again = cache.get(SynthesisCase("floor", 8, 0))
+        assert again is not None and again.measurement == retention_case[1].measurement
+        shutil.rmtree(view)
 
 
 def test_nested_native_dsp_proof_is_admitted_after_restoration(
@@ -164,7 +179,7 @@ def test_nested_native_dsp_proof_is_admitted_after_restoration(
     tools = retention_case[2]
     cache = FunctionSynthesisCache(tmp_path / "cache", tools)
     case = SynthesisCase("sin", 8, 4)
-    result = cache.measure(case)
+    result = cache.measure(case, synthesis_timeout=time_limit(240), lock_timeout=time_limit(600))
     assert result.measurement.proof_method == "compositional"
     with result.open_artifacts() as view:
         assert (view / "composition-proof/proof-record.json").is_file()

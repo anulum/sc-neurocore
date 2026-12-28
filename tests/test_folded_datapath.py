@@ -30,6 +30,7 @@ from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.hdl_gen._ident import sanitize_ident
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 _HAVE_IVERILOG = shutil.which("iverilog") is not None and shutil.which("vvp") is not None
 pytestmark = pytest.mark.skipif(not _HAVE_IVERILOG, reason="iverilog/vvp not installed")
@@ -132,6 +133,7 @@ def _unsanitised(neuron: EquationNeuron, safe_var: str) -> str:
 
 
 def _run_dual(schema: str, current: float, n_steps: int) -> tuple[int, int]:
+    """Run the parallel and folded modules against the same clocked input."""
     neuron = UniversalNeuron.from_schema(schema).to_equation_neuron()
     inst_mod, pe_mod = f"sc_{schema}", f"sc_{schema}_pe"
     inst_v = compile_to_verilog(neuron, module_name=inst_mod, data_width=_DW, fraction=_FR)
@@ -155,10 +157,12 @@ def _run_dual(schema: str, current: float, n_steps: int) -> tuple[int, int]:
             ],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         assert comp.returncode == 0, f"iverilog failed: {comp.stderr}"
-        run = subprocess.run(["vvp", str(out)], capture_output=True, text=True, timeout=120)
+        run = subprocess.run(
+            ["vvp", str(out)], capture_output=True, text=True, timeout=time_limit(120)
+        )
         m = re.search(r"MISMATCHES=(\d+) SPIKES=(\d+)", run.stdout)
         assert m, f"no result parsed from: {run.stdout}"
         return int(m.group(1)), int(m.group(2))

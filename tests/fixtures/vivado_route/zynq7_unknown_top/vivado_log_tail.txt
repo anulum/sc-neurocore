@@ -1,7 +1,7 @@
-s, 0 Critical Warnings and 2 Errors encountered.
+gs, 0 Critical Warnings and 2 Errors encountered.
 synth_design failed
-synth_design: Time (s): cpu = 00:00:15 ; elapsed = 00:00:16 . Memory (MB): peak = 2125.980 ; gain = 539.023 ; free physical = 19619 ; free virtual = 155646
-INFO: [Common 17-2834] synth_design peak Physical Memory [PSS] (MB): overall = 1496.850; main = 1231.862; forked = 264.987
-INFO: [Common 17-2834] synth_design peak Virtual Memory [VSS] (MB): overall = 3112.531; main = 2125.977; forked = 986.570
+synth_design: Time (s): cpu = 00:00:24 ; elapsed = 00:00:28 . Memory (MB): peak = 2125.887 ; gain = 536.023 ; free physical = 6239 ; free virtual = 154665
+INFO: [Common 17-2834] synth_design peak Physical Memory [PSS] (MB): overall = 1768.534; main = 1415.842; forked = 352.692
+INFO: [Common 17-2834] synth_design peak Virtual Memory [VSS] (MB): overall = 3112.453; main = 2125.883; forked = 986.586
 ERROR: [Common 17-69] Command failed: Vivado Synthesis failed
-INFO: [Common 17-206] Exiting Vivado at Mon Nov 30 23:47:27 2026...
+INFO: [Common 17-206] Exiting Vivado at Mon Dec 28 04:19:16 2026...

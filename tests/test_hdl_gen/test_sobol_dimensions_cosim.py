@@ -22,6 +22,7 @@ from sc_neurocore.hdl_gen import Sobol16Emitter
 from tests.test_scnir_hdl_source_bundle import _document
 from sc_neurocore.ir import build_scnir_source_bundle
 from sc_neurocore.ir.scnir_schema import SCNIRSource
+from tools.host_limits import time_limit
 
 
 def simulate_values(
@@ -55,10 +56,10 @@ endmodule
         ["iverilog", standard, "-s", "tb", "-o", str(executable), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     output = subprocess.run(
-        ["vvp", str(executable)], check=True, capture_output=True, text=True, timeout=30
+        ["vvp", str(executable)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     rows = [line.split()[1:] for line in output.stdout.splitlines() if line.startswith("sample ")]
     assert len(rows) == count

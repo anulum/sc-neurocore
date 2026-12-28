@@ -22,6 +22,7 @@ from sc_neurocore.compiler.cordic_pair import (
     pair_transfer_cycles,
     select_pair_route,
 )
+from tools.host_limits import time_limit
 
 
 def test_invalid_pair_profile() -> None:
@@ -85,9 +86,11 @@ def test_pair_pipeline(tmp_path: Path, profile: Profile, cycles: int, exhaustive
         ],
         cwd=tmp_path,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
-    subprocess.run(["vvp", "sim"], cwd=tmp_path, check=True, timeout=180 if exhaustive else 30)
+    subprocess.run(
+        ["vvp", "sim"], cwd=tmp_path, check=True, timeout=time_limit(180 if exhaustive else 30)
+    )
 
 
 _BENCH = """

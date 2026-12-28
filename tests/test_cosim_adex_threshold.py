@@ -19,6 +19,7 @@ import pytest
 from sc_neurocore.neurons.models.adex import AdExNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_runtime import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _Q = 1 << 16
 # From rest, the first drive places the fixed-point candidate at -50.25 mV.
@@ -105,7 +106,7 @@ def test_emitted_and_shipped_threshold_trace(tmp_path: Path) -> None:
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", str(shipped), "tb.v"],
         cwd=tmp_path,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
-    trace = subprocess.check_output(["vvp", "sim"], cwd=tmp_path, text=True, timeout=30)
+    trace = subprocess.check_output(["vvp", "sim"], cwd=tmp_path, text=True, timeout=time_limit(30))
     assert [tuple(map(int, line.split())) for line in trace.splitlines()] == expected

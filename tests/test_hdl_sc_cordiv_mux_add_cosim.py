@@ -28,6 +28,7 @@ from numpy.typing import NDArray
 from sc_neurocore.edge.bitstream import sc_mux
 from sc_neurocore.utils.bitstreams import sc_divide
 from tests.cosim_runtime import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _HDL = Path(__file__).resolve().parents[1] / "hdl"
 
@@ -47,7 +48,7 @@ def _simulate(rtl: Path, testbench: str, stimulus: Sequence[str]) -> list[int]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         result = subprocess.run(
             ["vvp", str(vvp_path)],
@@ -55,7 +56,7 @@ def _simulate(rtl: Path, testbench: str, stimulus: Sequence[str]) -> list[int]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
     return [int(line.split()[1]) for line in result.stdout.splitlines() if line.startswith("OUT ")]
 

@@ -29,6 +29,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraph, ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def _observe(
@@ -75,10 +76,10 @@ def _observe(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     actual = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout
     assert [line for line in actual.splitlines() if line.startswith("OBS ")] == observations
 

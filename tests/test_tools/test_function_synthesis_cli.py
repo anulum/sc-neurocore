@@ -24,7 +24,13 @@ from tools.function_synthesis import main
 from tools.function_synthesis_cache import FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 from tests.shipped_modules_support import shipped_module_paths
+
+
+def _measurement_limits() -> list[str]:
+    """Apply the host budget to real CLI measurements without changing the proof ceiling."""
+    return ["--synthesis-timeout", str(time_limit(240)), "--lock-timeout", str(time_limit(600))]
 
 
 @pytest.fixture(scope="module")
@@ -40,6 +46,7 @@ def command_cache(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 str(cache),
                 "--output",
                 str(output),
+                *_measurement_limits(),
                 "measure",
                 "floor",
                 "--data-width",
@@ -54,6 +61,7 @@ def command_cache(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _projection(text: str) -> dict[str, object]:
+    """Decode the command's JSON output and require a mapping."""
     payload: object = json.loads(text)
     assert isinstance(payload, dict)
     return dict(payload)
@@ -90,7 +98,7 @@ raise SystemExit(main(["--cache", str(cache), "--output", str(output), "report"]
         },
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert result.returncode == 3 and not result.stdout
@@ -117,6 +125,7 @@ def test_command_reuses_success_and_preserves_original_time(
             [
                 "--cache",
                 str(command_cache),
+                *_measurement_limits(),
                 "measure",
                 "floor",
                 "--data-width",
@@ -165,6 +174,7 @@ def test_module_entry_from_outside_checkout_uses_the_real_cache(
             str(command_cache),
             "--output",
             str(output),
+            *_measurement_limits(),
             "measure",
             "floor",
             "--data-width",
@@ -179,7 +189,7 @@ def test_module_entry_from_outside_checkout_uses_the_real_cache(
         },
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(45),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -234,7 +244,7 @@ def test_native_deadline_returns_nonzero_and_retains_attempt(
                 "--cache",
                 str(cache),
                 "--synthesis-timeout",
-                "1e-9",
+                "1e-9",  # expires: require the real native timeout receipt
                 "measure",
                 "floor",
                 "--data-width",
@@ -314,6 +324,7 @@ def test_missing_output_parent_does_not_discard_valid_evidence(
                 str(command_cache),
                 "--output",
                 str(output),
+                *_measurement_limits(),
                 "measure",
                 "floor",
                 "--data-width",
@@ -343,7 +354,7 @@ def test_actual_missing_tool_is_a_setup_failure(tmp_path: Path) -> None:
         },
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert result.returncode == 2 and "refused" in result.stderr and not result.stdout
@@ -373,32 +384,29 @@ def test_actual_command_or_report_source_change_refuses_publication(
     script.write_text(
         """from pathlib import Path
 import sys
-import threading
-import time
 
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "src"), str(root)]
 from tools.function_synthesis import main
-changed = threading.Event()
+changed = False
 
-def change_source() -> None:
-    \"\"\"Alter only the isolated source copy after the actual native command starts.\"\"\"
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        if list((root / "cache/attempts").glob("*/measurement/yosys.command.json")):
-            with (root / sys.argv[2]).open("a") as stream:
-                stream.write("\\n# Actual source change after native execution began.\\n")
-            changed.set()
-            return
-        time.sleep(0.002)
+def change_source(event, args):
+    global changed
+    if changed or event != "open" or args[1] != "r" or not isinstance(args[0], str):
+        return
+    log = Path(args[0])
+    if log.name == "yosys.log" and root / "cache" / "attempts" in log.parents:
+        # This read checks the real completed synthesis before publishing the report.
+        assert log.with_suffix(".command.json").is_file()
+        changed = True
+        with (root / sys.argv[2]).open("a") as stream:
+            stream.write("\\n# Actual source change after native execution began.\\n")
 
-worker = threading.Thread(target=change_source, daemon=True)
-worker.start()
+sys.addaudithook(change_source)
 output = root / "report.json"
-status = main(["--cache", str(root / "cache"), "--output", str(output),
+status = main(["--cache", str(root / "cache"), "--output", str(output), *sys.argv[3:],
                "measure", "floor", "--data-width", "8", "--fraction", "0"])
-worker.join(timeout=2)
-assert changed.is_set() and status == 2
+assert changed and status == 2
 assert not output.exists()
 entries = list((root / "cache/successful").iterdir())
 assert len(entries) == 1
@@ -410,11 +418,11 @@ print("Orchestration source change refused after successful actual native proof"
         encoding="utf-8",
     )
     result = subprocess.run(
-        [sys.executable, str(script), str(checkout), changed],
+        [sys.executable, str(script), str(checkout), changed, *_measurement_limits()],
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -463,7 +471,7 @@ def test_complete_bdd_fallback_survives_native_component_refusal_and_cli_cache_r
                 preserved.append(retained)
                 path.write_bytes(native_script + b"\ninvalid_native_component_command\n")
 
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     damage_component.__dict__["__cantrace__"] = True
     sys.addaudithook(damage_component)
     assert (
@@ -473,6 +481,7 @@ def test_complete_bdd_fallback_survives_native_component_refusal_and_cli_cache_r
                 str(cache),
                 "--output",
                 str(output),
+                *_measurement_limits(),
                 "measure",
                 "sin",
                 "--data-width",
@@ -512,6 +521,7 @@ def test_complete_bdd_fallback_survives_native_component_refusal_and_cli_cache_r
             str(cache),
             "--output",
             str(readback),
+            *_measurement_limits(),
             "measure",
             "sin",
             "--data-width",
@@ -526,7 +536,7 @@ def test_complete_bdd_fallback_survives_native_component_refusal_and_cli_cache_r
         },
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
         check=False,
     )
     assert process.returncode == 0, process.stdout + process.stderr

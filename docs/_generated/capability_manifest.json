@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6097
+    "test_files": 6098
   },
   "documentation": {
     "public_pages": [
@@ -3560,6 +3560,7 @@
       "tests/formal_proof_tools.py",
       "tests/formal_property_check_support.py",
       "tests/formal_transition_support.py",
+      "tests/function_synthesis_inputs.py",
       "tests/gotm_brain_support.py",
       "tests/gpfa_support.py",
       "tests/hdc_python_support.py",

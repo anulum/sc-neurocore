@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAllPrecisionPairs from former test_adaptive_runtime_precision.py
 
-"""Focused suite: TestAllPrecisionPairs from former test_adaptive_runtime_precision.py."""
+"""Check each precision pair for compilation, unsafe divisors and signed reset behavior."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_pr
 import pytest
 from tests.adaptive_runtime_precision_support import lif_neuron as lif_neuron
 from tests.adaptive_runtime_precision_support import normalized_lif as normalized_lif
+from tools.host_limits import time_limit
 
 
 class TestAllPrecisionPairs:
@@ -50,7 +51,9 @@ class TestAllPrecisionPairs:
         assert v.count("endmodule") == 3
         rtl = tmp_path / "pair.sv"
         rtl.write_text(v, encoding="utf-8")
-        subprocess.run(["iverilog", "-g2012", "-tnull", str(rtl)], check=True, timeout=30)
+        subprocess.run(
+            ["iverilog", "-g2012", "-tnull", str(rtl)], check=True, timeout=time_limit(30)
+        )
 
     @pytest.mark.parametrize(("width", "fraction"), [(8, 7), (16, 15)])
     def test_low_precision_zero_divisor_refuses_the_pair(
@@ -90,9 +93,9 @@ endmodule
         subprocess.run(
             ["iverilog", "-g2012", "-s", "tb", "-o", str(binary), str(source)],
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
-        output = subprocess.check_output(["vvp", str(binary)], text=True, timeout=30)
+        output = subprocess.check_output(["vvp", str(binary)], text=True, timeout=time_limit(30))
         rest = -65 * (1 << 16)
         assert output.splitlines() == [f"{rest} {rest} 0"] * 3
 
@@ -138,9 +141,11 @@ endmodule
         subprocess.run(
             ["iverilog", "-g2012", "-s", "tb", "-o", str(binary), str(source)],
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
-        trace = subprocess.check_output(["vvp", str(binary)], cwd=tmp_path, text=True, timeout=30)
+        trace = subprocess.check_output(
+            ["vvp", str(binary)], cwd=tmp_path, text=True, timeout=time_limit(30)
+        )
         maximum = (1 << (lp_width - 1)) - 1
         expected = []
         previous_hp = previous_lp = active = 0

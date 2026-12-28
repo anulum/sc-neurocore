@@ -21,6 +21,7 @@ import pytest
 from sc_neurocore.neurons.models.escape_rate import EscapeRateNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _DATA_WIDTH = 48
 _FRACTION = 24
@@ -115,14 +116,14 @@ endmodule
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     completed = subprocess.run(
         ["vvp", str(executable)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     event_match = re.search(rf"EVENTS ([01]{{{_LFSR_PERIOD}}})", completed.stdout)
     done_match = re.search(r"DONE (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)", completed.stdout)

@@ -19,6 +19,7 @@ import pytest
 from tests.cosim_reference_wilson_hr import _wilson_hr_hand_spike_count
 from tests.cosim_rtl_spike_execution import _verilog_spike_count_q1616
 from tests.cosim_runtime import HAS_IVERILOG, _python_spike_count
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_wilson_hr.v"
@@ -65,6 +66,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert result.returncode == 0, result.stderr

@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — four-site Amari field Q16.16 co-simulation
 
+"""Compare the four-site Amari field in Q16.16 with its discrete source dynamics."""
+
 from __future__ import annotations
 
 import re
@@ -18,6 +20,7 @@ import pytest
 
 from sc_neurocore.neurons.models.amari_field import AmariNeuralField
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_amari_field.v"
@@ -29,6 +32,7 @@ LIMIT = 8 * SCALE
 
 
 def _drives(steps: int) -> list[list[int]]:
+    """Collect the four-site input sequence in transmission order."""
     values = []
     for step in range(steps):
         row = [-0.18, -0.18, -0.18, -0.18]
@@ -40,6 +44,7 @@ def _drives(steps: int) -> list[list[int]]:
 
 
 def _fixed_trace(drives: list[list[int]]) -> list[tuple[int, int, int, int, int]]:
+    """Advance all four field sites using the quantized recurrence."""
     state = [0, 0, 0, 0]
     rows = []
     for drive in drives:
@@ -61,10 +66,12 @@ def _fixed_trace(drives: list[list[int]]) -> list[tuple[int, int, int, int, int]
 
 
 def _literal(value: int) -> str:
+    """Encode a signed field input as a Verilog decimal literal."""
     return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
 
 def _rtl_trace(drives: list[list[int]]) -> list[tuple[int, int, int, int, int]]:
+    """Simulate the committed field and read the states at every site."""
     assignments = "\n".join(
         "    "
         + "; ".join(f"I{site}_t = {_literal(value)}" for site, value in enumerate(row))
@@ -97,14 +104,14 @@ endmodule
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         completed = subprocess.run(
             ["vvp", str(binary)],
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
     return [
         (int(row[0]), int(row[1]), int(row[2]), int(row[3]), int(row[4]))
@@ -118,6 +125,7 @@ endmodule
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog unavailable")
 def test_q1616_rtl_is_bit_exact_and_tracks_source_field() -> None:
+    """Compare each field update with the integer model and bound the floating error."""
     drives = _drives(64)
     observed = _rtl_trace(drives)
     expected = _fixed_trace(drives)
@@ -135,6 +143,7 @@ def test_q1616_rtl_is_bit_exact_and_tracks_source_field() -> None:
 
 
 def test_rtl_declares_numeric_interface_and_rate_semantics() -> None:
+    """Check the word format and the rate outputs exposed by the field module."""
     source = RTL.read_text(encoding="utf-8")
     assert "signed Q16.16" in source
     assert "population rate, not a spike" in source

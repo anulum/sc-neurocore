@@ -26,6 +26,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def test_native_integrator_refuses_a_changed_unsupported_method() -> None:
@@ -112,10 +113,10 @@ def test_native_integrator_preserves_coupled_atomic_recurrence(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     observations = [line for line in observed if line.startswith("OBS ")]
     assert len(observations) == len(samples)

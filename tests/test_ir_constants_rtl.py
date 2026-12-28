@@ -22,6 +22,7 @@ require_engine()
 from sc_neurocore_engine.ir import ScGraphBuilder
 from sc_neurocore.hdl.resources import baseline_primitive_path
 from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("width,fraction", [(8, 0), (16, 8), (24, 16), (32, 24), (64, 40)])
@@ -51,10 +52,10 @@ def test_public_constant_vector_uses_declared_width_and_fraction(
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=30
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     actual = [
         int(line.removeprefix("WORD "), 16)
@@ -117,10 +118,10 @@ def test_encode_scales_dynamic_probability_to_fixed_lfsr_threshold(
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=30
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     actual = [
         int(line.removeprefix("BIT "))

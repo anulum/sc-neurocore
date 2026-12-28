@@ -44,6 +44,7 @@ from tests.folded_interconnect_support import (
     _dequantised_pop,
     quantise_graph,
 )
+from tools.host_limits import time_limit
 
 _LIF = {
     "equations": ["dv/dt = -v / tau + I"],
@@ -116,9 +117,11 @@ def _run(sources: dict[str, str]) -> list[tuple[str, list[int]]]:
             ["iverilog", "-g2012", "-o", f"{d}/sim", *files],
             check=True,
             capture_output=True,
-            timeout=180,
+            timeout=time_limit(180),
         )
-        out = subprocess.run(["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=180)
+        out = subprocess.run(
+            ["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=time_limit(180)
+        )
     rows = []
     for line in out.stdout.splitlines():
         if line.startswith("T "):

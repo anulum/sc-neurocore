@@ -34,6 +34,7 @@ from sc_neurocore.compiler.random_unit_programs import program
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
+from tools.host_limits import time_limit
 
 
 def test_rows_are_the_exact_thresholds_of_each_grid_mean() -> None:
@@ -108,11 +109,15 @@ def _rtl_and_c(
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(neuron, "m")
@@ -131,11 +136,11 @@ def _rtl_and_c(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     return rtl, c
@@ -183,11 +188,11 @@ def test_rust_kernel_equals_c() -> None:
             ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         rust = _rows(
             subprocess.run(
-                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     _rtl, c = _rtl_and_c(_neuron(), 3.53, 40)

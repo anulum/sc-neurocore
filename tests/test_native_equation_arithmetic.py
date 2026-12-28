@@ -23,6 +23,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("rounding", ["truncate", "nearest", "bankers"])
@@ -87,10 +88,10 @@ def test_q64_product_rounding_preserves_wide_bias_overflow_and_signed_ties(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     assert [line for line in observed if line.startswith("OBS ")] == expected
     if root := os.environ.get("SCN_IR_CIRCT_RECEIPT_DIR"):

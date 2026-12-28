@@ -17,7 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_tools.test_function_synthesis_gia_fallback import GiaCase, _snapshot
+from tests.function_synthesis_inputs import GiaCase
+from tests.test_tools.test_function_synthesis_checkpoint_serialization import (
+    normalized_arctan as normalized_arctan,
+)
+from tests.test_tools.test_function_synthesis_gia_fallback import _snapshot
 from tests.test_tools.test_function_synthesis_gia_fallback import arctan_case as arctan_case
 from tests.test_tools.test_function_synthesis_gia_fallback import check_arctan_fallback
 from tools.function_synthesis_gia import (
@@ -26,6 +30,7 @@ from tools.function_synthesis_gia import (
     read_gia_equivalence,
 )
 from tools.function_synthesis_toolchain import SynthesisToolError
+from tools.host_limits import time_limit
 
 
 def test_actual_undecided_empty_reduction_is_not_an_equivalence_verdict() -> None:
@@ -48,6 +53,9 @@ def test_actual_undecided_empty_reduction_is_not_an_equivalence_verdict() -> Non
 def paired_case(arctan_case: GiaCase, tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
     """Require the real complete arctangent singleton to exhaust a smaller internal allowance."""
     source, tools, interface = arctan_case
+    # Change only the singleton allowance. Replay the paired checker with
+    # exactly the budget of the native acquisition, even if the load changed.
+    native_seconds = float(json.loads((source / "gia-proof.json").read_text())["native_seconds"])
     root = tmp_path_factory.mktemp("actual-bounded-paired-arctan32")
     for name in ("word.aig", "physical.aig"):
         shutil.copyfile(source / name, root / name)
@@ -57,7 +65,7 @@ def paired_case(arctan_case: GiaCase, tmp_path_factory: pytest.TempPathFactory) 
         interface,
         tools,
         root,
-        timeout=90,
+        timeout=native_seconds,
         singleton_seconds=1,
     )
     check_arctan_fallback(root, engine)
@@ -104,7 +112,7 @@ def test_invalid_singleton_allowance_does_not_start_or_modify_a_proof(
             interface,
             tools,
             tmp_path,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
             singleton_seconds=seconds,
         )
     assert _snapshot(root) == before
@@ -184,7 +192,7 @@ def test_actual_non_equivalent_complete_models_never_receive_a_positive_record(
             interface,
             tools,
             tmp_path,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
             singleton_seconds=1,
         )
     assert not (tmp_path / "gia-proof.json").exists()

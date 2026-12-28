@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 from sc_neurocore.neurons.models.mihalas_niebur import MihalasNieburNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_mihalasnieburneuron.v"
@@ -27,10 +28,12 @@ SCALE = 1 << 32
 
 
 def _literal(value: int) -> str:
+    """Encode a signed current for the Mihalas-Niebur test bench."""
     return f"-64'sd{-value}" if value < 0 else f"64'sd{value}"
 
 
 def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float64]:
+    """Collect every state and event from the Q32.32 simulation."""
     drives = "\n".join(
         f'I_t={_literal(round(current * SCALE))};@(posedge clk);#1;$display("MN %0d %0d %0d %0d %0d",spike_out,v_out,theta_out,i1_out,i2_out);'
         for current in currents
@@ -54,14 +57,14 @@ def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float6
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     output = subprocess.run(
         [require_executable("vvp"), str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     ).stdout
     rows = re.findall(r"^MN ([01]) (-?\d+) (-?\d+) (-?\d+) (-?\d+)$", output, re.M)
     assert len(rows) == len(currents)
@@ -75,6 +78,7 @@ def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float6
 
 
 def _source_trace(currents: tuple[float, ...]) -> NDArray[np.float64]:
+    """Record the source neuron's responses to the same current sequence."""
     source = MihalasNieburNeuron(current_jump_1=0.01, current_jump_2=-0.0006)
     toml = UniversalNeuron.from_schema(
         "mihalas_niebur",
@@ -95,6 +99,7 @@ def _source_trace(currents: tuple[float, ...]) -> NDArray[np.float64]:
 
 
 def test_q3232_complete_state_and_event_vector(tmp_path: Path) -> None:
+    """Compare all adaptive states and the complete event vector with the source."""
     currents = (0.002,) * 2000
     expected = _source_trace(currents)
     actual = _rtl_trace(tmp_path, currents)
@@ -104,6 +109,7 @@ def test_q3232_complete_state_and_event_vector(tmp_path: Path) -> None:
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Run Yosys on the committed Mihalas-Niebur module."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -115,6 +121,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr

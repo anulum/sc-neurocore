@@ -33,6 +33,7 @@ from sc_neurocore.studio.model_cosim import (
     simulate_phases,
     stress_schedule,
 )
+from tools.host_limits import time_limit
 
 HAS_TOOLS = all(shutil.which(tool) for tool in ("iverilog", "vvp", "gcc"))
 pytestmark = pytest.mark.skipif(not HAS_TOOLS, reason="Icarus Verilog and gcc are required")
@@ -83,6 +84,7 @@ def test_a_map_sum_outside_the_word_saturates_instead_of_wrapping() -> None:
 
 
 def test_a_reset_value_outside_the_word_saturates() -> None:
+    """Saturate an out-of-range reset to the nearest representable state."""
     neuron = EquationNeuron(
         equations={"v": "v + I"},
         threshold="v >= 100",
@@ -95,6 +97,7 @@ def test_a_reset_value_outside_the_word_saturates() -> None:
 
 
 def test_a_reset_value_wraps_under_the_wrap_policy() -> None:
+    """Keep low reset bits when the arithmetic policy requests wraparound."""
     neuron = EquationNeuron(
         equations={"v": "v + I"},
         threshold="v >= 100",
@@ -107,6 +110,7 @@ def test_a_reset_value_wraps_under_the_wrap_policy() -> None:
 
 
 def test_division_keeps_operands_outside_the_word() -> None:
+    """Test division with a numerator or denominator wider than the state word."""
     neuron = EquationNeuron(
         equations={"x": "(x + I + 100) / (x - I + k)", "y": "(-y - 1) / k + I * 0.01"},
         parameters={"k": 50.0},
@@ -149,6 +153,7 @@ def test_comparisons_of_sums_and_truth_values_as_numbers() -> None:
 
 
 def test_floor_division_by_a_power_of_two() -> None:
+    """Compare floor division of signed values with a power-of-two divisor."""
     _run(EquationNeuron(equations={"x": "x // 4 + I"}, method="map", dt=1.0))
 
 
@@ -179,6 +184,7 @@ def test_products_beyond_64_bits_wrap_like_the_rtl() -> None:
 
 
 def test_euler_with_saturating_increments() -> None:
+    """Check saturation at the Euler increment and state boundaries."""
     neuron = EquationNeuron(
         equations={"v": "(-v + I) / tau + v * v * 0.5"},
         parameters={"tau": 4.0},
@@ -261,9 +267,9 @@ def test_the_kernel_has_no_undefined_behaviour(
         ],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
-    run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
+    run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=time_limit(60))
     assert (run.returncode, run.stderr) == (0, "")
 
 
@@ -317,6 +323,7 @@ def test_the_kernel_has_no_undefined_behaviour(
 def test_the_rust_kernel_matches_the_c_kernel(
     tmp_path: Path, neuron: EquationNeuron, overflow: str, data_width: int, fraction: int
 ) -> None:
+    """Require the Rust and C traces to agree at overflow boundaries."""
     from tests.bit_true_cosim_support import _c_trace, _rust_trace
 
     current = 1 << fraction
@@ -328,6 +335,7 @@ def test_the_rust_kernel_matches_the_c_kernel(
 
 
 def test_clamps_and_extrema_compare_unwrapped_sums() -> None:
+    """Compare extended sums before applying the clamp or extremum operation."""
     neuron = EquationNeuron(
         equations={
             "x": "x + I",

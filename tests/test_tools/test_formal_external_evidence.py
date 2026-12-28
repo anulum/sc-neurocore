@@ -27,6 +27,7 @@ from tests.formal_native_evidence_support import (
 )
 from tools.formal_evidence_validation import digest, object_fields, read_object
 from tools.formal_external_evidence import main, validate_external
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -128,7 +129,7 @@ def test_missing_host_profile_refuses_actual_native_receipt(case: NativeEvidence
         ("measurement.main_pid", 123, "main_pid"),
         ("measurement.memory_limit_bytes", 1, "memory_limit_bytes"),
         ("measurement.swap_limit_bytes", 1, "swap_limit_bytes"),
-        ("measurement.time_limit_seconds", 7200, "time_limit_seconds"),
+        ("measurement.time_limit_seconds", "past-policy", "time_limit_seconds"),
         ("measurement.invocation_id", None, "invocation identity"),
         ("measurement.invocation_id", "invalid", "invocation identity"),
         ("measurement.oom_events.oom", 1, "oom"),
@@ -139,7 +140,7 @@ def test_missing_host_profile_refuses_actual_native_receipt(case: NativeEvidence
         ("measurement.wall_seconds", float("nan"), "finite"),
         ("measurement.wall_seconds", float("inf"), "finite"),
         ("measurement.wall_seconds", 0, "monotonic stamps"),
-        ("measurement.wall_seconds", 61, "monotonic stamps"),
+        ("measurement.wall_seconds", "past-policy", "monotonic stamps"),
         ("measurement.peak_memory_bytes", 0, "peak is outside"),
         ("measurement.peak_memory_bytes", 128 * 1024**2 + 1, "peak is outside"),
         ("measurement.peak_memory_bytes", 1.5, "peak is outside"),
@@ -154,6 +155,9 @@ def test_real_receipt_mutations_refuse(
     case: NativeEvidence, field: str, value: object, reason: str
 ) -> None:
     """Refuse each changed native fact after refreshing outer test-only digests."""
+    # A fixed number can equal the actual budget of an oversubscribed host.
+    if value == "past-policy":
+        value = case.policy.timeout_seconds + 1
     _mutate(case, field, value)
     with pytest.raises(ValueError, match=reason):
         _check(case)
@@ -299,7 +303,7 @@ def test_cli_hosted_classification_and_refused_local_result(case: NativeEvidence
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert json.loads(result.stdout) == {"location": "hosted"}
     index.write_text(json.dumps({"schema_version": 1, "jobs": {JOB.as_posix(): case.rebind()}}))
@@ -322,7 +326,9 @@ def test_actual_other_solver_cannot_attest_z3_job(case: NativeEvidence) -> None:
         {
             "name": name,
             "sha256": digest(solver),
-            "version": subprocess.check_output([str(solver), "--version"], text=True).strip(),
+            "version": subprocess.check_output(
+                [str(solver), "--version"], text=True, timeout=time_limit(30)
+            ).strip(),
         },
     )
     with pytest.raises(ValueError, match="actual SBY task engines"):

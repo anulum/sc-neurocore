@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Retained rational-recovery Python-to-Verilog co-simulation
 
+"""Check the clipped rational recovery map across both schemas and its RTL."""
+
 from __future__ import annotations
 
 import re
@@ -21,12 +23,14 @@ from sc_neurocore.neurons.models.sc_clipped_rational_recovery_map import (
 )
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 TraceRow = tuple[int, float, float]
 
 
 def _rtl_trace(*, steps: int, data_width: int, fraction: int) -> list[TraceRow]:
+    """Read the clipped map trajectory from a clocked Verilog simulation."""
     assert HAS_IVERILOG
     neuron = UniversalNeuron.from_schema("sc_clipped_rational_recovery_map")
     module = f"sc_rational_recovery_q{data_width - fraction}_{fraction}_trace"
@@ -73,14 +77,14 @@ def _rtl_trace(*, steps: int, data_width: int, fraction: int) -> list[TraceRow]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         output = subprocess.run(
             ["vvp", str(executable)],
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         ).stdout
     rows = re.findall(r"^SC_RR (-?\d+) (-?\d+) (-?\d+)$", output, re.MULTILINE)
     scale = float(1 << fraction)
@@ -89,6 +93,7 @@ def _rtl_trace(*, steps: int, data_width: int, fraction: int) -> list[TraceRow]:
 
 
 def _hand_schema_trace(steps: int) -> list[TraceRow]:
+    """Record hand and schema trajectories under matching initial conditions."""
     hand = SCClippedRationalRecoveryMapNeuron()
     toml = UniversalNeuron.from_schema(SCHEMA_DIR / "sc_clipped_rational_recovery_map.toml")
     json_model = UniversalNeuron.from_schema(SCHEMA_DIR / "sc_clipped_rational_recovery_map.json")
@@ -104,6 +109,7 @@ def _hand_schema_trace(steps: int) -> list[TraceRow]:
 
 
 def test_paired_schemas_preserve_the_complete_retained_receipt() -> None:
+    """Require both schema encodings to preserve all recorded source observations."""
     trace = _hand_schema_trace(512)
     assert sum(row[0] for row in trace) == 0
     assert trace[-1][1:] == (-1_000_000.0, 304058.694830129)
@@ -120,6 +126,7 @@ def test_bounded_rtl_trajectory(
     x_tolerance: float,
     y_tolerance: float,
 ) -> None:
+    """Bound simulation errors over the specified recovery trajectory."""
     expected = _hand_schema_trace(128)
     observed = _rtl_trace(steps=128, data_width=data_width, fraction=fraction)
     assert [row[0] for row in observed] == [row[0] for row in expected]

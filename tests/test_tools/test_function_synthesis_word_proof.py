@@ -22,6 +22,7 @@ from tools.function_synthesis_exports import module_json_flow
 from tools.function_synthesis_netlist import Netlist
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_word_proof import WordComposition, prove_word_composition
+from tools.host_limits import time_limit
 
 WordProofCase = tuple[Netlist, Netlist]
 
@@ -30,7 +31,7 @@ WordProofCase = tuple[Netlist, Netlist]
 def word_proof_case(tmp_path_factory: pytest.TempPathFactory) -> WordProofCase:
     """Acquire both original multiplication and DSP graphs from the same actual unit."""
     root = tmp_path_factory.mktemp("actual-word-proof-admission")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog("sin", data_width=8, fraction=4, function_lowering="v2")
     )
@@ -43,7 +44,7 @@ def word_proof_case(tmp_path_factory: pytest.TempPathFactory) -> WordProofCase:
             + module_json_flow(name + ".json")
         )
         log = root / (name + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=90)
+        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=time_limit(90))
         tools.check_library_log(log)
     return Netlist.read(root / "original.json"), Netlist.read(root / "mapped.json")
 
@@ -77,7 +78,7 @@ def test_inherited_individual_deadline_preserves_the_complete_native_certificate
         {"argument0": 8},
         8,
         tmp_path / "complete",
-        deadline=time.monotonic() + 3300,
+        deadline=time.monotonic() + time_limit(3300),
     )
     assert isinstance(actual, WordComposition)
     assert actual.to_dict() == expected.to_dict()
@@ -318,7 +319,7 @@ def test_corrupted_actual_word_correspondences_cannot_produce_a_positive_record(
 
 def test_actual_arccos_full_word_products_include_unshifted_cascade(tmp_path: Path) -> None:
     """Prove every original arccos product with the actual native full-PCIN DSP profile."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     (tmp_path / "unit.v").write_text(
         emit_function_unit_verilog("arccos", data_width=16, fraction=8, function_lowering="v2")
     )
@@ -331,7 +332,9 @@ def test_actual_arccos_full_word_products_include_unshifted_cascade(tmp_path: Pa
             + module_json_flow(name + ".json")
         )
         log = tmp_path / (name + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], tmp_path, log, timeout=90)
+        tools.run(
+            [str(tools.yosys), "-Q", "-T", name + ".ys"], tmp_path, log, timeout=time_limit(90)
+        )
         tools.check_library_log(log)
     original = Netlist.read(tmp_path / "original.json")
     mapped = Netlist.read(tmp_path / "mapped.json")

@@ -40,6 +40,7 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
+from tools.host_limits import time_limit
 
 ProofCase = tuple[SynthesisCase, Path, SynthesisToolchain, FunctionSynthesisMeasurement]
 
@@ -63,9 +64,11 @@ def proof_case(
     """Map and prove both complete original domains through the production runner."""
     width = int(request.param)
     root = tmp_path_factory.mktemp(f"actual-composition-{width}")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     case = SynthesisCase("sin", width, width // 2)
-    measurement = run_function_synthesis(case, root / "measurement", tools)
+    measurement = run_function_synthesis(
+        case, root / "measurement", tools, synthesis_timeout=time_limit(240)
+    )
     return case, root / "measurement", tools, measurement
 
 
@@ -251,15 +254,15 @@ def test_actual_compositional_cache_reuses_original_acquisition(
     tmp_path: Path,
 ) -> None:
     """Admit a real DSP cache transaction and preserve its original successful proof on reuse."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     cache = FunctionSynthesisCache(tmp_path / "cache", tools)
     case = SynthesisCase("sin", 8, 4)
     assert cache.get(case) is None
-    original = cache.measure(case)
+    original = cache.measure(case, synthesis_timeout=time_limit(240), lock_timeout=time_limit(600))
     assert not original.reused and original.measurement.proof_method == "compositional"
     before = _snapshot(original.directory)
     readback = cache.get(case)
-    repeated = cache.measure(case)
+    repeated = cache.measure(case, synthesis_timeout=time_limit(240), lock_timeout=time_limit(600))
     assert readback is not None and readback.reused and repeated.reused
     assert readback.measurement == original.measurement == repeated.measurement
     assert original.recorded_at == readback.recorded_at == repeated.recorded_at
@@ -306,10 +309,10 @@ def test_actual_physical_result_fault_cannot_pass_compositional_proof(
         [str(tools.yosys), "-Q", "-T", "fault-export.ys"],
         root,
         root / "fault-export.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     with pytest.raises(ValueError, match="Complete native GIA equivalence was not proved"):
-        prove_compositional_mapping(case, root, tools, timeout=90)
+        prove_compositional_mapping(case, root, tools, timeout=time_limit(60, ceiling=90))
     assert (
         "NOT EQUIVALENT" in (root / "composition-proof/primitive-proof/equivalence.log").read_text()
     )
@@ -356,7 +359,7 @@ def test_non_generic_original_word_cell_is_refused_before_native_export(
             case.data_width,
             tools,
             proof,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
         )
     assert not (proof / "word-prepare.command.json").exists()
 
@@ -614,18 +617,22 @@ import time
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import check_mapped_equivalence
+from tools.host_limits import this_host, time_limit
 root = Path(sys.argv[1])
-tools = SynthesisToolchain.inspect(root.parent / "inspection", yosys=sys.argv[2])
+tools = SynthesisToolchain.inspect(root.parent / "inspection", yosys=sys.argv[2], timeout=time_limit(30))
+host = this_host()
+native_limit = time_limit(5, host=host, ceiling=90)
+cohort_limit = time_limit(10, host=host, ceiling=3300)
 armed = True
 def observe(event, args):
     global armed
     if armed and event == "os.mkdir" and Path(args[0]) == root / "composition-proof":
         armed = False
-        time.sleep(10.1)
+        time.sleep(cohort_limit + 0.1)
 sys.addaudithook(observe)
 try:
     check_mapped_equivalence(SynthesisCase("sin", int(sys.argv[3]), int(sys.argv[3]) // 2),
-                             root, tools, timeout=5.0, cohort_seconds=10.0)
+                             root, tools, timeout=native_limit, cohort_seconds=cohort_limit)
 except ValueError as error:
     assert "cohort" in str(error)
 else:
@@ -638,6 +645,6 @@ assert not list((root / "composition-proof").glob("*.command.json"))
         [sys.executable, "-c", script, str(root), str(tools.yosys), str(case.data_width)],
         capture_output=True,
         text=True,
-        timeout=40,
+        timeout=time_limit(40),
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr

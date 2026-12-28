@@ -19,6 +19,7 @@ from typing import cast
 
 from benchmarks import bench_verilog_compiler as benchmark
 from tools.benchmark_evidence_gate import committed_source_hash_failures
+from tools.host_limits import time_limit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,7 +91,7 @@ def _timing_rows(path: Path, heading: str) -> list[tuple[str, str, int | None]]:
 
     Returns
     -------
-    list of tuple
+    list[tuple[str, str, int | None]]
         Each row's label, median text in milliseconds and output lines, when the table has them.
     """
     section = path.read_text(encoding="utf-8").split(heading, maxsplit=1)[1]
@@ -187,7 +188,7 @@ def test_reduced_cli_executes_real_compiler_paths(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     payload = _payload(output)
 

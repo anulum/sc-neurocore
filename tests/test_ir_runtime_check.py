@@ -22,6 +22,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -105,12 +106,16 @@ def test_runtime_check_actual_simulation_and_synthesis(case: str, tmp_path: Path
             [*command, "-o", str(binary), str(source), str(tb)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=False,
         )
         assert compiled.returncode == 0, compiled.stderr
         actual = subprocess.run(
-            ["vvp", str(binary)], capture_output=True, text=True, timeout=30, check=False
+            ["vvp", str(binary)],
+            capture_output=True,
+            text=True,
+            timeout=time_limit(30),
+            check=False,
         )
         observations = [line for line in actual.stdout.splitlines() if line.startswith("OBS ")]
         if failure and not synthesis:

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
-import re
 import shutil
 import subprocess
 
@@ -22,49 +21,19 @@ from sc_neurocore.edge.sobol import SobolGenerator
 from sc_neurocore.hdl_gen.sobol16_emitter import Sobol16Emitter
 
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+from tools.host_limits import time_limit
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _HDL_DIR = _REPO_ROOT / "hdl"
-_DENSE_STACK = (
-    _HDL_DIR / "sc_dense_layer_core.v",
+_DENSE_PRIMITIVES = (
     _HDL_DIR / "sc_bitstream_encoder.v",
     _HDL_DIR / "sc_bitstream_synapse.v",
     _HDL_DIR / "sc_dotproduct_to_current.v",
     _HDL_DIR / "sc_lif_neuron.v",
 )
-
-
-def live_dense_core_lint_stub() -> str:
-    """Build a lint stub using the exact module header from hdl/sc_dense_layer_core.v."""
-    raw = (_HDL_DIR / "sc_dense_layer_core.v").read_text(encoding="utf-8")
-    raw_no_formal = re.sub(r"`ifdef\s+FORMAL.*?`endif\s*", "", raw, flags=re.DOTALL)
-    match = re.search(r"(module\s+sc_dense_layer_core\b.*?\);)", raw_no_formal, flags=re.DOTALL)
-    assert match is not None
-    header = match.group(1)
-    return (
-        f"{header}\n"
-        "    wire _unused_dense_in = &{1'b0, clk, rst_n, start_pulse, stream_len,\n"
-        "        x_input_fp, weight_fp, y_min_fp, y_max_fp, cfg_leak, cfg_gain, 1'b0};\n"
-        "    assign I_t = {DATA_WIDTH{1'b0}};\n"
-        "    genvar g;\n"
-        "    generate\n"
-        "        for (g = 0; g < N_NEURONS; g = g + 1) begin : g_spk\n"
-        "            assign spikes[g] = |x_input_fp[(g % N_INPUTS)*DATA_WIDTH +: DATA_WIDTH];\n"
-        "        end\n"
-        "    endgenerate\n"
-        "    assign step_valid = 1'b1;\n"
-        "    always @(posedge clk or negedge rst_n) begin\n"
-        "        if (!rst_n) begin\n"
-        "            run_done <= 1'b0;\n"
-        "            running  <= 1'b0;\n"
-        "        end else begin\n"
-        "            run_done <= start_pulse;\n"
-        "            running  <= 1'b1;\n"
-        "        end\n"
-        "    end\n"
-        "endmodule\n"
-    )
+_DENSE_STACK = (_HDL_DIR / "sc_dense_layer_core.v", *_DENSE_PRIMITIVES)
+_MATRIX_STACK = (_HDL_DIR / "sc_dense_matrix_layer.v", *_DENSE_PRIMITIVES)
 
 
 def test_verilog_generator_source_has_no_suppressions() -> None:
@@ -165,7 +134,7 @@ def test_verilog_generator_no_layers_still_valid_and_lints_clean(tmp_path: Path)
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert lint.returncode == 0, lint.stderr
 
@@ -183,9 +152,7 @@ def test_verilog_generator_verilator_clean_and_simulates_with_real_dense_core(
     gen.add_layer("Dense", "dense1", {"n_neurons": 2, "stream_len": 64})
     top_rtl = gen.generate()
 
-    stub_path = tmp_path / "sc_dense_layer_core.v"
     top_path = tmp_path / "sync_two_layer.v"
-    stub_path.write_text(live_dense_core_lint_stub(), encoding="utf-8")
     top_path.write_text(top_rtl, encoding="utf-8")
 
     lint = subprocess.run(
@@ -195,13 +162,13 @@ def test_verilog_generator_verilator_clean_and_simulates_with_real_dense_core(
             "-Wall",
             "--top-module",
             "sync_two_layer",
-            str(stub_path),
+            *(str(p) for p in _DENSE_STACK),
             str(top_path),
         ],
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert lint.returncode == 0, lint.stderr
 
@@ -262,7 +229,7 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
 
@@ -271,7 +238,7 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert sim.returncode == 0, f"{sim.stdout}\n{sim.stderr}"
     assert "SYNC_DENSE_CORE_PASS" in sim.stdout
@@ -335,11 +302,15 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
     sim = subprocess.run(
-        ["vvp", "-n", str(vvp_path)], capture_output=True, text=True, check=False, timeout=60
+        ["vvp", "-n", str(vvp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(60),
     )
     assert sim.returncode == 0, f"{sim.stdout}\n{sim.stderr}"
     assert "SHARED_WEIGHTS_PASS" in sim.stdout
@@ -383,7 +354,7 @@ fn main() {{
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
     run = subprocess.run(
@@ -391,7 +362,7 @@ fn main() {{
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert run.returncode == 0, run.stderr
 
@@ -440,9 +411,9 @@ fn main() {{
         ["rustc", "--edition=2021", str(driver), "-o", str(executable)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
-    subprocess.run([str(executable)], check=True, capture_output=True, timeout=30)
+    subprocess.run([str(executable)], check=True, capture_output=True, timeout=time_limit(30))
     bench = tmp_path / "bench.v"
     simulation = tmp_path / "simulation"
     count = 65540
@@ -466,10 +437,10 @@ endmodule
         ["iverilog", "-g2001", "-s", "tb", "-o", str(simulation), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     result = subprocess.run(
-        ["vvp", str(simulation)], check=True, capture_output=True, text=True, timeout=30
+        ["vvp", str(simulation)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     samples = [
         line.split()[1:] for line in result.stdout.splitlines() if line.startswith("sample ")

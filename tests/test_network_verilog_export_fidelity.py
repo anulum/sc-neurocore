@@ -8,7 +8,7 @@
 
 """``export_verilog`` writes RTL that elaborates and spikes as the Python neurons do.
 
-Reproducers of RIGOR review 272: the top instantiated an ``sc_lif_array`` that
+The exported top used to instantiate an ``sc_lif_array`` that
 no file defined, every LIF-family model and parameter set produced the same
 file, ``Network()`` wrote a superfluous port comma and an empty population
 raised a raw ``IndexError`` after creating the directory. The exported neuron
@@ -33,6 +33,7 @@ from sc_neurocore.network.export import export_verilog
 from sc_neurocore.network.network import Network
 from sc_neurocore.network.population import Population
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
+from tools.host_limits import time_limit
 
 _HAVE_ICARUS = shutil.which("iverilog") is not None and shutil.which("vvp") is not None
 
@@ -69,9 +70,11 @@ def _rtl_trains(
         ["iverilog", "-g2012", "-o", str(sim), str(top), str(tb)],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
-    out = subprocess.run(["vvp", str(sim)], capture_output=True, text=True, timeout=120).stdout
+    out = subprocess.run(
+        ["vvp", str(sim)], capture_output=True, text=True, timeout=time_limit(120)
+    ).stdout
     rows = [
         line.strip()
         for line in out.splitlines()
@@ -130,7 +133,7 @@ def test_parameters_reach_the_rtl(tmp_path: Path) -> None:
     assert files[5.0] != files[50.0]
 
 
-# RIGOR review 277: Q8.8 holds [-128, 127.99609375]; threshold 300 was written as 44 and a
+# Q8.8 holds [-128, 127.99609375]; threshold 300 was written as 44 and a
 # gain of 256 as 0, so the RTL spiked where the model did not and the other way round.
 _OUT_OF_RANGE = [
     ({"tau_mem": 2.0, "dt": 1.0, "v_threshold": 300.0}, 100.0, "v_threshold=300.0"),
@@ -224,15 +227,14 @@ def test_yosys_elaborates_a_two_population_export(tmp_path: Path) -> None:
     top = export_verilog(network, str(tmp_path))
     script = f"read_verilog -sv {top}; hierarchy -check -top sc_network_top; proc; check -assert"
     result = subprocess.run(
-        ["yosys", "-q", "-p", script], capture_output=True, text=True, timeout=300
+        ["yosys", "-q", "-p", script], capture_output=True, text=True, timeout=time_limit(300)
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-# RIGOR review 281.
 @pytest.mark.parametrize("source_first", [False, True])
 def test_every_neuron_profile_is_checked(source_first: bool, tmp_path: Path) -> None:
-    """NEURO-EXPORT-MODEL-01: [SC, 1907] was exported as SC (Python [8, 0], RTL [8, 8])."""
+    """Reject mixed Lapicque profiles before a single RTL unit changes their spike counts."""
     population = Population("SCLapicqueLIFNeuron", 2, params={"dt": 1.0})
     sc = population.neurons[0]
     population.neurons[0 if source_first else 1] = LapicqueNeuron(
@@ -259,7 +261,7 @@ def test_every_neuron_profile_is_checked(source_first: bool, tmp_path: Path) -> 
 def test_extreme_finite_parameters_are_refused_by_name(
     params: dict[str, float], named: str, tmp_path: Path
 ) -> None:
-    """NEURO-EXPORT-REFUSAL-01: OverflowError and a bare ValueError became SCHardwareError."""
+    """Report invalid export parameters through SCHardwareError."""
     network = Network(Population("StochasticLIFNeuron", 1, params=params))
     with pytest.raises(SCHardwareError, match=named):
         export_verilog(network, str(tmp_path / "out"))

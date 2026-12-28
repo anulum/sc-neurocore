@@ -20,6 +20,7 @@ import pytest
 
 from sc_neurocore.compiler import emit_function_unit_verilog, function_unit_functions
 from sc_neurocore.compiler import expr_lut_tables, function_units, lut_accuracy
+from tools.host_limits import time_limit
 
 FORMATS = [(16, 8), (16, 12), (32, 16), (18, 9), (32, 24), (16, 15)]
 UNITS = [
@@ -81,7 +82,7 @@ def _simulate(
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         result = subprocess.run(
             ["vvp", "sim"],
@@ -89,7 +90,7 @@ def _simulate(
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         return [int(line) for line in result.stdout.splitlines()]
     finally:

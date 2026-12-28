@@ -21,6 +21,7 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _rows
 from tests.engine_requirement import require_engine
 from tests.test_equation_compiler_review_fixes import _run_c, _run_rust
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -86,11 +87,11 @@ endmodule
         check=False,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     assert build.returncode == 0, build.stderr
     trace = subprocess.run(
-        ["vvp", str(executable)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(executable)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     )
     return _rows(trace.stdout)
 

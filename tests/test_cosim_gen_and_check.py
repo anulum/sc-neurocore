@@ -18,6 +18,7 @@ import sys
 import pytest
 
 from scripts.cosim_gen_and_check import check_results, generate_stimuli
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLI = REPO_ROOT / "scripts/cosim_gen_and_check.py"
@@ -30,7 +31,7 @@ def _run_cli(directory: Path, *arguments: str) -> subprocess.CompletedProcess[st
         cwd=directory,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
 
@@ -70,7 +71,7 @@ def test_cosim_cli_real_rtl_and_invalid_traces(tmp_path: Path) -> None:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert compiled.returncode == 0, compiled.stdout + compiled.stderr
@@ -79,7 +80,7 @@ def test_cosim_cli_real_rtl_and_invalid_traces(tmp_path: Path) -> None:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert simulated.returncode == 0, simulated.stdout + simulated.stderr

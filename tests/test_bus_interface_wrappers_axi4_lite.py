@@ -18,39 +18,13 @@ import pytest
 
 from tests.bus_interface_wrappers_support import (
     LIF_PARAMS,
+    LIF_RTL,
+    MIXED_MONITOR_SV,
+    MIXED_NEURON_SV,
     generate_bus_wrapper,
     generate_register_map,
 )
-
-
-_MIXED_NEURON_SV = """\
-`timescale 1ns/1ps
-module sc_lif_mixed (
-    input  wire        clk,
-    input  wire        rst,
-    input  wire        en,
-    input  wire [15:0] I_t,
-    input  wire [7:0]  P_GAIN,
-    input  wire        P_FLAG,
-    input  wire [31:0] P_WIDE,
-    output reg         spike_out
-);
-    reg [1:0] phase;
-    always @(posedge clk) begin
-        if (rst) begin
-            phase     <= 2'd0;
-            spike_out <= 1'b0;
-        end else if (
-            en && P_FLAG && I_t == 16'h0120 && P_GAIN == 8'h5A && P_WIDE == 32'hCAFEBEBE
-        ) begin
-            phase     <= phase + 2'd1;
-            spike_out <= (phase != 2'd3);
-        end else begin
-            spike_out <= 1'b0;
-        end
-    end
-endmodule
-"""
+from tools.host_limits import time_limit
 
 
 class TestAXI4Lite:
@@ -127,7 +101,7 @@ class TestAXI4Lite:
         )
         neuron_path = tmp_path / "sc_lif_mixed.sv"
         dut_path = tmp_path / "sc_lif_mixed_axi_lite.sv"
-        neuron_path.write_text(_MIXED_NEURON_SV, encoding="utf-8")
+        neuron_path.write_text(MIXED_NEURON_SV, encoding="utf-8")
         dut_path.write_text(wrapper_sv, encoding="utf-8")
 
         assert shutil.which("verilator") is not None
@@ -138,17 +112,18 @@ class TestAXI4Lite:
                 "-Wall",
                 "--top-module",
                 "sc_lif_mixed_axi_lite",
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
             ],
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert lint.returncode == 0, lint.stderr
 
-        tb = """\
+        tb = f"""\
 `timescale 1ns/1ps
 module tb_axi_wrapper;
     reg clk = 0;
@@ -246,12 +221,10 @@ module tb_axi_wrapper;
     endtask
 
     reg [31:0] rd;
-    integer irq_pulses = 0;
     integer t_stall;
-    always @(posedge clk) if (rstn && irq_spike === 1'b1) irq_pulses <= irq_pulses + 1;
-
+{MIXED_MONITOR_SV}
     initial begin
-        #10 rstn = 1;
+        repeat (3) @(negedge clk); rstn = 1;
         // 1. Simultaneous write to P_WIDE (0x14), then partial byte-lane WSTRB writes
         axi_write_simultaneous(8'h14, 32'hCAFE_BABE, 4'b1111);
         axi_write_simultaneous(8'h14, 32'h0000_BEEF, 4'b0010);
@@ -268,24 +241,24 @@ module tb_axi_wrapper;
         if (rd !== 32'h0000_005A) $fatal(1, "P_GAIN W-first mismatch: %h", rd);
 
         // 3. Stalled BREADY=0 write to P_FLAG (0x10 = 1)
-        bready = 0;
+        bready <= 0;
         @(posedge clk); awaddr <= 8'h10; awvalid <= 1; wdata <= 32'h1; wstrb <= 4'hF; wvalid <= 1;
         @(posedge clk); @(posedge clk); awvalid <= 0; wvalid <= 0;
         repeat (3) begin
             @(posedge clk);
             if (!bvalid) $fatal(1, "BVALID dropped during BREADY=0 stall");
         end
-        bready = 1;
+        bready <= 1;
         @(posedge clk);
 
         // 4. Enable neuron via CTRL (0x00 = 1), count spikes on irq_spike and SPIKE_COUNT (0x08)
         axi_write_simultaneous(8'h00, 32'h0000_0001, 4'hF);
-        repeat (4) @(posedge clk);
+        repeat (10) @(posedge clk);
         axi_write_simultaneous(8'h00, 32'h0000_0000, 4'hF);
         if (irq_pulses < 3) $fatal(1, "expected >=3 irq_spike pulses, got %0d", irq_pulses);
 
         // 5. Read SPIKE_COUNT (0x08) while stalling RREADY=0 and presenting competing ARVALID
-        rready = 0;
+        rready <= 0;
         @(posedge clk); araddr <= 8'h08; arvalid <= 1;
         for (t_stall = 0; t_stall < 12 && !(arvalid && arready); t_stall = t_stall + 1)
             @(posedge clk);
@@ -328,6 +301,7 @@ endmodule
                 "-g2012",
                 "-o",
                 str(vvp_path),
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
                 str(tb_path),
@@ -335,7 +309,7 @@ endmodule
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert comp.returncode == 0, comp.stderr
         run = subprocess.run(
@@ -343,7 +317,7 @@ endmodule
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
         assert "AXI_WRAPPER_PASS" in run.stdout
@@ -357,12 +331,14 @@ module sc_lane_probe (
     input  wire        en,
     input  wire [15:0] I_t,
     input  wire [7:0]  P_GAIN,
-    output reg         spike_out
+    output wire        spike_out
 );
-    always @(posedge clk) begin
-        if (rst) spike_out <= 1'b0;
-        else spike_out <= en && I_t == 16'h0120 && P_GAIN == 8'h5A;
-    end
+    wire signed [15:0] unused_voltage;
+    sc_lif_neuron #(.FRACTION(4)) lif (
+        .clk(clk), .rst_n(~rst & en), .leak_k(16'd0),
+        .gain_k({8'd0, P_GAIN}), .I_t(I_t), .noise_in(16'd0),
+        .spike_out(spike_out), .v_out(unused_voltage)
+    );
 endmodule
 """
 
@@ -443,9 +419,12 @@ module tb_lanes;
     endtask
     reg [31:0] rd;
     integer spikes = 0;
+    always @(posedge clk)
+        if (dut.u_neuron.en && (dut.u_neuron.I_t !== 16'h0120 || dut.u_neuron.P_GAIN !== 8'h5A))
+            $fatal(1, "data did not reach the neuron on the selected lanes");
     always @(posedge clk) if (rstn && irq_spike === 1'b1) spikes <= spikes + 1;
     initial begin
-        #10 rstn = 1;
+        repeat (3) @(negedge clk); rstn = 1;
         write32(8'd{rmap["I_T"]}, 32'h0000_0120);
         write32(8'd{rmap["P_GAIN"]}, 32'h0000_005A);
         read32(8'd{rmap["I_T"]}, rd);
@@ -464,15 +443,28 @@ endmodule
     vvp_path = tmp_path / "sim_lanes.vvp"
     tb_path.write_text(tb, encoding="utf-8")
     comp = subprocess.run(
-        ["iverilog", "-g2012", "-o", str(vvp_path), str(neuron_path), str(dut_path), str(tb_path)],
+        [
+            "iverilog",
+            "-g2012",
+            "-o",
+            str(vvp_path),
+            LIF_RTL,
+            str(neuron_path),
+            str(dut_path),
+            str(tb_path),
+        ],
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
     run = subprocess.run(
-        ["vvp", "-n", str(vvp_path)], capture_output=True, text=True, check=False, timeout=30
+        ["vvp", "-n", str(vvp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=time_limit(30),
     )
     assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
     assert "LANE_PASS" in run.stdout

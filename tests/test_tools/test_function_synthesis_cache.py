@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 from filelock import FileLock, Timeout
 
+from tests.function_synthesis_inputs import stop_synthesis_worker
+from tests.shipped_modules_support import shipped_module_paths
 from tools.function_synthesis_cache import (
     CachedFunctionSynthesis,
     FunctionSynthesisAttemptError,
@@ -30,7 +32,7 @@ from tools.function_synthesis_cache import (
 )
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
-from tests.shipped_modules_support import shipped_module_paths
+from tools.host_limits import time_limit
 
 CaseFixture = tuple[FunctionSynthesisCache, CachedFunctionSynthesis, SynthesisToolchain]
 
@@ -39,15 +41,20 @@ CaseFixture = tuple[FunctionSynthesisCache, CachedFunctionSynthesis, SynthesisTo
 def cache_case(tmp_path_factory: pytest.TempPathFactory) -> CaseFixture:
     """Run one actual zero-cell mapping and retain its complete successful proof."""
     directory = tmp_path_factory.mktemp("real-function-cache")
-    tools = SynthesisToolchain.inspect(directory / "toolchain")
+    tools = SynthesisToolchain.inspect(directory / "toolchain", timeout=time_limit(30))
     cache = FunctionSynthesisCache(directory / "cache", tools)
-    result = cache.measure(SynthesisCase("floor", 8, 0))
+    result = cache.measure(
+        SynthesisCase("floor", 8, 0),
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     assert not result.reused
     assert result.measurement.resources.total_cells == 0
     return cache, result, tools
 
 
 def _copy_entry(cache_case: CaseFixture, destination: Path) -> FunctionSynthesisCache:
+    """Copy a successful result to an isolated cache under the same identity."""
     _, result, tools = cache_case
     entry = destination / "successful" / result.identity
     shutil.copytree(result.directory, entry)
@@ -66,7 +73,11 @@ def test_real_success_is_reused_without_rewriting_native_receipts(cache_case: Ca
         if path.is_file()
     }
     requests = sorted(path.name for path in (cache.directory / "attempts").iterdir())
-    again = cache.measure(SynthesisCase("floor", 8, 0))
+    again = cache.measure(
+        SynthesisCase("floor", 8, 0),
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     assert again.reused and again.measurement == original.measurement
     assert again.directory == original.directory and again.identity == original.identity
     assert requests == sorted(path.name for path in (cache.directory / "attempts").iterdir())
@@ -130,7 +141,11 @@ def test_changed_successful_artifact_is_preserved_and_refused(
         stream.write(b"\n")
     corrupted = changed.read_bytes()
     with pytest.raises(ValueError):
-        cache.measure(SynthesisCase("floor", 8, 0))
+        cache.measure(
+            SynthesisCase("floor", 8, 0),
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
     assert changed.read_bytes() == corrupted
     assert not list((cache.directory / "attempts").iterdir())
 
@@ -151,7 +166,11 @@ def test_linked_successful_evidence_is_refused(
     path.rename(target)
     path.symlink_to(target, target_is_directory=name == "entry")
     with pytest.raises(ValueError, match="symbolic links"):
-        cache.measure(SynthesisCase("floor", 8, 0))
+        cache.measure(
+            SynthesisCase("floor", 8, 0),
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
     assert path.is_symlink() and target.exists()
 
 
@@ -173,7 +192,11 @@ def test_unsupported_legacy_case_creates_no_success_or_attempt(
     root = tmp_path / "unsupported"
     cache = FunctionSynthesisCache(root, cache_case[2])
     with pytest.raises(ValueError, match="Unsupported functions"):
-        cache.measure(SynthesisCase("tan", 16, 8, "lut-v1"))
+        cache.measure(
+            SynthesisCase("tan", 16, 8, "lut-v1"),
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
     assert not root.exists()
 
 
@@ -183,7 +206,11 @@ def test_real_deadline_retains_attempt_without_success(
     """Retain actual killed-Yosys receipts while excluding the attempt from successful reuse."""
     cache = FunctionSynthesisCache(tmp_path / "cache", cache_case[2])
     with pytest.raises(FunctionSynthesisAttemptError) as caught:
-        cache.measure(SynthesisCase("floor", 8, 0), synthesis_timeout=1e-9)
+        cache.measure(
+            SynthesisCase("floor", 8, 0),
+            synthesis_timeout=1e-9,  # expires: retain the failed synthesis attempt
+            lock_timeout=time_limit(600),
+        )
     assert caught.value.timed_out
     assert not list((cache.directory / "successful").iterdir())
     attempts = list((cache.directory / "attempts").iterdir())
@@ -201,8 +228,16 @@ def test_real_same_key_writer_lease_has_a_finite_deadline(cache_case: CaseFixtur
         FileLock(str(cache.directory / "locks" / f"{result.identity}.lock")),
         pytest.raises(Timeout),
     ):
-        cache.measure(SynthesisCase("floor", 8, 0), lock_timeout=0.001)
-    assert cache.measure(SynthesisCase("floor", 8, 0)).reused
+        cache.measure(
+            SynthesisCase("floor", 8, 0),
+            lock_timeout=0.001,  # expires: another writer holds this cache entry
+            synthesis_timeout=time_limit(240),
+        )
+    assert cache.measure(
+        SynthesisCase("floor", 8, 0),
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    ).reused
 
 
 def test_real_formats_and_lowerings_have_distinct_successes(
@@ -211,7 +246,12 @@ def test_real_formats_and_lowerings_have_distinct_successes(
     """Keep actual sixteen-bit legacy/new measurements separate from an eight-bit entry."""
     cache = _copy_entry(cache_case, tmp_path / "cache")
     results = [
-        cache.measure(SynthesisCase("floor", 16, 8, lowering)) for lowering in ("v2", "lut-v1")
+        cache.measure(
+            SynthesisCase("floor", 16, 8, lowering),
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
+        for lowering in ("v2", "lut-v1")
     ]
     assert all(not result.reused for result in results)
     assert len({cache_case[1].identity, *(result.identity for result in results)}) == 3
@@ -243,7 +283,8 @@ def test_mixed_source_checkout_is_refused_by_a_real_import(tmp_path: Path) -> No
         "sys.path[:0] = [sys.argv[1], sys.argv[2], sys.argv[3]]\n"
         "from tools.function_synthesis_cache import FunctionSynthesisCache\n"
         "from tools.function_synthesis_toolchain import SynthesisToolchain\n"
-        "tools = SynthesisToolchain.inspect(Path(sys.argv[1]) / 'inspection')\n"
+        "from tools.host_limits import time_limit\n"
+        "tools = SynthesisToolchain.inspect(Path(sys.argv[1]) / 'inspection', timeout=time_limit(30))\n"
         "try:\n"
         "    FunctionSynthesisCache(Path(sys.argv[1]) / 'cache', tools)\n"
         "except ValueError as error:\n"
@@ -257,7 +298,7 @@ def test_mixed_source_checkout_is_refused_by_a_real_import(tmp_path: Path) -> No
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=time_limit(45),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -284,6 +325,7 @@ def test_real_source_change_during_mapping_cannot_publish_success(
         path.relative_to(root).as_posix()
         for path in (root / "tools").glob("function_synthesis*.py")
     )
+    sources.add("tools/host_limits.py")
     for name in sorted(sources):
         destination = checkout / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -300,17 +342,18 @@ import time
 signal.signal(signal.SIGTERM, signal.default_int_handler)
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "src"), str(root)]
+from tools.host_limits import time_limit
 from tools.function_synthesis_cache import FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
 
-tools = SynthesisToolchain.inspect(root / "inspection")
+tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
 cache = FunctionSynthesisCache(root / "cache", tools)
 changed = threading.Event()
 
 def change_source() -> None:
     \"\"\"Change the actual copied compiler source only after a native attempt starts.\"\"\"
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(30)
     while time.monotonic() < deadline:
         if list((root / "cache/attempts").glob("*/measurement/yosys.command.json")):
             source = root / sys.argv[2]
@@ -337,12 +380,12 @@ def announce_native_stage(event: str, arguments: tuple[object, ...]) -> None:
 
 sys.addaudithook(announce_native_stage)
 try:
-    cache.measure(SynthesisCase("floor", 8, 0))
+    cache.measure(SynthesisCase("floor", 8, 0), synthesis_timeout=time_limit(240), lock_timeout=time_limit(600))
 except ValueError as error:
     assert str(error) == "Source checkout changed after cache construction"
 else:
     raise AssertionError("A source-changing measurement was cached")
-worker.join(timeout=2)
+worker.join(timeout=time_limit(2))
 assert changed.is_set()
 assert not list((root / "cache/successful").iterdir())
 attempts = list((root / "cache/attempts").iterdir())
@@ -371,17 +414,13 @@ print("Real source change refused after actual successful native proof")
             with selectors.DefaultSelector() as selector:
                 selector.register(ready, selectors.EVENT_READ)
                 for stage, marker in (("mapping", b"M"), ("proof", b"P")):
-                    assert selector.select(timeout=60), f"Native {stage} did not start in time"
+                    assert selector.select(timeout=time_limit(60)), (
+                        f"Native {stage} did not start in time"
+                    )
                     assert ready.read(1) == marker, transcript.read_text()
-            assert runner.wait(timeout=60) == 0, transcript.read_text()
+            assert runner.wait(timeout=time_limit(60)) == 0, transcript.read_text()
         finally:
-            if runner.poll() is None:
-                runner.terminate()
-                try:
-                    runner.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    runner.kill()
-                    runner.wait(timeout=5)
+            stop_synthesis_worker(runner)
     assert "source change refused after actual successful native proof" in transcript.read_text()
     changed_source = Path(changed)
     assert ast.dump(ast.parse((checkout / changed_source).read_text())) == ast.dump(
@@ -419,7 +458,11 @@ def test_dangling_success_link_is_preserved_and_refused(
     with pytest.raises(ValueError, match="symbolic links"):
         cache.get(SynthesisCase("floor", 8, 0))
     with pytest.raises(ValueError, match="symbolic links"):
-        cache.measure(SynthesisCase("floor", 8, 0))
+        cache.measure(
+            SynthesisCase("floor", 8, 0),
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
     assert entry.is_symlink()
 
 

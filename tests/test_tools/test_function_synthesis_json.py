@@ -29,6 +29,7 @@ from tools.function_synthesis_json import (
 )
 from tools.function_synthesis_netlist import Netlist
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("binary", [False, True])
@@ -66,7 +67,7 @@ print(json.dumps({"normalized_recursion_error": True}))
         [sys.executable, "-B", "-c", script, "1" if binary else "0"],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -83,7 +84,7 @@ def _sha(path: Path) -> str:
 def native_wire(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Acquire genuine native library JSON with quoted source metadata and a complete wire."""
     root = tmp_path_factory.mktemp("normalization-native-wire")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     rtl = emit_function_unit_verilog("floor", data_width=8, fraction=0)
     label = json.dumps('actual "quoted" label with a \\ path and spaces ')
     rtl = rtl.replace(
@@ -95,7 +96,7 @@ def native_wire(tmp_path_factory: pytest.TempPathFactory) -> Path:
         [str(tools.yosys), "-Q", "-T", "-s", "flow.ys"],
         root,
         root / "yosys.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     tools.check_library_log(root / "yosys.log")
     return root

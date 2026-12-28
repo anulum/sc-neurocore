@@ -30,6 +30,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def test_variable_poisson_mean_reserves_random_unit_before_product(tmp_path: Path) -> None:
@@ -66,10 +67,10 @@ def test_variable_poisson_mean_reserves_random_unit_before_product(tmp_path: Pat
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     result = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     )
     observations = [line for line in result.stdout.splitlines() if line.startswith("OBS ")]
     assert len(observations) == 32
@@ -205,10 +206,10 @@ def test_native_pipeline_matches_every_state_clock_and_async_reset(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     observations = [line for line in observed if line.startswith("OBS ")]
     assert len(observations) == len(samples) * 8

@@ -8,15 +8,15 @@
 
 """Diagnostics of huge finite values and composite divisors are exact and complete.
 
-RIGOR reviews 285 and 289 found three diagnostic gaps:
+The tests exercise three failure modes.
 
-* NEURO-Q88-PRECISION-FINITE-01: ``precision_report`` and the ``precision`` CLI
+* ``precision_report`` and the ``precision`` CLI
   raised a host ``OverflowError`` for ``dt`` or a parameter of ``1e308``; both now
   report the exact code and the range problem, and the CLI exits normally.
-* NEURO-NUMERIC-COMPOSITE-FINITE-01: the contract folded ``p ** 2`` in host floats
+* The contract folded ``p ** 2`` in host floats
   and raised for ``p = 1e308``; real values now fold as fractions and the
   out-of-range parameter is reported as blocking.
-* NEURO-NUMERIC-BANKERS-DIVISOR-01: the divisor check treated bankers' rounding as
+* The divisor check treated bankers' rounding as
   truncation and refused ``c / (p * p)`` whose RTL divisor is 1; it now rounds as
   the RTL does, half to even, so an exact tie that rounds to zero is still refused.
 
@@ -44,6 +44,7 @@ from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, _verilog_trace
+from tools.host_limits import time_limit
 
 _REPO = Path(__file__).resolve().parents[1]
 
@@ -76,7 +77,7 @@ def test_the_precision_cli_completes(dt: float, parameter: float) -> None:
             [sys.executable, "-B", "-m", "sc_neurocore.neurons.dsl_cli", "precision", str(path)],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=time_limit(120),
             cwd=_REPO,
             env={"PYTHONPATH": str(_REPO / "src"), "PATH": ""},
         )
@@ -165,6 +166,7 @@ def test_an_out_of_range_dt_is_refused_by_every_emitter(
     """
 
     def compile_with(step: float, method: str) -> str:
+        """Lower a constant or Euler equation using the supplied time step."""
         neuron = EquationNeuron(
             equations={"v": "0.5 - v" if method == "euler" else "0.5"},
             state={"v": 0.0},

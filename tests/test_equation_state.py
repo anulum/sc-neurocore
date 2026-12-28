@@ -22,8 +22,90 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.neurons.equation_builder import SUPPORTED_METHODS, EquationNeuron
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
+
+
+def _kernel_trace(
+    model: EquationNeuron,
+    held: str | None,
+    outputs: dict[str, int],
+    currents: list[float],
+    tmp_path: Path,
+    language: str,
+) -> list[list[str]]:
+    """Compile the C or Rust kernel and collect every output word across the reset."""
+    code = generate_bittrue_kernel_from_neuron(
+        model, module_name="state_kernel", language=language, function_lowering="v2"
+    )
+    names = list(outputs)
+    if language == "c":
+        code += (
+            "\n#include <stdio.h>\nint main(void){state_kernel_state_t s;state_kernel_reset(&s);\n"
+        )
+        for index, current in enumerate(currents):
+            code += "state_kernel_reset(&s);\n" if index == 3 else ""
+            code += (
+                f'state_kernel_step(&s,{round(current * 256)});printf("OBS '
+                + " ".join("%x" for _ in names)
+                + '\\n",'
+                + ",".join(
+                    f"(unsigned)(s.{name}) & " + ("1" if outputs[name] == 1 else "65535")
+                    for name in names
+                )
+                + ");\n"
+            )
+        code += "return 0;}\n"
+        program = tmp_path / "kernel.c"
+        program.write_text(code)
+        command = [
+            "cc",
+            "-std=c11",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=undefined",
+            str(program),
+            "-o",
+            str(tmp_path / "kernel-c"),
+        ]
+    else:
+        fields = list(model.equations) + ([held] if held is not None else [])
+        fields = list(dict.fromkeys(fields))
+        initialisers = [*(f"{name}:0,{name}_out:0" for name in fields), "spike_out:0"]
+        if "spike_value_out" in names:
+            initialisers.append("spike_value_out:0")
+        code += (
+            "\nfn main(){let mut s=State_kernelState{" + ",".join(initialisers) + "};s.reset();\n"
+        )
+        for index, current in enumerate(currents):
+            code += "s.reset();\n" if index == 3 else ""
+            code += (
+                f's.step({round(current * 256)});println!("OBS '
+                + " ".join("{:x}" for _ in names)
+                + '",'
+                + ",".join(
+                    f"(s.{name} as u64) & " + ("1" if outputs[name] == 1 else "65535")
+                    for name in names
+                )
+                + ");\n"
+            )
+        code += "}\n"
+        program = tmp_path / "kernel.rs"
+        program.write_text(code)
+        command = [
+            "rustc",
+            "--edition=2021",
+            "-C",
+            "overflow-checks=on",
+            str(program),
+            "-o",
+            str(tmp_path / "kernel-rust"),
+        ]
+    subprocess.run(command, capture_output=True, text=True, check=True, timeout=time_limit(60))
+    run = subprocess.run(
+        [command[-1]], capture_output=True, text=True, check=True, timeout=time_limit(60)
+    ).stdout
+    return [line.split()[1:] for line in run.splitlines() if line.startswith("OBS ")]
 
 
 @pytest.mark.parametrize("method", [*SUPPORTED_METHODS, "powers", "complete"])
@@ -138,10 +220,10 @@ def test_held_state_runs_in_native_registered_c_and_rust_targets(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     observed = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=60
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(60)
     ).stdout
     rows = [line.split()[1:] for line in observed.splitlines() if line.startswith("OBS ")]
     assert len(rows) == len(currents)
@@ -150,76 +232,7 @@ def test_held_state_runs_in_native_registered_c_and_rust_targets(
         held_index = list(outputs).index(f"{held}_out")
         assert all(int(row[held_index], 16) == 128 for row in rows)
     for language in ("c", "rust"):
-        code = generate_bittrue_kernel_from_neuron(
-            model, module_name="state_kernel", language=language, function_lowering="v2"
-        )
-        names = list(outputs)
-        if language == "c":
-            code += "\n#include <stdio.h>\nint main(void){state_kernel_state_t s;state_kernel_reset(&s);\n"
-            for index, current in enumerate(currents):
-                code += "state_kernel_reset(&s);\n" if index == 3 else ""
-                code += (
-                    f'state_kernel_step(&s,{round(current * 256)});printf("OBS '
-                    + " ".join("%x" for _ in names)
-                    + '\\n",'
-                    + ",".join(
-                        f"(unsigned)(s.{name}) & " + ("1" if outputs[name] == 1 else "65535")
-                        for name in names
-                    )
-                    + ");\n"
-                )
-            code += "return 0;}\n"
-            program = tmp_path / "kernel.c"
-            program.write_text(code)
-            command = [
-                "cc",
-                "-std=c11",
-                "-fsanitize=undefined",
-                "-fno-sanitize-recover=undefined",
-                str(program),
-                "-o",
-                str(tmp_path / "kernel-c"),
-            ]
-        else:
-            fields = list(model.equations) + ([held] if held is not None else [])
-            fields = list(dict.fromkeys(fields))
-            initialisers = [*(f"{name}:0,{name}_out:0" for name in fields), "spike_out:0"]
-            if "spike_value_out" in names:
-                initialisers.append("spike_value_out:0")
-            code += (
-                "\nfn main(){let mut s=State_kernelState{"
-                + ",".join(initialisers)
-                + "};s.reset();\n"
-            )
-            for index, current in enumerate(currents):
-                code += "s.reset();\n" if index == 3 else ""
-                code += (
-                    f's.step({round(current * 256)});println!("OBS '
-                    + " ".join("{:x}" for _ in names)
-                    + '",'
-                    + ",".join(
-                        f"(s.{name} as u64) & " + ("1" if outputs[name] == 1 else "65535")
-                        for name in names
-                    )
-                    + ");\n"
-                )
-            code += "}\n"
-            program = tmp_path / "kernel.rs"
-            program.write_text(code)
-            command = [
-                "rustc",
-                "--edition=2021",
-                "-C",
-                "overflow-checks=on",
-                str(program),
-                "-o",
-                str(tmp_path / "kernel-rust"),
-            ]
-        subprocess.run(command, capture_output=True, text=True, check=True, timeout=60)
-        run = subprocess.run(
-            [command[-1]], capture_output=True, text=True, check=True, timeout=60
-        ).stdout
-        actual = [line.split()[1:] for line in run.splitlines() if line.startswith("OBS ")]
+        actual = _kernel_trace(model, held, outputs, currents, tmp_path, language)
         assert [[int(word, 16) for word in row] for row in actual] == [
             [int(word, 16) for word in row] for row in rows
         ]

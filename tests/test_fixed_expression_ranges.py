@@ -32,6 +32,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -174,8 +175,10 @@ def test_every_small_input_stays_inside_the_emitted_argument_hull(
     ----------
     rounding : str
         Admitted bit-true kernel multiply policy.
-    width, fraction : int
-        Signed argument format; wide formats use critical code pairs.
+    width : int
+        Number of bits in a signed operand.
+    fraction : int
+        Number of fractional bits in each operand.
     language : str
         Real C or Rust emitter and toolchain.
     tmp_path : Path
@@ -301,9 +304,11 @@ def test_every_small_input_stays_inside_the_emitted_argument_hull(
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
-    result = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
+    )
     assert not result.stderr
     lines = result.stdout.splitlines()
     assert len(lines) == len(axis) ** 2 * len(expressions)
@@ -343,10 +348,10 @@ def test_bankers_intervals_and_point_bounds_match_clocked_verilog(tmp_path: Path
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=30
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     rows = []
     for line in result.stdout.splitlines():

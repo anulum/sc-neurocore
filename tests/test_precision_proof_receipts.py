@@ -23,6 +23,7 @@ from sc_neurocore.compiler.adaptive_precision import write_precision_formal_evid
 from sc_neurocore.compiler.synapse_precision import SynapsePrecision
 from tests.adaptive_precision_support import _needs_formal
 from tests.resource_limits_support import file_size_limit
+from tools.host_limits import time_limit
 
 
 def _plan(bound: float, length: int = 4) -> SynapsePrecision:
@@ -54,7 +55,7 @@ def test_executed_report_and_replay(tmp_path: Path, induction: bool) -> None:
         assert digest == manifest["sha256"][key]
         if key != "report":
             assert digest == report["sha256"][key]
-    result = run_sby_task(tmp_path, files["sby"], timeout_s=60)
+    result = run_sby_task(tmp_path, files["sby"], timeout_s=time_limit(60))
     assert (result.verdict, result.rc, result.returncode) == ("PASS", 0, 0)
     unrun = write_precision_formal_evidence_bundle(tmp_path, [plan], module_name="dut")
     assert not (tmp_path / files["report"]).exists()
@@ -129,7 +130,7 @@ def test_unsigned_limit_and_negative_control(tmp_path: Path) -> None:
     rtl.write_text(
         original.replace("err_acc + err_step;", "err_acc + err_step + 1'b1;"), encoding="utf-8"
     )
-    result = run_sby_task(tmp_path, "dut.sby", timeout_s=60)
+    result = run_sby_task(tmp_path, "dut.sby", timeout_s=time_limit(60))
     assert (result.verdict, result.rc, result.returncode) == ("FAIL", 2, 2)
 
 

@@ -20,6 +20,7 @@ from sc_neurocore.compiler.wide_exponential_ranges import (
     wide_exponential_bounds,
 )
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("width,fraction", [(33, 0), (33, 32), (47, 21), (64, 32), (64, 63)])
@@ -93,7 +94,7 @@ int main(void) {
             str(binary),
         ],
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
         [str(binary)],
@@ -101,7 +102,7 @@ int main(void) {
         text=True,
         capture_output=True,
         check=True,
-        timeout=10,
+        timeout=time_limit(10),
     )
     exp = program("exp", 64, 32)
     assert q3232_offset_exp_fourth_power_excludes_zero()

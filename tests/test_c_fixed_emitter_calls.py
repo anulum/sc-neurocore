@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestCalls from former test_c_fixed_emitter.py
 
-"""Focused suite: TestCalls from former test_c_fixed_emitter.py."""
+"""Exercise fixed-point call lowering, lookup tables and arity checks."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from tests.c_fixed_emitter_support import (
     _c,
     Q,
 )
+from tools.host_limits import time_limit
 
 
 class TestCalls:
@@ -67,9 +68,9 @@ class TestCalls:
         subprocess.run(
             ["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(binary)],
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
-        subprocess.run([str(binary)], check=True, timeout=5)
+        subprocess.run([str(binary)], check=True, timeout=time_limit(5))
 
     def test_clip_wrong_arity_is_refused(self) -> None:
         # np.clip needs a_min and a_max; passing v through would differ from the model.

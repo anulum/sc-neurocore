@@ -18,9 +18,11 @@ import pytest
 from sc_neurocore.compiler import function_units as fu
 from sc_neurocore.compiler.function_unit_ir import emit_c, emit_verilog
 from sc_neurocore.compiler.function_unit_programs import program
+from tools.host_limits import time_limit
 
 
 def _cases(width: int) -> list[tuple[int, int]]:
+    """Select signed extrema and phase inputs for the configured word width."""
     low, high = -(1 << (width - 1)), (1 << (width - 1)) - 1
     axis = [low, low + 1, -257, -256, -2, -1, 0, 1, 2, 255, 256, high - 1, high]
     axis = sorted({c for c in axis if low <= c <= high})
@@ -28,10 +30,14 @@ def _cases(width: int) -> list[tuple[int, int]]:
 
 
 def _run(command: list[str]) -> str:
-    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=120).stdout
+    """Collect output from the tool that compiles or executes the angle program."""
+    return subprocess.run(
+        command, check=True, capture_output=True, text=True, timeout=time_limit(120)
+    ).stdout
 
 
 def _literal(value: int) -> str:
+    """Render one signed angle operand with a width-qualified decimal constant."""
     return f"-64'sd{-value}" if value < 0 else f"64'sd{value}"
 
 

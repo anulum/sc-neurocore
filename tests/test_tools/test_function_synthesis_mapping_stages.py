@@ -28,6 +28,7 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -36,9 +37,9 @@ def mapping_case(
 ) -> tuple[SynthesisCase, Path, SynthesisToolchain]:
     """Retain both native mapping proofs acquired by the actual public sine producer."""
     root = tmp_path_factory.mktemp("actual-adjacent-mappings")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     case = SynthesisCase("sin", 8, 4)
-    run_function_synthesis(case, root / "measurement", tools)
+    run_function_synthesis(case, root / "measurement", tools, synthesis_timeout=time_limit(240))
     return case, root / "measurement", tools
 
 

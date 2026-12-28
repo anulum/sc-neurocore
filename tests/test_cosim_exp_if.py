@@ -21,6 +21,7 @@ import numpy as np
 from sc_neurocore.neurons.models.expif import ExpIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG, _python_spike_count, verilog_spike_count_method
+from tools.host_limits import time_limit
 
 _Q3232_GOLDENS = ((0.0, 0), (5.0, 0), (10.0, 1), (20.0, 2), (50.0, 5), (100.0, 9))
 
@@ -65,7 +66,7 @@ endmodule
             ["iverilog", "-g2012", "-o", str(executable), str(rtl), str(tb)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=False,
         )
         if compiled.returncode:
@@ -74,7 +75,7 @@ endmodule
             ["vvp", str(executable)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     rows = [line.split() for line in simulated.stdout.splitlines() if line.startswith("ROW ")]

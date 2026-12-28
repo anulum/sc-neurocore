@@ -22,6 +22,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def _rtl_observations(tmp_path: Path, source: str, bench: str) -> list[str]:
@@ -36,10 +37,10 @@ def _rtl_observations(tmp_path: Path, source: str, bench: str) -> list[str]:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     trace = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(30)
     )
     return [line for line in trace.stdout.splitlines() if line.startswith("OBS ")]
 

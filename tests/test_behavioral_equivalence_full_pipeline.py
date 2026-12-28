@@ -16,6 +16,7 @@ import subprocess
 import pytest
 
 from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder, FixedPointLIFNeuron
+from tools.host_limits import time_limit
 
 
 class TestFullPipeline:
@@ -162,7 +163,7 @@ initial begin
     for(cycle=0;cycle<256;cycle=cycle+1) begin
         #1; consumed=$signed(current); clk=1; #1;
         $display("ROW %0d %0d %0d",spike,consumed,
-                 $signed(dut.v_out_bus[0]));
+                 $signed(dut.unused_v_out_bus[0]));
         clk=0; #1;
     end
     $finish;
@@ -192,10 +193,10 @@ end endmodule
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         result = subprocess.run(
-            ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
+            ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(30)
         )
         actual = [
             tuple(int(word) for word in line.removeprefix("ROW ").split())

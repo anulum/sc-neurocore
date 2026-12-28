@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestFunctionCalls from former test_c_expr_emitter.py
 
-"""Focused suite: TestFunctionCalls from former test_c_expr_emitter.py."""
+"""Check generated C math calls, helper selection and argument validation."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from sc_neurocore.compiler.c_expr_emitter import (
 from tests.c_expr_emitter_support import (
     _emit,
 )
+from tools.host_limits import time_limit
 
 
 class TestFunctionCalls:
@@ -150,7 +151,9 @@ def test_discrete_cpp_executes_python_semantics(function: str, tmp_path: Path) -
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
-    result = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=90)
+    result = subprocess.run(
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
+    )
     assert [float(x) for x in result.stdout.split()] == expected

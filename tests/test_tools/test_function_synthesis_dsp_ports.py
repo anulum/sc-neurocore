@@ -27,6 +27,7 @@ from tools.function_synthesis_exports import MAPPING_FLOW, module_json_flow
 from tools.function_synthesis_json import MAX_NETLIST_BYTES
 from tools.function_synthesis_netlist import Netlist, NetlistCell, object_mapping
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 NativeGraphs = tuple[Netlist, Netlist]
 
@@ -35,7 +36,7 @@ NativeGraphs = tuple[Netlist, Netlist]
 def native_graphs(tmp_path_factory: pytest.TempPathFactory) -> NativeGraphs:
     """Obtain actual coarse and full-port ABC9 physical graphs of the public sine unit."""
     root = tmp_path_factory.mktemp("native-dsp-port-graphs")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog("sin", data_width=8, fraction=4, function_lowering="v2")
     )
@@ -50,7 +51,7 @@ def native_graphs(tmp_path_factory: pytest.TempPathFactory) -> NativeGraphs:
     for name, flow in flows.items():
         (root / (name + ".ys")).write_text(flow)
         log = root / (name + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=90)
+        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=time_limit(90))
         tools.check_library_log(log)
     word, physical = Netlist.read(root / "word.json"), Netlist.read(root / "mapped.json")
     actual = [cell for cell in physical.cells.values() if cell.kind == "DSP48E1"]

@@ -17,6 +17,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import GiaCase, NativeProof
+from tests.test_tools.test_function_synthesis_checkpoint_serialization import (
+    normalized_arctan as normalized_arctan,
+)
 from tools.function_synthesis_aiger import AigerInterface, check_equivalent_verdict
 from tools.function_synthesis_gia import (
     check_gia_equivalent_verdict,
@@ -27,17 +31,18 @@ from tools.function_synthesis_netlist import Netlist
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import run_function_synthesis
-
-GiaCase = tuple[Path, SynthesisToolchain, AigerInterface]
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
 def fallback_case(tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
     """Acquire the real exp residual whose complete native GIA proof uses both checker stages."""
     root = tmp_path_factory.mktemp("actual-gia-exp-fallback")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     case = SynthesisCase("exp", 8, 4)
-    result = run_function_synthesis(case, root / "measurement", tools)
+    result = run_function_synthesis(
+        case, root / "measurement", tools, synthesis_timeout=time_limit(240)
+    )
     assert result.resources.dsp_blocks == 17
     residual = root / "measurement/composition-proof/primitive-proof"
     record = json.loads((residual / "gia-proof.json").read_text())
@@ -74,7 +79,7 @@ def fallback_case(tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
         interface,
         tools,
         proof,
-        timeout=90,
+        timeout=time_limit(60, ceiling=90),
     )
     assert engine == "gia-complete-all-output-or"
     assert "Calling the old CEC engine." in (proof / "equivalence.log").read_text()
@@ -138,22 +143,30 @@ def _snapshot(root: Path) -> dict[str, tuple[int, int, bytes]]:
 
 
 @pytest.fixture(scope="module")
-def arctan_case(tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
-    """Acquire complete 32-bit arctangent with the original 900/90 native correctness profile."""
-    root = tmp_path_factory.mktemp("actual-gia-arctan32")
-    tools = SynthesisToolchain.inspect(root / "inspection")
-    result = run_function_synthesis(
-        SynthesisCase("arctan", 32, 16),
-        root / "measurement",
-        tools,
-        synthesis_timeout=900,
-        proof_timeout=90,
-    )
-    assert result.resources.dsp_blocks > 0
-    proof = root / "measurement/composition-proof/primitive-proof"
+def arctan_case(normalized_arctan: NativeProof) -> GiaCase:
+    """Recheck the original primitive proof of the complete arctangent measurement.
+
+    Parameters
+    ----------
+    normalized_arctan : NativeProof
+        Verified case including both the word and primitive mapping stages.
+
+    Returns
+    -------
+    GiaCase
+        Original AIG pair directory, inspected tools and full port interface.
+    """
+    case, directory, tools = normalized_arctan
+    assert case == SynthesisCase("arctan", 32, 16)
+    proof = directory / "composition-proof/primitive-proof"
     record = json.loads((proof / "gia-proof.json").read_text())
+    assert record["native_seconds"] == 90.0
     interface = AigerInterface(frozenset(record["input_order"]), frozenset(record["output_order"]))
-    assert len(interface.inputs) >= 32 and len(interface.outputs) >= 32
+    assert len(interface.inputs) >= case.input_bits and len(interface.outputs) >= case.data_width
+    engine = read_gia_equivalence(
+        proof / "word.aig", proof / "physical.aig", interface, tools, proof
+    )
+    check_arctan_fallback(proof, engine)
     return proof, tools, interface
 
 

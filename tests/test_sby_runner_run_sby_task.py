@@ -10,7 +10,11 @@
 
 from __future__ import annotations
 
+import json
 import os
+import signal
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.compiler._sby_runner import run_sby_task
-from tests.formal_proof_tools import needs_proofs, program_before
+from tests.formal_proof_tools import needs_proofs
 from tools.host_limits import time_limit
 
 
@@ -43,7 +47,7 @@ def _write_counter(folder: Path, bound: int, mode: str = "bmc") -> None:
 def test_a_proven_job_has_no_counterexample(tmp_path: Path) -> None:
     """The counter does not reach 12 in eight steps."""
     _write_counter(tmp_path, 12)
-    run = run_sby_task(tmp_path, "count.sby", timeout_s=None)
+    run = run_sby_task(tmp_path, "count.sby", timeout_s=time_limit(60))
     assert (run.verdict, run.rc, run.returncode) == ("PASS", 0, 0)
     assert (run.counterexample, run.trace_path) == (None, None)
     assert any("returned pass" in line for line in run.summary)
@@ -55,12 +59,12 @@ def test_a_proven_job_has_no_counterexample(tmp_path: Path) -> None:
 def test_a_refuted_job_names_the_assertion_and_its_trace(mode: str, tmp_path: Path) -> None:
     """An induction adds the name of its half to the line that names the trace."""
     _write_counter(tmp_path, 5, mode)
-    run = run_sby_task(tmp_path, "count.sby", timeout_s=None)
+    run = run_sby_task(tmp_path, "count.sby", timeout_s=time_limit(60))
     assert (run.verdict, run.rc, run.returncode) == ("FAIL", 2, 2)
     assert run.counterexample is not None
     assert run.counterexample.startswith("failed assertion count.below at count.v:3")
     assert run.trace_path is not None
-    assert Path(run.trace_path).is_file()
+    assert "$enddefinitions" in Path(run.trace_path).read_text(encoding="utf-8")
 
 
 def _write_factoring(folder: Path) -> None:
@@ -127,35 +131,63 @@ def test_a_job_that_exceeds_its_limit_takes_its_solver_along(tmp_path: Path) -> 
     assert all(_has_ended(pid) for pid in started)
 
 
+# Audit hooks cannot be unregistered. Isolate both the observer and the signal
+# mask in one interpreter, with a real sby blocked while opening its input.
+_OBSERVE_SIGNALS = """
+import json
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+from sc_neurocore.compiler._sby_runner import run_sby_task
+
+signals = []
+def observe(event, args):
+    if event == "os.kill":
+        signals.append(args)
+
+if sys.argv[2] == "blocked":
+    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+sys.addaudithook(observe)
+try:
+    run_sby_task(Path(sys.argv[1]), "waiting.sby", timeout_s=1.0)  # expires: no writer opens the FIFO
+except RuntimeError as error:
+    if not isinstance(error.__cause__, subprocess.TimeoutExpired):
+        raise
+    print(json.dumps(signals))
+"""
+
+
+@pytest.mark.parametrize("stalls_on_shutdown", [False, True])
 def test_a_program_that_ignores_the_request_to_stop_is_killed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, stalls_on_shutdown: bool
 ) -> None:
-    """The runner waits three seconds for the end and then forces it.
-
-    The installed SymbiYosys follows the request, so a shell program that ignores it stands here.
-    """
-    pid_file = tmp_path / "sby.pid"
-    stubborn = f"#!/bin/sh\ntrap '' TERM\necho $$ > {pid_file}\nexec /bin/sleep 86400\n"
-    program_before(tmp_path / "bin", monkeypatch, "sby", stubborn)
-    seconds = 1.0  # expires: the program never ends
-    while not pid_file.is_file() and seconds <= time_limit(60.0):
-        with pytest.raises(RuntimeError, match=f"timed out after {seconds}s"):
-            run_sby_task(tmp_path, "x.sby", timeout_s=seconds)
-        seconds *= 2
+    """Allow SymbiYosys to exit on SIGTERM and force it to stop only if blocked."""
+    os.mkfifo(tmp_path / "waiting.sby")
+    mode = "blocked" if stalls_on_shutdown else "normal"
+    observed = subprocess.run(
+        [sys.executable, "-c", _OBSERVE_SIGNALS, str(tmp_path), mode],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+    )
+    signals = json.loads(observed.stdout)
+    pid = signals[0][0]
+    assert pid > 0
+    expected = [[pid, signal.SIGTERM]]
+    if stalls_on_shutdown:
+        expected.append([pid, signal.SIGKILL])
+    assert signals == expected
     with pytest.raises(ProcessLookupError):
-        os.kill(int(pid_file.read_text(encoding="utf-8")), 0)
+        os.kill(pid, 0)
 
 
-def test_a_program_without_a_verdict_leaves_its_reason(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A SymbiYosys that cannot start says so on standard error and gives no verdict.
-
-    The installed one starts, so a shell program gives the answer of an incomplete installation.
-    """
-    broken = "#!/bin/sh\necho 'No module named click' >&2\nexit 1\n"
-    program_before(tmp_path / "bin", monkeypatch, "sby", broken)
-    run = run_sby_task(tmp_path, "x.sby", timeout_s=time_limit(60.0))
+def test_a_program_without_a_verdict_leaves_its_reason(tmp_path: Path) -> None:
+    """A missing task gives an actual diagnostic on stderr and no proof verdict."""
+    run = run_sby_task(tmp_path, "absent.sby", timeout_s=time_limit(60))
     assert (run.verdict, run.rc, run.returncode) == ("UNKNOWN", -1, 1)
-    assert (run.stdout, run.stderr) == ("", "No module named click\n")
+    assert run.stdout == ""
+    assert "absent.sby" in run.stderr
     assert run.summary == []

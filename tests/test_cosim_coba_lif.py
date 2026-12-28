@@ -13,17 +13,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib
+import tomllib
 
 import numpy as np
 
 from sc_neurocore.neurons.models.coba_lif import COBALIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 _SCHEMA_ROOT = _REPOSITORY / "src/sc_neurocore/neurons/model_schemas"
@@ -113,14 +110,14 @@ endmodule
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     completed = subprocess.run(
         ["vvp", str(executable)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     rows: list[tuple[int, float, float, float, float]] = []
     for line in completed.stdout.splitlines():

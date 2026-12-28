@@ -25,6 +25,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("width", [0, -1, True])
@@ -94,9 +95,11 @@ def test_public_equation_integrated_and_event_overflow(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
-    observed = subprocess.run(["vvp", str(executable)], capture_output=True, text=True, timeout=60)
+    observed = subprocess.run(
+        ["vvp", str(executable)], capture_output=True, text=True, timeout=time_limit(60)
+    )
     if overflow == "trap" and not event:
         assert observed.returncode == 1
         assert "overflow" in observed.stdout.lower()

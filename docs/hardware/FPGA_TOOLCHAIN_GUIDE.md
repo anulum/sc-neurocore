@@ -114,6 +114,12 @@ nextpnr-ice40 --up5k --json build/sc.json --asc build/sc.asc --pcf deploy/fpga/i
 icepack build/sc.asc build/sc.bin
 ```
 
+The Makefile from `sc-neurocore deploy` runs the packer for your FPGA
+when you run `make bitstream`. On iCE40, `icepack` converts the routed
+`.asc` file to `.bin`. On ECP5, `ecppack` converts the routed `.config`
+file to `.bit`. The [deployment guide](../guides/deployment_guide.md#tool-requirements)
+lists the Ubuntu packages for both families.
+
 ### ASIC flow: Yosys + OpenROAD
 
 The ASIC flow emits Yosys/OpenROAD-compatible decks, but OpenROAD is not

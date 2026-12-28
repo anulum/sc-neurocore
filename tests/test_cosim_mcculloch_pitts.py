@@ -21,6 +21,7 @@ from sc_neurocore.neurons.models.mcculloch_pitts import (
 )
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _DATA_WIDTH = 32
 _FRACTION = 0
@@ -57,14 +58,14 @@ def _compile_run(tmp_path: Path, stem: str, rtl: str, testbench: str) -> list[in
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     completed = subprocess.run(
         ["vvp", str(executable)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     events = re.findall(r"^MCP_TRACE ([01])$", completed.stdout, re.MULTILINE)
     assert len(events) == len(_SOURCE_ROWS), completed.stdout
@@ -75,6 +76,7 @@ def _input_initialisers() -> str:
     """Return deterministic signed-Q32.0 testbench assignments."""
 
     def literal(value: int) -> str:
+        """Render the signed threshold input at the bench's word width."""
         return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
     return "\n".join(

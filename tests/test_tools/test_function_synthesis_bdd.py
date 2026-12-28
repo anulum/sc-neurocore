@@ -14,10 +14,12 @@ import hashlib
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import NATIVE_PROOF, NativeProof, TimedNativeProof
 from tools import function_synthesis_bdd
 from tools.function_synthesis_bdd import prove_complete_bdd_mapping, read_complete_bdd_mapping
 from tools.function_synthesis_records import SynthesisCase
@@ -27,20 +29,35 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
-
-NativeProof = tuple[SynthesisCase, Path, SynthesisToolchain]
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
-def native_proof(tmp_path_factory: pytest.TempPathFactory) -> NativeProof:
-    """Prove an actual mapped function through the public complete native BDD API."""
+def timed_native_proof(
+    tmp_path_factory: pytest.TempPathFactory, pytestconfig: pytest.Config
+) -> TimedNativeProof:
+    """Keep the real proof and its wall time together for the acquisition deadline tests."""
+    if NATIVE_PROOF in pytestconfig.stash:
+        proof, elapsed = pytestconfig.stash[NATIVE_PROOF]
+        read_complete_bdd_mapping(*proof)
+        return proof, elapsed
     base = tmp_path_factory.mktemp("complete-original-bdd")
-    tools = SynthesisToolchain.inspect(base / "inspection")
+    tools = SynthesisToolchain.inspect(base / "inspection", timeout=time_limit(30))
     case = SynthesisCase("floor", 8, 0)
     root = base / "measurement"
-    run_function_synthesis(case, root, tools)
+    run_function_synthesis(case, root, tools, synthesis_timeout=time_limit(240))
+    started = time.monotonic()
     prove_complete_bdd_mapping(case, root, tools)
-    return case, root, tools
+    elapsed = time.monotonic() - started
+    proof = case, root, tools
+    pytestconfig.stash[NATIVE_PROOF] = proof, elapsed
+    return proof, elapsed
+
+
+@pytest.fixture(scope="module")
+def native_proof(timed_native_proof: TimedNativeProof) -> NativeProof:
+    """Provide the original mapped function and proof for readback or copying."""
+    return timed_native_proof[0]
 
 
 def test_complete_native_bdd_readback_preserves_original_acquisition(
@@ -110,7 +127,7 @@ def test_complete_native_binary_proof_keeps_both_original_arguments(
     _, _, tools = native_proof
     case = SynthesisCase("heaviside", 8, 4)
     root = tmp_path / "binary"
-    run_function_synthesis(case, root, tools)
+    run_function_synthesis(case, root, tools, synthesis_timeout=time_limit(240))
     prove_complete_bdd_mapping(case, root, tools)
     read_complete_bdd_mapping(case, root, tools)
     record = json.loads((root / "complete-bdd-proof/proof-record.json").read_text())
@@ -264,7 +281,7 @@ def test_complete_bdd_retains_original_failed_component_bytes(
     """Bind the packed original mapping from a component attempt and detect later changes."""
     case, _, tools = native_proof
     root = tmp_path / "mapped"
-    run_function_synthesis(case, root, tools)
+    run_function_synthesis(case, root, tools, synthesis_timeout=time_limit(240))
     attempt = root / "composition-proof"
     attempt.mkdir()
     component = attempt / "word-cut.json"

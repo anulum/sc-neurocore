@@ -1,6 +1,6 @@
 {
   "schema": "sc-neurocore.asic-flow-run.v1",
-  "recorded_at_utc": "2026-12-25T06:23:35Z",
+  "recorded_at_utc": "2026-12-28T09:42:37Z",
   "host": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
   "tools": {
     "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
@@ -22,7 +22,7 @@
   },
   "source": {
     "path": "hdl/sc_lif_neuron.v",
-    "sha256": "ecdc2a2aef608999904d8139e7e8dc09b92165ca2be66a4188f0a2d48bffdd31"
+    "sha256": "3f833b705e45e2e0b62f4fe19ff4f3fe69c30a8041506e2a34750d007925b759"
   },
   "scripts": {
     "Makefile": "f78a91a2475d61d2e9fe517521ebea8152845eefc642273a78b35139d22c2f8e",

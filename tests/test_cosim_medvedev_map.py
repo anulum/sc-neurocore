@@ -19,6 +19,7 @@ from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.medvedev_map import MedvedevMapNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 SCHEMA_DIRECTORY = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 TraceRow = tuple[int, float]
@@ -79,14 +80,14 @@ def _rtl_q1616_trace(n_steps: int, current: float) -> list[TraceRow]:
             ["iverilog", "-g2012", "-o", str(executable), str(rtl_path), str(testbench_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(executable)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
 

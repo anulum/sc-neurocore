@@ -22,6 +22,7 @@ from sc_neurocore.neurons.models.sc_scaled_reset_adaptive_if import (
 )
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_scaled_reset_adaptive_if.v"
@@ -29,10 +30,12 @@ SCALE = 1 << 16
 
 
 def _literal(value: int) -> str:
+    """Render the adaptive cell's signed stimulus as a Verilog word."""
     return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
 
 def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float64]:
+    """Read the threshold, state and event outputs of the simulated cell."""
     drives = "\n".join(
         f'I_t={_literal(round(current * SCALE))};@(posedge clk);#1;$display("SCMN %0d %0d %0d %0d %0d",spike_out,v_out,theta_out,i1_out,i2_out);'
         for current in currents
@@ -52,14 +55,14 @@ def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float6
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     output = subprocess.run(
         [require_executable("vvp"), str(binary)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     ).stdout
     rows = re.findall(r"^SCMN ([01]) (-?\d+) (-?\d+) (-?\d+) (-?\d+)$", output, re.M)
     assert len(rows) == len(currents)
@@ -73,6 +76,7 @@ def _rtl_trace(tmp_path: Path, currents: tuple[float, ...]) -> NDArray[np.float6
 
 
 def _source_trace(currents: tuple[float, ...]) -> NDArray[np.float64]:
+    """Record the source cell under the same threshold reset and input sequence."""
     source = SCScaledResetAdaptiveIFNeuron(
         theta_reset=1.3,
         tau_theta=40.0,
@@ -99,6 +103,7 @@ def _source_trace(currents: tuple[float, ...]) -> NDArray[np.float64]:
 
 
 def test_q1616_complete_state_and_event_vector(tmp_path: Path) -> None:
+    """Check Q16.16 state errors and the entire event vector across resets."""
     currents = (3.0,) * 250
     expected = _source_trace(currents)
     actual = _rtl_trace(tmp_path, currents)
@@ -109,6 +114,7 @@ def test_q1616_complete_state_and_event_vector(tmp_path: Path) -> None:
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Synthesize the scaled-reset adaptive cell and check its netlist."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -120,6 +126,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr

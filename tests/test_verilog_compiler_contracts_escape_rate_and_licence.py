@@ -24,6 +24,7 @@ from tests.verilog_compiler_contracts_support import (
     _escape_rate_neuron,
     _lif_without_threshold,
 )
+from tools.host_limits import time_limit
 
 
 def test_generated_registered_and_folded_rtl_carry_licence_headers() -> None:
@@ -95,7 +96,7 @@ def test_escape_rate_emitted_rtl_passes_iverilog_syntax(folded: bool, tmp_path: 
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
 
 

@@ -21,11 +21,12 @@ from tools.function_synthesis_polynomial import ExactWordPolynomials
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_word_graph import WordGraph, word_dependencies
 from tools.function_synthesis_word_groups import prove_grouped_word_composition
+from tools.host_limits import time_limit
 
 
 def test_native_common_product_is_not_two_independent_consumer_frontiers(tmp_path: Path) -> None:
     """Keep full Sine RTL and its real duplicate product until a recorded native merge."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     rtl = emit_function_unit_verilog("sin", data_width=16, fraction=8, function_lowering="v2")
     product = "wire signed [63:0] _fu0_t2 = _fu0_t0 * _fu0_t1;"
     assert rtl.count(product) == 1 and rtl.count("assign result =") == 1
@@ -50,7 +51,9 @@ def test_native_common_product_is_not_two_independent_consumer_frontiers(tmp_pat
         "rename -enumerate function_unit/t:DSP48E1\n" + module_json_flow("mapped.json")
     )
     log = tmp_path / "yosys.log"
-    tools.run([str(tools.yosys), "-Q", "-T", "-s", "flow.ys"], tmp_path, log, timeout=90)
+    tools.run(
+        [str(tools.yosys), "-Q", "-T", "-s", "flow.ys"], tmp_path, log, timeout=time_limit(90)
+    )
     tools.check_library_log(log)
     original, mapped = (
         Netlist.read(tmp_path / (role + ".json")) for role in ["original", "mapped"]

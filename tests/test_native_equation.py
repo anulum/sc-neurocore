@@ -39,6 +39,7 @@ from tests.test_native_equation_division import _native_rtl, _word_trace
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -60,12 +61,9 @@ def test_native_neuron_pipeline_refusals_match_public_compiler(
 ) -> None:
     """Refuse malformed pipeline requests through both actual compiler entry points."""
     neuron = EquationNeuron({"v": "I - v"}, dt=0.5)
-    b = ScGraphBuilder("invalid_pipeline")
-    arithmetic = EquationArithmetic(b, Q88(16, 8, overflow="wrap"))
-
-    def commit(raw: int, _width: int) -> int:
-        """Narrow a state word under the declared wrap policy."""
-        return b.word_resize(raw, "i16")
+    builder = ScGraphBuilder("invalid_pipeline")
+    arithmetic = EquationArithmetic(builder, Q88(16, 8, overflow="wrap"))
+    policy = EquationCommits(arithmetic)
 
     with pytest.raises(error):
         compile_to_verilog(
@@ -78,7 +76,7 @@ def test_native_neuron_pipeline_refusals_match_public_compiler(
         lower_neuron(
             neuron,
             arithmetic,
-            commit,
+            policy.state,
             pipeline_stages=cast(int, stages),
             pipeline_points=cast(list[str], points),
         )
@@ -93,16 +91,15 @@ def test_native_transaction_numeric_refusal_preserves_the_real_builder(
     builder = ScGraphBuilder("numeric_refusal")
     invalid = EquationArithmetic(builder, Q88(16, 8, signed=signed, rounding=rounding))
 
-    def wrap(raw: int, _width: int) -> int:
-        """Supply the standalone API's actual signed-word narrowing callback."""
-        return builder.word_resize(raw, "i16")
-
-    with pytest.raises(NotImplementedError):
-        lower_neuron(neuron, invalid, wrap)
-    with pytest.raises(NotImplementedError):
-        compile_to_verilog(neuron, signed=signed, rounding=rounding)
+    # Construct a valid policy outside the refusal check. The invalid
+    # format must be rejected by lower_neuron before it mutates the graph.
     arithmetic = EquationArithmetic(builder, Q88(16, 8))
     policy = EquationCommits(arithmetic)
+    reason = "equation products require" if signed else "unsigned equation state"
+    with pytest.raises(NotImplementedError, match=reason):
+        lower_neuron(neuron, invalid, policy.state)
+    with pytest.raises(NotImplementedError):
+        compile_to_verilog(neuron, signed=signed, rounding=rounding)
     lower_neuron(neuron, arithmetic, policy.state, event_commit=policy.event)
     actual = builder.build()
     fresh = ScGraphBuilder("numeric_refusal")
@@ -146,6 +143,7 @@ def test_public_transaction_refuses_invalid_model_or_cadence(case: str) -> None:
 
 
 def _neuron(case: str) -> EquationNeuron:
+    """Construct the requested integrator or discrete equation for native lowering."""
     if case in SUPPORTED_METHODS:
         return EquationNeuron(
             {"v": "gain * (I - v + w)", "w": "(v - w) / tau"},
@@ -327,10 +325,10 @@ def test_native_neuron_transaction_preserves_public_state_spikes_and_reset(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     observations = [line for line in observed if line.startswith("OBS ")]
     assert len(observations) == 64

@@ -20,6 +20,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def test_python_register_feedback_matches_independent_words(tmp_path: Path) -> None:
@@ -68,14 +69,14 @@ def test_python_register_feedback_matches_independent_words(tmp_path: Path) -> N
         ["iverilog", "-g2012", "-s", "tb", "-o", str(binary), str(source), str(bench)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=True,
     )
     trace = subprocess.run(
         ["vvp", str(binary)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=True,
     ).stdout
     assert [line for line in trace.splitlines() if line.startswith("OBS ")] == expected

@@ -5,6 +5,9 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
+
+"""Verify Q32.32 McKean state trajectories, events and synthesis."""
+
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +16,7 @@ import numpy as np
 
 from sc_neurocore.neurons.models.mckean import McKeanNeuron
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).parents[1]
 RTL = ROOT / "hdl/formal/catalogue/mckean.v"
@@ -20,10 +24,12 @@ SCALE = 1 << 32
 
 
 def _literal(value: int) -> str:
+    """Place the sign outside the 64-bit decimal stimulus word."""
     return f"-64'sd{-value}" if value < 0 else f"64'sd{value}"
 
 
 def _rtl_trace(tmp: Path, currents: list[float]) -> np.ndarray:
+    """Capture voltage, recovery and events after each applied current."""
     drives = "\n".join(
         f'current_t={_literal(round(x * SCALE))};@(posedge clk);#1;$display("MK %0d %0d %0d",v,w,event_out);'
         for x in currents
@@ -37,9 +43,14 @@ def _rtl_trace(tmp: Path, currents: list[float]) -> np.ndarray:
     subprocess.run(
         [require_executable("iverilog"), "-g2012", "-o", str(binary), str(RTL), str(tb)],
         check=True,
+        timeout=time_limit(120),
     )
     output = subprocess.run(
-        [require_executable("vvp"), str(binary)], check=True, capture_output=True, text=True
+        [require_executable("vvp"), str(binary)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
     ).stdout
     return np.asarray(
         [
@@ -50,6 +61,7 @@ def _rtl_trace(tmp: Path, currents: list[float]) -> np.ndarray:
 
 
 def test_source_mckean_q3232_tracks_python(tmp_path: Path) -> None:
+    """Check the Q32.32 states and crossing events against the Python neuron."""
     currents = [0.0, 3.0, 0.0, -0.2] * 32
     neuron = McKeanNeuron()
     expected = []
@@ -62,6 +74,7 @@ def test_source_mckean_q3232_tracks_python(tmp_path: Path) -> None:
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Synthesize and check the committed McKean design."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -73,6 +86,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr

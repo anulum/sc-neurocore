@@ -18,7 +18,8 @@ import pytest
 
 from sc_neurocore.hdl_gen import AEREmitter
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
-from tests.hdl_gen.test_verilog_generator_topology import _DENSE_STACK, live_dense_core_lint_stub
+from tests.hdl_gen.test_verilog_generator_topology import _DENSE_STACK, _MATRIX_STACK
+from tools.host_limits import time_limit
 
 
 def test_async_aer_emitter_has_handshake_ports() -> None:
@@ -88,9 +89,7 @@ def test_async_aer_emitter_compiles_with_real_dense_core_and_verilator(tmp_path:
     emitter.add_layer("Dense", "dense1", {"n_neurons": 4, "stream_len": 64})
     dut_code = emitter.generate()
 
-    stub_path = tmp_path / "sc_dense_layer_core.v"
     rtl_path = tmp_path / "async_compile.v"
-    stub_path.write_text(live_dense_core_lint_stub(), encoding="utf-8")
     rtl_path.write_text(dut_code, encoding="utf-8")
 
     lint = subprocess.run(
@@ -100,13 +99,13 @@ def test_async_aer_emitter_compiles_with_real_dense_core_and_verilator(tmp_path:
             "-Wall",
             "--top-module",
             "async_compile",
-            str(stub_path),
+            *(str(p) for p in _DENSE_STACK),
             str(rtl_path),
         ],
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert lint.returncode == 0, lint.stderr
 
@@ -165,7 +164,7 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
     sim = subprocess.run(
@@ -173,24 +172,29 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert sim.returncode == 0, f"{sim.stdout}\n{sim.stderr}"
     assert "ASYNC_REAL_DENSE_PASS" in sim.stdout
 
 
 def test_async_aer_emitter_does_not_replay_stable_spike_vector(tmp_path: Path) -> None:
-    """Verify first_hot_index and replay suppression on per-index spikes."""
+    """Encode a stable one-hot spike once and rearm the encoder after silence."""
     iverilog = shutil.which("iverilog")
     vvp = shutil.which("vvp")
     assert iverilog is not None and vvp is not None
 
     emitter = AEREmitter(module_name="async_replay_gate", bus_width=8)
-    emitter.add_layer("Dense", "dense0", {"n_neurons": 8})
+    # Each neuron needs its own row. With eight inputs, mapping the count
+    # to [0, 8] sends one active synapse to the LIF threshold of 1 in Q8.8.
+    weights = [[0xFFFF if i == j else 0 for i in range(8)] for j in range(8)]
+    emitter.add_layer(
+        "Dense",
+        "dense0",
+        {"n_neurons": 8, "weights": weights, "y_max_fp": 8 << 8, "cfg_gain": 1 << 8},
+    )
     source = (
-        live_dense_core_lint_stub()
-        + "\n"
-        + emitter.generate()
+        emitter.generate()
         + """
 module tb;
     reg clk = 1'b0;
@@ -215,6 +219,7 @@ module tb;
     integer first_addr = -1;
     integer second_addr = -1;
     integer third_addr = -1;
+    integer fourth_addr = -1;
     reg prev_req = 1'b0;
 
     always #5 clk = ~clk;
@@ -225,26 +230,32 @@ module tb;
             if (event_count == 1) first_addr = aer_addr;
             if (event_count == 2) second_addr = aer_addr;
             if (event_count == 3) third_addr = aer_addr;
+            if (event_count == 4) fourth_addr = aer_addr;
         end
         prev_req = aer_req;
         aer_ack = aer_req;
     end
 
+    task automatic present(input [7:0] word);
+        begin
+            input_bus = word;
+            // The encoder registers a bit, then the neuron registers a spike.
+            repeat (2) @(negedge clk);
+            repeat (6) begin
+                if (output_bus !== word)
+                    $fatal(1, "expected stable spikes %b, got %b", word, output_bus);
+                @(negedge clk);
+            end
+        end
+    endtask
+
     initial begin
-        repeat (2) @(posedge clk);
+        repeat (2) @(negedge clk);
         rst_n = 1'b1;
-
-        input_bus = 8'b00001000;
-        repeat (8) @(posedge clk);
-
-        input_bus = 8'b00010000;
-        repeat (8) @(posedge clk);
-
-        input_bus = 8'b00000000;
-        repeat (4) @(posedge clk);
-
-        input_bus = 8'b00001000;
-        repeat (8) @(posedge clk);
+        present(8'h08);
+        present(8'h10);
+        present(8'h00);
+        present(8'h08);
 
         if (event_count != 3) begin
             $fatal(1, "expected exactly 3 unique AER events, observed %0d", event_count);
@@ -258,6 +269,12 @@ module tb;
                 third_addr
             );
         end
+        // Two spikes with the same lowest address as the last event still
+        // form a new vector. Send the lowest index once, then stay quiet.
+        present(8'h18);
+        if (event_count != 4 || fourth_addr != 3)
+            $fatal(1, "multi-bit event count=%0d address=%0d", event_count, fourth_addr);
+        $display("AER_REPLAY_PASS");
         $finish(0);
     end
 endmodule
@@ -269,10 +286,20 @@ endmodule
     rtl_path.write_text(source, encoding="utf-8")
 
     compile_result = subprocess.run(
-        [iverilog, "-g2012", "-o", str(sim_path), str(rtl_path)],
+        [
+            iverilog,
+            "-g2012",
+            "-s",
+            "tb",
+            "-o",
+            str(sim_path),
+            *(str(p) for p in _MATRIX_STACK),
+            str(rtl_path),
+        ],
         capture_output=True,
         text=True,
         check=False,
+        timeout=time_limit(120),
     )
     assert compile_result.returncode == 0, compile_result.stderr
 
@@ -281,8 +308,10 @@ endmodule
         capture_output=True,
         text=True,
         check=False,
+        timeout=time_limit(120),
     )
     assert sim_result.returncode == 0, sim_result.stdout + sim_result.stderr
+    assert "AER_REPLAY_PASS" in sim_result.stdout
 
 
 def test_async_aer_emitter_emits_zero_spike_vector_for_empty_network(tmp_path: Path) -> None:
@@ -297,7 +326,7 @@ def test_async_aer_emitter_emits_zero_spike_vector_for_empty_network(tmp_path: P
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert lint.returncode == 0, lint.stderr
 

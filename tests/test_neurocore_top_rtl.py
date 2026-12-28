@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = (
@@ -26,8 +27,6 @@ SOURCES = (
     "sc_firing_rate_bank.v",
     "sc_neurocore_top.v",
 )
-# Per-command test governance allowance; execution resources belong to the runner.
-COMMAND_TIMEOUT_SECONDS = 120
 
 
 @pytest.mark.parametrize(
@@ -50,13 +49,13 @@ def test_top_level_axi_measurement(
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Test-owned directory for the compiled circuit and native logs.
     bench : str
         Maintained full-system or lifecycle testbench module.
     summary : str
         Successful terminal marker emitted after every bench assertion.
-    overrides : tuple of str
+    overrides : tuple[str, ...]
         Icarus parameter overrides for the measurement window.
     """
     compiler = shutil.which("iverilog")
@@ -80,7 +79,7 @@ def test_top_level_axi_measurement(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=COMMAND_TIMEOUT_SECONDS,
+        timeout=time_limit(120),
         check=False,
     )
     (tmp_path / "compilation.log").write_text(compilation.stdout + compilation.stderr)
@@ -91,7 +90,7 @@ def test_top_level_axi_measurement(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=COMMAND_TIMEOUT_SECONDS,
+        timeout=time_limit(120),
         check=False,
     )
     (tmp_path / "execution.log").write_text(execution.stdout + execution.stderr)

@@ -24,6 +24,7 @@ from tests.bit_true_cosim_support import _c_main, _rows, _rust_main, _testbench
 from tests.engine_requirement import require_engine
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
+from tools.host_limits import time_limit
 
 FORMATS = [(8, 4), (16, 12), (16, 8), (32, 16)]
 
@@ -31,7 +32,7 @@ FORMATS = [(8, 4), (16, 12), (16, 8), (32, 16)]
 def _command(tmp: Path, *command: str) -> str:
     """Run a real tool and retain its diagnostics in case the test fails."""
     result = subprocess.run(
-        command, cwd=tmp, capture_output=True, text=True, timeout=120, check=False
+        command, cwd=tmp, capture_output=True, text=True, timeout=time_limit(120), check=False
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout

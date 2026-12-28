@@ -18,6 +18,7 @@ import pytest
 
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tools.host_limits import time_limit
 
 HAS_IVERILOG = shutil.which("iverilog") is not None
 
@@ -96,5 +97,5 @@ def test_crossing_temporal_variants_are_valid_verilog(
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )

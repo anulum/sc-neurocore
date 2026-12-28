@@ -46,6 +46,7 @@ from tests.bit_true_cosim_support import (
     _testbench,
     _verilog_trace,
 )
+from tools.host_limits import time_limit
 
 _SEED = 2026
 
@@ -227,11 +228,11 @@ def _rust_draw_trace(
         ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
         check=True,
         capture_output=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     return _rows(
         subprocess.run(
-            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
         ).stdout
     )
 
@@ -263,10 +264,14 @@ def test_the_exact_unit_lowers_xi_too() -> None:
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+            ["vvp", str(tmp / "s")],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         )
     rows = _rows(out.stdout)
     reference = [

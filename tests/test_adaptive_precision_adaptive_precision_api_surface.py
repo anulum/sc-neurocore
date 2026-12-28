@@ -20,6 +20,7 @@ from sc_neurocore.compiler import (
     formal_property_check,
 )
 from sc_neurocore.compiler.adaptive_precision import (
+    SynapsePrecision,
     assign_synapse_precisions,
     auto_tune_synapse_precisions,
     write_precision_formal_evidence_bundle,
@@ -30,6 +31,23 @@ from sc_neurocore.compiler.formal_property_check import (
 from tests.adaptive_precision_support import (
     _needs_formal,
 )
+
+
+def _capped_plan(
+    *, target_error: float, min_length: int, max_length: int
+) -> list[SynapsePrecision]:
+    """Exercise the formal monitor on a short stream whose error target cannot be met."""
+    with pytest.warns(RuntimeWarning, match=rf"max_length={max_length} is too short"):
+        assignments = assign_synapse_precisions(
+            [np.array([[0.25, 0.75]])],
+            target_error=target_error,
+            min_bits=2,
+            max_bits=8,
+            min_length=min_length,
+            max_length=max_length,
+        )
+    assert max(row.bitstream_length for row in assignments) == max_length
+    return assignments
 
 
 class TestAdaptivePrecisionAPISurface:
@@ -66,14 +84,7 @@ class TestAdaptivePrecisionAPISurface:
 
     def test_write_formal_bundle_materialises_sva_sby_and_manifest(self, tmp_path: Path) -> None:
         """Formal evidence bundle writing materializes SVA, SBY, and JSON."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.01,
-            min_bits=2,
-            max_bits=8,
-            min_length=16,
-            max_length=256,
-        )
+        assignments = _capped_plan(target_error=0.01, min_length=16, max_length=256)
         manifest = write_precision_formal_evidence_bundle(
             tmp_path,
             assignments,
@@ -113,14 +124,7 @@ class TestAdaptivePrecisionAPISurface:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """execute=True with a passing proof records the machine-checked verdict."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         monkeypatch.setattr(
             formal_property_check, "formal_tools_available", lambda engine="z3": True
         )
@@ -144,14 +148,7 @@ class TestAdaptivePrecisionAPISurface:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """execute=True with a failing proof records the counterexample, not a pass."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         monkeypatch.setattr(
             formal_property_check, "formal_tools_available", lambda engine="z3": True
         )
@@ -178,14 +175,7 @@ class TestAdaptivePrecisionAPISurface:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """execute=True without tools records a skip reason, never a fabricated pass."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         monkeypatch.setattr(
             formal_property_check, "formal_tools_available", lambda engine="z3": False
         )
@@ -201,14 +191,7 @@ class TestAdaptivePrecisionAPISurface:
     @_needs_formal
     def test_execute_runs_real_proof_end_to_end(self, tmp_path: Path) -> None:
         """With the toolchain present, execute=True machine-checks the real bundle."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         manifest = write_precision_formal_evidence_bundle(tmp_path, assignments, execute=True)
         claim = manifest["formal_claim"]
         assert claim["symbiyosys_executed"] is True
@@ -219,14 +202,7 @@ class TestAdaptivePrecisionAPISurface:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """unbounded=True emits a k-induction script and records the unbounded proof."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         monkeypatch.setattr(
             formal_property_check, "formal_tools_available", lambda engine="z3": True
         )
@@ -262,14 +238,7 @@ class TestAdaptivePrecisionAPISurface:
         induction proofs are in
         ``tests/test_precision_proof_receipts.py::test_executed_report_and_replay``.
         """
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         monkeypatch.setattr(
             formal_property_check, "formal_tools_available", lambda engine="z3": True
         )
@@ -294,14 +263,7 @@ class TestAdaptivePrecisionAPISurface:
     @_needs_formal
     def test_unbounded_runs_real_kinduction_end_to_end(self, tmp_path: Path) -> None:
         """With the toolchain present, unbounded=True proves the bundle by k-induction."""
-        assignments = assign_synapse_precisions(
-            [np.array([[0.25, 0.75]])],
-            target_error=0.05,
-            min_bits=2,
-            max_bits=8,
-            min_length=8,
-            max_length=16,
-        )
+        assignments = _capped_plan(target_error=0.05, min_length=8, max_length=16)
         manifest = write_precision_formal_evidence_bundle(
             tmp_path, assignments, execute=True, unbounded=True
         )

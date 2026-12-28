@@ -1138,6 +1138,12 @@ jobs:
             libhdf5-dev pkg-config libreadline8t64 libtcl8.6 strace \
             nextpnr-ice40=0.6-3build5 nextpnr-ice40-chipdb=0.6-3build5 \
             nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5
+          # Build both deployment bitstreams with the real packers. Keep the
+          # shared synthesis toolchain below in charge of the Yosys version.
+          sudo apt-get install -y -qq --no-install-recommends \
+            fpga-icestorm=0~20230218gitd20a5e9-1 fpga-trellis=1.4-2build4
+          command -v icepack
+          command -v ecppack
           nextpnr-ice40 --version
           nextpnr-ecp5 --version
           python -m pip install --require-hashes -r requirements/sby.txt

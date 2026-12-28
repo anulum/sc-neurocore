@@ -18,6 +18,7 @@ import pytest
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _rows, _testbench
+from tools.host_limits import time_limit
 
 
 def _lapicque_trace(
@@ -41,10 +42,14 @@ def _lapicque_trace(
         ["iverilog", "-g2012", "-s", f"tb_{module}", "-o", str(binary), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     simulated = subprocess.run(
-        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=simulation_timeout
+        ["vvp", str(binary)],
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=time_limit(simulation_timeout),
     )
     return [[int(value) for value in row] for row in _rows(simulated.stdout)]
 

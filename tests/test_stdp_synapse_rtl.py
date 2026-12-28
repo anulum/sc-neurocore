@@ -16,6 +16,8 @@ import subprocess
 
 import pytest
 
+from tools.host_limits import time_limit
+
 
 def _reference(
     events: list[tuple[int, int]],
@@ -26,6 +28,7 @@ def _reference(
     plus: int,
     minus: int,
 ) -> list[tuple[int, int, int, int, int]]:
+    """Calculate the weight, trace and current sequence using unbounded integers."""
     weight = min(1 << fraction, maximum)
     pre_trace = post_trace = current = 0
     limit = (1 << (bits - 1)) - 1
@@ -55,6 +58,7 @@ def _simulate(
     minus: int = 4,
     standard: str = "2001",
 ) -> list[tuple[int, ...]]:
+    """Run the clocked plasticity RTL and read one state per stimulus pair."""
     lines = ["#1 clk=1; #1 clk=0; rst_n=1;"]
     for pre, post in events:
         lines.append(
@@ -92,13 +96,17 @@ def _simulate(
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     (tmp_path / "compile.log").write_text(compiled.stdout + compiled.stderr)
     assert compiled.returncode == 0, compiled.stderr
     result = subprocess.run(
-        ["vvp", str(tmp_path / "sim")], capture_output=True, text=True, timeout=20, check=True
+        ["vvp", str(tmp_path / "sim")],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(20),
+        check=True,
     )
     (tmp_path / "simulation.log").write_text(result.stdout + result.stderr)
     rows = [

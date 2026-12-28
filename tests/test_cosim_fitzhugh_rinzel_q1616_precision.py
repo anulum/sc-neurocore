@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FitzHugh-Rinzel Q16.16 co-simulation and synthesis tests
 
-"""Focused suite: TestQ1616Precision from former test_cosim_fitzhugh_rinzel.py."""
+"""Compare FitzHugh-Rinzel Q16.16 output with its source and check catalogue synthesis."""
 
 from __future__ import annotations
 
@@ -22,12 +22,14 @@ from tests.cosim_fitzhugh_rinzel_support import (
     _verilog_spike_count_q1616,
 )
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RTL = _ROOT / "hdl/formal/catalogue/sc_fitzhugh_rinzel.v"
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Require Yosys to synthesize the stored FitzHugh-Rinzel circuit."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -39,7 +41,7 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr
 

@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cazelles source-map Python-to-Verilog co-simulation
 
+"""Check the Cazelles map across branches and the first discontinuous return."""
+
 from __future__ import annotations
 
 import re
@@ -19,11 +21,13 @@ from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.cazelles_map import CazellesMapNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 TraceRow = tuple[int, float]
 
 
 def _rtl_q1616_trace(n_steps: int) -> list[TraceRow]:
+    """Capture each map update from the Q16.16 simulation."""
     assert HAS_IVERILOG
     neuron = UniversalNeuron.from_schema("cazelles_map")
     module_name = "sc_cazelles_map_q1616_trace"
@@ -67,10 +71,14 @@ def _rtl_q1616_trace(n_steps: int) -> list[TraceRow]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         simulation = subprocess.run(
-            ["vvp", str(out_path)], check=True, capture_output=True, text=True, timeout=30
+            ["vvp", str(out_path)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(30),
         )
     rows = re.findall(r"^CAZELLES_TRACE (-?\d+) (-?\d+)$", simulation.stdout, re.MULTILINE)
     scale = float(1 << 16)
@@ -80,6 +88,7 @@ def _rtl_q1616_trace(n_steps: int) -> list[TraceRow]:
 
 
 def _hand_schema_trace(n_steps: int) -> tuple[list[TraceRow], dict[int, int]]:
+    """Compare hand-coded updates with the two serializations of the map."""
     hand = CazellesMapNeuron()
     toml = UniversalNeuron.from_schema("cazelles_map")
     json_model = UniversalNeuron.from_schema(
@@ -100,6 +109,7 @@ def _hand_schema_trace(n_steps: int) -> tuple[list[TraceRow], dict[int, int]]:
 
 
 def test_hand_toml_json_cover_all_source_branches() -> None:
+    """Require both schemas to visit and reproduce each branch of the source map."""
     trace, branches = _hand_schema_trace(600)
     assert branches == {1: 349, 2: 122, 3: 7, 4: 122}
     assert sum(event for event, _x in trace) == 7
@@ -107,6 +117,7 @@ def test_hand_toml_json_cover_all_source_branches() -> None:
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="iverilog is required")
 def test_q1616_tracks_source_orbit_until_first_discontinuous_return() -> None:
+    """Compare the quantized orbit up to its first discontinuous return."""
     hand, _branches = _hand_schema_trace(55)
     rtl = _rtl_q1616_trace(55)
     assert [event for event, _x in rtl] == [event for event, _x in hand]
@@ -119,6 +130,7 @@ def test_q1616_tracks_source_orbit_until_first_discontinuous_return() -> None:
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="iverilog is required")
 def test_q1616_long_chaotic_orbit_is_an_explicit_excluded_boundary() -> None:
+    """Identify the divergence that limits long-horizon claims for this map."""
     hand, _branches = _hand_schema_trace(600)
     rtl = _rtl_q1616_trace(600)
     assert all(0.0 <= x <= 1.0 for _event, x in rtl)

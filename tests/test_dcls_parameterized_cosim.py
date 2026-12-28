@@ -18,6 +18,8 @@ from typing import TypeAlias
 
 import pytest
 
+from tools.host_limits import time_limit
+
 _IVERILOG = shutil.which("iverilog")
 _VVP = shutil.which("vvp")
 _KERNEL = Path(__file__).resolve().parents[1] / "hdl" / "sc_dcls_tent_kernel.v"
@@ -38,7 +40,7 @@ def _reference(frame: Frame, width: int, fraction: int) -> Result:
 
     Parameters
     ----------
-    frame : tuple
+    frame : Frame
         Packed spikes, signed raw tap weights, signed centre and signed sigma.
     width : int
         Signed weight and output word width.
@@ -47,7 +49,7 @@ def _reference(frame: Frame, width: int, fraction: int) -> Result:
 
     Returns
     -------
-    tuple
+    Result
         Signed output, signed 32-bit accumulator, overflow and invalid-sigma flag.
     """
     spikes, weights, centre, sigma = frame
@@ -73,18 +75,18 @@ def _simulate(tmp_path: Path, width: int, fraction: int, frames: list[Frame]) ->
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Isolated simulation output directory.
     width : int
         DATA_WIDTH passed to the real kernel.
     fraction : int
         FRACTION passed to the real kernel.
-    frames : list
+    frames : list[Frame]
         Independently declared raw signed input vectors.
 
     Returns
     -------
-    list
+    list[Result]
         Actual output/accumulator/overflow/invalid-sigma observations.
     """
     assert _IVERILOG is not None and _VVP is not None
@@ -119,10 +121,10 @@ initial begin
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        [_VVP, str(executable)], check=True, capture_output=True, text=True, timeout=30
+        [_VVP, str(executable)], check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     observed: list[Result] = []
     for line in run.stdout.splitlines():

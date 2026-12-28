@@ -29,6 +29,7 @@ from tools.function_synthesis_word_groups import (
     prove_grouped_word_composition,
 )
 from tools.function_synthesis_word_proof import WordComposition, prove_word_composition
+from tools.host_limits import time_limit
 
 GroupCase = tuple[Netlist, Netlist, dict[str, int], int]
 
@@ -40,7 +41,7 @@ def group_case(
     """Acquire fresh actual complete pre/post DSP graphs for each distinct word geometry."""
     width, fraction = request.param
     root = tmp_path_factory.mktemp(f"actual-grouped-words-{width}")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog(
             "hypot", data_width=width, fraction=fraction, function_lowering="v2"
@@ -55,7 +56,7 @@ def group_case(
             + module_json_flow(role + ".json")
         )
         log = root / (role + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", role + ".ys"], root, log, timeout=90)
+        tools.run([str(tools.yosys), "-Q", "-T", role + ".ys"], root, log, timeout=time_limit(90))
         tools.check_library_log(log)
     return (
         Netlist.read(root / "original.json"),
@@ -69,7 +70,7 @@ def group_case(
 def mixed_group_case(tmp_path_factory: pytest.TempPathFactory) -> GroupCase:
     """Compose actual production Hypot and sine RTL into one independently driven native graph."""
     root = tmp_path_factory.mktemp("actual-mixed-function-words")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     for function in ["hypot", "sin"]:
         (root / (function + ".v")).write_text(
             emit_function_unit_verilog(function, data_width=16, fraction=8, function_lowering="v2")
@@ -92,7 +93,7 @@ def mixed_group_case(tmp_path_factory: pytest.TempPathFactory) -> GroupCase:
             "-noclkbuf -run begin:" + stage + "\n" + module_json_flow(role + ".json")
         )
         log = root / (role + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", flow], root, log, timeout=90)
+        tools.run([str(tools.yosys), "-Q", "-T", flow], root, log, timeout=time_limit(90))
         tools.check_library_log(log)
     return (
         Netlist.read(root / "original.json"),

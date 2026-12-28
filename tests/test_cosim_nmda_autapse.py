@@ -21,6 +21,7 @@ import numpy.typing as npt
 from sc_neurocore.neurons.models.nmda_neuron import NMDANeuron
 from tests.cosim_support import HAS_IVERILOG
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RTL = _ROOT / "hdl/formal/catalogue/sc_nmda_autapse.v"
@@ -81,14 +82,17 @@ _DRIVE = (1.0, 2.0, 3.0, 0.5, 0.0, 2.0, 0.2, 1.5)
 
 
 def _q(value: float) -> int:
+    """Convert a source value to the autapse's fixed-point scale."""
     return round(value * _SCALE)
 
 
 def _qmul(left: int, right: int) -> int:
+    """Multiply two autapse state words and restore the binary point."""
     return (left * right) >> 16
 
 
 def _mg_block(voltage: int) -> int:
+    """Evaluate the voltage-dependent magnesium gate with its endpoint clamps."""
     if voltage <= _V_MIN:
         return _MG_SAMPLES[0]
     if voltage >= _V_MAX:
@@ -100,6 +104,7 @@ def _mg_block(voltage: int) -> int:
 
 
 def _derivatives(v: int, x_nmda: int, s_nmda: int, ca: int, current: int) -> tuple[int, ...]:
+    """Compute the membrane and synaptic increments in fixed-point arithmetic."""
     leak = _qmul(1638, _V_REST - v)
     nmda = _qmul(6554, _mg_block(v))
     nmda = _qmul(nmda, s_nmda)
@@ -113,6 +118,7 @@ def _derivatives(v: int, x_nmda: int, s_nmda: int, ca: int, current: int) -> tup
 
 
 def _integer_trace(steps: int) -> npt.NDArray[np.int64]:
+    """Advance the autapse, including refractory state, with integer operations."""
     v, x_nmda, s_nmda, ca, refractory = _V_REST, 0, 0, 0, 0
     rows: list[tuple[int, ...]] = []
     for index in range(steps):
@@ -152,11 +158,13 @@ def _integer_trace(steps: int) -> npt.NDArray[np.int64]:
 
 
 def _literal(value: float) -> str:
+    """Format a signed autapse drive for the generated Verilog stimulus."""
     encoded = _q(value)
     return f"-32'sd{-encoded}" if encoded < 0 else f"32'sd{encoded}"
 
 
 def _rtl_trace(steps: int) -> npt.NDArray[np.int64]:
+    """Collect state and spike words from the autapse simulation."""
     drives: list[str] = []
     for index in range(steps):
         drives.extend(
@@ -190,9 +198,14 @@ def _rtl_trace(steps: int) -> npt.NDArray[np.int64]:
             check=True,
             capture_output=True,
             text=True,
+            timeout=time_limit(120),
         )
         output = subprocess.run(
-            ["vvp", str(binary)], check=True, capture_output=True, text=True
+            ["vvp", str(binary)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         ).stdout
     rows = re.findall(
         r"^NMDA_TRACE (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) ([01])$",
@@ -204,10 +217,12 @@ def _rtl_trace(steps: int) -> npt.NDArray[np.int64]:
 
 
 def test_required_cosimulation_tool_is_available() -> None:
+    """Require an installed simulator for the autapse comparison."""
     assert HAS_IVERILOG
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Synthesize the NMDA autapse and check the resulting cells."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -219,16 +234,18 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr
 
 
 def test_q1616_rtl_is_bit_exact_to_independent_integer_oracle() -> None:
+    """Compare every simulated state word with the independent integer recurrence."""
     np.testing.assert_array_equal(_rtl_trace(512), _integer_trace(512))
 
 
 def test_q1616_rtl_preserves_source_event_vector_and_state_envelope() -> None:
+    """Check source events and bound the deviation of each retained state."""
     neuron = NMDANeuron()
     expected: list[tuple[float, ...]] = []
     for index in range(512):

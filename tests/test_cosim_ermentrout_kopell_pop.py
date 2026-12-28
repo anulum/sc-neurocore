@@ -29,6 +29,7 @@ from sc_neurocore.neurons.models.ermentrout_kopell_pop import (
 )
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 _DATA_WIDTH = 64
@@ -40,12 +41,14 @@ _DRIVES = tuple(
 
 
 def _signed_literal(value: int) -> str:
+    """Render a signed population drive at the simulated word width."""
     if value < 0:
         return f"-{_DATA_WIDTH}'sd{-value}"
     return f"{_DATA_WIDTH}'sd{value}"
 
 
 def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, float, int]]:
+    """Read the population trajectory from the Q32.32 simulation."""
     neuron = UniversalNeuron.from_schema("ermentrout_kopell_pop")
     module_name = "sc_mpr_eq12_q3232"
     verilog = neuron.to_verilog(
@@ -97,14 +100,14 @@ def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, float, int]
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     rows = re.findall(
@@ -117,10 +120,12 @@ def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, float, int]
 
 
 def test_required_cosimulation_tool_is_available() -> None:
+    """Require Icarus before comparing the population with its schemas."""
     assert HAS_IVERILOG
 
 
 def test_schema_formats_are_identical() -> None:
+    """Check that the JSON and TOML encodings describe the same population."""
     with (_SCHEMA_DIR / "ermentrout_kopell_pop.toml").open("rb") as handle:
         toml_schema = tomllib.load(handle)
     json_schema = json.loads(
@@ -130,6 +135,7 @@ def test_schema_formats_are_identical() -> None:
 
 
 def test_schemas_match_hand_equation_twelve_update() -> None:
+    """Compare both schemas with the hand implementation of equation twelve."""
     hand = ErmentroutKopellPopulation()
     schemas = (
         UniversalNeuron.from_schema(_SCHEMA_DIR / "ermentrout_kopell_pop.toml"),

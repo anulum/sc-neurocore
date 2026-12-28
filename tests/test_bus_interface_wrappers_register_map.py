@@ -19,10 +19,12 @@ import pytest
 
 from tests.bus_interface_wrappers_support import (
     LIF_PARAMS,
+    LIF_RTL,
     BusProtocol,
     generate_bus_wrapper,
     generate_register_map,
 )
+from tools.host_limits import time_limit
 
 
 class TestRegisterMap:
@@ -127,23 +129,27 @@ class TestRegisterMap:
 
         it_port = "input wire I_t," if ndw == 1 else f"input wire [{ndw - 1}:0] I_t,"
         full_val = (1 << (bdw - 1)) | 5
-        neuron_sv = (
-            "`timescale 1ns/1ps\n"
-            "module sc_width_probe (\n"
-            "    input wire clk,\n"
-            "    input wire rst,\n"
-            "    input wire en,\n"
-            f"    {it_port}\n"
-            f"    input wire [{bdw - 1}:0] P_FULL,\n"
-            "    input wire P_BIT,\n"
-            "    output reg spike_out\n"
-            ");\n"
-            "    always @(posedge clk) begin\n"
-            "        if (rst) spike_out <= 1'b0;\n"
-            f"        else spike_out <= en && P_BIT && (^I_t) && (P_FULL == {bdw}'d{full_val});\n"
-            "    end\n"
-            "endmodule\n"
-        )
+        # Add a sign bit so the high bit of P_FULL remains part of a
+        # positive gain, even on the widest supported bus.
+        neuron_sv = f"""\
+`timescale 1ns/1ps
+module sc_width_probe (
+    input wire clk,
+    input wire rst,
+    input wire en,
+    {it_port}
+    input wire [{bdw - 1}:0] P_FULL,
+    input wire P_BIT,
+    output wire spike_out
+);
+    wire signed [{bdw}:0] unused_voltage;
+    sc_lif_neuron #(.DATA_WIDTH({bdw + 1}), .FRACTION(0)) lif (
+        .clk(clk), .rst_n(~rst & en & P_BIT), .leak_k('0),
+        .gain_k({{1'b0, P_FULL}}), .I_t({{{bdw + 1 - ndw}'b0, I_t}}), .noise_in('0),
+        .spike_out(spike_out), .v_out(unused_voltage)
+    );
+endmodule
+"""
         wrapper_sv = generate_bus_wrapper(
             "sc_width_probe",
             params,
@@ -164,13 +170,14 @@ class TestRegisterMap:
                 "-Wall",
                 "--top-module",
                 top,
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
             ],
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert lint.returncode == 0, lint.stderr
 
@@ -266,6 +273,8 @@ class TestRegisterMap:
             f"        bus_read(8'd{rmap['P_BIT']}, rd);\n"
             f'        if (rd !== {bdw}\'d1) $fatal(1, "unaligned P_BIT word decode mismatch");\n'
             f"        bus_write(8'd{rmap['CTRL']}, {bdw}'d1);\n"
+            f"        if (dut.u_neuron.I_t !== {ndw}'d1 || dut.u_neuron.P_FULL !== {bdw}'d{full_val} ||\n"
+            '            dut.u_neuron.P_BIT !== 1) $fatal(1, "incorrect neuron ports");\n'
             "        repeat (3) @(posedge clk);\n"
             f"        bus_write(8'd{rmap['CTRL']}, {bdw}'d0);\n"
             f"        bus_read(8'd{rmap['SPIKE_COUNT']}, rd);\n"
@@ -284,6 +293,7 @@ class TestRegisterMap:
                 "-g2012",
                 "-o",
                 str(vvp_path),
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
                 str(tb_path),
@@ -291,7 +301,7 @@ class TestRegisterMap:
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert comp.returncode == 0, comp.stderr
         run = subprocess.run(
@@ -299,7 +309,7 @@ class TestRegisterMap:
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
         assert "MAP_DECODE_PASS" in run.stdout

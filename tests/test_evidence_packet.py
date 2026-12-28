@@ -30,23 +30,22 @@ from typing import Any
 import pytest
 
 from tests.engine_requirement import require_engine
-from tools.host_limits import time_limit
 
 require_engine()
 
-from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir  # noqa: E402
+from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
 
-from sc_neurocore.cli import main  # noqa: E402
+from sc_neurocore.cli import main
 from sc_neurocore.compiler.guarantee_summary import summarize_graph
 from sc_neurocore.hdl.resources import baseline_primitive_text
-from sc_neurocore.safety_cert.dense_cosim import (  # noqa: E402
+from sc_neurocore.safety_cert.dense_cosim import (
     PRIMITIVES,
     UnsupportedDesignError,
     cosimulate,
     parse_dense_design,
 )
 from sc_neurocore.safety_cert.evidence import EvidenceBag
-from sc_neurocore.safety_cert.evidence_packet import (  # noqa: E402
+from sc_neurocore.safety_cert.evidence_packet import (
     CONTAINED_MODULES,
     MANIFEST,
     SCHEMA,
@@ -63,13 +62,12 @@ from sc_neurocore.safety_cert.evidence_packet import (  # noqa: E402
     tool_versions,
     verify_evidence_packet,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: Per-tool wall-clock limit these tests give Yosys and nextpnr. A reference value for
-#: the hosts that run them (hosted CI runners, the workstation); the library has no
-#: default, and converting test limits to host-derived values is a tracked backlog item.
-TOOL_TIMEOUT_S = 900.0
+#: Limit each Yosys or nextpnr call using the load at the start of the run.
+TOOL_TIMEOUT_S = time_limit(900.0)
 _DCLS = (
     'sc.graph @dcls {\n  %0 = sc.input "spike" : bitstream<7>\n'
     '  %1 = sc.input "weights" : vec<fixed<16,8>,1>\n'
@@ -87,11 +85,11 @@ def dense_text(
     Parameters
     ----------
     n_inputs : int
-        Number of inputs.
+        Number of input rates.
     n_neurons : int
-        Number of neurons.
+        Number of neurons in the dense population.
     width : int
-        Width of the state.
+        Number of bits in each state word.
     weights : list[float]
         Row-major weights.
     weight_type : str | None
@@ -439,7 +437,7 @@ def _copy(packet: Path, tmp_path: Path) -> Path:
 
 
 def _tamper_missing(root: Path) -> None:
-    """Delete one member."""
+    """Remove the RTL trace from the evidence packet before verification."""
     (root / "cosim" / "rtl_trace.json").unlink()
 
 
@@ -1060,7 +1058,7 @@ def test_a_named_job_runs_in_a_scratch_copy_and_passes(tmp_path: Path) -> None:
     """
     _require_formal("cvc5")
     before = sorted(p.name for p in (ROOT / "hdl" / "formal").iterdir())
-    record = run_formal_job(ROOT, _dcls_target(), tmp_path)
+    record = run_formal_job(ROOT, _dcls_target(), tmp_path, timeout_s=time_limit(1800))
     assert sorted(p.name for p in (ROOT / "hdl" / "formal").iterdir()) == before
     assert record["status"] == "run" and record["verdict"] == "PASS" and record["rc"] == 0
     assert (record["mode"], record["depth"], record["engine"]) == ("bmc", 16, "smtbmc cvc5")
@@ -1212,19 +1210,24 @@ def test_a_job_that_overruns_its_limit_is_recorded_as_a_timeout(tmp_path: Path) 
         Packet directory.
     """
     _require_formal("cvc5")
-    record = run_formal_job(ROOT, _dcls_target(), tmp_path, timeout_s=0.05)
+    record = run_formal_job(
+        ROOT,
+        _dcls_target(),
+        tmp_path,
+        timeout_s=0.05,  # expires: require a timed-out proof record
+    )
     assert record["status"] == "run" and record["verdict"] == "TIMEOUT"
     assert "timed out" in record["reason"] and "log" not in record
     source_root = tmp_path / record["replay"]["root"]
     assert all((source_root / name).is_file() for name in record["sources_sha256"])
 
 
-def _small_repository(root: Path, files: str) -> FormalTarget:
+def _small_repository(root: Path, files: str, *, engine: str = "smtbmc z3") -> FormalTarget:
     """Write a repository holding one SymbiYosys job and return its target."""
     (root / "hdl" / "formal").mkdir(parents=True)
     (root / "hdl" / "small.v").write_text("module small; endmodule\n", encoding="utf-8")
     (root / "hdl" / "formal" / "small.sby").write_text(
-        "[options]\nmode bmc\ndepth 2\n\n[engines]\nsmtbmc z3\n\n[script]\n"
+        f"[options]\nmode bmc\ndepth 2\n\n[engines]\n{engine}\n\n[script]\n"
         f"read -formal small.v\nprep -top small\n\n[files]\n{files}\n",
         encoding="utf-8",
     )
@@ -1377,19 +1380,39 @@ def test_a_scratch_copy_inside_the_checkout_is_refused(tmp_path: Path) -> None:
     ("engine", "binary"),
     [("smtbmc", "yices-smt2"), ("smtbmc --nopresat z3", "z3"), ("abc pdr", None), ("", None)],
 )
-def test_the_solver_an_engine_line_needs(engine: str, binary: str | None) -> None:
-    """``smtbmc`` defaults to Yices; other engines need no separate solver binary.
+def test_the_solver_an_engine_line_needs(
+    engine: str, binary: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Report the solvers needed to replay a job on a host without formal tools.
 
     Parameters
     ----------
     engine : str
-        Engine line of a job.
+        Engine line of the submitted job.
     binary : str | None
-        Solver executable it needs.
+        Separate solver executable required by that engine, if any.
+    tmp_path : Path
+        Source checkout, empty search path and packet directory.
+    monkeypatch : pytest.MonkeyPatch
+        Limit executable discovery to the empty directory for this job.
     """
-    from sc_neurocore.safety_cert.evidence_toolchain import _solver_binary
-
-    assert _solver_binary(engine) == binary
+    repository = tmp_path / "checkout"
+    target = _small_repository(repository, "../small.v", engine=engine)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    packet = tmp_path / "packet"
+    record = run_formal_job(repository, target, packet, timeout_s=time_limit(1800))
+    assert record["status"] == "unavailable"
+    if not engine:
+        assert "must declare one mode and one engine" in record["reason"]
+        assert "replay" not in record
+        return
+    assert record["engine"] == engine
+    missing = "sby, yosys" if binary is None else f"sby, yosys, {binary}"
+    assert record["reason"] == f"not installed: {missing}"
+    replay = packet / record["replay"]["root"] / target.job
+    assert replay.read_bytes() == (repository / target.job).read_bytes()
 
 
 def test_synthesis_outcomes_are_recorded_as_they_are(tmp_path: Path) -> None:
@@ -1472,7 +1495,7 @@ def _git(repository: Path, *arguments: str) -> str:
         capture_output=True,
         check=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     ).stdout.strip()
 
 
@@ -1583,7 +1606,7 @@ def test_the_cli_refuses_with_status_one(
                 "-o",
                 str(tmp_path / "a"),
                 "--pnr-timeout-seconds",
-                "900",
+                str(TOOL_TIMEOUT_S),
             ]
         )
         == 1
@@ -1603,7 +1626,7 @@ def test_the_cli_refuses_with_status_one(
                 "-o",
                 str(tmp_path / "b"),
                 "--pnr-timeout-seconds",
-                "900",
+                str(TOOL_TIMEOUT_S),
             ]
         )
         == 1
@@ -1622,10 +1645,10 @@ def test_the_cli_refuses_with_status_one(
         "output = io.StringIO()\n"
         "arguments = ['evidence-packet', 'export', str(root / 'dense.sc'), '-o', str(root / 'c')]\n"
         "with contextlib.redirect_stdout(output):\n"
-        "    status = main([*arguments, '--pnr-timeout-seconds', '900'])\n"
+        f"    status = main([*arguments, '--pnr-timeout-seconds', '{TOOL_TIMEOUT_S}'])\n"
         "try:\n"
         "    text = (root / 'dense.sc').read_text(encoding='utf-8')\n"
-        "    export_evidence_packet(text, root / 'd', pnr_timeout_s=900.0)\n"
+        f"    export_evidence_packet(text, root / 'd', pnr_timeout_s={TOOL_TIMEOUT_S})\n"
         "    raised = None\n"
         "except SimulatorUnavailableError as error:\n"
         "    raised = type(error).__name__\n"

@@ -9,8 +9,8 @@
 """``--adaptive-precision`` compiles both datapaths with the requested modes.
 
 The CLI accepted ``--adaptive-precision --random-precision exact`` and wrote the
-standard ``randn`` unit (RIGOR NEURO-EXACT-ADAPTIVE-CLI-01: 17 of 21 HP codes
-differed from the exact mode at Q3.29). The API now takes ``function_lowering``
+standard ``randn`` unit. At Q3.29, 17 of 21 high-precision codes differed from the
+exact mode. The API now takes ``function_lowering``
 and ``random_precision``, compiles the LP and HP datapaths with them and records
 them in the manifest, and the CLI forwards both. Each datapath of the adaptive
 output must be exactly the module ``compile_to_verilog`` emits for the same
@@ -32,6 +32,7 @@ import pytest
 from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_precision
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
+from tools.host_limits import time_limit
 
 _REPO = Path(__file__).resolve().parents[1]
 
@@ -72,7 +73,7 @@ def _cli(*extra: str) -> tuple[int, str]:
             ],
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=time_limit(300),
             cwd=_REPO,
             env={"PYTHONPATH": str(_REPO / "src"), "PATH": ""},
         )

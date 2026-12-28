@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestIVerilogSimulation from former test_dsl_to_verilog.py
 
-"""Focused suite: TestIVerilogSimulation from former test_dsl_to_verilog.py."""
+"""Compile Verilog from neuron schemas and run the result in Icarus."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from tests.dsl_to_verilog_support import (
     _SIMPLE_MODELS,
     HAS_IVERILOG,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog not available")
@@ -64,7 +65,7 @@ class TestIVerilogSimulation:
                 ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=time_limit(30),
             )
             assert result.returncode == 0, f"iverilog compile failed:\n{result.stderr}"
 
@@ -73,7 +74,7 @@ class TestIVerilogSimulation:
                 ["vvp", str(out_path)],
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=time_limit(30),
             )
             assert result.returncode == 0, f"vvp simulation failed:\n{result.stderr}"
             assert "Simulation complete" in result.stdout, f"Unexpected output:\n{result.stdout}"

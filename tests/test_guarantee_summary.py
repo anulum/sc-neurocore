@@ -46,6 +46,7 @@ from sc_neurocore.compiler.guarantee_summary import (
 )
 from sc_neurocore.safety_cert.evidence_packet import formal_targets
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 IR = ROOT / "engine" / "src" / "ir"
@@ -63,7 +64,7 @@ def _sby_sections(job: Path) -> dict[str, list[str]]:
 
     Returns
     -------
-    dict
+    dict[str, list[str]]
         Section name to its lines, comments removed.
     """
     sections: dict[str, list[str]] = {}
@@ -86,6 +87,7 @@ def _tracked(path: str) -> bool:
         ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", path],
         capture_output=True,
         check=False,
+        timeout=time_limit(30),
     )
     return listing.returncode == 0
 
@@ -282,7 +284,7 @@ def test_verilog_parameter_values_compare_by_their_number(text: str, value: int 
     ----------
     text : str
         Parameter value as written.
-    value : int or str
+    value : int | str
         Expected comparison value.
     """
     assert verilog_value(text) == value
@@ -318,7 +320,7 @@ def test_an_instance_with_other_parameters_is_not_formal(
         Graph family with at least one instance outside the proved parameters.
     operation : str
         Operation whose last instance differs.
-    differs : list of str
+    differs : list[str]
         Parameter names expected to differ.
     """
     entries = [
@@ -586,7 +588,7 @@ def test_compile_ir_refuses_unreadable_or_invalid_graphs(
         Test directory.
     capsys : pytest.CaptureFixture[str]
         Captured output.
-    content : str or None
+    content : str | None
         IR text to write, or ``None`` for a missing file.
     message : str
         Expected part of the refusal.
@@ -641,7 +643,7 @@ def test_every_formal_job_the_summary_names_passes(module: str, tmp_path: Path) 
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     directory, argument = located.stdout.splitlines()
     run = subprocess.run(
@@ -649,7 +651,7 @@ def test_every_formal_job_the_summary_names_passes(module: str, tmp_path: Path) 
         cwd=ROOT / directory,
         capture_output=True,
         text=True,
-        timeout=1800,
+        timeout=time_limit(1800),
         check=False,
     )
     assert run.returncode == 0 and "DONE (PASS, rc=0)" in run.stdout, run.stdout[-2000:]

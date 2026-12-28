@@ -89,6 +89,9 @@ nextpnr-ice40-chipdb = "0.6-3build5"
 # The live catalogue-to-silicon browser journeys route on the ECP5 target.
 nextpnr-ecp5 = "0.6-3build5"
 nextpnr-ecp5-chipdb = "0.6-3build5"
+# The deployment tests build bitstreams with icepack and ecppack.
+fpga-icestorm = "0~20230218gitd20a5e9-1"
+fpga-trellis = "1.4-2build4"
 
 [choco]
 # The Windows leg's Icarus Verilog: Chocolatey publishes 11.0 only (read

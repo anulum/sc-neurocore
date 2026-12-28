@@ -21,6 +21,7 @@ from sc_neurocore.neurons.models.sc_chaotic_map_neuron import SCChaoticMapNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_drive_support import kernel_words
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_DIR = ROOT / "src/sc_neurocore/neurons/model_schemas"
@@ -110,10 +111,13 @@ endmodule
     tb = root / "tb.v"
     tb.write_text(testbench, encoding="utf-8")
     subprocess.run(
-        ["iverilog", "-g2012", "-o", "tb", str(rtl), str(tb)], cwd=root, check=True, timeout=30
+        ["iverilog", "-g2012", "-o", "tb", str(rtl), str(tb)],
+        cwd=root,
+        check=True,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        ["vvp", "tb"], cwd=root, check=True, capture_output=True, text=True, timeout=30
+        ["vvp", "tb"], cwd=root, check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     rows: list[Row] = []
     for line in run.stdout.splitlines():

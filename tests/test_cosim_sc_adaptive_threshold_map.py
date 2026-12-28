@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC adaptive-threshold-map Q8.24 co-simulation
 
+"""Check Q8.24 adaptive threshold updates against the catalogue lookup table."""
+
 from __future__ import annotations
 
 import re
@@ -19,6 +21,7 @@ from sc_neurocore.neurons.models.sc_adaptive_threshold_map_neuron import (
     SCAdaptiveThresholdMapNeuron,
 )
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_adaptive_threshold_map.v"
@@ -27,6 +30,7 @@ Q_FIVE = 5 * SCALE
 
 
 def _lut() -> list[int]:
+    """Read the quantized table entries from the committed threshold module."""
     source = RTL.read_text(encoding="utf-8")
     rows = re.findall(r"8'd(\d+): _sigmoid_lut2_out = 32'sd(\d+);", source)
     table = [0] * 256
@@ -37,6 +41,7 @@ def _lut() -> list[int]:
 
 
 def _fixed_trace(current: list[int]) -> list[tuple[int, int, int]]:
+    """Advance the independent fixed-point recurrence with the stored table."""
     table = _lut()
     x = theta = 0
     rows = []
@@ -55,10 +60,12 @@ def _fixed_trace(current: list[int]) -> list[tuple[int, int, int]]:
 
 
 def _literal(value: int) -> str:
+    """Render one signed Q8.24 input for the Verilog test bench."""
     return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
 
 def _rtl_trace(current: list[int]) -> list[tuple[int, int, int]]:
+    """Collect the threshold and event words from the simulated map."""
     assignments = "\n".join(
         f"    I_t = {_literal(value)}; @(posedge clk); #1; "
         f'$display("SCAT_TRACE %0d %0d %0d", spike_out, x_out, theta_out);'
@@ -91,10 +98,10 @@ endmodule
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         run = subprocess.run(
-            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=30
+            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=time_limit(30)
         )
     return [
         (int(event), int(x), int(theta))
@@ -106,6 +113,7 @@ endmodule
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog unavailable")
 def test_q824_is_bit_exact_to_quantized_project_specification() -> None:
+    """Compare every state and event word with the quantized specification."""
     current = [round(0.4 * SCALE)] * 32
     observed = _rtl_trace(current)
     expected = _fixed_trace(current)

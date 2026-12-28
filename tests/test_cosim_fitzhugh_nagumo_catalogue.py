@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — committed FitzHugh-Nagumo RTL evidence
 
+"""Check the FitzHugh-Nagumo catalogue lowering and the resulting spike count."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,6 +21,7 @@ import pytest
 from sc_neurocore.compiler.testbench_gen import generate_testbench
 from sc_neurocore.neurons.models import FitzHughNagumoNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_fitzhugh_nagumo.v"
@@ -26,6 +29,7 @@ MODULE = "sc_fitzhugh_nagumo"
 
 
 def _compiler_rtl() -> str:
+    """Emit the FitzHugh-Nagumo schema at the stored word format."""
     rtl = UniversalNeuron.from_schema("fitzhugh_nagumo").to_verilog(
         module_name=MODULE,
         data_width=32,
@@ -35,11 +39,13 @@ def _compiler_rtl() -> str:
 
 
 def test_committed_rtl_is_the_current_q1616_compiler_lowering() -> None:
+    """Require the committed oscillator to match the current compiler output."""
     assert RTL.read_text(encoding="utf-8") == _compiler_rtl()
 
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog is required")
 def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
+    """Compare simulated events with the source over the bounded input window."""
     steps = 3000
     source = FitzHughNagumoNeuron()
     source_spikes = sum(source.step(0.5) for _ in range(steps))
@@ -62,14 +68,14 @@ def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         completed = subprocess.run(
             ["vvp", str(output_path)],
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
     match = re.search(r"(\d+) spikes", completed.stdout)
     assert match is not None, completed.stdout
@@ -79,6 +85,7 @@ def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
 
 @pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required")
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Synthesize the FitzHugh-Nagumo module and check its generated datapath."""
     completed = subprocess.run(
         [
             "yosys",
@@ -90,6 +97,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr

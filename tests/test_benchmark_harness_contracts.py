@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -47,7 +48,6 @@ def test_go_benchmark_parser_accepts_optional_cpu_suffix(
     module_name: str, benchmark_name: str
 ) -> None:
     """Accept Go benchmark names with or without a GOMAXPROCS suffix."""
-
     sys.path.insert(0, "benchmarks")
     try:
         benchmark_module = importlib.import_module(module_name)
@@ -55,7 +55,7 @@ def test_go_benchmark_parser_accepts_optional_cpu_suffix(
         sys.path.pop(0)
 
     for emitted_name in (benchmark_name, f"{benchmark_name}-12"):
-        match = benchmark_module.GO_BENCH_RE.match(  # type: ignore[attr-defined]
+        match = benchmark_module.GO_BENCH_RE.match(
             f"{emitted_name}\t  200000\t  73.90 ns/op\t  4563 spikes"
         )
         assert match is not None
@@ -63,6 +63,7 @@ def test_go_benchmark_parser_accepts_optional_cpu_suffix(
 
 
 def test_cross_framework_harness_reports_missing_dependency_versions() -> None:
+    """Report an absent dependency without dropping its version key."""
     sys.path.insert(0, "benchmarks")
     try:
         cross_framework_benchmark = importlib.import_module("cross_framework_benchmark")
@@ -76,76 +77,49 @@ def test_cross_framework_harness_reports_missing_dependency_versions() -> None:
         sys.path.pop(0)
 
 
-def test_cross_framework_harness_records_opt_in_framework_rows(tmp_path: Path, monkeypatch) -> None:
+def test_cross_framework_harness_records_opt_in_framework_rows(tmp_path: Path) -> None:
+    """Select both optional runners and a locally executable NumPy baseline."""
     out = tmp_path / "cross_framework.json"
-
-    sys.path.insert(0, "benchmarks")
-    try:
-        cross_framework_benchmark = importlib.import_module("cross_framework_benchmark")
-
-        def fake_nest(n_neurons: int):
-            return cross_framework_benchmark.BenchResult(
-                framework="NEST",
-                mode="iaf_psc_delta",
-                n_neurons=n_neurons,
-                wall_time_s=0.01,
-                peak_memory_mb=1.0,
-                n_spikes=3,
-                rate_hz=2.0,
-            )
-
-        def fake_spikingjelly(n_neurons: int):
-            return cross_framework_benchmark.BenchResult(
-                framework="SpikingJelly",
-                mode="PyTorch CPU",
-                n_neurons=n_neurons,
-                wall_time_s=0.02,
-                peak_memory_mb=2.0,
-                n_spikes=4,
-                rate_hz=3.0,
-            )
-
-        monkeypatch.setattr(
-            cross_framework_benchmark,
-            "_benchmark_registry",
-            lambda: {
-                "nest": ("NEST", fake_nest),
-                "spikingjelly": ("SpikingJelly", fake_spikingjelly),
-            },
-        )
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "cross_framework_benchmark.py",
-                "--scales",
-                "5",
-                "--skip-standalone",
-                "--frameworks",
-                "nest",
-                "spikingjelly",
-                "--json",
-                str(out),
-            ],
-        )
-        cross_framework_benchmark.main()
-    finally:
-        sys.path.pop(0)
-
+    subprocess.run(
+        [
+            sys.executable,
+            "benchmarks/cross_framework_benchmark.py",
+            "--scales",
+            "5",
+            "--skip-standalone",
+            "--frameworks",
+            "sc_numpy",
+            "nest",
+            "spikingjelly",
+            "--json",
+            str(out),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
+    )
     payload = json.loads(out.read_text(encoding="utf-8"))
-    assert "dependency_versions" in payload
-    assert {"NEST", "SpikingJelly"} <= {row["framework"] for row in payload["results"]}
-    for row in payload["results"]:
-        assert isinstance(row["mode"], str)
+    assert {"nest", "spikingjelly"} <= payload["dependency_versions"].keys()
+    rows = payload["results"]
+    assert [(r["framework"], r["mode"]) for r in rows] == [
+        ("SC-NeuroCore", "NumPy"),
+        ("NEST", "iaf_psc_delta"),
+        ("SpikingJelly", "PyTorch CPU"),
+    ]
+    assert rows[0]["error"] is None
+    for row in rows:
         assert isinstance(row["n_neurons"], int)
+        assert row["n_neurons"] == 5
 
 
 def test_fpga_deploy_lists_supported_parts() -> None:
+    """List FPGA parts from multiple vendors through the deployment CLI."""
     result = subprocess.run(
         [sys.executable, "tools/fpga_deploy.py", "--list-parts"],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(10),
     )
 
     assert result.returncode == 0
@@ -154,13 +128,14 @@ def test_fpga_deploy_lists_supported_parts() -> None:
 
 
 def test_fpga_deploy_emit_verilog_creates_rtl_directory(tmp_path: Path) -> None:
+    """Emit Verilog modules under the explicitly selected output directory."""
     out_dir = tmp_path / "rtl_test"
 
     result = subprocess.run(
         [sys.executable, "tools/fpga_deploy.py", "--emit-verilog", "--out", str(out_dir)],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=time_limit(10),
     )
 
     assert result.returncode == 0

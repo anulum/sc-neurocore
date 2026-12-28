@@ -25,13 +25,14 @@ import pytest
 
 from sc_neurocore.compiler import emit_function_unit_verilog
 from tools.function_synthesis_toolchain import SynthesisToolchain, SynthesisToolError
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
 def inspected(tmp_path_factory: pytest.TempPathFactory) -> tuple[SynthesisToolchain, Path]:
     """Inspect the installed toolchain once through its actual public entry point."""
     directory = tmp_path_factory.mktemp("synthesis-tools") / "receipt"
-    return SynthesisToolchain.inspect(directory), directory
+    return SynthesisToolchain.inspect(directory, timeout=time_limit(30)), directory
 
 
 def test_manifest_binds_every_actual_executable_and_library(
@@ -66,7 +67,7 @@ def test_actual_abc_runs_without_startup_files(
     """Use the bound ABC and retain the exact no-initialisation argument vector."""
     tools, _ = inspected
     log = tmp_path / "abc.log"
-    tools.run([str(tools.abc), "-c", "version"], tmp_path, log, timeout=10)
+    tools.run([str(tools.abc), "-c", "version"], tmp_path, log, timeout=time_limit(10))
     assert dict(tools.versions)["abc"] in log.read_text()
     argv: list[str] = json.loads(log.with_suffix(".command.json").read_text())
     position = argv.index(str(tools.abc))
@@ -87,7 +88,7 @@ def test_loader_overrides_are_refused_before_native_execution(
     monkeypatch.setenv(variable, str(tmp_path / "unbound-library"))
     log = tmp_path / "refused-loader.log"
     with pytest.raises(ValueError, match="dynamic-loader environment overrides"):
-        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=10)
+        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=time_limit(10))
     assert not log.exists() and not log.with_suffix(".command.json").exists()
 
 
@@ -107,7 +108,7 @@ def test_actual_native_environment_excludes_unbound_ambient_settings(
         [str(tools.yosys), "-Q", "-T", "-p", "exec -- /usr/bin/env"],
         tmp_path,
         log,
-        timeout=10,
+        timeout=time_limit(10),
     )
     text = log.read_text()
     assert "SCN_UNBOUND_NATIVE_SETTING=" not in text
@@ -131,7 +132,7 @@ def test_interpreter_library_path_is_accepted_but_never_reaches_native(
         [str(tools.yosys), "-Q", "-T", "-p", "exec -- /usr/bin/env"],
         tmp_path,
         log,
-        timeout=10,
+        timeout=time_limit(10),
     )
     text = log.read_text()
     assert "LD_LIBRARY_PATH=" not in text
@@ -154,8 +155,9 @@ import sys
 import threading
 import time
 from tools.function_synthesis_toolchain import SynthesisToolchain, SynthesisToolError
+from tools.host_limits import time_limit
 root, mode = Path(sys.argv[1]), sys.argv[3]
-tools = SynthesisToolchain.inspect(root / "inspection", yosys=sys.argv[2])
+tools = SynthesisToolchain.inspect(root / "inspection", yosys=sys.argv[2], timeout=time_limit(30))
 command = root / "command"
 command.mkdir()
 (command / "child.sh").write_text('printf "%s\\n" "$$" > native.pid\\nexec /usr/bin/sleep 60\\n')
@@ -164,8 +166,8 @@ owned = {}
 done = threading.Event()
 
 def operate_on_owned_processes():
-    deadline = time.monotonic() + 10
-    while not done.wait(0.005) and time.monotonic() < deadline:
+    deadline = time.monotonic() + time_limit(10)
+    while not done.wait(time_limit(0.005, ceiling=0.02)) and time.monotonic() < deadline:
         if ready.exists():
             text = ready.read_text().strip()
             if not text:
@@ -186,15 +188,15 @@ began = time.monotonic()
 try:
     try:
         tools.run([str(tools.yosys), "-Q", "-T", "-p", "exec -- /bin/sh child.sh"],
-                  command, command / "native.log", timeout=1 if mode == "stopped-deadline" else 30)
+                  command, command / "native.log", timeout=time_limit(1, ceiling=10) if mode == "stopped-deadline" else time_limit(30))
     except KeyboardInterrupt:
         assert mode == "interrupt"
     except SynthesisToolError as error:
         assert mode == "stopped-deadline" and not error.timed_out and error.returncode != 0
     else:
         raise AssertionError("An interrupted native call completed successfully")
-    assert owned and time.monotonic() - began < 10
-    deadline = time.monotonic() + 5
+    assert owned and time.monotonic() - began < time_limit(10)
+    deadline = time.monotonic() + time_limit(5)
     while Path('/proc/' + str(owned['pid'])).exists() and time.monotonic() < deadline:
         state = Path('/proc/' + str(owned['pid']) + '/stat')
         try:
@@ -209,7 +211,7 @@ try:
                       'native_child_no_longer_running': True}))
 finally:
     done.set()
-    worker.join(timeout=2)
+    worker.join(timeout=time_limit(2))
     if owned:
         with suppress(ProcessLookupError):
             os.killpg(owned['group'], signal.SIGKILL)
@@ -218,7 +220,7 @@ finally:
         [sys.executable, "-c", script, str(tmp_path), str(tools.yosys), mode],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -249,7 +251,7 @@ def test_actual_yosys_abc_protocol_survives_narrow_columns_and_long_native_paths
         "opt_clean\naigmap\nopt_clean\ncheck -assert\nwrite_aiger -symbols actual.aig\n"
     )
     log = directory / "native.log"
-    tools.run([str(tools.yosys), "-Q", "-T", "flow.ys"], directory, log, timeout=15)
+    tools.run([str(tools.yosys), "-Q", "-T", "flow.ys"], directory, log, timeout=time_limit(15))
     assert "ABC RESULTS:" in log.read_text()
     with (directory / "actual.aig").open("rb") as stream:
         header = stream.readline().split()
@@ -266,7 +268,7 @@ def test_actual_yosys_child_inherits_disabled_core_limit(
         [str(tools.yosys), "-Q", "-T", "-p", "exec -- prlimit --core"],
         tmp_path,
         log,
-        timeout=10,
+        timeout=time_limit(10),
     )
     assert any(
         line.startswith("CORE") and line.split()[-3:] == ["0", "0", "bytes"]
@@ -285,7 +287,7 @@ def test_actual_native_failure_is_not_a_deadline(
             [str(tools.yosys), "-Q", "-T", "-p", "unknown_function_synthesis_command"],
             tmp_path,
             log,
-            timeout=10,
+            timeout=time_limit(10),
         )
     assert error.value.returncode != 0 and not error.value.timed_out
     assert "ERROR" in log.read_text()
@@ -302,7 +304,7 @@ def test_actual_elapsed_deadline_is_identified_by_its_diagnostic(
             [str(tools.yosys), "-Q", "-T", "-p", "help"],
             tmp_path,
             log,
-            timeout=0.000001,
+            timeout=0.000001,  # expires: exercise native timeout reporting
         )
     assert error.value.returncode != 0 and error.value.timed_out
     assert "timeout: sending signal KILL to command" in log.read_text()
@@ -328,7 +330,7 @@ def test_uninspected_executables_cannot_be_launched(
     tools, _ = inspected
     log = tmp_path / "uninspected.log"
     with pytest.raises(ValueError, match="Only inspected"):
-        tools.run(command, tmp_path, log, timeout=10)
+        tools.run(command, tmp_path, log, timeout=time_limit(10))
     assert not log.exists()
 
 
@@ -340,7 +342,9 @@ def test_changed_binding_refuses_a_real_command_before_execution(
     wrong = replace(tools, fingerprints=(("bin/yosys", "0" * 64), *tools.fingerprints[1:]))
     assert wrong.identity != tools.identity
     with pytest.raises(ValueError, match="changed after inspection"):
-        wrong.run([str(tools.yosys), "-V"], tmp_path, tmp_path / "changed.log", timeout=10)
+        wrong.run(
+            [str(tools.yosys), "-V"], tmp_path, tmp_path / "changed.log", timeout=time_limit(10)
+        )
     assert not (tmp_path / "changed.log").exists()
 
 
@@ -381,7 +385,7 @@ def test_inspection_refuses_missing_or_wrong_real_tools(
     if tool in ("test", "echo", "false"):
         assert shutil.which(tool) is not None
     with pytest.raises(error, match=message):
-        SynthesisToolchain.inspect(tmp_path / "invalid", yosys=tool)
+        SynthesisToolchain.inspect(tmp_path / "invalid", yosys=tool, timeout=time_limit(30))
 
 
 def test_receipt_directory_is_never_overwritten(
@@ -391,7 +395,7 @@ def test_receipt_directory_is_never_overwritten(
     _, directory = inspected
     before = (directory / "yosys-library.log").read_bytes()
     with pytest.raises(FileExistsError):
-        SynthesisToolchain.inspect(directory)
+        SynthesisToolchain.inspect(directory, timeout=time_limit(30))
     assert (directory / "yosys-library.log").read_bytes() == before
 
 
@@ -402,10 +406,10 @@ def test_native_command_receipts_are_not_overwritten(
     tools, _ = inspected
     log = tmp_path / "version.log"
     command = [str(tools.yosys), "-V"]
-    tools.run(command, tmp_path, log, timeout=10)
+    tools.run(command, tmp_path, log, timeout=time_limit(10))
     before = log.read_bytes(), log.with_suffix(".command.json").read_bytes()
     with pytest.raises(FileExistsError):
-        tools.run(command, tmp_path, log, timeout=10)
+        tools.run(command, tmp_path, log, timeout=time_limit(10))
     assert (log.read_bytes(), log.with_suffix(".command.json").read_bytes()) == before
 
 
@@ -419,7 +423,7 @@ def test_actual_systemverilog_library_read_matches_bound_data_root(
         [str(tools.yosys), "-Q", "-T", "-p", "read_verilog -sv -D EQUIV +/xilinx/cells_sim.v"],
         tmp_path,
         log,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert "Parsing SystemVerilog input from" in log.read_text()
     tools.check_library_log(log)
@@ -446,7 +450,9 @@ def test_launcher_binds_the_native_binary_and_detects_its_replacement(
         launcher.chmod(0o755)
     wrapper = launchers / "yosys"
     before = wrapper.read_bytes()
-    bound = SynthesisToolchain.inspect(tmp_path / "launched", yosys=str(wrapper))
+    bound = SynthesisToolchain.inspect(
+        tmp_path / "launched", yosys=str(wrapper), timeout=time_limit(30)
+    )
     assert bound.yosys == copied.resolve() and bound.abc == tools.abc
     with copied.open("rb") as stream:
         assert (
@@ -455,13 +461,18 @@ def test_launcher_binds_the_native_binary_and_detects_its_replacement(
         )
     assert bound.data_directory == tools.data_directory
     log = tmp_path / "launched-version.log"
-    bound.run([str(bound.yosys), "-V"], tmp_path, log, timeout=10)
+    bound.run([str(bound.yosys), "-V"], tmp_path, log, timeout=time_limit(10))
     assert dict(bound.versions)["yosys"] in log.read_text()
     with copied.open("ab") as stream:
         stream.write(b"\n")
     assert wrapper.read_bytes() == before
     with pytest.raises(ValueError, match="changed after inspection"):
-        bound.run([str(bound.yosys), "-V"], tmp_path, tmp_path / "changed-native.log", timeout=10)
+        bound.run(
+            [str(bound.yosys), "-V"],
+            tmp_path,
+            tmp_path / "changed-native.log",
+            timeout=time_limit(10),
+        )
     assert not (tmp_path / "changed-native.log").exists()
 
 
@@ -488,7 +499,9 @@ def test_inspection_refuses_invalid_launcher_discovery(
     )
     launcher.chmod(0o755)
     with pytest.raises(error, match=message):
-        SynthesisToolchain.inspect(tmp_path / "invalid-launcher", yosys=str(launcher))
+        SynthesisToolchain.inspect(
+            tmp_path / "invalid-launcher", yosys=str(launcher), timeout=time_limit(30)
+        )
 
 
 @pytest.mark.parametrize("deadline", [0.0, float("nan"), float("inf")])
@@ -501,7 +514,7 @@ def test_shared_deadline_refuses_native_start_and_preserves_tool_identity(
     assert tools.identity == original.identity and tools.manifest() == original.manifest()
     log = tmp_path / "never-started.log"
     with pytest.raises(ValueError, match="shared proof cohort budget"):
-        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=1)
+        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=time_limit(1))
     assert not log.exists() and not log.with_suffix(".command.json").exists()
 
 
@@ -511,8 +524,11 @@ def test_real_final_tool_validation_cannot_overrun_the_shared_deadline(
     """Refuse successful native output when its final real identity read exhausts time."""
     original, _ = inspected
     started = time.monotonic()
-    original.run([str(original.yosys), "-V"], tmp_path, tmp_path / "positive.log", timeout=10)
-    allowance = max(2.0, (time.monotonic() - started) * 8)
+    original.run(
+        [str(original.yosys), "-V"], tmp_path, tmp_path / "positive.log", timeout=time_limit(10)
+    )
+    native_limit = time_limit(1)
+    allowance = max(2 * native_limit, (time.monotonic() - started) * 8)
     deadline = time.monotonic() + allowance
     tools = replace(original, cohort_deadline=deadline)
     native_started = False
@@ -536,7 +552,7 @@ def test_real_final_tool_validation_cannot_overrun_the_shared_deadline(
     sys.addaudithook(delay_final_identity_read)
     log = tmp_path / "late-validation.log"
     with pytest.raises(ValueError, match="validation exhausted the shared proof cohort budget"):
-        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=1)
+        tools.run([str(tools.yosys), "-V"], tmp_path, log, timeout=native_limit)
     assert native_started and delayed
     assert dict(original.versions)["yosys"] in log.read_text()
     assert log.with_suffix(".command.json").is_file()
@@ -561,7 +577,7 @@ def test_actual_native_error_text_cannot_impersonate_a_timeout(
             ],
             tmp_path,
             log,
-            timeout=10,
+            timeout=time_limit(10),
         )
     assert marker in log.read_text().splitlines()
     assert error.value.returncode == 1 and not error.value.timed_out

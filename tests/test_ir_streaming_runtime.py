@@ -21,6 +21,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("window", [1, 3, 17, 64])
@@ -74,10 +75,10 @@ def test_public_decoder_matches_complete_rtl_windows(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     simulation = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(30)
     )
     observations = [line for line in simulation.stdout.splitlines() if line.startswith("OBS ")]
     assert observations == expected
@@ -126,10 +127,10 @@ def test_public_integer_division_preserves_the_complete_dividend(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     simulation = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(30)
     )
     observations = [line for line in simulation.stdout.splitlines() if line.startswith("OBS ")]
     assert observations == [f"OBS {(word // 3) & ((1 << 64) - 1)}" for word in words]
@@ -162,7 +163,7 @@ def test_public_compile_demo_uses_explicit_decoder(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert "sc.decode" in execution.stdout
     assert "Verification FAILED" not in execution.stdout
@@ -194,5 +195,5 @@ def test_public_compile_demo_uses_explicit_decoder(tmp_path: Path) -> None:
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )

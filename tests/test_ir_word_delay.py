@@ -21,6 +21,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("width", [1, 16, 64, 65, 128, 131])
@@ -77,10 +78,10 @@ def test_public_word_delay_preserves_wide_bits_and_two_clock_history(
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     ).stdout.splitlines()
     assert [line for line in observed if line.startswith("OBS ")] == expected
     if root := os.environ.get("SCN_IR_CIRCT_RECEIPT_DIR"):

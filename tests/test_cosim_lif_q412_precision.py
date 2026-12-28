@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestQ412Precision from former test_cosim_lif.py
 
-"""Focused suite: TestQ412Precision from former test_cosim_lif.py."""
+"""Check the leaky integrate-and-fire model at Q4.12 precision in simulation."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from tests.cosim_support import (
     HAS_IVERILOG,
     simulate,
 )
+from tools.host_limits import time_limit
 
 
 def _scaled_lif_count(drive: float = _INPUT_CURRENT) -> int:
@@ -134,7 +135,7 @@ class TestQ412Precision:
             capture_output=True,
             check=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         compatible_line = next(
             line for line in cli.stdout.splitlines() if line.startswith("Compatible modes:")

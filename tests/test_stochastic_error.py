@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.safety_cert.stochastic_error import measure_stochastic_product, seed_mean_interval
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 _GRAPH = """sc.graph @biased_product {
   %0 = sc.input "left_in" : rate
@@ -62,7 +63,7 @@ def test_aligned_rtl_observations_expose_planted_encoder_bias(tmp_path: Path) ->
         artifact.verilog,
         rows,
         activity_path=tmp_path / "clean.vcd",
-        timeout_seconds=30,
+        timeout_seconds=time_limit(30),
     )
     planted = capture_stochastic_trace(
         artifact.name,
@@ -70,7 +71,7 @@ def test_aligned_rtl_observations_expose_planted_encoder_bias(tmp_path: Path) ->
         mutated + fault,
         rows,
         activity_path=tmp_path / "planted.vcd",
-        timeout_seconds=30,
+        timeout_seconds=time_limit(30),
     )
     assert clean.first_difference is None
     captures = tmp_path / "recorded"

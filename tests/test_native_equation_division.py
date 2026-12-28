@@ -36,6 +36,7 @@ from tests.test_cosim_resonate_and_fire import (
 )
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -147,10 +148,14 @@ def _word_trace(
         ["iverilog", "-g2012", "-o", str(binary), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=compile_timeout or (90 if clocks_per_step > 1 else 30),
+        timeout=time_limit(compile_timeout or (90 if clocks_per_step > 1 else 30)),
     )
     output = subprocess.run(
-        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=simulation_timeout
+        ["vvp", str(binary)],
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=time_limit(simulation_timeout),
     )
     return _rows(output.stdout)
 

@@ -20,6 +20,7 @@ import pytest
 
 from tests.test_power_capture import _attach_instrument_readback, _capture_setup, _reduce
 from tests.test_power_capture import sweep_report as sweep_report
+from tools.host_limits import time_limit
 
 
 def _lanes(packed: str, count: int, width: int) -> list[int]:
@@ -51,10 +52,10 @@ def _serial_trace(
         check=True,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     run = subprocess.run(
-        ["vvp", "-n", output], check=True, capture_output=True, text=True, timeout=15
+        ["vvp", "-n", output], check=True, capture_output=True, text=True, timeout=time_limit(15)
     )
     operands, scores = [], []
     for line in run.stdout.splitlines():

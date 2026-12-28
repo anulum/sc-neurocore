@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 
 def _ibarz_tanaka_verilog_q1616_trace(
@@ -66,14 +67,14 @@ def _ibarz_tanaka_verilog_q1616_trace(
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
 

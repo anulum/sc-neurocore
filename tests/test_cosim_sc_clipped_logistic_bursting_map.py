@@ -24,6 +24,7 @@ from sc_neurocore.neurons.models.sc_clipped_logistic_bursting_map import (
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_drive_support import kernel_words
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 TraceRow = tuple[int, float, float]
@@ -71,10 +72,15 @@ endmodule
             ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "dut.v", "tb.v"],
             cwd=root,
             check=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         run = subprocess.run(
-            ["vvp", "sim"], cwd=root, capture_output=True, text=True, check=True, timeout=30
+            ["vvp", "sim"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=time_limit(30),
         )
     rows = [
         list(map(int, line.split()[1:]))

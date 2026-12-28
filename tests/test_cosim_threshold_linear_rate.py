@@ -26,6 +26,7 @@ from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.threshold_linear_rate import ThresholdLinearRateNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 _DATA_WIDTH = 32
@@ -103,14 +104,14 @@ def _q1616_rtl_words(drives: tuple[float, ...]) -> list[tuple[int, int]]:
             ],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(executable_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     rows = re.findall(

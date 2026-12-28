@@ -57,6 +57,7 @@ from sc_neurocore.nir_bridge.fpga_neuron_rtl import (
 
 
 from sc_neurocore.nir_bridge.neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
+from tools.host_limits import time_limit
 
 
 _HAVE_IVERILOG = shutil.which("iverilog") is not None and shutil.which("vvp") is not None
@@ -78,6 +79,7 @@ _CURRENTS = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0]  # all above v_threshold=1.0 → vari
 
 
 def _single_lif_graph() -> NeuronGraph:
+    """Build the single population used by both interconnect implementations."""
     pop = NeuronSpec(name="pop0", neuron_type="lif", n_neurons=_N, params={}, dt=1.0)
     return NeuronGraph(
         populations=[pop], connections=[], input_pop="pop0", output_pop="pop0", dt=1.0
@@ -85,6 +87,7 @@ def _single_lif_graph() -> NeuronGraph:
 
 
 def _flat_current_literal() -> str:
+    """Pack the fixed-point drive words into one Verilog bus literal."""
     q = Q88(data_width=_DW, fraction=_FR)
     mask = (1 << _DW) - 1
     packed = 0
@@ -94,6 +97,7 @@ def _flat_current_literal() -> str:
 
 
 def _direct_tb(flat: str, n_dst: int = _N) -> str:
+    """Drive the parallel population and report its outputs by clock."""
     return "\n".join(
         [
             "`timescale 1ns / 1ps",
@@ -120,6 +124,7 @@ def _direct_tb(flat: str, n_dst: int = _N) -> str:
 
 
 def _folded_tb(flat: str, n_dst: int = _N) -> str:
+    """Drive the folded population through the same input sequence."""
     return "\n".join(
         [
             "`timescale 1ns / 1ps",
@@ -149,6 +154,7 @@ def _folded_tb(flat: str, n_dst: int = _N) -> str:
 
 
 def _cosim(sources: dict[str, str], tb_name: str) -> list[str]:
+    """Compare both generated interconnects in one simulation directory."""
     with tempfile.TemporaryDirectory() as d:
         dp = Path(d)
         files = []
@@ -161,10 +167,12 @@ def _cosim(sources: dict[str, str], tb_name: str) -> list[str]:
             ["iverilog", "-g2012", "-o", str(out), *files],
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=time_limit(180),
         )
         assert comp.returncode == 0, f"iverilog ({tb_name}) failed: {comp.stderr}"
-        run = subprocess.run(["vvp", str(out)], capture_output=True, text=True, timeout=180)
+        run = subprocess.run(
+            ["vvp", str(out)], capture_output=True, text=True, timeout=time_limit(180)
+        )
         return re.findall(r"R ([01]+)", run.stdout)
 
 

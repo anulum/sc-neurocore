@@ -24,6 +24,7 @@ from tools.function_synthesis_structural_proof import compare_word_structure
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_word_graph import WordGraph, configured_dsp
 from tools.function_synthesis_word_proof import WordComposition, prove_word_composition
+from tools.host_limits import time_limit
 
 WordCase = tuple[Path, Netlist, Netlist]
 
@@ -32,7 +33,7 @@ WordCase = tuple[Path, Netlist, Netlist]
 def word_case(tmp_path_factory: pytest.TempPathFactory) -> WordCase:
     """Obtain both actual DSP checkpoints from emitted original RTL and native Yosys."""
     root = tmp_path_factory.mktemp("actual-word-checkpoints")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog("sin", data_width=8, fraction=4, function_lowering="v2")
     )
@@ -46,7 +47,10 @@ def word_case(tmp_path_factory: pytest.TempPathFactory) -> WordCase:
             + module_json_flow(name + ".json")
         )
         tools.run(
-            [str(tools.yosys), "-Q", "-T", script.name], root, root / (name + ".log"), timeout=90
+            [str(tools.yosys), "-Q", "-T", script.name],
+            root,
+            root / (name + ".log"),
+            timeout=time_limit(90),
         )
         tools.check_library_log(root / (name + ".log"))
     (root / "normalize.ys").write_text(
@@ -58,7 +62,7 @@ def word_case(tmp_path_factory: pytest.TempPathFactory) -> WordCase:
         [str(tools.yosys), "-Q", "-T", "normalize.ys"],
         root,
         root / "normalize.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     return root, Netlist.read(root / "pre.json"), Netlist.read(root / "post.json")
 

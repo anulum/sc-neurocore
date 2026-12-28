@@ -19,13 +19,13 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.compiler.equation_compiler import generate_testbench
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 # The shared ``tests.cosim_runtime.HAS_IVERILOG`` checks ``iverilog`` only; these tests also run
 # the compiled image with ``vvp``.
@@ -38,7 +38,7 @@ def _testbench_and_rtl() -> tuple[str, str]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, str]
         The testbench source and the Verilog module source.
     """
     neuron = UniversalNeuron.from_schema("lif")
@@ -58,7 +58,7 @@ def _run(work: Path, *plusargs: str) -> subprocess.CompletedProcess[str]:
 
     Returns
     -------
-    subprocess.CompletedProcess
+    subprocess.CompletedProcess[str]
         The simulation's exit status and output.
     """
     bench, rtl = _testbench_and_rtl()
@@ -70,10 +70,15 @@ def _run(work: Path, *plusargs: str) -> subprocess.CompletedProcess[str]:
         check=True,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return subprocess.run(
-        ["vvp", "sim", *plusargs], cwd=work, check=True, capture_output=True, text=True, timeout=120
+        ["vvp", "sim", *plusargs],
+        cwd=work,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
     )
 
 
@@ -110,9 +115,8 @@ def test_compile_testbench_says_how_to_ask_for_the_waveform(
 ) -> None:
     """``compile --testbench`` prints the run command and the ``+vcd`` plusarg for the waveform."""
     output = tmp_path / "out"
-    argv = ["sc-neurocore", "compile", "dv/dt = I", "--init", "v=0", "--testbench"]
-    with patch("sys.argv", [*argv, "-o", str(output), "--module-name", "probe"]):
-        assert main() == 0
+    argv = ["compile", "dv/dt = I", "--init", "v=0", "--testbench"]
+    assert main([*argv, "-o", str(output), "--module-name", "probe"]) == 0
     printed = capsys.readouterr().out.splitlines()
     assert "  tb_probe.v — simulation testbench" in printed
     assert "  Run: iverilog -o sim probe.v tb_probe.v && vvp sim" in printed

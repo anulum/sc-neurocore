@@ -35,6 +35,7 @@ from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.nir_bridge.fpga_compiler import compile_network_to_fpga
 from sc_neurocore.nir_bridge.neuron_graph_contracts import ConnectionSpec, NeuronGraph, NeuronSpec
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _DW, _FR, _STEPS, _SEED = 32, 29, 12, 2026
 _TEMPLATE = {
@@ -129,10 +130,10 @@ def _simulate(sources: dict[str, str], testbench: str) -> list[list[int]]:
             ["iverilog", "-g2012", "-o", f"{d}/sim", *files],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         out = subprocess.run(
-            ["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=300
+            ["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=time_limit(300)
         ).stdout
     return [
         [int(x) for x in line.split()[1:]] for line in out.splitlines() if line.startswith("D ")

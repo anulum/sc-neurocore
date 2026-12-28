@@ -16,6 +16,7 @@ from sc_neurocore.compiler import compile_to_ir, recompile_ir
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -92,10 +93,10 @@ def test_native_rsqrt_replays_and_runs_against_the_clocked_compiler(
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     actual = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     )
     observations = [line for line in actual.stdout.splitlines() if line.startswith("OBS ")]
     assert len(observations) == len(steps)

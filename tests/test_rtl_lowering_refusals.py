@@ -31,9 +31,11 @@ from sc_neurocore.refusals import AuthoredRefusal
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
 from tests.test_native_equation_division import _native_rtl, _word_trace
+from tools.host_limits import time_limit
 
 
 def _map(expression: str) -> EquationNeuron:
+    """Build a single-state map with the expression under validation."""
     return EquationNeuron(equations={"x": expression}, method="map", dt=1.0)
 
 
@@ -223,8 +225,10 @@ endmodule
     source = tmp_path / "live.sv"
     source.write_text(rtl + "\n" + bench)
     binary = tmp_path / "live"
-    subprocess.run(["iverilog", "-g2012", "-o", binary, source], check=True, timeout=30)
-    result = subprocess.run(["vvp", binary], check=True, capture_output=True, text=True, timeout=30)
+    subprocess.run(["iverilog", "-g2012", "-o", binary, source], check=True, timeout=time_limit(30))
+    result = subprocess.run(
+        ["vvp", binary], check=True, capture_output=True, text=True, timeout=time_limit(30)
+    )
     assert result.stdout.strip() == "384"
 
 
@@ -286,7 +290,7 @@ def test_signed_literal_division_matches_four_executable_targets(tmp_path: Path)
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Isolated build directory for Rust and native IR replay.
     """
     model = EquationNeuron({"x": "I // 2", "y": "I % 2.5", "z": "I / 0.5"}, method="map")

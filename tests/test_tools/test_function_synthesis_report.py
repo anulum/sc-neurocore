@@ -28,6 +28,7 @@ from tools.function_synthesis_cache import CachedFunctionSynthesis, FunctionSynt
 from tools.function_synthesis_records import SynthesisCase, synthesis_cases
 from tools.function_synthesis_report import build_function_synthesis_report
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 from tests.shipped_modules_support import shipped_module_paths
 
 ReportFixture = tuple[FunctionSynthesisCache, CachedFunctionSynthesis]
@@ -37,12 +38,17 @@ ReportFixture = tuple[FunctionSynthesisCache, CachedFunctionSynthesis]
 def report_cache(tmp_path_factory: pytest.TempPathFactory) -> ReportFixture:
     """Retain a real official-format floor mapping with all named-port proof artifacts."""
     directory = tmp_path_factory.mktemp("function-report")
-    tools = SynthesisToolchain.inspect(directory / "inspection")
+    tools = SynthesisToolchain.inspect(directory / "inspection", timeout=time_limit(30))
     cache = FunctionSynthesisCache(directory / "cache", tools)
-    return cache, cache.measure(SynthesisCase("floor", 16, 8))
+    return cache, cache.measure(
+        SynthesisCase("floor", 16, 8),
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
 
 
 def _rows(report: dict[str, object]) -> list[dict[str, object]]:
+    """Read the list of cases after a strict JSON round trip."""
     payload: object = json.loads(json.dumps(report, allow_nan=False))
     assert isinstance(payload, dict)
     rows: object = payload["cases"]
@@ -101,7 +107,13 @@ def test_invalid_selection_does_not_start_a_measurement(
 ) -> None:
     """Reject empty or duplicate identities instead of producing misleading totals."""
     with pytest.raises(ValueError, match="nonempty unique"):
-        build_function_synthesis_report(report_cache[0], cases=cases, measure_missing=True)
+        build_function_synthesis_report(
+            report_cache[0],
+            cases=cases,
+            measure_missing=True,
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
+        )
 
 
 @pytest.mark.parametrize("function", ["trunc", "ceil", "floor", "sign"])
@@ -111,7 +123,13 @@ def test_legacy_exact_measurement_states_its_shared_accuracy_basis(
     """Map actual shared-exact legacy units and preserve the v2 numerical assessor identity."""
     cache = FunctionSynthesisCache(tmp_path / "cache", report_cache[0].tools)
     case = SynthesisCase(function, 8, 4, "lut-v1")
-    report = build_function_synthesis_report(cache, cases=[case], measure_missing=True)
+    report = build_function_synthesis_report(
+        cache,
+        cases=[case],
+        measure_missing=True,
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     row = _rows(report)[0]
     assert row["status"] == "measured" and row["reused"] is False
     assert row["assessment_basis"] == "shared_exact_arithmetic"
@@ -130,7 +148,13 @@ def test_real_legacy_table_keeps_its_own_error_domain(
     """Report the actual legacy table's numerical errors separately from mapped resource counts."""
     cache = FunctionSynthesisCache(tmp_path / "cache", report_cache[0].tools)
     case = SynthesisCase("exp", 8, 4, "lut-v1")
-    report = build_function_synthesis_report(cache, cases=[case], measure_missing=True)
+    report = build_function_synthesis_report(
+        cache,
+        cases=[case],
+        measure_missing=True,
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     row = _rows(report)[0]
     assert row["status"] == "measured" and row["assessment_basis"] == "selected_lowering"
     assert row["accuracy"] == measure("exp", 8, 4, lowering="lut-v1").to_public_dict()
@@ -144,7 +168,13 @@ def test_real_binary_report_keeps_complete_operand_domain(
     """Retain the independent second port and full binary error-domain metadata."""
     cache = FunctionSynthesisCache(tmp_path / "cache", report_cache[0].tools)
     case = SynthesisCase("heaviside", 8, 4)
-    report = build_function_synthesis_report(cache, cases=[case], measure_missing=True)
+    report = build_function_synthesis_report(
+        cache,
+        cases=[case],
+        measure_missing=True,
+        synthesis_timeout=time_limit(240),
+        lock_timeout=time_limit(600),
+    )
     row = _rows(report)[0]
     assert row["status"] == "measured"
     assert isinstance(row["hardware"], dict) and isinstance(row["accuracy"], dict)
@@ -186,7 +216,11 @@ def test_real_native_deadline_retains_causal_attempt_hashes(
     """Report explicit native deadline evidence without converting a failed attempt to success."""
     cache = FunctionSynthesisCache(tmp_path / "cache", report_cache[0].tools)
     report = build_function_synthesis_report(
-        cache, cases=[SynthesisCase("floor", 8, 0)], measure_missing=True, synthesis_timeout=1e-9
+        cache,
+        cases=[SynthesisCase("floor", 8, 0)],
+        measure_missing=True,
+        synthesis_timeout=1e-9,  # expires: retain the failed synthesis attempt
+        lock_timeout=time_limit(600),
     )
     row = _rows(report)[0]
     assert report["status"] == "incomplete" and row["status"] == "timeout"
@@ -216,7 +250,8 @@ from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_report import build_function_synthesis_report
 from tools.function_synthesis_toolchain import SynthesisToolchain
 
-tools = SynthesisToolchain.inspect(root / "inspection")
+from tools.host_limits import time_limit
+tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
 cache = FunctionSynthesisCache(root / "cache", tools)
 changed = False
 held = root / "preserved-attempt"
@@ -240,7 +275,8 @@ def change_owned_attempt(event, args):
 sys.addaudithook(change_owned_attempt)
 report = build_function_synthesis_report(
     cache, cases=[SynthesisCase("floor", 8, 0)],
-    measure_missing=True, synthesis_timeout=1e-9,
+    measure_missing=True, lock_timeout=time_limit(600),
+    synthesis_timeout=1e-9,  # expires: reject altered evidence after the timeout
 )
 assert changed
 assert report["status"] == "incomplete"
@@ -260,7 +296,7 @@ print(json.dumps({"changed": changed, "status": row["status"], "mode": mode}))
         [sys.executable, "-B", "-c", script, str(source), str(tmp_path), damage],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -305,7 +341,8 @@ from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_report import build_function_synthesis_report
 from tools.function_synthesis_toolchain import SynthesisToolchain
 root, directory, watched = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-tools = SynthesisToolchain.inspect(root / "inspection", yosys=sys.argv[4])
+from tools.host_limits import time_limit
+tools = SynthesisToolchain.inspect(root / "inspection", yosys=sys.argv[4], timeout=time_limit(30))
 cache = FunctionSynthesisCache(directory, tools)
 def reject_actual_read(event, args):
     if event == "open" and args[0] in (watched, str(watched)):
@@ -329,7 +366,7 @@ print(json.dumps(report, allow_nan=False))
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -345,7 +382,11 @@ def test_actual_writer_lease_is_reported_without_reusing_around_it(
     cache, original = report_cache
     with FileLock(str(cache.directory / "locks" / f"{original.identity}.lock")):
         report = build_function_synthesis_report(
-            cache, cases=[original.measurement.case], measure_missing=True, lock_timeout=0.001
+            cache,
+            cases=[original.measurement.case],
+            measure_missing=True,
+            lock_timeout=0.001,  # expires: report the live writer and keep its measurement
+            synthesis_timeout=time_limit(240),
         )
     assert _rows(report)[0]["status"] == "writer_timeout"
     assert report["status"] == "incomplete"
@@ -362,7 +403,7 @@ def test_actual_killed_native_process_is_not_reported_as_a_deadline(
 
     def stop_owned_mapper() -> None:
         """Find a Yosys child in this request's exact working directory and send SIGTERM."""
-        while not halted.wait(0.002):
+        while not halted.wait(time_limit(0.002, ceiling=0.02)):
             for attempt in (cache.directory / "attempts").glob("*/measurement"):
                 for process in Path("/proc").iterdir():
                     if not process.name.isdigit():
@@ -386,13 +427,17 @@ def test_actual_killed_native_process_is_not_reported_as_a_deadline(
     worker.start()
     try:
         report = build_function_synthesis_report(
-            cache, cases=[SynthesisCase("sin", 8, 4)], measure_missing=True
+            cache,
+            cases=[SynthesisCase("sin", 8, 4)],
+            measure_missing=True,
+            synthesis_timeout=time_limit(240),
+            lock_timeout=time_limit(600),
         )
     finally:
         watchdog.cancel()
         halted.set()
-        worker.join(timeout=2)
-        watchdog.join(timeout=2)
+        worker.join(timeout=time_limit(2))
+        watchdog.join(timeout=time_limit(2))
     assert len(killed) == 1 and not worker.is_alive() and not watchdog.is_alive()
     row = _rows(report)[0]
     assert row["status"] == "tool_failure" and row["returncode"] != 0
@@ -408,6 +453,7 @@ def test_source_change_during_real_mapping_refuses_the_complete_report(tmp_path:
         path.relative_to(root).as_posix()
         for path in (root / "tools").glob("function_synthesis*.py")
     )
+    sources.add("tools/host_limits.py")
     for name in sorted(sources):
         destination = checkout / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -421,18 +467,19 @@ import time
 
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "src"), str(root)]
+from tools.host_limits import time_limit
 from tools.function_synthesis_cache import FunctionSynthesisCache
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_report import build_function_synthesis_report
 from tools.function_synthesis_toolchain import SynthesisToolchain
 
-tools = SynthesisToolchain.inspect(root / "inspection")
+tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
 cache = FunctionSynthesisCache(root / "cache", tools)
 changed = threading.Event()
 
 def change_report_source() -> None:
     '''Change only the copied report dependency after its native mapper starts.'''
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(30)
     while time.monotonic() < deadline:
         if list((root / "cache/attempts").glob("*/measurement/yosys.command.json")):
             source = root / "src/sc_neurocore/neurons/equation_namespace.py"
@@ -446,13 +493,13 @@ worker = threading.Thread(target=change_report_source, daemon=True)
 worker.start()
 try:
     build_function_synthesis_report(
-        cache, cases=[SynthesisCase("floor", 8, 0)], measure_missing=True
+        cache, cases=[SynthesisCase("floor", 8, 0)], measure_missing=True, synthesis_timeout=time_limit(240), lock_timeout=time_limit(600)
     )
 except ValueError as error:
     assert str(error) == "Report sources changed during numerical assessment"
 else:
     raise AssertionError("A report with changed source provenance was returned")
-worker.join(timeout=2)
+worker.join(timeout=time_limit(2))
 assert changed.is_set() and not worker.is_alive()
 entries = list((cache.directory / "successful").iterdir())
 assert len(entries) == 1
@@ -468,7 +515,7 @@ print("Report source change refused after actual successful native mapping")
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

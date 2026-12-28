@@ -15,8 +15,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tools.host_limits import time_limit
+
 
 def test_side_channel_hdl_emit_tool_writes_verilog_and_manifest(tmp_path: Path) -> None:
+    """Emit the Verilog hook and compare its parameters to the generated manifest."""
     verilog_path = tmp_path / "rtl" / "sc_side_channel_hook.v"
     manifest_path = tmp_path / "rtl" / "sc_side_channel_hook_manifest.json"
 
@@ -43,7 +46,7 @@ def test_side_channel_hdl_emit_tool_writes_verilog_and_manifest(tmp_path: Path) 
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
 
     assert result.returncode == 0
@@ -60,6 +63,7 @@ def test_side_channel_hdl_emit_tool_writes_verilog_and_manifest(tmp_path: Path) 
 
 
 def test_side_channel_hdl_emit_tool_rejects_invalid_probability(tmp_path: Path) -> None:
+    """Reject an invalid probability at the command line before writing RTL."""
     result = subprocess.run(
         [
             sys.executable,
@@ -73,7 +77,7 @@ def test_side_channel_hdl_emit_tool_rejects_invalid_probability(tmp_path: Path) 
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
 
     assert result.returncode == 1

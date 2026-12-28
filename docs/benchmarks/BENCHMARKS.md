@@ -2525,8 +2525,8 @@ context at 100 MHz.
 
 The equation benchmark measures 12 compilation workloads with the installed
 native package. It records 11 samples per workload after two warmups. The
-compound benchmark was repeated on 2026-12-12 for 144 public Rust compiler workloads with the
-default-feature release example. The direct SystemVerilog and CIRCT comparison
+compound benchmark ran on 2026-12-28 for 144 public Rust compiler workloads
+with the default features in a release build. The direct SystemVerilog and CIRCT comparison
 covers 10,730 simulation observations. Raw repetitions, output digests and
 source digests are in `benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json`
 and `benchmarks/results/local_rust_2026-11-20_fpga_compound_ir.json`.

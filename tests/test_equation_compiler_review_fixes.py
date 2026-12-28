@@ -6,10 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — equation compiler: reproducers of the 2026-10-19 review findings
 
-"""The reproducers of the RIGOR-FOUNDRY reviews 260, 262 and 263, each with a control.
+"""Equation compiler regression tests with controls for each model.
 
-Each test builds the public reproducer the review reported and checks the
-behaviour the finding asked for: an inactive graded or reset expression does
+An inactive graded or reset expression does
 not trap the C and Rust kernels; a state named ``spike_value`` or ``rng_step``
 is refused or compiled instead of emitting duplicate members; the folded PE of a
 crossing neuron carries its threshold history; ``xi`` in any expression is
@@ -41,6 +40,7 @@ from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.equation_refusals import EquationDivisionFailure, EquationRefusal
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _rows
+from tools.host_limits import time_limit
 
 
 def _run_c(source: str, main: str) -> subprocess.CompletedProcess[str]:
@@ -60,10 +60,10 @@ def _run_c(source: str, main: str) -> subprocess.CompletedProcess[str]:
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         return subprocess.run(
-            [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
         )
 
 
@@ -78,10 +78,10 @@ def _run_rust(source: str, main: str) -> subprocess.CompletedProcess[str]:
             ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         return subprocess.run(
-            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
         )
 
 
@@ -117,7 +117,7 @@ def _reciprocal(initial: float) -> EquationNeuron:
 
 @pytest.mark.skipif(not HAS_COSIM, reason="gcc not available")
 def test_inactive_reciprocal_does_not_trap_the_c_kernel() -> None:
-    """NEURO-C35-GRADE-EAGER-01: no spike, so neither 1/v is evaluated; v = 1 is the control."""
+    """No spike, so neither 1/v is evaluated; v = 1 is the control."""
     idle = _run_c(generate_bittrue_kernel_from_neuron(_reciprocal(0.0), "m"), _C_MAIN)
     assert idle.returncode == 0, idle.stderr
     assert _rows(idle.stdout) == [["0", "0", "0"]] * 2
@@ -137,7 +137,7 @@ def test_inactive_reciprocal_does_not_trap_the_rust_kernel() -> None:
 
 
 def test_a_state_named_spike_value_is_refused_with_a_graded_spike() -> None:
-    """NEURO-C35-GRADE-NAME-01: the state's output would be the graded output."""
+    """The state's output would be the graded output."""
     with pytest.raises(EquationRefusal, match="collides with the graded output"):
         EquationNeuron(
             equations={"spike_value": "spike_value"},
@@ -159,7 +159,7 @@ def test_a_state_named_spike_value_is_refused_with_a_graded_spike() -> None:
 
 @pytest.mark.skipif(not (HAS_COSIM and HAS_RUST), reason="gcc / rustc not available")
 def test_a_state_named_rng_step_without_draws_compiles() -> None:
-    """NEURO-8AE-NAME-01: no draw, so no counter field; both kernels build and run."""
+    """No draw, so no counter field; both kernels build and run."""
     neuron = EquationNeuron(
         equations={"rng_step": "rng_step + 1.0"}, state={"rng_step": 0.0}, method="map", dt=1.0
     )
@@ -188,7 +188,7 @@ def test_a_state_named_rng_step_with_draws_is_refused_by_the_kernel() -> None:
 
 
 def test_the_simple_kernel_refuses_draws() -> None:
-    """NEURO-8AE-SIMPLE-01: the {var: derivative} kernel has no counter, seed or stream."""
+    """The {var: derivative} kernel has no counter, seed or stream."""
     for expression in ("rand(0)", "randn(0)", "poisson(2.0, 0)"):
         with pytest.raises(ValueError, match="no step counter"):
             generate_bittrue_kernel("m", {"v": expression})
@@ -211,7 +211,7 @@ def _crossing_oscillator(initial: float) -> EquationNeuron:
 @pytest.mark.skipif(not HAS_COSIM, reason="Icarus Verilog not available")
 @pytest.mark.parametrize("initial", [0.0, 1.0])
 def test_folded_pe_carries_the_crossing_history(initial: float) -> None:
-    """NEURO-C35-FOLDED-EDGE-01: the PE driven with its own thr_cond_out equals the model.
+    """The PE driven with its own thr_cond_out equals the model.
 
     From v = 1 (already above threshold) the model waits for a re-crossing; the PE,
     given ``initial_threshold_active()`` after reset, does the same.
@@ -254,11 +254,15 @@ def test_folded_pe_carries_the_crossing_history(initial: float) -> None:
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "pe.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rows = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
     model = []
@@ -295,7 +299,7 @@ def test_level_pe_has_no_history_ports() -> None:
 def test_xi_from_a_noise_rng_is_refused_by_every_target(
     equation: str, reset: str, spike_value: str | None
 ) -> None:
-    """NEURO-C35-GRADE-XI-01: xi from a caller's noise_rng, anywhere, is refused.
+    """Xi from a caller's noise_rng, anywhere, is refused.
 
     Without a noise_rng, xi is the counter-based draw and compiles
     (tests/test_diffusion_noise_philox.py).
@@ -322,10 +326,11 @@ def test_xi_from_a_noise_rng_is_refused_by_every_target(
 
 
 def test_warming_up_does_not_change_the_compiled_reset_state() -> None:
-    """NEURO-8AE-EDGE-01: the initial threshold is evaluated with the draws of step 0."""
+    """The initial threshold is evaluated with the draws of step 0."""
     for seed in (0, 1, 2, 3):
 
         def build(seed: int = seed) -> EquationNeuron:
+            """Build a fresh stochastic neuron with the current case's seed."""
             return EquationNeuron(
                 equations={"v": "v"},
                 state={"v": 0.5},
@@ -348,7 +353,7 @@ def test_warming_up_does_not_change_the_compiled_reset_state() -> None:
 
 
 def test_expit_runs_in_the_model_like_sigmoid() -> None:
-    """NEURO-2DCC-NAMESPACE-01: the alias the compiler accepts is bound in the model."""
+    """The alias the compiler accepts is bound in the model."""
     values = []
     for name in ("expit", "sigmoid"):
         neuron = EquationNeuron(equations={"v": f"{name}(I)"}, method="map", dt=1.0)
@@ -358,7 +363,7 @@ def test_expit_runs_in_the_model_like_sigmoid() -> None:
 
 
 def test_contract_describes_the_lowering_and_the_draws() -> None:
-    """NEURO-2DCC-CONTRACT-01 and NEURO-8AE-CONTRACT-01: the arithmetic matches what is emitted."""
+    """The arithmetic matches what is emitted."""
     q88 = QFormat.from_string("Q8.8")
     sine = EquationNeuron(equations={"v": "sin(I)"}, method="map", dt=1.0)
     v2 = hardware_numeric_contract(sine, q88, function_lowering="v2").arithmetic
@@ -387,7 +392,7 @@ def test_contract_index_width_follows_the_grids() -> None:
 
 
 def test_table_measurement_does_not_overflow_int64() -> None:
-    """NEURO-2DCC-WIDTH-01: a format whose shifted index exceeds 63 bits takes the exact path."""
+    """A format whose shifted index exceeds 63 bits takes the exact path."""
     assert not lut_accuracy.fits_int64("cbrt", 58, 57)
     with pytest.raises(ValueError, match="63"):
         lut_accuracy.lut_read("cbrt", np.array([0], dtype=np.int64), 58, 57)
@@ -403,7 +408,7 @@ def test_table_measurement_does_not_overflow_int64() -> None:
 
 
 def test_failed_stochastic_step_restores_the_graded_value() -> None:
-    """NEURO-C35-GRADE-ROLLBACK-01: state, LFSR and last_spike_value all roll back."""
+    """State, LFSR and last_spike_value all roll back."""
     neuron = EquationNeuron(
         equations={"v": "I"},
         state={"v": 2.0},
@@ -423,7 +428,7 @@ def test_failed_stochastic_step_restores_the_graded_value() -> None:
 
 @pytest.mark.parametrize(("name", "clash"), [("thr_prev", "thr_prev"), ("spike", "spike_out")])
 def test_kernel_refuses_a_state_that_takes_its_own_field(name: str, clash: str) -> None:
-    """NEURO-E4B-KERNEL-EDGE-NAME-01: a state named thr_prev or spike is refused, not duplicated."""
+    """A state named thr_prev or spike is refused, not duplicated."""
     neuron = EquationNeuron(
         equations={name: f"{name} + 0.1"},
         state={name: 0.0},

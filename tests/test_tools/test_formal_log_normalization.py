@@ -25,6 +25,7 @@ import pytest
 from tests.formal_native_evidence_support import NativeEvidence, collect_native
 from tools.formal_evidence_validation import object_fields, read_object
 from tools.formal_log_normalization import NORMALIZER_ID, PLACEHOLDERS, main, normalize_native_log
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -125,7 +126,7 @@ def test_real_cli_distinct_digests_and_raw_custody(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     custody = json.loads(result.stdout)
     assert custody == {

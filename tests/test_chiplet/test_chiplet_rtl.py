@@ -25,6 +25,7 @@ from sc_neurocore.chiplet import (
     InterposerTech,
     RoutingTable,
 )
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HDL_PRIMITIVES = (
@@ -35,10 +36,12 @@ HDL_PRIMITIVES = (
 
 
 def _generated_ring(technology: InterposerTech = InterposerTech.UCIE) -> ChipletOutput:
+    """Generate the complete routed multi-die ring for the chosen interposer."""
     return ChipletGenerator().generate(ChipletTopology.ring(2, technology))
 
 
 def _compile_and_run(tmp_path: Path, sv_files: dict[str, str], tb_source: str) -> str:
+    """Compile the generated dies, bridges and bench and return the Icarus trace."""
     assert shutil.which("iverilog") is not None
     tmp_path.mkdir(parents=True, exist_ok=True)
     paths: list[str] = [str(p) for p in HDL_PRIMITIVES]
@@ -56,7 +59,7 @@ def _compile_and_run(tmp_path: Path, sv_files: dict[str, str], tb_source: str) -
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert comp.returncode == 0, comp.stderr
     run = subprocess.run(
@@ -64,7 +67,7 @@ def _compile_and_run(tmp_path: Path, sv_files: dict[str, str], tb_source: str) -
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
     return run.stdout

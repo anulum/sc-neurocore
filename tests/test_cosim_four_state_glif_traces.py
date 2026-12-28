@@ -23,6 +23,7 @@ from sc_neurocore.neurons.models.sc_four_state_glif import SCFourStateGLIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_drive_support import kernel_words
 from tests.cosim_runtime import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _Q = 1 << 16
 _LO = -(1 << 31)
@@ -182,7 +183,7 @@ def test_four_state_rk4_registers(tmp_path: Path, stress: bool) -> None:
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", str(shipped), "tb.v"],
         cwd=tmp_path,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
-    trace = subprocess.check_output(["vvp", "sim"], cwd=tmp_path, text=True, timeout=30)
+    trace = subprocess.check_output(["vvp", "sim"], cwd=tmp_path, text=True, timeout=time_limit(30))
     assert [tuple(map(int, line.split())) for line in trace.splitlines()] == expected

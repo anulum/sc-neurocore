@@ -21,13 +21,13 @@ from typing import Any
 
 import pytest
 
+from sc_neurocore.cli.parser import main
 from tests.engine_requirement import require_engine
+from tests.test_ir_sv_target_report import _dense
+from tests.test_studio_resource_feedback import real_flow
+from tools.host_limits import time_limit
 
 require_engine()
-
-from sc_neurocore.cli.parser import main  # noqa: E402
-from tests.test_ir_sv_target_report import _dense  # noqa: E402
-from tests.test_studio_resource_feedback import TOOL_TIMEOUT_S, real_flow  # noqa: E402
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_unreadable_or_unparsable_graphs_and_a_zero_clock_are_undetermined(
                 "--clock-mhz",
                 "12",
                 "--timeout-seconds",
-                "900",
+                str(time_limit(900)),
             ]
         )
         == 2
@@ -59,11 +59,30 @@ def test_unreadable_or_unparsable_graphs_and_a_zero_clock_are_undetermined(
     garbage = tmp_path / "garbage.sc.graph"
     garbage.write_text("this is not IR\n", encoding="utf-8")
     assert (
-        main(["resource-check", str(garbage), "--clock-mhz", "12", "--timeout-seconds", "900"]) == 2
+        main(
+            [
+                "resource-check",
+                str(garbage),
+                "--clock-mhz",
+                "12",
+                "--timeout-seconds",
+                str(time_limit(900)),
+            ]
+        )
+        == 2
     )
     assert "cannot read IR graph" in capsys.readouterr().out
     assert (
-        main(["resource-check", str(graph_file), "--clock-mhz", "0", "--timeout-seconds", "900"])
+        main(
+            [
+                "resource-check",
+                str(graph_file),
+                "--clock-mhz",
+                "0",
+                "--timeout-seconds",
+                str(time_limit(900)),
+            ]
+        )
         == 2
     )
     assert "--clock-mhz and --timeout-seconds must be positive" in capsys.readouterr().out
@@ -92,7 +111,17 @@ def test_a_graph_that_fails_verification_exits_undetermined(
         encoding="utf-8",
     )
     assert (
-        main(["resource-check", str(failing), "--clock-mhz", "12", "--timeout-seconds", "900"]) == 2
+        main(
+            [
+                "resource-check",
+                str(failing),
+                "--clock-mhz",
+                "12",
+                "--timeout-seconds",
+                str(time_limit(900)),
+            ]
+        )
+        == 2
     )
     out = capsys.readouterr().out
     assert "fails IR verification:" in out and out.count("\n  ") >= 1
@@ -124,7 +153,7 @@ def test_missing_tools_exit_undetermined(target: str, graph_file: Path, tmp_path
             "--clock-mhz",
             "12",
             "--timeout-seconds",
-            "600",
+            str(time_limit(600)),
             "-o",
             str(output),
         ],
@@ -132,7 +161,7 @@ def test_missing_tools_exit_undetermined(target: str, graph_file: Path, tmp_path
         check=False,
         env=environment,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
     assert completed.returncode == 2, completed.stderr
     report = json.loads(output.read_bytes())
@@ -154,7 +183,7 @@ def test_a_check_without_an_output_file_is_printed_only(
     before = sorted(tmp_path.rglob("*"))
     arguments = ["resource-check", str(graph_file), "--clock-mhz", "12"]
     with contextlib.chdir(empty):
-        assert main([*arguments, "--timeout-seconds", str(TOOL_TIMEOUT_S)]) == 2
+        assert main([*arguments, "--timeout-seconds", str(time_limit(900))]) == 2
     assert capsys.readouterr().out.splitlines()[-1] == "verdict: undetermined"
     assert sorted(tmp_path.rglob("*")) == before
 
@@ -169,7 +198,7 @@ def test_an_unsupported_target_is_refused() -> None:
                 "--clock-mhz",
                 "12",
                 "--timeout-seconds",
-                "900",
+                str(time_limit(900)),
                 "--target",
                 "gowin",
             ]
@@ -200,7 +229,7 @@ def test_the_verdict_of_a_real_run_is_printed_written_and_the_exit_status(
     """The routed 2x2 dense layer holds 12 MHz and misses 100 MHz."""
     output = tmp_path / "report.json"
     arguments = ["resource-check", str(graph_file), "--clock-mhz", clock]
-    actual = main([*arguments, "--timeout-seconds", str(TOOL_TIMEOUT_S), "-o", str(output)])
+    actual = main([*arguments, "--timeout-seconds", str(time_limit(900)), "-o", str(output)])
     report = json.loads(output.read_text(encoding="utf-8"))
     assert (actual, report["verdict"]) == (status, verdict), report["checks"]
     timing = next(check for check in report["checks"] if check["name"] == "timing")
@@ -220,7 +249,7 @@ def _check_target(
             "--clock-mhz",
             str(clock),
             "--timeout-seconds",
-            str(TOOL_TIMEOUT_S),
+            str(time_limit(900)),
             "-o",
             str(output),
         ]

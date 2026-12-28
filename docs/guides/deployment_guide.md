@@ -265,7 +265,7 @@ decoded = posit_decode(encoded, POSIT8_1)  # → -64.0, the nearest value of eig
 ## Open-Source Bitstream Flow (iCE40 / ECP5)
 
 For Lattice iCE40 and ECP5 FPGAs, generate a complete Makefile using
-open-source tools (Yosys + nextpnr):
+Yosys, nextpnr and the bitstream packer for the target family.
 
 ### iCE40
 
@@ -286,9 +286,8 @@ with open("Makefile", "w") as f:
 ```
 
 ```bash
-make         # → sc_lif.bin
-make timing  # → timing report
-make prog    # → program via iceprog
+make       # Write sc_lif.bin and print timing during place and route.
+make prog  # Program the connected board with iceprog.
 ```
 
 ### ECP5
@@ -305,13 +304,19 @@ mk = generate_oss_makefile(
 
 ### Tool Requirements
 
-| Tool | Purpose | Install |
-|------|---------|---------|
-| `yosys` | Synthesis | `apt install yosys` |
-| `nextpnr-ice40` | Place & Route (iCE40) | `apt install nextpnr` |
-| `nextpnr-ecp5` | Place & Route (ECP5) | `apt install nextpnr` |
-| `icepack` | Bitstream pack (iCE40) | `apt install fpga-icestorm` |
-| `ecppack` | Bitstream pack (ECP5) | `apt install prjtrellis` |
+Both flows use Make and Yosys for the build. CI uses Yosys 0.70.
+On Ubuntu 24.04, install the router, chip database and packer for your
+target family.
+
+| Family | Place and route | Bitstream packer |
+|--------|-----------------|------------------|
+| iCE40 | `apt install nextpnr-ice40 nextpnr-ice40-chipdb` | `apt install fpga-icestorm` (`icepack`) |
+| ECP5 | `apt install nextpnr-ecp5 nextpnr-ecp5-chipdb` | `apt install fpga-trellis` (`ecppack`) |
+
+With `generate_oss_makefile`, run `make` beside the Verilog sources and
+the pin constraints (`.pcf` for iCE40 or `.lpf` for ECP5). In a project
+created by `sc-neurocore deploy`, run `make bitstream` in the output
+directory. Both commands build the bitstream without programming a board.
 
 ---
 

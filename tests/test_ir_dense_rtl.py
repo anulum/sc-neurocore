@@ -22,6 +22,7 @@ require_engine()
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
 from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder, FixedPointLIFNeuron
 from sc_neurocore.hdl.binding import emit_rtl_bundle, replay_rtl_bundle
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize("width", [10, 16, 24, 32])
@@ -127,10 +128,10 @@ def test_public_dense_graph_matches_python_state_and_spikes(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(30)
     )
     actual = [
         tuple(int(word) for word in line.removeprefix("ROW ").split())

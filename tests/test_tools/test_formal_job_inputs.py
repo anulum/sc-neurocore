@@ -21,6 +21,7 @@ import sys
 import pytest
 
 from tools.formal_job_inputs import main, resolve_job
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE = ROOT / "hdl/formal/catalogue"
@@ -39,7 +40,7 @@ def _copy_job(root: Path) -> Path:
 def test_every_tracked_job_has_one_real_source_convention() -> None:
     """Discover every tracked job, including all five checkout-relative contracts."""
     jobs = subprocess.check_output(
-        ["git", "ls-files", "--", "hdl/formal/*.sby"], cwd=ROOT, text=True
+        ["git", "ls-files", "--", "hdl/formal/*.sby"], cwd=ROOT, text=True, timeout=time_limit(30)
     ).splitlines()
     assert jobs
     root_relative = set()
@@ -80,7 +81,7 @@ def test_cli_paths_preserve_both_existing_invocations(
         capture_output=True,
         text=True,
         check=True,
-        timeout=40,
+        timeout=time_limit(40),
     )
     assert result.stdout.splitlines() == [directory, argument]
 
@@ -190,7 +191,7 @@ def test_cli_requires_the_actual_sby_executable(tmp_path: Path) -> None:
         env={**os.environ, "PATH": str(tmp_path / "unavailable-tools")},
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     assert result.returncode == 2
     assert result.stdout == ""

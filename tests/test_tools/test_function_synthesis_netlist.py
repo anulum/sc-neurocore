@@ -22,6 +22,7 @@ import pytest
 from tests.test_tools.test_function_synthesis_words import WordCase
 from tests.test_tools.test_function_synthesis_words import word_case as word_case
 from tools.function_synthesis_netlist import Netlist, parameter_integer
+from tools.host_limits import time_limit
 
 
 def test_netlist_clone_does_not_mutate_the_actual_acquisition(word_case: WordCase) -> None:
@@ -210,6 +211,9 @@ else:
 assert not armed
 """
     completed = subprocess.run(
-        [sys.executable, "-c", script, str(path)], capture_output=True, text=True, timeout=20
+        [sys.executable, "-c", script, str(path)],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(20),
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr

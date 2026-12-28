@@ -20,6 +20,7 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.engine_requirement import require_engine
 from tests.test_function_lowering_v2_cosim import _traces
 from tests.test_function_lowering_atan2_cosim import _rust_trace
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -112,10 +113,10 @@ def test_public_native_discrete_roundtrip_runs_clocked_reference(
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     actual = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     )
     observations = [line for line in actual.stdout.splitlines() if line.startswith("OBS ")]
     assert len(observations) == len(steps)
@@ -214,7 +215,7 @@ def _graded_traces(
 
     def run(command: list[str]) -> str:
         """Execute a bounded real compiler or generated program and retain refusal diagnostics."""
-        result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=time_limit(90))
         assert result.returncode == 0, result.stderr
         return result.stdout
 

@@ -20,6 +20,7 @@ import pytest
 
 from tests.formal_native_evidence_support import collect_native
 from tools.formal_nonvacuity import check_prepared_assertions, check_task
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -87,7 +88,7 @@ def test_constant_false_enable_is_vacuous(primary: Path, tmp_path: Path) -> None
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     design = json.loads(original.read_text())
     mutations = 0
@@ -108,7 +109,7 @@ def test_constant_false_enable_is_vacuous(primary: Path, tmp_path: Path) -> None
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     result = check_task(copied, tmp_path / "negative")
     assert result["verdict"] == "ERROR"
@@ -133,7 +134,7 @@ def test_one_reached_enable_cannot_qualify_a_mixed_native_model(
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     design = json.loads(serialized.read_text())
     for module in design["modules"].values():
@@ -155,7 +156,7 @@ def test_one_reached_enable_cannot_qualify_a_mixed_native_model(
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     result = check_task(copied, tmp_path / "mixed-audit")
     assert result["verdict"] == "ERROR"
@@ -198,7 +199,7 @@ def test_original_cover_task_refuses_unaudited_or_unused_goals(
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     design = json.loads(serialized.read_text())
     top = next(
@@ -229,7 +230,7 @@ def test_original_cover_task_refuses_unaudited_or_unused_goals(
         ],
         capture_output=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     with pytest.raises(ValueError, match="unsupported formal|zero actual cover"):
         check_task(copied, tmp_path / "refused-audit")

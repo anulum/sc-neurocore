@@ -33,6 +33,7 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
 from tests.test_folded_datapath import _dual_testbench
+from tools.host_limits import time_limit
 
 
 def _ramp() -> EquationNeuron:
@@ -49,6 +50,7 @@ def _ramp() -> EquationNeuron:
 
 
 def _replace_once(text: str, old: str, new: str) -> str:
+    """Change one unambiguous occurrence in the generated test program."""
     assert text.count(old) == 1, old
     return text.replace(old, new)
 
@@ -74,16 +76,21 @@ def _rtl(neuron: EquationNeuron, clocks: int) -> list[list[str]]:
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         return _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
 
 
 def _rtl_and_c(neuron: EquationNeuron, steps: int) -> tuple[list[list[str]], list[list[str]]]:
+    """Execute RTL and C traces for the same graded-spike stimulus."""
     rtl = _rtl(neuron, steps)
     main = _c_main(neuron, "m", 0, steps, 16)
     main = _replace_once(main, '"%d ', '"%d %d ')
@@ -104,11 +111,11 @@ def _rtl_and_c(neuron: EquationNeuron, steps: int) -> tuple[list[list[str]], lis
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     return rtl, c
@@ -211,11 +218,11 @@ def test_rust_kernel_equals_c() -> None:
             ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         rust = _rows(
             subprocess.run(
-                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     _rtl, c = _rtl_and_c(_ramp(), 20)
@@ -266,10 +273,14 @@ def test_folded_pe_sends_the_module_value() -> None:
             + [str(tmp / f) for f in ("inst.v", "pe.v", "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+            ["vvp", str(tmp / "s")],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
         ).stdout
     match = re.search(r"MISMATCHES=(\d+) SPIKES=(\d+)", out)
     assert match, out

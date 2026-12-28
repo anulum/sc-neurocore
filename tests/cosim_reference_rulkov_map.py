@@ -18,6 +18,7 @@ from pathlib import Path
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_reference_statistics import _summarise
+from tools.host_limits import time_limit
 
 
 def _rulkov_map_verilog_q1616_trace(n_steps: int, current: float) -> list[tuple[int, float, float]]:
@@ -72,14 +73,14 @@ def _rulkov_map_verilog_q1616_trace(n_steps: int, current: float) -> list[tuple[
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
 
@@ -103,14 +104,14 @@ def _rulkov_map_features(*, current: float, steps: int) -> dict[str, float]:
 
     Parameters
     ----------
-    current:
+    current : float
         Constant drive applied at every iteration.
-    steps:
+    steps : int
         Number of map iterations to advance.
 
     Returns
     -------
-    dict of str to float
+    dict[str, float]
         Reference feature map for the ``x`` and ``y`` state variables plus
         spike-count and first-spike-step features.
     """

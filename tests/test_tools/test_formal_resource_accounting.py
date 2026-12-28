@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import copy
+from math import ceil
 import sys
 
 import pytest
@@ -18,6 +19,7 @@ import pytest
 from tests.formal_native_resource_support import measure_native_unit
 from tools.formal_evidence_validation import EvidencePolicy, object_fields
 from tools.formal_resource_accounting import validate_resource_measurement
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +27,10 @@ def oom(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, object], Ev
     """Collect an actual finite kernel OOM kill, without any proof claim."""
     root = tmp_path_factory.mktemp("actual-kernel-oom-accounting")
     policy = EvidencePolicy(
-        "local OOM accounting-only control", 128 * 1024**2, 10, "local OOM accounting-only control"
+        "local OOM accounting-only control",
+        128 * 1024**2,
+        ceil(time_limit(10)),
+        "local OOM accounting-only control",
     )
     program = """import os,signal,sys,time
 from pathlib import Path

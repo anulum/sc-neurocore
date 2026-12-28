@@ -34,6 +34,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from tests.bit_true_cosim_support import HAS_COSIM, _c_main, _q_input, _rows, _testbench
+from tools.host_limits import time_limit
 
 _EXPRESSIONS = {
     "exp": "exp(I)",
@@ -132,7 +133,7 @@ def _traces(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rtl = _rows(
             subprocess.run(
@@ -140,7 +141,7 @@ def _traces(
                 check=True,
                 capture_output=True,
                 text=True,
-                timeout=rtl_timeout,
+                timeout=time_limit(rtl_timeout),
             ).stdout
         )
         assert len(rtl) == steps, "incomplete or nonnumeric RTL trace"
@@ -162,11 +163,11 @@ def _traces(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     assert len(c) == steps, "incomplete C trace"

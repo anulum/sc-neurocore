@@ -29,6 +29,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 def test_empty_stochastic_expression_is_refused_by_native_compilation() -> None:
@@ -41,6 +42,7 @@ def test_empty_stochastic_expression_is_refused_by_native_compilation() -> None:
 
 
 def _model(name: str) -> EquationNeuron:
+    """Build the named event rule over a native equation model."""
     if name == "crossing":
         return EquationNeuron(
             {"v": "I"},
@@ -179,10 +181,10 @@ def test_native_event_transaction_matches_public_compiler(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     observations = [line for line in observed if line.startswith("OBS ")]
     assert len(observations) == len(samples)

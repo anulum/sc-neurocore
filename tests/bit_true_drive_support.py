@@ -15,11 +15,14 @@ from pathlib import Path
 
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tools.host_limits import time_limit
 
 
 def execute(command: list[str], stdin: str = "") -> str:
     """Require successful compilation and execution with a diagnostic on failure."""
-    result = subprocess.run(command, input=stdin, capture_output=True, text=True, timeout=120)
+    result = subprocess.run(
+        command, input=stdin, capture_output=True, text=True, timeout=time_limit(120)
+    )
     assert result.returncode == 0, result.stderr
     return result.stdout
 

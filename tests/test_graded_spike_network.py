@@ -46,6 +46,7 @@ from tests.folded_interconnect_support import (
     _parity_rasters,
     quantise_graph,
 )
+from tools.host_limits import time_limit
 
 _SOURCE = {
     "equations": ["dv/dt = -v / tau + I"],
@@ -97,10 +98,10 @@ def _sim(sources: dict[str, str], steps: int) -> list[list[int]]:
             ["iverilog", "-g2012", "-o", f"{d}/sim", *files],
             check=True,
             capture_output=True,
-            timeout=180,
+            timeout=time_limit(180),
         )
         out = subprocess.run(
-            ["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=180
+            ["vvp", f"{d}/sim"], capture_output=True, text=True, timeout=time_limit(180)
         ).stdout
     rows = [
         [int(x) for x in line.split()[1:]] for line in out.splitlines() if line.startswith("D ")

@@ -18,16 +18,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import withhold_native_inputs
 from tools.function_synthesis_aiger import AigerInterface, prove_aiger_equivalence
 from tools.function_synthesis_gia import (
     check_gia_equivalent_verdict,
     prove_gia_equivalence,
     read_gia_equivalence,
 )
-from tools.function_synthesis_gia_protocol import _needs_further_proof
 from tools.function_synthesis_records import SynthesisCase
-from tools.function_synthesis_toolchain import SynthesisToolchain, SynthesisToolError
+from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import run_function_synthesis
+from tools.host_limits import time_limit
 
 GiaCase = tuple[Path, SynthesisToolchain, AigerInterface]
 
@@ -36,8 +37,10 @@ GiaCase = tuple[Path, SynthesisToolchain, AigerInterface]
 def gia_case(tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
     """Acquire an actual complete named model and prove all eight outputs with the native protocol."""
     root = tmp_path_factory.mktemp("real-complete-gia")
-    tools = SynthesisToolchain.inspect(root / "inspection")
-    run_function_synthesis(SynthesisCase("floor", 8, 0), root / "source", tools)
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
+    run_function_synthesis(
+        SynthesisCase("floor", 8, 0), root / "source", tools, synthesis_timeout=time_limit(240)
+    )
     proof = root / "proof"
     proof.mkdir()
     for name in ("reference.aig", "candidate.aig"):
@@ -47,7 +50,12 @@ def gia_case(tmp_path_factory: pytest.TempPathFactory) -> GiaCase:
         frozenset(f"result[{index}]" for index in range(8)),
     )
     prove_gia_equivalence(
-        proof / "reference.aig", proof / "candidate.aig", interface, tools, proof, timeout=90
+        proof / "reference.aig",
+        proof / "candidate.aig",
+        interface,
+        tools,
+        proof,
+        timeout=time_limit(60, ceiling=90),
     )
     return proof, tools, interface
 
@@ -79,23 +87,24 @@ def test_every_output_has_a_difference_before_scalar_aggregation(gia_case: GiaCa
 def test_elapsed_native_checker_requires_another_complete_proof(
     gia_case: GiaCase, tmp_path: Path
 ) -> None:
-    """Recognise an actual command deadline and refuse any contradictory native verdict."""
-    root, tools, _ = gia_case
-    for name in ("reference-plain.aig", "candidate-plain.aig"):
-        shutil.copyfile(root / name, tmp_path / name)
-    log = tmp_path / "native.log"
-    with pytest.raises(SynthesisToolError) as elapsed:
-        tools.run(
-            [str(tools.abc), "-c", "cec -T 60 -n -v reference-plain.aig candidate-plain.aig"],
-            tmp_path,
-            log,
-            timeout=0.0001,
+    """Complete the paired proof after a real timeout and refuse a conflicting replay."""
+    root, tools, interface = gia_case
+    reference = tmp_path / "reference.aig"
+    candidate = tmp_path / "candidate.aig"
+    for path in (reference, candidate):
+        shutil.copyfile(root / path.name, path)
+    log = tmp_path / "equivalence.log"
+    with withhold_native_inputs({log: tmp_path / "singleton.aig"}):
+        engine = prove_gia_equivalence(
+            reference, candidate, interface, tools, tmp_path, timeout=time_limit(4, ceiling=90)
         )
-    assert elapsed.value.timed_out and _needs_further_proof(log, tools)
     native_log = log.read_text()
+    assert f"sending signal KILL to command '{tools.abc}'" in native_log
+    assert engine == "complete-paired-output-cec-after-undecided-gia"
+    assert read_gia_equivalence(reference, candidate, interface, tools, tmp_path) == engine
     log.write_text("Networks are NOT EQUIVALENT.\n" + native_log)
     with pytest.raises(ValueError, match="watchdog conflicts"):
-        _needs_further_proof(log, tools)
+        read_gia_equivalence(reference, candidate, interface, tools, tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -218,7 +227,12 @@ def test_existing_complete_native_acquisition_is_never_overwritten(gia_case: Gia
     before = _snapshot(root)
     with pytest.raises(ValueError, match="must not overwrite"):
         prove_gia_equivalence(
-            root / "reference.aig", root / "candidate.aig", interface, tools, root, timeout=90
+            root / "reference.aig",
+            root / "candidate.aig",
+            interface,
+            tools,
+            root,
+            timeout=time_limit(60, ceiling=90),
         )
     assert _snapshot(root) == before
 
@@ -278,7 +292,7 @@ def test_actual_named_order_difference_does_not_become_by_order_equality(
             [str(tools.yosys), "-Q", "-T", label + ".ys"],
             root,
             root / (label + "-synthesis.log"),
-            timeout=90,
+            timeout=time_limit(90),
         )
     interface = AigerInterface(
         frozenset(f"argument{port}[{index}]" for port in range(2) for index in range(8)),
@@ -289,11 +303,21 @@ def test_actual_named_order_difference_does_not_become_by_order_equality(
     for name in ("reference.aig", "candidate.aig"):
         shutil.copyfile(root / "reference.aig", good / name)
     prove_gia_equivalence(
-        good / "reference.aig", good / "candidate.aig", interface, tools, good, timeout=90
+        good / "reference.aig",
+        good / "candidate.aig",
+        interface,
+        tools,
+        good,
+        timeout=time_limit(60, ceiling=90),
     )
     with pytest.raises(ValueError, match="identical complete named"):
         prove_gia_equivalence(
-            root / "reference.aig", root / "candidate.aig", interface, tools, root, timeout=90
+            root / "reference.aig",
+            root / "candidate.aig",
+            interface,
+            tools,
+            root,
+            timeout=time_limit(60, ceiling=90),
         )
     damaged = tmp_path / "changed-retained-order"
     shutil.copytree(good, damaged)
@@ -308,7 +332,12 @@ def test_actual_named_order_difference_does_not_become_by_order_equality(
     for name in ("reference.aig", "candidate.aig"):
         shutil.copyfile(root / name, named / name)
     prove_aiger_equivalence(
-        named / "reference.aig", named / "candidate.aig", interface, tools, named, timeout=90
+        named / "reference.aig",
+        named / "candidate.aig",
+        interface,
+        tools,
+        named,
+        timeout=time_limit(60, ceiling=90),
     )
 
 
@@ -362,7 +391,7 @@ def test_actual_native_gia_acquisition_changes_are_preserved_and_refused(
             interface,
             tools,
             tmp_path,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
         )
     assert changed
     assert not (tmp_path / "gia-proof.json").exists()
@@ -387,7 +416,12 @@ def test_genuine_fault_in_last_output_cannot_hide_behind_a_correct_first_output(
     path.write_bytes(data[:cursor] + str(literal ^ 1).encode() + data[end:])
     with pytest.raises(ValueError):
         prove_gia_equivalence(
-            tmp_path / "reference.aig", path, interface, tools, tmp_path, timeout=90
+            tmp_path / "reference.aig",
+            path,
+            interface,
+            tools,
+            tmp_path,
+            timeout=time_limit(60, ceiling=90),
         )
     assert "NOT EQUIVALENT" in (tmp_path / "equivalence.log").read_text().upper()
     assert not (tmp_path / "gia-proof.json").exists()
@@ -414,7 +448,12 @@ def test_new_native_proof_preserves_preexisting_protocol_artifacts(
     before = sorted(p.name for p in root.iterdir())
     with pytest.raises(ValueError, match="overwrite"):
         prove_gia_equivalence(
-            root / "reference.aig", root / "candidate.aig", interface, tools, root, timeout=90
+            root / "reference.aig",
+            root / "candidate.aig",
+            interface,
+            tools,
+            root,
+            timeout=time_limit(60, ceiling=90),
         )
     assert sorted(p.name for p in root.iterdir()) == before
     if kind == "file":

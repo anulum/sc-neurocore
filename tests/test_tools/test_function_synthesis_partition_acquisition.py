@@ -22,14 +22,22 @@ from threading import Thread
 
 import pytest
 
-from tests.test_tools.test_function_synthesis_bdd import NativeProof
+from tests.function_synthesis_inputs import (
+    NativePartition,
+    NativeProof,
+    TimedNativeProof,
+    withhold_native_inputs,
+)
 from tests.test_tools.test_function_synthesis_bdd import native_proof as native_proof
-from tests.test_tools.test_function_synthesis_partition import NativePartition
+from tests.test_tools.test_function_synthesis_bdd import timed_native_proof as timed_native_proof
 from tests.test_tools.test_function_synthesis_partition import native_partition as native_partition
 from tools.function_synthesis_bdd import prove_complete_bdd_mapping, read_complete_bdd_mapping
 from tools.function_synthesis_partition import prove_partitioned_bdd, read_partitioned_bdd
 from tools.function_synthesis_toolchain import SynthesisToolchain, SynthesisToolError
 from tools.function_synthesis_yosys import read_function_synthesis_measurement
+from tools.host_limits import this_host, time_limit
+
+_RESERVATION_NODES = 5
 
 NativeFault = tuple[Path, SynthesisToolchain, int, str, list[Path], list[Thread]]
 
@@ -77,9 +85,34 @@ def test_partition_reserves_a_complete_native_command_before_starting(
     shutil.copyfile(original / "singleton.aig", source)
     before = source.read_bytes()
     with pytest.raises(ValueError, match="partition is incomplete"):
-        prove_partitioned_bdd(directory, tools, width, cohort_seconds=0.000001)
+        prove_partitioned_bdd(
+            directory,
+            tools,
+            width,
+            cohort_seconds=0.000001,  # expires: exercise native timeout reporting
+        )
     assert source.read_bytes() == before
     assert list((directory / "input-partition").iterdir()) == []
+
+
+def _partition_budgets(native: NativePartition, kind: str) -> tuple[float, float]:
+    """Use one host reading for both the tool and the enclosing partition proof."""
+    host = this_host()
+    if kind in {"cohort-completion", "cohort-validation"}:
+        return time_limit(1, host=host, ceiling=90), time_limit(5, host=host, ceiling=3300)
+    timeout = time_limit(60, host=host, ceiling=90)
+    if kind == "cohort-reservation":
+        original, tools, width = native
+        baseline = read_partitioned_bdd(original, tools, width)
+        # Only the first five cofactor reads precede the next reservation.
+        # Waiting for two entire proofs can exceed even the native cohort limit.
+        nodes = baseline["nodes"]
+        assert isinstance(nodes, list) and len(nodes) > _RESERVATION_NODES
+        prefix_seconds = float(str(baseline["elapsed_seconds"])) * _RESERVATION_NODES / len(nodes)
+        cohort = timeout + max(time_limit(5, host=host, ceiling=90), 2.0 * prefix_seconds)
+        assert cohort <= 3300.0
+        return timeout, cohort
+    return timeout, time_limit(600, host=host, ceiling=3300)
 
 
 @pytest.mark.parametrize(
@@ -93,13 +126,7 @@ def test_partition_acquisition_checks_actual_io_changes_and_elapsed_time(
     original, tools, width = native_partition
     directory = tmp_path / "acquisition"
     directory.mkdir()
-    cohort, timeout = (
-        (5.0, 1.0) if kind in {"cohort-completion", "cohort-validation"} else (3300.0, 90.0)
-    )
-    if kind == "cohort-reservation":
-        baseline = read_partitioned_bdd(original, tools, width)
-        cohort = timeout + 2.0 * float(str(baseline["elapsed_seconds"]))
-        assert cohort <= 3300.0
+    timeout, cohort = _partition_budgets(native_partition, kind)
     if kind in {"source", "cohort-completion", "cohort-validation"}:
         shutil.copyfile(original / "reference.aig", directory / "reference.aig")
         tools.run(
@@ -110,14 +137,14 @@ def test_partition_acquisition_checks_actual_io_changes_and_elapsed_time(
             ],
             directory,
             directory / "identity.log",
-            timeout=90.0,
+            timeout=time_limit(90.0),
         )
     else:
         shutil.copyfile(original / "singleton.aig", directory / "singleton.aig")
     entry = {
         "source": "node-000/cofactor.aig",
         "input-order": "node-001/cofactor.log",
-        "cohort-reservation": "node-004/cofactor.aig",
+        "cohort-reservation": f"node-{_RESERVATION_NODES - 1:03d}/cofactor.aig",
         "cohort-completion": "node-000/cofactor.aig",
         "cohort-validation": "node-000/cofactor.log",
     }[kind]
@@ -155,9 +182,15 @@ def test_partition_acquisition_checks_actual_io_changes_and_elapsed_time(
     change_at_native_read.__dict__["__cantrace__"] = True
     sys.addaudithook(change_at_native_read)
     started = time.monotonic()
-    with pytest.raises(ValueError, match="changed|partition is incomplete|invalid time, budget"):
+    with pytest.raises(
+        ValueError, match="changed|partition is incomplete|invalid time, budget"
+    ) as refusal:
         prove_partitioned_bdd(directory, tools, width, timeout=timeout, cohort_seconds=cohort)
     assert changed
+    if kind == "cohort-reservation":
+        assert "partition is incomplete" in str(refusal.value)
+        assert len(list(target.parent.parent.glob("node-*/cofactor.aig"))) == _RESERVATION_NODES
+        assert not (target.parent / "bdd.log").exists()
     assert not (directory / "input-partition/partition-proof.json").exists()
 
 
@@ -198,22 +231,22 @@ def test_whole_function_reserves_both_original_exports(
     shutil.copytree(root, changed, ignore=shutil.ignore_patterns("complete-bdd-proof"))
     before = {p: p.read_bytes() for p in changed.rglob("*") if p.is_file()}
     with pytest.raises(ValueError, match="BDD cohort is incomplete"):
-        prove_complete_bdd_mapping(case, changed, tools, cohort_seconds=0.000001)
+        prove_complete_bdd_mapping(
+            case,
+            changed,
+            tools,
+            cohort_seconds=0.000001,  # expires: exercise native timeout reporting
+        )
     assert not (changed / "complete-bdd-proof").exists()
     assert before == {p: p.read_bytes() for p in before}
 
 
 @pytest.mark.parametrize("completion", [False, True])
 def test_whole_function_charges_real_native_io_time_to_its_cohort(
-    native_proof: NativeProof, tmp_path: Path, completion: bool
+    timed_native_proof: TimedNativeProof, tmp_path: Path, completion: bool
 ) -> None:
     """Spend actual wall time between native steps or at completion and require no proof credit."""
-    case, root, tools = native_proof
-    warmup = tmp_path / "positive-whole-cohort"
-    shutil.copytree(root, warmup, ignore=shutil.ignore_patterns("complete-bdd-proof"))
-    started = time.monotonic()
-    prove_complete_bdd_mapping(case, warmup, tools, timeout=90.0)
-    elapsed = time.monotonic() - started
+    (case, root, tools), elapsed = timed_native_proof
     native_seconds = min(90.0, max(5.0, elapsed * 2))
     cohort_seconds = min(3300.0, max(20.0, elapsed * 4 + native_seconds))
     changed = tmp_path / "exhausted-whole-cohort"
@@ -235,10 +268,11 @@ def test_whole_function_charges_real_native_io_time_to_its_cohort(
             and not observed
         ):
             observed = True
-            time.sleep(cohort_seconds + 0.1)
+            time.sleep(max(0.0, cohort_seconds - (time.monotonic() - started)) + 0.1)
 
     spend_actual_native_io_time.__dict__["__cantrace__"] = True
     sys.addaudithook(spend_actual_native_io_time)
+    started = time.monotonic()
     with pytest.raises(ValueError, match="cohort is incomplete|implementation changed"):
         prove_complete_bdd_mapping(
             case, changed, tools, timeout=native_seconds, cohort_seconds=cohort_seconds
@@ -271,7 +305,7 @@ def native_leaf_fault(
             ],
             directory,
             directory / "fault-export.log",
-            timeout=90.0,
+            timeout=time_limit(90.0),
         )
     else:
         shutil.copyfile(original / "singleton.aig", directory / "singleton.aig")
@@ -319,14 +353,29 @@ def test_partition_handles_real_native_deadlines_and_process_signals(
 ) -> None:
     """Complete a genuine retry or refuse an unproved assignment without replacing native tools."""
     directory, tools, width, mode, blocked, writers = native_leaf_fault
+    host = this_host()
+    native_seconds = time_limit(1, host=host, ceiling=90)
+    cohort_seconds = time_limit(180, host=host, ceiling=3300)
     began = time.monotonic()
     if mode == "signal":
         with pytest.raises(SynthesisToolError) as error:
-            prove_partitioned_bdd(directory, tools, width, timeout=1.0, cohort_seconds=180.0)
+            prove_partitioned_bdd(
+                directory,
+                tools,
+                width,
+                timeout=native_seconds,
+                cohort_seconds=cohort_seconds,
+            )
         assert not error.value.timed_out
         assert not (directory / "input-partition/partition-proof.json").exists()
     elif mode == "timeout":
-        prove_partitioned_bdd(directory, tools, width, timeout=1.0, cohort_seconds=180.0)
+        prove_partitioned_bdd(
+            directory,
+            tools,
+            width,
+            timeout=native_seconds,
+            cohort_seconds=cohort_seconds,
+        )
         record = read_partitioned_bdd(directory, tools, width)
         assert record["covered_assignments"] == 1 << width
         nodes = record["nodes"]
@@ -334,7 +383,13 @@ def test_partition_handles_real_native_deadlines_and_process_signals(
         assert any(row["bdd_returncode"] in {-9, 124, 137} for row in nodes)
     else:
         with pytest.raises(ValueError, match="assignment has no complete zero proof"):
-            prove_partitioned_bdd(directory, tools, width, timeout=1.0, cohort_seconds=180.0)
+            prove_partitioned_bdd(
+                directory,
+                tools,
+                width,
+                timeout=native_seconds,
+                cohort_seconds=cohort_seconds,
+            )
         path = directory / "input-partition/partition-proof.json"
         assert not path.exists()
         # This intentionally incomplete payload is a negative reader fixture, never proof credit.
@@ -350,8 +405,8 @@ def test_partition_handles_real_native_deadlines_and_process_signals(
             json.dumps(
                 {
                     "recorded_at": datetime.now(UTC).isoformat(),
-                    "native_seconds": 1.0,
-                    "cohort_seconds": 180.0,
+                    "native_seconds": native_seconds,
+                    "cohort_seconds": cohort_seconds,
                     "elapsed_seconds": time.monotonic() - began,
                     "nodes": rows,
                 }
@@ -362,7 +417,7 @@ def test_partition_handles_real_native_deadlines_and_process_signals(
     assert blocked
     assert all(not (node / "cofactor.aig").is_fifo() for node in blocked)
     for writer in writers:
-        writer.join(timeout=5.0)
+        writer.join(timeout=time_limit(5.0))
         assert not writer.is_alive()
 
 
@@ -376,10 +431,8 @@ def test_whole_bdd_completes_a_real_global_deadline_with_partitioned_readback(
     shutil.copytree(original, root, ignore=shutil.ignore_patterns("complete-bdd-proof"))
     directory = root / "complete-bdd-proof"
     graph = directory / "singleton.aig"
-    saved = directory / "singleton-before-timeout.aig"
-    command = directory / "complete-bdd.command.json"
     log = directory / "complete-bdd.log"
-    blocked = False
+    blocked: list[Path] = []
     writers: list[Thread] = []
     killed: list[int] = []
 
@@ -388,41 +441,37 @@ def test_whole_bdd_completes_a_real_global_deadline_with_partitioned_readback(
         with graph.open("wb", buffering=0):
             killed.append(_kill_native_reader(older, tools))
 
-    def block_original_global_input(event: str, args: tuple[object, ...]) -> None:
-        """Restore the real input after GNU timeout terminates its blocked ABC reader."""
-        nonlocal blocked
-        if event != "open":
-            return
-        if args[0] == str(command) and args[1] == "x":
-            graph.rename(saved)
-            os.mkfifo(graph)
-            blocked = True
-            if damage == "signal":
-                writer = Thread(
-                    target=terminate_actual_global_reader,
-                    args=(_children(os.getpid()),),
-                    daemon=True,
-                )
-                writers.append(writer)
-                writer.start()
-        elif args[0] == str(log) and args[1] == "r" and graph.is_fifo():
-            graph.unlink()
-            saved.rename(graph)
+    def track_blocked_input(source: Path) -> None:
+        """Start the signalling writer only when the native input is a pipe."""
+        blocked.append(source)
+        if damage == "signal":
+            writer = Thread(
+                target=terminate_actual_global_reader,
+                args=(_children(os.getpid()),),
+                daemon=True,
+            )
+            writers.append(writer)
+            writer.start()
 
-    block_original_global_input.__dict__["__cantrace__"] = True
-    sys.addaudithook(block_original_global_input)
+    host = this_host()
+    timeout = time_limit(5.0, host=host, ceiling=90)
+    cohort = time_limit(180.0, host=host, ceiling=3300)
+    with withhold_native_inputs({log: graph}, on_blocked=track_blocked_input):
+        if damage == "signal":
+            with pytest.raises(SynthesisToolError) as error:
+                prove_complete_bdd_mapping(
+                    case, root, tools, timeout=timeout, cohort_seconds=cohort
+                )
+            for writer in writers:
+                writer.join(timeout=time_limit(5.0))
+                assert not writer.is_alive()
+            assert killed and not error.value.timed_out
+            assert not (directory / "proof-record.json").exists()
+        else:
+            prove_complete_bdd_mapping(case, root, tools, timeout=timeout, cohort_seconds=cohort)
+    assert blocked == [graph] and graph.is_file() and not list(directory.glob("*.pending"))
     if damage == "signal":
-        with pytest.raises(SynthesisToolError) as error:
-            prove_complete_bdd_mapping(case, root, tools, timeout=5.0, cohort_seconds=180.0)
-        for writer in writers:
-            writer.join(timeout=5.0)
-            assert not writer.is_alive()
-        assert killed and blocked and graph.is_file() and not saved.exists()
-        assert not error.value.timed_out
-        assert not (directory / "proof-record.json").exists()
         return
-    prove_complete_bdd_mapping(case, root, tools, timeout=5.0, cohort_seconds=180.0)
-    assert blocked and graph.is_file() and not saved.exists()
     assert "timeout: sending signal KILL to command" in log.read_text()
     partition = read_partitioned_bdd(directory, tools, case.input_bits)
     assert partition["covered_assignments"] == 1 << case.input_bits

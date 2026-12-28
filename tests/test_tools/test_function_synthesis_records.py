@@ -26,10 +26,11 @@ from tools.function_synthesis_records import (
 )
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import run_function_synthesis
+from tools.host_limits import time_limit
 
 
 class _NativeFixtureToolchain(SynthesisToolchain):
-    """Preserve the original fixture's separate Yosys and ABC command ceilings."""
+    """Budget the installed ABC and Yosys programs independently on each host."""
 
     __slots__ = ()
 
@@ -41,27 +42,35 @@ class _NativeFixtureToolchain(SynthesisToolchain):
         *,
         timeout: float,
     ) -> None:
-        """Run the actual inspected tool under its original fixture ceiling.
+        """Scale the reference time without exceeding the deadline set by the caller.
 
         Parameters
         ----------
-        command : list of str
+        command : list[str]
             Actual inspected native binary and its unchanged arguments.
-        directory, log : pathlib.Path
-            Real working directory and retained native output.
+        directory : Path
+            Working directory containing the native inputs.
+        log : Path
+            Destination of the combined tool output.
         timeout : float
-            Caller deadline, capped at 120 seconds for Yosys and 45 for ABC.
+            Caller deadline, including any limit imposed by a proof cohort.
 
         """
-        ceiling = 45.0 if Path(command[0]).resolve() == self.abc else 120.0
-        super().run(command, directory, log, timeout=min(timeout, ceiling))
+        reference = 45.0 if Path(command[0]).resolve() == self.abc else 120.0
+        super().run(command, directory, log, timeout=min(timeout, time_limit(reference)))
 
 
 def _map_report(root: Path, case: SynthesisCase) -> Path:
     """Map the real circuit through the public complete-domain proof pipeline."""
-    tools = _NativeFixtureToolchain.inspect(root / "inspection")
+    tools = _NativeFixtureToolchain.inspect(root / "inspection", timeout=time_limit(30))
     work = root / case.function
-    measurement = run_function_synthesis(case, work, tools, synthesis_timeout=120, proof_timeout=90)
+    measurement = run_function_synthesis(
+        case,
+        work,
+        tools,
+        synthesis_timeout=time_limit(120),
+        proof_timeout=time_limit(60, ceiling=90),
+    )
     proof = measurement.to_dict()["proof"]
     assert isinstance(proof, dict)
     assert proof == {
@@ -153,7 +162,7 @@ def test_reloaded_native_library_models_preserve_complete_physical_counts(
     dsp_report: Path, tmp_path: Path
 ) -> None:
     """Count actual primitive instances when native statistics separate their library models."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     shutil.copyfile(dsp_report.parent / "mapped.v", tmp_path / "mapped.v")
     (tmp_path / "replay.ys").write_text(
         "read_verilog -lib -specify +/xilinx/cells_sim.v\n"
@@ -164,7 +173,7 @@ def test_reloaded_native_library_models_preserve_complete_physical_counts(
         [str(tools.yosys), "-Q", "-T", "replay.ys"],
         tmp_path,
         tmp_path / "native-replay.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     tools.check_library_log(tmp_path / "native-replay.log")
     observed = read_synthesis_resources(tmp_path / "stat.json")

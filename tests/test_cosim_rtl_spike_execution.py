@@ -10,150 +10,64 @@
 
 from __future__ import annotations
 
-import os
-import shlex
-import shutil
-from collections.abc import Callable
-from pathlib import Path
+from dataclasses import replace
 
 import pytest
 
-from tests.cosim_reference_fitzhugh_nagumo import _fitzhugh_nagumo_substep_neuron
-from tests.cosim_rtl_spike_execution import (
-    _neuron_verilog_spike_count_q1616,
-    _verilog_spike_count_generic,
-    _verilog_spike_count_q1616,
-    _verilog_spike_count_q412,
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.cosim_rtl_spike_execution import SpikeSimulation
+
+
+@pytest.fixture(
+    scope="module",
+    params=[
+        ("perfect_integrator", 16, 12),
+        ("lif", 32, 16),
+        ("fitzhugh_nagumo", 32, 16),
+        ("lif", 16, 8),
+    ],
+    ids=["q412-schema", "q1616-schema", "q1616-equation-neuron", "generic-precision"],
 )
-
-_SpikeRunner = Callable[[], int]
-
-
-def _q412_lif_spike_count() -> int:
-    return _verilog_spike_count_q412("lif", n_steps=1, current=0.0)
-
-
-def _q1616_lif_spike_count() -> int:
-    return _verilog_spike_count_q1616("lif", n_steps=1, current=0.0)
-
-
-def _q1616_equation_neuron_spike_count() -> int:
-    return _neuron_verilog_spike_count_q1616(
-        _fitzhugh_nagumo_substep_neuron(1),
+def runner(request: pytest.FixtureRequest) -> SpikeSimulation:
+    """Check the original circuit and stimulus before damaging either input."""
+    name, width, fraction = request.param
+    neuron = UniversalNeuron.from_schema(name)
+    simulation = SpikeSimulation.build(
+        neuron.to_equation_neuron() if name == "fitzhugh_nagumo" else neuron,
+        module_name=f"sc_{name}_failure_contract",
         n_steps=1,
         current=0.0,
-        module_name="sc_fitzhugh_nagumo_failure_contract",
+        data_width=width,
+        fraction=fraction,
     )
+    assert simulation.run() == 0
+    return simulation
 
 
-def _generic_lif_spike_count() -> int:
-    return _verilog_spike_count_generic(
-        "lif",
-        n_steps=1,
-        current=0.0,
-        data_width=16,
-        fraction=8,
-    )
+def test_compile_failure_reports_real_iverilog_diagnostics(runner: SpikeSimulation) -> None:
+    """Require the compiler error from a truncated neuron definition."""
+    truncated, delimiter, _ = runner.rtl.rpartition("endmodule")
+    assert delimiter
+    with pytest.raises(RuntimeError, match="iverilog compile failed") as error:
+        replace(runner, rtl=truncated).run()
+    assert "syntax error" in str(error.value)
 
 
-_SPIKE_RUNNERS: tuple[tuple[str, _SpikeRunner], ...] = (
-    ("q412-schema", _q412_lif_spike_count),
-    ("q1616-schema", _q1616_lif_spike_count),
-    ("q1616-equation-neuron", _q1616_equation_neuron_spike_count),
-    ("generic-precision", _generic_lif_spike_count),
-)
+def test_simulation_failure_reports_real_vvp_diagnostics(runner: SpikeSimulation) -> None:
+    """Keep the VVP fatal diagnostic even when the count appeared before the failure."""
+    bench = runner.testbench.replace("$finish;", '$fatal(1, "failure at the final clock");')
+    assert bench != runner.testbench
+    with pytest.raises(RuntimeError, match="vvp simulation failed") as error:
+        replace(runner, testbench=bench).run()
+    report = str(error.value)
+    assert "FATAL:" in report and "failure at the final clock" in report
+    assert "0 spikes in " in report
 
 
-def _required_tool(name: str) -> Path:
-    tool = shutil.which(name)
-    if tool is None:
-        pytest.fail(f"required co-simulation tool is unavailable: {name}")
-    return Path(tool)
-
-
-def _write_executable(path: Path, body: str) -> None:
-    path.write_text(f"#!/bin/sh\nset -eu\n{body}\n", encoding="utf-8")
-    path.chmod(0o755)
-
-
-def _install_proxy(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    name: str,
-    body: str,
-) -> None:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    _write_executable(bin_dir / name, body)
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-
-
-@pytest.mark.parametrize(
-    "runner",
-    [runner for _, runner in _SPIKE_RUNNERS],
-    ids=[name for name, _ in _SPIKE_RUNNERS],
-)
-def test_compile_failure_reports_real_iverilog_diagnostics(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    runner: _SpikeRunner,
-) -> None:
-    iverilog = shlex.quote(str(_required_tool("iverilog")))
-    _install_proxy(
-        tmp_path,
-        monkeypatch,
-        name="iverilog",
-        body=f'exec {iverilog} -sc-neurocore-invalid-option "$@"',
-    )
-
-    with pytest.raises(RuntimeError, match="iverilog compile failed"):
-        runner()
-
-
-@pytest.mark.parametrize(
-    "runner",
-    [runner for _, runner in _SPIKE_RUNNERS],
-    ids=[name for name, _ in _SPIKE_RUNNERS],
-)
-def test_simulation_failure_reports_real_vvp_diagnostics(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    runner: _SpikeRunner,
-) -> None:
-    vvp = shlex.quote(str(_required_tool("vvp")))
-    missing_image = shlex.quote(str(tmp_path / "missing-simulation-image"))
-    _install_proxy(
-        tmp_path,
-        monkeypatch,
-        name="vvp",
-        body=f"exec {vvp} {missing_image}",
-    )
-
-    with pytest.raises(RuntimeError, match="vvp simulation failed"):
-        runner()
-
-
-@pytest.mark.parametrize(
-    "runner",
-    [runner for _, runner in _SPIKE_RUNNERS],
-    ids=[name for name, _ in _SPIKE_RUNNERS],
-)
-def test_malformed_real_simulation_output_is_rejected(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    runner: _SpikeRunner,
-) -> None:
-    vvp = shlex.quote(str(_required_tool("vvp")))
-    _install_proxy(
-        tmp_path,
-        monkeypatch,
-        name="vvp",
-        body=(
-            f'{vvp} "$@" >/dev/null\n'
-            "printf '%s\\n' 'simulation completed without a spike summary'"
-        ),
-    )
-
-    with pytest.raises(RuntimeError, match="Could not parse spike count"):
-        runner()
+def test_malformed_real_simulation_output_is_rejected(runner: SpikeSimulation) -> None:
+    """Reject the simulator's own output when the summary has changed its unit."""
+    bench = runner.testbench.replace("%0d spikes in ", "%0d events in ")
+    assert bench != runner.testbench
+    with pytest.raises(RuntimeError, match="Could not parse spike count") as error:
+        replace(runner, testbench=bench).run()
+    assert "Simulation complete: 0 events in " in str(error.value)

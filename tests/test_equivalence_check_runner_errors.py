@@ -6,50 +6,38 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRunnerErrors from former test_equivalence_check.py
 
-"""Focused suite: TestRunnerErrors from former test_equivalence_check.py."""
+"""Error reporting from a real sequential equivalence proof."""
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import pytest
-from pathlib import (
-    Path,
-)
-from sc_neurocore.compiler import (
-    _sby_runner,
-)
-from sc_neurocore.compiler.equivalence_check import (
-    prove_equivalence,
-)
-from tests.equivalence_check_support import (
-    _TINY_DUT,
-    _TINY_PORTS,
-    _TINY_REF,
-)
+
+from sc_neurocore.compiler.equivalence_check import prove_equivalence
+from tests.equivalence_check_support import _TINY_DUT, _TINY_PORTS, _TINY_REF
+from tests.toolchain_support import require_executable
 
 
 class TestRunnerErrors:
-    """Error handling that does not require a real solver run."""
+    """Failures after the miter and its inputs have been written."""
 
-    def test_timeout_raises_runtime_error(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Preserve the public proof error when the underlying task times out."""
-        import shutil
-        import subprocess
-
-        monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/x")
-
-        def _raise_timeout(*args: object, **kwargs: object) -> None:
-            raise subprocess.TimeoutExpired(cmd="sby", timeout=1.0)
-
-        monkeypatch.setattr(_sby_runner, "_run_sby_process", _raise_timeout)
-        with pytest.raises(RuntimeError, match="timed out"):
+    def test_timeout_raises_runtime_error(self, tmp_path: Path) -> None:
+        """Expose the subprocess deadline as the cause of the proof failure."""
+        with pytest.raises(RuntimeError, match="equiv_miter.sby.*timed out") as failure:
             prove_equivalence(
                 _TINY_DUT,
                 _TINY_REF,
                 _TINY_PORTS,
                 dut_top="tiny_dut",
                 ref_top="tiny_ref",
-                timeout_s=1.0,
+                timeout_s=1e-6,  # expires: interrupt the proof before solver startup
                 workdir=tmp_path,
             )
+        cause = failure.value.__cause__
+        assert isinstance(cause, subprocess.TimeoutExpired)
+        launcher = Path(require_executable("sby")).absolute()
+        assert cause.cmd == [str(launcher), "-f", "equiv_miter.sby"]
+        assert cause.timeout == 1e-6
+        assert (tmp_path / "equiv_miter.sby").is_file()

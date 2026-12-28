@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.host_limits import time_limit
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _HDL_DIR = _REPO_ROOT / "hdl"
 
@@ -63,7 +65,7 @@ def _lint(top: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
 

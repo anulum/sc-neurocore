@@ -10,7 +10,7 @@
 
 At Q1.15 the value 1.0 is 32768, which a 16-bit signed literal wraps to -32768:
 every probability then compared ``>= 1.0`` and the neuron fired on every step
-(RIGOR NEURO-POISSON-Q1-01: 32 spikes in 32 steps at p = 0.5, against 19 in the
+(32 spikes in 32 steps at p = 0.5, against 19 in the
 model). The comparisons with 1.0 now take one bit more when 1.0 needs it. Each
 case runs the seeded model and the registered RTL (Icarus) for 64 steps and the
 two event rasters must be equal; the endpoints 0 and (where representable) 1 and
@@ -29,6 +29,7 @@ from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import _rows, _testbench
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _STEPS = 64
 
@@ -75,10 +76,14 @@ def test_rtl_events_equal_the_model(probability: float, data_width: int, fractio
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=60
+            ["vvp", str(tmp / "s")],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(60),
         )
     events = [int(row[0]) for row in _rows(out.stdout)]
     assert events == expected

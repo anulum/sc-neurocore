@@ -30,6 +30,7 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
+from tools.host_limits import time_limit
 
 WireCase = tuple[SynthesisCase, Path, SynthesisToolchain, FunctionSynthesisMeasurement]
 
@@ -66,7 +67,9 @@ def test_retained_reader_refuses_tampered_verdict(
 @pytest.fixture(scope="module")
 def inspected_tools(tmp_path_factory: pytest.TempPathFactory) -> SynthesisToolchain:
     """Inspect the real installed synthesis and equivalence executables."""
-    return SynthesisToolchain.inspect(tmp_path_factory.mktemp("mapping-tools") / "receipt")
+    return SynthesisToolchain.inspect(
+        tmp_path_factory.mktemp("mapping-tools") / "receipt", timeout=time_limit(30)
+    )
 
 
 @pytest.fixture(scope="module")
@@ -76,11 +79,12 @@ def wire_case(
     """Generate and prove the real zero-cell function used by fast negative controls."""
     case = SynthesisCase("floor", 8, 0)
     work = tmp_path_factory.mktemp("wire-mapping") / "attempt"
-    result = run_function_synthesis(case, work, inspected_tools)
+    result = run_function_synthesis(case, work, inspected_tools, synthesis_timeout=time_limit(240))
     return case, work, inspected_tools, result
 
 
 def _export_copy(wire_case: WireCase, destination: Path) -> Path:
+    """Copy the source, script and AIG exports for an independent readback."""
     source = wire_case[1]
     work = destination / "exports"
     work.mkdir()
@@ -115,7 +119,10 @@ def test_actual_binary_mapping_preserves_both_independent_operands(
 ) -> None:
     """Prove all sixteen input bits and eight result bits of the binary unit."""
     result = run_function_synthesis(
-        SynthesisCase("heaviside", 8, 4), tmp_path / "binary", inspected_tools
+        SynthesisCase("heaviside", 8, 4),
+        tmp_path / "binary",
+        inspected_tools,
+        synthesis_timeout=time_limit(240),
     )
     assert result.to_dict()["proof"] == {
         "status": "equivalent",
@@ -126,25 +133,30 @@ def test_actual_binary_mapping_preserves_both_independent_operands(
     }
 
 
-def test_actual_dsp_mapping_uses_the_bound_library_model(
-    inspected_tools: SynthesisToolchain, tmp_path: Path
-) -> None:
+@pytest.fixture(scope="module")
+def dsp_case(
+    inspected_tools: SynthesisToolchain, tmp_path_factory: pytest.TempPathFactory
+) -> WireCase:
+    """Map and prove the sine once. Only the independent fault copy may change."""
+    case = SynthesisCase("sin", 8, 4)
+    work = tmp_path_factory.mktemp("dsp-mapping") / "polynomial"
+    result = run_function_synthesis(case, work, inspected_tools, synthesis_timeout=time_limit(240))
+    return case, work, inspected_tools, result
+
+
+def test_actual_dsp_mapping_uses_the_bound_library_model(dsp_case: WireCase) -> None:
     """Prove a real DSP-bearing polynomial through the production mapping runner."""
-    result = run_function_synthesis(
-        SynthesisCase("sin", 8, 4), tmp_path / "polynomial", inspected_tools
-    )
+    _, _, _, result = dsp_case
     assert result.resources.dsp_blocks > 0
     assert result.table_bits > 0
     assert result.to_dict()["resources"] == result.resources.to_dict()
 
 
 def test_physical_result_fault_cannot_escape_through_complete_bdd_fallback(
-    inspected_tools: SynthesisToolchain, tmp_path: Path
+    dsp_case: WireCase, tmp_path: Path
 ) -> None:
     """Reject a real physical output inversion through both independent native proof paths."""
-    case = SynthesisCase("sin", 8, 4)
-    original = tmp_path / "original"
-    measurement = run_function_synthesis(case, original, inspected_tools)
+    case, original, inspected_tools, measurement = dsp_case
     assert measurement.resources.dsp_blocks == 18
     root = tmp_path / "fault"
     root.mkdir()
@@ -180,7 +192,7 @@ def test_physical_result_fault_cannot_escape_through_complete_bdd_fallback(
         [str(inspected_tools.yosys), "-Q", "-T", "fault-export.ys"],
         root,
         root / "fault-export.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     with pytest.raises(ValueError, match="all-output difference zero"):
         check_mapped_equivalence(case, root, inspected_tools)
@@ -197,7 +209,7 @@ def test_existing_measurement_directory_is_not_reused(wire_case: WireCase) -> No
     """Preserve a successful measurement instead of overwriting its source or logs."""
     case, work, tools, result = wire_case
     with pytest.raises(FileExistsError):
-        run_function_synthesis(case, work, tools)
+        run_function_synthesis(case, work, tools, synthesis_timeout=time_limit(240))
     assert (
         hashlib.sha256((work / "unit.v").read_bytes()).hexdigest()
         == dict(result.artifact_sha256)["unit.v"]
@@ -210,7 +222,10 @@ def test_unsupported_legacy_case_has_no_zero_cost_measurement(
     """Refuse an unsupported function before creating any mapping attempt."""
     with pytest.raises(ValueError, match="Unsupported function synthesis"):
         run_function_synthesis(
-            SynthesisCase("tan", 16, 8, "lut-v1"), tmp_path / "unsupported", inspected_tools
+            SynthesisCase("tan", 16, 8, "lut-v1"),
+            tmp_path / "unsupported",
+            inspected_tools,
+            synthesis_timeout=time_limit(240),
         )
     assert not (tmp_path / "unsupported").exists()
 
@@ -381,7 +396,7 @@ def test_earlier_complete_native_flow_remains_readable_without_reacquisition(
         [str(inspected_tools.yosys), "-Q", "-T", "-s", "flow.ys"],
         root,
         root / "yosys.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     inspected_tools.check_library_log(root / "yosys.log")
     check_mapped_equivalence(case, root, inspected_tools)
@@ -401,11 +416,15 @@ def test_native_mapping_normalization_preserves_physical_measurement(
     """Normalize a real binary mapping eagerly while preserving its physical counts and full proof."""
     case = SynthesisCase("heaviside", 16, 8)
     baseline_root = tmp_path / "baseline"
-    baseline = run_function_synthesis(case, baseline_root, inspected_tools)
+    baseline = run_function_synthesis(
+        case, baseline_root, inspected_tools, synthesis_timeout=time_limit(240)
+    )
     original_bytes = (baseline_root / "mapped.json").stat().st_size
     monkeypatch.setattr("tools.function_synthesis_yosys.MAX_NETLIST_BYTES", original_bytes - 1)
     normalized_root = tmp_path / "normalized"
-    normalized = run_function_synthesis(case, normalized_root, inspected_tools)
+    normalized = run_function_synthesis(
+        case, normalized_root, inspected_tools, synthesis_timeout=time_limit(240)
+    )
     raw = (normalized_root / "mapped-native.json").read_bytes()
     compact = (normalized_root / "mapped.json").read_bytes()
     record = json.loads((normalized_root / "mapped-json-normalization.json").read_text())
@@ -442,7 +461,7 @@ def reordered_case(
     case = SynthesisCase("heaviside", 16, 8)
     parent = tmp_path_factory.mktemp("reordered-binary-mapping")
     original, root = parent / "original", parent / "measurement"
-    run_function_synthesis(case, original, inspected_tools)
+    run_function_synthesis(case, original, inspected_tools, synthesis_timeout=time_limit(240))
     root.mkdir()
     excluded = {
         "mapped.aig",
@@ -466,7 +485,7 @@ def reordered_case(
         ],
         root,
         root / "input-permutation.log",
-        timeout=30,
+        timeout=time_limit(30),
     )
     check_mapped_equivalence(case, root, inspected_tools)
     measurement = read_function_synthesis_measurement(case, root, inspected_tools)
@@ -555,7 +574,7 @@ def test_exhausted_shared_mapping_budget_cannot_start_a_fresh_native_proof(
     tools = replace(original, cohort_deadline=0.0)
     before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in root.iterdir()}
     with pytest.raises(ValueError, match="shared proof cohort budget"):
-        check_mapped_equivalence(case, root, tools, timeout=1.0)
+        check_mapped_equivalence(case, root, tools, timeout=time_limit(1.0))
     assert set(root.iterdir()) == set(before)
     assert before == {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in before}
 

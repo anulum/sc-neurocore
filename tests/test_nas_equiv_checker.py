@@ -6,10 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestEquivChecker from former test_nas.py
 
-"""Focused suite: TestEquivChecker from former test_nas.py, with real SymbiYosys runs."""
+"""Generate equivalence miters and distinguish proofs, refutations and tool errors."""
 
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import subprocess
@@ -25,6 +26,7 @@ from sc_neurocore.nas.equiv import (
     generate_miter,
     generate_sby,
 )
+from tools.host_limits import time_limit
 
 _UPDATE = "assign v_next = v + dv_leak + dv_input + noise_in;"
 _RESET = "v_out     <= V_REST;"
@@ -61,7 +63,8 @@ class TestEquivChecker:
 
     def test_generate_sby_time_limit(self) -> None:
         """A time limit becomes a SymbiYosys option."""
-        assert "\ntimeout 7\n" in generate_sby("t", ["a.v"], depth=5, timeout_s=7)
+        limit = math.ceil(time_limit(7))
+        assert f"\ntimeout {limit}\n" in generate_sby("t", ["a.v"], depth=5, timeout_s=limit)
 
     def test_generate_miter_custom_width(self) -> None:
         """A custom data width reaches the miter."""
@@ -72,7 +75,9 @@ class TestEquivChecker:
 
 def test_the_lif_neuron_is_proved_against_its_reference() -> None:
     """A real SymbiYosys run proves the LIF neuron against its reference to the requested depth."""
-    r = check_equivalence(run=True, depth=8, data_width=8, fraction=4)
+    r = check_equivalence(
+        run=True, timeout_s=math.ceil(time_limit(300)), depth=8, data_width=8, fraction=4
+    )
     assert (r.status, r.passed, r.depth) == ("PROVED", True, 8)
     assert "DONE (PASS" in r.log
 
@@ -84,7 +89,14 @@ def test_a_reference_one_lsb_off_is_refuted(tmp_path: Path) -> None:
     (tmp_path / "sc_lif_reference.v").write_text(
         text.replace(_UPDATE, _UPDATE[:-1] + " + 1;"), encoding="utf-8"
     )
-    r = check_equivalence(run=True, depth=8, data_width=8, fraction=4, ref_dir=tmp_path)
+    r = check_equivalence(
+        run=True,
+        timeout_s=math.ceil(time_limit(300)),
+        depth=8,
+        data_width=8,
+        fraction=4,
+        ref_dir=tmp_path,
+    )
     assert (r.status, r.passed) == ("REFUTED", False)
     assert "DONE (FAIL" in r.log
 
@@ -92,20 +104,33 @@ def test_a_reference_one_lsb_off_is_refuted(tmp_path: Path) -> None:
 def test_a_malformed_reference_is_an_error_not_a_refutation(tmp_path: Path) -> None:
     """A reference that does not parse ends the run with ERROR."""
     (tmp_path / "sc_lif_reference.v").write_text("module sc_lif_reference(;\nendmodule\n")
-    r = check_equivalence(run=True, depth=5, data_width=8, fraction=4, ref_dir=tmp_path)
+    r = check_equivalence(
+        run=True,
+        timeout_s=math.ceil(time_limit(300)),
+        depth=5,
+        data_width=8,
+        fraction=4,
+        ref_dir=tmp_path,
+    )
     assert (r.status, r.passed) == ("ERROR", False)
 
 
 def test_a_proof_past_its_time_limit_times_out() -> None:
     """A deep full-width proof stopped by its one-second limit reports TIMEOUT."""
-    r = check_equivalence(run=True, depth=400, timeout_s=1)
+    r = check_equivalence(
+        run=True,
+        depth=400,
+        timeout_s=1,  # expires: stop a deliberately deep proof before completion
+    )
     assert (r.status, r.passed) == ("TIMEOUT", False)
 
 
 def test_a_run_writes_nothing_into_the_hdl_tree() -> None:
     """The proof runs in a temporary directory; hdl/equiv/ is unchanged afterwards."""
     before = sorted(p.name for p in EQUIV_DIR.iterdir())
-    check_equivalence(run=True, depth=5, data_width=8, fraction=4)
+    check_equivalence(
+        run=True, timeout_s=math.ceil(time_limit(300)), depth=5, data_width=8, fraction=4
+    )
     assert sorted(p.name for p in EQUIV_DIR.iterdir()) == before
 
 
@@ -118,7 +143,12 @@ def test_a_missing_toolchain_is_reported(tmp_path: Path) -> None:
     )
     env = {**os.environ, "PATH": str(tmp_path), "PYTHONPATH": os.pathsep.join(sys.path)}
     out = subprocess.run(
-        [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(30),
     )
     assert out.stdout.split() == ["TOOL_MISSING", "False"]
 
@@ -156,14 +186,22 @@ def test_the_least_depth_reaches_the_first_comparison(tmp_path: Path) -> None:
     (tmp_path / "sc_lif_reference.v").write_text(
         text.replace(_RESET, _RESET[:-1] + " + 1;"), encoding="utf-8"
     )
-    r = check_equivalence(run=True, depth=5, data_width=8, fraction=4, ref_dir=tmp_path)
+    r = check_equivalence(
+        run=True,
+        timeout_s=math.ceil(time_limit(300)),
+        depth=5,
+        data_width=8,
+        fraction=4,
+        ref_dir=tmp_path,
+    )
     assert (r.status, r.passed) == ("REFUTED", False)
 
 
-def test_a_time_limit_below_one_is_refused() -> None:
+@pytest.mark.parametrize("seconds", [0, -1])
+def test_a_time_limit_below_one_is_refused(seconds: int) -> None:
     """A time limit below one second is refused."""
     with pytest.raises(ValueError, match="at least 1"):
-        check_equivalence(timeout_s=0)
+        check_equivalence(timeout_s=seconds)
 
 
 def test_the_prebuilt_miter_is_the_generated_one() -> None:
@@ -180,6 +218,6 @@ def test_the_prebuilt_lif_proof_runs_as_shipped(tmp_path: Path) -> None:
     work.mkdir()
     for name in ("equiv_lif.sby", "equiv_lif.v", "sc_lif_reference.v"):
         shutil.copyfile(EQUIV_DIR / name, work / name)
-    outcome = run_sby_task(work, "equiv_lif.sby", timeout_s=600.0)
+    outcome = run_sby_task(work, "equiv_lif.sby", timeout_s=time_limit(600.0))
     assert outcome.verdict == "PASS"
     assert "bmc: depth 30" in (EQUIV_DIR / "equiv_lif.sby").read_text(encoding="utf-8")

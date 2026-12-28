@@ -174,6 +174,7 @@ and leaves the raw timing report in `compound-ir-benchmark.json`.
     --test test_ir_type_geometry -- --test-threads=1
   test "$(find "$corpus_dir" -name graph.scir -type f | wc -l)" -eq 144
   python3 tools/check_ir_circt.py "$corpus_dir"
+  export SCN_BENCH_BUILD_SCOPE='Cargo default-feature release example'
   cargo run --release --locked --manifest-path engine/Cargo.toml \
     --example bench_compound_ir -- "$corpus_dir" 10 7 > compound-ir-benchmark.json
 )

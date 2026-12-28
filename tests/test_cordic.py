@@ -20,6 +20,7 @@ from typing import cast
 import pytest
 
 from sc_neurocore.compiler import cordic_latency, emit_cordic_verilog, evaluate_cordic
+from tools.host_limits import time_limit
 
 
 def _inputs(function: str, width: int, fraction: int) -> list[tuple[int, int]]:
@@ -156,7 +157,9 @@ endmodule
         emit_cordic_verilog(function, data_width=width, fraction=fraction), encoding="utf-8"
     )
     # Icarus accepts unsized gain literals that exceed the Verilog 32-bit limit.
-    subprocess.run(["verilator", "--lint-only", "unit.v"], cwd=tmp_path, check=True, timeout=60)
+    subprocess.run(
+        ["verilator", "--lint-only", "unit.v"], cwd=tmp_path, check=True, timeout=time_limit(60)
+    )
     (tmp_path / "tb.v").write_text(bench, encoding="utf-8")
     subprocess.run(
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "unit.v", "tb.v"],
@@ -164,10 +167,15 @@ endmodule
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
-        ["vvp", "sim"], cwd=tmp_path, check=False, capture_output=True, text=True, timeout=60
+        ["vvp", "sim"],
+        cwd=tmp_path,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == f"verified {len(transfers)} transactions"

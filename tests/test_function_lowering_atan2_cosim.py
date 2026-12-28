@@ -25,12 +25,13 @@ from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import _q_input, _rows, _rust_main
 from tests.test_function_lowering_v2_cosim import _traces
+from tools.host_limits import time_limit
 
 
 def _run(command: list[str], *, timeout: int = 120) -> str:
     """Run a compiler or trace executable with a bounded wall time."""
     return subprocess.run(
-        command, check=True, capture_output=True, text=True, timeout=timeout
+        command, check=True, capture_output=True, text=True, timeout=time_limit(timeout)
     ).stdout
 
 

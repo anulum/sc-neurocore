@@ -6,8 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_edge_crossing_detection.py
 
-from __future__ import annotations
-
 """Tests for the ``detection = "crossing"`` rising-edge threshold capability.
 
 A non-resetting oscillator (FitzHugh-Nagumo, the preserved SC triangular McKean form)
@@ -21,6 +19,9 @@ that drops the state below threshold already clears the condition every spike, s
 ``level`` and ``crossing`` are identical for reset-based integrate-and-fire models, which
 keep the previously validated level datapath unchanged.
 """
+
+from __future__ import annotations
+
 import re
 import shutil
 import subprocess
@@ -32,6 +33,7 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.models.fitzhugh_nagumo import FitzHughNagumoNeuron
 from sc_neurocore.neurons.models.sc_triangular_mckean import SCTriangularMcKeanNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 HAS_IVERILOG = shutil.which("iverilog") is not None
 _FHN_PARAMS = {"a": 0.7, "b": 0.8, "epsilon": 0.08, "v_threshold": 1.0}
@@ -124,11 +126,13 @@ def _verilog_spike_count_q1616(
             ["iverilog", "-g2012", "-o", str(out), str(rtl), str(tbp)],
             capture_output=True,
             text=True,
-            timeout=90,
+            timeout=time_limit(90),
         )
         if compile_result.returncode != 0:
             raise RuntimeError(f"iverilog compile failed:\n{compile_result.stderr}")
-        sim_result = subprocess.run(["vvp", str(out)], capture_output=True, text=True, timeout=90)
+        sim_result = subprocess.run(
+            ["vvp", str(out)], capture_output=True, text=True, timeout=time_limit(90)
+        )
         if sim_result.returncode != 0:
             raise RuntimeError(f"vvp simulation failed:\n{sim_result.stderr}")
         match = re.search(r"(\d+) spikes", sim_result.stdout)

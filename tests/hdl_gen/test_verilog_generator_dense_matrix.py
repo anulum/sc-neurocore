@@ -30,6 +30,7 @@ import pytest
 
 from sc_neurocore.hdl_gen.aer_emitter import AEREmitter
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
+from tools.host_limits import time_limit
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FIXTURE = _REPO_ROOT / "tests/fixtures/hdl_gen_dense_shared_core_emission_93e8b87cc.json"
@@ -52,7 +53,7 @@ def _generate(layers: list[tuple[str, dict[str, Any]]], bus_width: int, mode: st
         ``(name, params)`` of each Dense layer, in order.
     bus_width : int
         Top-level input bus width.
-    mode : str
+    mode : str, default='sync'
         ``"sync"`` or ``"async_aer"``.
 
     Returns
@@ -205,10 +206,10 @@ def test_equal_rows_in_the_matrix_layer_are_not_one_signal(tmp_path: Path) -> No
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     run = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=120
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(120)
     )
     line = next(text for text in run.stdout.splitlines() if text.startswith("DIFFER "))
     differ, ones = int(line.split()[1]), int(line.split()[3])
@@ -262,10 +263,12 @@ fn main() {{
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert built.returncode == 0, built.stderr
-    ran = subprocess.run([str(binary)], capture_output=True, text=True, check=False, timeout=30)
+    ran = subprocess.run(
+        [str(binary)], capture_output=True, text=True, check=False, timeout=time_limit(30)
+    )
     assert ran.returncode == 0, ran.stderr
     params = {
         "n_neurons": 2,

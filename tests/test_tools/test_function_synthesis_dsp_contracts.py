@@ -28,6 +28,7 @@ from tools.function_synthesis_dsp_contracts import (
 )
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_word_graph import MacroConfiguration
+from tools.host_limits import time_limit
 
 ContractCase = tuple[MacroConfiguration, Path, SynthesisToolchain, NativeDspContract]
 
@@ -48,9 +49,11 @@ def contract_case(
     """Prove every actual admitted arithmetic mode using the installed native DSP library."""
     configuration = cast(MacroConfiguration, request.param)
     root = tmp_path_factory.mktemp("real-native-dsp-contract")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     directory = root / "contract"
-    contract = prove_dsp_contract(configuration, tools, directory, timeout=90)
+    contract = prove_dsp_contract(
+        configuration, tools, directory, timeout=time_limit(60, ceiling=90)
+    )
     return configuration, directory, tools, contract
 
 
@@ -218,7 +221,9 @@ def test_unknown_actual_arithmetic_configuration_is_not_qualified(
     """Refuse modes or selected operand sources with no complete arithmetic specification."""
     root = tmp_path / "unsupported"
     with pytest.raises(ValueError):
-        prove_dsp_contract(configuration, contract_case[2], root, timeout=90)
+        prove_dsp_contract(
+            configuration, contract_case[2], root, timeout=time_limit(60, ceiling=90)
+        )
     assert not root.exists()
 
 
@@ -245,7 +250,7 @@ def test_source_change_during_actual_native_proof_is_preserved_and_refused(
     change_acquisition.__dict__["__cantrace__"] = True
     sys.addaudithook(change_acquisition)
     with pytest.raises(ValueError, match="specification changed during proof"):
-        prove_dsp_contract(configuration, tools, root, timeout=90)
+        prove_dsp_contract(configuration, tools, root, timeout=time_limit(60, ceiling=90))
     assert changed.is_set()
     assert "UNSATISFIABLE" in (root / "equivalence.log").read_text()
     assert not (root / "contract-record.json").exists()

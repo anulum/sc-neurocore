@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 #: One input word and one weight word, 0.5 and 0.75 in Q8.8.
 _WORKLOAD = {"inputs": [[128]], "weights": [[192]]}
@@ -55,7 +56,7 @@ def _dot_case() -> tuple[Any, Any, tuple[Any, ...]]:
 
     Returns
     -------
-    tuple
+    tuple[Any, Any, tuple[Any, ...]]
         The emitted artifact, its independent reference and the sweep stimulus.
     """
     require_engine()
@@ -88,7 +89,7 @@ def test_capture_refuses_a_stimulus_shorter_than_reset_and_delay(tmp_path: Path)
             artifact.verilog,
             rows[:1],
             activity_path=tmp_path / "activity.vcd",
-            timeout_seconds=30,
+            timeout_seconds=time_limit(30),
         )
 
 
@@ -113,7 +114,7 @@ def test_capture_refuses_the_names_of_its_own_testbench(name: str, tmp_path: Pat
             artifact.verilog,
             rows,
             activity_path=tmp_path / "activity.vcd",
-            timeout_seconds=30,
+            timeout_seconds=time_limit(30),
         )
 
 
@@ -143,7 +144,7 @@ def test_capture_refuses_a_stimulus_the_reference_terminates(tmp_path: Path) -> 
             artifact.verilog,
             rows,
             activity_path=tmp_path / "activity.vcd",
-            timeout_seconds=30,
+            timeout_seconds=time_limit(30),
         )
 
 
@@ -169,7 +170,7 @@ def test_capture_reports_a_design_icarus_cannot_compile(tmp_path: Path) -> None:
             "module broken (",
             rows,
             activity_path=tmp_path / "activity.vcd",
-            timeout_seconds=30,
+            timeout_seconds=time_limit(30),
         )
 
 
@@ -181,6 +182,7 @@ from pathlib import Path
 from sc_neurocore.safety_cert.dense_cosim import SimulatorUnavailableError
 from sc_neurocore.safety_cert.stochastic_trace import capture_stochastic_trace
 from tests.test_stochastic_sweep_guards import _dot_case
+from tools.host_limits import time_limit
 
 artifact, reference, rows = _dot_case()
 try:
@@ -190,7 +192,7 @@ try:
         artifact.verilog,
         rows,
         activity_path=Path(sys.argv[1]),
-        timeout_seconds=30,
+        timeout_seconds=time_limit(30),
     )
 except SimulatorUnavailableError as error:
     print(json.dumps(str(error)))
@@ -220,7 +222,7 @@ def test_capture_without_icarus_on_the_path_is_unavailable(tmp_path: Path) -> No
         check=False,
         env=environment,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
     assert completed.returncode == 0, completed.stderr
     assert "Icarus Verilog" in json.loads(completed.stdout.strip().splitlines()[-1])
@@ -261,7 +263,7 @@ def test_agreement_refuses_a_planted_encoder_fault(tmp_path: Path) -> None:
         artifact.verilog,
         rows,
         activity_path=tmp_path / "clean.vcd",
-        timeout_seconds=30,
+        timeout_seconds=time_limit(30),
     )
     require_agreement(clean, "clean RTL")
     planted = capture_stochastic_trace(
@@ -270,7 +272,7 @@ def test_agreement_refuses_a_planted_encoder_fault(tmp_path: Path) -> None:
         mutated + fault,
         rows,
         activity_path=tmp_path / "planted.vcd",
-        timeout_seconds=30,
+        timeout_seconds=time_limit(30),
     )
     with pytest.raises(CosimError, match="planted RTL disagrees with its reference at cycle"):
         require_agreement(planted, "planted RTL")
@@ -308,7 +310,7 @@ def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
             "--trials",
             "2",
             "--timeout-seconds",
-            "0.000001",
+            "0.000001",  # expires: require the CLI to report native tool expiry
         ]
     )
     assert status == 1

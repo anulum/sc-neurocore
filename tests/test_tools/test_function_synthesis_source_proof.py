@@ -27,6 +27,7 @@ from tools.function_synthesis_source_proof import (
     read_source_normalization,
 )
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 SourceCase = tuple[str, SynthesisCase, Path, SynthesisToolchain]
 
@@ -58,7 +59,10 @@ def _prepare(root: Path, tools: SynthesisToolchain, left: str, right: str) -> No
             f"proc\nopt_clean\nwrite_json ../{name}-word.json\n"
         )
         tools.run(
-            [str(tools.yosys), "-Q", "-T", "flow.ys"], phase, phase / "native.log", timeout=90
+            [str(tools.yosys), "-Q", "-T", "flow.ys"],
+            phase,
+            phase / "native.log",
+            timeout=time_limit(90),
         )
 
 
@@ -77,7 +81,7 @@ def source_case(
     """Prove real component graphs; the case supplies geometry, not an atan2 accuracy claim."""
     mode = str(request.param)
     root = tmp_path_factory.mktemp("actual-source-" + mode)
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     choices = {
         "identical": ("argument0 + argument1", "argument0 + argument1"),
         "reassociated": ("(argument0 + argument1) + 8'sd3", "(argument0 + 8'sd3) + argument1"),
@@ -90,7 +94,7 @@ def source_case(
     left, right = choices[mode]
     _prepare(root, tools, left, right)
     case = SynthesisCase("atan2", 8, 4)
-    prove_source_normalization(case, root, tools, timeout=90)
+    prove_source_normalization(case, root, tools, timeout=time_limit(60, ceiling=90))
     return mode, case, root, tools
 
 
@@ -124,7 +128,7 @@ def test_division_structural_identity_has_independent_full_native_calibration(
             [str(tools.yosys), "-Q", "-T", f"{stem}.ys"],
             tmp_path,
             tmp_path / f"{stem}-native.log",
-            timeout=90,
+            timeout=time_limit(90),
         )
     prove_aiger_equivalence(
         tmp_path / "reference.aig",
@@ -132,7 +136,7 @@ def test_division_structural_identity_has_independent_full_native_calibration(
         _interface(),
         tools,
         tmp_path,
-        timeout=90,
+        timeout=time_limit(60, ceiling=90),
     )
     read_native_equivalence(tmp_path, "reference.aig", "candidate.aig", _interface(), tools)
 
@@ -154,10 +158,12 @@ def test_invalid_native_deadline_preserves_actual_inputs(
 
 def test_genuinely_different_native_checkpoint_is_not_equivalent(tmp_path: Path) -> None:
     """Refuse a real separately compiled wrong result, rather than a fabricated verdict."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     _prepare(tmp_path, tools, "argument0 + argument1", "(argument0 + argument1) ^ 8'd1")
     with pytest.raises(ValueError):
-        prove_source_normalization(SynthesisCase("atan2", 8, 4), tmp_path, tools, timeout=90)
+        prove_source_normalization(
+            SynthesisCase("atan2", 8, 4), tmp_path, tools, timeout=time_limit(60, ceiling=90)
+        )
     assert "NOT EQUIVALENT" in (tmp_path / "source-native/equivalence.log").read_text()
 
 
@@ -175,7 +181,7 @@ def test_malformed_word_geometry_is_not_sent_to_native_fallback(
     cell["parameters"]["A_WIDTH"] = "00000000000000000000000000000001"
     path.write_text(json.dumps(value))
     with pytest.raises(ValueError, match="geometry"):
-        prove_source_normalization(case, tmp_path, tools, timeout=90)
+        prove_source_normalization(case, tmp_path, tools, timeout=time_limit(60, ceiling=90))
     assert not (tmp_path / "source-native").exists()
 
 
@@ -308,7 +314,7 @@ def test_complete_gia_reader_and_dangling_record_refusal(
         _interface(),
         tools,
         tmp_path,
-        timeout=90,
+        timeout=time_limit(60, ceiling=90),
     )
     read_native_equivalence(tmp_path, "reference.aig", "candidate.aig", _interface(), tools)
     verdict = tmp_path / "equivalence.log"

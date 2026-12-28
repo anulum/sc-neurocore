@@ -42,12 +42,14 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from sc_neurocore.neurons.models.ermentrout_kopell_map_neuron import (
     ErmentroutKopellMapNeuron,
 )
+from tools.host_limits import time_limit
 
 HAS_COSIM = shutil.which("iverilog") is not None and shutil.which("gcc") is not None
 HAS_RUST = shutil.which("rustc") is not None
 
 
 def _q_input(current: float, dw: int, frac: int) -> int:
+    """Quantize a constant drive with the kernel's word width and fraction."""
     q = Q88(data_width=dw, fraction=frac)
     raw = q.encode(current)
     if raw >= (1 << (dw - 1)):
@@ -65,6 +67,7 @@ def _testbench(
     *,
     clocks_per_step: int = 1,
 ) -> str:
+    """Emit a clocked bench that prints every state word and the event output."""
     q = Q88(data_width=dw, fraction=frac)
     i_val = q.encode_signed_literal(current)
     svs = list(neuron.equations)
@@ -166,7 +169,9 @@ def _rows(text: str) -> list[list[str]]:
 
 def _run_trace(command: list[str], steps: int, states: int) -> list[list[str]]:
     """Check process success and require the spike and every state at every step."""
-    result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        command, check=True, capture_output=True, text=True, timeout=time_limit(60)
+    )
     rows = _rows(result.stdout)
     if len(rows) != steps or len(rows[0]) != states + 1:
         raise ValueError(
@@ -185,6 +190,7 @@ def _verilog_trace(
     tmp: Path,
     rounding: str = "truncate",
 ) -> list[list[str]]:
+    """Compile the generated neuron and collect its simulated output words."""
     (tmp / f"{module}.v").write_text(
         compile_to_verilog(neuron, module, dw, frac, rounding=rounding)
     )
@@ -193,7 +199,7 @@ def _verilog_trace(
         ["iverilog", "-g2012", "-o", str(tmp / "sim"), str(tmp / f"{module}.v"), str(tmp / "tb.v")],
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return _run_trace(["vvp", str(tmp / "sim")], n_steps, len(neuron.equations))
 
@@ -209,6 +215,7 @@ def _c_trace(
     rounding: str = "truncate",
     overflow: str = "saturate",
 ) -> list[list[str]]:
+    """Build the bit-true C kernel and read its state trace for the same input."""
     kernel = generate_bittrue_kernel_from_neuron(
         neuron,
         module,
@@ -222,7 +229,7 @@ def _c_trace(
         ["gcc", "-O2", "-o", str(tmp / "cker"), str(tmp / f"{module}.c")],
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return _run_trace([str(tmp / "cker")], n_steps, len(neuron.equations))
 
@@ -238,6 +245,7 @@ def _rust_trace(
     rounding: str = "truncate",
     overflow: str = "saturate",
 ) -> list[list[str]]:
+    """Compile the Rust kernel and collect its unscaled state and event words."""
     kernel = generate_bittrue_kernel_from_neuron(
         neuron,
         module,
@@ -253,12 +261,13 @@ def _rust_trace(
         ["rustc", "--edition", "2021", "-O", "-o", str(tmp / "rker"), str(tmp / f"{module}.rs")],
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return _run_trace([str(tmp / "rker")], n_steps, len(neuron.equations))
 
 
 def _lif(dt: float = 1.0) -> EquationNeuron:
+    """Build the leaky cell with a current input and a voltage reset."""
     return from_equations(
         "dv/dt = -(v - E_L)/tau_m + I/C",
         threshold="v > -50",
@@ -270,6 +279,7 @@ def _lif(dt: float = 1.0) -> EquationNeuron:
 
 
 def _izhikevich() -> EquationNeuron:
+    """Build the two-state spiking model with a recovery increment at reset."""
     return from_equations(
         "dv/dt = 0.04*v**2 + 5*v + 140 - u + I",
         "du/dt = a*(b*v - u)",
@@ -282,10 +292,12 @@ def _izhikevich() -> EquationNeuron:
 
 
 def _tanh_cell() -> EquationNeuron:
+    """Exercise a nonlinear drift term through the hyperbolic tangent unit."""
     return from_equations("dv/dt = 0.2*(tanh(v) - v) + I", init=dict(v=0.0), dt=0.5)
 
 
 def _fhn() -> EquationNeuron:
+    """Build a two-state oscillator with a cubic voltage term."""
     return from_equations(
         "dv/dt = v - v**3 - w + I",
         "dw/dt = 0.08*(v + 0.7 - 0.8*w)",
@@ -297,6 +309,7 @@ def _fhn() -> EquationNeuron:
 def _fire() -> EquationNeuron:
     # A ramp integrate-and-fire that reliably crosses threshold and resets in
     # fixed point, so the threshold / reset / spike sequencing is co-simulated.
+    """Build the integrating cell whose threshold triggers a reset."""
     return from_equations("dv/dt = I", threshold="v > 5", reset="v = 0", init=dict(v=0.0), dt=1.0)
 
 

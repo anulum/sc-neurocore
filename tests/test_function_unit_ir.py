@@ -18,9 +18,11 @@ import pytest
 
 from sc_neurocore.compiler.function_unit_ir import Program, emit_c, emit_verilog
 from sc_neurocore.compiler.function_unit_programs import program
+from tools.host_limits import time_limit
 
 
 def _program() -> Program:
+    """Construct an IR program containing the requested arithmetic unit."""
     p = Program()
     x, y, z = p.input(), p.input(1), p.input(2)
     difference = p.sub(x, y)
@@ -143,10 +145,14 @@ def test_rust_conditionals_and_table_indices_compile_with_warnings_denied(tmp_pa
 
 
 def _run(command: list[str]) -> str:
-    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=60).stdout
+    """Run the compiler or simulator and capture its diagnostic output."""
+    return subprocess.run(
+        command, check=True, capture_output=True, text=True, timeout=time_limit(60)
+    ).stdout
 
 
 def _v_literal(value: int) -> str:
+    """Encode a signed function operand as a 64-bit Verilog literal."""
     return f"-64'sd{-value}" if value < 0 else f"64'sd{value}"
 
 
@@ -164,7 +170,7 @@ def test_coefficient_table_endpoints_match_every_target(
         Backend whose generated program is compiled and executed.
     coefficient : int
         Column in each quadratic coefficient triple.
-    word_bits : {64, 128}
+    word_bits : Literal[64, 128]
         Signed intermediate width used by the program.
     tmp_path : Path
         Isolated source and executable directory.

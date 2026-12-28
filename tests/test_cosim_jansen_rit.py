@@ -15,17 +15,14 @@ import math
 import re
 import subprocess
 import tempfile
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib
+import tomllib
 from pathlib import Path
 
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.jansen_rit import JansenRitUnit
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _SCHEMA_DIR = Path(__file__).resolve().parents[1] / "src/sc_neurocore/neurons/model_schemas"
 _DATA_WIDTH = 64
@@ -36,12 +33,14 @@ _STATE_KEYS = ("y0", "y3", "y1", "y4", "y2", "y5")
 
 
 def _signed_literal(value: int) -> str:
+    """Format a signed drive for the Jansen-Rit Verilog bench."""
     if value < 0:
         return f"-{_DATA_WIDTH}'sd{-value}"
     return f"{_DATA_WIDTH}'sd{value}"
 
 
 def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, ...]]:
+    """Collect the Q32.32 neural mass trajectory from Icarus."""
     neuron = UniversalNeuron.from_schema("jansen_rit")
     module_name = "sc_jansen_rit_eq6_q3232"
     verilog = neuron.to_verilog(
@@ -91,14 +90,14 @@ def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, ...]]:
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
         simulation = subprocess.run(
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
             check=True,
         )
     rows = re.findall(
@@ -111,10 +110,12 @@ def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, ...]]:
 
 
 def test_required_cosimulation_tool_is_available() -> None:
+    """Require Icarus for the neural mass trajectory comparison."""
     assert HAS_IVERILOG
 
 
 def test_schema_formats_are_identical() -> None:
+    """Require the two schema files to describe identical Jansen-Rit dynamics."""
     with (_SCHEMA_DIR / "jansen_rit.toml").open("rb") as handle:
         toml_schema = tomllib.load(handle)
     json_schema = json.loads((_SCHEMA_DIR / "jansen_rit.json").read_text(encoding="utf-8"))
@@ -122,6 +123,7 @@ def test_schema_formats_are_identical() -> None:
 
 
 def test_schemas_match_hand_equation_six_update() -> None:
+    """Compare the hand implementation of equation six with both schema encodings."""
     hand = JansenRitUnit()
     schemas = (
         UniversalNeuron.from_schema(_SCHEMA_DIR / "jansen_rit.toml"),

@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 
 import pytest
+from tools.host_limits import time_limit
 
 CHECKER = Path(__file__).resolve().parents[2] / "tools/check_yices_isa.sh"
 
@@ -32,13 +33,13 @@ def _scan(root: Path, instruction: str) -> subprocess.CompletedProcess[str]:
         ["gcc", "-c", str(source), "-o", str(objects / "control.o")],
         check=True,
         capture_output=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     return subprocess.run(
         ["bash", str(CHECKER), str(objects), str(root / "scan")],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
 
 
@@ -113,7 +114,7 @@ def test_missing_empty_and_invalid_objects_are_refused(tmp_path: Path) -> None:
             ["bash", str(CHECKER), str(objects), str(tmp_path / case)],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=time_limit(15),
         )
         assert result.returncode != 0
         assert "PASS:" not in result.stdout

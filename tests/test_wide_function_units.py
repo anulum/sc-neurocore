@@ -36,6 +36,7 @@ from tests.test_cosim_lapicque_v2 import _lapicque_trace
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _EXPRESSIONS, _traces
 from tests.test_function_unit_hardware import _simulate
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -340,7 +341,7 @@ def test_wide_morris_lecar_preserves_authored_spike_train(tmp_path: Path) -> Non
         ]
     )
     with ThreadPoolExecutor(max_workers=2) as pool:
-        native_trace = pool.submit(_run, ["vvp", str(executable)], timeout=180)
+        native_trace = pool.submit(_run, ["vvp", str(executable)], reference_seconds=180)
         rust_trace = pool.submit(_rust_trace, model, current, 64, 32, steps, tmp_path)
         direct, c_model = _traces(model, current, 64, 32, steps)
         rust, native_rows = rust_trace.result(), _rows(native_trace.result())
@@ -375,7 +376,7 @@ def _verilator_trace(rtl: str, stimulus: str, name: str, tmp_path: Path) -> list
             str(source),
             str(bench),
         ],
-        timeout=180,
+        reference_seconds=180,
     )
     return _rows(_run([str(obj / f"V{top}")]))
 
@@ -527,12 +528,15 @@ def test_wide_bit_true_kernel_refuses_unsupported_geometry(width: int, fraction:
 
 
 def _c_input(code: int) -> str:
+    """Use the standard C constant for the minimum signed 64-bit operand."""
     return "INT64_MIN" if code == -(1 << 63) else f"{code}LL"
 
 
-def _run(command: list[str], *, timeout: int = 120) -> str:
+def _run(command: list[str], *, reference_seconds: int = 120) -> str:
     """Execute a generated-program tool and surface any diagnostic."""
-    result = subprocess.run(command, text=True, capture_output=True, timeout=timeout, check=False)
+    result = subprocess.run(
+        command, text=True, capture_output=True, timeout=time_limit(reference_seconds), check=False
+    )
     assert result.returncode == 0, result.stderr
     return result.stdout
 

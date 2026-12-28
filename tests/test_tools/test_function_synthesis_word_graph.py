@@ -27,6 +27,7 @@ from tools.function_synthesis_word_graph import (
     word_dependencies,
     word_topological_order,
 )
+from tools.host_limits import time_limit
 
 GraphCase = tuple[Netlist, Netlist]
 
@@ -138,9 +139,11 @@ def test_python_dsp_words_match_the_actual_full_native_contract(
     tmp_path: Path, mode: str, a_input: str, b_input: str
 ) -> None:
     """Bind admitted Python DSP profiles and refusals to the retained full native contract."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     native = tmp_path / "contract"
-    contract = prove_dsp_contract((mode, a_input, b_input), tools, native, timeout=90)
+    contract = prove_dsp_contract(
+        (mode, a_input, b_input), tools, native, timeout=time_limit(60, ceiling=90)
+    )
     assert contract.to_dict()["independent_input_bits"] == 218
     document = json.loads((native / "paired-word.json").read_text())
     inputs = {
@@ -170,7 +173,12 @@ def test_python_dsp_words_match_the_actual_full_native_contract(
             "hierarchy -check -top function_unit\nflatten\ndelete t:$scopeinfo\nproc\nopt_clean\n"
             + module_json_flow("word.json")
         )
-        tools.run([str(tools.yosys), "-Q", "-T", "flow.ys"], root, root / "native.log", timeout=90)
+        tools.run(
+            [str(tools.yosys), "-Q", "-T", "flow.ys"],
+            root,
+            root / "native.log",
+            timeout=time_limit(90),
+        )
         modules.append(Netlist.read(root / "word.json"))
     algebra = ExactWordPolynomials()
     reference = WordGraph(modules[0], algebra, widths, 48, reference_multiplication=True)
@@ -201,7 +209,7 @@ def test_python_dsp_words_match_the_actual_full_native_contract(
 def graph_case(tmp_path_factory: pytest.TempPathFactory) -> GraphCase:
     """Acquire actual original multiplication and qualified DSP cascade checkpoints."""
     root = tmp_path_factory.mktemp("actual-word-graph-admission")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog("sin", data_width=8, fraction=4, function_lowering="v2")
     )
@@ -214,7 +222,7 @@ def graph_case(tmp_path_factory: pytest.TempPathFactory) -> GraphCase:
             + module_json_flow(name + ".json")
         )
         log = root / (name + ".log")
-        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=90)
+        tools.run([str(tools.yosys), "-Q", "-T", name + ".ys"], root, log, timeout=time_limit(90))
         tools.check_library_log(log)
     return Netlist.read(root / "original.json"), Netlist.read(root / "mapped.json")
 

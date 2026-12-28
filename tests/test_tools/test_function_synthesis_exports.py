@@ -34,6 +34,8 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
+from tests.function_synthesis_inputs import withhold_native_inputs
+from tools.host_limits import time_limit
 
 ExportCase = tuple[SynthesisCase, Path, SynthesisToolchain]
 
@@ -42,9 +44,11 @@ ExportCase = tuple[SynthesisCase, Path, SynthesisToolchain]
 def export_case(tmp_path_factory: pytest.TempPathFactory) -> ExportCase:
     """Acquire an actual complete zero-DSP measurement through the integrated runner."""
     root = tmp_path_factory.mktemp("actual-independent-export")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     case = SynthesisCase("floor", 8, 0)
-    measurement = run_function_synthesis(case, root / "measurement", tools)
+    measurement = run_function_synthesis(
+        case, root / "measurement", tools, synthesis_timeout=time_limit(240)
+    )
     assert measurement.proof_method == "complete-aiger"
     assert set(EXPORT_ARTIFACTS) <= dict(measurement.artifact_sha256).keys()
     return case, root / "measurement", tools
@@ -63,29 +67,19 @@ def _snapshot(root: Path) -> dict[str, tuple[str, int]]:
     return snapshot
 
 
-def test_elapsed_direct_proof_keeps_the_original_mapped_pair(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_elapsed_direct_proof_keeps_the_original_mapped_pair(tmp_path: Path) -> None:
     """Recover an actual zero-DSP mapping through the complete retained GIA proof."""
     root = tmp_path / "measurement"
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     case = SynthesisCase("heaviside", 8, 4)
-    native_run = SynthesisToolchain.run
-
-    def expire_direct_cec(
-        toolchain: SynthesisToolchain,
-        command: list[str],
-        directory: Path,
-        log: Path,
-        *,
-        timeout: float,
-    ) -> None:
-        """Use a real GNU watchdog for the direct comparison alone."""
-        seconds = 0.0001 if log == root / "equivalence.log" else timeout
-        native_run(toolchain, command, directory, log, timeout=seconds)
-
-    monkeypatch.setattr(SynthesisToolchain, "run", expire_direct_cec)
-    result = run_function_synthesis(case, root, tools)
+    with withhold_native_inputs({root / "equivalence.log": root / "reference.aig"}):
+        result = run_function_synthesis(
+            case,
+            root,
+            tools,
+            synthesis_timeout=time_limit(240),
+            proof_timeout=time_limit(5, ceiling=90),
+        )
     assert result.resources.dsp_blocks == 0
     assert result.proof_method == "complete-aiger-gia"
     artifacts = dict(result.artifact_sha256)
@@ -143,7 +137,7 @@ def test_native_module_export_preserves_the_complete_original_mapping(
     if binary:
         case = SynthesisCase("heaviside", 8, 4)
         selected = tmp_path / "selected-export"
-        run_function_synthesis(case, selected, tools)
+        run_function_synthesis(case, selected, tools, synthesis_timeout=time_limit(240))
     baseline = tmp_path / "original-export"
     baseline.mkdir()
     (baseline / "unit.v").write_bytes((selected / "unit.v").read_bytes())
@@ -152,9 +146,9 @@ def test_native_module_export_preserves_the_complete_original_mapping(
         [str(tools.yosys), "-Q", "-T", "-s", "flow.ys"],
         baseline,
         baseline / "yosys.log",
-        timeout=30,
+        timeout=time_limit(30),
     )
-    check_mapped_equivalence(case, baseline, tools, timeout=30)
+    check_mapped_equivalence(case, baseline, tools, timeout=time_limit(30))
     old = read_function_synthesis_measurement(case, baseline, tools)
     new = read_function_synthesis_measurement(case, selected, tools)
     assert old.resources == new.resources
@@ -246,7 +240,7 @@ def test_existing_export_acquisition_is_not_overwritten(export_case: ExportCase)
     case, root, tools = export_case
     before = _snapshot(root)
     with pytest.raises(FileExistsError):
-        export_complete_aigers(case, root, tools, timeout=90)
+        export_complete_aigers(case, root, tools, timeout=time_limit(60, ceiling=90))
     assert _snapshot(root) == before
 
 
@@ -254,10 +248,10 @@ def test_actual_physical_export_preserves_both_independent_binary_operands(
     tmp_path: Path,
 ) -> None:
     """Qualify the complete sixteen-input/eight-output native binary export and immutable reader."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     case = SynthesisCase("heaviside", 8, 4)
     root = tmp_path / "binary"
-    result = run_function_synthesis(case, root, tools)
+    result = run_function_synthesis(case, root, tools, synthesis_timeout=time_limit(240))
     assert result.to_dict()["proof"] == {
         "status": "equivalent",
         "method": "complete-aiger",
@@ -284,7 +278,7 @@ def test_real_native_export_input_change_is_refused_after_actual_execution(
 
     def change_original() -> None:
         """Append a semantically harmless source comment during the actual acquisition."""
-        while not stop.wait(0.001):
+        while not stop.wait(time_limit(0.001, ceiling=0.02)):
             if (tmp_path / "export.command.json").exists():
                 with (tmp_path / "unit.v").open("a") as stream:
                     stream.write("\n// actual original input changed during native acquisition\n")
@@ -297,10 +291,10 @@ def test_real_native_export_input_change_is_refused_after_actual_execution(
         error = FileExistsError if existing else ValueError
         message = None if existing else "inputs changed during their acquisition"
         with pytest.raises(error, match=message):
-            export_complete_aigers(case, tmp_path, tools, timeout=90)
+            export_complete_aigers(case, tmp_path, tools, timeout=time_limit(60, ceiling=90))
     finally:
         stop.set()
-        worker.join(timeout=2)
+        worker.join(timeout=time_limit(2))
     assert not worker.is_alive()
     if existing:
         assert not changed.is_set() and not (tmp_path / "export.command.json").exists()
@@ -315,7 +309,7 @@ def test_actual_export_keeps_direct_blackbox_models_and_native_port_directions(
     tmp_path: Path,
 ) -> None:
     """Retain the exact LUT model and top graph while excluding unrelated native modules."""
-    tools = SynthesisToolchain.inspect(tmp_path / "inspection")
+    tools = SynthesisToolchain.inspect(tmp_path / "inspection", timeout=time_limit(30))
     (tmp_path / "unit.v").write_text(
         "module function_unit(input [5:0] argument0, output result);\n"
         "LUT6 #(.INIT(64'h123456789abcdef0)) mapped_cell(\n"
@@ -335,7 +329,7 @@ def test_actual_export_keeps_direct_blackbox_models_and_native_port_directions(
         [str(tools.yosys), "-Q", "-T", "flow.ys"],
         tmp_path,
         tmp_path / "native.log",
-        timeout=10,
+        timeout=time_limit(10),
     )
     selected = json.loads((tmp_path / "selected.json").read_text())["modules"]
     restored = json.loads((tmp_path / "restored.json").read_text())["modules"]

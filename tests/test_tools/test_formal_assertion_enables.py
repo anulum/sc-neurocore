@@ -18,6 +18,7 @@ import pytest
 
 from tests.formal_native_evidence_support import collect_native
 from tools.formal_assertion_enables import enable_model
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +38,7 @@ def prepared(tmp_path_factory: pytest.TempPathFactory) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=15,
+        timeout=time_limit(15),
     )
     return target.read_text()
 

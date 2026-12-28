@@ -34,6 +34,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import (
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
+from tools.host_limits import time_limit
 
 
 def _fhn() -> EquationNeuron:
@@ -81,11 +82,15 @@ def _traces(
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(
@@ -104,11 +109,11 @@ def _traces(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     return rtl, c
@@ -178,11 +183,11 @@ def test_rust_kernel_equals_c(method: str) -> None:
             ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
             check=True,
             capture_output=True,
-            timeout=300,
+            timeout=time_limit(300),
         )
         rust = _rows(
             subprocess.run(
-                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     _rtl, c = _traces(neuron, 0.6, 200, 16, 8)
@@ -214,6 +219,7 @@ class TestOtherMethods:
         """The derivative of w reads v at its committed next value; the trace differs from Euler."""
 
         def coupled(method: str) -> EquationNeuron:
+            """Use the selected integrator on two mutually dependent state equations."""
             return EquationNeuron(
                 equations={"v": "-0.5*v + I - w", "w": "0.4*v - 0.2*w"},
                 state={"v": 0.0, "w": 0.0},
@@ -271,11 +277,15 @@ def _macro_rows(
             ["iverilog", "-g2012", "-o", str(tmp / "s"), str(tmp / "m.v"), str(tmp / "tb.v")],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=time_limit(120),
             ).stdout
         )
         (tmp / "m.c").write_text(generate_bittrue_kernel_from_neuron(neuron, "m") + "\n" + main)
@@ -291,11 +301,11 @@ def _macro_rows(
             ],
             check=True,
             capture_output=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         c = _rows(
             subprocess.run(
-                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=time_limit(60)
             ).stdout
         )
     return rtl[substeps - 1 :: substeps], c
@@ -356,7 +366,7 @@ class TestSubsteps:
     def test_prev_alias_is_the_macro_step_entry_state(self, substeps: int) -> None:
         """``x < x_prev`` compares a macro step's exit with its entry in RTL, C and Rust.
 
-        RIGOR review 275: with two sub-steps EquationNeuron.step compares the macro step's
+        With two sub-steps EquationNeuron.step compares the macro step's
         exit with its entry; the RTL and kernels compared with the penultimate sub-step.
         ``x -> 1 - x`` returns to its entry value after two sub-steps, so Python never spikes;
         the RTL compared with the penultimate sub-step and spiked once. One sub-step is the
@@ -383,11 +393,15 @@ class TestSubsteps:
                     ["rustc", "-C", "overflow-checks=on", "-o", str(tmp / "r"), str(tmp / "m.rs")],
                     check=True,
                     capture_output=True,
-                    timeout=300,
+                    timeout=time_limit(300),
                 )
                 rust = _rows(
                     subprocess.run(
-                        [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+                        [str(tmp / "r")],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=time_limit(60),
                     ).stdout
                 )
             assert rust == python

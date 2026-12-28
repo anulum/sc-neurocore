@@ -18,6 +18,7 @@ import pytest
 from tools.function_synthesis_netlist import Netlist
 from tools.function_synthesis_structural_proof import compare_word_structure
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 StructuralCase = tuple[Netlist, SynthesisToolchain]
 
@@ -26,7 +27,7 @@ StructuralCase = tuple[Netlist, SynthesisToolchain]
 def structural_case(tmp_path_factory: pytest.TempPathFactory) -> StructuralCase:
     """Acquire an actual conditional eight-bit function without folding its variable selector."""
     root = tmp_path_factory.mktemp("actual-structural-mux")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         "module function_unit(input [7:0] argument0, output [7:0] result);\n"
         "assign result = argument0[0] ? argument0 : 8'd3;\nendmodule\n"
@@ -35,7 +36,9 @@ def structural_case(tmp_path_factory: pytest.TempPathFactory) -> StructuralCase:
         "read_verilog unit.v\nhierarchy -check -top function_unit\n"
         "proc\nopt_clean\nwrite_json unit.json\n"
     )
-    tools.run([str(tools.yosys), "-Q", "-T", "flow.ys"], root, root / "native.log", timeout=90)
+    tools.run(
+        [str(tools.yosys), "-Q", "-T", "flow.ys"], root, root / "native.log", timeout=time_limit(90)
+    )
     return Netlist.read(root / "unit.json"), tools
 
 
@@ -106,9 +109,9 @@ def test_native_mux_width_reduction_preserves_only_equal_output_bits(
 
     Parameters
     ----------
-    structural_case : tuple
+    structural_case : StructuralCase
         Actual native toolchain acquired by the owning fixture.
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Private native RTL, netlists and complete comparison artifacts.
     change : str
         Equal behavior or a changed selector, true input or false input.
@@ -140,7 +143,7 @@ def test_native_mux_width_reduction_preserves_only_equal_output_bits(
             [str(tools.yosys), "-Q", "-T", f"{name}.ys"],
             tmp_path,
             tmp_path / f"{name}.log",
-            timeout=90,
+            timeout=time_limit(90),
         )
     original = Netlist.read(tmp_path / "original.json")
     candidate = Netlist.read(tmp_path / "candidate.json")
@@ -172,7 +175,10 @@ def test_actual_oversized_argument_is_refused_before_structural_allocation(
         "read_verilog wide.v\nhierarchy -check -top function_unit\nwrite_json wide.json\n"
     )
     tools.run(
-        [str(tools.yosys), "-Q", "-T", "wide.ys"], tmp_path, tmp_path / "wide.log", timeout=90
+        [str(tools.yosys), "-Q", "-T", "wide.ys"],
+        tmp_path,
+        tmp_path / "wide.log",
+        timeout=time_limit(90),
     )
     module = Netlist.read(tmp_path / "wide.json")
     proof = tmp_path / "refused-budget"
@@ -201,7 +207,7 @@ def test_actual_many_word_interface_cannot_exceed_the_structural_node_budget(
         [str(tools.yosys), "-Q", "-T", "many-inputs.ys"],
         tmp_path,
         tmp_path / "many-inputs.log",
-        timeout=90,
+        timeout=time_limit(90),
     )
     module = Netlist.read(tmp_path / "many-inputs.json")
     proof = tmp_path / "refused-capacity"

@@ -19,11 +19,12 @@ import pytest
 from sc_neurocore.compiler import function_units as fu
 from sc_neurocore.compiler.function_unit_ir import emit_c, emit_verilog
 from sc_neurocore.compiler.function_unit_programs import program
+from tools.host_limits import time_limit
 
 
 def _run(command: list[str]) -> str:
     """Run a real native tool and retain its diagnostics when it refuses the input."""
-    result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=time_limit(120))
     assert result.returncode == 0, result.stderr
     return result.stdout
 

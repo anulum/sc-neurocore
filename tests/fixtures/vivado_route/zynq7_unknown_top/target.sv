@@ -489,13 +489,19 @@ wire signed [DATA_WIDTH-1:0] dv_in;
 wire signed [DATA_WIDTH-1:0] v_next;
 
 
-// Compute (V_REST - v) * leak_k
-assign leak_mul = (V_REST - v_reg) * leak_k;
-assign dv_leak  = leak_mul >>> FRACTION;
-
-// Compute I_t * gain_k
+// Subtract in the product width. The rest-to-voltage difference can
+// exceed a signed DATA_WIDTH value even when both operands fit.
+wire signed [2*DATA_WIDTH-1:0] rest_wide = {{DATA_WIDTH{V_REST[DATA_WIDTH-1]}}, V_REST};
+wire signed [2*DATA_WIDTH-1:0] voltage_wide = {{DATA_WIDTH{v_reg[DATA_WIDTH-1]}}, v_reg};
+assign leak_mul = (rest_wide - voltage_wide) * leak_k;
 assign in_mul = I_t * gain_k;
-assign dv_in  = in_mul >>> FRACTION;
+
+// Shift the signed products before wrapping each increment to the
+// membrane width. Overflow is discarded, as in the voltage sum.
+wire [DATA_WIDTH-1:0] unused_leak_overflow;
+wire [DATA_WIDTH-1:0] unused_input_overflow;
+assign {unused_leak_overflow, dv_leak} = leak_mul >>> FRACTION;
+assign {unused_input_overflow, dv_in} = in_mul >>> FRACTION;
 
 // v_next includes noise
 assign v_next = v_reg + dv_leak + dv_in + noise_in;
@@ -608,18 +614,27 @@ wire [DATA_WIDTH-1:0] rnd_value;
 assign rnd_value = {{(DATA_WIDTH-LFSR_WIDTH){1'b0}}, lfsr_reg};
 
 
+// A run index decorrelates resets modulo the width of the LFSR.
+// In particular the upper half of a 32-bit index does not affect a
+// 16-bit encoder, and a 32-bit encoder uses the whole index.
+wire [LFSR_WIDTH-1:0] reset_index;
+generate
+    if (LFSR_WIDTH < 32) begin : NARROW_INDEX
+        wire [31:LFSR_WIDTH] unused_index_high;
+        assign {unused_index_high, reset_index} = t_index;
+    end else begin : FULL_INDEX
+        assign reset_index = t_index[LFSR_WIDTH-1:0];
+    end
+endgenerate
+wire [LFSR_WIDTH-1:0] indexed_seed = SEED_INIT ^ reset_index;
+
 // ----------------------------------------------------------------
 // Sequential logic
 // ----------------------------------------------------------------
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-        // Use per-instance SEED_INIT to ensure each encoder starts from
-        // a distinct LFSR state.  XOR with t_index allows additional
-        // run-to-run variation when t_index is driven to a non-zero value
-        // before reset de-assertion.
-        lfsr_reg <= (SEED_INIT ^ t_index[LFSR_WIDTH-1:0]) != {LFSR_WIDTH{1'b0}}
-                  ? (SEED_INIT ^ t_index[LFSR_WIDTH-1:0])
-                  : SEED_INIT;
+        // The all-zero state would stop the LFSR.
+        lfsr_reg <= indexed_seed != {LFSR_WIDTH{1'b0}} ? indexed_seed : SEED_INIT;
         bit_out <= 1'b0;
     end else begin
         // Advance LFSR

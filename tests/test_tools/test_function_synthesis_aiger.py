@@ -26,6 +26,7 @@ from tools.function_synthesis_aiger import (
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_toolchain import SynthesisToolchain
 from tools.function_synthesis_yosys import run_function_synthesis
+from tools.host_limits import time_limit
 
 AigCase = tuple[Path, SynthesisToolchain, AigerInterface]
 
@@ -34,8 +35,10 @@ AigCase = tuple[Path, SynthesisToolchain, AigerInterface]
 def aig_case(tmp_path_factory: pytest.TempPathFactory) -> AigCase:
     """Acquire a real complete zero-cell function and explicit native comparison receipts."""
     root = tmp_path_factory.mktemp("actual-aiger")
-    tools = SynthesisToolchain.inspect(root / "inspection")
-    run_function_synthesis(SynthesisCase("floor", 8, 0), root / "original", tools)
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
+    run_function_synthesis(
+        SynthesisCase("floor", 8, 0), root / "original", tools, synthesis_timeout=time_limit(240)
+    )
     proof = root / "native"
     proof.mkdir()
     for name in ["reference.aig", "candidate.aig"]:
@@ -45,7 +48,12 @@ def aig_case(tmp_path_factory: pytest.TempPathFactory) -> AigCase:
         frozenset(f"result[{index}]" for index in range(8)),
     )
     prove_aiger_equivalence(
-        proof / "reference.aig", proof / "candidate.aig", interface, tools, proof, timeout=90
+        proof / "reference.aig",
+        proof / "candidate.aig",
+        interface,
+        tools,
+        proof,
+        timeout=time_limit(60, ceiling=90),
     )
     return proof, tools, interface
 
@@ -171,7 +179,9 @@ def test_native_export_paths_are_distinct_local_names(aig_case: AigCase, tmp_pat
     reference = root / "reference.aig"
     for candidate in [reference, tmp_path / "outside.aig", root / "unsafe;candidate.aig"]:
         with pytest.raises(ValueError, match="distinct local"):
-            prove_aiger_equivalence(reference, candidate, interface, tools, root, timeout=90)
+            prove_aiger_equivalence(
+                reference, candidate, interface, tools, root, timeout=time_limit(60, ceiling=90)
+            )
 
 
 def test_real_connected_output_fault_has_a_native_negative_verdict(
@@ -190,7 +200,10 @@ def test_real_connected_output_fault_has_a_native_negative_verdict(
         "check -assert\nwrite_aiger -symbols candidate.aig\n"
     )
     tools.run(
-        [str(tools.yosys), "-Q", "-T", "flow.ys"], tmp_path, tmp_path / "synthesis.log", timeout=90
+        [str(tools.yosys), "-Q", "-T", "flow.ys"],
+        tmp_path,
+        tmp_path / "synthesis.log",
+        timeout=time_limit(90),
     )
     with pytest.raises(ValueError, match="not proved"):
         prove_aiger_equivalence(
@@ -199,7 +212,7 @@ def test_real_connected_output_fault_has_a_native_negative_verdict(
             interface,
             tools,
             tmp_path,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
         )
     assert "Networks are NOT EQUIVALENT" in (tmp_path / "equivalence.log").read_text()
 
@@ -254,7 +267,7 @@ def test_actual_native_acquisition_tampering_is_refused(
             interface,
             tools,
             tmp_path,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
         )
     assert changed
     if target == "candidate-export":

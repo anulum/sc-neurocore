@@ -366,7 +366,12 @@ def test_tool_versions_that_cannot_answer_in_time_leave_the_toolchain_undetermin
     from tests.test_ir_equivalence import _COMPOSED_DENSE
 
     target = tmp_path / "target.sv"
-    result = run_ecp5_feedback(_graph(_COMPOSED_DENSE), target, clock_mhz=50, timeout_seconds=1e-9)
+    result = run_ecp5_feedback(
+        _graph(_COMPOSED_DENSE),
+        target,
+        clock_mhz=50,
+        timeout_seconds=1e-9,  # expires: record an incomplete route
+    )
     (check,) = result["checks"]
     assert check["name"] == "toolchain" and check["verdict"] == UNDETERMINED
     if _tools_installed():
@@ -411,18 +416,18 @@ def _record(
 
     Parameters
     ----------
-    report : object
+    report : Any
         The router report, recorded or altered.
-    estimate : dict
+    estimate : dict[str, Any]
         The emitter's report: the part's budgets and the calibrated bounds.
-    versions : dict
+    versions : dict[str, str]
         The tool version lines the run reports.
-    clock : int
+    clock : int, default=50
         The routing constraint in MHz.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The completed route result.
     """
     return record_ecp5_run({"checks": []}, estimate, versions, report, clock_mhz=clock)
@@ -433,14 +438,14 @@ def _named(result: dict[str, Any], name: str) -> dict[str, Any]:
 
     Parameters
     ----------
-    result : dict
+    result : dict[str, Any]
         A completed route result.
     name : str
         The check's name.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         That check.
     """
     matches: list[dict[str, Any]] = [c for c in result["checks"] if c["name"] == name]

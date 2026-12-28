@@ -8,10 +8,8 @@
 
 """``random_precision="exact"`` lowers ``randn()`` with 60-bit internals.
 
-RIGOR NEURO-8AE-NORMAL-01 asked for half an LSB at high fractions; the standard
-unit (30-bit internals) is within 0.5 LSB + ``2**-24``, many LSB at Q3.29. The
-exact mode, chosen by the owner as an option beside the standard one, rounds once
-from a transform within ``2**-45`` of the exact value. These cases measure that
+The standard unit uses 30-bit internals. Its error bound is 0.5 LSB + ``2**-24``, many LSB at Q3.29. The
+exact mode rounds once from a transform within ``2**-45`` of the exact value. These cases measure that
 bound, check that the integer program equals the reference, that the RTL, the C
 kernel (UBSan) and the Rust kernel (overflow checks) equal both, and that the
 standard mode is unchanged. Toolchain cases skip without Icarus, gcc or rustc.
@@ -37,6 +35,7 @@ from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import HAS_COSIM, HAS_RUST, _c_main, _rows, _rust_main, _testbench
+from tools.host_limits import time_limit
 
 
 def _words() -> list[tuple[int, int]]:
@@ -118,7 +117,9 @@ def test_the_standard_mode_is_unchanged_and_the_contract_names_the_mode() -> Non
 
 def _run(cmd: list[str]) -> str:
     """Run a toolchain command and return its stdout."""
-    return subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300).stdout
+    return subprocess.run(
+        cmd, check=True, capture_output=True, text=True, timeout=time_limit(300)
+    ).stdout
 
 
 @pytest.mark.skipif(not HAS_COSIM, reason="Icarus Verilog / gcc not available")

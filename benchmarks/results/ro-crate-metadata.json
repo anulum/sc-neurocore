@@ -4955,9 +4955,9 @@
       "@id": "local_rust_2026-11-20_fpga_compound_ir.json",
       "@type": "File",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json",
-      "contentSize": "91571",
+      "contentSize": "91591",
       "encodingFormat": "application/json",
-      "sha256": "5d46b57a4f3c5e4b9374ca38b9041e377d672c761918bdce66c2d8029c4f2ae8",
+      "sha256": "b43b27fef362083cffc971310f6bd59c3e8c67ee3289f2b19afab94cce2ac037",
       "description": "Record of the benchmark compound_ir_compile"
     },
     {

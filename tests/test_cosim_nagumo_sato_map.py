@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Nagumo–Sato Q16.16 co-simulation
 
+"""Compare Q16.16 Nagumo-Sato state and event updates with a fixed-point recurrence."""
+
 from __future__ import annotations
 
 import re
@@ -17,6 +19,7 @@ import pytest
 
 from sc_neurocore.neurons.models.nagumo_sato_map_neuron import NagumoSatoMapNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_nagumo_sato_map.v"
@@ -24,10 +27,12 @@ SCALE = 1 << 16
 
 
 def _saturate(value: int) -> int:
+    """Clamp the quantized state to a signed 32-bit word."""
     return max(-(1 << 31), min((1 << 31) - 1, value))
 
 
 def _fixed_trace(current: list[int]) -> list[tuple[int, int]]:
+    """Apply the quantized Nagumo-Sato recurrence to the drive sequence."""
     y = 6554
     rows = []
     for drive in current:
@@ -37,10 +42,12 @@ def _fixed_trace(current: list[int]) -> list[tuple[int, int]]:
 
 
 def _literal(value: int) -> str:
+    """Render the signed Q16.16 drive for the simulation bench."""
     return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
 
 def _rtl_trace(current: list[int]) -> list[tuple[int, int]]:
+    """Collect the map outputs after clocking each input through Icarus."""
     assignments = "\n".join(
         f"    I_t = {_literal(value)}; @(posedge clk); #1; "
         f'$display("NS_TRACE %0d %0d", spike_out, y_out);'
@@ -72,10 +79,10 @@ endmodule
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         run = subprocess.run(
-            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=30
+            ["vvp", str(output)], check=True, capture_output=True, text=True, timeout=time_limit(30)
         )
     return [
         (int(event), int(y))
@@ -85,6 +92,7 @@ endmodule
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog unavailable")
 def test_q1616_is_bit_exact_to_quantized_source_equation() -> None:
+    """Require every quantized update to match the independently computed word."""
     current = [round((0.05 * ((index % 7) - 3)) * SCALE) for index in range(64)]
     observed = _rtl_trace(current)
     expected = _fixed_trace(current)

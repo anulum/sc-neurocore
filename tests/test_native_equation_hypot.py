@@ -27,6 +27,7 @@ from tests.engine_requirement import require_engine
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
 from tests.test_native_equation_discrete_functions import _graded_traces
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -151,10 +152,10 @@ def test_native_norm_replays_and_runs_against_the_clocked_compiler(
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     actual = subprocess.run(
-        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=90
+        ["vvp", str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
     )
     observations = [line for line in actual.stdout.splitlines() if line.startswith("OBS ")]
     assert len(observations) == len(steps)
@@ -183,9 +184,11 @@ def test_portable_cpp_norm_survives_large_and_tiny_floating_coordinates(tmp_path
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
-    result = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=90)
+    result = subprocess.run(
+        [str(binary)], check=True, capture_output=True, text=True, timeout=time_limit(90)
+    )
     assert [float(x) for x in result.stdout.split()] == pytest.approx(
         [math.hypot(a, b) for a, b in pairs], rel=1e-15, abs=0
     )

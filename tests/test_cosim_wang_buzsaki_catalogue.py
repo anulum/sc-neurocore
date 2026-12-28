@@ -22,6 +22,7 @@ import pytest
 from sc_neurocore.compiler.testbench_gen import generate_testbench
 from sc_neurocore.neurons.models import WangBuzsakiNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_wang_buzsaki.v"
@@ -29,6 +30,7 @@ MODULE = "sc_wang_buzsaki"
 
 
 def _compiler_rtl() -> str:
+    """Emit the Wang-Buzsáki schema with the committed word geometry."""
     rtl = UniversalNeuron.from_schema("wang_buzsaki").to_verilog(
         module_name=MODULE,
         data_width=32,
@@ -69,14 +71,14 @@ def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         completed = subprocess.run(
             ["vvp", str(output_path)],
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
     match = re.search(r"(\d+) spikes", completed.stdout)
     assert match is not None, completed.stdout
@@ -117,7 +119,7 @@ def test_yosys_synthesises_committed_rtl(tmp_path: Path) -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     assert completed.returncode == 0, completed.stderr
     module = json.loads((tmp_path / "statistics.json").read_text())["modules"][f"\\{MODULE}"]

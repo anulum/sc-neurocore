@@ -18,6 +18,8 @@ import subprocess
 
 import pytest
 
+from tools.host_limits import time_limit
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -112,7 +114,7 @@ endmodule
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=True,
     )
     assert build.stderr == "", build.stderr
@@ -121,7 +123,7 @@ endmodule
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=True,
     )
     assert run.stderr == "", run.stderr
@@ -166,12 +168,16 @@ def test_nonpositive_input_count_reports_configuration_error(
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
         check=True,
     )
     assert build.stderr == "", build.stderr
     run = subprocess.run(
-        ["vvp", str(executable)], capture_output=True, text=True, timeout=30, check=False
+        ["vvp", str(executable)],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(30),
+        check=False,
     )
     assert run.returncode != 0
     assert "sc_dotproduct_to_current: N_INPUTS must be positive" in run.stdout + run.stderr

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestQ1616Precision from former test_cosim_hindmarsh_rose.py
 
-"""Focused suite: TestQ1616Precision from former test_cosim_hindmarsh_rose.py."""
+"""Compare Hindmarsh-Rose Q16.16 output with its source and check catalogue synthesis."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from tests.cosim_support import (
     HAS_IVERILOG,
 )
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RTL = _ROOT / "hdl/formal/catalogue/sc_hindmarsh_rose.v"
@@ -41,7 +42,7 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr
 

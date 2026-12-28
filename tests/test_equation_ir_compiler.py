@@ -25,6 +25,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import parse_ir
+from tools.host_limits import time_limit
 
 
 def test_public_equation_reports_native_scalar_port_width_limit() -> None:
@@ -159,10 +160,10 @@ def test_native_equation_preserves_admitted_quotients_and_source_guards(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     observed = subprocess.run(
-        ["vvp", str(exe)], capture_output=True, text=True, check=True, timeout=60
+        ["vvp", str(exe)], capture_output=True, text=True, check=True, timeout=time_limit(60)
     )
     assert "OBS guarded" in observed.stdout
 

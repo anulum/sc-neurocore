@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Terman-Wang Q16.16 co-simulation and synthesis tests
 
-"""Focused suite: TestQ1616Precision from former test_cosim_terman_wang.py."""
+"""Compare Terman-Wang Q16.16 output with its source and check catalogue synthesis."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from tests.cosim_terman_wang_support import (
     _verilog_spike_count_q1616,
 )
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RTL = _ROOT / "hdl/formal/catalogue/sc_terman_wang.v"
@@ -29,6 +30,7 @@ _SBY = _ROOT / "hdl/formal/catalogue/sc_terman_wang.sby"
 
 
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Check that Yosys can synthesize the Terman-Wang catalogue module."""
     completed = subprocess.run(
         [
             require_executable("yosys"),
@@ -40,7 +42,7 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -58,7 +60,7 @@ def test_symbiyosys_proves_the_committed_reset_contract(tmp_path: Path) -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     status = (output / "status").read_text(encoding="utf-8").split()

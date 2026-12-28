@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — committed Morris-Lecar RTL evidence
 
+"""Check Morris-Lecar generation, proof inputs, bounded firing and synthesis."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,6 +21,7 @@ import pytest
 from sc_neurocore.compiler.testbench_gen import generate_testbench
 from sc_neurocore.neurons.models import MorrisLecarNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "hdl/formal/catalogue/sc_morris_lecar.v"
@@ -27,6 +30,7 @@ MODULE = "sc_morris_lecar"
 
 
 def _compiler_rtl() -> str:
+    """Generate the Morris-Lecar channel model at catalogue precision."""
     rtl = UniversalNeuron.from_schema("morris_lecar").to_verilog(
         module_name=MODULE,
         data_width=32,
@@ -36,10 +40,12 @@ def _compiler_rtl() -> str:
 
 
 def test_committed_rtl_is_the_current_q1616_compiler_lowering() -> None:
+    """Require a new compiler run to reproduce the committed Morris-Lecar RTL."""
     assert RTL.read_text(encoding="utf-8") == _compiler_rtl()
 
 
 def test_formal_harness_pins_the_receipt_protocol() -> None:
+    """Check the protocol assumptions bound into the formal harness."""
     harness = FORMAL.read_text(encoding="utf-8")
     assert "assume (!rst_n);" in harness
     assert "assume (rst_n);" in harness
@@ -48,6 +54,7 @@ def test_formal_harness_pins_the_receipt_protocol() -> None:
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog is required")
 def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
+    """Measure the event count over the same source and RTL stimulus window."""
     steps = 3000
     source = MorrisLecarNeuron()
     source_spikes = sum(source.step(100.0) for _ in range(steps))
@@ -70,14 +77,14 @@ def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
         completed = subprocess.run(
             ["vvp", str(output_path)],
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=time_limit(60),
         )
     match = re.search(r"(\d+) spikes", completed.stdout)
     assert match is not None, completed.stdout
@@ -87,6 +94,7 @@ def test_committed_rtl_matches_the_bounded_source_event_count() -> None:
 
 @pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required")
 def test_yosys_synthesises_committed_rtl() -> None:
+    """Synthesize the Morris-Lecar circuit and check the resulting netlist."""
     completed = subprocess.run(
         [
             "yosys",
@@ -98,6 +106,6 @@ def test_yosys_synthesises_committed_rtl() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
     )
     assert completed.returncode == 0, completed.stderr

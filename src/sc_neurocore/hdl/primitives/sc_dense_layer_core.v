@@ -126,14 +126,14 @@ end
 // Reset restores declared seeds independently of the run counter.
 // Bitstream encoders for x_inputs
 // ----------------------------------------------------------------
-// Each encoder receives a unique SEED_INIT derived from a prime-stride
-// sequence so that LFSRs start in distinct states and produce
-// decorrelated bitstreams even when x_value inputs are identical.
+// The seed strides are evaluated at elaboration. Keep the low 16 bits
+// for the LFSR even when the channel number carries into bit 16.
 generate
     for (i = 0; i < N_INPUTS; i = i + 1) begin : ENC
+        localparam [31:0] CHANNEL_SEED = 32'h0000ACE1 + i * 7;
         sc_bitstream_encoder #(
             .DATA_WIDTH(DATA_WIDTH),
-            .SEED_INIT (16'hACE1 + i * 7)   // prime stride per input channel
+            .SEED_INIT (CHANNEL_SEED[15:0])
         ) u_encoder (
             .clk        (clk),
             .rst_n      (rst_n),
@@ -153,9 +153,10 @@ endgenerate
 // encoders AND from each other.
 generate
     for (i = 0; i < N_INPUTS; i = i + 1) begin : W_ENC
+        localparam [31:0] CHANNEL_SEED = 32'h0000BEEF + i * 13;
         sc_bitstream_encoder #(
             .DATA_WIDTH(DATA_WIDTH),
-            .SEED_INIT (16'hBEEF + i * 13)  // different base + prime stride
+            .SEED_INIT (CHANNEL_SEED[15:0])
         ) u_w_encoder (
             .clk        (clk),
             .rst_n      (rst_n),
@@ -199,8 +200,8 @@ sc_dotproduct_to_current #(
 // Noise input bus — one wire per neuron (tie to 0 for deterministic mode,
 // or connect to an external noise generator for stochastic operation).
 wire signed [DATA_WIDTH-1:0] noise_bus [0:N_NEURONS-1];
-// Debug: per-neuron membrane potential
-wire signed [DATA_WIDTH-1:0] v_out_bus [0:N_NEURONS-1];
+// The trace bench reads each voltage. Only spikes leave this layer.
+wire signed [DATA_WIDTH-1:0] unused_v_out_bus [0:N_NEURONS-1];
 
 generate
     for (i = 0; i < N_NEURONS; i = i + 1) begin : LIFs
@@ -218,7 +219,7 @@ generate
             .I_t      (I_t),
             .noise_in (noise_bus[i]),
             .spike_out(neuron_spikes_t[i]),
-            .v_out    (v_out_bus[i])
+            .v_out    (unused_v_out_bus[i])
         );
     end
 endgenerate

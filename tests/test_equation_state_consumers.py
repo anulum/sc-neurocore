@@ -18,6 +18,7 @@ from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_pr
 from sc_neurocore.compiler.equation_compiler import generate_testbench
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tools.host_limits import time_limit
 
 
 def test_generated_testbench_observes_held_state_from_the_same_authored_model(
@@ -33,10 +34,15 @@ def test_generated_testbench_observes_held_state_from_the_same_authored_model(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
-        ["vvp", str(binary)], cwd=tmp_path, capture_output=True, text=True, check=True, timeout=60
+        ["vvp", str(binary)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(60),
     )
     assert "Final held = 128 " in result.stdout
     assert "Final v = 192 " in result.stdout
@@ -83,10 +89,10 @@ def test_adaptive_wrapper_exports_the_authoritative_held_state_and_event_reset(
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=60
+        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=time_limit(60)
     )
     assert "OBS adaptive held-state" in result.stdout
 
@@ -115,7 +121,7 @@ def test_public_compile_command_emits_a_runnable_partial_state_model_and_testben
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     binary = tmp_path / "run"
     subprocess.run(
@@ -132,10 +138,15 @@ def test_public_compile_command_emits_a_runnable_partial_state_model_and_testben
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     result = subprocess.run(
-        ["vvp", str(binary)], cwd=tmp_path, capture_output=True, text=True, check=True, timeout=60
+        ["vvp", str(binary)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=time_limit(60),
     )
     assert "Final held = 128 " in result.stdout
     assert "Final v = 384 " in result.stdout

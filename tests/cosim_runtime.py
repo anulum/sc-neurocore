@@ -18,6 +18,7 @@ from pathlib import Path
 
 from sc_neurocore.compiler.equation_compiler import generate_testbench
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 HAS_IVERILOG = shutil.which("iverilog") is not None
 
@@ -34,11 +35,13 @@ def simulate(verilog: str, tb: str, module_name: str) -> int:
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         if result.returncode != 0:
             raise RuntimeError(f"iverilog compile failed:\n{result.stderr}")
-        result = subprocess.run(["vvp", str(out_path)], capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            ["vvp", str(out_path)], capture_output=True, text=True, timeout=time_limit(30)
+        )
         if result.returncode != 0:
             raise RuntimeError(f"vvp simulation failed:\n{result.stderr}")
         match = re.search(r"(\d+) spikes", result.stdout)
@@ -156,7 +159,7 @@ def _verilog_spike_count(model_name: str, n_steps: int, current: float) -> int:
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         if result.returncode != 0:
             raise RuntimeError(f"iverilog compile failed:\n{result.stderr}")
@@ -166,7 +169,7 @@ def _verilog_spike_count(model_name: str, n_steps: int, current: float) -> int:
             ["vvp", str(out_path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=time_limit(30),
         )
         if result.returncode != 0:
             raise RuntimeError(f"vvp simulation failed:\n{result.stderr}")

@@ -46,6 +46,7 @@ from sc_neurocore.safety_cert._vivado_route_evidence import (
 )
 from sc_neurocore.safety_cert._vivado_runner import run_vivado
 from sc_neurocore.studio.resource_feedback import PASS, UNDETERMINED, VIOLATION, overall_verdict
+from tools.host_limits import time_limit
 
 FIXTURES = Path(__file__).parent / "fixtures" / "vivado_route"
 ZYNQ7, ZU3EG = "zynq7:xc7z020clg400-1", "zynq-ultrascale-plus:ZU3EG"
@@ -61,7 +62,7 @@ def _ran_bytes(root: Path, name: str, entry: dict[str, Any]) -> bytes:
         Case directory.
     name : str
         Input file name in the case.
-    entry : dict
+    entry : dict[str, Any]
         The file's capture entry, which must record the header normalisation.
 
     Returns
@@ -89,9 +90,12 @@ def _case(name: str) -> tuple[dict[str, Any], dict[str, bytes], dict[str, bytes]
 
     Returns
     -------
-    tuple
-        The capture record, the bytes Vivado ran as ``target.sv`` and ``route.tcl`` by name, and
-        each report by name.
+    record : dict[str, Any]
+        Capture metadata for this run.
+    inputs : dict[str, bytes]
+        Exact bytes of ``target.sv`` and ``route.tcl`` as read by Vivado.
+    reports : dict[str, bytes]
+        Each existing report by file name.
     """
     root = FIXTURES / name
     record = json.loads((root / "capture.json").read_text(encoding="utf-8"))
@@ -122,20 +126,20 @@ def _record(
     ----------
     target : str
         Zynq target of the run.
-    inputs : dict
+    inputs : dict[str, bytes]
         The run's exact inputs.
-    run : tuple or None
+    run : tuple[str | None, dict[str, bytes]] | None
         Failure diagnosis and reports, or None for an absent Vivado.
     directory : Path
         Packet directory that receives the files.
-    estimate : dict or None
-        Emitter estimate placed in the result; empty when None.
-    clock : int or None
-        Requested clock; the run's recorded clock when None.
+    estimate : dict[str, Any] | None, default=None
+        The result uses an empty estimate when this is None.
+    clock : int | None, default=None
+        Use the recorded clock when no frequency is requested.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The completed route result.
     """
     requested = clock if clock is not None else 100 if target == ZYNQ7 else 12
@@ -324,7 +328,7 @@ def _with_report(reports: dict[str, bytes], name: str, text: str) -> tuple[None,
 
     Parameters
     ----------
-    reports : dict
+    reports : dict[str, bytes]
         The recorded run's reports.
     name : str
         Report to replace.
@@ -333,8 +337,10 @@ def _with_report(reports: dict[str, bytes], name: str, text: str) -> tuple[None,
 
     Returns
     -------
-    tuple
-        No failure diagnosis, and the reports with the one replaced.
+    failure : None
+        The recorded run has no process error.
+    changed : dict[str, bytes]
+        The reports with the selected file replaced.
     """
     return None, {**reports, name: text.encode("utf-8")}
 
@@ -537,7 +543,7 @@ def test_calibrated_bounds_are_compared_only_for_the_same_tool_and_units(tmp_pat
 def test_the_runner_reports_vivado_s_real_exit_or_its_absence() -> None:
     """Real Vivado's exit for an unknown top comes back with no report; without Vivado, no run."""
     record, inputs, _ = _case("zynq7_unknown_top")
-    run = run_vivado(inputs, (record["part"], record["top"], "100"), _REPORTS, 900)
+    run = run_vivado(inputs, (record["part"], record["top"], "100"), _REPORTS, time_limit(900))
     if shutil.which("vivado") is None:
         assert run is None
         return
@@ -550,7 +556,12 @@ def test_the_runner_reports_vivado_s_real_exit_or_its_absence() -> None:
 def test_the_runner_stops_vivado_at_its_time_limit() -> None:
     """A real Vivado run that outlives its limit is stopped and reported by that limit."""
     record, inputs, _ = _case("zynq7_100mhz")
-    run = run_vivado(inputs, (record["part"], record["top"], "100"), _REPORTS, 1.0)
+    run = run_vivado(
+        inputs,
+        (record["part"], record["top"], "100"),
+        _REPORTS,
+        1.0,  # expires: stop an actual Vivado run
+    )
     if shutil.which("vivado") is None:
         assert run is None
         return
@@ -648,75 +659,78 @@ def test_the_route_record_carries_the_script_only_when_vivado_ran(
     assert route_record_fields(absent) == {"synthesis": absent["synthesis"]}
 
 
-def test_the_runner_reports_a_command_that_cannot_start(tmp_path: Path) -> None:
-    """A path that exists but is not executable is reported with the operating system's refusal.
-
-    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
-    not have, so its process handling is driven here with real processes.
+def test_the_runner_reports_a_command_that_cannot_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Distinguish losing execute permission after lookup from a missing Vivado.
 
     Parameters
     ----------
     tmp_path : Path
-        Holds the non-executable file and the run's log.
+        Isolated location of the launcher's private copy.
+    monkeypatch : pytest.MonkeyPatch
+        Keep command discovery inside the temporary directory.
     """
-    from sc_neurocore.safety_cert._vivado_runner import _execute
+    installed = shutil.which("vivado")
+    launcher = tmp_path / "vivado"
+    monkeypatch.setenv("PATH", str(tmp_path))
+    if installed is not None:
+        shutil.copy2(installed, launcher)
 
-    blocked = tmp_path / "vivado"
-    blocked.write_text("not a program\n", encoding="utf-8")
-    blocked.chmod(0o644)
-    failure = _execute([str(blocked)], tmp_path, 60)
+        def revoke_permission(event: str, args: tuple[object, ...]) -> None:
+            """Lose permission on this copy between discovery and the real exec."""
+            if event == "subprocess.Popen" and args[0] == str(launcher):
+                launcher.chmod(0o644)
+
+        revoke_permission.__dict__["__cantrace__"] = True
+        sys.addaudithook(revoke_permission)
+    run = run_vivado({"route.tcl": b"exit 0\n"}, (), ("vivado.log",), time_limit(60))
+    if installed is None:
+        assert run is None
+        return
+    assert run is not None
+    failure, reports = run
     assert failure is not None and "Permission denied" in failure
+    assert reports == {"vivado.log": b""}
 
 
-def test_the_runner_returns_a_real_process_exit_and_its_output_tail(tmp_path: Path) -> None:
-    """A clean exit is no failure; another exit status keeps the last 600 bytes of the output.
+def test_the_runner_returns_a_real_process_exit_and_its_output_tail() -> None:
+    """Read the Vivado build and keep the final 600 output bytes on a failed batch."""
+    script = b'puts "build=[version -short]"\nexit 0\n'
+    run = run_vivado({"route.tcl": script}, (), ("vivado.log",), time_limit(120))
+    if shutil.which("vivado") is None:
+        assert run is None
+        return
+    assert run is not None
+    failure, reports = run
+    assert failure is None
+    assert re.search(rb"^build=\d+\.\d+", reports["vivado.log"], re.MULTILINE)
 
-    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
-    not have, so its process handling is driven here with real processes.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Working directory and log of each run.
-    """
-    from sc_neurocore.safety_cert._vivado_runner import _execute
-
-    assert _execute([sys.executable, "-c", "print('routed')"], tmp_path, 120) is None
-    assert "routed" in (tmp_path / "vivado.log").read_text(encoding="utf-8").splitlines()
-    output = "x" * 700 + "tail\n"
-    script = f"import sys; sys.stdout.write({output!r}); sys.exit(3)"
-    failure = _execute([sys.executable, "-c", script], tmp_path, 120)
-    log = (tmp_path / "vivado.log").read_bytes()
+    script = b'puts "[string repeat x 700]tail"\nflush stdout\nexit 3\n'
+    run = run_vivado({"route.tcl": script}, (), ("vivado.log",), time_limit(120))
+    assert run is not None
+    failure, reports = run
+    log = reports["vivado.log"]
     assert len(log) > 600
     assert failure == f"Vivado exited 3: {log[-600:].decode('utf-8', errors='replace').strip()}"
-    assert failure.endswith("x" * 100 + "tail")
+    assert "x" * 100 + "tail" in failure
 
 
-def test_the_runner_stops_the_whole_process_group_at_its_limit(tmp_path: Path) -> None:
-    """At the limit the command and the process it started are both stopped.
-
-    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
-    not have, so its process handling is driven here with real processes.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Working directory and log of the run.
-    """
-    from sc_neurocore.safety_cert._vivado_runner import _execute
-
-    script = (
-        "import subprocess, sys, time; "
-        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)']); "
-        "print(f'child-pid={child.pid}', flush=True); time.sleep(600)"
-    )
-    assert (
-        _execute([sys.executable, "-c", script], tmp_path, 20.0) == "Vivado exceeded 20.0 seconds"
-    )
-    marker = re.search(r"child-pid=(\d+)", (tmp_path / "vivado.log").read_text(encoding="utf-8"))
+def test_the_runner_stops_the_whole_process_group_at_its_limit() -> None:
+    """Require a real Tcl child to start before the deadline and disappear with Vivado."""
+    script = b'set child [exec sleep 600 &]\nputs "child-pid=$child"\nflush stdout\nafter 600000\n'
+    seconds = time_limit(20, ceiling=120)
+    run = run_vivado({"route.tcl": script}, (), ("vivado.log",), seconds)
+    if shutil.which("vivado") is None:
+        assert run is None
+        return
+    assert run is not None
+    failure, reports = run
+    assert failure == f"Vivado exceeded {seconds} seconds"
+    marker = re.search(rb"child-pid=(\d+)", reports["vivado.log"])
     assert marker is not None
     child = int(marker.group(1))
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit(30)
     while time.monotonic() < deadline:
         try:
             os.kill(child, 0)

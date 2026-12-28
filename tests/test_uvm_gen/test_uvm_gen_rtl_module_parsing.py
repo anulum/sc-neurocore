@@ -24,8 +24,8 @@ from sc_neurocore.uvm_gen import (
     ScoreboardConfig,
     UVMGenerator,
 )
-from sc_neurocore.uvm_gen._rtl import _eval_sv_int
 from tools.benchmark_evidence_gate import tracked_files
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -63,11 +63,8 @@ endmodule
 
 
 def _lif_module() -> RTLModule:
+    """Parse a synchronous neuron header with signed inputs."""
     return RTLModule.from_verilog_source(_LIF_VERILOG)
-
-
-def _dense_module() -> RTLModule:
-    return RTLModule.from_verilog_source(_DENSE_VERILOG)
 
 
 class TestRTLModuleParsing:
@@ -142,7 +139,7 @@ class TestRTLModuleParsing:
 
     def test_dense_module(self) -> None:
         """Parse SystemVerilog logic ports from a dense-layer module header."""
-        rtl = _dense_module()
+        rtl = RTLModule.from_verilog_source(_DENSE_VERILOG)
         assert rtl.name == "sc_dense_layer_core"
         assert len(rtl.input_ports) == 1
         assert rtl.input_ports[0].name == "input_bus"
@@ -214,7 +211,7 @@ class TestRTLModuleParsing:
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert comp.returncode == 0, comp.stderr
         sim = subprocess.run(
@@ -222,7 +219,7 @@ class TestRTLModuleParsing:
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert sim.returncode == 0 and "PASS" in sim.stdout, sim.stderr
 
@@ -315,21 +312,30 @@ class TestRTLModuleParsing:
 
     def test_constant_expression_operators_bases_and_refusals(self) -> None:
         """Evaluate SystemVerilog integer literals, power, shifts, and fail-closed refusals."""
-        syms = {"W": 16, "Z": 0}
-        assert _eval_sv_int("+16'h00_10 - 4'b0011 + 8'o10 + 8'sd4", syms) == 16 - 3 + 8 + 4
-        assert _eval_sv_int("(W >> 2) << 1", syms) == 8
-        assert _eval_sv_int("2 ** 3 ** 2", syms) == 64
-        assert _eval_sv_int("-2 ** 2", syms) == 4
-        assert _eval_sv_int("-2 ** 3", syms) == -8
-        assert _eval_sv_int("9 ** 0 + 0 ** 5 + 1 ** 99 + (-1) ** 3 + (-1) ** 4", syms) == 2
-        assert _eval_sv_int("(-7 / 2) * 10 + (-7 % 2)", syms) == -31
-        assert _eval_sv_int(f"{(1 << 60) + 3} / 2", syms) == ((1 << 60) + 3) // 2
-        assert _eval_sv_int(f"{(1 << 62) + 1} / 1", syms) == (1 << 62) + 1
-        assert _eval_sv_int(f"{(1 << 62) + 1} % 3", syms) == ((1 << 62) + 1) % 3
-        assert _eval_sv_int("(~0 & 3) ^ (1 | 2)", syms) == 0
-        assert _eval_sv_int("(W > 8 && !Z) ? $clog2(1) : $clog2(9)", syms) == 0
-        assert _eval_sv_int("(W < 8 || Z != 0) ? 99 : $clog2(9)", syms) == 4
-        assert _eval_sv_int("(W <= 16) + (W >= 16) + (W == 16)", syms) == 3
+        # Ranges ending in 0 and 1 distinguish negative and positive bounds.
+        for expr, expected in [
+            ("+16'h00_10 - 4'b0011 + 8'o10 + 8'sd4", 16 - 3 + 8 + 4),
+            ("(W >> 2) << 1", 8),
+            ("2 ** 3 ** 2", 64),
+            ("-2 ** 2", 4),
+            ("-2 ** 3", -8),
+            ("9 ** 0 + 0 ** 5 + 1 ** 99 + (-1) ** 3 + (-1) ** 4", 2),
+            ("(-7 / 2) * 10 + (-7 % 2)", -31),
+            (f"{(1 << 60) + 3} / 2", ((1 << 60) + 3) // 2),
+            (f"{(1 << 62) + 1} / 1", (1 << 62) + 1),
+            (f"{(1 << 62) + 1} % 3", ((1 << 62) + 1) % 3),
+            ("(~0 & 3) ^ (1 | 2)", 0),
+            ("(W > 8 && !Z) ? $clog2(1) : $clog2(9)", 0),
+            ("(W < 8 || Z != 0) ? 99 : $clog2(9)", 4),
+            ("(W <= 16) + (W >= 16) + (W == 16)", 3),
+        ]:
+            module = RTLModule.from_verilog_source(
+                f"module m #(parameter W=16, Z=0, X={expr}) "
+                "(input wire [X:0] d, input wire [X:1] q); endmodule"
+            )
+            assert [p.width for p in module.ports] == [abs(expected) + 1, abs(expected - 1) + 1], (
+                expr
+            )
 
         for bad_expr, pattern in [
             ("   ", "Empty constant expression"),
@@ -351,7 +357,9 @@ class TestRTLModuleParsing:
             ("(1 << 64) + 1", "exceeds 2\\*\\*64"),
         ]:
             with pytest.raises(ValueError, match=pattern):
-                _eval_sv_int(bad_expr, syms)
+                RTLModule.from_verilog_source(
+                    f"module bad(d); input wire [{bad_expr}:0] d; endmodule"
+                )
 
     def test_power_grouped_params_unsigned_initialisers_nonansi_and_interface_refusal(
         self,

@@ -21,6 +21,7 @@ from tools.function_synthesis_dsp_proof import prove_primitive_residual, read_pr
 from tools.function_synthesis_exports import MAPPING_FLOW, module_json_flow
 from tools.function_synthesis_netlist import Netlist
 from tools.function_synthesis_toolchain import SynthesisToolchain
+from tools.host_limits import time_limit
 
 ResidualCase = tuple[Netlist, Netlist, SynthesisToolchain]
 
@@ -29,7 +30,7 @@ ResidualCase = tuple[Netlist, Netlist, SynthesisToolchain]
 def residual_case(tmp_path_factory: pytest.TempPathFactory) -> ResidualCase:
     """Acquire the real post-DSP and physical graphs from the same emitted sine unit."""
     root = tmp_path_factory.mktemp("actual-primitive-residual")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     (root / "unit.v").write_text(
         emit_function_unit_verilog("sin", data_width=8, fraction=4, function_lowering="v2")
     )
@@ -48,7 +49,7 @@ def residual_case(tmp_path_factory: pytest.TempPathFactory) -> ResidualCase:
             [str(tools.yosys), "-Q", "-T", name + ".ys"],
             root,
             log,
-            timeout=240 if name == "physical" else 90,
+            timeout=time_limit(240 if name == "physical" else 90),
         )
         tools.check_library_log(log)
     return Netlist.read(root / "word.json"), Netlist.read(root / "mapped.json"), tools
@@ -67,7 +68,7 @@ def test_actual_complete_residual_clamps_every_native_deadline(
         8,
         tools,
         directory,
-        timeout=190,
+        timeout=time_limit(190),
     )
     assert proof.primitive_count == 18 and proof.original_input_bits == 8
     additional_inputs = sum(
@@ -129,6 +130,17 @@ def test_invalid_direct_residual_budget_creates_no_native_artifacts(
             word, physical, {"argument0": 8}, 8, tools, directory, timeout=timeout
         )
     assert not directory.exists()
+
+
+def _tie_cascade_outputs(module: dict[str, object], pair: list[str]) -> None:
+    """Connect two real DSP cascade outputs to the same previously unused bit."""
+    cells = module["cells"]
+    assert isinstance(cells, dict)
+    for instance in pair:
+        cell = cells[instance]
+        cell["connections"]["ACOUT"] = list(cell["connections"]["A"])
+        cell["connections"]["ACOUT"][0] = 999999
+        cell["port_directions"]["ACOUT"] = "output"
 
 
 @pytest.mark.parametrize(
@@ -197,12 +209,8 @@ def test_actual_residual_graph_faults_cannot_reach_a_success_record(
             if a != b
             and left["cells"][a]["connections"]["A"][0] == left["cells"][b]["connections"]["A"][0]
         )
-        for module in [left, right]:
-            for instance in pair:
-                cell = module["cells"][instance]
-                cell["connections"]["ACOUT"] = list(cell["connections"]["A"])
-                cell["connections"]["ACOUT"][0] = 999999
-                cell["port_directions"]["ACOUT"] = "output"
+        _tie_cascade_outputs(left, pair)
+        _tie_cascade_outputs(right, pair)
     else:
         bit = left["ports"]["result"]["bits"][0]
         cell = next(
@@ -242,7 +250,7 @@ def test_actual_residual_graph_faults_cannot_reach_a_success_record(
             8,
             tools,
             directory,
-            timeout=90,
+            timeout=time_limit(60, ceiling=90),
         )
     assert not (directory / "gia-proof.json").exists()
 
@@ -287,7 +295,7 @@ def test_actual_primary_cascade_aliases_preserve_the_complete_native_residual(
         8,
         tools,
         directory,
-        timeout=90,
+        timeout=time_limit(60, ceiling=90),
     )
     assert proof.original_input_bits == proof.original_output_bits == 8
     changed_word, changed_physical = Netlist.read(path_a), Netlist.read(path_b)

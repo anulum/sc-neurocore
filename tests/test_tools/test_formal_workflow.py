@@ -16,6 +16,7 @@ import subprocess
 import textwrap
 
 import pytest
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/yosys-synth.yml"
@@ -71,7 +72,7 @@ def test_actual_workflow_gate_distinguishes_qualified_outcomes(
         env={**os.environ, "RUNNER_TEMP": str(tmp_path)},
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=time_limit(5),
     )
     assert (result.returncode == 0) is accepted, result.stdout + result.stderr
 
@@ -96,7 +97,7 @@ def test_actual_summary_never_counts_unproven_as_a_native_proof(tmp_path: Path) 
         env=env,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=time_limit(5),
     )
     assert result.returncode == 0, result.stderr
     rendered = summary.read_text()

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestTestbenchGenerator from former test_equation_compiler.py
 
-"""Focused suite: TestTestbenchGenerator from former test_equation_compiler.py."""
+"""Check stimulus length, state signals and clock counts in emitted testbenches."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from sc_neurocore.neurons.equation_builder import (
     from_equations,
 )
 from tests.cli_test_support import run_cli
+from tools.host_limits import time_limit
 
 
 class TestTestbenchGenerator:
@@ -86,7 +87,7 @@ def _simulate(directory: Path) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert not compile_result.stderr, compile_result.stderr
     return subprocess.run(
@@ -95,7 +96,7 @@ def _simulate(directory: Path) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     ).stdout
 
 

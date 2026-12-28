@@ -18,6 +18,7 @@ from sc_neurocore.compiler.verilog_compiler import compile_to_datapath
 from sc_neurocore.neurons.models.iqif import IntegerQIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.cosim_support import HAS_IVERILOG
+from tools.host_limits import time_limit
 
 _N_STEPS = 400
 _CURRENT = 10
@@ -26,6 +27,7 @@ _FRACTION = 0
 
 
 def _compile_run(tmp_path: Path, stem: str, rtl: str, testbench: str) -> list[tuple[int, int]]:
+    """Compile the given design and collect event and state pairs from Icarus."""
     rtl_path = tmp_path / f"{stem}.v"
     testbench_path = tmp_path / f"tb_{stem}.v"
     executable = tmp_path / stem
@@ -36,14 +38,14 @@ def _compile_run(tmp_path: Path, stem: str, rtl: str, testbench: str) -> list[tu
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     completed = subprocess.run(
         ["vvp", str(executable)],
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     rows = re.findall(r"^IQIF_TRACE ([01]) (-?\d+)$", completed.stdout, re.MULTILINE)
     assert len(rows) == _N_STEPS, completed.stdout
@@ -51,6 +53,7 @@ def _compile_run(tmp_path: Path, stem: str, rtl: str, testbench: str) -> list[tu
 
 
 def _registered_trace(tmp_path: Path) -> list[tuple[int, int]]:
+    """Simulate the registered IQIF module under the test stimulus."""
     module_name = "sc_iqif_q320_registered"
     rtl = UniversalNeuron.from_schema("iqif").to_verilog(
         module_name=module_name,
@@ -83,6 +86,7 @@ endmodule
 
 
 def _folded_trace(tmp_path: Path) -> list[tuple[int, int]]:
+    """Simulate the folded IQIF module across its scheduled updates."""
     module_name = "sc_iqif_q320_folded"
     model = UniversalNeuron.from_schema("iqif").to_equation_neuron()
     rtl = compile_to_datapath(

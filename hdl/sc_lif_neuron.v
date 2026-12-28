@@ -81,13 +81,19 @@ wire signed [DATA_WIDTH-1:0] dv_in;
 wire signed [DATA_WIDTH-1:0] v_next;
 
 
-// Compute (V_REST - v) * leak_k
-assign leak_mul = (V_REST - v_reg) * leak_k;
-assign dv_leak  = leak_mul >>> FRACTION;
-
-// Compute I_t * gain_k
+// Subtract in the product width. The rest-to-voltage difference can
+// exceed a signed DATA_WIDTH value even when both operands fit.
+wire signed [2*DATA_WIDTH-1:0] rest_wide = {{DATA_WIDTH{V_REST[DATA_WIDTH-1]}}, V_REST};
+wire signed [2*DATA_WIDTH-1:0] voltage_wide = {{DATA_WIDTH{v_reg[DATA_WIDTH-1]}}, v_reg};
+assign leak_mul = (rest_wide - voltage_wide) * leak_k;
 assign in_mul = I_t * gain_k;
-assign dv_in  = in_mul >>> FRACTION;
+
+// Shift the signed products before wrapping each increment to the
+// membrane width. Overflow is discarded, as in the voltage sum.
+wire [DATA_WIDTH-1:0] unused_leak_overflow;
+wire [DATA_WIDTH-1:0] unused_input_overflow;
+assign {unused_leak_overflow, dv_leak} = leak_mul >>> FRACTION;
+assign {unused_input_overflow, dv_in} = in_mul >>> FRACTION;
 
 // v_next includes noise
 assign v_next = v_reg + dv_leak + dv_in + noise_in;

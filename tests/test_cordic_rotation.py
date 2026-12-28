@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from sc_neurocore.compiler import cordic_latency, emit_cordic_verilog, evaluate_cordic
+from tools.host_limits import time_limit
 
 _BENCH = """
 module tb;
@@ -82,10 +83,15 @@ def test_every_q8_8_rotation(tmp_path: Path, function: str) -> None:
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "unit.v", "tb.v"],
         cwd=tmp_path,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     run = subprocess.run(
-        ["vvp", "sim"], cwd=tmp_path, capture_output=True, text=True, timeout=240, check=False
+        ["vvp", "sim"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(240),
+        check=False,
     )
     assert run.returncode == 0, run.stdout + run.stderr
     assert "verified 65536 words" in " ".join(run.stdout.split())
@@ -178,9 +184,9 @@ def test_pipeline_flow_control(tmp_path: Path, function: str) -> None:
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "unit.v", "tb.v"],
         cwd=tmp_path,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
-    subprocess.run(["vvp", "sim"], cwd=tmp_path, check=True, timeout=60)
+    subprocess.run(["vvp", "sim"], cwd=tmp_path, check=True, timeout=time_limit(60))
 
 
 def test_recorded_rotation_schedules() -> None:

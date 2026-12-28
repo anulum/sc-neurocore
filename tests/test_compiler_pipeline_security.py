@@ -10,9 +10,9 @@
 
 from __future__ import annotations
 
-import os
+import json
+import shutil
 from pathlib import Path
-import stat
 import subprocess
 from typing import Any
 
@@ -20,14 +20,7 @@ import pytest
 
 from sc_neurocore.compiler.pipeline import CompilerPipeline
 from sc_neurocore.exceptions import SCCompilerError
-
-
-def _write_executable(directory: Path, name: str, script_body: str) -> Path:
-    """Create a real executable POSIX shell helper inside ``directory``."""
-    tool = directory / name
-    tool.write_text(f"#!/bin/sh\n{script_body}\n", encoding="utf-8")
-    tool.chmod(stat.S_IRWXU)
-    return tool
+from tools.host_limits import time_limit
 
 
 def test_constructor_rejects_invalid_timeout(tmp_path: Path) -> None:
@@ -65,33 +58,22 @@ def test_run_synthesis_isolates_yosys_script_from_work_dir_metacharacters(
 ) -> None:
     """Yosys scripts use safe relative paths under cwd so work_dir characters never enter .ys."""
     work_dir = tmp_path / "dir with space; ! echo pwned"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    capture_script = tmp_path / "captured.ys"
-    capture_cwd = tmp_path / "captured.cwd"
-    _write_executable(
-        bin_dir,
-        "yosys",
-        f'pwd > "{capture_cwd}"\ncp "$2" "{capture_script}"\nprintf "{{}}" > design.json\n',
+    pipeline = CompilerPipeline(work_dir=str(work_dir), timeout=time_limit(90))
+    v_path = work_dir / "design.v"
+    v_path.write_text(
+        "module design(input x, output y); assign y = ~x; endmodule\n", encoding="utf-8"
     )
-    search_path = f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
-
-    pipeline = CompilerPipeline(work_dir=str(work_dir), tool_search_path=search_path)
-    v_path = Path(pipeline.work_dir) / "design.v"
-    v_path.write_text("module design(); endmodule\n", encoding="utf-8")
-
     json_path = pipeline.run_synthesis(str(v_path), target_fpga="xilinx")
 
-    assert json_path == str(Path(pipeline.work_dir) / "design.json")
-    assert Path(json_path).is_file()
-    assert Path(capture_cwd).read_text(encoding="utf-8").strip() == pipeline.work_dir
-    ys_text = capture_script.read_text(encoding="utf-8")
-    assert ";" not in ys_text
-    assert "!" not in ys_text
-    assert pipeline.work_dir not in ys_text
-    assert "read_verilog design.v" in ys_text
-    assert "synth_xilinx" in ys_text
-    assert "write_json design.json" in ys_text
+    assert Path(json_path) == work_dir / "design.json"
+    netlist = json.loads(Path(json_path).read_text(encoding="utf-8"))
+    assert set(netlist["modules"]["design"]["ports"]) == {"x", "y"}
+    ys_text = (work_dir / "design_synth.ys").read_text(encoding="utf-8")
+    assert ys_text.splitlines() == [
+        "read_verilog design.v",
+        "synth_xilinx",
+        "write_json design.json",
+    ]
 
 
 def test_run_synthesis_fails_closed_and_removes_stale_json(
@@ -99,7 +81,9 @@ def test_run_synthesis_fails_closed_and_removes_stale_json(
 ) -> None:
     """Missing, failing, or timed-out Yosys raises SCCompilerError and removes stale JSON."""
     work_dir = tmp_path / "work"
-    pipeline_empty = CompilerPipeline(work_dir=str(work_dir), timeout=0.1, tool_search_path="")
+    pipeline_empty = CompilerPipeline(
+        work_dir=str(work_dir), timeout=time_limit(30), tool_search_path=""
+    )
     v_path = Path(pipeline_empty.work_dir) / "design.v"
     stale_json = Path(pipeline_empty.work_dir) / "design.json"
     v_path.write_text("module design(); endmodule\n", encoding="utf-8")
@@ -110,26 +94,20 @@ def test_run_synthesis_fails_closed_and_removes_stale_json(
         pipeline_empty.run_synthesis(str(v_path), target_fpga="ice40")
     assert not stale_json.exists()
 
-    # 2. Non-zero exit code.
-    bin_fail = tmp_path / "bin_fail"
-    bin_fail.mkdir()
-    _write_executable(bin_fail, "yosys", "exit 2")
+    # Yosys rejects an unfinished module before writing a netlist.
+    v_path.write_text("module design(\n", encoding="utf-8")
     stale_json.write_text('{"stale": true}', encoding="utf-8")
-    pipeline_fail = CompilerPipeline(
-        work_dir=str(work_dir), timeout=0.1, tool_search_path=str(bin_fail)
-    )
+    pipeline_fail = CompilerPipeline(work_dir=str(work_dir), timeout=time_limit(30))
     with pytest.raises(SCCompilerError, match="yosys") as exc_info:
         pipeline_fail.run_synthesis(str(v_path), target_fpga="ice40")
     assert isinstance(exc_info.value.__cause__, subprocess.CalledProcessError)
     assert not stale_json.exists()
 
-    # 3. Subprocess timeout.
-    bin_slow = tmp_path / "bin_slow"
-    bin_slow.mkdir()
-    _write_executable(bin_slow, "yosys", "/bin/sleep 5")
+    v_path.write_text("module design(); endmodule\n", encoding="utf-8")
     stale_json.write_text('{"stale": true}', encoding="utf-8")
     pipeline_slow = CompilerPipeline(
-        work_dir=str(work_dir), timeout=0.1, tool_search_path=str(bin_slow)
+        work_dir=str(work_dir),
+        timeout=1e-6,  # expires: stop a real synthesis before it writes a product
     )
     with pytest.raises(SCCompilerError, match="yosys") as timeout_exc:
         pipeline_slow.run_synthesis(str(v_path), target_fpga="ice40")
@@ -142,38 +120,29 @@ def test_run_pnr_dispatches_target_device_and_rejects_unknown_device(
 ) -> None:
     """PnR honours target_device across iCE40 and ECP5 and rejects unknown device labels."""
     work_dir = tmp_path / "work"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    args_log = tmp_path / "pnr_args.txt"
-    _write_executable(
-        bin_dir,
-        "nextpnr-ice40",
-        f'printf "ice40:%s\\n" "$*" >> "{args_log}"\nprintf "route" > "$5"\n',
-    )
-    _write_executable(
-        bin_dir,
-        "nextpnr-ecp5",
-        f'printf "ecp5:%s\\n" "$*" >> "{args_log}"\nprintf "route" > "$5"\n',
-    )
-    pipeline = CompilerPipeline(work_dir=str(work_dir), tool_search_path=str(bin_dir))
-    json_path = Path(pipeline.work_dir) / "net.json"
-    json_path.write_text("{}", encoding="utf-8")
+    pipeline = CompilerPipeline(work_dir=str(work_dir), timeout=time_limit(90))
+    source = work_dir / "net.v"
+    source.write_text("module net(input x, output y); assign y = ~x; endmodule\n", encoding="utf-8")
+    for family, device, flag, output, suffix, part in [
+        ("ice40", "hx8k", "--hx8k", "--asc", ".asc", ".device 8k"),
+        ("ecp5", "ecp5-25k", "--25k", "--textcfg", ".config", ".device LFE5U-25F"),
+    ]:
+        path = pipeline.run_synthesis(str(source), target_fpga=family)
+        with pytest.raises(SCCompilerError, match="Unknown target device"):
+            pipeline.run_pnr(path, target_device="up5k --evil")
+        product = Path(pipeline.run_pnr(path, target_device=device))
+        assert product == source.with_suffix(suffix)
+        assert part in product.read_text(encoding="utf-8").splitlines()
 
-    with pytest.raises(SCCompilerError, match="Unknown target device"):
-        pipeline.run_pnr(str(json_path), target_device="up5k --evil")
-
-    asc_path = pipeline.run_pnr(str(json_path), target_device="hx8k")
-    assert asc_path == str(Path(pipeline.work_dir) / "net.asc")
-
-    cfg_path = pipeline.run_pnr(str(json_path), target_device="ecp5-25k")
-    assert cfg_path == str(Path(pipeline.work_dir) / "net.config")
-
-    lines = args_log.read_text(encoding="utf-8").splitlines()
-    assert lines[0].startswith("ice40:--hx8k --json ")
-    assert "--up5k" not in lines[0]
-    assert "--asc " in lines[0]
-    assert lines[1].startswith("ecp5:--25k --json ")
-    assert "--textcfg " in lines[1]
+        # A real failed route reports the same command that selected the part.
+        Path(path).write_text("invalid netlist", encoding="utf-8")
+        with pytest.raises(SCCompilerError, match="nextpnr") as failure:
+            pipeline.run_pnr(path, target_device=device)
+        cause = failure.value.__cause__
+        assert isinstance(cause, subprocess.CalledProcessError)
+        assert Path(cause.cmd[0]).name == f"nextpnr-{family}"
+        assert cause.cmd[1:] == [flag, "--json", "net.json", output, product.name]
+        assert not product.exists()
 
 
 def test_run_pnr_and_circt_fail_closed_and_remove_stale_outputs_on_timeout(
@@ -181,7 +150,10 @@ def test_run_pnr_and_circt_fail_closed_and_remove_stale_outputs_on_timeout(
 ) -> None:
     """Missing, failing, or timed-out nextpnr and circt-opt remove stale outputs and raise."""
     work_dir = tmp_path / "work"
-    pipeline = CompilerPipeline(work_dir=str(work_dir), timeout=0.1)
+    pipeline = CompilerPipeline(
+        work_dir=str(work_dir),
+        timeout=1e-6,  # expires: stop place and route and MLIR lowering at startup
+    )
     json_path = Path(pipeline.work_dir) / "net.json"
     stale_asc = Path(pipeline.work_dir) / "net.asc"
     stale_v = Path(pipeline.work_dir) / "top.v"
@@ -202,21 +174,17 @@ def test_run_pnr_and_circt_fail_closed_and_remove_stale_outputs_on_timeout(
         pipeline.run_pnr(str(bad_input), target_device="up5k")
 
     # Timed-out nextpnr deletes stale .asc and raises SCCompilerError.
-    bin_slow = tmp_path / "bin_slow"
-    bin_slow.mkdir()
-    _write_executable(bin_slow, "nextpnr-ice40", "/bin/sleep 5")
-    _write_executable(bin_slow, "circt-opt", "/bin/sleep 5")
-    pipeline = CompilerPipeline(work_dir=str(work_dir), timeout=0.1, tool_search_path=str(bin_slow))
-
     stale_asc.write_text("stale asc", encoding="utf-8")
     with pytest.raises(SCCompilerError, match="nextpnr") as pnr_exc:
         pipeline.run_pnr(str(json_path), target_device="up5k")
     assert isinstance(pnr_exc.value.__cause__, subprocess.TimeoutExpired)
     assert not stale_asc.exists()
 
-    # Timed-out circt-opt deletes stale .v and raises SCCompilerError.
+    # The general HDL job lacks CIRCT. Require the exact failure cause in
+    # either environment and exercise the real deadline wherever it is installed.
+    expected = subprocess.TimeoutExpired if shutil.which("circt-opt") else FileNotFoundError
     stale_v.write_text("// stale", encoding="utf-8")
     with pytest.raises(SCCompilerError, match="circt-opt") as circt_exc:
         pipeline.compile_mlir_to_verilog("hw.module @top() { hw.output }", output_name="top")
-    assert isinstance(circt_exc.value.__cause__, subprocess.TimeoutExpired)
+    assert isinstance(circt_exc.value.__cause__, expected)
     assert not stale_v.exists()

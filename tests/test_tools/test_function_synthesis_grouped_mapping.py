@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.function_synthesis_inputs import GROUPED_MEASUREMENT, GroupedMeasurement
 from tools.function_synthesis_netlist import object_mapping
 from tools.function_synthesis_proof import read_compositional_mapping_proof
 from tools.function_synthesis_records import SynthesisCase
@@ -29,19 +30,30 @@ from tools.function_synthesis_yosys import (
     read_function_synthesis_measurement,
     run_function_synthesis,
 )
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
 def grouped_measurement(
-    tmp_path_factory: pytest.TempPathFactory,
-) -> tuple[SynthesisCase, Path, SynthesisToolchain, FunctionSynthesisMeasurement]:
-    """Acquire a fresh complete production measurement, including its selected native proof path."""
+    tmp_path_factory: pytest.TempPathFactory, pytestconfig: pytest.Config
+) -> GroupedMeasurement:
+    """Share the original hypot proof with the deadline test in the same worker."""
+    if GROUPED_MEASUREMENT in pytestconfig.stash:
+        case, original, tools, measurement = pytestconfig.stash[GROUPED_MEASUREMENT]
+        assert read_function_synthesis_measurement(case, original, tools) == measurement
+        return case, original, tools, measurement
     root = tmp_path_factory.mktemp("actual-complete-grouped-measurement")
-    tools = SynthesisToolchain.inspect(root / "inspection")
+    tools = SynthesisToolchain.inspect(root / "inspection", timeout=time_limit(30))
     case = SynthesisCase("hypot", 16, 8)
     measurement = run_function_synthesis(
-        case, root / "measurement", tools, synthesis_timeout=900, proof_timeout=90
+        case,
+        root / "measurement",
+        tools,
+        synthesis_timeout=time_limit(900),
+        proof_timeout=time_limit(60, ceiling=90),
     )
+    assert measurement.proof_method == "compositional"
+    pytestconfig.stash[GROUPED_MEASUREMENT] = case, root / "measurement", tools, measurement
     return case, root / "measurement", tools, measurement
 
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6766
+expected_file_count = 6822
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27123,3 +27123,227 @@ rationale = "The tests of the Julia lanes on hosts without a usable Julia are fu
 [[file]]
 path = "tests/test_audio_ssgf_feedback.py"
 rationale = "Compare the learning of the SSGF engine with its dynamics."
+
+[[file]]
+path = "tests/cosim_reference_ibarz_tanaka.py"
+rationale = "Real emitted-RTL trace contract for the Ibarz-Tanaka map."
+
+[[file]]
+path = "tests/cosim_reference_rulkov_map.py"
+rationale = "Independent Rulkov map RTL-trace and piecewise-map reference contracts."
+
+[[file]]
+path = "tests/cosim_reference_sc_upward_crossing_rulkov_map.py"
+rationale = "Execute the retained Rulkov schema's generated Q16.16 RTL."
+
+[[file]]
+path = "tests/cosim_rtl_spike_execution.py"
+rationale = "Generate neuron RTL, execute Icarus/VVP, and return spike-count evidence."
+
+[[file]]
+path = "tests/cosim_runtime.py"
+rationale = "Compile schema-generated RTL and execute spike-count simulations with Icarus Verilog."
+
+[[file]]
+path = "tests/edge_crossing_detection_support.py"
+rationale = "Compare upward threshold crossings with persistent level detection in simulation."
+
+[[file]]
+path = "tests/test_benchmark_harness_contracts.py"
+rationale = "Contracts for benchmark harness metadata and bounded CLI outputs."
+
+[[file]]
+path = "tests/test_cosim_aihara_map.py"
+rationale = "Measured short-horizon shadowing for the chaotic Aihara RTL."
+
+[[file]]
+path = "tests/test_cosim_alpha.py"
+rationale = "Check alpha synapse state and events in paired schemas and generated Q32.32 RTL."
+
+[[file]]
+path = "tests/test_cosim_amari_field.py"
+rationale = "Compare the four-site Amari field in Q16.16 with its discrete source dynamics."
+
+[[file]]
+path = "tests/test_cosim_cazelles_map.py"
+rationale = "Check the Cazelles map across branches and the first discontinuous return."
+
+[[file]]
+path = "tests/test_cosim_chialvo_map.py"
+rationale = "Bounded Q16.16 evidence for the exponential Chialvo map."
+
+[[file]]
+path = "tests/test_cosim_coba_lif.py"
+rationale = "Compare the conductance-based LIF recurrence with Q24.24 simulation output."
+
+[[file]]
+path = "tests/test_cosim_connor_stevens_catalogue.py"
+rationale = "Verify the Connor-Stevens catalogue lowering, spike-count bounds and synthesis."
+
+[[file]]
+path = "tests/test_cosim_courage_nekorkin_map.py"
+rationale = "Bounded fixed-point trajectory evidence for the Courbage-Nekorkin map."
+
+[[file]]
+path = "tests/test_cosim_ermentrout_kopell_map_neuron.py"
+rationale = "Bounded fixed-point evidence for the maintained theta-Euler phase map."
+
+[[file]]
+path = "tests/test_cosim_ermentrout_kopell_pop.py"
+rationale = "Compare the Ermentrout-Kopell population with its Q32.32 trajectory."
+
+[[file]]
+path = "tests/test_cosim_escape_rate.py"
+rationale = "Bit-true LFSR events and statistical fidelity over one complete RTL period."
+
+[[file]]
+path = "tests/test_cosim_exp_if.py"
+rationale = "Source equation, paired-schema, and Q32.32 RTL parity for ExpIF."
+
+[[file]]
+path = "tests/test_cosim_fitzhugh_nagumo_catalogue.py"
+rationale = "Check the FitzHugh-Nagumo catalogue lowering and the resulting spike count."
+
+[[file]]
+path = "tests/test_cosim_fitzhugh_rinzel_q1616_precision.py"
+rationale = "Compare FitzHugh-Rinzel Q16.16 output with its source and check catalogue synthesis."
+
+[[file]]
+path = "tests/test_cosim_hodgkin_huxley_catalogue.py"
+rationale = "Check Q16.16 generation and the Hodgkin-Huxley event band under RK4 integration."
+
+[[file]]
+path = "tests/test_cosim_iqif.py"
+rationale = "Bit-true source, schema, registered RTL, and folded PE trace parity."
+
+[[file]]
+path = "tests/test_cosim_jansen_rit.py"
+rationale = "Check both Jansen-Rit schemas against the simulated neural mass."
+
+[[file]]
+path = "tests/test_cosim_lapicque.py"
+rationale = "Source-profile and preserved-SC schema/RTL parity for Lapicque."
+
+[[file]]
+path = "tests/test_cosim_mcculloch_pitts.py"
+rationale = "Source rule, signed encoding, registered RTL and folded PE parity."
+
+[[file]]
+path = "tests/test_cosim_mckean.py"
+rationale = "Verify Q32.32 McKean state trajectories, events and synthesis."
+
+[[file]]
+path = "tests/test_cosim_medvedev_map.py"
+rationale = "Bounded Q16.16 evidence for the Medvedev first-return map."
+
+[[file]]
+path = "tests/test_cosim_mihalas_niebur.py"
+rationale = "Execute committed Model 14 RTL against source and schema trajectories."
+
+[[file]]
+path = "tests/test_cosim_morris_lecar_catalogue.py"
+rationale = "Check Morris-Lecar generation, proof inputs, bounded firing and synthesis."
+
+[[file]]
+path = "tests/test_cosim_nagumo_sato_map.py"
+rationale = "Compare Q16.16 Nagumo-Sato state and event updates with a fixed-point recurrence."
+
+[[file]]
+path = "tests/test_cosim_nmda_autapse.py"
+rationale = "Bit-exact integer-oracle and source-envelope checks for NMDA RTL."
+
+[[file]]
+path = "tests/test_cosim_pernarowski_q1616_precision.py"
+rationale = "Compare Pernarowski Q16.16 output with its source and check catalogue synthesis."
+
+[[file]]
+path = "tests/test_cosim_poisson.py"
+rationale = "Bit-true registered/folded LFSR events over one complete RTL period."
+
+[[file]]
+path = "tests/test_cosim_quadratic_if.py"
+rationale = "Exact-flow hand model, paired schema, and Q16.16 RTL contracts for QIF."
+
+[[file]]
+path = "tests/test_cosim_sc_adaptive_threshold_map.py"
+rationale = "Check Q8.24 adaptive threshold updates against the catalogue lookup table."
+
+[[file]]
+path = "tests/test_cosim_sc_clipped_rational_recovery_map.py"
+rationale = "Check the clipped rational recovery map across both schemas and its RTL."
+
+[[file]]
+path = "tests/test_cosim_sc_resetting_wilson_hr_q1616_precision.py"
+rationale = "Check Wilson-HR event counts under the retained reset rule."
+
+[[file]]
+path = "tests/test_cosim_sc_scaled_reset_adaptive_if.py"
+rationale = "Execute committed retained-SC RTL against public and schema trajectories."
+
+[[file]]
+path = "tests/test_cosim_sc_triangular_mckean.py"
+rationale = "Verify the triangular McKean circuit against its source over a Q32.32 trajectory."
+
+[[file]]
+path = "tests/test_cosim_sigmoid_rate.py"
+rationale = "Compare the sigmoid rate over a sequence of Q32.32 inputs."
+
+[[file]]
+path = "tests/test_cosim_terman_wang_q1616_precision.py"
+rationale = "Compare Terman-Wang Q16.16 output with its source and check catalogue synthesis."
+
+[[file]]
+path = "tests/test_cosim_theta.py"
+rationale = "Exact-flow hand model, paired Euler schemas, and Q16.16 RTL contracts."
+
+[[file]]
+path = "tests/test_cosim_threshold_linear_rate.py"
+rationale = "Compare the threshold-linear response at Q16.16 resolution."
+
+[[file]]
+path = "tests/test_cosim_wilson_cowan.py"
+rationale = "Check excitatory and inhibitory state updates in the Wilson-Cowan model."
+
+[[file]]
+path = "tests/test_cosim_wilson_hr_q1616_precision.py"
+rationale = "Verify Wilson-HR fixed-point parity and committed RTL synthesis."
+
+[[file]]
+path = "tests/test_cosim_wong_wang.py"
+rationale = "Six-edge schema and generated Q32.32 RTL parity for Wong-Wang."
+
+[[file]]
+path = "tests/test_nir_heterogeneous_neuron_params.py"
+rationale = "Heterogeneous per-neuron parameters lower to per-instance Verilog overrides."
+
+[[file]]
+path = "tests/test_rtl_overflow_parity.py"
+rationale = "The RTL saturates, divides, looks up and compares as the bit-true kernel does."
+
+[[file]]
+path = "tests/test_tools/test_cosim_q88_import_contract.py"
+rationale = "Import-contract tests for the Q8.8 cosimulation tool."
+
+[[file]]
+path = "tests/test_verilog_compiler_temporal_contracts.py"
+rationale = "Focused contracts for edge history and macro-substep RTL state."
+
+[[file]]
+path = "tests/function_synthesis_inputs.py"
+rationale = "Keep verified native proofs in their test worker and withhold selected inputs until the actual command times out."
+
+[[file]]
+path = "tests/test_tools/test_dcls_verilator_lint.py"
+rationale = "Verilator checks for latches in the axonal delay datapath."
+
+[[file]]
+path = "tests/test_tools/test_side_channel_hdl_emit.py"
+rationale = "Command-line emission of the protected encoding circuit and its manifest."
+
+[[file]]
+path = "tests/bus_interface_wrappers_support.py"
+rationale = "Shared LIF input wiring for AXI4-Lite and Wishbone simulations."
+
+[[file]]
+path = "tests/test_cosim_rtl_spike_execution.py"
+rationale = "Require real Icarus and VVP diagnostics for generated neuron circuits and their stimuli."

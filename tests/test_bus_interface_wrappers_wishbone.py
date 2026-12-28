@@ -14,8 +14,14 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from tests.bus_interface_wrappers_support import LIF_PARAMS, generate_bus_wrapper
-from tests.test_bus_interface_wrappers_axi4_lite import _MIXED_NEURON_SV
+from tests.bus_interface_wrappers_support import (
+    LIF_PARAMS,
+    LIF_RTL,
+    MIXED_MONITOR_SV,
+    MIXED_NEURON_SV,
+    generate_bus_wrapper,
+)
+from tools.host_limits import time_limit
 
 
 class TestWishbone:
@@ -84,7 +90,7 @@ class TestWishbone:
         )
         neuron_path = tmp_path / "sc_lif_mixed.sv"
         dut_path = tmp_path / "sc_lif_mixed_wb.sv"
-        neuron_path.write_text(_MIXED_NEURON_SV, encoding="utf-8")
+        neuron_path.write_text(MIXED_NEURON_SV, encoding="utf-8")
         dut_path.write_text(wrapper_sv, encoding="utf-8")
 
         assert shutil.which("verilator") is not None
@@ -95,17 +101,18 @@ class TestWishbone:
                 "-Wall",
                 "--top-module",
                 "sc_lif_mixed_wb",
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
             ],
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert lint.returncode == 0, lint.stderr
 
-        tb = """\
+        tb = f"""\
 `timescale 1ns/1ps
 module tb_wb_wrapper;
     reg clk = 0;
@@ -148,17 +155,15 @@ module tb_wb_wrapper;
     endtask
 
     reg [31:0] rd;
-    integer irq_pulses = 0;
-    always @(posedge clk) if (!rst && irq_spike === 1'b1) irq_pulses <= irq_pulses + 1;
-
+{MIXED_MONITOR_SV}
     initial begin
-        #10 rst = 0;
+        repeat (3) @(negedge clk); rst = 0;
         wb_write(8'h04, 32'h0000_0120);
         wb_write(8'h0C, 32'h0000_005A);
         wb_write(8'h10, 32'h0000_0001);
         wb_write(8'h14, 32'hCAFE_BEBE);
         wb_write(8'h00, 32'h0000_0001);
-        repeat (4) @(posedge clk);
+        repeat (10) @(posedge clk);
         wb_write(8'h00, 32'h0000_0000);
         if (irq_pulses < 3)
             $fatal(1, "expected >=3 Wishbone irq_spike pulses, got %0d", irq_pulses);
@@ -188,6 +193,7 @@ endmodule
                 "-g2012",
                 "-o",
                 str(vvp_path),
+                LIF_RTL,
                 str(neuron_path),
                 str(dut_path),
                 str(tb_path),
@@ -195,7 +201,7 @@ endmodule
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert comp.returncode == 0, comp.stderr
         run = subprocess.run(
@@ -203,7 +209,7 @@ endmodule
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=time_limit(30),
         )
         assert run.returncode == 0, f"{run.stdout}\n{run.stderr}"
         assert "WB_WRAPPER_PASS" in run.stdout

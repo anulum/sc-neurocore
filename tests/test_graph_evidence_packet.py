@@ -31,6 +31,7 @@ from sc_neurocore.safety_cert.evidence_packet import export_evidence_packet
 from sc_neurocore.safety_cert.graph_cosim import cosimulate_graph, prepare_graph_simulation
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
 from tests.test_ir_equivalence import _COMPOSED, _DCLS, _DUAL_ENCODER, _LIF
+from tools.host_limits import time_limit
 
 _DYNAMIC_DCLS = (
     _DCLS.replace("%1 = sc.constant [256, 128, -64]", '%1 = sc.input "weights"')
@@ -137,10 +138,14 @@ def replay_graph_packet(packet: Path, work: Path) -> subprocess.CompletedProcess
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     result = subprocess.run(
-        ["vvp", "-n", "replay.vvp"], cwd=work, capture_output=True, text=True, timeout=30
+        ["vvp", "-n", "replay.vvp"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(30),
     )
     rows = [
         line.split()[1:]
@@ -300,7 +305,7 @@ def test_graph_check_refuses_a_real_emitted_encoder_wiring_fault(
             proof_limit,
             cycles=8,
             equivalence_depth=None,
-            formal_timeout_s=1800.0,
+            formal_timeout_s=time_limit(1800.0),
         )
 
 
@@ -369,7 +374,7 @@ def test_unobservable_export_writes_nothing(
         Owned graph and destination directory.
     capsys : pytest.CaptureFixture[str]
         Captures the CLI diagnostic.
-    extra_options : list of str
+    extra_options : list[str]
         Public CLI bounds being tested.
     diagnostic : str
         Expected statement of why the graph cannot be observed.
@@ -447,7 +452,7 @@ def test_cosim_only_export_reports_its_actual_formal_boundary(tmp_path: Path) ->
         _DUAL_ENCODER,
         packet,
         cycles=8,
-        formal_timeout_s=1e-6,
+        formal_timeout_s=1e-6,  # expires: require a timed-out proof record
         equivalence_depth=6,
         pnr_timeout_s=TOOL_TIMEOUT_S,
     )

@@ -17,6 +17,7 @@ import sys
 import pytest
 
 from tools.check_ir_circt import validate_observations
+from tools.host_limits import time_limit
 
 
 def test_cli_refuses_empty_native_corpus(tmp_path: Path) -> None:
@@ -26,7 +27,7 @@ def test_cli_refuses_empty_native_corpus(tmp_path: Path) -> None:
         [sys.executable, str(tool), str(tmp_path)],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert result.returncode == 1
@@ -43,7 +44,7 @@ def test_cli_refuses_incomplete_circuit_before_tool_execution(tmp_path: Path) ->
         [sys.executable, str(tool), str(tmp_path), "--circt-opt", "absent-circt-tool"],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert result.returncode == 1
@@ -120,7 +121,7 @@ def test_cli_refuses_ambiguous_runtime_contract_before_compilation(
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=time_limit(20),
         check=False,
     )
     assert actual.returncode == 1

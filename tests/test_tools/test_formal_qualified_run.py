@@ -21,6 +21,7 @@ import pytest
 
 from tools.formal_job_inputs import resolve_job
 from tools.formal_qualified_run import main
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 JOB = Path("hdl/formal/catalogue/benda_herz.sby")
@@ -111,7 +112,7 @@ def test_real_multiple_assertions_each_need_a_reached_enable(tmp_path: Path) -> 
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=time_limit(30),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     data = json.loads(report.read_text())
@@ -141,7 +142,7 @@ def _run_stream_proof(
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert result.returncode == expected_exit, result.stdout + result.stderr
     data: dict[str, Any] = json.loads(report.read_text())

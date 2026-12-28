@@ -14,6 +14,7 @@ import pytest
 
 from sc_neurocore.compiler._sby_runner import formal_tools_available, run_sby_task
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tools.host_limits import time_limit
 
 
 def requires_formal_tools(solver: str) -> pytest.MarkDecorator:
@@ -69,7 +70,7 @@ def check_transition(
         _JOB.format(solver=solver, mode=mode, depth=cover_depth if mode == "cover" else 5),
         encoding="utf-8",
     )
-    run = run_sby_task(tmp_path, "job.sby", timeout_s=120)
+    run = run_sby_task(tmp_path, "job.sby", timeout_s=time_limit(120))
     assert (run.returncode, run.verdict, run.rc) == (0, "PASS", 0), run.stdout[-2500:]
     assert (tmp_path / "job/status").read_text().split()[0] == "PASS"
     if mode == "cover":

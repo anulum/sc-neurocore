@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -23,21 +24,32 @@ pytest.importorskip("nir")
 import nir
 
 from sc_neurocore.compiler.equation_compiler import Q88
-from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
+from sc_neurocore.nir_bridge import (
+    NetworkCompilationResult,
+    compile_network_to_fpga,
+    from_nir,
+    from_scnetwork,
+)
+from tools.host_limits import time_limit
 
 
-def _compile_lif(taus, *, r=None, v_leak=None, module_name="m"):
+def _compile_lif(
+    taus: Sequence[float],
+    *,
+    r: Sequence[float] | None = None,
+    v_leak: Sequence[float] | None = None,
+    module_name: str = "m",
+) -> NetworkCompilationResult:
+    """Compile the LIF population with cell-specific parameter vectors."""
     n = len(taus)
-    r = np.ones(n) if r is None else np.asarray(r, dtype=float)
-    v_leak = np.zeros(n) if v_leak is None else np.asarray(v_leak, dtype=float)
     graph = nir.NIRGraph(
         nodes={
             "input": nir.Input(input_type={"input": np.array([2])}),
             "aff": nir.Affine(weight=np.full((n, 2), 0.5), bias=np.zeros(n)),
             "lif": nir.LIF(
                 tau=np.asarray(taus, dtype=float),
-                r=r,
-                v_leak=v_leak,
+                r=np.ones(n) if r is None else np.asarray(r, dtype=float),
+                v_leak=np.zeros(n) if v_leak is None else np.asarray(v_leak, dtype=float),
                 v_threshold=np.ones(n),
             ),
             "output": nir.Output(output_type={"output": np.array([n])}),
@@ -50,15 +62,18 @@ def _compile_lif(taus, *, r=None, v_leak=None, module_name="m"):
 
 
 def _override_instances(top: str) -> list[str]:
+    """Collect parameterized neuron instances from the emitted top module."""
     return [line.strip() for line in top.splitlines() if "#(" in line and "_inst" in line]
 
 
 def test_homogeneous_population_emits_no_parameter_overrides() -> None:
+    """Require identical cells to share the module's default parameters."""
     result = _compile_lif([10.0, 10.0, 10.0])
     assert "#(" not in result.top_module  # identical RTL to the pre-feature output
 
 
 def test_heterogeneous_tau_emits_correct_per_neuron_overrides() -> None:
+    """Check the emitted time constant for every heterogeneous LIF cell."""
     result = _compile_lif([10.0, 20.0, 30.0])
     q = Q88(data_width=16, fraction=8)
 
@@ -73,6 +88,7 @@ def test_heterogeneous_tau_emits_correct_per_neuron_overrides() -> None:
 
 
 def test_heterogeneous_multiple_parameters_override_together() -> None:
+    """Verify that one instance carries all of its nondefault parameters."""
     result = _compile_lif([10.0, 12.0], v_leak=[0.0, -1.0])
     q = Q88(data_width=16, fraction=8)
 
@@ -84,6 +100,7 @@ def test_heterogeneous_multiple_parameters_override_together() -> None:
 
 
 def test_overrides_reference_only_declared_module_parameters() -> None:
+    """Reject any override absent from the module's parameter declarations."""
     result = _compile_lif([10.0, 20.0, 30.0])
     declared = set(
         re.findall(r"parameter signed \[\d+:0\] (P_[A-Z_]+)", result.neuron_modules["lif"])
@@ -94,6 +111,7 @@ def test_overrides_reference_only_declared_module_parameters() -> None:
 
 def test_heterogeneous_population_compiles_on_aer_path() -> None:
     # >64 neurons routes through the AER interconnect; overrides must appear there too.
+    """Compile heterogeneous cells with address-event output enabled."""
     taus = [10.0] * 70
     taus[5] = 25.0
     taus[40] = 33.0
@@ -110,11 +128,13 @@ def test_heterogeneous_population_compiles_on_aer_path() -> None:
 def test_heterogeneous_rtl_synthesises_with_iverilog(tmp_path: Path) -> None:
     # Gold standard: the generated heterogeneous design is valid synthesisable
     # Verilog, parameter overrides and all.
+    """Compile the generated heterogeneous population and its dependencies in Icarus."""
     result = _compile_lif([10.0, 20.0, 30.0], v_leak=[0.0, -1.0, 0.5], module_name="het")
 
     files: list[str] = []
 
     def _write(name: str, source: str) -> None:
+        """Write a generated module into the temporary synthesis directory."""
         path = tmp_path / name
         path.write_text(source, encoding="utf-8")
         files.append(str(path))
@@ -130,6 +150,6 @@ def test_heterogeneous_rtl_synthesises_with_iverilog(tmp_path: Path) -> None:
         ["iverilog", "-g2012", "-o", str(tmp_path / "het.out"), *files],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert proc.returncode == 0, f"iverilog failed:\n{proc.stderr}"

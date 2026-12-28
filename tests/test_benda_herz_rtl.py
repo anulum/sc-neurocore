@@ -9,11 +9,15 @@
 """The hardware units of both rate adaptation models can be synthesised."""
 
 from __future__ import annotations
+
+import os
 from pathlib import Path
 import subprocess
+
 import pytest
 
 from tests.toolchain_support import require_executable
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).parents[1]
 
@@ -27,6 +31,8 @@ def test_yosys_synthesizes_catalogue_unit(stem: str) -> None:
         cwd=ROOT,
         text=True,
         capture_output=True,
-        timeout=20,
+        # Yosys waits for ABC to echo its full command, including long temporary paths.
+        env={**os.environ, "COLUMNS": "32768"},
+        timeout=time_limit(20),
     )
     assert result.returncode == 0, result.stderr

@@ -22,6 +22,7 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
+from tools.host_limits import time_limit
 
 
 @pytest.mark.parametrize(
@@ -77,10 +78,10 @@ def test_equation_clock_commits_state_and_macro_history_on_actual_edges(
         capture_output=True,
         text=True,
         check=True,
-        timeout=90,
+        timeout=time_limit(90),
     )
     observed = subprocess.run(
-        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=90
+        ["vvp", str(executable)], capture_output=True, text=True, check=True, timeout=time_limit(90)
     ).stdout.splitlines()
     assert [line for line in observed if line.startswith("OBS ")] == expected
     if root := os.environ.get("SCN_IR_CIRCT_RECEIPT_DIR"):

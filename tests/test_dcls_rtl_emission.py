@@ -16,6 +16,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from tools.host_limits import time_limit
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HDL_FILES = [
     REPO_ROOT / "hdl" / "sc_dcls_axonal_delay.v",
@@ -51,7 +53,7 @@ def test_dcls_layer_core_elaborates_with_yosys(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert "sc_dcls_layer_core" in completed.stdout
     module = json.loads(statistics.read_text())["modules"]["\\sc_dcls_layer_core"]

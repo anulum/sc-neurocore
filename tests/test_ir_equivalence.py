@@ -24,6 +24,7 @@ from sc_neurocore.compiler.equivalence_check import formal_tools_available, prov
 from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence, prepare_graph_reference
 from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 require_engine()
 
@@ -227,7 +228,7 @@ def test_external_deadline_writes_an_inconclusive_verdict(
         "--equivalence-depth",
         "10",
         "--equivalence-timeout",
-        "0.000001",
+        "0.000001",  # expires: record a real timeout before the proof can finish
     ]
     assert main(args) == 1
     summary = json.loads((output / "dual_encoder.guarantees.json").read_bytes())
@@ -240,7 +241,7 @@ def test_external_deadline_writes_an_inconclusive_verdict(
 @pytest.mark.parametrize(
     ("arguments", "message"),
     (
-        (["--equivalence-timeout", "12"], "requires --equivalence-depth"),
+        (["--equivalence-timeout", str(time_limit(12))], "requires --equivalence-depth"),
         (["--equivalence-depth", "10", "--equivalence-timeout", "nan"], "positive and finite"),
     ),
 )
@@ -462,7 +463,7 @@ def test_calibrated_ecp5_resources_do_not_hide_a_missed_clock(tmp_path: Path) ->
     from tests.test_ir_sv_target_report import _dense
 
     route = place_and_route(
-        _dense(2, 2, 12), tmp_path, target="ecp5", clock_mhz=100, timeout_seconds=60
+        _dense(2, 2, 12), tmp_path, target="ecp5", clock_mhz=100, timeout_seconds=time_limit(60)
     )
     if not shutil.which("yosys") or not shutil.which("nextpnr-ecp5"):
         assert route["status"] != "run" and not route.get("router_completed")

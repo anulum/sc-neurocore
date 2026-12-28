@@ -20,6 +20,7 @@ import pytest
 from sc_neurocore.neurons.models.lapicque import SCLapicqueLIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_drive_support import kernel_words
+from tools.host_limits import time_limit
 
 _CATALOGUE = Path(__file__).resolve().parents[1] / "hdl/formal/catalogue/sc_lapicque.v"
 _SCHEMA = "sc_lapicque_lif"
@@ -89,10 +90,10 @@ endmodule
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "dut.v", "tb.v"],
         cwd=root,
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     run = subprocess.run(
-        ["vvp", "sim"], cwd=root, check=True, capture_output=True, text=True, timeout=30
+        ["vvp", "sim"], cwd=root, check=True, capture_output=True, text=True, timeout=time_limit(30)
     )
     rows = [
         list(map(int, line.split()[1:]))

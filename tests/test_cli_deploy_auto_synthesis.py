@@ -25,6 +25,7 @@ from sc_neurocore.cli.commands.deploy import TARGET_CONFIGS, run_auto_synthesis
 from tests.cli_test_support import run_cli
 from tests.nir_file_support import write_graph
 from tests.tool_path_support import only_tools
+from tools.host_limits import time_limit
 
 _CELL = """module cell(input wire clk, input wire d, output reg q);
     always @(posedge clk) q <= ~d;
@@ -243,6 +244,7 @@ def test_the_generated_makefile_builds_a_bitstream(
         cwd=project,
         capture_output=True,
         text=True,
+        timeout=time_limit(600),
     )
     assert built.returncode == 0, built.stdout[-2000:] + built.stderr[-2000:]
     for name in outputs:
