@@ -131,8 +131,8 @@ class SSGFEngine:
         self._eigvals = np.zeros(c.N)
         self._eigvecs = np.eye(c.N)
 
-        # History for phase-velocity estimate
-        self._prev_theta = self.theta.copy()
+        # Mean phase velocity of the last micro-cycle, in rad/s
+        self._velocity = np.zeros(c.N)
 
         # Running stats
         self.outer_step_count: int = 0
@@ -166,8 +166,14 @@ class SSGFEngine:
 
     # ── Micro-Cycle ──────────────────────────────────────────────────
 
-    def _micro_step(self) -> None:
-        """One Kuramoto + geometry-feedback timestep (vectorised)."""
+    def _micro_step(self) -> np.ndarray[Any, Any]:
+        """One Kuramoto + geometry-feedback timestep (vectorised).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Phase velocity of each oscillator in rad/s.
+        """
         c = self.cfg
         N = self.N
         theta = self.theta
@@ -182,8 +188,11 @@ class SSGFEngine:
         field_term = c.field_pressure * np.cos(theta)
         noise_term = c.noise * self._rng.randn(N)
 
-        dtheta = self.omega + coupling_k + coupling_w + field_term + noise_term
+        dtheta: np.ndarray[Any, Any] = (
+            self.omega + coupling_k + coupling_w + field_term + noise_term
+        )
         self.theta = (theta + dtheta * c.dt) % (2 * np.pi)
+        return dtheta
 
     # ── Spectral Bridge ──────────────────────────────────────────────
 
@@ -276,14 +285,13 @@ class SSGFEngine:
         """
         c = self.cfg
 
-        # Save state
-        self._prev_theta = self.theta.copy()
-
         # Run micro-cycle
         path = []
+        velocity = np.zeros(self.N)
         for _ in range(c.micro_steps):
             path.append(self.theta)
-            self._micro_step()
+            velocity += self._micro_step()
+        self._velocity = velocity / max(c.micro_steps, 1)
 
         # Spectral bridge
         self._spectral()
@@ -310,14 +318,15 @@ class SSGFEngine:
         dict[str, float | bool]
             JSON-compatible audio mapping containing ``binaural_hz``,
             ``pulse_rate``, ``spatial_angle``, ``intensity``, ``fiedler``,
-            ``spectral_gap``, and ``theurgic_mode``.
+            ``spectral_gap``, and ``theurgic_mode``. ``binaural_hz`` is the
+            mean turning rate of the second oscillator during the last outer
+            step, limited to 0.5 to 40 Hz.
         """
         R = self.R_global
 
-        # Layer 2 phase velocity -> binaural Hz (0.5 - 40)
+        # Turns per second of layer 2 -> binaural Hz (0.5 - 40)
         if self.N > 2:
-            dphase_2 = (self.theta[1] - self._prev_theta[1]) / self.cfg.dt
-            binaural_hz = float(np.clip(0.5 + abs(dphase_2) * 2.0, 0.5, 40.0))
+            binaural_hz = float(np.clip(abs(self._velocity[1]) / (2 * np.pi), 0.5, 40.0))
         else:
             binaural_hz = 10.0
 

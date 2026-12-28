@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The geometry of the SSGF engine follows the coherence it reaches
 
-"""Check the learning of the geometry against the dynamics of its own cycle."""
+"""Check the learning of the geometry and the measured phase velocity against the dynamics."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.audio import SSGFConfig, SSGFEngine
+from sc_neurocore.scpn.params import OMEGA_N
 
 #: A cycle that is long enough for the geometry to move the phases, without learning.
 CYCLE = SSGFConfig(N=6, z_dim=15, lr_z=0.0, sigma_g=0.8, micro_steps=40, dt=0.01)
@@ -95,3 +96,47 @@ def test_learning_raises_the_coherence() -> None:
         return float(np.mean(reached[-100:]))
 
     assert coherence(20.0) > coherence(0.0) + 0.05
+
+
+@pytest.mark.parametrize("micro_steps", [1, 10, 200])
+@pytest.mark.parametrize(
+    ("rate", "expected"),
+    [(100.0, 100.0 / (2 * np.pi)), (-100.0, 100.0 / (2 * np.pi)), (1.0, 0.5), (300.0, 40.0)],
+    ids=["forward", "backward", "below-the-range", "above-the-range"],
+)
+def test_the_binaural_frequency_is_the_turning_rate_of_the_second_oscillator(
+    micro_steps: int, rate: float, expected: float
+) -> None:
+    """Without coupling, field and noise the oscillator turns at its own rate.
+
+    The number of integration steps in a cycle does not change that, nor does the passage of
+    the phase through a full turn: 200 steps are more than three turns.
+    """
+    engine = SSGFEngine(
+        SSGFConfig(micro_steps=micro_steps, sigma_g=0.0, noise=0.0, field_pressure=0.0)
+    )
+    engine.K[:] = 0.0
+    engine.omega[1] = rate
+    for _ in range(400 // micro_steps):
+        engine.outer_step()
+        assert engine.get_audio_mapping()["binaural_hz"] == pytest.approx(expected, abs=5e-4)
+
+
+def test_the_default_engine_turns_close_to_the_natural_frequency_of_its_layer() -> None:
+    """The second layer turns at 40 Hz of its own, and the noise moves the rate about it."""
+    engine = SSGFEngine()
+    frequencies = []
+    for _ in range(100):
+        engine.outer_step()
+        frequencies.append(float(engine.get_audio_mapping()["binaural_hz"]))
+    assert OMEGA_N[1] / (2 * np.pi) == pytest.approx(40.0, abs=1e-3)
+    assert min(frequencies) > 39.0
+    assert 20 <= sum(frequency < 40.0 for frequency in frequencies) <= 80
+
+
+def test_an_engine_that_has_not_run_or_does_not_move_has_no_velocity() -> None:
+    """The lowest frequency stands for a phase at rest."""
+    assert SSGFEngine().get_audio_mapping()["binaural_hz"] == 0.5
+    still = SSGFEngine(SSGFConfig(micro_steps=0))
+    still.outer_step()
+    assert still.get_audio_mapping()["binaural_hz"] == 0.5

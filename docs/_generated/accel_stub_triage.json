@@ -1628,7 +1628,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 44,
+        "operators": 45,
         "basis": "a"
       },
       "stubs": [
@@ -1636,7 +1636,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/ssgf_engine.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "37/109",
+          "verbatim_line_share": "35/109",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

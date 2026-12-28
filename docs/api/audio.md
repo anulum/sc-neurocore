@@ -75,6 +75,16 @@ mean coherence that is more than 0.05 higher than without learning.
 weights, because the coherence was not measured again for a changed geometry. The geometry did
 not follow the oscillators at any setting.
 
+`get_audio_mapping()` gives `binaural_hz` as the mean turning rate of the second oscillator
+during the last outer step, limited to 0.5 to 40 Hz. This oscillator turns at 40 Hz of its own.
+Coupling and noise move the rate by about half a hertz to both sides, so with the default
+settings the value lies between 39.5 and 40 Hz and stands at the upper limit in about half of
+the steps.
+
+*Correction, 28 December 2026.* In releases up to 4.3.0 the change of the phase over a whole
+cycle was divided by the time of one integration step and not converted to hertz. With the
+default settings `binaural_hz` was 40.0 in every step.
+
 ::: sc_neurocore.audio.ssgf_engine
 
 ## User Profile
