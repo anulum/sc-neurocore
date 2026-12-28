@@ -11,26 +11,36 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 
 class TestFemtoSwitch:
     """The femtoscale switch research module."""
 
-    def test_interact(self) -> None:
-        """An interaction returns an array (the check is on the type only)."""
+    @pytest.mark.parametrize("kind", [np.uint8, np.int8, np.int64])
+    def test_interact(self, kind: type[np.integer]) -> None:
+        """Two colours give the third one and equal colours stay, in every type of number."""
         from post_silicon.femto import FemtoSwitch
 
-        f = FemtoSwitch()
-        a = np.array([1, 0, 1, 0], dtype=np.uint8)
-        b = np.array([0, 1, 1, 0], dtype=np.uint8)
-        result = f.interact(a, b)
-        assert isinstance(result, np.ndarray)
+        a = np.array([0, 0, 0, 1, 1, 1, 2, 2, 2], dtype=kind)
+        b = np.array([0, 1, 2, 0, 1, 2, 0, 1, 2], dtype=kind)
+        result = FemtoSwitch().interact(a, b)
+        assert result.tolist() == [0, 2, 1, 2, 1, 0, 1, 0, 2]
+        assert result.dtype == kind
+
+    def test_interact_of_booleans(self) -> None:
+        """Two streams of booleans give the third colour as a number."""
+        from post_silicon.femto import FemtoSwitch
+
+        a = np.array([False, True, True])
+        result = FemtoSwitch().interact(a, np.array([False, False, True]))
+        assert result.tolist() == [0, 2, 1]
 
     def test_bit_to_quark(self) -> None:
-        """A bit maps to an array (the check is on the type only)."""
+        """A one becomes green and a zero red, in an array of its own."""
         from post_silicon.femto import FemtoSwitch
 
-        f = FemtoSwitch()
-        bs = np.array([1, 0, 1, 1], dtype=np.uint8)
-        q = f.bit_to_quark(bs)
-        assert isinstance(q, np.ndarray)
+        bits = np.array([1, 0, 1, 1], dtype=np.uint8)
+        quarks = FemtoSwitch().bit_to_quark(bits)
+        assert quarks.tolist() == [1, 0, 1, 1]
+        assert not np.shares_memory(quarks, bits)

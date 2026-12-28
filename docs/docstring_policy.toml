@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6707
+expected_file_count = 6708
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -175,6 +175,10 @@ rationale = "sc_neurocore.post_silicon -- Tier: contrib (speculative / theoretic
 [[file]]
 path = "research/post_silicon/claytronics.py"
 rationale = "Units in a row that swap places by their load."
+
+[[file]]
+path = "research/post_silicon/femto.py"
+rationale = "Switch that combines three states as colours."
 
 [[file]]
 path = "research/post_silicon/reversible.py"

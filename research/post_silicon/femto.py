@@ -4,59 +4,57 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Switch on three colours after quarks
 
+"""A switch on three states that are named after the colours of quarks."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
-from dataclasses import dataclass
 
 
 @dataclass
 class FemtoSwitch:
-    """
-    Simulates Femto-scale computing using Chromodynamics (Quark Colors).
-    States: 0 (Red), 1 (Green), 2 (Blue).
-    Interaction rules based on SU(3) symmetry (simplified).
-    """
+    """Combine streams of the states 0 (red), 1 (green) and 2 (blue)."""
 
-    def interact(self, quark_a: np.ndarray, quark_b: np.ndarray) -> np.ndarray:
+    def interact(
+        self, quark_a: np.ndarray[Any, Any], quark_b: np.ndarray[Any, Any]
+    ) -> np.ndarray[Any, Any]:
+        """Combine two streams place by place.
+
+        Two different colours give the third one, and two equal colours stay as they are.
+
+        Parameters
+        ----------
+        quark_a, quark_b : np.ndarray
+            Whole numbers from 0 to 2 of the same shape, or booleans for red and green.
+
+        Returns
+        -------
+        np.ndarray
+            Colours as whole numbers, in the type of ``quark_a`` unless that is boolean.
         """
-        Interacts two streams of quarks.
-        Rules:
-        R + G -> B (Anti-Blue really, mapped to 2)
-        G + B -> R (0)
-        B + R -> G (1)
-        Same colors repel/scatter (Identity or Null) -> mapped to Self
-        """
-        # Vectorized interaction
-        # We can use (a + b) % 3 logic for cyclic group if 0,1,2
-        # R=0, G=1, B=2
-
-        # 0+1=1? No, R+G->B(2). 0+1->2.
-        # 1+2->0.
-        # 2+0->1.
-        # This is (-(a+b)) % 3 ?
-        # -(0+1) = -1 = 2.
-        # -(1+2) = -3 = 0.
-        # -(2+0) = -2 = 1.
-        # Yes!
-
-        # Handle same color:
-        # 0+0 -> 0 (Scatter)
-
-        out = np.zeros_like(quark_a)
-
-        diff_mask = quark_a != quark_b
-        same_mask = quark_a == quark_b
-
-        # Different colors -> Fuse to 3rd
-        out[diff_mask] = (-(quark_a[diff_mask] + quark_b[diff_mask])) % 3
-
-        # Same colors -> Scatter (Keep A)
-        out[same_mask] = quark_a[same_mask]
-
+        out: np.ndarray[Any, Any] = 1 * quark_a  # a copy in which booleans are numbers
+        different = quark_a != quark_b
+        # The three colours add up to 3. Taken from 3, no sum of two of them falls below zero, which
+        # an unsigned type could not hold.
+        out[different] = 3 - (out[different] + quark_b[different])
         return out
 
-    def bit_to_quark(self, bitstream: np.ndarray) -> np.ndarray:
-        """0->Red(0), 1->Green(1)."""
-        return bitstream.copy()  # Assuming input is already 0/1
+    def bit_to_quark(self, bitstream: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Turn zeros into red and ones into green.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray
+            Zeros and ones.
+
+        Returns
+        -------
+        np.ndarray
+            A copy, because the numbers are the same.
+        """
+        return bitstream.copy()
