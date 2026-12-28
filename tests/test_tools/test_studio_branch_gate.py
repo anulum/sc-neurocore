@@ -117,10 +117,9 @@ def _measure_program(
     (fixtures / "studio_guard_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     digest = sha256(source.read_bytes()).hexdigest()
     (root / "before").write_text(f"{digest}  {SOURCE}\n", encoding="utf-8")
+    body = expression.replace("\n", "\n    ")
     (root / "test_caller.py").write_text(
-        "from example import allocate\n\ndef test_allocate():\n"
-        + indent(expression, "    ")
-        + "\n",
+        f"from example import allocate\n\ndef test_allocate():\n    {body}\n",
         encoding="utf-8",
     )
     env = dict(

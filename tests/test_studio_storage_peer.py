@@ -235,8 +235,10 @@ from tools.host_limits import time_limit
 from sc_neurocore.studio.platform.storage_peer import require_storage_supervisor_identity
 
 moment, reaped = sys.argv[1], sys.argv[2] == "reaped"
-connect = "import socket,sys\\nwith socket.socket(socket.AF_UNIX) as s:\\n"
-connect += "    s.connect(bytes.fromhex(sys.argv[1])); sys.stdin.read()"
+connect = (
+    "import socket,sys\\nwith socket.socket(socket.AF_UNIX) as s:\\n"
+    "    s.connect(bytes.fromhex(sys.argv[1])); sys.stdin.read()"
+)
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
     listener.bind("")
     listener.listen(1)
