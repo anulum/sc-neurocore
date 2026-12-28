@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5962
+    "test_files": 5963
   },
   "documentation": {
     "public_pages": [
@@ -9062,6 +9062,7 @@
       "tests/test_tools/test_systematic_audit_rerun_contract.py",
       "tests/test_tools/test_test_inventory_audit.py",
       "tests/test_tools/test_threat_model.py",
+      "tests/test_tools/test_time_limit_ratchet.py",
       "tests/test_tools/test_toolchain_manifest.py",
       "tests/test_tools/test_validate_configs.py",
       "tests/test_tools/test_validate_mnist_sc_checkpoint.py",

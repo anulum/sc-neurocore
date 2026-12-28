@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6133
+expected_file_count = 6135
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24563,3 +24563,11 @@ rationale = "Shared by the tests that stop a worker's guard; each helper says wh
 [[file]]
 path = "tests/test_studio_jobs_busy_host.py"
 rationale = "Work on a slow host, and what the caller hears when a worker starts too late."
+
+[[file]]
+path = "tools/time_limit_ratchet.py"
+rationale = "Reports unscaled time limits on changed Python and page test lines."
+
+[[file]]
+path = "tests/test_tools/test_time_limit_ratchet.py"
+rationale = "Exercises changed limits, file moves and deliberate expiry against real Git trees."
