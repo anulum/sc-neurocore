@@ -1562,7 +1562,10 @@ for layer in plan:
     print(layer.name, layer.bitstream_length, layer.error_bound)
 ```
 
-`assign_lengths` gives each layer its own bitstream length.
+`assign_lengths` gives each layer its own bitstream length, a power of two
+between `min_length` and `max_length`. A layer whose target needs more bits than
+`max_length` receives the longest allowed stream and a `RuntimeWarning` with the
+error that this stream keeps. In this example that is so for both layers.
 
 ### 4.5 IR Type Checker
 

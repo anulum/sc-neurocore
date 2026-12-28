@@ -21181,24 +21181,30 @@ sensitivity:
 ### Function `assign_lengths(layer_weights, layer_names, total_budget, min_length, max_length, target_error, method)`
 Assign per-layer bitstream lengths under a target error budget.
 
+Every length is a power of two. A Hoeffding layer whose target needs more
+than ``max_length`` bits receives the longest allowed stream and a
+``RuntimeWarning``, which names the error that this stream keeps.
+
 Parameters
 ----------
-layer_weights:
+layer_weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
     One- or two-dimensional finite weight tensors, one tensor per layer.
     One-dimensional tensors are treated as single-output layers.
-layer_names:
+layer_names : list&#91;str&#93; | None, default=None
     Optional non-empty layer names. When provided, the list length must match
     `layer_weights` exactly.
-total_budget:
+total_budget : int | None, default=None
     Optional aggregate bitstream-length budget for sensitivity planning.
     When omitted, sensitivity planning uses `max_length * n_layers`.
-min_length:
-    Minimum bitstream length assigned to any layer.
-max_length:
-    Maximum bitstream length assigned to any layer.
-target_error:
+min_length : int, default=32
+    Minimum bitstream length assigned to any layer. It is rounded up to a
+    power of two.
+max_length : int, default=1024
+    Maximum bitstream length assigned to any layer. It is rounded down to a
+    power of two.
+target_error : float, default=0.01
     Positive per-layer target error used by the Hoeffding planner.
-method:
+method : str, default='hoeffding'
     Planning method. `hoeffding` uses analytic Hoeffding lengths;
     `sensitivity` and `proportional` allocate from sensitivity scores.
 
@@ -21210,7 +21216,8 @@ list&#91;LayerPrecision&#93;
 Raises
 ------
 ValueError
-    If planner bounds, method, names, or weight tensors are invalid.
+    If planner bounds, method, names, or weight tensors are invalid, or if no
+    power of two lies between the bounds.
 
 ---
 

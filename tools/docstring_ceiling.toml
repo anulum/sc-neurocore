@@ -287,7 +287,6 @@
 "src/sc_neurocore/compiler/ir_equivalence.py" = { DOC104 = 1, DOC105 = 1 }
 "src/sc_neurocore/compiler/ir_type_checker.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/compiler/layer_precision.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/compiler/length_planner.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/compiler/live_control_ops.py" = { D105 = 2 }
 "src/sc_neurocore/compiler/live_control_specs.py" = { D105 = 3 }
 "src/sc_neurocore/compiler/lut_accuracy.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 1, DOC203 = 1, DOC601 = 2, DOC603 = 2 }

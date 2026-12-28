@@ -31,24 +31,30 @@ def assign_lengths(
 ) -> list[LayerPrecision]:
     """Assign per-layer bitstream lengths under a target error budget.
 
+    Every length is a power of two. A Hoeffding layer whose target needs more
+    than ``max_length`` bits receives the longest allowed stream and a
+    ``RuntimeWarning``, which names the error that this stream keeps.
+
     Parameters
     ----------
-    layer_weights:
+    layer_weights : list[np.ndarray[Any, Any]]
         One- or two-dimensional finite weight tensors, one tensor per layer.
         One-dimensional tensors are treated as single-output layers.
-    layer_names:
+    layer_names : list[str] | None, default=None
         Optional non-empty layer names. When provided, the list length must match
         `layer_weights` exactly.
-    total_budget:
+    total_budget : int | None, default=None
         Optional aggregate bitstream-length budget for sensitivity planning.
         When omitted, sensitivity planning uses `max_length * n_layers`.
-    min_length:
-        Minimum bitstream length assigned to any layer.
-    max_length:
-        Maximum bitstream length assigned to any layer.
-    target_error:
+    min_length : int, default=32
+        Minimum bitstream length assigned to any layer. It is rounded up to a
+        power of two.
+    max_length : int, default=1024
+        Maximum bitstream length assigned to any layer. It is rounded down to a
+        power of two.
+    target_error : float, default=0.01
         Positive per-layer target error used by the Hoeffding planner.
-    method:
+    method : str, default='hoeffding'
         Planning method. `hoeffding` uses analytic Hoeffding lengths;
         `sensitivity` and `proportional` allocate from sensitivity scores.
 
@@ -60,9 +66,10 @@ def assign_lengths(
     Raises
     ------
     ValueError
-        If planner bounds, method, names, or weight tensors are invalid.
+        If planner bounds, method, names, or weight tensors are invalid, or if no
+        power of two lies between the bounds.
     """
-    _validate_planner_bounds(min_length, max_length, target_error)
+    shortest, longest = _planner_bounds(min_length, max_length, target_error)
     if method not in {"hoeffding", "sensitivity", "proportional"}:
         raise ValueError("method must be one of: hoeffding, sensitivity, proportional")
 
@@ -78,11 +85,14 @@ def assign_lengths(
         for i, (w, name) in enumerate(zip(validated_weights, layer_names)):
             fan_in = w.shape[1] if w.ndim == 2 else 1
             per_syn_eps = target_error / max(1, np.sqrt(fan_in))
-            L = adaptive_length(p=0.5, epsilon=per_syn_eps, confidence=0.95)
-            L = int(np.clip(L, min_length, max_length))
-            L = int(2 ** np.ceil(np.log2(max(L, min_length))))
-            L = min(L, max_length)
-            bound = 0.5 / np.sqrt(L) if L > 0 else 1.0
+            L = adaptive_length(
+                p=0.5,
+                epsilon=per_syn_eps,
+                confidence=0.95,
+                min_length=shortest,
+                max_length=longest,
+            )
+            bound = 0.5 / np.sqrt(L)
             assignments.append(
                 LayerPrecision(
                     layer_index=i,
@@ -106,10 +116,8 @@ def assign_lengths(
     for i, (w, name, sens) in enumerate(zip(validated_weights, layer_names, sensitivities)):
         fraction = sens / total_sens
         L = int(fraction * total_budget / n_layers * n_layers)
-        L = int(np.clip(L, min_length, max_length))
-        L = int(2 ** np.ceil(np.log2(max(L, min_length))))
-        L = min(L, max_length)
-        bound = 0.5 / np.sqrt(L) if L > 0 else 1.0
+        L = 1 << (min(max(L, shortest), longest) - 1).bit_length()
+        bound = 0.5 / np.sqrt(L)
         assignments.append(
             LayerPrecision(
                 layer_index=i,
@@ -123,12 +131,17 @@ def assign_lengths(
     return assignments
 
 
-def _validate_planner_bounds(min_length: int, max_length: int, target_error: float) -> None:
-    """Validate scalar bounds shared by layer-length planners."""
+def _planner_bounds(min_length: int, max_length: int, target_error: float) -> tuple[int, int]:
+    """Return the shortest and the longest power of two between valid length bounds."""
     if min_length < 1 or max_length < min_length:
         raise ValueError("length bounds must satisfy 1 <= min_length <= max_length")
     if not np.isfinite(target_error) or target_error <= 0.0:
         raise ValueError("target_error must be finite and positive")
+    shortest = 1 << (int(min_length) - 1).bit_length()
+    longest = 1 << (int(max_length).bit_length() - 1)
+    if shortest > longest:
+        raise ValueError(f"no power of two lies between {min_length} and {max_length}")
+    return shortest, longest
 
 
 def _as_weight_array(weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
