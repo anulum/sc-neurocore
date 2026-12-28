@@ -328,7 +328,7 @@ composite. All inputs are NumPy arrays from `SwarmEnvironment`.
 
 | Method | What it rewards | Range |
 |--------|-----------------|-------|
-| `coverage_score(positions, area)` | fraction of a 10×10 bin grid that contains ≥1 agent | `[0, 1]` |
+| `coverage_score(positions, area)` | fraction of a 10×10 bin grid that contains ≥1 agent; agents outside the arena count for none | `[0, 1]` |
 | `cohesion_score(positions)` | mean pairwise distance close to bbox-diagonal × 0.25 | `[0, 1]` (Gaussian) |
 | `alignment_score(headings)` | Rayleigh statistic — mean resultant length of heading angles | `[0, 1]` |
 | `target_score(positions, targets)` | inverse mean distance from each agent to its nearest target | `[0, 1]` (`1/(1+d/10)`) |

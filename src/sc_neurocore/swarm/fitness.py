@@ -6,19 +6,16 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SwarmFitness -- multi-objective fitness evaluation for
 
-from __future__ import annotations
-from typing import Any
-
-"""
-SwarmFitness -- multi-objective fitness evaluation for swarm behaviour.
+"""Multi-objective fitness evaluation for swarm behaviour.
 
 All methods are static so the class acts as a namespace.  ``composite()``
 combines the individual scores with fixed weights into a single scalar
 suitable for neuroevolution ranking.
 """
 
+from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -38,12 +35,16 @@ class SwarmFitness:
         """Fraction of the arena covered by the swarm.
 
         Divides the arena into a 10x10 grid and counts the fraction of
-        cells that contain at least one agent.
+        cells that contain at least one agent. An agent outside the arena, or
+        without a position (NaN), covers no cell.
         """
         grid_n = 10
         w, h = area
-        cols = np.clip((positions[:, 0] / w * grid_n).astype(int), 0, grid_n - 1)
-        rows = np.clip((positions[:, 1] / h * grid_n).astype(int), 0, grid_n - 1)
+        x, y = positions[:, 0], positions[:, 1]
+        inside = (x >= 0) & (x <= w) & (y >= 0) & (y <= h)
+        # An agent on the far wall stands in the last cell.
+        cols = np.minimum((x[inside] / w * grid_n).astype(int), grid_n - 1)
+        rows = np.minimum((y[inside] / h * grid_n).astype(int), grid_n - 1)
         occupied = set(zip(rows.tolist(), cols.tolist()))
         return len(occupied) / (grid_n * grid_n)
 

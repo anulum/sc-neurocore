@@ -30,6 +30,30 @@ class TestSwarmFitness:
         score = SwarmFitness.coverage_score(pos, (100, 100))
         assert 0 < score <= 1
 
+    @pytest.mark.parametrize(
+        ("position", "cells"),
+        [
+            ((0.0, 0.0), 1),
+            ((100.0, 50.0), 1),
+            ((-0.5, 25.0), 0),
+            ((100.5, 25.0), 0),
+            ((50.0, -0.5), 0),
+            ((50.0, 50.5), 0),
+            ((np.nan, 25.0), 0),
+        ],
+    )
+    def test_coverage_counts_agents_inside_the_arena(
+        self, position: tuple[float, float], cells: int
+    ) -> None:
+        """The walls belong to the arena; what lies behind them covers nothing."""
+        score = SwarmFitness.coverage_score(np.array([position]), (100.0, 50.0))
+        assert score == cells / 100
+
+    def test_the_far_walls_belong_to_the_last_cells(self) -> None:
+        """An agent on the wall covers the cell that ends there, and no other."""
+        positions = np.array([[95.0, 45.0], [100.0, 45.0], [95.0, 50.0]])
+        assert SwarmFitness.coverage_score(positions, (100.0, 50.0)) == 1 / 100
+
     def test_cohesion_score(self) -> None:
         """Clustered positions give a cohesion inside [0, 1]."""
         pos = np.array([[10, 10], [12, 12], [14, 14]], dtype=float)
