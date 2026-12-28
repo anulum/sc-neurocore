@@ -6,205 +6,139 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for compiler pipeline contracts
 
-"""Contracts for compiler pipeline filesystem, tool, and path boundaries."""
+"""Contracts of the hardware compiler pipeline with the real CIRCT, Yosys and nextpnr."""
 
 from __future__ import annotations
 
-import os
+import json
+import shutil
 import subprocess
-import tempfile
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-from _pytest.monkeypatch import MonkeyPatch
 
 from sc_neurocore.compiler.pipeline import CompilerPipeline
 from sc_neurocore.exceptions import SCCompilerError
 
+#: One output that is the inverse of one input.
+INVERTER = """
+hw.module @inverter(in %x : i1, out y : i1) {
+  %true = hw.constant true
+  %not = comb.xor %x, %true : i1
+  hw.output %not : i1
+}
+"""
 
-def _fake_tool_path(tool_name: str) -> str:
-    return os.path.join(os.sep, "toolchain", tool_name)
-
-
-def test_compiler_pipeline_creates_nested_work_directory() -> None:
-    """Create missing nested work directories during initialisation."""
-    with tempfile.TemporaryDirectory() as tmp:
-        work_dir = os.path.join(tmp, "sub", "dir")
-
-        CompilerPipeline(work_dir=work_dir)
-
-        assert os.path.isdir(work_dir)
+Step = Callable[[CompilerPipeline, Path], str]
 
 
-def test_compiler_pipeline_fails_closed_when_circt_does_not_lower() -> None:
-    """Fail closed with no fallback Verilog when circt-opt cannot lower input."""
-    with tempfile.TemporaryDirectory() as tmp:
-        pipeline = CompilerPipeline(work_dir=tmp)
-
-        # Non-MLIR input: circt-opt (if installed) rejects it, and a missing
-        # circt-opt raises FileNotFoundError; both fail closed with no Verilog.
-        with pytest.raises(SCCompilerError, match="circt-opt --export-verilog failed"):
-            pipeline.compile_mlir_to_verilog("module test();", output_name="no_stub")
-
-        assert not os.path.exists(os.path.join(tmp, "no_stub.v"))
+def _lower(pipeline: CompilerPipeline, work_dir: Path) -> str:
+    """Lower text that is no MLIR."""
+    return pipeline.compile_mlir_to_verilog("module test();", output_name="design")
 
 
-def test_compiler_pipeline_uses_real_circt_output(monkeypatch: MonkeyPatch) -> None:
-    """Write lowered Verilog from circt-opt stdout while discarding the -o sink."""
-
-    def fake_circt(
-        cmd: list[str],
-        check: bool,
-        capture_output: bool,
-        text: bool,
-        timeout: float,
-    ) -> subprocess.CompletedProcess[str]:
-        assert check is True
-        assert capture_output is True
-        assert text is True
-        assert timeout > 0.0
-        assert cmd[0] == _fake_tool_path("circt-opt")
-        assert cmd[1] == "--export-verilog"
-        # The exported Verilog arrives on stdout; the -o sink is discarded.
-        assert cmd[cmd.index("-o") + 1] == os.devnull
-        return subprocess.CompletedProcess(
-            cmd, 0, stdout="module real_lowered(); endmodule\n", stderr=""
-        )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setattr("shutil.which", _fake_tool_path)
-        monkeypatch.setattr("subprocess.run", fake_circt)
-        pipeline = CompilerPipeline(work_dir=tmp)
-
-        verilog_path = pipeline.compile_mlir_to_verilog("module test();", output_name="real")
-
-        with open(verilog_path, encoding="utf-8") as handle:
-            lowered = handle.read()
-        assert "module real_lowered" in lowered
-        assert "Stub" not in lowered
+def _synthesise(pipeline: CompilerPipeline, work_dir: Path) -> str:
+    """Synthesise ``design.v`` of ``work_dir``."""
+    return pipeline.run_synthesis(str(work_dir / "design.v"))
 
 
-def test_compiler_pipeline_rejects_empty_or_escaping_names() -> None:
-    """Reject empty sanitised stems and paths escaping work_dir."""
-    pipeline = CompilerPipeline(work_dir="/tmp/safe")
-
-    with pytest.raises(ValueError, match="Invalid output name"):
-        pipeline._sanitize_name("!!!")
-    with pytest.raises(ValueError, match="Path escapes work_dir"):
-        pipeline._validate_path("/etc/passwd")
+def _route(pipeline: CompilerPipeline, work_dir: Path) -> str:
+    """Place and route ``design.json`` of ``work_dir``."""
+    return pipeline.run_pnr(str(work_dir / "design.json"))
 
 
-def test_compiler_pipeline_resolve_tool_fails_for_missing_binary(
-    monkeypatch: MonkeyPatch,
+def test_a_nested_work_directory_is_made(tmp_path: Path) -> None:
+    """The constructor makes each missing directory of the path."""
+    CompilerPipeline(work_dir=str(tmp_path / "sub" / "dir"))
+    assert (tmp_path / "sub" / "dir").is_dir()
+
+
+def test_a_name_without_a_usable_character_is_refused(tmp_path: Path) -> None:
+    """A stem of nothing but punctuation is refused before anything is written."""
+    pipeline = CompilerPipeline(work_dir=str(tmp_path))
+    with pytest.raises(SCCompilerError, match="Invalid output name: '!!!'"):
+        pipeline.compile_mlir_to_verilog(INVERTER, output_name="!!!")
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("step", [_synthesise, _route], ids=["synthesis", "place and route"])
+@pytest.mark.parametrize("folder", ["safe_sibling", "elsewhere"])
+def test_a_source_outside_the_work_directory_is_refused(
+    tmp_path: Path, step: Step, folder: str
 ) -> None:
-    """Tool resolution fails before constructing a subprocess command."""
-    monkeypatch.setattr("shutil.which", lambda _tool: None)
-
-    with pytest.raises(FileNotFoundError, match="circt-opt"):
-        CompilerPipeline._resolve_tool("circt-opt")
-
-
-def test_compiler_pipeline_rejects_sibling_work_directory_prefix() -> None:
-    """Reject sibling directories sharing the same string prefix as work_dir."""
-    with tempfile.TemporaryDirectory() as tmp:
-        work_dir = os.path.join(tmp, "safe")
-        sibling_path = os.path.join(tmp, "safe_sibling", "design.v")
-        pipeline = CompilerPipeline(work_dir=work_dir)
-
-        with pytest.raises(SCCompilerError, match="Path escapes work_dir"):
-            pipeline._validate_path(sibling_path)
+    """Neither another folder nor one whose name begins alike is part of the work directory."""
+    pipeline = CompilerPipeline(work_dir=str(tmp_path / "safe"))
+    outside = tmp_path / folder
+    outside.mkdir()
+    with pytest.raises(SCCompilerError, match="Path escapes work_dir"):
+        step(pipeline, outside)
+    assert list(outside.iterdir()) == []
 
 
-def test_compiler_pipeline_rejects_unknown_synthesis_target() -> None:
-    """Reject unsupported Yosys FPGA synthesis targets."""
-    with tempfile.TemporaryDirectory() as tmp:
-        pipeline = CompilerPipeline(work_dir=tmp)
-        verilog_path = os.path.join(tmp, "dummy.v")
-        with open(verilog_path, "w", encoding="utf-8") as handle:
-            handle.write("module dummy(); endmodule")
-
-        with pytest.raises(ValueError, match="Unknown target FPGA"):
-            pipeline.run_synthesis(verilog_path, target_fpga="nope")
+def test_an_unknown_synthesis_target_is_refused(tmp_path: Path) -> None:
+    """A family that Yosys has no flow for here is named in the refusal."""
+    source = tmp_path / "design.v"
+    source.write_text("module design(); endmodule\n", encoding="utf-8")
+    with pytest.raises(SCCompilerError, match="Unknown target FPGA: 'nope'"):
+        CompilerPipeline(work_dir=str(tmp_path)).run_synthesis(str(source), target_fpga="nope")
 
 
-def test_compiler_pipeline_deletes_stale_verilog_on_circt_failure(
-    monkeypatch: MonkeyPatch,
+@pytest.mark.parametrize(
+    ("step", "tool", "product"),
+    [
+        (_lower, "circt-opt", "design.v"),
+        (_synthesise, "yosys", "design.json"),
+        (_route, "nextpnr-ice40", "design.asc"),
+    ],
+    ids=["circt-opt", "yosys", "nextpnr"],
+)
+def test_a_missing_tool_leaves_no_former_product(
+    tmp_path: Path, step: Step, tool: str, product: str
 ) -> None:
-    """A stale Verilog file from a prior run is removed when circt-opt fails."""
-
-    def fake_circt(
-        cmd: list[str],
-        check: bool,
-        capture_output: bool,
-        text: bool,
-        timeout: float,
-    ) -> None:
-        assert check is True
-        assert timeout > 0.0
-        raise subprocess.CalledProcessError(1, cmd)
-
-    with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setattr("shutil.which", _fake_tool_path)
-        monkeypatch.setattr("subprocess.run", fake_circt)
-        pipeline = CompilerPipeline(work_dir=tmp)
-        stale = os.path.join(pipeline.work_dir, "broken.v")
-        with open(stale, "w", encoding="utf-8") as handle:
-            handle.write("// stale output from a previous run\n")
-
-        with pytest.raises(SCCompilerError, match="circt-opt --export-verilog failed"):
-            pipeline.compile_mlir_to_verilog("module test();", output_name="broken")
-
-        assert not os.path.exists(stale)
+    """Where a tool is not installed, its step fails and the product of an earlier run is gone."""
+    (tmp_path / "tools").mkdir()
+    pipeline = CompilerPipeline(str(tmp_path / "work"), tool_search_path=str(tmp_path / "tools"))
+    former = tmp_path / "work" / product
+    former.write_text("from an earlier run", encoding="utf-8")
+    with pytest.raises(SCCompilerError, match=tool) as failure:
+        step(pipeline, tmp_path / "work")
+    assert isinstance(failure.value.__cause__, FileNotFoundError)
+    assert failure.value.__cause__.args == (tool,)
+    assert not former.exists()
 
 
-def test_compiler_pipeline_fails_closed_on_missing_yosys(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    """A missing yosys raises SCCompilerError and removes any stale JSON netlist."""
-
-    def fake_yosys(cmd: list[str], check: bool, cwd: str, timeout: float) -> None:
-        assert check is True
-        assert cmd[0] == _fake_tool_path("yosys")
-        assert cwd
-        assert timeout > 0.0
-        raise FileNotFoundError("yosys")
-
-    with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setattr("shutil.which", _fake_tool_path)
-        monkeypatch.setattr("subprocess.run", fake_yosys)
-        pipeline = CompilerPipeline(work_dir=tmp)
-        v_path = os.path.join(pipeline.work_dir, "design.v")
-        stale_json = os.path.join(pipeline.work_dir, "design.json")
-        with open(stale_json, "w", encoding="utf-8") as handle:
-            handle.write('{"stale": true}')
-
-        with pytest.raises(SCCompilerError, match="yosys synthesis failed"):
-            pipeline.run_synthesis(v_path, target_fpga="ice40")
-
-        assert not os.path.exists(stale_json)
+@pytest.mark.skipif(shutil.which("circt-opt") is None, reason="circt-opt is not installed")
+def test_text_that_circt_rejects_leaves_no_former_verilog(tmp_path: Path) -> None:
+    """A real refusal of ``circt-opt`` fails the step and removes the Verilog of an earlier run."""
+    former = tmp_path / "design.v"
+    former.write_text("// from an earlier run\n", encoding="utf-8")
+    with pytest.raises(SCCompilerError, match="refusing to emit fallback Verilog") as failure:
+        _lower(CompilerPipeline(work_dir=str(tmp_path)), tmp_path)
+    assert isinstance(failure.value.__cause__, subprocess.CalledProcessError)
+    assert not former.exists()
 
 
-def test_compiler_pipeline_fails_closed_on_failing_nextpnr(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    """A failing nextpnr raises SCCompilerError and removes any stale ASC artefact."""
+@pytest.mark.skipif(
+    any(shutil.which(tool) is None for tool in ("circt-opt", "yosys", "nextpnr-ice40")),
+    reason="needs circt-opt, yosys and nextpnr-ice40",
+)
+def test_a_circuit_goes_from_mlir_to_a_routed_device(tmp_path: Path) -> None:
+    """Three real tools in turn make a routed iCE40 UP5K design out of an inverter."""
+    pipeline = CompilerPipeline(work_dir=str(tmp_path))
+    verilog = Path(pipeline.compile_mlir_to_verilog(INVERTER, output_name="inverter"))
+    assert verilog == tmp_path / "inverter.v"
+    assert "module inverter(" in verilog.read_text(encoding="utf-8")
 
-    def fake_nextpnr(cmd: list[str], check: bool, cwd: str, timeout: float) -> None:
-        assert check is True
-        assert cmd[0] == _fake_tool_path("nextpnr-ice40")
-        assert cwd
-        assert timeout > 0.0
-        raise subprocess.CalledProcessError(127, cmd)
+    netlist = Path(pipeline.run_synthesis(str(verilog)))
+    assert netlist == tmp_path / "inverter.json"
+    top = json.loads(netlist.read_text(encoding="utf-8"))["modules"]["inverter"]
+    assert {name: port["direction"] for name, port in top["ports"].items()} == {
+        "x": "input",
+        "y": "output",
+    }
+    assert [cell["type"] for cell in top["cells"].values()] == ["SB_LUT4"]
 
-    with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setattr("shutil.which", _fake_tool_path)
-        monkeypatch.setattr("subprocess.run", fake_nextpnr)
-        pipeline = CompilerPipeline(work_dir=tmp)
-        json_path = os.path.join(pipeline.work_dir, "design.json")
-        stale_asc = os.path.join(pipeline.work_dir, "design.asc")
-        with open(stale_asc, "w", encoding="utf-8") as handle:
-            handle.write("stale asc")
-
-        with pytest.raises(SCCompilerError, match="nextpnr-ice40 failed"):
-            pipeline.run_pnr(json_path, target_device="up5k")
-
-        assert not os.path.exists(stale_asc)
+    routed = Path(pipeline.run_pnr(str(netlist)))
+    assert routed == tmp_path / "inverter.asc"
+    assert ".device 5k" in routed.read_text(encoding="utf-8").splitlines()

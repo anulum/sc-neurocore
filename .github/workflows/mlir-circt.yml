@@ -129,10 +129,13 @@ jobs:
           workspaces: engine
           cache-bin: false
 
-      - name: Install RTL simulators
+      - name: Install RTL simulators, synthesis and place and route
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog=12.0-2build2 verilator=5.020-1
+          sudo apt-get install -y iverilog=12.0-2build2 verilator=5.020-1 \
+            yosys=0.33-5build2 nextpnr-ice40=0.6-3build5 nextpnr-ice40-chipdb=0.6-3build5
+          yosys -V
+          nextpnr-ice40 --version
 
       - name: Install CIRCT (circt-opt)
         run: |

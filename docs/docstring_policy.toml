@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7077
+expected_file_count = 7076
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -15435,10 +15435,6 @@ rationale = "Exercise SC-NeuroCore: hls export threshold and reset."
 [[file]]
 path = "tests/identity_substrate_support.py"
 rationale = "Provide the names and substrate builder shared by the identity substrate tests."
-
-[[file]]
-path = "tests/test_holonomic_adapter_stack_contract_compiler_pipeline.py"
-rationale = "Exercise SC-NeuroCore: holonomic adapter stack contract compiler pipeline."
 
 [[file]]
 path = "tests/test_holonomic_adapter_stack_contract_l1_l2_adapters.py"
