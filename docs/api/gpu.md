@@ -44,7 +44,9 @@ Two compute shader kernels mirror the CPU hot path:
 
 Each GPU thread generates one packed `vec2<u32>` word (64 bits) of a Bernoulli bitstream.
 The PRNG is Philox 4×32-10, a counter-based RNG that enables massively parallel
-independent random streams without state sharing.
+independent random streams without state sharing. A bit compares one random byte with the
+first 8 binary places of the probability; a byte that equals them is settled by a fresh
+byte against the next 8. Three rounds cover the 24 places of an `f32`.
 
 Dispatch: `(ceil(n_inputs × words_per_input / 256), n_samples, 1)`
 

@@ -40,10 +40,11 @@ class _GoldenCase(TypedDict):
 
 
 class _GoldenFile(TypedDict):
-    """Hold the independently retained installed-reference observations."""
+    """Hold the observations and what each group of counts was taken from."""
 
     schema: int
     reference: dict[str, str]
+    fast_reference: dict[str, str]
     cases: list[_GoldenCase]
 
 

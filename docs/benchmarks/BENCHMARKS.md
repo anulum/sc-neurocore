@@ -468,6 +468,13 @@ AVX-512 hardware. Times are Criterion medians.
 | `bernoulli_packed_simd` (Xoshiro) | **398 ns** | fastest: SIMD + fast PRNG |
 | `encode_and_popcount` (Xoshiro) | **285 ns** | fused encode+AND+popcount |
 
+*Note, 28 December 2026.* The `bernoulli_packed_fast`, `bernoulli_packed_simd` and
+`encode_and_popcount` rows were measured with a threshold of 8 bits, which cut every
+probability down to a multiple of 1/256. The engine now settles the rest of the
+probability as well. For 1,024 bits this took 1.1 to 1.7 times as long on a loaded
+i5-11600K, for 256 bits up to three times; a probability of 0.5 has no rest to settle.
+The rows above have not been measured again.
+
 ### Dense Layer (64 inputs → 32 neurons, L=1024)
 
 | Variant | Time | vs. Python |

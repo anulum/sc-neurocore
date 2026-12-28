@@ -280,8 +280,10 @@ Python list/integer output constructors are fallible.
 `uint64` matrix. It allocates the final matrix through NumPy before sampling and
 fills disjoint rows in parallel, without row vectors or a flattening copy. Each
 row retains Xoshiro's wrapping `seed + row_index` seed and byte-threshold SIMD
-comparison. The 1024-byte batches, full-word remainders and partial-tail draws
-remain unchanged. Scalar and NumPy encoders have distinct seeded traces;
+comparison. A byte that equals the threshold is settled by one more draw against
+the rest of the probability below 1/256; the draws of a 1024-byte batch follow its
+bytes. A probability that is a multiple of 1/256 has no rest and keeps the words it
+had up to 4.3.0. Scalar and NumPy encoders have distinct seeded traces;
 clamped endpoints and NaN retain each encoder's sampling behavior.
 
 The measured seeded fixtures exercise both entry points at bit-word and SIMD

@@ -171,3 +171,24 @@ fn concurrent_samples_keep_their_own_seeded_results() {
         right.join().unwrap();
     });
 }
+
+/// Hold the full probability of an input: its first 8 binary places turned 0.0039 into 0.
+#[test]
+fn an_encoded_input_holds_its_full_probability() {
+    let length = 1 << 20;
+    let layer = GpuDenseLayer::try_new_checked(1, 1, length, 24301, 1)
+        .unwrap()
+        .expect("physical GPU required");
+    let weights = layer.cpu.packed_weights_flat();
+    let trials = weights.iter().map(|word| word.count_ones()).sum::<u32>();
+    let trials = f64::from(trials);
+    for (seed, probability) in [(1, 0.0039), (2, 0.1), (3, 0.5), (4, 0.999)] {
+        let output = layer.try_forward_gpu(&[probability], seed).unwrap();
+        let error = output[0] * length as f64 / trials - probability;
+        let deviation = (probability * (1.0 - probability) / trials).sqrt();
+        assert!(
+            error.abs() < 5.0 * deviation,
+            "{probability}: {error} against {deviation}"
+        );
+    }
+}

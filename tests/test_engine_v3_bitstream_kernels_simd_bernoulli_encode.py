@@ -29,6 +29,15 @@ class TestSIMDBernoulliEncode:
         assert abs(pc0 / 10_000 - 0.25) < 0.03
         assert abs(pc1 / 10_000 - 0.75) < 0.03
 
+    def test_a_stream_holds_the_full_probability(self) -> None:
+        """Eight binary places turned 0.0039 into no ones at all and 0.999 into 255/256."""
+        probs = np.array([0.0039, 0.1, 0.35, 0.999], dtype=np.float64)
+        length = 1 << 20
+        packed = v3.batch_encode_numpy(probs, length=length, seed=42)
+        measured = np.bitwise_count(packed).sum(axis=1) / length
+        deviation = np.sqrt(probs * (1.0 - probs) / length)
+        assert np.all(np.abs(measured - probs) < 5.0 * deviation), measured
+
     def test_batch_encode_determinism(self) -> None:
         """Batch encoding is deterministic."""
         probs = np.array([0.15, 0.35, 0.55, 0.75], dtype=np.float64)

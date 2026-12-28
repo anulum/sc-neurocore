@@ -419,21 +419,20 @@ fn dense_nested_packed_refusals_preserve_retry() {
 /// Exercise Rust convenience and fused kernels against the independent reference.
 #[test]
 fn dense_rust_kernels_match_recorded_python_counts() {
-    // Counts captured from the unchanged installed reference in
-    // tests/fixtures/dense_layer_forward_golden.json (native 8ed41318d0cf8be0).
+    // The fast counts of tests/fixtures/dense_layer_forward_golden.json.
     type DenseGoldenCase<'a> = (usize, usize, usize, u64, u64, &'a [u64]);
     let cases: [DenseGoldenCase<'_>; 9] = [
         (4, 2, 1, 42, 42, &[1, 2]),
-        (4, 2, 63, 24301, 44257, &[43, 85]),
-        (4, 2, 64, 24301, 44257, &[44, 86]),
-        (4, 2, 65, 24301, 44257, &[46, 84]),
+        (4, 2, 63, 24301, 44257, &[44, 87]),
+        (4, 2, 64, 24301, 44257, &[45, 88]),
+        (4, 2, 65, 24301, 44257, &[47, 87]),
         (
             4,
             2,
             130,
             18446744073709551615,
             18446744073709551614,
-            &[74, 191],
+            &[83, 191],
         ),
         (
             16,
@@ -441,7 +440,7 @@ fn dense_rust_kernels_match_recorded_python_counts() {
             65,
             24301,
             18446744073709551611,
-            &[243, 277, 202, 222, 229, 194, 269, 214],
+            &[245, 277, 204, 223, 230, 196, 270, 214],
         ),
         (
             128,
@@ -449,10 +448,10 @@ fn dense_rust_kernels_match_recorded_python_counts() {
             65,
             18446744073709551613,
             18446744073709551552,
-            &[1940, 1833, 1809, 1853, 1915, 1845, 1870, 1871],
+            &[1946, 1844, 1813, 1867, 1925, 1855, 1876, 1880],
         ),
-        (4, 2, 1024, 12345, 99999, &[715, 1455]),
-        (4, 2, 1025, 42, 18446744073709551613, &[724, 1521]),
+        (4, 2, 1024, 12345, 99999, &[717, 1463]),
+        (4, 2, 1025, 42, 18446744073709551613, &[728, 1529]),
     ];
     for (inputs, neurons, length, weight_seed, seed, counts) in cases {
         let mut layer = DenseLayer::try_new(inputs, neurons, length, weight_seed).unwrap();

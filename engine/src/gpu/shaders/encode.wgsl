@@ -56,18 +56,39 @@ struct EncodeParams {
 @group(0) @binding(1) var<storage, read_write> packed_inputs: array<vec2<u32>>;
 @group(0) @binding(2) var<uniform> params: EncodeParams;
 
-// Compare 4 random u32 values byte-by-byte against threshold,
-// producing 16 packed bits (one per byte).
-fn threshold_16bits(rnd: vec4<u32>, thresh: u32) -> u32 {
-    var bits = 0u;
+// Compare 16 random bytes with a threshold: x holds the bytes below it, y those equal to it.
+fn compare_16bytes(rnd: vec4<u32>, thresh: u32) -> vec2<u32> {
+    var masks = vec2<u32>(0u, 0u);
     for (var r = 0u; r < 4u; r = r + 1u) {
         let val = select(select(select(rnd.x, rnd.y, r == 1u), rnd.z, r == 2u), rnd.w, r == 3u);
         for (var b = 0u; b < 4u; b = b + 1u) {
             let byte_val = (val >> (b * 8u)) & 0xFFu;
+            let bit = 1u << (r * 4u + b);
             if (byte_val < thresh) {
-                bits = bits | (1u << (r * 4u + b));
+                masks.x = masks.x | bit;
+            } else if (byte_val == thresh) {
+                masks.y = masks.y | bit;
             }
         }
+    }
+    return masks;
+}
+
+// Sample 16 bits. A byte below the first 8 binary places of the probability sets its bit. A
+// byte equal to them is settled by a fresh byte against the next 8 places. Three rounds hold
+// the 24 places of an f32; the round is the last word of the Philox counter.
+fn sample_16bits(input_idx: u32, block: u32, sample_idx: u32, prob: f32, seed: vec2<u32>) -> u32 {
+    var bits = 0u;
+    var open = 0xFFFFu;
+    var rest = prob;
+    for (var round = 0u; round < 3u && open != 0u; round = round + 1u) {
+        let scaled = rest * 256.0;
+        let whole = floor(scaled);
+        rest = scaled - whole;
+        let rnd = philox4x32(vec4<u32>(input_idx, block, sample_idx, round), seed);
+        let masks = compare_16bytes(rnd, u32(whole));
+        bits = bits | (open & masks.x);
+        open = select(open & masks.y, 0u, rest == 0.0);
     }
     return bits;
 }
@@ -108,22 +129,14 @@ fn encode_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
 
-    let thresh = u32(clamp(prob, 0.0, 1.0) * 256.0);
     let seed = vec2<u32>(params.seed_lo, params.seed_hi);
+    let block = word_idx * 4u;
 
-    // Generate lower 32 bits (bytes 0-31): 2 Philox calls → 8 u32 → 32 bytes → 32 bits.
-    let ctr_lo0 = vec4<u32>(input_idx, word_idx * 4u + 0u, sample_idx, 0u);
-    let ctr_lo1 = vec4<u32>(input_idx, word_idx * 4u + 1u, sample_idx, 0u);
-    let rnd_lo0 = philox4x32(ctr_lo0, seed);
-    let rnd_lo1 = philox4x32(ctr_lo1, seed);
-    let lo_bits = threshold_16bits(rnd_lo0, thresh) | (threshold_16bits(rnd_lo1, thresh) << 16u);
-
-    // Generate upper 32 bits (bytes 32-63): 2 more Philox calls.
-    let ctr_hi0 = vec4<u32>(input_idx, word_idx * 4u + 2u, sample_idx, 0u);
-    let ctr_hi1 = vec4<u32>(input_idx, word_idx * 4u + 3u, sample_idx, 0u);
-    let rnd_hi0 = philox4x32(ctr_hi0, seed);
-    let rnd_hi1 = philox4x32(ctr_hi1, seed);
-    let hi_bits = threshold_16bits(rnd_hi0, thresh) | (threshold_16bits(rnd_hi1, thresh) << 16u);
+    // 64 bits from four blocks of 16 random bytes.
+    let lo_bits = sample_16bits(input_idx, block, sample_idx, prob, seed)
+        | (sample_16bits(input_idx, block + 1u, sample_idx, prob, seed) << 16u);
+    let hi_bits = sample_16bits(input_idx, block + 2u, sample_idx, prob, seed)
+        | (sample_16bits(input_idx, block + 3u, sample_idx, prob, seed) << 16u);
 
     packed_inputs[out_idx] = vec2<u32>(lo_bits, hi_bits);
 }

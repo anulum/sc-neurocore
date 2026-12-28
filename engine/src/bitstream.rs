@@ -256,52 +256,149 @@ pub fn bernoulli_packed_into<R: Rng + ?Sized>(
     Ok(())
 }
 
+/// A probability split into a byte threshold and the rest below one 256th.
+///
+/// One random byte settles a bit unless it equals the threshold. Such a tie, one byte in
+/// 256, is a one with the probability `rest`, so a bit is set with the full probability
+/// `(whole + rest) / 256`. A multiple of 1/256 has no rest and needs no further draw.
+struct ByteThreshold {
+    whole: u8,
+    rest: f64,
+}
+
+impl ByteThreshold {
+    /// Split a probability between zero and one. NaN sets no bit.
+    fn new(prob: f64) -> Self {
+        let scaled = prob * 256.0;
+        let whole = scaled as u8;
+        Self {
+            whole,
+            rest: scaled - f64::from(whole),
+        }
+    }
+
+    /// Turn 64 random bytes a word into words, then settle their ties in the order of the bits.
+    ///
+    /// `compare` sets the bits of the bytes below a threshold; `valid` masks the bits of a word.
+    fn sample<R: Rng + ?Sized>(
+        &self,
+        bytes: &[u8],
+        words: &mut [u64],
+        valid: u64,
+        compare: impl Fn(&[u8], u8, &mut [u64]),
+        rng: &mut R,
+    ) {
+        compare(bytes, self.whole, words);
+        if self.rest > 0.0 {
+            let mut reached = [u64::MAX; 16];
+            if let Some(next) = self.whole.checked_add(1) {
+                compare(bytes, next, &mut reached[..words.len()]);
+            }
+            for (word, reached) in words.iter_mut().zip(reached) {
+                let mut ties = reached & !*word & valid;
+                while ties != 0 {
+                    if rng.random::<f64>() < self.rest {
+                        *word |= ties.isolate_lowest_one();
+                    }
+                    ties &= ties - 1;
+                }
+            }
+        }
+    }
+}
+
+/// Set the bits of the bytes below the threshold, 64 bytes a word, the last word may be shorter.
+fn compare_portable(bytes: &[u8], threshold: u8, words: &mut [u64]) {
+    for (word, bytes) in words.iter_mut().zip(bytes.chunks(64)) {
+        *word = bytes.iter().enumerate().fold(0, |word, (bit, &byte)| {
+            word | u64::from(byte < threshold) << bit
+        });
+    }
+}
+
+/// Do the same for full words with the fastest comparison of the host.
+fn compare_simd(bytes: &[u8], threshold: u8, words: &mut [u64]) {
+    if words.len() == 16 {
+        simd::bernoulli_compare_batch_1024(bytes, threshold, words);
+    } else {
+        for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<64>().0) {
+            *word = simd_bernoulli_compare_exposed(bytes, threshold);
+        }
+    }
+}
+
+/// Draw `length` Bernoulli bits and hand over each packed word with its index.
+///
+/// The bytes of 16 words are drawn together, then the ties of these words. The words after
+/// the last full batch are drawn one by one. A probability at or beyond an end of `[0, 1]`
+/// draws nothing.
+fn sample_words<R: Rng + ?Sized>(
+    prob: f64,
+    length: usize,
+    rng: &mut R,
+    compare: impl Fn(&[u8], u8, &mut [u64]),
+    mut done: impl FnMut(usize, u64),
+) {
+    let (full, tail) = (length / 64, length % 64);
+    let tail_mask = (1_u64 << tail) - 1;
+    if prob <= 0.0 || prob >= 1.0 {
+        let ones = prob >= 1.0;
+        (0..full).for_each(|index| done(index, if ones { u64::MAX } else { 0 }));
+        if tail > 0 {
+            done(full, if ones { tail_mask } else { 0 });
+        }
+        return;
+    }
+    let threshold = ByteThreshold::new(prob);
+    let mut bytes = [0_u8; 1024];
+    let mut words = [0_u64; 16];
+    let mut index = 0;
+    while index < full {
+        let count = if full - index >= 16 { 16 } else { 1 };
+        let (bytes, words) = (&mut bytes[..count * 64], &mut words[..count]);
+        rng.fill(&mut *bytes);
+        threshold.sample(bytes, words, u64::MAX, &compare, rng);
+        for &word in words.iter() {
+            done(index, word);
+            index += 1;
+        }
+    }
+    if tail > 0 {
+        rng.fill(&mut bytes[..tail]);
+        threshold.sample(
+            &bytes[..tail],
+            &mut words[..1],
+            tail_mask,
+            compare_portable,
+            rng,
+        );
+        done(full, words[0]);
+    }
+}
+
 /// Fast packed Bernoulli generation using byte-threshold comparison.
 ///
-/// Instead of generating one f64 (8 bytes) per bit and comparing,
-/// this generates one u8 (1 byte) per bit via `rng.fill()` and
-/// compares against a u8 threshold = `(prob * 256.0) as u8`.
+/// Instead of generating one f64 (8 bytes) per bit and comparing, this generates one u8
+/// (1 byte) per bit via `rng.fill()` and compares it against `(prob * 256.0) as u8`. A byte
+/// that equals the threshold, one in 256, is settled by an f64 draw against the rest of the
+/// probability, so the bits follow the full probability and not its first 8 binary places.
 ///
-/// This uses 8x less RNG bandwidth than `bernoulli_packed` at the
-/// cost of 8-bit probability resolution (1/256 granularity).
-/// For bitstream lengths >= 256, the statistical difference is
-/// negligible compared to inherent sampling noise.
+/// This uses about 8x less RNG bandwidth than `bernoulli_packed`.
 ///
 /// The output is NOT bit-identical to `bernoulli_packed` for the
 /// same RNG state.
 pub fn bernoulli_packed_fast<R: Rng + ?Sized>(prob: f64, length: usize, rng: &mut R) -> Vec<u64> {
-    let words = length.div_ceil(64);
-    if prob <= 0.0 {
-        return vec![0_u64; words];
-    }
-    if prob >= 1.0 {
-        let mut data = vec![u64::MAX; words];
-        let trailing = length % 64;
-        if trailing > 0 {
-            data[words - 1] = (1_u64 << trailing) - 1;
-        }
-        return data;
-    }
-    let threshold = (prob.clamp(0.0, 1.0) * 256.0) as u8;
-    let mut data = vec![0_u64; words];
-    let mut buf = [0_u8; 64];
-
-    for (word_idx, word) in data.iter_mut().enumerate() {
-        let bits_in_word = std::cmp::min(64, length.saturating_sub(word_idx * 64));
-        rng.fill(&mut buf[..bits_in_word]);
-        for (bit, &rb) in buf[..bits_in_word].iter().enumerate() {
-            if rb < threshold {
-                *word |= 1_u64 << bit;
-            }
-        }
-    }
+    let mut data = vec![0_u64; length.div_ceil(64)];
+    sample_words(prob, length, rng, compare_portable, |index, word| {
+        data[index] = word;
+    });
     data
 }
 
 /// SIMD-accelerated packed Bernoulli generation.
 ///
-/// Semantics match `bernoulli_packed_fast` (byte-threshold sampling) while
-/// vectorizing the threshold comparison for full 64-bit words.
+/// The bits and the draws are those of `bernoulli_packed_fast`; the threshold comparison
+/// of full 64-bit words is vectorised.
 pub fn bernoulli_packed_simd<R: Rng + ?Sized>(prob: f64, length: usize, rng: &mut R) -> Vec<u64> {
     let words = length.div_ceil(64);
     let mut data = vec![0_u64; words];
@@ -321,50 +418,12 @@ pub fn bernoulli_packed_simd_into<R: Rng + ?Sized>(
     rng: &mut R,
     data: &mut [u64],
 ) -> Result<(), &'static str> {
-    let words = length.div_ceil(64);
-    if data.len() != words {
+    if data.len() != length.div_ceil(64) {
         return Err("packed output length must equal ceil(input length / 64)");
     }
-    if prob <= 0.0 {
-        data.fill(0);
-        return Ok(());
-    }
-    if prob >= 1.0 {
-        data.fill(u64::MAX);
-        let trailing = length % 64;
-        if trailing > 0 {
-            data[words - 1] = (1_u64 << trailing) - 1;
-        }
-        return Ok(());
-    }
-    let threshold = (prob.clamp(0.0, 1.0) * 256.0) as u8;
-    let full_words = length / 64;
-    let mut buf = [0_u8; 1024];
-    let (chunks, remainder) = data[..full_words].as_chunks_mut::<16>();
-
-    for w_chunk in chunks {
-        rng.fill(&mut buf);
-        crate::simd::bernoulli_compare_batch_1024(&buf, threshold, w_chunk);
-    }
-
-    for word in remainder {
-        let mut small_buf = [0_u8; 64];
-        rng.fill(&mut small_buf);
-        *word = simd_bernoulli_compare_exposed(&small_buf, threshold);
-    }
-
-    if full_words < words {
-        let remaining = length - full_words * 64;
-        rng.fill(&mut buf[..remaining]);
-        let mut tail = 0_u64;
-        for (bit, &rb) in buf[..remaining].iter().enumerate() {
-            if rb < threshold {
-                tail |= 1_u64 << bit;
-            }
-        }
-        data[full_words] = tail;
-    }
-
+    sample_words(prob, length, rng, compare_simd, |index, word| {
+        data[index] = word;
+    });
     Ok(())
 }
 
@@ -373,63 +432,19 @@ pub fn bernoulli_packed_simd_into<R: Rng + ?Sized>(
 /// Semantically equivalent to:
 /// 1. `encoded = bernoulli_packed_simd(prob, length, rng)`
 /// 2. `sum(popcount(encoded[word] & weight_words[word]))`
+///
+/// Missing words of the weights count as zero.
 pub fn encode_and_popcount<R: Rng + ?Sized>(
     weight_words: &[u64],
     prob: f64,
     length: usize,
     rng: &mut R,
 ) -> u64 {
-    if prob <= 0.0 {
-        return 0;
-    }
-    if prob >= 1.0 {
-        // All bits set → popcount of weight words directly
-        let full_words = length / 64;
-        let mut total = 0_u64;
-        for w in weight_words.iter().take(full_words) {
-            total += w.count_ones() as u64;
-        }
-        let trailing = length % 64;
-        if trailing > 0 && full_words < weight_words.len() {
-            let mask = (1_u64 << trailing) - 1;
-            total += (weight_words[full_words] & mask).count_ones() as u64;
-        }
-        return total;
-    }
-    let threshold = (prob.clamp(0.0, 1.0) * 256.0) as u8;
-    let full_words = length / 64;
     let mut total = 0_u64;
-    let mut buf = [0_u8; 1024]; // 16 words worth
-    let (chunks, remainder) = weight_words[..full_words].as_chunks::<16>();
-
-    let mut encoded_batch = [0_u64; 16];
-    for w_chunk in chunks {
-        rng.fill(&mut buf);
-        crate::simd::bernoulli_compare_batch_1024(&buf, threshold, &mut encoded_batch);
-        for (i, &w_word) in w_chunk.iter().enumerate() {
-            total += (encoded_batch[i] & w_word).count_ones() as u64;
-        }
-    }
-
-    for &w_word in remainder {
-        let mut small_buf = [0_u8; 64];
-        rng.fill(&mut small_buf);
-        let encoded = simd_bernoulli_compare_exposed(&small_buf, threshold);
-        total += (encoded & w_word).count_ones() as u64;
-    }
-
-    let remaining = length.saturating_sub(full_words * 64);
-    if remaining > 0 && full_words < weight_words.len() {
-        rng.fill(&mut buf[..remaining]);
-        let mut encoded = 0_u64;
-        for (bit, &rb) in buf[..remaining].iter().enumerate() {
-            if rb < threshold {
-                encoded |= 1_u64 << bit;
-            }
-        }
-        total += (encoded & weight_words[full_words]).count_ones() as u64;
-    }
-
+    sample_words(prob, length, rng, compare_simd, |index, word| {
+        let weights = weight_words.get(index).copied().unwrap_or(0);
+        total += u64::from((word & weights).count_ones());
+    });
     total
 }
 
@@ -596,6 +611,28 @@ mod tests {
     }
 
     #[test]
+    fn a_fast_stream_holds_the_full_probability() {
+        use rand::SeedableRng;
+        use rand_xoshiro::Xoshiro256PlusPlus;
+
+        // A threshold of 8 bits turned 0.0039 into 0 and 0.999 into 255/256.
+        let length = 1 << 22;
+        for (index, prob) in [0.0039, 0.1, 0.35, 0.999].into_iter().enumerate() {
+            let mut rng = Xoshiro256PlusPlus::seed_from_u64(7 + index as u64);
+            let ones: u64 = bernoulli_packed_simd(prob, length, &mut rng)
+                .iter()
+                .map(|word| u64::from(word.count_ones()))
+                .sum();
+            let error = ones as f64 / length as f64 - prob;
+            let deviation = (prob * (1.0 - prob) / length as f64).sqrt();
+            assert!(
+                error.abs() < 5.0 * deviation,
+                "{prob}: {error} against {deviation}"
+            );
+        }
+    }
+
+    #[test]
     fn bernoulli_packed_simd_deterministic() {
         use rand::SeedableRng;
         use rand_chacha::ChaCha8Rng;
@@ -611,12 +648,13 @@ mod tests {
 
     #[test]
     fn encode_and_popcount_matches_materialized() {
-        use rand::SeedableRng;
+        use rand::{RngExt, SeedableRng};
         use rand_xoshiro::Xoshiro256PlusPlus;
 
-        let prob = 0.41;
-        let lengths = [63_usize, 64, 65, 1003, 1024];
-        for length in lengths {
+        for (prob, length) in [0.41, 0.999, -1.0, 1.0]
+            .into_iter()
+            .flat_map(|prob| [63_usize, 64, 65, 1003, 1024, 2111].map(|length| (prob, length)))
+        {
             let words = length.div_ceil(64);
             let weights: Vec<u64> = (0..words)
                 .map(|i| (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA5A5_A5A5_5A5A_5A5A)
@@ -633,7 +671,8 @@ mod tests {
                 .map(|(&e, &w)| (e & w).count_ones() as u64)
                 .sum();
 
-            assert_eq!(fused, expected, "Mismatch at length={length}");
+            assert_eq!(fused, expected, "Mismatch at prob={prob}, length={length}");
+            assert_eq!(rng1.random::<u64>(), rng2.random::<u64>());
         }
     }
 }

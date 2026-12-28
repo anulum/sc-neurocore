@@ -294,6 +294,10 @@ encoding with 8x less random number generation overhead. This provides
 1/256 probability granularity, which is negligible compared to the
 statistical noise of 1024-bit bitstreams.
 
+*Note, 28 December 2026.* The granularity was not negligible for a probability near 0 or 1,
+and the fast encoders no longer have it: they hold the full probability, see the
+correction further down this page.
+
 The original `forward()` and `batch_encode()` retain f64-precision
 encoding for backward compatibility.
 
@@ -384,7 +388,12 @@ This path is used across dense forward variants without API changes.
 - AVX2 compare path (`2 x 32-byte compares`)
 - Scalar fallback for partial words and non-SIMD systems
 
-Sampling semantics remain statistically equivalent to SIMD pack dispatch fast encoding.
+One random byte settles a bit unless it equals the first 8 binary places of the
+probability. Such a tie, one byte in 256, is settled by a further draw against the rest
+of the probability, so a stream follows the full probability.
+
+*Correction, 28 December 2026.* Up to 4.3.0 the rest was dropped: a probability was cut
+down to a multiple of 1/256, so 0.0039 gave no ones and 0.999 gave 255/256.
 
 ### Flat Packed Weight Storage
 
