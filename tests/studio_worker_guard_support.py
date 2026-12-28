@@ -19,6 +19,8 @@ import termios
 import threading
 import time
 
+from tools.host_limits import time_limit
+
 GUARD_MODULE = "sc_neurocore.studio.platform.jobs_worker_guard"
 WORKER_MODULE = "sc_neurocore.studio.platform.process_worker"
 
@@ -94,7 +96,7 @@ class GuardInterrupter(threading.Thread):
 
     def run(self) -> None:
         """Signal the first lifetime guard that appears under the worker."""
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + time_limit(30.0)
         while not self._halt.is_set() and time.monotonic() < deadline:
             owner = self._parent()
             for child in [] if owner is None else children(owner):
@@ -106,7 +108,7 @@ class GuardInterrupter(threading.Thread):
     def finish(self) -> None:
         """Stop looking for a guard and wait for the thread to end."""
         self._halt.set()
-        self.join(timeout=10.0)
+        self.join(timeout=time_limit(10.0))
 
 
 def guard_gone(pid: int) -> bool:
@@ -129,7 +131,7 @@ def end_ready_guard(worker: int) -> None:
     worker : int
         Process that is about to start its guard.
     """
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(30.0)
     guards: list[int] = []
     while not guards:
         assert time.monotonic() < deadline, "The worker started no guard"

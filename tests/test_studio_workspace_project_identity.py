@@ -35,6 +35,8 @@ from sc_neurocore.studio.workspace_store import (
 from tests.test_studio_workspace_listing import client as client
 from tests.test_studio_workspace_listing import root as root
 
+from tools.host_limits import time_limit
+
 ADEX = {"selectedModelName": "AdExNeuron"}
 LIF = {"selectedModelName": "LIFNeuron"}
 REPLACED = {
@@ -376,10 +378,10 @@ def test_a_project_that_is_replaced_before_the_write_gets_its_turn_is_not_writte
     with store.lock("study"):
         late = threading.Thread(target=save_the_first)
         late.start()
-        assert waiting.wait(5)
+        assert waiting.wait(time_limit(5))
         store.delete("study")
         store.save("study", LIF, expected_revision=None)
-    late.join(30)
+    late.join(time_limit(30))
 
     assert refused == [REPLACED["reason"]]
     assert store.load("study")["state"] == LIF

@@ -44,6 +44,8 @@ from tests.studio_storage_launcher_support import Launcher
 from tests.test_studio_audit_quarantine_purge import note_another_folder
 from tests.test_studio_storage_isolated_jobs import _configuration, request_on
 
+from tools.host_limits import time_limit
+
 ARCHIVE = "/api/studio/audit/quarantine/archive"
 STOPPED = "The purge had stopped before it came to this archive."
 
@@ -100,7 +102,7 @@ def studio(base: Path, launcher: Launcher, ledger: StudioJobLedger) -> Iterator[
         replace(api_runtime(base, authority), connect=connect),
         _configuration(base),
         allowed_kinds=frozenset({"evidence"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=time_limit(120.0),
     )
     archives = [_archive(manager) for _ in range(4)]
     application = FastAPI()
@@ -137,7 +139,7 @@ def _archive(manager: IsolatedJobManager) -> str:
             payload={"quarantine_export": _quarantine_export_payload()},
         ).job_id
     with request_on("/api/studio/jobs", "GET"):
-        finished = manager.wait(job_id, 60.0)
+        finished = manager.wait(job_id, time_limit(60.0))
     assert finished.status == "completed", finished.error
     return job_id
 
@@ -278,7 +280,7 @@ def _answer_late(studio: Studio, late: threading.Event) -> tuple[type[BaseExcept
     def slow(name: str) -> None:
         """Hold the second purge back."""
         if name == "purge" and studio.authority.seen.count("purge") == 1:
-            assert late.wait(60.0)
+            assert late.wait(time_limit(60.0))
 
     studio.authority.arriving = slow
     return (BrokenPipeError,)

@@ -40,6 +40,8 @@ from sc_neurocore.studio.platform.storage_record_protocol import (
 from tests.studio_storage_generation_support import Authority
 from tests.studio_seccomp_support import run_child
 
+from tools.host_limits import time_limit
+
 ADMIN = StorageRequester(principal_id="operator", roles=("studio.admin",))
 FRAME = 512
 
@@ -50,7 +52,7 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
     manager = StudioJobManager(
         root=tmp_path,
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=5.0,
+        default_timeout_seconds=time_limit(5.0),
         max_artifact_bytes=4,
         max_concurrent_jobs=2,
         max_queued_jobs=0,
@@ -64,7 +66,7 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
         return {}
 
     submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-    local = manager.wait(submitted.job_id, 5.0)
+    local = manager.wait(submitted.job_id, time_limit(5.0))
     public = (
         "Studio job artifact exceeds configured size limit." if authored else GENERIC_JOB_FAILURE
     )
@@ -92,14 +94,14 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
             ),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(10.0),
         )
         reader = QueryReader(
             authority.connect,
             workspace="default",
             storage_uid=os.getuid(),
             max_bytes=FRAME,
-            timeout_seconds=10.0,
+            timeout_seconds=time_limit(10.0),
         )
         records = reader.records(ADMIN)
         cancelled = exchange_cancel(
@@ -107,7 +109,7 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
             cancel_request("default", local.job_id, requester=ADMIN),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(10.0),
         )
         assert manager.record(local.job_id).error == local.error
         purged = exchange_purge(
@@ -115,7 +117,7 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
             purge_request("default", local.job_id, requester=ADMIN),
             expected_service_uid=os.getuid(),
             max_bytes=FRAME,
-            deadline=time.monotonic() + 10.0,
+            deadline=time.monotonic() + time_limit(10.0),
         )
         for viewed in (remote, *records, cancelled, purged):
             assert viewed.job_id == local.job_id and viewed.status == "failed"
@@ -137,7 +139,9 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
     other text. The two tests after this one hold that condition.
     """
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(5.0),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -148,7 +152,7 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
     authority = Authority(manager._ledger)
     try:
         submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-        record = manager.wait(submitted.job_id, 5.0)
+        record = manager.wait(submitted.job_id, time_limit(5.0))
         assert record.status == "completed"
         retained = tmp_path / (".purge-" + record.job_id) / "retained.bin"
         retained.parent.mkdir()
@@ -159,7 +163,7 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
                 purge_request("default", record.job_id, requester=ADMIN),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(10.0),
             )
         assert str(caught.value) == "Studio job has a pending purge requiring recovery."
         assert manager.record(record.job_id) == record
@@ -174,7 +178,9 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
 def test_a_fault_at_the_service_never_sends_its_text(tmp_path: Path) -> None:
     """The database refuses to delete the record, and the client learns only of a lost reply."""
     manager = StudioJobManager(
-        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+        root=tmp_path,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=time_limit(5.0),
     )
 
     def task(context: StudioJobContext) -> dict[str, object]:
@@ -183,7 +189,7 @@ def test_a_fault_at_the_service_never_sends_its_text(tmp_path: Path) -> None:
 
     authority = Authority(manager._ledger)
     submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
-    assert manager.wait(submitted.job_id, 5.0).status == "completed"
+    assert manager.wait(submitted.job_id, time_limit(5.0)).status == "completed"
     with sqlite3.connect(manager.ledger_path) as ledger:
         ledger.execute(
             "CREATE TRIGGER keep BEFORE DELETE ON jobs "
@@ -197,7 +203,7 @@ def test_a_fault_at_the_service_never_sends_its_text(tmp_path: Path) -> None:
                 purge_request("default", submitted.job_id, requester=ADMIN),
                 expected_service_uid=os.getuid(),
                 max_bytes=FRAME,
-                deadline=time.monotonic() + 10.0,
+                deadline=time.monotonic() + time_limit(10.0),
             )
         assert "kept by the database" not in str(lost.value)
         assert manager.record(submitted.job_id).status == "completed"

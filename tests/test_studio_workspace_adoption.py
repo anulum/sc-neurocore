@@ -39,6 +39,8 @@ from sc_neurocore.studio.workspace_store import (
 from tests.test_studio_workspace_listing import client as client
 from tests.test_studio_workspace_listing import root as root
 
+from tools.host_limits import time_limit
+
 _NEW = {"note": "new"}
 
 
@@ -113,7 +115,7 @@ def _attempt_after_a_restart(root: str, operation: str) -> object:
         env={**os.environ, "PYTHONPATH": f"{repository / 'src'}{os.pathsep}{repository}"},
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
         check=False,
     )
     assert finished.returncode == 0, finished.stderr

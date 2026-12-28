@@ -44,6 +44,8 @@ from sc_neurocore.studio.platform.training_weights import (
 from sc_neurocore.studio.training_contract import resolve_training_config
 from sc_neurocore.studio.training_refusals import TRAINING_RESUME_FINISHED
 
+from tools.host_limits import time_limit
+
 pytest.importorskip("torch")
 
 FINISHED = 2
@@ -71,7 +73,7 @@ class Studio:
 
     def ended(self, job_id: str) -> StudioJobRecord:
         """Wait for a job and return its last record."""
-        return self.jobs.wait(job_id, timeout_seconds=120.0)
+        return self.jobs.wait(job_id, timeout_seconds=time_limit(120.0))
 
     def attach(self, mode: str, epochs: int, source: str | None = None) -> Any:
         """Ask the service for a run that begins with the stored weights."""
@@ -96,7 +98,7 @@ def studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Studio]:
     """Start the application and train the source run once for all tests."""
     folder = tmp_path_factory.mktemp("studio")
     settings = StudioRuntimeSettings(
-        job_root_path=str(folder / "jobs"), job_default_timeout_seconds=120.0
+        job_root_path=str(folder / "jobs"), job_default_timeout_seconds=time_limit(120.0)
     )
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}

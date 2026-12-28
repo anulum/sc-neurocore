@@ -28,6 +28,8 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
 )
 from tests.test_studio_analysis_jobs import _poll_job_completed
 
+from tools.host_limits import time_limit
+
 Axis = tuple[str, float, float, int]
 ROUTES = {
     "bifurcation": "/api/bifurcation",
@@ -249,7 +251,9 @@ def test_a_simulation_beyond_the_synchronous_limit_is_admitted(client: TestClien
     assert direct.json()["detail"]["execution_mode"] == "job_required"
     admitted = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
     assert admitted.status_code == 200, admitted.text
-    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=60.0)
+    record = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(60.0)
+    )
     assert record["result"]["experiment"]["steps"]["n_steps"] == 100_001
 
 
@@ -301,7 +305,9 @@ def test_a_fresh_trial_needs_no_seed_from_the_caller(
         request = {"analysis": analysis, "payload": payload}
         admitted = client.post("/api/analysis/jobs", json=request)
         assert admitted.status_code == 200, admitted.text
-        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+        record = _poll_job_completed(
+            client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+        )
         result = record["result"]
         randomness = (result["experiment"] if analysis == "simulate" else result)["randomness"]
         assert (randomness["seed_source"], randomness["effective_trial"]) == ("drawn", "fresh")
@@ -320,7 +326,9 @@ def test_a_seed_that_a_fresh_trial_does_not_use_refuses_nothing(
     assert direct.status_code == 200, direct.text
     admitted = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
     assert admitted.status_code == 200, admitted.text
-    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    record = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+    )
     for result in (direct.json(), record["result"]):
         assert result["experiment"]["randomness"]["seed_source"] == "drawn"
         assert 0 <= result["experiment"]["randomness"]["seed"] <= 65535
@@ -343,7 +351,9 @@ def test_a_fresh_trial_of_a_model_that_draws_nothing_runs_as_asked(client: TestC
     assert direct.status_code == 200, direct.text
     admitted = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
     assert admitted.status_code == 200, admitted.text
-    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    record = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(120.0)
+    )
     for result in (direct.json(), record["result"]):
         randomness = result["experiment"]["randomness"]
         assert (randomness["seed"], randomness["seed_source"]) == (None, "none")
@@ -385,7 +395,9 @@ def test_a_heatmap_that_can_run_keeps_every_point(client: TestClient) -> None:
     }
     admitted = client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload})
     assert admitted.status_code == 200, admitted.text
-    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=30.0)
+    record = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(30.0)
+    )
     direct = client.post("/api/heatmap", json=payload).json()
     assert record["result"]["rates"] == direct["rates"]
     single = {"name": "PoissonNeuron", "dt": 1.0, "duration": 16.0}
@@ -408,7 +420,9 @@ def test_a_sweep_of_the_time_step_is_judged_by_each_step(client: TestClient) -> 
     }
     admitted = client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload})
     assert admitted.status_code == 200, admitted.text
-    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=30.0)
+    record = _poll_job_completed(
+        client, admitted.json()["status_route"], timeout_s=time_limit(30.0)
+    )
     assert record["result"]["total_points"] == 12
 
     for changes, error, reason in (
@@ -436,7 +450,7 @@ def test_a_sweep_of_the_time_step_is_judged_by_each_step(client: TestClient) -> 
 def _worker_record(root: Path, analysis: str, payload: dict[str, Any]) -> StudioJobRecord:
     """Give the payload to a real worker without the admission of the route."""
     manager = StudioJobManager(
-        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30.0
+        root=root, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=time_limit(30.0)
     )
     try:
         job = manager.submit_process_task(
@@ -450,7 +464,7 @@ def _worker_record(root: Path, analysis: str, payload: dict[str, Any]) -> Studio
                 "parameter_order": list(payload.get("params") or {}),
             },
         )
-        return manager.wait(job.job_id, timeout_seconds=30.0)
+        return manager.wait(job.job_id, timeout_seconds=time_limit(30.0))
     finally:
         manager.close()
 

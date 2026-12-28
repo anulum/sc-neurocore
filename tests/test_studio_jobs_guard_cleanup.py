@@ -36,6 +36,8 @@ from tests.studio_worker_guard_support import (
     next_worker,
 )
 
+from tools.host_limits import time_limit
+
 ATTEMPTS = 20
 REPOSITORY = Path(__file__).resolve().parents[1]
 
@@ -75,7 +77,7 @@ def test_worker_refuses_to_start_without_a_ready_guard(
             )
             interrupter = GuardInterrupter(lambda: worker.pid, number)
             interrupter.start()
-            output, _ = worker.communicate(timeout=120.0)
+            output, _ = worker.communicate(timeout=time_limit(120.0))
             interrupter.finish()
             with suppress(ProcessLookupError):
                 os.killpg(worker.pid, signal.SIGKILL)
@@ -88,7 +90,7 @@ def test_worker_refuses_to_start_without_a_ready_guard(
         pytest.fail("every guard became ready before it could be interrupted")
     finally:
         supervisor.kill()
-        supervisor.wait(timeout=10.0)
+        supervisor.wait(timeout=time_limit(10.0))
 
 
 def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
@@ -102,10 +104,11 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
     )
     previous = os.environ.get("PYTHONPATH")
     os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (str(tmp_path), previous)))
+    job_limit = time_limit(120)
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=120.0,
+        default_timeout_seconds=job_limit,
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
@@ -121,7 +124,7 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
                 task_path="guard_cleanup_probe:run",
                 payload={},
             )
-            record = manager.wait(job.job_id, 121.0)
+            record = manager.wait(job.job_id, job_limit + 1.0)
             interrupter.finish()
             if record.status == "completed":
                 module.with_suffix(".imported").unlink()
@@ -143,7 +146,7 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
                 task_path="tests.studio_job_tasks:process_echo_task",
                 payload={"retry": True},
             )
-            assert manager.wait(retry.job_id, 121.0).status == "completed"
+            assert manager.wait(retry.job_id, job_limit + 1.0).status == "completed"
             return
         pytest.fail("every guard became ready before it could be interrupted")
     finally:

@@ -26,6 +26,8 @@ from tests.studio_endpoints_support import (
 from tests.studio_endpoints_support import client as client
 from tests.test_studio_analysis_jobs import _poll_job_completed
 
+from tools.host_limits import time_limit
+
 
 class TestCodegenEndpoint:
     """The Studio code-export endpoint."""
@@ -180,7 +182,9 @@ class TestCodegenEndpoint:
                 "/api/analysis/jobs", json={"analysis": "simulate", "payload": request_body}
             )
             assert job.status_code == 200, job.text
-            record = _poll_job_completed(studio, job.json()["status_route"], timeout_s=60.0)
+            record = _poll_job_completed(
+                studio, job.json()["status_route"], timeout_s=time_limit(60.0)
+            )
             answer = studio.post("/api/codegen", json={"mode": mode, **request_body})
         assert answer.status_code == 200, answer.text
         exported, measured = answer.json(), record["result"]

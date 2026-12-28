@@ -35,6 +35,8 @@ from tests.studio_evidence_bundle_support import (
     _weight_restore_response,
 )
 
+from tools.host_limits import time_limit
+
 URL = "/api/studio/evidence/bundle"
 
 RECORDS: dict[str, tuple[Callable[[], dict[str, object]], str, str]] = {
@@ -80,7 +82,9 @@ RECORDS: dict[str, tuple[Callable[[], dict[str, object]], str, str]] = {
 def client(tmp_path: Path) -> Iterator[TestClient]:
     """Serve a Studio with its own job folder."""
     app = create_app(
-        StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=30)
+        StudioRuntimeSettings(
+            job_root_path=str(tmp_path / "jobs"), job_default_timeout_seconds=time_limit(30)
+        )
     )
     with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as studio:
         yield studio
@@ -249,7 +253,7 @@ def test_damaged_evidence_of_a_job_gives_a_fixed_reason(client: TestClient, dama
         return {}
 
     stored = manager.submit(kind="compiler", owner="studio-compiler", request_id=None, task=source)
-    assert manager.wait(stored.job_id, timeout_seconds=20.0).status == "completed"
+    assert manager.wait(stored.job_id, timeout_seconds=time_limit(20.0)).status == "completed"
     response = client.post(URL, json={"job_ids": [stored.job_id], "include_audit": False})
     (failed,) = [r for r in manager.list_records() if r.job_id != stored.job_id]
     assert failed.status == "failed"

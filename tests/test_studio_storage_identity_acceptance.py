@@ -51,13 +51,15 @@ from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryCo
 from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
 from sc_neurocore.studio.platform.storage_worker_launcher import WorkerLauncher
 
+from tools.host_limits import time_limit
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 FLAG = "SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE"
 STORAGE_USER = os.environ.get("SC_NEUROCORE_STORAGE_IDENTITY_STORAGE_USER", "scn-storage")
 API_USER = os.environ.get("SC_NEUROCORE_STORAGE_IDENTITY_API_USER", "scn-api")
 SHARED_GROUP = os.environ.get("SC_NEUROCORE_STORAGE_IDENTITY_GROUP", "scn-storage-api")
 JOB = "sj_" + "6" * 16
-CHILD_TIMEOUT_SECONDS = 120
+CHILD_TIMEOUT_SECONDS = time_limit(120)
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,7 @@ def namespace() -> Iterator[Namespace]:
             max_manifest_bytes=1024,
             max_artifact_bytes=65536,
             max_artifact_entries=16,
-            transfer_timeout_seconds=10.0,
+            transfer_timeout_seconds=time_limit(10.0, ceiling=60),
             max_connections=2,
         )
         yield Namespace(base, config, storage, api, shared)
@@ -531,7 +533,7 @@ def _privileged_launcher(namespace: Namespace, compute: Identity) -> WorkerLaunc
             max_file_bytes=1 << 20,
             max_processes=16,
             stop_rounds=2,
-            transfer_timeout_seconds=5.0,
+            transfer_timeout_seconds=time_limit(5.0, ceiling=60),
         )
     )
     assert launcher.privileged

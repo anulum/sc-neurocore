@@ -51,6 +51,8 @@ from sc_neurocore.studio.precision_compare import (
 )
 from tests.studio_linked_installation import SOURCE_PACKAGE, run_in_installation
 
+from tools.host_limits import time_limit
+
 HAS_GCC = shutil.which("gcc") is not None
 requires_gcc = pytest.mark.skipif(not HAS_GCC, reason="gcc is required for the bit-true run")
 
@@ -372,7 +374,7 @@ def test_native_command_failures_are_bounded() -> None:
     """A program that fails gives its status and text, or no version."""
     with pytest.raises(NativeExecutionError, match="exited 1: x$"):
         bit_true_execution.run_native_command(
-            [sys.executable, "-c", "import sys; sys.exit('x')"], timeout_seconds=60
+            [sys.executable, "-c", "import sys; sys.exit('x')"], timeout_seconds=time_limit(60)
         )
     # GNU false prints its version and ends with status 1.
     fails = shutil.which("false")

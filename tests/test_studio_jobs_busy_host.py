@@ -31,6 +31,8 @@ from sc_neurocore.studio.platform.worker_host import LEAST_START_SECONDS, START_
 from tests import nir_file_support as files
 from tests.studio_worker_guard_support import GuardInterrupter, guard_gone, next_worker
 
+from tools.host_limits import time_limit
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 ATTEMPTS = 20
 _ALLOWANCE = """
@@ -91,7 +93,7 @@ def _allowance(case: str) -> tuple[float, float]:
         env={**os.environ, "PYTHONPATH": path},
         capture_output=True,
         text=True,
-        timeout=120.0,
+        timeout=time_limit(120.0),
         check=True,
     )
     return float(done.stdout), time.monotonic() - started

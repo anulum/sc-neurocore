@@ -27,6 +27,8 @@ from websockets.sync.client import connect
 
 from sc_neurocore.studio.progress import ws_progress_handler
 
+from tools.host_limits import time_limit
+
 _SWEEP = {
     "model_name": "Izhikevich2007Neuron",
     "param_x": "a",
@@ -115,23 +117,23 @@ def _served(held: str) -> Iterator[tuple[str, _LeavingPeer, queue.Queue[str]]]:
         worker = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
         worker.start()
         try:
-            deadline = time.monotonic() + 15.0
+            deadline = time.monotonic() + time_limit(15.0)
             while not server.started:
                 assert worker.is_alive() and time.monotonic() < deadline, "Server did not start"
                 time.sleep(0.02)
             yield f"ws://127.0.0.1:{listener.getsockname()[1]}/progress", peer, ended
         finally:
             server.should_exit = True
-            worker.join(timeout=15.0)
+            worker.join(timeout=time_limit(15.0))
             assert not worker.is_alive(), "Server did not stop"
 
 
 def test_a_peer_that_leaves_before_its_request_ends_the_handler_quietly() -> None:
     """The handler waits for a request and returns when the peer closes instead."""
     with _served("") as (uri, _, ended):
-        with connect(uri, proxy=None, close_timeout=5.0):
+        with connect(uri, proxy=None, close_timeout=time_limit(5.0)):
             pass
-        assert ended.get(timeout=10.0) == "returned"
+        assert ended.get(timeout=time_limit(10.0)) == "returned"
 
 
 @pytest.mark.parametrize(
@@ -151,7 +153,7 @@ def test_a_peer_that_leaves_during_an_answer_ends_the_handler_quietly(
 ) -> None:
     """Each frame and each closing message can meet a peer that is gone."""
     with _served(held) as (uri, peer, ended):
-        with connect(uri, proxy=None, close_timeout=5.0) as socket_of_peer:
+        with connect(uri, proxy=None, close_timeout=time_limit(5.0)) as socket_of_peer:
             socket_of_peer.send(request_text)
-            assert peer.waiting.wait(15.0), f"The handler sent no {held}"
-        assert ended.get(timeout=10.0) == "returned"
+            assert peer.waiting.wait(time_limit(15.0)), f"The handler sent no {held}"
+        assert ended.get(timeout=time_limit(10.0)) == "returned"

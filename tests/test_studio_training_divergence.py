@@ -36,6 +36,8 @@ from sc_neurocore.studio.training_refusals import (
 )
 from sc_neurocore.training import SpikingNet
 
+from tools.host_limits import time_limit
+
 _RUN = {"dataset": "synthetic", "epochs": 3, "batch_size": 32, "timesteps": 4, "hidden": [8]}
 
 
@@ -56,7 +58,7 @@ def _status_at_the_end(client: TestClient, config: dict[str, object]) -> dict[st
     """Start a run and return its public status once it has ended."""
     started = client.post("/api/training/start", json={**_RUN, **config})
     assert started.status_code == 200, started.text
-    deadline = time.monotonic() + 300.0
+    deadline = time.monotonic() + time_limit(300.0)
     while time.monotonic() < deadline:
         status = client.get(f"/api/training/status/{started.json()['job_id']}").json()
         assert isinstance(status, dict)

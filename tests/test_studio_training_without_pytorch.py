@@ -25,6 +25,8 @@ from sc_neurocore.studio.training_refusals import (
 )
 from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
+from tools.host_limits import time_limit
+
 RUN = {"dataset": "synthetic", "epochs": 1, "batch_size": 32, "timesteps": 2, "hidden": [4]}
 
 _SERVICE = """
@@ -43,7 +45,7 @@ settings = StudioRuntimeSettings(job_root_path=root + "/jobs", audit_log_path=ro
 
 
 def ended(job):
-    deadline = time.monotonic() + 120.0
+    deadline = time.monotonic() + float(sys.argv[4])
     while time.monotonic() < deadline:
         status = client.get(f"/api/training/status/{job}").json()
         if status["status"] in {"completed", "failed", "stopped"}:
@@ -88,12 +90,14 @@ def answers(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as client:
         source = client.post("/api/training/start", json=RUN).json()["job_id"]
-        deadline = time.monotonic() + 300.0
+        deadline = time.monotonic() + time_limit(300.0)
         while client.get(f"/api/training/status/{source}").json()["status"] != "completed":
             assert time.monotonic() < deadline
             time.sleep(0.1)
     python = reduced_interpreter(root / "interpreter", withheld=["torch"])
-    found = run_in_reduced_interpreter(python, _SERVICE, str(root), source, json.dumps(RUN))
+    found = run_in_reduced_interpreter(
+        python, _SERVICE, str(root), source, json.dumps(RUN), str(time_limit(120))
+    )
     assert found["torch_installed"] is False
     return found
 

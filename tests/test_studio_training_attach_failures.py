@@ -43,11 +43,13 @@ from tools.host_limits import time_limit
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
 
 
-def _build_client(tmp_path: Path, *, job_timeout_seconds: float = 120.0) -> TestClient:
+def _build_client(tmp_path: Path, *, job_timeout_seconds: float | None = None) -> TestClient:
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=job_timeout_seconds,
+        job_default_timeout_seconds=time_limit(120)
+        if job_timeout_seconds is None
+        else job_timeout_seconds,
     )
     return TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
@@ -138,13 +140,13 @@ def _submit_source(
         request_id=None,
         task=task,
     )
-    completed = manager.wait(submitted.job_id, timeout_seconds=10.0)
+    completed = manager.wait(submitted.job_id, timeout_seconds=time_limit(10.0))
     assert completed.status == "completed"
     return completed.job_id
 
 
-def _wait_running(manager: StudioJobManager, job_id: str, *, seconds: float = 10.0) -> None:
-    deadline = time.monotonic() + seconds
+def _wait_running(manager: StudioJobManager, job_id: str, *, seconds: float | None = None) -> None:
+    deadline = time.monotonic() + (time_limit(10) if seconds is None else seconds)
     while manager.record(job_id).status != "running":
         if time.monotonic() >= deadline:
             pytest.fail("target job did not reach running state")
@@ -227,7 +229,7 @@ def test_live_attach_distinguishes_source_and_artifact_failures(tmp_path: Path) 
         json={"target_job_id": target_job_id, "source_job_id": corrupt_source},
     )
     manager.cancel(target_job_id)
-    manager.wait(target_job_id, timeout_seconds=10.0)
+    manager.wait(target_job_id, timeout_seconds=time_limit(10.0))
 
     assert missing_source.status_code == 404
     assert missing_source.json()["detail"] == "source_job_not_found"
@@ -251,7 +253,7 @@ def test_live_attach_leaves_a_running_job_of_another_kind_alone(tmp_path: Path) 
     status = manager.record(target).status
     delivered = [path.name for path in (tmp_path / "jobs" / target).rglob("*model_state*")]
     manager.cancel(target)
-    manager.wait(target, timeout_seconds=10.0)
+    manager.wait(target, timeout_seconds=time_limit(10.0))
 
     assert (response.status_code, response.json()["detail"]) == (404, "training_job_not_found")
     assert (status, delivered) == ("running", [])
@@ -265,7 +267,7 @@ def test_live_attach_rejects_non_process_target_at_control_delivery(tmp_path: Pa
     release = threading.Event()
 
     def thread_task(_context: StudioJobContext) -> dict[str, object]:
-        release.wait(timeout=5.0)
+        release.wait(timeout=time_limit(5.0))
         return {}
 
     target = manager.submit(
@@ -282,7 +284,7 @@ def test_live_attach_rejects_non_process_target_at_control_delivery(tmp_path: Pa
         json={"target_job_id": target.job_id, "source_job_id": source_job_id},
     )
     release.set()
-    manager.wait(target.job_id, timeout_seconds=10.0)
+    manager.wait(target.job_id, timeout_seconds=time_limit(10.0))
 
     assert response.status_code == 409
     assert response.json()["detail"] == "training_job_not_running"
@@ -306,7 +308,7 @@ def test_live_attach_maps_control_delivery_race_to_conflict(tmp_path: Path) -> N
         ):
             target = running.pop()
             manager.cancel(target)
-            ended.append(manager.wait(target, timeout_seconds=10.0).status)
+            ended.append(manager.wait(target, timeout_seconds=time_limit(10.0)).status)
 
     sys.addaudithook(stop_the_target)
     response = client.post(
@@ -335,7 +337,7 @@ def test_live_attach_rejects_another_architecture_started_here(tmp_path: Path) -
         },
     )
     source_job_id = cast(str, source.json()["job_id"])
-    source_record = manager.wait(source_job_id, timeout_seconds=120.0)
+    source_record = manager.wait(source_job_id, timeout_seconds=time_limit(120.0))
     assert source_record.status == "completed"
 
     target = client.post(
@@ -356,7 +358,7 @@ def test_live_attach_rejects_another_architecture_started_here(tmp_path: Path) -
         json={"target_job_id": target_job_id, "source_job_id": source_job_id},
     )
     manager.cancel(target_job_id)
-    manager.wait(target_job_id, timeout_seconds=120.0)
+    manager.wait(target_job_id, timeout_seconds=time_limit(120.0))
 
     assert response.status_code == 409
     assert response.json()["detail"] == "architecture_incompatible"
@@ -370,8 +372,9 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 
+timeout = float(sys.argv[4])
 settings = StudioRuntimeSettings(
-    job_root_path=sys.argv[1], audit_log_path=sys.argv[2], job_default_timeout_seconds=120.0
+    job_root_path=sys.argv[1], audit_log_path=sys.argv[2], job_default_timeout_seconds=timeout
 )
 headers = {"sec-fetch-site": "none"}
 with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=headers) as client:
@@ -381,18 +384,24 @@ with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=heade
         config |= {"batch_size": 1024, "timesteps": 1}
         job_id = client.post("/api/training/start", json=config).json()["job_id"]
         if epochs == 1:
-            assert manager.wait(job_id, timeout_seconds=120.0).status == "completed"
+            assert manager.wait(job_id, timeout_seconds=timeout).status == "completed"
         print(job_id, flush=True)
     sys.stdin.readline()
     manager.cancel(job_id)
-    manager.wait(job_id, timeout_seconds=120.0)
+    manager.wait(job_id, timeout_seconds=timeout)
 """
 
 
 @contextmanager
 def _runs_of_another_studio(tmp_path: Path, *, target_hidden: int) -> Iterator[tuple[str, str]]:
     """Yield a finished source run and a target run that another Studio process started."""
-    arguments = [str(tmp_path / "jobs"), str(tmp_path / "other.jsonl"), str(target_hidden)]
+    timeout = time_limit(120.0)
+    arguments = [
+        str(tmp_path / "jobs"),
+        str(tmp_path / "other.jsonl"),
+        str(target_hidden),
+        str(timeout),
+    ]
     other = subprocess.Popen(
         [sys.executable, "-c", _OTHER_STUDIO, *arguments],
         stdin=subprocess.PIPE,
@@ -404,10 +413,10 @@ def _runs_of_another_studio(tmp_path: Path, *, target_hidden: int) -> Iterator[t
         source, target = other.stdout.readline().strip(), other.stdout.readline().strip()
         assert source and target
         yield source, target
-        other.communicate("stop\n", timeout=120.0)
+        other.communicate("stop\n", timeout=timeout)
     finally:
         other.kill()
-        other.wait(timeout=30.0)
+        other.wait(timeout=time_limit(30.0))
 
 
 def test_live_attach_rejects_another_architecture_of_runs_started_elsewhere(
@@ -441,7 +450,7 @@ def test_live_attach_records_the_architecture_of_a_target_started_elsewhere(
         evidence = (
             tmp_path / "jobs" / target / TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH
         )
-        deadline = time.monotonic() + 60.0
+        deadline = time.monotonic() + time_limit(60.0)
         while not evidence.is_file() and time.monotonic() < deadline:
             time.sleep(0.05)
         recorded = json.loads(evidence.read_text(encoding="utf-8"))
