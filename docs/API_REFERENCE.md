@@ -12660,6 +12660,45 @@ CompilationResult
 
 ---
 
+## Module `chiplet._paths`
+
+### Function `lowest_latency_paths(topology, src_die)`
+Return the links of the lowest-latency path to every die that ``src_die`` reaches.
+
+Of several paths with the lowest latency it is one with the fewest links. The latencies are
+compared as exact sums, because the order must hold after rounding too.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+src_die : int
+    Die on which the paths begin.
+
+Returns
+-------
+dict&#91;int, list&#91;InterposerLink&#93;&#93;
+    Links of the path to each reached die; none for ``src_die`` itself.
+
+### Function `next_dies(topology)`
+Return for every die the die to which it sends an event for each destination.
+
+With every step the rest of the way has a lower latency, or the same latency and one link
+less. An event therefore never returns to a die that it has left.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+
+Returns
+-------
+dict&#91;int, dict&#91;int, int&#93;&#93;
+    Next die by the die that sends and the destination; a destination that cannot be
+    reached is missing.
+
+---
+
 ## Module `chiplet._rtl_die`
 
 ### Function `emit_die_wrapper(die, topology, table, next_hop_map, die_id_w, pkg_aer_w, pkg_data_w)`
@@ -13173,7 +13212,25 @@ Estimate directed-link utilisation from AER routing tables.
 Find up to ``max_paths`` directed link-disjoint paths.
 
 ### Function `simulate_timing(topology, src_die, dst_die)`
-Return the lowest-latency reachable path between two dies.
+Return the lowest-latency path between two dies, or ``None`` when none exists.
+
+Of several paths with that latency it is one with the fewest links. Each die of a
+generated package sends an event to the next die of its own such path.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+src_die : int
+    First die of the path.
+dst_die : int
+    Last die of the path.
+
+Returns
+-------
+TimingSimResult | None
+    Accumulated latency, largest jitter, smallest bandwidth and worst error rate of the
+    path, and its dies.
 
 ### Function `adaptive_route(topology, src_die, dst_die, congestion, congestion_threshold)`
 Find a path avoiding links above ``congestion_threshold`` when possible.

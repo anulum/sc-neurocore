@@ -22,7 +22,7 @@ focused, acyclic modules:
 | Module | Responsibility |
 |---|---|
 | `topology` | Dies, interposer links, mesh/ring/star/torus construction, and 3D stacking |
-| `routing` | AER routes, link-disjoint paths, timing, congestion, decorrelation seeds, and energy |
+| `routing` | AER routes, link-disjoint paths, timing, congestion, decorrelation seeds, and energy; `_paths` finds the lowest-latency paths and the next die on each |
 | `thermal` | Steady-state and implicit-Euler transient package thermal solving |
 | `rtl` | Input validation and generation of the package artefacts, through `_rtl_die` (die wrappers), `_rtl_links` (clock-crossing bridges and routing tables) and `_rtl_top` (package top and XDC) |
 | `link_protocols` | Clock-domain configuration, CRC-32, and credit flow control |
@@ -104,6 +104,12 @@ Communication energy uses the following package-model coefficients:
 each directed link. `estimate_congestion` converts routed events at the
 historical 200 MHz reference clock into capacity utilisation. Negative traffic
 or event-rate inputs are rejected.
+
+`simulate_timing` returns the path with the lowest latency, and of several such
+paths one with the fewest links. Each die of a generated package sends an event
+to the next die of its own such path, so an event never returns to a die that it
+has left. *Corrected 2026-12-28:* up to release 4.3.0 links without any latency
+could send an event in a circle.
 
 ## Thermal model
 

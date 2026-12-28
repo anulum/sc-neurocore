@@ -40,6 +40,7 @@ def test_facade_defines_no_new_public_behaviour() -> None:
 # The private helpers the RTL emission is divided into, with the top-level definitions each owns.
 PRIVATE_OWNED_DEFINITIONS: dict[str, frozenset[str]] = {
     "_sv": frozenset({"_require_sv_identifier", "sv_signed"}),
+    "_paths": frozenset({"lowest_latency_paths", "next_dies"}),
     "_rtl_die": frozenset({"_arbiter", "_route_inits", "emit_die_wrapper"}),
     "_rtl_links": frozenset({"_cycles", "bridge_timing", "emit_bridge", "emit_routing_table"}),
     "_rtl_top": frozenset({"die_clock", "die_reset", "emit_constraints", "emit_top"}),
@@ -95,9 +96,10 @@ def test_focused_import_graph_is_acyclic() -> None:
     expected_dependencies = {
         "_sv": set(),
         "topology": set(),
-        "routing": {"topology"},
+        "_paths": {"topology"},
+        "routing": {"_paths", "topology"},
         "thermal": {"topology"},
-        "rtl": {"_rtl_die", "_rtl_links", "_rtl_top", "routing", "topology"},
+        "rtl": {"_paths", "_rtl_die", "_rtl_links", "_rtl_top", "routing", "topology"},
         "_rtl_die": {"_sv", "routing", "topology"},
         "_rtl_links": {"_sv", "routing", "topology"},
         "_rtl_top": {"_sv", "topology"},

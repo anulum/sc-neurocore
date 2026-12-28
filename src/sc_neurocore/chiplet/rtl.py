@@ -12,13 +12,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sc_neurocore.chiplet._paths import next_dies
 from sc_neurocore.chiplet._rtl_die import emit_die_wrapper
 from sc_neurocore.chiplet._rtl_links import emit_bridge, emit_routing_table
 from sc_neurocore.chiplet._rtl_top import emit_constraints, emit_top
 from sc_neurocore.chiplet.routing import (
     RoutingTable,
     compute_decorrelation_seeds,
-    simulate_timing,
 )
 from sc_neurocore.chiplet.topology import ChipletDie, ChipletTopology
 
@@ -53,11 +53,7 @@ def _validate_inputs(
             raise ValueError(
                 f"Link ({link.src_die} -> {link.dst_die}) data_width={link.data_width} < {pkt_w}"
             )
-    next_hops: dict[int, dict[int, int]] = {die_id: {} for die_id in die_by_id}
-    for src_id in die_by_id:
-        for dst_id in die_by_id:
-            if src_id != dst_id and (timed := simulate_timing(topology, src_id, dst_id)):
-                next_hops[src_id][dst_id] = timed.path[1]
+    next_hops = next_dies(topology)
     if routing is not None:
         for die_id, table in routing.items():
             if die_id not in die_by_id or table.die_id != die_id:

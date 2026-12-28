@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6837
+expected_file_count = 6840
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -367,6 +367,10 @@ rationale = "Package of the chip planner; every public name is documented where 
 [[file]]
 path = "src/sc_neurocore/chip_compiler/chip_spec.py"
 rationale = "Chip descriptions; every field is named with its unit and where the built-in numbers come from."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/_paths.py"
+rationale = "Lowest-latency paths between the dies of a package"
 
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_backends.py"
@@ -759,6 +763,14 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"
 rationale = "State what the committed inventory says about the jobs."
+
+[[file]]
+path = "tests/test_chiplet/chiplet_simulation_support.py"
+rationale = "Simulation of a generated chiplet package"
+
+[[file]]
+path = "tests/test_chiplet/test_chiplet_routing_forwarding.py"
+rationale = "The way of an event between dies, in the reports and in the circuit"
 
 [[file]]
 path = "tests/test_ci_gates_are_independent.py"

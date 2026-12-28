@@ -14,6 +14,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
+from sc_neurocore.chiplet._paths import lowest_latency_paths
 from sc_neurocore.chiplet.topology import ChipletTopology, InterposerLink, InterposerTech
 
 
@@ -204,30 +205,36 @@ class TimingSimResult:
 def simulate_timing(
     topology: ChipletTopology, src_die: int, dst_die: int
 ) -> TimingSimResult | None:
-    """Return the lowest-latency reachable path between two dies."""
-    if src_die == dst_die:
-        return TimingSimResult(0.0, 0.0, float("inf"), 0.0, [src_die])
-    state: dict[int, tuple[float, float, float, float, list[int]]] = {
-        src_die: (0.0, 0.0, float("inf"), 0.0, [src_die])
-    }
-    queue: deque[int] = deque([src_die])
-    while queue:
-        current = queue.popleft()
-        latency, jitter, bandwidth, ber, path = state[current]
-        for link in topology.get_links_from(current):
-            next_die = link.dst_die
-            candidate = (
-                latency + link.latency_ns,
-                max(jitter, link.jitter_ns),
-                min(bandwidth, link.bandwidth_gbps),
-                max(ber, link.bit_error_rate),
-                [*path, next_die],
-            )
-            if next_die not in state or state[next_die][0] > candidate[0]:
-                state[next_die] = candidate
-                queue.append(next_die)
-    result = state.get(dst_die)
-    return TimingSimResult(*result) if result is not None else None
+    """Return the lowest-latency path between two dies, or ``None`` when none exists.
+
+    Of several paths with that latency it is one with the fewest links. Each die of a
+    generated package sends an event to the next die of its own such path.
+
+    Parameters
+    ----------
+    topology : ChipletTopology
+        Directed die and interposer link graph.
+    src_die : int
+        First die of the path.
+    dst_die : int
+        Last die of the path.
+
+    Returns
+    -------
+    TimingSimResult | None
+        Accumulated latency, largest jitter, smallest bandwidth and worst error rate of the
+        path, and its dies.
+    """
+    path = lowest_latency_paths(topology, src_die).get(dst_die)
+    if path is None:
+        return None
+    return TimingSimResult(
+        total_latency_ns=math.fsum(link.latency_ns for link in path),
+        max_jitter_ns=max((link.jitter_ns for link in path), default=0.0),
+        min_bandwidth_gbps=min((link.bandwidth_gbps for link in path), default=math.inf),
+        worst_ber=max((link.bit_error_rate for link in path), default=0.0),
+        path=[src_die, *(link.dst_die for link in path)],
+    )
 
 
 def adaptive_route(

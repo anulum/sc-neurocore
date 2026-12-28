@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6102
+    "test_files": 6104
   },
   "documentation": {
     "public_pages": [
@@ -4517,6 +4517,7 @@
       "tests/test_chip_compiler_weight_quantisation.py",
       "tests/test_chip_integer_neuron_domain_guards.py",
       "tests/test_chiplet/chiplet_gen_edge_cases_support.py",
+      "tests/test_chiplet/chiplet_simulation_support.py",
       "tests/test_chiplet/hierarchical_partitioner_core_support.py",
       "tests/test_chiplet/hierarchical_partitioner_support.py",
       "tests/test_chiplet/test_chiplet_architecture.py",
@@ -4534,6 +4535,7 @@
       "tests/test_chiplet/test_chiplet_power.py",
       "tests/test_chiplet/test_chiplet_public_api.py",
       "tests/test_chiplet/test_chiplet_routing_energy_and_congestion.py",
+      "tests/test_chiplet/test_chiplet_routing_forwarding.py",
       "tests/test_chiplet/test_chiplet_routing_free_tests.py",
       "tests/test_chiplet/test_chiplet_routing_path_selection.py",
       "tests/test_chiplet/test_chiplet_routing_timing.py",
