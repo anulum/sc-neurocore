@@ -67539,10 +67539,17 @@ milliseconds and must be a whole number of graph timesteps, ``rule`` is
 ### Function `simulate_graph(graph)`
 Simulate a network graph through the public ``Network`` runtime.
 
-Returns ``{"success": False, "errors": &#91;...&#93;}`` with every validation
-message when the graph cannot be resolved, otherwise the
-``studio.network-graph-result.v1`` payload of
-:func:`sc_neurocore.studio.network_execution.simulate_graph_spec`.
+Parameters
+----------
+graph : object
+    Network request with populations, projections and a simulation clock.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The ``studio.network-graph-result.v1`` payload from the admitted
+    specification, or ``{"success": False, "errors": &#91;...&#93;}`` with every
+    validation message on refusal.
 
 Raises
 ------
@@ -67551,6 +67558,16 @@ GraphExecutionFailure
 
 ### Function `graph_to_envelope(graph)`
 Export a validated network graph as the Studio graph envelope (JSON).
+
+Parameters
+----------
+graph : object
+    Network request containing the authored populations and projections.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    Versioned nodes and edges with the clock and seed resolved during validation.
 
 Raises
 ------
@@ -67688,6 +67705,26 @@ Returns
 str or None
     The reason for refusal, or None for a compatible population.
 
+### Function `analyse_graph(graph, *, execution_mode)`
+Validate all populations and projections against one set of model descriptors.
+
+Descriptor payloads are shared only during this analysis. Each population
+still resolves its own parameter overrides, drive and clock.
+
+Parameters
+----------
+graph : object
+    Network graph request.
+execution_mode : GraphExecutionMode, default="synchronous"
+    Server-selected limits for the planned run.
+
+Returns
+-------
+issues : list&#91;GraphIssue&#93;
+    All validation issues in request order, empty for an admitted graph.
+spec : GraphSpec | None
+    Executable specification from the same pass, absent on refusal.
+
 ### Function `graph_issues(graph, *, execution_mode)`
 Return every graph validation issue in request order.
 
@@ -67695,7 +67732,7 @@ Parameters
 ----------
 graph : object
     Existing graph request to validate without executing it.
-execution_mode : {"synchronous", "async_job"}
+execution_mode : GraphExecutionMode, default="synchronous"
     Fixed server profile; callers cannot choose arbitrary limits.
 
 Returns
@@ -67717,7 +67754,7 @@ Parameters
 ----------
 graph : object
     Network graph request, including its clock, topology and drives.
-execution_mode : {"synchronous", "async_job"}
+execution_mode : GraphExecutionMode, default="synchronous"
     Server profile whose work limits apply. The default is unchanged.
 
 Returns
@@ -67732,7 +67769,7 @@ Parameters
 ----------
 graph : object
     Network graph request with model, topology, drive and clock inputs.
-execution_mode : {"synchronous", "async_job"}
+execution_mode : GraphExecutionMode, default="synchronous"
     Server-selected admission profile included in asynchronous identity.
 
 Returns

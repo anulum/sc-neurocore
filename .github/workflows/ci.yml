@@ -2142,7 +2142,7 @@ jobs:
           # Retain separate statement and branch floors and the existing exclusion counts.
           floors = {
               f"{root}/api/design.py": ((222, 222), (42, 42), 0),
-              f"{root}/network_graph_spec.py": ((493, 493), (184, 184), 0),
+              f"{root}/network_graph_spec.py": ((498, 498), (184, 184), 0),
               f"{root}/project.py": ((173, 173), (42, 42), 0),
               f"{root}/project_manifest.py": ((34, 34), (0, 0), 0),
               f"{root}/workspace_lifecycle.py": ((106, 106), (30, 30), 3),

@@ -419,6 +419,11 @@ When a saved graph contains an incompatible model, validation identifies
 the population and explains the restriction before simulation or export.
 Use the single-model simulator to inspect the native output where supported.
 
+Simulation, notebook generation and graph export each use the specification
+produced by their own validation pass. Populations using the same model share
+a descriptor snapshot for that pass and keep their own parameter overrides.
+A subsequent request reads the population descriptors again.
+
 Excitatory populations are shown with rounded blue borders, inhibitory ones
 with square red borders; the node shows model × count and the drive.
 

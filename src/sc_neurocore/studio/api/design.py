@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from sc_neurocore.studio.api.common import _safe
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.network_execution import GraphExecutionFailure
-from sc_neurocore.studio.network_graph_spec import resolve_graph
+from sc_neurocore.studio.network_graph_spec import analyse_graph
 from sc_neurocore.studio.network_notebook import network_notebook
 from sc_neurocore.studio.network_nir import (
     NIRMappingRefused,
@@ -521,13 +521,13 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         """
 
         def run() -> dict[str, Any]:
-            issues = graph_issues(data)
-            if issues:
+            issues, spec = analyse_graph(data)
+            if spec is None:
                 raise HTTPException(
                     status_code=422, detail={"errors": [issue.message for issue in issues]}
                 )
             try:
-                return network_notebook(resolve_graph(data))
+                return network_notebook(spec)
             except GraphExecutionFailure as exc:
                 raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 

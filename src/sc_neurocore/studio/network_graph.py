@@ -39,10 +39,11 @@ from sc_neurocore.studio.network_execution import simulate_graph_spec
 from sc_neurocore.studio.network_graph_spec import (
     DEFAULT_MODEL,
     GraphRejected,
+    analyse_graph,
     graph_issues,
     is_graph_id,
     population_model_refusal,
-    resolve_graph,
+    resolve_graph as resolve_graph,
     validate_graph,
 )
 
@@ -267,24 +268,41 @@ def create_projection(
 def simulate_graph(graph: object) -> dict[str, Any]:
     """Simulate a network graph through the public ``Network`` runtime.
 
-    Returns ``{"success": False, "errors": [...]}`` with every validation
-    message when the graph cannot be resolved, otherwise the
-    ``studio.network-graph-result.v1`` payload of
-    :func:`sc_neurocore.studio.network_execution.simulate_graph_spec`.
+    Parameters
+    ----------
+    graph : object
+        Network request with populations, projections and a simulation clock.
+
+    Returns
+    -------
+    dict[str, Any]
+        The ``studio.network-graph-result.v1`` payload from the admitted
+        specification, or ``{"success": False, "errors": [...]}`` with every
+        validation message on refusal.
 
     Raises
     ------
     GraphExecutionFailure
         When a resolved graph fails while running.
     """
-    issues = graph_issues(graph)
-    if issues:
+    issues, spec = analyse_graph(graph)
+    if spec is None:
         return {"success": False, "errors": [issue.message for issue in issues]}
-    return simulate_graph_spec(resolve_graph(graph))
+    return simulate_graph_spec(spec)
 
 
 def graph_to_envelope(graph: object) -> dict[str, Any]:
     """Export a validated network graph as the Studio graph envelope (JSON).
+
+    Parameters
+    ----------
+    graph : object
+        Network request containing the authored populations and projections.
+
+    Returns
+    -------
+    dict[str, Any]
+        Versioned nodes and edges with the clock and seed resolved during validation.
 
     Raises
     ------
@@ -293,10 +311,10 @@ def graph_to_envelope(graph: object) -> dict[str, Any]:
     """
     if not isinstance(graph, Mapping):
         raise GraphEnvelopeRefusal("Network graph must be an object")
-    errors = validate_graph(graph)
-    if errors:
-        raise GraphEnvelopeRefusal(f"Invalid network graph: {'; '.join(errors)}")
-    spec = resolve_graph(graph)
+    issues, spec = analyse_graph(graph)
+    if spec is None:
+        errors = "; ".join(issue.message for issue in issues)
+        raise GraphEnvelopeRefusal(f"Invalid network graph: {errors}")
 
     nodes = {}
     edges = []

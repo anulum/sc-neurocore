@@ -10,7 +10,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.network_graph import (
@@ -72,3 +77,64 @@ def test_envelope_export_uses_explicit_authored_refusals(payload: object, reason
         graph_to_envelope(payload)
     assert str(refusal.value) == reason
     assert isinstance(refusal.value, AuthoredRefusal)
+
+
+_POPULATION_READS = """
+import json
+from pathlib import Path
+import sys
+
+from sc_neurocore.studio.network_graph import (
+    create_population, graph_to_envelope, simulate_graph,
+)
+
+descriptor = Path(sys.argv[1])
+reads = []
+
+def observe(event, args):
+    if event == "open" and args[0] == str(descriptor) and args[1] == "r":
+        reads.append(args[0])
+
+populations = [
+    dict(create_population(count=2, params={"tau": tau}), id=name)
+    for name, tau in (("fast", 10.0), ("slow", 30.0))
+]
+graph = {"populations": populations, "projections": [], "duration": 1.0}
+sys.addaudithook(observe)
+exported = graph_to_envelope(graph)
+export_reads = len(reads)
+reads.clear()
+result = simulate_graph(graph)
+simulation_reads = len(reads)
+descriptor.write_text("[metadata", encoding="utf-8")
+rejected = simulate_graph(graph)
+print(json.dumps({
+    "export_reads": export_reads,
+    "simulation_reads": simulation_reads,
+    "nodes": exported["nodes"],
+    "executed": result["spec"]["populations"],
+    "rejected": rejected,
+}))
+"""
+
+
+def test_one_descriptor_per_graph_and_fresh_validation_on_next_run(tmp_path: Path) -> None:
+    """Sharing metadata keeps distinct overrides and detects later on-disk corruption."""
+    source, descriptor = installation_with_descriptors(
+        tmp_path / "installation", "SCLapicqueLIFNeuron"
+    )
+    result = run_in_installation(source, _POPULATION_READS, str(descriptor))
+    for index, (name, tau) in enumerate((("fast", 10.0), ("slow", 30.0))):
+        assert result["nodes"][name]["params"] == {"tau": tau}
+        executed = result["executed"][index]
+        assert executed["id"] == name
+        assert executed["parameters"]["tau"] == tau
+    assert result["rejected"] == {
+        "success": False,
+        "errors": [
+            "Population fast name: the model's input contract cannot be resolved",
+            "Population slow name: the model's input contract cannot be resolved",
+        ],
+    }
+    assert result["export_reads"] == 1
+    assert result["simulation_reads"] == 1

@@ -34,6 +34,7 @@ from typing import Any, Literal, TypeGuard
 
 import numpy as np
 
+from sc_neurocore.neurons.model_catalogue import descriptor_snapshot
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.constructor_buffer_budget import MAX_CONSTRUCTOR_BUFFER_ELEMENTS
@@ -1094,6 +1095,33 @@ def _analyse(
     return collector, spec
 
 
+def analyse_graph(
+    graph: object, *, execution_mode: GraphExecutionMode = "synchronous"
+) -> tuple[list[GraphIssue], GraphSpec | None]:
+    """Validate all populations and projections against one set of model descriptors.
+
+    Descriptor payloads are shared only during this analysis. Each population
+    still resolves its own parameter overrides, drive and clock.
+
+    Parameters
+    ----------
+    graph : object
+        Network graph request.
+    execution_mode : GraphExecutionMode, default="synchronous"
+        Server-selected limits for the planned run.
+
+    Returns
+    -------
+    issues : list[GraphIssue]
+        All validation issues in request order, empty for an admitted graph.
+    spec : GraphSpec | None
+        Executable specification from the same pass, absent on refusal.
+    """
+    with descriptor_snapshot():
+        collector, spec = _analyse(graph, execution_mode=execution_mode)
+    return collector.issues, spec
+
+
 def graph_issues(
     graph: object, *, execution_mode: GraphExecutionMode = "synchronous"
 ) -> list[GraphIssue]:
@@ -1103,7 +1131,7 @@ def graph_issues(
     ----------
     graph : object
         Existing graph request to validate without executing it.
-    execution_mode : {"synchronous", "async_job"}
+    execution_mode : GraphExecutionMode, default="synchronous"
         Fixed server profile; callers cannot choose arbitrary limits.
 
     Returns
@@ -1111,8 +1139,8 @@ def graph_issues(
     list[GraphIssue]
         Located issues, empty only when the selected profile accepts the graph.
     """
-    collector, _spec = _analyse(graph, execution_mode=execution_mode)
-    return list(collector.issues)
+    issues, _spec = analyse_graph(graph, execution_mode=execution_mode)
+    return issues
 
 
 def validate_graph(
@@ -1131,7 +1159,7 @@ def validate_graph(
     ----------
     graph : object
         Network graph request, including its clock, topology and drives.
-    execution_mode : {"synchronous", "async_job"}
+    execution_mode : GraphExecutionMode, default="synchronous"
         Server profile whose work limits apply. The default is unchanged.
 
     Returns
@@ -1151,7 +1179,7 @@ def resolve_graph(
     ----------
     graph : object
         Network graph request with model, topology, drive and clock inputs.
-    execution_mode : {"synchronous", "async_job"}
+    execution_mode : GraphExecutionMode, default="synchronous"
         Server-selected admission profile included in asynchronous identity.
 
     Returns
@@ -1164,9 +1192,9 @@ def resolve_graph(
     GraphRejected
         With the field and message of the first validation issue.
     """
-    collector, spec = _analyse(graph, execution_mode=execution_mode)
+    issues, spec = analyse_graph(graph, execution_mode=execution_mode)
     if spec is None:
-        first = collector.issues[0] if collector.issues else GraphIssue("graph", "invalid graph")
+        first = issues[0] if issues else GraphIssue("graph", "invalid graph")
         raise GraphRejected(field=first.field, reason=first.message)
     return spec
 
@@ -1208,6 +1236,7 @@ __all__ = [
     "GraphExecutionMode",
     "PopulationSpec",
     "ProjectionSpec",
+    "analyse_graph",
     "derived_seed",
     "graph_issues",
     "is_graph_id",
