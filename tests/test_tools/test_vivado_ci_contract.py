@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Vivado CI gate contract tests
 
+"""Hold the tests that need Vivado against their guide and the scripts that they name."""
+
 from __future__ import annotations
 
 import ast
@@ -30,19 +32,16 @@ EXPECTED_VIVADO_GATES = {
 
 def _repo_root() -> Path:
     """Return the repository root containing the Vivado-gated tests."""
-
     return Path(__file__).resolve().parents[2]
 
 
 def _source_for_node(source: str, node: ast.AST) -> str:
     """Return the source segment for an AST node."""
-
     return ast.get_source_segment(source, node) or ""
 
 
 def _vivado_gated_functions(source: str) -> tuple[str, ...]:
     """Return test functions that inspect the MIF_VIVADO_CI environment gate."""
-
     tree = ast.parse(source)
     names = []
     for node in ast.walk(tree):
@@ -55,7 +54,6 @@ def _vivado_gated_functions(source: str) -> tuple[str, ...]:
 
 def _skip_reasons(source: str) -> tuple[str, ...]:
     """Return pytest.skip reason strings from one Vivado-gated test file."""
-
     tree = ast.parse(source)
     reasons = []
     for node in ast.walk(tree):
@@ -71,7 +69,6 @@ def _skip_reasons(source: str) -> tuple[str, ...]:
 
 def _is_pytest_skip_call(node: ast.Call) -> bool:
     """Return whether the AST call is pytest.skip(...)."""
-
     return (
         isinstance(node.func, ast.Attribute)
         and node.func.attr == "skip"
@@ -82,7 +79,6 @@ def _is_pytest_skip_call(node: ast.Call) -> bool:
 
 def _vivado_gates() -> list[VivadoGate]:
     """Discover Vivado opt-in test files from the live pytest tree."""
-
     gates = []
     this_file = Path(__file__).resolve()
     for path in sorted((_repo_root() / "tests").rglob("test_*.py")):
@@ -104,7 +100,6 @@ def _vivado_gates() -> list[VivadoGate]:
 
 def test_vivado_ci_gates_are_documented() -> None:
     """Ensure every Vivado opt-in pytest gate appears in public hardware docs."""
-
     docs = (_repo_root() / "docs" / "hardware" / "vivado_ci_gates.md").read_text(encoding="utf-8")
     gates = _vivado_gates()
     gate_paths = {gate.test_path for gate in gates}
@@ -122,9 +117,23 @@ def test_vivado_ci_gates_are_documented() -> None:
                 assert "Vivado 2024.2 runner" in reason
 
 
+def test_every_script_that_a_gate_names_is_in_the_tree() -> None:
+    """A gate that no hosted run opens must not name a Tcl script that does not exist."""
+    repo = _repo_root()
+    named = {
+        (gate.test_path, node.value)
+        for gate in _vivado_gates()
+        for node in ast.walk(ast.parse((repo / gate.test_path).read_text(encoding="utf-8")))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.endswith(".tcl")
+        and "/" in node.value
+    }
+    assert [entry for entry in sorted(named) if not (repo / entry[1]).is_file()] == []
+
+
 def test_vivado_ci_gate_is_reachable_from_docs_nav() -> None:
     """Keep the Vivado gate guide reachable from hardware docs and MkDocs."""
-
     repo = _repo_root()
     toolchain_guide = (repo / "docs" / "hardware" / "FPGA_TOOLCHAIN_GUIDE.md").read_text(
         encoding="utf-8"

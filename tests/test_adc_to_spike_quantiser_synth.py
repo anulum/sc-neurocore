@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 HDL = REPO_ROOT / "hdl" / "sensors" / "adc_to_spike_quantiser.v"
 
 
-def test_adc_to_spike_quantiser_vivado_ci_elaborates() -> None:
+def test_adc_to_spike_quantiser_vivado_ci_elaborates(tmp_path: Path) -> None:
     """Vivado elaborates the quantiser, on a runner that has it and asks for this check."""
     if os.environ.get("MIF_VIVADO_CI") != "1":
         pytest.skip("NEU-C.5 Vivado-CI gated: set MIF_VIVADO_CI=1 on a Vivado 2024.2 runner")
@@ -29,16 +29,16 @@ def test_adc_to_spike_quantiser_vivado_ci_elaborates() -> None:
     if vivado is None:
         pytest.skip("NEU-C.5 Vivado-CI gated: Vivado executable is not installed on this host")
 
-    subprocess.run(
-        [
-            vivado,
-            "-mode",
-            "batch",
-            "-source",
-            "tools/vivado_elaborate_adc_to_spike.tcl",
-            "-tclargs",
-            str(HDL),
-        ],
-        cwd=REPO_ROOT,
-        check=True,
+    tcl = tmp_path / "elaborate_adc_to_spike.tcl"
+    tcl.write_text(
+        "\n".join(
+            [
+                f"read_verilog -sv {HDL}",
+                "synth_design -rtl -top adc_to_spike_quantiser -part xczu3eg-sbva484-1-e",
+                "quit",
+                "",
+            ]
+        ),
+        encoding="utf-8",
     )
+    subprocess.run([vivado, "-mode", "batch", "-source", str(tcl)], cwd=tmp_path, check=True)
