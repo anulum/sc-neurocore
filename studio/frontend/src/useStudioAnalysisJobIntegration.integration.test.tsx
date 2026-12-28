@@ -19,6 +19,8 @@ import { initialAnalysisJobState } from "./analysisJob";
 import type { AnalysisJobKind } from "./api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { useStudioStore } from "./stores/studio";
+import { SAME_ANALYSIS_REFUSAL } from "./panelAnalysis";
+import { studioRunRefusalState } from "./studioAnalysisState";
 import { studioAnalysisKey } from "./studioExperimentKey";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
@@ -78,7 +80,7 @@ function Panel({ analysis, offered = true }: { analysis: AnalysisJobKind; offere
   const integration = useStudioAnalysisJobIntegration({
     simulation: studioSimulationConfigInput(state), analysis, sweepParam: state.sweepParam, sweepParamY: state.sweepParamY,
   }, {
-    disabled: state.isSimulating, capabilityEnabled: offered,
+    disabled: state.isSimulating, capabilityEnabled: offered, mayStart: () => studioRunRefusalState(get()) === null,
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, get, useStudioStore.setState); },
   });
   useEffect(() => { panel = integration; });
@@ -155,6 +157,77 @@ it("runs once however often it is started, and puts the result on the page with 
     analysisExperimentKey: studioAnalysisKey(studioSimulationConfigInput(get()), "fi_curve", get()),
   });
   expect([panel.busy, panel.canSubmit, panel.state.error]).toEqual([false, true, null]);
+});
+
+/** The identity of an analysis of what is on the page. */
+const keyOf = (kind: AnalysisJobKind) => studioAnalysisKey(studioSimulationConfigInput(get()), kind, get());
+
+it("is not started once more by the store while it runs, and the message for that goes with it", async () => {
+  // Both are pressed before the page is drawn again.
+  let second: Promise<void> = Promise.resolve();
+  const { request, startJob } = panel;
+  if (!request.ok) throw new Error(request.error);
+  act(() => {
+    startJob(request.value);
+    expect(get().panelAnalysis).toEqual({ experiment: keyOf("fi_curve"), kind: "fi_curve" });
+    second = get().runFICurve();
+  });
+  await act(async () => { await second; });
+  expect(get()).toMatchObject({ error: SAME_ANALYSIS_REFUSAL, isSimulating: false, stageFailure: null });
+  await reaches("completed");
+  expect(submitted()).toBe(1);
+  expect(get()).toMatchObject({ error: null, panelAnalysis: null, analysisExperimentKey: keyOf("fi_curve") });
+  expect(get().fiResult).not.toBeNull();
+
+  // Once it has ended, the store may compute it again.
+  await act(async () => { await get().runFICurve(); });
+  expect([submitted(), get().error]).toEqual([2, null]);
+});
+
+it("is not started while the store runs one, even before the page is drawn again", async () => {
+  const { request, startJob } = panel;
+  if (!request.ok) throw new Error(request.error);
+  let first: Promise<void> = Promise.resolve();
+  act(() => {
+    first = get().runFICurve();
+    startJob(request.value);
+  });
+  await act(async () => { await first; });
+  expect([submitted(), panel.state.phase, get().panelAnalysis, get().error]).toEqual([1, "idle", null, null]);
+  expect(get().fiResult).not.toBeNull();
+});
+
+it("leaves the store free for another analysis, and for the same one with other settings", async () => {
+  start();
+  await act(async () => { await get().runBifurcation(); });
+  expect([submitted(), get().error, get().bifResult === null]).toEqual([2, null, false]);
+  await reaches("completed");
+  start();
+  act(() => { useStudioStore.setState({ duration: 20 }); });
+  await act(async () => { await get().runFICurve(); });
+  expect([submitted(), get().error]).toEqual([4, null]);
+  await reaches("completed");
+});
+
+it("holds nothing back while its state is not known, and does again once it is", async () => {
+  // Long enough to be still running when the service is heard of again.
+  act(() => { useStudioStore.setState({ dt: 0.01, duration: 20_000 }); });
+  const running = { experiment: keyOf("fi_curve"), kind: "fi_curve" };
+  start();
+  await expect.poll(async () => {
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
+    return panel.state.jobId;
+  }, { interval: 5 }).not.toBeNull();
+  dom.happyDOM.setURL(gone);
+  await reaches("unknown");
+  expect(get().panelAnalysis).toBeNull();
+  dom.happyDOM.setURL(origin);
+  await reaches("running");
+  expect(get().panelAnalysis).toEqual(running);
+  // A panel that has left the page follows nothing.
+  act(() => { root.render(<></>); });
+  expect(get().panelAnalysis).toBeNull();
+  expect((await fetch(`/api/studio/jobs/${String(panel.state.jobId)}/cancel`, { method: "POST" })).ok).toBe(true);
 });
 
 it("is not started where the service does not offer it, nor with settings that are no longer on the page", () => {

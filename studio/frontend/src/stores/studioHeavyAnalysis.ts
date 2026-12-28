@@ -9,6 +9,7 @@
 
 import type { AnalysisJobKind } from "../api/client";
 import type { ModelParameters } from "../modelInputs";
+import { sameAnalysisRefusalState } from "../panelAnalysis";
 import { modelDefaultParameters } from "../modelSelectionStoreState";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
@@ -148,9 +149,10 @@ function analysisKeyOrFailure(
  *
  * These are the analyses that take long enough to need a job rather than a
  * request. An analysis asked for while a run is already in flight is refused,
- * and said so, since two sets of results would race for the same fields. A
- * sweep with a parameter missing is refused by the selection, which names the
- * axis to choose. Equations that cannot be read are refused before that.
+ * and said so, since two sets of results would race for the same fields. So is
+ * one that the toolbar has running with the same settings. A sweep with a
+ * parameter missing is refused by the selection, which names the axis to
+ * choose. Equations that cannot be read are refused before that.
  *
  * Settings the experiment key cannot hold, such as an equation with an unpaired
  * surrogate or an infinite drive, are reported in the store, whether they were
@@ -199,6 +201,11 @@ export async function runStoreHeavyAnalysis(
   // patches must not relabel a historical result as a newly completed analysis.
   const requestedKey = analysisKeyOrFailure(kind, s, set);
   if (requestedKey === null) return;
+  const repeated = sameAnalysisRefusalState(s.panelAnalysis, { experiment: requestedKey, kind });
+  if (repeated !== null) {
+    set(repeated);
+    return;
+  }
   const view = studioAnalysisResultViewTab(kind);
   set(runBegunState(view, s));
   let title = "";

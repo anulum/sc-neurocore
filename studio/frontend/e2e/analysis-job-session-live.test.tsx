@@ -353,6 +353,32 @@ it("starts no second analysis from the guided flow while one from the toolbar ru
   }
 });
 
+it("starts no second curve when an example is opened again while the toolbar computes it", async () => {
+  const bench = await openWorkbench();
+  try {
+    const open = async () => {
+      await act(async () => { await get().loadPreset("type1_vs_type2"); });
+      await expect.poll(async () => { await bench.settle(); return get().isSimulating; }, { interval: 100 }).toBe(false);
+    };
+    await open();
+    expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
+    const firstRead = bench.hold("GET", pollPath, 1);
+    act(() => { bench.submit().click(); });
+    await firstRead.reached;
+    await act(async () => { await get().loadPreset("type1_vs_type2"); });
+    const said = get().error;
+    firstRead.release();
+    await expect.poll(async () => { await bench.settle(); return bench.host.querySelector('[data-testid="analysis-job-control-phase"]')?.getAttribute("data-phase"); },
+      { interval: 100 }).toBe("completed");
+    await idle(1_500);
+    expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed", "completed"]);
+    expect(said).toBe("This analysis is already running; its result comes to this page when it has finished.");
+    expect([get().error, get().fiResult === null, get().analysisExperimentKey === null]).toEqual([null, false, false]);
+  } finally {
+    await bench.close();
+  }
+});
+
 it("reports a submission that the stopped service never answers and reads no status", async () => {
   const bench = await openWorkbench();
   try {

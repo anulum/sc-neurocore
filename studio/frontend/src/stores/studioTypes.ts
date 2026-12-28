@@ -49,6 +49,7 @@ import type { TrainingWeightRestoreVerification } from "../trainingRestore";
 import type { TrainingConversionResult } from "../trainingConversion";
 import type { GuidedFlowStepKey } from "../guidedFlowState";
 import type { SpikeTriggeredAverage } from "../plots/analysisViews";
+import type { PanelAnalysis } from "../panelAnalysis";
 import type { ModelOpening } from "../studioAnalysisState";
 import type { StudioResultInputs } from "../studioResultInputs";
 import type { StudioReviewDraft, StudioReviewDrafts, StudioReviewRefusal } from "../studioReviewDiscussion";
@@ -372,6 +373,8 @@ export interface StudioState extends StudioSettledEquations {
    * made every run read as "Simulation running".
    */
   busyWith: string;
+  /** What the toolbar has running, or null; it does not hold the Studio as `isSimulating` does. See `panelAnalysis.ts`. */
+  panelAnalysis: PanelAnalysis | null;
   /** The views of the runs whose outcome was dropped, because the settings had changed; see `withdrawnRuns.ts`. */
   withdrawnRuns: readonly ViewTab[];
   /**

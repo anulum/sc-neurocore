@@ -76,14 +76,16 @@ describe("applyStudioPanelAnalysisPatch", () => {
     expect(store.getState().resultInputs).toEqual({ fiResult: key });
   });
 
-  it("leaves another stage's failure alone when the panel only withdraws a result", () => {
+  it("leaves another stage's failure alone when the panel starts an analysis, and other messages when it has ended", () => {
     const store = busyStore();
     const failure = { stage: "compile" as const, message: "RTL emission failed", experimentKey: "k" };
     store.setState({ stageFailure: failure });
 
-    applyStudioPanelAnalysisPatch({ analysisExperimentKey: null }, store.getState, store.setState);
+    const panelAnalysis = { experiment: "k", kind: "fi_curve" as const };
+    applyStudioPanelAnalysisPatch({ analysisExperimentKey: null, panelAnalysis }, store.getState, store.setState);
 
-    expect(store.getState().stageFailure).toEqual(failure);
-    expect(store.getState().analysisExperimentKey).toBeNull();
+    expect(store.getState()).toMatchObject({ stageFailure: failure, analysisExperimentKey: null, panelAnalysis });
+    applyStudioPanelAnalysisPatch({ panelAnalysis: null }, store.getState, store.setState);
+    expect(store.getState()).toMatchObject({ stageFailure: failure, panelAnalysis: null, error: "store-owned message", isSimulating: true });
   });
 });

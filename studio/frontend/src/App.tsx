@@ -18,7 +18,7 @@ import ExampleDialog from "./components/ExampleDialog";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { compileEvidenceRequest } from "./compileEvidenceRequest";
-import { unopenedModel } from "./studioAnalysisState";
+import { studioRunRefusalState, unopenedModel } from "./studioAnalysisState";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { OUTDATED_EXPORT, studioExportIsOutdated, studioExportRemark } from "./studioResultInputs";
 import { useStudioStore } from "./stores/studio";
@@ -152,6 +152,7 @@ export default function App() {
     simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, sweepValues,
     sweepLimits: studioSweepLimits(s), seedSweep,
   }, { disabled: held, capabilityEnabled: !panelUnavailable(analysisPanel),
+    mayStart: () => studioRunRefusalState(useStudioStore.getState()) === null,
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 
   const synthesisComplete = studioSynthesisComplete(s);

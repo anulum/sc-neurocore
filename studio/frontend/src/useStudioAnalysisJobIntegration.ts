@@ -20,6 +20,9 @@
  * free, the capability must be enabled, and the request must have built. A
  * disabled submit button therefore always has a stated reason available.
  *
+ * What is running is written down at the press, for the other ways to start an
+ * analysis, and taken back when its job has ended or cannot be followed.
+ *
  * The store is written only through `applyPatch`, which a caller may omit.
  */
 
@@ -29,6 +32,7 @@ import { canonicalSealText } from "./evidenceSeal";
 
 import type { AnalysisJobKind, AnalysisJobRequestBody } from "./api/client";
 import type { ModelParameters } from "./modelInputs";
+import type { PanelAnalysis } from "./panelAnalysis";
 import { isAnalysisJobBusy, type AnalysisJobViewState } from "./analysisJob";
 import {
   buildAnalysisJobRequest,
@@ -51,12 +55,13 @@ import {
   type UseAnalysisJobResult,
 } from "./useAnalysisJob";
 
-/** What this hook writes to the store: a result, or a failure. */
+/** What this hook writes to the store: a result, a failure, or what it has running. */
 export type StudioAnalysisJobIntegrationPatch =
   | ((StudioAnalysisFailureStatePatch | StudioAnalysisResultSinkPatch) & {
     analysisExperimentKey?: string | null; heatmapExperimentKey?: string | null;
   })
-  | { analysisExperimentKey: null; heatmapExperimentKey?: null };
+  | { analysisExperimentKey: null; heatmapExperimentKey?: null; panelAnalysis: PanelAnalysis }
+  | { analysisExperimentKey?: undefined; panelAnalysis: PanelAnalysis | null };
 
 /** What the panel has selected, as the reader left it. */
 export interface StudioAnalysisJobIntegrationInput {
@@ -80,6 +85,11 @@ export interface UseStudioAnalysisJobIntegrationOptions {
    * locked out.
    */
   capabilityEnabled?: boolean;
+  /**
+   * Whether an analysis may start now, asked at the press. What `disabled` says
+   * is as old as the last drawing of the page. Omitted, `disabled` decides.
+   */
+  mayStart?: () => boolean;
   applyPatch?: (patch: StudioAnalysisJobIntegrationPatch) => void;
   hookOptions?: UseAnalysisJobOptions;
 }
@@ -240,8 +250,25 @@ export function useStudioAnalysisJobIntegration(
 
   const session = useAnalysisJob(options.hookOptions ?? {});
   const appliedKeyRef = useRef<string | null>(null);
-  const submittedRef = useRef<{ experiment: string; kind: AnalysisJobKind; pending: boolean } | null>(null);
-  const applyPatch = options.applyPatch;
+  const submittedRef = useRef<PanelAnalysis & { pending: boolean } | null>(null);
+  const announcedRef = useRef(false);
+  const { applyPatch, mayStart } = options;
+  const applyPatchRef = useRef(applyPatch);
+
+  // The state "unknown" may never end, so nothing else waits for such a job.
+  const followed = session.busy && session.state.phase !== "unknown";
+  useEffect(() => {
+    applyPatchRef.current = applyPatch;
+    const submitted = submittedRef.current;
+    if (submitted === null || followed === announcedRef.current) return;
+    announcedRef.current = followed;
+    applyPatch?.({ panelAnalysis: followed ? { experiment: submitted.experiment, kind: submitted.kind } : null });
+  }, [applyPatch, followed]);
+  useEffect(() => () => {
+    // A page that is gone follows nothing.
+    if (announcedRef.current) applyPatchRef.current?.({ panelAnalysis: null });
+    announcedRef.current = false;
+  }, []);
 
   useEffect(() => {
     if (
@@ -298,12 +325,14 @@ export function useStudioAnalysisJobIntegration(
     canSubmit,
     state: session.state,
     startJob: (request) => {
-      if (!canSubmit || submittedRef.current?.pending || !resolved.request.ok) return;
+      if (!canSubmit || submittedRef.current?.pending || !resolved.request.ok || mayStart?.() === false) return;
       try {
         if (canonicalSealText(request) !== canonicalSealText(resolved.request.value)) return;
-        submittedRef.current = { experiment: studioAnalysisKey(input.simulation, request.analysis, input), kind: request.analysis, pending: true };
+        const started: PanelAnalysis = { experiment: studioAnalysisKey(input.simulation, request.analysis, input), kind: request.analysis };
+        submittedRef.current = { ...started, pending: true };
         appliedKeyRef.current = null;
-        applyPatch?.({ analysisExperimentKey: null,
+        announcedRef.current = true;
+        applyPatch?.({ analysisExperimentKey: null, panelAnalysis: started,
           ...(request.analysis === "heatmap" ? { heatmapExperimentKey: null } : {}) });
         session.startJob(request);
       } catch (error: unknown) {

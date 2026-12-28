@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Panel analysis to store ownership boundary
 
+import { SAME_ANALYSIS_REFUSAL } from "./panelAnalysis";
 import { studioStageOutcomeState } from "./stores/studioStageFailure";
 import { withResultInputs } from "./studioResultInputs";
 import type { StudioState } from "./stores/studioTypes";
@@ -19,7 +20,8 @@ import type { StudioAnalysisJobIntegrationPatch } from "./useStudioAnalysisJobIn
  * owned here. Panel failures remain in the panel session's own error state,
  * and are also remembered as a failed analysis stage for the current
  * experiment; a delivered result withdraws that. Preserve live values
- * synchronously, not a render-time snapshot.
+ * synchronously, not a render-time snapshot. The one message that ends with the
+ * job is that the same analysis is already running.
  *
  * @param patch - Validated panel result or diagnostic and context keys.
  * @param get - Read live store request state.
@@ -35,5 +37,7 @@ export function applyStudioPanelAnalysisPatch(
   const stage = failure !== null || delivered
     ? studioStageOutcomeState("analyse", failure, state)
     : {};
-  set({ ...(delivered ? withResultInputs(patch, inputs, state) : patch), ...stage, isSimulating: state.isSimulating, error: state.error });
+  const ended = "panelAnalysis" in patch && patch.panelAnalysis === null && state.error === SAME_ANALYSIS_REFUSAL;
+  set({ ...(delivered ? withResultInputs(patch, inputs, state) : patch), ...stage,
+    isSimulating: state.isSimulating, error: ended ? null : state.error });
 }
