@@ -181,6 +181,22 @@ it("retains the actual model and split through edits, remount and replay", async
   await outcome("Replay reproduced the result");
 });
 
+it("replays the fit of a catalogue model, whose whole numbers this page reads without a decimal point", async () => {
+  act(() => { useStudioStore.setState({ selectedModelName: "AdExNeuron" }); });
+  fill('[aria-label="Parameter 1 name"]', "v_rest");
+  fill('[aria-label="Parameter 1 low bound"]', "-80");
+  fill('[aria-label="Parameter 1 high bound"]', "-50");
+  fill("#fit-generations", "2");
+  fill("#fit-population", "5");
+  await upload(...["step-plus-5.csv", "step-plus-8.csv"].map((name) => new File([fixture(name)], name)));
+  fill('[aria-label="Set of step-plus-8.csv"]', "holdout");
+  click("Run fit");
+  await outcome("Fitted parameters");
+  click("Replay");
+  await outcome("reproduce");
+  expect(control("#fit-outcome").textContent).toContain("Replay reproduced the result");
+});
+
 it("rejects incomplete inputs before dispatch and distinguishes zero from a blank bound", async () => {
   const panel = control("#fit-outcome");
   click("Run fit");

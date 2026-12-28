@@ -17,6 +17,7 @@ see only their ratio, and the fit must say that instead of reporting errors.
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
@@ -35,6 +36,7 @@ from sc_neurocore.fitting import (
     simulate,
 )
 from sc_neurocore.fitting.fit import _identifiability, _Objective
+from sc_neurocore.fitting.refusals import LaboratoryRefusal
 from sc_neurocore.neurons.universal_dsl import load_schema
 
 TRUTH = {"v_rest": -65.0, "tau_m": 10.0, "R": 1.0, "C": 1.0}
@@ -259,6 +261,33 @@ def test_an_exported_fit_replays_to_the_same_digest(cohort: Any) -> None:
     replayed = replay_fit(result)
     assert replayed["reproduced"] is True
     assert replayed["replayed_sha256"] == replayed["exported_sha256"] == result["result_sha256"]
+
+
+def _number_as_a_browser_reads_it(text: str) -> float | int:
+    """Parse a JSON number without the difference between ``1.0`` and ``1``."""
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def test_a_fit_that_went_through_a_browser_replays_to_the_same_digest(cohort: Any) -> None:
+    """A page that saves or sends back a result writes ``-65.0`` as ``-65``."""
+    result = fit_parameters(_problem(cohort), generations=3, population=5)
+    returned = json.loads(json.dumps(result), parse_float=_number_as_a_browser_reads_it)
+    assert json.dumps(returned) != json.dumps(result)
+    replayed = replay_fit(returned)
+    assert replayed["replayed_sha256"] == result["result_sha256"]
+    assert replayed["reproduced"] is True
+    returned["problem"]["fixed"]["C"] = 1.25
+    assert replay_fit(returned)["reproduced"] is False
+
+
+def test_held_out_data_is_recognised_however_its_numbers_are_written() -> None:
+    """Whole samples given as integers are the same recording as their floats."""
+    train = Recording("counts", (0, 1, 2), (-65, -64, -63))
+    holdout = Recording("the same", (0.0, 1.0, 2.0), (-65.0, -64.0, -63.0))
+    assert train.data_sha256 == holdout.data_sha256
+    with pytest.raises(LaboratoryRefusal, match="both the training and the hold-out set"):
+        _problem(((train,), (holdout,)))
 
 
 @pytest.mark.parametrize(

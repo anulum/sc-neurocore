@@ -26,22 +26,12 @@ MAX_COHORT_STEPS = 5_000_000
 
 
 def cohort_sha256(payload: object) -> str:
-    """Hash JSON with integral float values normalised for browser round trips.
+    """Hash a cohort document as :func:`canonical_sha256` hashes a fit.
 
     JSON readers may emit ``1`` where Python emitted ``1.0``. Those are the
     same numerical cohort sample and must retain their digest after transport.
     """
-
-    def numeric(value: Any) -> Any:
-        if isinstance(value, float) and math.isfinite(value) and value.is_integer():
-            return int(value)
-        if isinstance(value, Mapping):
-            return {key: numeric(item) for key, item in value.items()}
-        if isinstance(value, (tuple, list)):
-            return [numeric(item) for item in value]
-        return value
-
-    return canonical_sha256(numeric(payload))
+    return canonical_sha256(payload)
 
 
 def _finite(values: tuple[float, ...]) -> bool:

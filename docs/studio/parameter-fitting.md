@@ -76,7 +76,9 @@ The result carries the whole problem — model, domains, fixed values, every
 recording, the seed and the optimiser size — the software versions, and one
 `result_sha256`. `POST /api/fits/replay` runs it again and reports whether the
 new digest equals the exported one. The optimiser is seeded and runs in one
-process, so a replay on the same versions reproduces the digest.
+process, so a replay on the same versions reproduces the digest. The digest
+takes `1.0` and `1` for one number, as that of a cohort does, because a
+browser writes the first as the second when it saves or returns a result.
 
 Keep the original `result_sha256` when saving or transferring a fit. Both
 immediate and background replay require a lowercase 64-character SHA-256

@@ -41,9 +41,29 @@ FIT_SCHEMA_VERSION = "sc-neurocore.fit.v1"
 Scale = Literal["linear", "log"]
 
 
+def _one_form_for_each_number(value: Any) -> Any:
+    """Write every whole float as an integer, at any depth of a JSON value."""
+    if isinstance(value, float) and math.isfinite(value) and value.is_integer():
+        return int(value)
+    if isinstance(value, Mapping):
+        return {key: _one_form_for_each_number(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_one_form_for_each_number(item) for item in value]
+    return value
+
+
 def canonical_sha256(payload: object) -> str:
-    """Return the digest of a JSON value in canonical form."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """Return the digest of a JSON value in canonical form.
+
+    ``1.0`` and ``1`` are one number with one digest. A browser that reads a
+    document and sends it back writes the first as the second.
+    """
+    encoded = json.dumps(
+        _one_form_for_each_number(payload),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -68,6 +88,7 @@ class ParameterDomain:
     scale: Scale = "linear"
 
     def __post_init__(self) -> None:
+        """Refuse an unknown scale and bounds that enclose no finite range."""
         if self.scale not in ("linear", "log"):
             raise LaboratoryRefusal(f"scale of {self.name} must be linear or log")
         if not (math.isfinite(self.low) and math.isfinite(self.high)) or self.low >= self.high:

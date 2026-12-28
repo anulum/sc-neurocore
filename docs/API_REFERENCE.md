@@ -33948,7 +33948,7 @@ Versioned experiment with one time/input contract and leakage-safe splits.
   - Export the full effective cohort, sufficient for replay.
 
 ### Function `cohort_sha256(payload)`
-Hash JSON with integral float values normalised for browser round trips.
+Hash a cohort document as :func:`canonical_sha256` hashes a fit.
 
 JSON readers may emit ``1`` where Python emitted ``1.0``. Those are the
 same numerical cohort sample and must retain their digest after transport.
@@ -34075,6 +34075,7 @@ scale:
     parameter whose plausible values span decades.
 
 - **__post_init__**()
+  - Refuse an unknown scale and bounds that enclose no finite range.
 - **internal_bounds**()
   - Return the bounds in the space the optimiser searches.
 - **to_value**(internal)
@@ -34102,6 +34103,9 @@ A model, what to fit in it, and a cohort split into training and hold-out.
 
 ### Function `canonical_sha256(payload)`
 Return the digest of a JSON value in canonical form.
+
+``1.0`` and ``1`` are one number with one digest. A browser that reads a
+document and sends it back writes the first as the second.
 
 ### Function `problem_from_dict(document)`
 Rebuild a problem from its exported form.

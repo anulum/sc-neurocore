@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6719
+expected_file_count = 6721
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -10059,6 +10059,14 @@ rationale = "The PYNQ-Z2 demo drives the SHD core and states that its cycle coun
 [[file]]
 path = "src/sc_neurocore/fitting/fit.py"
 rationale = "A fit records the package version it ran under, read from the import-free version module, so the fit's provenance does not depend on importing the package root."
+
+[[file]]
+path = "src/sc_neurocore/fitting/problem.py"
+rationale = "Define a fit, its recordings and the digest that a browser round trip does not change."
+
+[[file]]
+path = "src/sc_neurocore/fitting/cohort.py"
+rationale = "Define an experiment cohort and hash it as a fit is hashed."
 
 [[file]]
 path = "src/sc_neurocore/fitting/cohort_run.py"
