@@ -19,6 +19,7 @@ import pytest
 
 import sc_neurocore
 from sc_neurocore.cli import main
+from tests.shipped_modules_support import shipped_module_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs/guides/USER_MANUAL.md"
@@ -36,10 +37,8 @@ def test_every_class_named_in_the_text_exists() -> None:
     prose = re.sub(r"(?ms)^```.*?^```$", "", TEXT)
     named = set(re.findall(r"`([A-Z]+[a-z]\w*|[A-Z]{3,})`", prose))
     assert {"BitstreamEncoder", "StochasticLIFNeuron"} <= named
-    trees = (
-        ast.parse(path.read_text(encoding="utf-8"))
-        for path in ROOT.glob("src/sc_neurocore/**/*.py")
-    )
+    modules = shipped_module_paths(ROOT / "src")
+    trees = (ast.parse(path.read_text(encoding="utf-8")) for path in modules)
     classes = {node.name for tree in trees for node in tree.body if isinstance(node, ast.ClassDef)}
     assert named - classes - set(dir(builtins)) == set()
 
