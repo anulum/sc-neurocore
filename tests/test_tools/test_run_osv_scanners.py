@@ -10,18 +10,55 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
-import importlib.util
+import functools
 import json
+import os
+import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import pytest
+
+from tools import security_scanner_manifest
+from tools.security_scan import run_osv_scanners
+from tools.security_scan.locked_dependency_inventory import inventory_locks
+
+#: Takes the part of the command line of OSV-Scanner 2.7 that the runner uses, refuses any other
+#: and answers from the files beside it.
+SCANNER = """
+import argparse, json, pathlib, sys
+
+parser = argparse.ArgumentParser(allow_abbrev=False)
+parser.add_argument("scan", choices=["scan"])
+parser.add_argument("source", choices=["source"])
+parser.add_argument("--config", type=pathlib.Path, required=True)
+parser.add_argument("--format", choices=["json"], required=True)
+parser.add_argument("--all-packages", action="store_true")
+parser.add_argument("--all-vulns", action="store_true")
+parser.add_argument("--no-call-analysis", choices=["go"])
+parser.add_argument("--output-file", type=pathlib.Path, required=True)
+parser.add_argument("--experimental-no-default-plugins", action="store_true")
+parser.add_argument("--experimental-plugins", choices=["lockfile"])
+parser.add_argument("--lockfile", type=pathlib.Path, action="append", required=True)
+options = parser.parse_args()
+missing = [str(path) for path in options.lockfile if not path.is_file()]
+if missing:
+    parser.error(f"no such lock: {missing}")
+folder = pathlib.Path(__file__).parent
+with (folder / "calls.txt").open("a", encoding="utf-8") as calls:
+    calls.write(json.dumps(sys.argv[1:]) + "\\n")
+turn = len((folder / "calls.txt").read_text(encoding="utf-8").splitlines()) - 1
+answer = json.loads((folder / "answers.json").read_text(encoding="utf-8"))[turn]
+if answer["report"] is not None:
+    options.output_file.write_text(json.dumps(answer["report"]), encoding="utf-8")
+sys.stderr.write(answer["stderr"])
+sys.exit(answer["status"])
+"""
 
 
 def _repo_root() -> Path:
@@ -29,34 +66,47 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def _load_tool() -> Any:
-    """Load the production OSV packet module from the checkout."""
-    tool_path = _repo_root() / "tools" / "security_scan" / "run_osv_scanners.py"
-    spec = importlib.util.spec_from_file_location("run_osv_scanners", tool_path)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def _answer(
+    status: int, *vulnerabilities: dict[str, Any], report: bool = True, stderr: str = ""
+) -> dict[str, Any]:
+    """Return one scripted scan of a package with ``vulnerabilities``."""
+    package = {"name": "example", "ecosystem": "PyPI"}
+    results = [{"packages": [{"package": package, "vulnerabilities": list(vulnerabilities)}]}]
+    return {"status": status, "stderr": stderr, "report": {"results": results} if report else None}
 
 
-def _load_manifest_tool() -> Any:
-    """Load the scanner catalogue used by the security packet builder."""
-    tool_path = _repo_root() / "tools" / "security_scanner_manifest.py"
-    spec = importlib.util.spec_from_file_location("security_scanner_manifest", tool_path)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def _scanner_on_path(folder: Path, *answers: dict[str, Any]) -> dict[str, str]:
+    """Put a program ``osv-scanner`` with prepared answers first on the search path.
+
+    Returns
+    -------
+    dict of str to str
+        The environment that finds it.
+    """
+    folder.mkdir()
+    (folder / "scanner.py").write_text(SCANNER, encoding="utf-8")
+    (folder / "answers.json").write_text(json.dumps(answers), encoding="utf-8")
+    command = shlex.join([sys.executable, "-I", str(folder / "scanner.py")])
+    program = folder / "osv-scanner"
+    program.write_text(f'#!/bin/sh\nexec {command} "$@"\n', encoding="utf-8")
+    program.chmod(0o755)
+    return {**os.environ, "PATH": os.pathsep.join([str(folder), os.environ["PATH"]])}
+
+
+def _process(environment: dict[str, str]) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Return the real process start in ``environment``."""
+    return functools.partial(subprocess.run, env=environment)
+
+
+def _calls(folder: Path) -> list[list[str]]:
+    """Return the command lines the program received."""
+    lines = (folder / "calls.txt").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
 
 
 def test_manifest_osv_command_uses_packet_runner_and_v2_pin() -> None:
     """Keep the security catalogue bound to the OSV v2 packet entry point."""
-    manifest_tool = _load_manifest_tool()
-    manifest = manifest_tool.build_scanner_manifest()
+    manifest = security_scanner_manifest.build_scanner_manifest()
     scanners = {scanner["name"]: scanner for scanner in manifest["scanners"]}
 
     assert scanners["osv-scanner"]["pinned_version"] == "osv-scanner==2.7.0"
@@ -103,59 +153,31 @@ def test_semgrep_hash_lock_materializes_security_overrides() -> None:
 
 
 def test_runner_writes_osv_report_and_summary(tmp_path: Path) -> None:
-    """Retain scanner JSON and bind commands to every supported tracked lock."""
-    tool = _load_tool()
-    calls: list[list[str]] = []
-
-    def fake_run(
-        command: list[str],
-        *,
-        cwd: Path,
-        capture_output: bool,
-        text: bool,
-        timeout: int,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        """Supply the retained scanner response for this process contract."""
-        del cwd, capture_output, text, timeout, check
-        calls.append(command)
-        output_path = Path(command[command.index("--output-file") + 1])
-        output_path.write_text(
-            json.dumps(
-                {
-                    "results": [
-                        {
-                            "packages": [
-                                {
-                                    "package": {"name": "example", "ecosystem": "PyPI"},
-                                    "vulnerabilities": [],
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-
-    summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
-        output_dir=tmp_path / "packet",
-        run_command=fake_run,
+    """The command keeps the report and names every supported tracked lock to the scanner."""
+    packet = tmp_path / "packet"
+    ended = subprocess.run(
+        [
+            sys.executable,
+            "tools/security_scan/run_osv_scanners.py",
+            "--output-dir",
+            str(packet),
+        ],
+        cwd=_repo_root(),
+        env=_scanner_on_path(tmp_path / "bin", _answer(0)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
-
-    from tools.security_scan.locked_dependency_inventory import inventory_locks
-
+    assert ended.returncode == 0, ended.stdout + ended.stderr
+    summary = json.loads(ended.stdout)
     expected_locks = [
         value
         for lock in inventory_locks(_repo_root())
         if lock.ecosystem in {"rust", "npm", "go"}
         for value in ("--lockfile", lock.path)
     ]
-    assert calls == [
+    assert _calls(tmp_path / "bin") == [
         [
-            "osv-scanner",
             "scan",
             "source",
             "--config",
@@ -167,7 +189,7 @@ def test_runner_writes_osv_report_and_summary(tmp_path: Path) -> None:
             "--no-call-analysis",
             "go",
             "--output-file",
-            f"{tmp_path / 'packet' / 'security' / 'osv_scanner.json'}",
+            str(packet / "security" / "osv_scanner.json"),
             "--experimental-no-default-plugins",
             "--experimental-plugins",
             "lockfile",
@@ -178,84 +200,40 @@ def test_runner_writes_osv_report_and_summary(tmp_path: Path) -> None:
     assert summary["attempts"] == 1
     assert summary["package_count"] == 1
     assert summary["vulnerability_count"] == 0
-    assert (
-        json.loads(
-            (tmp_path / "packet" / "security" / "osv_scanner_summary.json").read_text(
-                encoding="utf-8"
-            )
-        )["passed"]
-        is True
-    )
+    written = (packet / "security" / "osv_scanner_summary.json").read_text(encoding="utf-8")
+    assert json.loads(written) == summary
 
 
 def test_runner_fails_when_osv_report_is_missing(tmp_path: Path) -> None:
-    """Reject successful process exits when the audit artifact is absent."""
-    tool = _load_tool()
-
-    def fake_run(
-        command: list[str],
-        *,
-        cwd: Path,
-        capture_output: bool,
-        text: bool,
-        timeout: int,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        """Supply the retained scanner response for this process contract."""
-        del cwd, capture_output, text, timeout, check
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-
-    summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
-        output_dir=tmp_path / "packet",
-        run_command=fake_run,
+    """A scanner that ends well without a report does not pass, and the command says so."""
+    ended = subprocess.run(
+        [
+            sys.executable,
+            "tools/security_scan/run_osv_scanners.py",
+            "--output-dir",
+            str(tmp_path / "packet"),
+        ],
+        cwd=_repo_root(),
+        env=_scanner_on_path(tmp_path / "bin", _answer(0, report=False)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
-
+    assert ended.returncode == 1, ended.stderr
+    summary = json.loads(ended.stdout)
     assert summary["passed"] is False
     assert summary["validation_errors"] == ["missing OSV report artifact"]
 
 
-def test_runner_counts_vulnerabilities_as_blocking(tmp_path: Path) -> None:
-    """Keep reported advisories blocking regardless of scanner exit status."""
-    tool = _load_tool()
-
-    def fake_run(
-        command: list[str],
-        *,
-        cwd: Path,
-        capture_output: bool,
-        text: bool,
-        timeout: int,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        """Supply the retained scanner response for this process contract."""
-        del cwd, capture_output, text, timeout, check
-        output_path = Path(command[command.index("--output-file") + 1])
-        output_path.write_text(
-            json.dumps(
-                {
-                    "results": [
-                        {
-                            "packages": [
-                                {
-                                    "package": {"name": "example", "ecosystem": "PyPI"},
-                                    "vulnerabilities": [{"id": "GHSA-test"}],
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        return subprocess.CompletedProcess(command, 1, stdout="", stderr="")
-
-    summary = tool.run_osv_scanner(
+@pytest.mark.parametrize("status", [0, 1])
+def test_runner_counts_vulnerabilities_as_blocking(tmp_path: Path, status: int) -> None:
+    """A reported advisory blocks whatever the scanner's exit status is."""
+    environment = _scanner_on_path(tmp_path / "bin", _answer(status, {"id": "GHSA-test"}))
+    summary = run_osv_scanners.run_osv_scanner(
         repo_root=_repo_root(),
         output_dir=tmp_path / "packet",
-        run_command=fake_run,
+        run_command=_process(environment),
     )
-
     assert summary["passed"] is False
     assert summary["package_count"] == 1
     assert summary["vulnerability_count"] == 1
@@ -263,63 +241,21 @@ def test_runner_counts_vulnerabilities_as_blocking(tmp_path: Path) -> None:
 
 
 def test_runner_retries_transient_osv_resolver_failure(tmp_path: Path) -> None:
-    """Accept a retry only after a successful scanner exit and audited results."""
-    tool = _load_tool()
-    calls = 0
-    sleeps: list[float] = []
-
-    def fake_run(
-        command: list[str],
-        *,
-        cwd: Path,
-        capture_output: bool,
-        text: bool,
-        timeout: int,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        """Supply the retained scanner response for this process contract."""
-        del cwd, capture_output, text, timeout, check
-        nonlocal calls
-        calls += 1
-        output_path = Path(command[command.index("--output-file") + 1])
-        if calls == 1:
-            output_path.write_text(json.dumps({"results": []}), encoding="utf-8")
-            return subprocess.CompletedProcess(
-                command,
-                127,
-                stdout="",
-                stderr="rpc error: code = Unavailable desc = service unavailable",
-            )
-        output_path.write_text(
-            json.dumps(
-                {
-                    "results": [
-                        {
-                            "packages": [
-                                {
-                                    "package": {"name": "example", "ecosystem": "PyPI"},
-                                    "vulnerabilities": [],
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-
-    summary = tool.run_osv_scanner(
+    """The scan is repeated after a failure of the service, and its second answer counts."""
+    refusal = "rpc error: code = Unavailable desc = service unavailable"
+    waits: list[float] = []
+    summary = run_osv_scanners.run_osv_scanner(
         repo_root=_repo_root(),
         output_dir=tmp_path / "packet",
-        run_command=fake_run,
-        sleep=sleeps.append,
+        run_command=_process(
+            _scanner_on_path(tmp_path / "bin", _answer(127, stderr=refusal), _answer(0))
+        ),
+        sleep=waits.append,
     )
-
     assert summary["passed"] is True
-    assert summary["attempts"] == 2
+    assert summary["attempts"] == len(_calls(tmp_path / "bin")) == 2
     assert summary["package_count"] == 1
-    assert sleeps == [5]
+    assert waits == [5]
 
 
 _PICOMATCH = {
@@ -367,33 +303,24 @@ def _osv_checkout(tmp_path: Path) -> Path:
     return checkout
 
 
-def _osv_on_the_studio_lock(
-    checkout: Path, *vulnerabilities: dict[str, Any], returncode: int
-) -> Any:
-    """Return a scanner stand-in that reports ``vulnerabilities`` on the checkout's Studio lock."""
-
-    def fake_run(
-        command: list[str],
-        *,
-        cwd: Path,
-        capture_output: bool,
-        text: bool,
-        timeout: int,
-        check: bool,
-    ) -> subprocess.CompletedProcess[str]:
-        """Write the report the real scanner gives for picomatch 4.0.7 in the Studio lock."""
-        del cwd, capture_output, text, timeout, check
-        output_path = Path(command[command.index("--output-file") + 1])
-        lock = checkout / "studio" / "frontend" / "package-lock.json"
-        package = {"name": "picomatch", "version": "4.0.7", "ecosystem": "npm"}
-        result = {
-            "source": {"path": str(lock), "type": "lockfile"},
-            "packages": [{"package": package, "vulnerabilities": list(vulnerabilities)}],
-        }
-        output_path.write_text(json.dumps({"results": [result]}), encoding="utf-8")
-        return subprocess.CompletedProcess(command, returncode, stdout="", stderr="")
-
-    return fake_run
+def _scan_of_the_studio_lock(
+    tmp_path: Path, *vulnerabilities: dict[str, Any], status: int, today: date
+) -> dict[str, Any]:
+    """Run the scan of a checkout whose Studio lock has ``vulnerabilities`` in picomatch 4.0.7."""
+    checkout = _osv_checkout(tmp_path)
+    lock = checkout / "studio" / "frontend" / "package-lock.json"
+    package = {"name": "picomatch", "version": "4.0.7", "ecosystem": "npm"}
+    result = {
+        "source": {"path": str(lock), "type": "lockfile"},
+        "packages": [{"package": package, "vulnerabilities": list(vulnerabilities)}],
+    }
+    answer = {"status": status, "stderr": "", "report": {"results": [result]}}
+    return run_osv_scanners.run_osv_scanner(
+        repo_root=checkout,
+        output_dir=tmp_path / "packet",
+        run_command=_process(_scanner_on_path(tmp_path / "bin", answer)),
+        decision_options={"read": _registry_without_a_fix, "today": today},
+    )
 
 
 def _registry_without_a_fix(url: str, limit: int) -> bytes:
@@ -402,18 +329,10 @@ def _registry_without_a_fix(url: str, limit: int) -> bytes:
     return json.dumps({"versions": {"4.0.6": {}, "4.0.7": {}}}).encode("utf-8")
 
 
-_ON_REVIEW = {"read": _registry_without_a_fix, "today": _REVIEW_BY - timedelta(days=1)}
-
-
 def test_runner_passes_a_finding_the_npm_records_name_and_prove(tmp_path: Path) -> None:
     """OSV's picomatch finding passes on exit 1 through a matching record and lock."""
-    tool = _load_tool()
-    checkout = _osv_checkout(tmp_path)
-    summary = tool.run_osv_scanner(
-        repo_root=checkout,
-        output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=1),
-        decision_options=_ON_REVIEW,
+    summary = _scan_of_the_studio_lock(
+        tmp_path, _PICOMATCH, status=1, today=_REVIEW_BY - timedelta(days=1)
     )
     assert summary["passed"] is True
     assert summary["vulnerability_ids"] == ["GHSA-fc5q-39xc-vjpf"]
@@ -424,14 +343,9 @@ def test_runner_passes_a_finding_the_npm_records_name_and_prove(tmp_path: Path) 
 
 def test_runner_keeps_an_unnamed_finding_blocking_beside_an_accepted_one(tmp_path: Path) -> None:
     """One finding no record names blocks the run, whatever the other finding's record proves."""
-    tool = _load_tool()
-    checkout = _osv_checkout(tmp_path)
     other = {**_PICOMATCH, "id": "GHSA-2222-3333-4444"}
-    summary = tool.run_osv_scanner(
-        repo_root=checkout,
-        output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, other, returncode=1),
-        decision_options=_ON_REVIEW,
+    summary = _scan_of_the_studio_lock(
+        tmp_path, _PICOMATCH, other, status=1, today=_REVIEW_BY - timedelta(days=1)
     )
     assert summary["passed"] is False
     assert [item["id"] for item in summary["npm_advisory_exceptions"]["blocked"]] == [
@@ -441,26 +355,16 @@ def test_runner_keeps_an_unnamed_finding_blocking_beside_an_accepted_one(tmp_pat
 
 def test_runner_needs_the_findings_exit_status_for_an_exception(tmp_path: Path) -> None:
     """A report with findings and exit 0 is inconsistent and is not judged by the records."""
-    tool = _load_tool()
-    checkout = _osv_checkout(tmp_path)
-    summary = tool.run_osv_scanner(
-        repo_root=checkout,
-        output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=0),
-        decision_options=_ON_REVIEW,
+    summary = _scan_of_the_studio_lock(
+        tmp_path, _PICOMATCH, status=0, today=_REVIEW_BY - timedelta(days=1)
     )
     assert summary["passed"] is False and summary["npm_advisory_exceptions"] is None
 
 
 def test_runner_records_an_expired_record_as_blocking(tmp_path: Path) -> None:
     """A record past its review date stops the decision; the summary keeps the reason."""
-    tool = _load_tool()
-    checkout = _osv_checkout(tmp_path)
-    summary = tool.run_osv_scanner(
-        repo_root=checkout,
-        output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=1),
-        decision_options={"read": _registry_without_a_fix, "today": _REVIEW_BY + timedelta(days=1)},
+    summary = _scan_of_the_studio_lock(
+        tmp_path, _PICOMATCH, status=1, today=_REVIEW_BY + timedelta(days=1)
     )
     assert summary["passed"] is False
     assert summary["npm_advisory_exceptions"] == {
