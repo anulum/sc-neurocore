@@ -211,11 +211,15 @@ provider credentials outside this repository.
   sums count as one level in `spectral_gap`, `degeneracy` and
   `n_unique_energies`. *Correction, 29 December 2026:* up to release 4.3.0 such
   a level could fall apart, so that weights like 0.1 and 0.3 gave a gap of about
-  2e-16 in place of 0.2.
+  2e-16 in place of 0.2. `degeneracy` is the number of different states found
+  in the lowest level.
 - `EmbeddingAnalyzer` reports graph density, degree, and a Pegasus-oriented
   chain-size estimate. It is a capacity estimate, not a minor embedding.
 - `SampleAggregator` validates aligned samples and energies, deduplicates spin
   patterns, and reports histogram and Boltzmann-weighted summaries.
+  `gs_degeneracy` is the number of different patterns at the best energy.
+  *Correction, 29 December 2026:* up to release 4.3.0 both counts took a state
+  that was read twice for two states.
 - `TTSAnalyzer` validates probabilities, times, energy samples, and solver
   payloads before computing the standard cumulative-success estimate.
 - `HardwareGraph` models idealised Chimera, Pegasus, and Zephyr capacity. Its

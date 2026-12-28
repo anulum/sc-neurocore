@@ -84,6 +84,7 @@ _OWNED_DEFINITIONS: dict[str, tuple[str, ...]] = {
     "annealing_analysis": (
         "_validated_sample",
         "_energy_rounding",
+        "_state",
         "EnergyLandscape",
         "EmbeddingAnalyzer",
         "SampleAggregator",

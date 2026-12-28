@@ -93,6 +93,20 @@ def test_the_levels_are_those_of_exact_arithmetic(backend: BackendChoice) -> Non
     assert split > 20, "the models must meet the rounding that the levels have to bear"
 
 
+@pytest.mark.parametrize("backend", ["python", "rust"])
+def test_a_state_that_is_read_again_does_not_raise_the_degeneracy(backend: BackendChoice) -> None:
+    """The lowest level of a coupled pair holds two states, however often each was read."""
+    if backend == "rust":
+        require_engine()
+    model = IsingModel(J={(0, 1): -1.0}, n_qubits=2)
+    up, down, split = {0: 1, 1: 1}, {0: -1, 1: -1}, {0: 1, 1: -1}
+    result = EnergyLandscape(backend=backend).analyze(model, [up, down, {}, up, {7: -1}, split])
+    assert result["n_samples"] == 6
+    assert result["degeneracy"] == 2
+    assert result["spectral_gap"] == 2.0
+    assert EnergyLandscape(backend=backend).analyze(model, [up, {0: 1}])["degeneracy"] == 1
+
+
 def test_equal_energies_make_one_level_without_a_gap() -> None:
     """A model without a preference has a single level that holds every state."""
     result = EnergyLandscape(backend="python").analyze(IsingModel(offset=0.3, n_qubits=3))

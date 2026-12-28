@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7077
+expected_file_count = 7078
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -956,6 +956,10 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_bridges/test_quantum_annealing_energy_landscape.py"
 rationale = "Levels, sampling and refusals of the energy landscape, against whole-number arithmetic."
+
+[[file]]
+path = "tests/test_bridges/test_quantum_annealing_sample_aggregation.py"
+rationale = "Statistics, counted ground states and refusals of aggregated annealing samples."
 
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"

@@ -48,6 +48,11 @@ def _energy_rounding(model: IsingModel) -> float:
     return len(terms) * sum(terms) * float(np.finfo(np.float64).eps)
 
 
+def _state(sample: Mapping[int, int], n_qubits: int) -> int:
+    """Return the number whose bits are the spins of ``-1``; a missing spin stands for ``+1``."""
+    return sum(1 << index for index, spin in sample.items() if spin == -1 and index < n_qubits)
+
+
 class EnergyLandscape:
     """Compute energy statistics and spectral gaps for an Ising model."""
 
@@ -93,8 +98,8 @@ class EnergyLandscape:
         dict[str, Any]
             The smallest, largest and mean energy with their standard deviation;
             ``n_unique_energies``, the number of levels; ``spectral_gap``, the distance of the two
-            lowest levels, or zero when there is one; ``degeneracy``, the number of samples in the
-            lowest level; and ``n_samples``.
+            lowest levels, or zero when there is one; ``degeneracy``, the number of different
+            states found in the lowest level; and ``n_samples``.
 
         Raises
         ------
@@ -149,14 +154,21 @@ class EnergyLandscape:
 
         ordered = np.sort(np.asarray(energies, dtype=np.float64))
         starts = np.flatnonzero(np.diff(ordered) > _energy_rounding(model)) + 1
-        degeneracy = int(starts[0]) if starts.size else len(energies)
+        lowest = int(starts[0]) if starts.size else len(energies)
+        ground = ordered[lowest - 1]
         return {
             "min_energy": float(ordered[0]),
             "max_energy": max(energies),
             "mean_energy": float(np.mean(energies)),
             "std_energy": float(np.std(energies)),
-            "spectral_gap": float(ordered[degeneracy] - ordered[0]) if starts.size else 0.0,
-            "degeneracy": degeneracy,
+            "spectral_gap": float(ordered[lowest] - ordered[0]) if starts.size else 0.0,
+            "degeneracy": len(
+                {
+                    _state(sample, model.n_qubits)
+                    for sample, energy in zip(normalized_samples, energies, strict=True)
+                    if energy <= ground
+                }
+            ),
             "n_unique_energies": int(starts.size) + 1,
             "n_samples": len(normalized_samples),
         }
@@ -211,7 +223,30 @@ class SampleAggregator:
         energies: Sequence[float],
         temperature: float = 1.0,
     ) -> dict[str, Any]:
-        """Aggregate an aligned sample and energy sequence."""
+        """Aggregate an aligned sample and energy sequence.
+
+        Parameters
+        ----------
+        samples : Sequence[Mapping[int, int]]
+            Spin or bit patterns, one for each reading.
+        energies : Sequence[float]
+            The energy of each reading.
+        temperature : float, default=1.0
+            Temperature of the Boltzmann weights, in units of the energies.
+
+        Returns
+        -------
+        dict[str, Any]
+            The best reading, the energies in numbers and as a histogram, and the numbers of all
+            readings and of different patterns. ``success_probability`` is the share of the readings
+            that reach the best energy, ``gs_degeneracy`` the number of different patterns in them.
+
+        Raises
+        ------
+        ValueError
+            The sequences do not fit each other, a value is not valid, or the temperature is not
+            positive.
+        """
         if isinstance(samples, (str, bytes)) or isinstance(energies, (str, bytes)):
             raise ValueError("samples and energies must be sequences")
         if len(samples) != len(energies):
@@ -235,7 +270,7 @@ class SampleAggregator:
         counts, bin_edges = np.histogram(energy_array, bins=bin_count)
         shifted_weights = np.exp(-(energy_array - min(normalized_energies)) / thermal)
         partition = float(np.sum(shifted_weights))
-        ground_count = sum(1 for energy in normalized_energies if abs(energy - best_energy) < 1e-10)
+        ground = [sample for energy, sample in paired if abs(energy - best_energy) < 1e-10]
         return {
             "unique_samples": unique_samples,
             "total_samples": len(normalized_samples),
@@ -244,8 +279,8 @@ class SampleAggregator:
             "mean_energy": float(np.mean(energy_array)),
             "std_energy": float(np.std(energy_array)),
             "boltzmann_avg_energy": float(np.sum(shifted_weights * energy_array) / partition),
-            "success_probability": ground_count / len(normalized_energies),
-            "gs_degeneracy": ground_count,
+            "success_probability": len(ground) / len(normalized_energies),
+            "gs_degeneracy": len({tuple(sorted(sample.items())) for sample in ground}),
             "histogram": {
                 "counts": counts.tolist(),
                 "bin_edges": bin_edges.tolist(),

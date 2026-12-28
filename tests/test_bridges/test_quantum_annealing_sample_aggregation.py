@@ -6,8 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — quantum-annealing sample-aggregation contracts
 
-from __future__ import annotations
+"""Statistics and refusals of aggregated annealing samples."""
 
+from __future__ import annotations
 
 import pytest
 
@@ -25,7 +26,7 @@ def test_sample_aggregator_statistics() -> None:
     assert result["best_sample"] == samples[0]
     assert result["best_energy"] == -2.0
     assert result["success_probability"] == pytest.approx(2 / 3)
-    assert result["gs_degeneracy"] == 2
+    assert result["gs_degeneracy"] == 1
     assert len(result["histogram"]["counts"]) == 2
     assert result["boltzmann_avg_energy"] < result["mean_energy"]
     assert SampleAggregator().aggregate([], []) == {
@@ -33,6 +34,14 @@ def test_sample_aggregator_statistics() -> None:
         "best": {},
         "histogram": {},
     }
+
+
+def test_the_ground_state_degeneracy_counts_patterns() -> None:
+    """Three readings of two patterns at the best energy are two ground states."""
+    up, down = {0: 1, 1: 1}, {0: -1, 1: -1}
+    result = SampleAggregator().aggregate([up, down, up, {0: 1, 1: -1}], [-1.0, -1.0, -1.0, 1.0])
+    assert result["gs_degeneracy"] == 2
+    assert result["success_probability"] == 0.75
 
 
 @pytest.mark.parametrize(
