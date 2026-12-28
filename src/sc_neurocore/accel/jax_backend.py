@@ -25,14 +25,15 @@ from __future__ import annotations
 
 import math
 import types
-from typing import TYPE_CHECKING, Any
+from typing import Any, TypeAlias
 
 import numpy as np
 
 from sc_neurocore.exceptions import SCDependencyError, SCEncodingError
 
-if TYPE_CHECKING:
-    from jax import Array
+#: The array type of JAX in annotations. A type checker reads the name in the quotes; a
+#: running program never does, so a host without JAX has the alias too.
+Array: TypeAlias = "_jax.Array"
 
 _WHY_NO_JAX: Exception | None
 
@@ -203,7 +204,8 @@ if HAS_JAX:
 
         if surrogate_path not in JAX_SURROGATE_PATHS:
             valid = ", ".join(JAX_SURROGATE_PATHS)
-            raise ValueError(f"Unknown surrogate_path {surrogate_path!r}; expected one of: {valid}")
+            message = f"Unknown surrogate_path {surrogate_path!r}; expected one of: {valid}"
+            raise ValueError(message)
 
         validated_weights, x_arr = _validate_layers(weights, x)
         targets_arr = _validate_floating_array("targets", targets)

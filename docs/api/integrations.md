@@ -58,8 +58,8 @@ raises `ImportError`: the `if HAS_LAVA` guard omits the class definitions.
 
 ## 2. `lava-nc` dependency
 
-`lava_bridge.py` performs a multi-import inside `try/except
-ImportError`. The block depends on the following lava modules:
+`lava_bridge.py` imports each of the following Lava modules in a block of its own
+that accepts an `ImportError`:
 
 ```python
 from lava.magma.core.process.process import AbstractProcess
@@ -73,8 +73,8 @@ from lava.magma.core.decorator import implements, requires
 from lava.magma.core.sync.protocols.loihi_protocol import LoihiProtocol
 ```
 
-If any one of these fails, `HAS_LAVA` is set to `False` and all 9
-names go out of scope.
+`HAS_LAVA` is `True` only when all twelve names could be imported. If one of them is
+missing, the two classes are not defined.
 
 `lava-nc` officially supports only Python 3.10, below this package's floor, so
 `pip` finds no version of it for a supported interpreter and the three tests that

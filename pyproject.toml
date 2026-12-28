@@ -610,7 +610,6 @@ relative_files = true
 # variable and reads every rule in its unset form.
 omit = [
     # --- Requires external hardware/services ---
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py", # Intel Loihi hardware
     # safety_cert/_vivado_runner.py only finds, starts and waits on Vivado, which hosted runners lack;
     # every refusal and measurement of the Vivado route is measured on recorded real runs. Pinned omit
     # (owner, 2026-12-01): tests/test_vivado_ci_contract.py holds it to this one path and to the module

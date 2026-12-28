@@ -23,29 +23,59 @@ not depend on Lava either.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
 
 import numpy as np
 
-from .loihi_conversion import SCtoLavaConverter as SCtoLavaConverter
-from .loihi_conversion import export_weights_loihi as export_weights_loihi
-from .loihi_conversion import loihi_threshold_from_sc as loihi_threshold_from_sc
-from .loihi_layer import LoihiNetworkConfig as LoihiNetworkConfig
+from .loihi_conversion import SCtoLavaConverter, export_weights_loihi, loihi_threshold_from_sc
+from .loihi_layer import LoihiNetworkConfig
 
-try:
+# The names that every host has. The two Lava classes are not among them.
+__all__ = [
+    "HAS_LAVA",
+    "LoihiNetworkConfig",
+    "SCtoLavaConverter",
+    "export_weights_loihi",
+    "loihi_threshold_from_sc",
+]
+
+# One block for each module: a host without Lava still runs every import, and none of these
+# lines is left out of the coverage measurement.
+with suppress(ImportError):
     from lava.magma.core.process.process import AbstractProcess
+with suppress(ImportError):
     from lava.magma.core.process.ports.ports import InPort, OutPort
+with suppress(ImportError):
     from lava.magma.core.process.variable import Var
+with suppress(ImportError):
     from lava.magma.core.model.py.model import PyLoihiProcessModel
+with suppress(ImportError):
     from lava.magma.core.model.py.type import LavaPyType
+with suppress(ImportError):
     from lava.magma.core.model.py.ports import PyInPort, PyOutPort
+with suppress(ImportError):
     from lava.magma.core.resources import CPU
+with suppress(ImportError):
     from lava.magma.core.decorator import implements, requires
+with suppress(ImportError):
     from lava.magma.core.sync.protocols.loihi_protocol import LoihiProtocol
 
-    HAS_LAVA = True
-except ImportError:
-    HAS_LAVA = False
+#: True where every name of Lava that the two classes use could be imported.
+HAS_LAVA = globals().keys() >= {
+    "AbstractProcess",
+    "InPort",
+    "OutPort",
+    "Var",
+    "PyLoihiProcessModel",
+    "LavaPyType",
+    "PyInPort",
+    "PyOutPort",
+    "CPU",
+    "implements",
+    "requires",
+    "LoihiProtocol",
+}
 
 if HAS_LAVA:
 
@@ -64,8 +94,7 @@ if HAS_LAVA:
     @implements(proc=SCDenseProcess, protocol=LoihiProtocol)
     @requires(CPU)
     class PySCDenseModel(PyLoihiProcessModel):  # type: ignore[misc]
-        """Behaviour of ``SCDenseProcess`` in the simulation on the CPU."""
-
+        # Behaviour of SCDenseProcess in the simulation on the CPU.
         s_in: PyInPort = LavaPyType(PyInPort.VEC_DENSE, int)
         s_out: PyOutPort = LavaPyType(PyOutPort.VEC_DENSE, int)
         weights: np.ndarray[Any, Any] = LavaPyType(np.ndarray, int)

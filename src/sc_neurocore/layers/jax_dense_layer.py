@@ -16,11 +16,11 @@ installed JAX finds.
 from __future__ import annotations
 from dataclasses import dataclass
 import math
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import Any, Literal, Optional
 
 import numpy as np
 
-from sc_neurocore.accel.jax_backend import jnp, jax, jax_lif_step, require_jax
+from sc_neurocore.accel.jax_backend import Array, jnp, jax, jax_lif_step, require_jax
 from sc_neurocore.constants import (
     LAYER_DEFAULT_LENGTH,
     LIF_DT,
@@ -31,9 +31,6 @@ from sc_neurocore.constants import (
     LIF_RESISTANCE,
     LIF_LAYER_NOISE_STD,
 )
-
-if TYPE_CHECKING:
-    from jax import Array
 
 _ALLOWED_NEURON_PARAMS = frozenset(
     {
