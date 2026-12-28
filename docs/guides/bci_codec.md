@@ -602,7 +602,9 @@ print(result.summary())
 Encode XOR residuals with four predictor choices:
 
 - **`ema`** (default): float EMA rate tracking + threshold comparison. Simple, fast.
-- **`lfsr`**: Q8.8 fixed-point rate and an LFSR comparator.
+- **`lfsr`** predicts a spike only when the 16-bit register falls below the
+  rate, so the cap of 255 allows at most 254 predictions of a spike per
+  65,535-step cycle. Use `ema` unless you need the `lfsr` sequence.
 - **`context`**: a per-channel context predictor controlled by `context_bits`.
 - **`world_model`**: a NumPy autoregressive predictor included in the base wheel.
   Its [packets](../reference/spike_codec_wire_formats.md#predictive-xor-containers)
@@ -638,6 +640,11 @@ codec_hw = PredictiveSpikeCodec(predictor="lfsr", alpha_q8=1, seed=0xACE1)
 data_hw, result_hw = codec_hw.compress(spikes)
 print(f"LFSR: {result_hw.compression_ratio:.1f}x")
 ```
+
+With the default `alpha_q8=1` shown above, the `lfsr` rate stays at zero
+because even the largest first update rounds down to zero (`255 >> 8`).
+The residual then equals the original raster, and lossless decoding
+recovers every spike.
 
 ### Hardware Mapping
 
