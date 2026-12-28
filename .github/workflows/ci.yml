@@ -2679,6 +2679,8 @@ jobs:
             tests/test_studio_model_catalogue_http_api.py::test_api_models_facets_endpoint \
             tests/test_studio_model_documentation_availability.py::test_no_pages_installed_is_a_distribution_state_and_the_route_says_503\
             tests/test_studio_model_documentation_availability.py::test_a_model_without_a_page_is_still_just_that_and_the_route_says_404\
+            tests/test_studio_model_documentation_availability.py::test_a_damaged_descriptor_is_a_fault_and_not_a_missing_page\
+            tests/test_studio_experiment_request_fields.py \
             tests/test_studio_macro_step_clock.py \
             tests/test_studio_model_simulate_contract.py::TestParameterContracts \
             tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
@@ -2735,15 +2737,15 @@ jobs:
               root + "api/host_jobs.py": ((40, 63), (2, 8)),
               root + "api/schemas.py": ((388, 388), (20, 20)),
               root + "api/simulation.py": ((233, 246), (19, 20)),
-              root + "characterize.py": ((131, 131), (24, 24)),
+              root + "characterize.py": ((132, 132), (24, 24)),
               root + "constructor_buffer_budget.py": ((6, 6), (0, 0)),
-              root + "experiment_spec.py": ((332, 332), (74, 74)),
+              root + "experiment_spec.py": ((369, 369), (78, 78)),
               root + "platform/analysis_limits.py": ((128, 128), (34, 34)),
               root + "progress.py": ((328, 328), (76, 76)),
               root + "model_run_contract.py": ((377, 377), (134, 134)),
               root + "model_simulate.py": ((144, 144), (36, 36)),
-              root + "firing_pattern.py": ((38, 38), (18, 18)),
-              root + "simulation.py": ((130, 130), (48, 48)),
+              root + "firing_pattern.py": ((43, 43), (18, 18)),
+              root + "simulation.py": ((142, 142), (48, 48)),
           }
           if not report["meta"]["branch_coverage"] or report["files"].keys() != floors.keys():
               raise SystemExit("Scientific replay coverage must include every declared file and its branches.")

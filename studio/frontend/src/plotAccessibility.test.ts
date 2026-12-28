@@ -57,6 +57,9 @@ describe("formatReading", () => {
     expect(formatReading(-55.123456)).toBe("-55.12");
     expect(formatReading(0.1)).toBe("0.1");
     expect(formatReading(null)).toBe("none");
+    expect(formatReading(Number.MAX_VALUE)).toBe("1.798e+308");
+    expect(formatReading(-Number.MAX_VALUE)).toBe("-1.798e+308");
+    expect(formatReading(0.001)).toBe("0.001");
   });
 });
 

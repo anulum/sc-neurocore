@@ -10,7 +10,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
+from sc_neurocore.studio.model_simulate import simulate_model
+from sc_neurocore.studio.replay_pack import build_replay_pack, replay_pack
 from sc_neurocore.studio.simulation import fi_curve, simulate
 from sc_neurocore.studio.templates import TEMPLATES
 
@@ -46,6 +50,51 @@ class TestSimulateBasic:
         )
         assert result["raw"]["drive"] == ([2.0] * 4 + [0.0] * 20) * 5
         assert result["final_state"]["v"] == 40.0
+
+    @pytest.mark.parametrize(
+        ("steps", "expected"),
+        [
+            (21, ([2.0] * 2 + [0.0] * 8) * 2 + [2.0]),
+            (51, ([2.0] * 2 + [0.0] * 8) * 5 + [0.0]),
+            (54, ([2.0] * 2 + [0.0] * 8) * 5 + [0.0] * 4),
+            (101, ([2.0] * 4 + [0.0] * 16) * 5 + [0.0]),
+        ],
+        ids=["clipped", "one-extra-bin", "four-extra-bins", "long-period"],
+    )
+    def test_pulse_train_leaves_remaining_bins_idle(
+        self, steps: int, expected: list[float]
+    ) -> None:
+        """Drive equations and a catalogue model with the same bounded pulse train."""
+        result = simulate(
+            equations=["dv/dt = I"],
+            init={"v": 0.0},
+            dt=1.0,
+            duration=float(steps),
+            current=2.0,
+            protocol="pulse",
+        )
+        assert result["raw"]["drive"] == expected
+        assert result["final_state"]["v"] == sum(expected)
+        trace = simulate_model(
+            "GatedLIFNeuron",
+            dt=1.0,
+            duration=float(steps),
+            current=2.0,
+            protocol="pulse",
+            use_fast_path=False,
+        )
+        assert trace["raw"]["drive"] == expected
+        pack = build_replay_pack(
+            {
+                "equations": ["dv/dt = I"],
+                "init": {"v": 0.0},
+                "dt": 1.0,
+                "duration": steps,
+                "current": 2.0,
+                "protocol": "pulse",
+            }
+        )
+        assert replay_pack(pack)["verdict"] == "match"
 
     def test_lif_produces_spikes(self) -> None:
         """The LIF template spikes, and the spike list has one entry per counted spike."""

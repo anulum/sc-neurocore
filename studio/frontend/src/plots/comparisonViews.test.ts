@@ -80,7 +80,9 @@ describe("drawCompareView", () => {
   it("draws both runs, each on a scale of its own, and labels them with their model and rate", () => {
     const [a, b] = [[-65, -60, -20], [-70, -68, -30]];
 
-    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: run(a, "AdEx"), b: run(b, "Izhikevich") });
+    const first = run(a, "AdEx");
+    const drawing = draw(drawCompareView, { analysis_metadata: METADATA,
+      a: { ...first, stats: { ...first.stats, rate_hz: 100 / 3 } }, b: run(b, "Izhikevich") });
 
     const [upper, lower] = panels(drawing);
     if (!upper || !lower) throw new Error("Expected two panels");
@@ -92,7 +94,7 @@ describe("drawCompareView", () => {
     ]);
     const named = drawing.texts.filter(({ text }) => /^[AB]: /.test(text));
     expect(named.map(({ text, colour, at: [, y] }) => [text, colour, y])).toEqual([
-      ["A: AdEx (12 Hz)", PLOT_COLORS[0], upper.y - 4], ["B: Izhikevich (12 Hz)", PLOT_COLORS[1], lower.y - 4],
+      ["A: AdEx (33.33 Hz)", PLOT_COLORS[0], upper.y - 4], ["B: Izhikevich (12 Hz)", PLOT_COLORS[1], lower.y - 4],
     ]);
   });
 

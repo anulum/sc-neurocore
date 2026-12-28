@@ -194,6 +194,16 @@ describe("drawCharacterizeView", () => {
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
   });
 
+  it("keeps the measured maximum and small intervals legible", () => {
+    const drawing = characterised({
+      ...silent, max_rate: 100 / 3, spike_count: 2,
+      stats: { rate_hz: 100 / 3, isi_mean_ms: 1 / 30000, isi_cv: 0, isi_histogram: { counts: [1], edges: [0, 0.0001] } },
+    });
+    expect(labels(drawing)).toEqual(expect.arrayContaining([
+      "Max recorded rate: 33.33 Hz", "ISI: 0.00003333 ms (CV=0)",
+    ]));
+  });
+
   it("names the parameters first that change the rate the most, and says that there are more", () => {
     // In the order of their declaration, the first of them without a measured change.
     const declared = Object.entries({ g_na: null, g_k: 10, g_l: 0, e_na: 5, e_k: 50, e_l: 20, c_m: 15, phi: 40 })

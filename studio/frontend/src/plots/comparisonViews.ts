@@ -143,7 +143,7 @@ export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     const colour = at(COLORS as readonly string[], idx);
     // A custom system has no model name, or an empty one.
     const name = res.model_name === undefined || res.model_name === "" ? "custom" : res.model_name;
-    const { top: yOff } = writeRows(ctx, { ...frame, top: frame.top + idx * (PLOT_ROW + ph + gap) }, [{ text: `${label}: ${name} (${String(res.stats.rate_hz)} Hz)`, colour }]);
+    const { top: yOff } = writeRows(ctx, { ...frame, top: frame.top + idx * (PLOT_ROW + ph + gap) }, [{ text: `${label}: ${name} (${formatReading(res.stats.rate_hz)} Hz)`, colour }]);
     drawAxes(ctx, frame.left, yOff, frame.plotWidth, ph, tStart, tEnd, yMin, yMax, idx === 1 ? { x: "time (ms)" } : {});
     drawLine(ctx, frame.left, yOff, frame.plotWidth, ph, tm, data, tStart, tEnd, yMin, yMax, colour, 1.2);
   }

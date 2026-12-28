@@ -14,6 +14,7 @@ import math
 import sqlite3
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -159,52 +160,52 @@ def test_process_analysis_refuses_inconsistent_durable_envelope(
 @pytest.mark.parametrize("trace", ["analysis-custody-trace", "invalid trace", None])
 def test_analysis_job_polls_to_completed_with_analysis_result_schema(trace: str | None) -> None:
     """POST /api/analysis/jobs must reach completed with a real analysis payload."""
-    client = TestClient(
+    with TestClient(
         create_app(StudioRuntimeSettings()),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
-    )
-    response = client.post(
-        "/api/analysis/jobs",
-        headers={} if trace is None else {"x-request-id": trace},
-        json={
-            "analysis": "bifurcation",
-            "payload": {
-                "equations": ["dv/dt = (-v + I)/tau_m"],
-                "params": {"tau_m": 10.0},
-                "init": {"v": 0.0},
-                "sweep_param": "tau_m",
-                "sweep_min": 5.0,
-                "sweep_max": 15.0,
-                "sweep_steps": 5,
-                "duration": 50.0,
-                "dt": 0.1,
-                "current": 10.0,
+    ) as client:
+        response = client.post(
+            "/api/analysis/jobs",
+            headers={} if trace is None else {"x-request-id": trace},
+            json={
+                "analysis": "bifurcation",
+                "payload": {
+                    "equations": ["dv/dt = (-v + I)/tau_m"],
+                    "params": {"tau_m": 10.0},
+                    "init": {"v": 0.0},
+                    "sweep_param": "tau_m",
+                    "sweep_min": 5.0,
+                    "sweep_max": 15.0,
+                    "sweep_steps": 5,
+                    "duration": 50.0,
+                    "dt": 0.1,
+                    "current": 10.0,
+                },
             },
-        },
-    )
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["execution_mode"] == "async_job"
-    assert payload["schema_version"] == "studio.analysis.job.v1"
-    assert payload["analysis"] == "bifurcation"
-    completed = _poll_job_completed(client, payload["status_route"])
-    assert completed["status"] == "completed"
-    assert completed["kind"] == "analysis"
-    normalized_trace = response.headers["x-request-id"]
-    assert normalized_trace
-    assert completed["request_id"] == normalized_trace
-    if trace == "analysis-custody-trace":
-        assert normalized_trace == trace
-    else:
-        assert normalized_trace != trace
-    assert completed["owner"] == "studio"
-    result = completed["result"]
-    assert isinstance(result, dict)
-    assert completed["execution_model"] == "process"
-    assert result["param_name"] == "tau_m"
-    assert len(result["param_values"]) == len(result["attractors"]) == 5
-    assert result["analysis_metadata"]["schema_version"] == "studio.analysis-result.v1"
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["execution_mode"] == "async_job"
+        assert payload["schema_version"] == "studio.analysis.job.v1"
+        assert payload["analysis"] == "bifurcation"
+        completed = _poll_job_completed(client, payload["status_route"])
+        assert completed["status"] == "completed"
+        assert completed["kind"] == "analysis"
+        normalized_trace = response.headers["x-request-id"]
+        assert normalized_trace
+        assert completed["request_id"] == normalized_trace
+        if trace == "analysis-custody-trace":
+            assert normalized_trace == trace
+        else:
+            assert normalized_trace != trace
+        assert completed["owner"] == "studio"
+        result = completed["result"]
+        assert isinstance(result, dict)
+        assert completed["execution_model"] == "process"
+        assert result["param_name"] == "tau_m"
+        assert len(result["param_values"]) == len(result["attractors"]) == 5
+        assert result["analysis_metadata"]["schema_version"] == "studio.analysis-result.v1"
 
 
 @pytest.mark.parametrize(
@@ -258,7 +259,9 @@ def test_unrepresentable_analysis_clock_never_allocates_a_job(
         detail = response.json()["detail"]
         assert detail["limit"] == "timestep"
         assert "increase the timestep" in detail["reason"]
-        with sqlite3.connect(f"file:{root / 'job_ledger.sqlite3'}?mode=ro", uri=True) as ledger:
+        with closing(
+            sqlite3.connect(f"file:{root / 'job_ledger.sqlite3'}?mode=ro", uri=True)
+        ) as ledger:
             assert ledger.execute("SELECT COUNT(*) FROM jobs").fetchone() == (0,)
         assert not any(child.is_dir() for child in root.iterdir())
 
@@ -288,7 +291,9 @@ def test_macro_step_job_refuses_adjacent_clock_and_runs_exact_profile(tmp_path: 
             **direct.json()["detail"],
             "error": "invalid_analysis_payload",
         }
-        with sqlite3.connect(f"file:{root / 'job_ledger.sqlite3'}?mode=ro", uri=True) as ledger:
+        with closing(
+            sqlite3.connect(f"file:{root / 'job_ledger.sqlite3'}?mode=ro", uri=True)
+        ) as ledger:
             assert ledger.execute("SELECT COUNT(*) FROM jobs").fetchone() == (0,)
 
         admitted = client.post(
@@ -449,7 +454,7 @@ def _rate(payload: dict[str, Any], drive: float) -> float:
         level += drive * payload["dt"]
         needed += 1
     steps = round(payload["duration"] / payload["dt"])
-    return round(float((steps // needed) / (steps * payload["dt"]) * 1000.0), 2)
+    return float(1000 * (steps // needed) / (steps * payload["dt"]))
 
 
 def _modulated_rate(payload: dict[str, Any]) -> float:
@@ -544,32 +549,32 @@ def test_a_run_above_the_limit_of_a_job_is_refused_before_admission(
 
 def test_over_budget_heatmap_recommends_existing_analysis_jobs_route() -> None:
     """Heavy analysis budget rejections must advertise a live job route."""
-    client = TestClient(
+    with TestClient(
         create_app(StudioRuntimeSettings(max_sync_analysis_total_steps=10)),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
-    )
-    response = client.post(
-        "/api/heatmap",
-        json={
-            "model_name": "LIFNeuron",
-            "param_x": "tau_m",
-            "x_min": 1.0,
-            "x_max": 10.0,
-            "x_steps": 10,
-            "param_y": "R",
-            "y_min": 1.0,
-            "y_max": 10.0,
-            "y_steps": 10,
-            "duration": 100.0,
-            "dt": 0.1,
-        },
-    )
-    assert response.status_code == 422
-    detail = response.json()["detail"]
-    assert detail["execution_mode"] == "job_required"
-    assert detail["recommended_route"] == "POST /api/analysis/jobs"
-    assert detail["async_required"] is True
+    ) as client:
+        response = client.post(
+            "/api/heatmap",
+            json={
+                "model_name": "LIFNeuron",
+                "param_x": "tau_m",
+                "x_min": 1.0,
+                "x_max": 10.0,
+                "x_steps": 10,
+                "param_y": "R",
+                "y_min": 1.0,
+                "y_max": 10.0,
+                "y_steps": 10,
+                "duration": 100.0,
+                "dt": 0.1,
+            },
+        )
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert detail["execution_mode"] == "job_required"
+        assert detail["recommended_route"] == "POST /api/analysis/jobs"
+        assert detail["async_required"] is True
 
 
 def test_process_job_executes_every_complete_decimal_step(tmp_path: Path) -> None:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -20,12 +21,14 @@ import pytest
 if TYPE_CHECKING:
     from starlette.testclient import TestClient
 
+from sc_neurocore.neurons.models.poisson import PoissonNeuron
 from sc_neurocore.neurons.models.sc_stochastic_rate_adaptation import (
     SCStochasticRateAdaptationNeuron,
 )
 from sc_neurocore.studio.characterize import CHARACTERIZE_MAX_PARAMS, characterize_model
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.model_simulate import simulate_model
+from sc_neurocore.studio.simulation import simulate
 from tests.studio_endpoints_support import (
     MODEL,
 )
@@ -65,6 +68,78 @@ def _results(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
     ):
         assert http[key] == streamed[key], key
     return http
+
+
+@pytest.mark.parametrize(
+    ("seed", "steps", "spikes", "pattern", "description"),
+    [
+        (
+            28,
+            35,
+            [0, 2, 9, 12, 14, 16, 20, 30],
+            "adapting",
+            "Spike-frequency adaptation (4.5→7.0 ms ISI)",
+        ),
+        (1, 50, [0, 3, 25, 30, 45, 47], "chaotic", "Highly irregular/chaotic (CV=0.831)"),
+        (
+            26,
+            35,
+            [0, 4, 7, 10, 15, 18, 21, 28, 30, 34],
+            "irregular",
+            "Irregular spiking (CV=0.370)",
+        ),
+    ],
+    ids=["two-interval-ends", "one-interval-ends", "exactly-thirty-percent"],
+)
+def test_adaptation_uses_equal_windows_on_both_transports(
+    client: TestClient, seed: int, steps: int, spikes: list[int], pattern: str, description: str
+) -> None:
+    """Replay known spike coordinates through simulation and both characterisation routes."""
+    neuron = PoissonNeuron(dt_ms=1.0, rate_hz=150.0, seed=seed)
+    assert [i for i in range(steps) if neuron.step()] == spikes
+    request = {
+        "name": "PoissonNeuron",
+        "dt": 1.0,
+        "duration": steps,
+        "current": -1.0,
+        "seed": seed,
+        "params": {"rate_hz": 150.0},
+    }
+    response = client.post("/api/models/simulate", json=request)
+    assert response.status_code == 200, response.text
+    trace = response.json()
+    assert trace["spikes"] == spikes
+    result = _results(client, request)
+    assert result["spike_count"] == len(spikes)
+    assert result["pattern"] == trace["pattern"]
+    assert result["pattern"]["pattern"] == pattern
+    assert result["pattern"]["description"] == description
+
+
+@pytest.mark.parametrize(
+    ("dt", "intervals"),
+    [(0.013, "0.0585→0.091"), (1e-8, "4.5e-08→7e-08"), (1e9, "4.5e+09→7e+09")],
+    ids=["same-rounded-value", "below-display-precision", "large-intervals"],
+)
+def test_adaptation_description_preserves_measured_intervals(
+    client: TestClient, dt: float, intervals: str
+) -> None:
+    """Show distinct physical times for the same seeded spikes on three clocks."""
+    request = {
+        "name": "PoissonNeuron",
+        "dt": dt,
+        "duration": 35 * dt,
+        "current": -1.0,
+        "seed": 28,
+        "params": {"rate_hz": 150.0 / dt},
+    }
+    response = client.post("/api/models/simulate", json=request)
+    assert response.status_code == 200, response.text
+    trace = response.json()
+    assert trace["spikes"] == [0, 2, 9, 12, 14, 16, 20, 30]
+    result = _results(client, request)
+    assert result["pattern"] == trace["pattern"]
+    assert result["pattern"]["description"] == f"Spike-frequency adaptation ({intervals} ms ISI)"
 
 
 class TestCharacterizeEndpoint:
@@ -402,7 +477,7 @@ def _reference_characterisation_rate(seed: int, current: float, f_max: float) ->
     """Independently step the physical model over the complete sine drive."""
     model = SCStochasticRateAdaptationNeuron(seed=seed, f_max=f_max)
     count = sum(model.step(current * math.sin(math.tau * 17 * i / 1000)) for i in range(120))
-    return round(1000.0 * count / 120, 2)
+    return 1000.0 * count / 120
 
 
 def _assert_recorded_trial(result: dict[str, Any], seed: int) -> None:
@@ -532,42 +607,29 @@ def test_characterisation_keeps_finite_ranges_and_representable_perturbations(
     assert math.isfinite(observed["value"])
 
 
-def _trace_at_rate(rate: float) -> dict[str, Any]:
-    """Provide a small simulator trace for fault and threshold boundary controls."""
-    spikes = [0] if rate > 0 else []
-    return {
-        "time": [0.0, 1.0],
-        "states": {"v": [-65.0, -64.0]},
-        "spikes": spikes,
-        "spike_count": len(spikes),
-        "stats": {"rate_hz": rate},
-        "n_steps": 2,
-        "dt": 1.0,
-    }
-
-
 def test_numerical_failures_do_not_turn_a_silent_baseline_into_a_complete_sweep() -> None:
-    """A declared numerical failure leaves the highest rate and onset unknown."""
-
-    def unstable_after_baseline(**config: Any) -> dict[str, Any]:
-        """Give one valid baseline, then refuse every independent sample."""
-        if config["current"] == -3.0 and config["params"]["b"] == 2.0:
-            return _trace_at_rate(0.0)
-        raise ModelSimulationFailure(
-            model="IntegerQIFNeuron",
-            backend="python",
-            step=1,
-            time_ms=1.0,
-            diagnostic="Non-finite state v",
-        )
-
-    result = characterize_model(
-        unstable_after_baseline, {"current": -3.0, "params": {"a": 0.0, "b": 2.0}}
-    )
+    """A real overflow at every sampled drive leaves onset and maximum rate unknown."""
+    # At the baseline v stays at zero. A nonnegative drive or a change to b
+    # starts a quadratic trajectory that diverges within the next 32 steps.
+    request: dict[str, Any] = {
+        "equations": ["dv/dt = v * v + (I + 3) * (I + 3) + (b - 2) * (b - 2) + a"],
+        "current": -3.0,
+        "params": {"a": 0.0, "b": 2.0},
+        "init": {"v": 0.0},
+        "dt": 1.0,
+        "duration": 32.0,
+    }
+    assert simulate(**request)["states"]["v"] == [0.0] * 32
+    with pytest.raises(ModelSimulationFailure) as failed:
+        simulate(**{**request, "current": 0.0})
+    assert failed.value.step == 9
+    assert "non-finite" in failed.value.diagnostic
+    result = characterize_model(simulate, request)
     assert result["base_run"]["rate_hz"] == 0.0
+    assert len(result["fi_curve"]["currents"]) == 20
     assert set(result["fi_curve"]["statuses"]) == {"failed"}
     assert set(result["fi_curve"]["rates"]) == {None}
-    assert set(result["fi_curve"]["reasons"]) == {"Non-finite state v"}
+    assert set(result["fi_curve"]["reasons"]) == {failed.value.diagnostic}
     assert result["threshold"]["status"] == "unknown"
     assert result["max_rate"] is None
     assert result["contract"]["domain"] == "empty"
@@ -581,7 +643,19 @@ def test_sampled_onset_without_a_silent_bracket(
     rate: float, status: str, upper: float | None
 ) -> None:
     """Distinguish measured silence from firing without a lower bound."""
-    result = characterize_model(lambda **_: _trace_at_rate(rate), {"current": 10.0})
+    result = characterize_model(
+        simulate,
+        {
+            "equations": ["dv/dt = 1"],
+            "threshold": "v > 2" if rate == 0.0 else "v > 1",
+            "reset": "v = 0",
+            "init": {"v": 0.0},
+            "current": 10.0,
+            "dt": 1.0,
+            "duration": 2.0,
+        },
+    )
+    assert set(result["fi_curve"]["rates"]) == {rate}
     assert result["threshold"]["status"] == status
     assert result["threshold"]["upper"] == upper
     assert result["threshold"]["lower"] is None
@@ -612,13 +686,45 @@ def test_characterisation_refuses_an_unrepresentable_rate_from_a_legacy_run() ->
 
 
 @pytest.mark.parametrize("rate", [-1.0, float("nan")])
-def test_malformed_simulator_rates_fail_the_analysis(rate: float) -> None:
-    """A bad numerical payload is a terminal fault rather than a result."""
-    with pytest.raises(RuntimeError, match="invalid firing rate"):
-        characterize_model(lambda **_: _trace_at_rate(rate), {"current": 10.0})
+def test_malformed_simulator_rates_fail_the_analysis(rate: float, tmp_path: Path) -> None:
+    """Reject a damaged baseline loaded from disk before running the sweep."""
+    measured = simulate(
+        ["dv/dt = I"], threshold="v > 0", reset="v = 0", current=1.0, dt=1.0, duration=2.0
+    )
+    assert measured["stats"]["rate_hz"] == 1000.0
+    # Legacy recordings store non-finite values as strings to keep the JSON valid.
+    measured["stats"]["rate_hz"] = "NaN" if math.isnan(rate) else rate
+    record = tmp_path / "baseline.json"
+    record.write_text(json.dumps(measured, allow_nan=False), encoding="utf-8")
+    with (
+        record.open(encoding="utf-8") as stream,
+        pytest.raises(RuntimeError, match="invalid firing rate"),
+    ):
+        characterize_model(simulate, {}, simulate_baseline=partial(json.load, stream))
 
 
 def test_sweep_rejects_an_overflowing_domain_before_sampling() -> None:
     """Refuse finite input whose requested sweep limit would overflow."""
     with pytest.raises(ModelInputError, match="too large for a finite sweep"):
-        characterize_model(lambda **_: _trace_at_rate(0.0), {"current": 1e308})
+        characterize_model(simulate, {"equations": ["dv/dt = 0"], "current": 1e308})
+
+
+def test_a_single_slow_spike_brackets_onset_on_both_transports(client: TestClient) -> None:
+    """One recorded event in a thousand seconds must count as firing."""
+    request = {
+        "name": "PoissonNeuron",
+        "dt": 1_000_000.0,
+        "duration": 1_000_000.0,
+        "seed": 1,
+        "current": 5.0,
+        "params": {"rate_hz": 1.0},
+    }
+    result = _results(client, request)
+    assert result["spike_count"] == 1
+    assert result["base_run"]["rate_hz"] == result["pattern"]["rate_hz"] == 0.001
+    curve = result["fi_curve"]
+    assert curve["rates"] == [0.0] + [0.001] * 19
+    assert result["threshold"]["status"] == "bracketed"
+    assert result["threshold"]["lower"] == 0
+    assert result["threshold"]["upper"] == curve["currents"][1]
+    assert result["max_rate"] == 0.001

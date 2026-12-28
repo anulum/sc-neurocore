@@ -19,6 +19,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.studio.simulation import _firing_rate_hz
+
 #: Interspike-interval coefficient of variation below which firing is called
 #: tonic, and below the second value irregular rather than chaotic.
 TONIC_CV = 0.15
@@ -30,8 +32,8 @@ BURST_RATIO = 3.0
 SHORT_ISI_FRACTION = 0.5
 LONG_ISI_FRACTION = 1.5
 
-#: Spike-frequency adaptation is called when the final third of the intervals
-#: is at least this much longer than the first third.
+#: Spike-frequency adaptation is called when the mean in the final third
+#: exceeds this multiple of the mean interval in the first third.
 ADAPTATION_RATIO = 1.3
 
 
@@ -44,7 +46,7 @@ def classify_firing_pattern(
 
     Parameters
     ----------
-    spikes : list of int
+    spikes : list[int]
         Step indices at which the run spiked, in ascending order.
     n_steps : int
         Number of steps the run executed; with ``dt`` it gives the duration
@@ -54,24 +56,28 @@ def classify_firing_pattern(
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``pattern`` (``silent``, ``single_spike``, ``bursting``, ``adapting``,
         ``tonic``, ``irregular`` or ``chaotic``) and a human ``description``.
         Every pattern except ``silent`` also carries ``rate_hz``; every pattern
         with at least three spikes carries ``isi_cv``; a burst additionally
         carries ``burst_isi_ms`` and ``inter_burst_ms``.
+
+    Raises
+    ------
+    ModelInputError
+        If the completed step count or step duration is nonpositive, the
+        observation exceeds the finite range or its rate would overflow.
     """
+    rate = _firing_rate_hz(len(spikes), n_steps, dt)
     if len(spikes) == 0:
         return {"pattern": "silent", "description": "No spikes detected"}
-
-    duration_s = n_steps * dt / 1000.0
-    rate = len(spikes) / duration_s if duration_s > 0 else 0
 
     if len(spikes) < 3:
         return {
             "pattern": "single_spike",
             "description": f"Only {len(spikes)} spike(s)",
-            "rate_hz": round(rate, 1),
+            "rate_hz": rate,
         }
 
     intervals = np.diff(spikes).astype(float)
@@ -84,26 +90,38 @@ def classify_firing_pattern(
         short = intervals[intervals < median_isi * SHORT_ISI_FRACTION]
         long = intervals[intervals > median_isi * LONG_ISI_FRACTION]
         if len(short) > 1 and len(long) > 0:
-            ratio = float(np.mean(long)) / float(np.mean(short)) if np.mean(short) > 0 else 1
+            short_mean = float(np.mean(short))
+            long_mean = float(np.mean(long))
+            ratio = long_mean / short_mean if short_mean > 0 else 1
             if ratio > BURST_RATIO:
+                short_ms, long_ms = short_mean * dt, long_mean * dt
                 return {
                     "pattern": "bursting",
                     "description": f"Burst-pause pattern (ISI ratio {ratio:.1f}x)",
-                    "rate_hz": round(rate, 1),
+                    "rate_hz": rate,
                     "isi_cv": round(isi_cv, 3),
-                    "burst_isi_ms": round(float(np.mean(short)) * dt, 2),
-                    "inter_burst_ms": round(float(np.mean(long)) * dt, 2),
+                    "burst_isi_ms": round(short_ms, 2) or short_ms,
+                    "inter_burst_ms": round(long_ms, 2) or long_ms,
                 }
 
-    # Adaptation: intervals lengthen over the run.
+    # Compare equal windows. Their sums avoid rounding two means at the boundary.
     if len(intervals) >= 5:
-        first_third = np.mean(intervals[: len(intervals) // 3])
-        last_third = np.mean(intervals[-len(intervals) // 3 :])
-        if last_third > first_third * ADAPTATION_RATIO:
+        first_third = intervals[: len(intervals) // 3]
+        last_third = intervals[-len(first_third) :]
+        if last_third.sum() > first_third.sum() * ADAPTATION_RATIO:
+            early_ms, late_ms = float(first_third.mean()) * dt, float(last_third.mean()) * dt
+            precision = (
+                ".1f"
+                if early_ms >= 0.05 and late_ms < 1e6 and round(early_ms, 1) != round(late_ms, 1)
+                else ".3g"
+            )
             return {
                 "pattern": "adapting",
-                "description": f"Spike-frequency adaptation ({first_third * dt:.1f}→{last_third * dt:.1f} ms ISI)",
-                "rate_hz": round(rate, 1),
+                "description": (
+                    f"Spike-frequency adaptation ({early_ms:{precision}}→"
+                    f"{late_ms:{precision}} ms ISI)"
+                ),
+                "rate_hz": rate,
                 "isi_cv": round(isi_cv, 3),
             }
 
@@ -111,7 +129,7 @@ def classify_firing_pattern(
         return {
             "pattern": "tonic",
             "description": f"Regular tonic firing (CV={isi_cv:.3f})",
-            "rate_hz": round(rate, 1),
+            "rate_hz": rate,
             "isi_cv": round(isi_cv, 3),
         }
 
@@ -119,14 +137,14 @@ def classify_firing_pattern(
         return {
             "pattern": "irregular",
             "description": f"Irregular spiking (CV={isi_cv:.3f})",
-            "rate_hz": round(rate, 1),
+            "rate_hz": rate,
             "isi_cv": round(isi_cv, 3),
         }
 
     return {
         "pattern": "chaotic",
         "description": f"Highly irregular/chaotic (CV={isi_cv:.3f})",
-        "rate_hz": round(rate, 1),
+        "rate_hz": rate,
         "isi_cv": round(isi_cv, 3),
     }
 

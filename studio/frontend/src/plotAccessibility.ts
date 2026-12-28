@@ -34,7 +34,11 @@ export interface TraceDataRow {
  * @returns Four significant digits, or "none".
  */
 export function formatReading(value: number | null): string {
-  return value === null ? "none" : Number(value.toPrecision(4)).toString();
+  if (value === null) return "none";
+  const digits = value.toPrecision(4);
+  const compact = Number(digits);
+  // Rounding near the largest finite number can exceed the binary range.
+  return Number.isFinite(compact) ? compact.toString() : digits;
 }
 
 /**

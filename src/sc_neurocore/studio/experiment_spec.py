@@ -77,6 +77,7 @@ from sc_neurocore.studio.simulation import (
     _make_current_trace,
     _requested_steps,
     _step_limit,
+    _validate_observation,
 )
 from sc_neurocore.studio.state_layout import declared_state
 
@@ -341,6 +342,10 @@ def _steps(
             ),
             execution_mode="job_required",
         )
+    try:
+        _validate_observation(requested, dt)
+    except ModelInputError as refusal:
+        raise ExperimentRejected(field=refusal.field, reason=refusal.reason) from refusal
     return requested
 
 

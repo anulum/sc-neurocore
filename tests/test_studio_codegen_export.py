@@ -40,6 +40,7 @@ from sc_neurocore.studio.replay_pack import (
     pinned_request,
 )
 from tests.studio_endpoints_support import client as client
+from tools.host_limits import time_limit
 
 STEP_SIGNATURE = {
     "name": "SCLapicqueLIFNeuron",
@@ -137,7 +138,7 @@ def _execute(
         text=True,
         cwd=tmp_path,
         env=_clean_environment(),
-        timeout=900,
+        timeout=time_limit(900),
         check=False,
     )
 
@@ -384,7 +385,7 @@ class TestOnelinerAndReplayScript:
             text=True,
             cwd=tmp_path,
             env=_clean_environment(),
-            timeout=900,
+            timeout=time_limit(900),
             check=False,
         )
 
@@ -414,3 +415,22 @@ class TestOnelinerAndReplayScript:
         assert completed.returncode == 1
         assert "verdict: mismatch" in completed.stdout
         assert "spike_count" in completed.stdout
+
+
+@pytest.mark.parametrize(("dt", "reading"), [(1_000_000.0, "0.001"), (3.0, "333.3")])
+def test_generated_script_reports_a_single_spike_without_losing_its_rate(
+    tmp_path: Path, dt: float, reading: str
+) -> None:
+    """One spike over one complete step has a known, nonzero frequency."""
+    request = {
+        "equations": ["dv/dt = I"],
+        "threshold": "v > 0",
+        "reset": "v = 0",
+        "current": 1.0,
+        "dt": dt,
+        "duration": dt,
+    }
+    spec = resolve_experiment(request)
+    completed = _execute(generate_experiment_script(spec, pinned_request(request, spec)), tmp_path)
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[0].endswith(f"of {dt} ms ({reading} Hz)")

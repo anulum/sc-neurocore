@@ -96,9 +96,25 @@ record when a UI default and a model default might differ.
   unrecorded noise and refuses a nonzero value.
 - Duration determines the observed interval. A short run can miss adaptation,
   bursting, slow transients or rare stochastic events.
+  Studio divides the spike count by the time covered by complete steps.
+  One spike in 1,000 seconds gives 0.001 Hz and counts as activity in a
+  current sweep. Simulation and classification report the same rate.
+  The network canvas divides the population rate by its neuron count.
+  For example, 720 spikes from 80 neurons over 900 seconds give 0.01 Hz
+  per neuron. Studio rounds the displayed rate to four significant digits.
+  When you replay an older experiment, the measured rate and mean time
+  between spikes may have more digits than the saved summary.
   The **Bursting Patterns** experiment runs Hindmarsh–Rose for 4,000 ms with
   constant drive so the trace includes burst–pause cycles after the initial
   adaptation. Compare the phase plane and the reported spike intervals.
+- Studio checks for spike-frequency adaptation after at least five intervals.
+  It compares the same number of intervals at each end, one third of the
+  total rounded down. The final mean must exceed the initial mean by more
+  than 30%. A burst takes precedence over adaptation.
+  Studio uses three significant digits when a single decimal place would
+  hide the change, show a positive interval as zero or make a long label.
+  Burst intervals below the rounding precision retain their measured value
+  in milliseconds.
 - Initial state affects the trajectory. Resetting the UI to defaults is not a
   replay of an arbitrary previously exported state.
 - Units are model-defined where the contract does not declare physical units.
@@ -121,7 +137,7 @@ limit that is too small for the requested duration calls for a larger job.
 | Constant | Fixed amplitude throughout | Does this neuron spike under steady drive? |
 | Step | Active from 20% to 80% of the run | How does onset and recovery behave? |
 | Ramp | Increases from zero to the selected amplitude | Where does firing begin under this ramp? |
-| Pulse train | Five bounded pulses over the run | Does each pulse elicit a response? |
+| Pulse train | Up to five pulses, clipped at the last step. Remaining steps after the fifth pulse are idle. | Does each pulse elicit a response? |
 | Sine | Sinusoidal modulation at the chosen frequency in Hz | How does the response vary with drive frequency? |
 
 A rheobase inferred from one protocol and duration is not a protocol-independent
@@ -133,6 +149,9 @@ inspect its settings and metric validity.
 For stochastic models or noisy equations, distinguish **replay** from **fresh**
 trials. A replay uses the effective seed. A fresh trial draws a new seed and
 reports it in the result. Export the original JSON before another run.
+The exported Python script prints the firing rate with up to four significant
+digits. For calculations, use the unrounded value in `result["stats"]["rate_hz"]`.
+
 The **Replay pack** action executes an export request from the current controls;
 with **fresh** still selected it draws another trial, and so does the generated
 script. To preserve a displayed trial, choose **Keep this trial** under

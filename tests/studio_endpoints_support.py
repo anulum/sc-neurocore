@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 fastapi = pytest.importorskip("fastapi")
@@ -30,10 +32,11 @@ MODEL = "AdExNeuron"
 
 
 @pytest.fixture(scope="module")
-def client() -> TestClient:
+def client() -> Iterator[TestClient]:
     """Provide the real Studio API for network and analysis endpoint contracts."""
     app = create_app()
-    return TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as live:
+        yield live
 
 
 def _budget_client(

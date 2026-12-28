@@ -208,9 +208,9 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
     heading("Model Characterisation"),
     plain(`Pattern: ${charResult.pattern.description}`),
     plain(`Sampled onset: ${characterisationThreshold(charResult)}`),
-    plain(`Max recorded rate: ${maxRate === null ? "unavailable" : `${String(maxRate)} Hz`}`),
+    plain(`Max recorded rate: ${maxRate === null ? "unavailable" : `${formatReading(maxRate)} Hz`}`),
     plain(`Spikes: ${String(charResult.spike_count)}`),
-    ...(stats.isi_mean_ms !== null ? [plain(`ISI: ${String(stats.isi_mean_ms)} ms (CV=${String(stats.isi_cv)})`)] : []),
+    ...(stats.isi_mean_ms !== null ? [plain(`ISI: ${formatReading(stats.isi_mean_ms)} ms (CV=${String(stats.isi_cv)})`)] : []),
     plain(""),
     heading("State Variable Ranges"),
     ...Object.entries(charResult.state_ranges).map(([name, { min, max, mean }]) =>

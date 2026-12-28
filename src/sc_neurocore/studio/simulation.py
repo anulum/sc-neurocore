@@ -79,23 +79,72 @@ def _isi_histogram(
     return counts, step_edges * dt
 
 
-def _spike_stats(
-    spike_indices: list[int], dt: float, n_steps: int, *, model: str = ODE_MODEL_NAME
-) -> dict[str, Any]:
-    """Compute spike statistics or refuse an interval that cannot express its event rate."""
-    duration_s = n_steps * dt / 1000.0
-    rate = len(spike_indices) / duration_s if duration_s > 0 else 0.0
-    if spike_indices and (duration_s <= 0 or not math.isfinite(rate)):
+def _validate_observation(n_steps: int, dt: float, *, model: str = ODE_MODEL_NAME) -> None:
+    """Require a positive, finite endpoint in milliseconds for all completed steps."""
+    duration_ms = n_steps * dt
+    if n_steps <= 0 or not math.isfinite(duration_ms) or duration_ms <= 0:
+        from sc_neurocore.studio.model_run_contract import ModelInputError
+
+        raise ModelInputError(
+            model=model,
+            field="duration",
+            reason="the observation interval must be finite and positive",
+        )
+
+
+def _firing_rate_hz(count: int, n_steps: int, dt: float, *, model: str = ODE_MODEL_NAME) -> float:
+    """Measure events per second over the completed steps, rounding only once.
+
+    Converting a short window to seconds first can overflow the final rate
+    even when it fits. Keep the clock as a ratio until the final division.
+    """
+    _validate_observation(n_steps, dt, model=model)
+    numerator, denominator = float(dt).as_integer_ratio()
+    try:
+        return (1000 * count * denominator) / (int(n_steps) * numerator)
+    except OverflowError as exc:
         from sc_neurocore.studio.model_run_contract import ModelInputError
 
         raise ModelInputError(
             model=model,
             field="duration",
             reason="the observation interval is too short for a finite firing rate",
-        )
+        ) from exc
+
+
+def _spike_stats(
+    spike_indices: list[int], dt: float, n_steps: int, *, model: str = ODE_MODEL_NAME
+) -> dict[str, Any]:
+    """Measure firing over the full observation window.
+
+    Parameters
+    ----------
+    spike_indices : list[int]
+        Step indices of the observed spikes in time order.
+    dt : float
+        Positive step duration in milliseconds.
+    n_steps : int
+        Number of complete steps, including those without spikes.
+    model : str, default=ODE_MODEL_NAME
+        Identity to include in a refusal.
+
+    Returns
+    -------
+    dict[str, Any]
+        Rate in hertz without display rounding. The mean interval in
+        milliseconds, its relative variation and the histogram require
+        at least two spikes and are otherwise absent (``None``).
+
+    Raises
+    ------
+    ModelInputError
+        If the observation has no positive finite duration or its rate
+        cannot be represented as a finite number.
+    """
+    rate = _firing_rate_hz(len(spike_indices), n_steps, dt, model=model)
     if len(spike_indices) < 2:
         return {
-            "rate_hz": round(rate, 2),
+            "rate_hz": rate,
             "isi_mean_ms": None,
             "isi_cv": None,
             "isi_histogram": None,
@@ -105,8 +154,8 @@ def _spike_stats(
     isi_cv = float(np.std(intervals)) / mean_steps if mean_steps > 0.0 else 0.0
     counts, edges = _isi_histogram(intervals, dt)
     return {
-        "rate_hz": round(rate, 2),
-        "isi_mean_ms": round(mean_steps * dt, 3),
+        "rate_hz": rate,
+        "isi_mean_ms": mean_steps * dt,
         "isi_cv": round(isi_cv, 4),
         "isi_histogram": {"counts": counts.tolist(), "edges": edges.tolist()},
     }
@@ -177,9 +226,37 @@ def _make_current_trace(
 ) -> np.ndarray[Any, Any]:
     """Generate a current injection trace for the given protocol.
 
-    ``bias`` is the constant level a sine oscillates about,
-    ``I(t) = bias + current · sin(2π f t)``; the other protocols take none. The model
-    identity accompanies any sampled drive refusal.
+    Parameters
+    ----------
+    protocol : str
+        Constant, step, ramp, pulse or sine, written in lower case.
+    current : float
+        Drive level or sine amplitude.
+    n_steps : int
+        Number of complete steps.
+    dt : float, default=0.1
+        Step duration in milliseconds.
+    frequency_hz : float, default=10.0
+        Frequency of the sine wave.
+    step_onset : float, default=0.2
+        Fraction of the run before the step begins.
+    step_offset : float, default=0.8
+        Fraction of the run at which the step ends, exclusive.
+    ramp_start : float, default=0.0
+        First sample of the ramp.
+    ramp_end : float | None, default=None
+        Final level of the ramp. The default uses ``current``.
+    bias : float, default=0.0
+        Centre of the sine wave, ``I(t) = bias + current · sin(2π f t)``.
+        Other protocols require zero.
+    model : str, default=ODE_MODEL_NAME
+        Identity to include in a refusal.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        One sample per step. A pulse train has at most five pulses.
+        Any steps after the fifth period are idle.
 
     Raises
     ------
@@ -208,7 +285,7 @@ def _make_current_trace(
     elif protocol == "pulse":
         period = max(n_steps // 5, 10)
         on_dur = max(period // 5, 2)
-        for start in range(0, n_steps, period):
+        for start in range(0, min(n_steps, 5 * period), period):
             I[start : start + on_dur] = current
     elif protocol == "sine":
         return _sine_current_trace(
@@ -276,29 +353,38 @@ def simulate(
     ----------
     equations : list[str]
         Differential equations or map updates, one per state variable.
-    threshold, reset : str or None
-        Spike condition and reset assignments.
-    params, init : dict or None
-        Parameter values and initial state.
-    dt, duration : float
-        Step in milliseconds and requested run length; capped at
-        ``max_steps`` steps (:data:`MAX_STEPS` by default; the experiment
-        contract refuses a longer synchronous run instead of shortening it).
-    max_steps : int
-        Positive integer limit on the number of complete steps.
-    current, protocol, frequency_hz : float, str, float
-        Injection protocol.
-    legacy_clock : bool
-        Restore the sampling convention of a sealed v1 or v2 replay only.
-    bias : float
-        Level a sine oscillates about; zero, and refused for any other
-        protocol, unless given.
-    seed : int or None
+    threshold : str | None, default=None
+        Spike condition evaluated after each update.
+    reset : str | None, default=None
+        Assignments to run after a spike.
+    params : dict[str, float] | None, default=None
+        Parameter values in the equations.
+    init : dict[str, float] | None, default=None
+        Initial values of the state variables.
+    dt : float, default=0.1
+        Positive time step in milliseconds.
+    duration : float, default=100.0
+        Requested length in milliseconds. The rate uses the time
+        covered by the complete steps that actually ran.
+    current : float, default=0.0
+        Drive level or amplitude.
+    protocol : str, default="constant"
+        Injection waveform. The pulse protocol delivers at most five pulses.
+    frequency_hz : float, default=10.0
+        Frequency of a sinusoidal drive.
+    seed : int | None, default=None
         Key of the counter-based draws: ``rand()``, ``randn()``, ``poisson()``
         and the diffusion noise ``xi`` (the normal draw of its reserved call
         site over ``sqrt(dt)``). ``None`` keys them with the default seed; the
         experiment contract always passes a seed for a stochastic playground
         run and rejects one for equations that draw nothing.
+    max_steps : int, default=MAX_STEPS
+        Limit on complete steps. This function caps the run. Studio
+        refuses longer synchronous requests before calling it.
+    bias : float, default=0.0
+        Centre of a sine wave. Use zero for every other protocol.
+    legacy_clock : bool, default=False
+        Restore the sampling convention of a sealed v1 or v2 replay only.
 
     Returns
     -------

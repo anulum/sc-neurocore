@@ -566,11 +566,12 @@
       "behavior_tags": [
         "adapting",
         "excitable",
+        "irregular",
         "rate-coded",
         "tonic"
       ],
       "drivable": true,
-      "result_sha256": "52fd8bbc93f13d49ab04ebfaae8c929b879e83fb7d14c1624cf7ffa7209e6c7a",
+      "result_sha256": "2ea25452195e15c5384115f5076d6213ebeb18bc1e0ca72e643a1727343017df",
       "stochastic": false
     },
     "GLIFNeuron": {
@@ -1820,7 +1821,7 @@
       "stochastic": false
     }
   },
-  "result_sha256": "10aab3497137c64807e472199a8cc1394d1c93223d9de79e7284c915f9e75891",
+  "result_sha256": "9faa4f8a3fb2f60340d3c701f99b5156c5aaf217a76c3b1807580fc37c8edb27",
   "schema_version": "studio.behavior-probe.v1",
   "sweep": {
     "currents": [

@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Spike statistics of the current run
 
+import { formatReading } from "../plotAccessibility";
 import { useStudioStore } from "../stores/studio";
 
 /**
@@ -27,12 +28,12 @@ export default function SpikeStats() {
         </div>
         <div className="info-item">
           <span className="info-label">rate:</span>
-          <span className="info-value">{stats.rate_hz} Hz</span>
+          <span className="info-value">{formatReading(stats.rate_hz)} Hz</span>
         </div>
         {stats.isi_mean_ms !== null && (
           <div className="info-item">
             <span className="info-label">ISI:</span>
-            <span className="info-value">{stats.isi_mean_ms} ms</span>
+            <span className="info-value">{formatReading(stats.isi_mean_ms)} ms</span>
           </div>
         )}
         {/* The number only. The firing pattern is named once, by the server's

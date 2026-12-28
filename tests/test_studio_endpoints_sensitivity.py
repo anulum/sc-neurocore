@@ -85,7 +85,7 @@ def test_catalogue_sensitivity_holds_seed_and_drive_fixed(client: TestClient, le
         spikes = sum(
             model.step(current * math.sin(math.tau * frequency * i / 1000)) for i in range(duration)
         )
-        expected.append(round(spikes * 1000 / duration, 2))
+        expected.append(spikes * 1000 / duration)
     base, minus, plus = expected
     assert base > 0 and minus != plus
     rows = {row["param"]: row for row in result["sensitivities"]}

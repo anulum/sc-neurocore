@@ -94,10 +94,8 @@ const simulateStep = () => host.querySelector('[aria-label="Guided flow"] li[dat
  * @param holds - What is waited for.
  */
 async function until(holds: () => boolean): Promise<void> {
-  await expect.poll(async () => {
-    await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 20); }));
-    return holds();
-  }).toBe(true);
+  // The store changes as real requests finish, including between poll attempts.
+  await act(async () => { await expect.poll(holds).toBe(true); });
 }
 
 describe("the toolbar", () => {
@@ -193,4 +191,37 @@ describe("an action button", () => {
     act(() => { for (const button of buttons) button.click(); });
     expect(pressed).toBe(3);
   });
+});
+
+/**
+ * Use a saturated Poisson drive so every completed bin contains one spike.
+ *
+ * @param dt - Step length in milliseconds.
+ * @param duration - Whole observation window in milliseconds.
+ */
+async function runAtEachStep(dt: number, duration: number): Promise<void> {
+  act(() => { root.render(<App />); });
+  await until(() => get().capabilities.length > 0 && get().modelDetail !== null && !get().isSimulating);
+  await act(async () => { await get().selectModel("PoissonNeuron"); });
+  act(() => { useStudioStore.setState({ current: 1000, duration, dt }); });
+  await act(async () => { await get().runSimulation(); });
+  expect(get().error).toBeNull();
+  expect(get().result?.spikes).toEqual(Array.from({ length: duration / dt }, (_, k) => k));
+  expect(get().result?.stats.rate_hz).toBe(1000 / dt);
+}
+
+it("shows a compact measured rate in the header after simulation", async () => {
+  await runAtEachStep(3, 9);
+  expect(get().result?.spike_count).toBe(3);
+  expect(host.querySelector(".header-stats")?.textContent).toMatch(/ · 333\.3 Hz$/);
+});
+
+it("keeps a repeating rate short in the spoken status", async () => {
+  await runAtEachStep(30, 360);
+  expect(host.querySelector("#studio-run-status")?.textContent).toContain("12 spikes, 33.33 Hz,");
+});
+
+it("reports the completed run's count and measured rate on the workbench", async () => {
+  await runAtEachStep(30, 90);
+  expect(host.querySelector('[data-card="simulation"]')?.textContent).toContain("3 spikes, 33.33 Hz");
 });

@@ -20,6 +20,8 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Iterator
+from fractions import Fraction
+from sys import float_info
 from typing import Any
 
 import pytest
@@ -31,8 +33,12 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.experiment_spec import DEFAULT_NOISE_SEED, EXPERIMENT_SCHEMA_VERSION
+from sc_neurocore.studio.firing_pattern import classify_firing_pattern
+from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.replay_pack import replay_pack
+from sc_neurocore.studio.simulation import spike_statistics
+from tools.host_limits import time_limit
 
 ATIF = "AdaptiveThresholdIFNeuron"
 MODEL = "/api/models/simulate"
@@ -74,8 +80,9 @@ def test_catalogue_spike_statistics_and_replay_use_the_same_interval_grid(
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["spikes"] == [3, 5, 6, 7, 8, 9]
-    assert result["stats"]["rate_hz"] == pytest.approx(round(600.0 / dt, 2), abs=0.0)
-    assert result["stats"]["isi_mean_ms"] == round(1.2 * dt, 3)
+    assert result["stats"]["rate_hz"] == pytest.approx(600.0 / dt, rel=1e-14, abs=0.0)
+    assert result["stats"]["isi_mean_ms"] == pytest.approx(1.2 * dt, rel=1e-14, abs=0.0)
+    assert result["pattern"]["rate_hz"] == result["stats"]["rate_hz"]
     assert result["stats"]["isi_cv"] == 0.3333
     assert result["pattern"]["pattern"] == "irregular"
     assert result["pattern"]["isi_cv"] == 0.333
@@ -580,7 +587,7 @@ class TestOversizedRuns:
             receipt = submitted.json()
             assert receipt["execution_mode"] == "async_job"
             assert receipt["analysis"] == "simulate"
-            deadline = time.monotonic() + 20.0
+            deadline = time.monotonic() + time_limit(120.0)
             record: dict[str, Any] = {}
             while time.monotonic() < deadline:
                 record = client.get(receipt["status_route"]).json()
@@ -809,7 +816,7 @@ def test_fi_curve_replays_each_catalogue_point_from_the_requested_seed(
     expected = []
     for current in currents:
         model = PoissonNeuron(dt_ms=1.0, seed=seed)
-        expected.append(round(sum(model.step(current) for _ in range(samples)) * 1000 / samples, 2))
+        expected.append(sum(model.step(current) for _ in range(samples)) * 1000 / samples)
     assert curve["currents"] == currents
     assert curve["rates"] == expected
     assert curve["randomness"]["seed"] == seed
@@ -888,7 +895,73 @@ def test_fi_curve_preserves_the_legacy_catalogue_parameter_seed(client: TestClie
     for current in currents:
         model = SCStochasticRateAdaptationNeuron(dt=1.0, seed=seed)
         spikes = sum(model.step(current) for _ in range(duration))
-        expected.append(round(1000 * spikes / duration, 2))
+        expected.append(1000 * spikes / duration)
     assert curve["currents"] == currents
     assert curve["rates"] == expected
     assert curve["randomness"]["seed"] == seed
+
+
+@pytest.mark.parametrize(
+    "dt", [1e6, 1000 / float_info.max, math.nextafter(1000 / float_info.max, math.inf)]
+)
+def test_one_bin_rate_survives_classification_and_replay(client: TestClient, dt: float) -> None:
+    """The same spike has the same measured rate at both ends of the finite range."""
+    body = {
+        "equations": ["dv/dt = I"],
+        "threshold": "v > 0",
+        "reset": "v = 0",
+        "current": 1.0,
+        "duration": dt,
+        "dt": dt,
+    }
+    rate = float(Fraction(1000) / Fraction(dt))
+    for route in (ODE, "/api/classify"):
+        response = client.post(route, json=body)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["spikes"] == [0]
+        assert result["stats"]["rate_hz"] == result["pattern"]["rate_hz"] == rate
+    export = client.post("/api/export/replay-pack", json={**body, "mode": "ode"})
+    assert export.status_code == 200, export.text
+    pack = export.json()
+    assert pack["expectation"]["statistics"]["rate_hz"] == rate
+    replay = replay_pack(pack)
+    assert replay["verdict"] == "match"
+    assert replay["observed"]["statistics"]["rate_hz"] == rate
+
+
+def test_clock_limits_distinguish_silence_from_unrepresentable_rates() -> None:
+    """Refuse an overflowing rate or window before computing a spike histogram."""
+    tiny = math.nextafter(1000 / float_info.max, 0.0)
+    assert spike_statistics([], tiny, 1)["rate_hz"] == 0.0
+    for spikes, steps, dt in [([0], 1, tiny), ([0, 1], 2, float_info.max)]:
+        with pytest.raises(ModelInputError) as stats:
+            spike_statistics(spikes, dt, steps)
+        with pytest.raises(ModelInputError) as pattern:
+            classify_firing_pattern(spikes, steps, dt)
+        assert stats.value.field == pattern.value.field == "duration"
+        assert stats.value.reason == pattern.value.reason
+
+
+@pytest.mark.parametrize(("steps", "dt"), [(-1, -1.0), (0, 1.0), (1, 0.0)])
+def test_observation_needs_a_positive_count_and_step(steps: int, dt: float) -> None:
+    """Refuse a backwards clock even when its product would look positive."""
+    with pytest.raises(ModelInputError) as stats:
+        spike_statistics([], dt, steps)
+    with pytest.raises(ModelInputError) as pattern:
+        classify_firing_pattern([], steps, dt)
+    for error in (stats.value, pattern.value):
+        assert error.field == "duration"
+        assert "finite and positive" in error.reason
+
+
+def test_completed_window_must_fit_before_simulation(client: TestClient) -> None:
+    """The decimal step grid can include a last bin whose binary endpoint overflows."""
+    dt = float_info.max / 431
+    assert Fraction(str(float_info.max)) // Fraction(str(dt)) == 431
+    assert math.isinf(431 * dt)
+    body = {"equations": ["dv/dt = 0"], "duration": float_info.max, "dt": dt}
+    for route in (ODE, "/api/classify"):
+        response = client.post(route, json=body)
+        assert response.status_code == 422, response.text[:300]
+        assert response.json()["detail"]["field"] == "duration"

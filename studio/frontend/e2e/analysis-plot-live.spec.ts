@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Independent network raster and accessible results
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { NetworkResult, PrecisionResponse } from "../src/api/types";
 import { hostTime } from "../src/hostTime";
 
@@ -160,4 +160,70 @@ test("keeps state error separate from spike timing in a compiled precision compa
   const table = page.getByRole("table", { name: /^Error of / });
   await expect(table.getByRole("row", { name: /^First state error above/ }).getByRole("cell")).toHaveText(String(step));
   await expect(table.getByRole("row", { name: /^Spike trains / }).getByRole("cell")).toHaveText(agreement);
+});
+
+/** Reopen a saved clock shared by the equation runner and the network canvas. */
+async function openSlowClock(page: Page, request: APIRequestContext): Promise<void> {
+  const name = `slow-spike-${Date.now()}`;
+  // Nine steps of 100 seconds, with one crossing on the final step.
+  const saved = await request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: {
+      name,
+      state: {
+        sourceMode: "ode", equations: ["dv/dt = I"], threshold: "v > 850000", reset: "v = 0",
+        odeParams: {}, odeInit: { v: 0 }, dt: 100_000, duration: 900_000, current: 1, protocol: "constant",
+      },
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await expect(page.getByTestId("slider-T (ms)")).toHaveValue("900000");
+}
+
+test("a saved one-spike experiment keeps its slow rate on the page and in the result", async ({ page, request }) => {
+  await openSlowClock(page, request);
+  const [response] = await Promise.all([
+    page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/simulate" && reply.request().method() === "POST"),
+    page.getByRole("button", { name: "Run", exact: true }).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  const result = await response.json() as { spikes: number[]; stats: { rate_hz: number } };
+  expect(result.spikes).toEqual([8]);
+  expect(result.stats.rate_hz).toBe(1 / 900);
+  await expect(page.locator(".header-stats")).toContainText("0.001111 Hz");
+  await expect(page.locator("#studio-run-status")).toContainText("0.001111 Hz");
+  await expect(page.locator(".info-item").getByText("0.001111 Hz", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-card="simulation"]')).toContainText("0.001111 Hz");
+});
+
+test("the network canvas reports a positive rate per neuron on the same slow clock", async ({ page, request }) => {
+  await openSlowClock(page, request);
+  const models = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/graph/models" && reply.ok());
+  await page.getByRole("tab", { name: "Network canvas" }).click();
+  await models;
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/graph/simulate" && reply.request().method() === "POST"),
+    page.getByRole("button", { name: "Simulate", exact: true }).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  const result = await response.json() as {
+    dt: number;
+    n_steps: number;
+    populations: { count: number; n_spikes: number; mean_rate_hz: number }[];
+  };
+  // Each of the 80 driven cells crosses threshold once per 100-second step.
+  expect(result.dt).toBe(100_000);
+  expect(result.n_steps).toBe(9);
+  expect(result.populations).toHaveLength(1);
+  expect(result.populations[0]).toMatchObject({ count: 80, n_spikes: 720, mean_rate_hz: 0.01 });
+  const summary = page.getByText(/^Exc 0: 720 spikes, /);
+  await expect(summary).toBeVisible();
+  expect(await summary.textContent()).toBe("Exc 0: 720 spikes, 0.01 Hz");
 });

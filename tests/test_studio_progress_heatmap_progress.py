@@ -231,7 +231,7 @@ def test_streamed_heatmap_charges_the_fastest_model_clock(tmp_path: Path, clock:
         for dt, seed in zip(clocks, seeds, strict=True):
             model = PoissonNeuron(rate_hz=rate, dt_ms=dt, seed=seed)
             rate_hz = sum(model.step() for _ in range(int(3.0 / dt))) * 1000.0 / 3.0
-            reference.append(round(rate_hz, 2))
+            reference.append(rate_hz)
         assert row == reference
 
 
@@ -756,7 +756,7 @@ def test_catalogue_heatmap_replays_exact_seed_across_transports(client: TestClie
         row = []
         for x in (180, 240, 300):
             model = SCStochasticRateAdaptationNeuron(seed=seed, f_max=x, delta_a=y)
-            row.append(round(sum(model.step(60.0) for _ in range(duration)) * 1000 / duration, 2))
+            row.append(sum(model.step(60.0) for _ in range(duration)) * 1000 / duration)
         expected.append(row)
     assert result["rates"] == expected
     assert result["randomness"]["seed"] == seed

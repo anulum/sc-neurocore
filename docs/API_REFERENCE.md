@@ -66055,7 +66055,7 @@ Classify the firing pattern of a spike train.
 
 Parameters
 ----------
-spikes : list of int
+spikes : list&#91;int&#93;
     Step indices at which the run spiked, in ascending order.
 n_steps : int
     Number of steps the run executed; with ``dt`` it gives the duration
@@ -66065,12 +66065,18 @@ dt : float
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``pattern`` (``silent``, ``single_spike``, ``bursting``, ``adapting``,
     ``tonic``, ``irregular`` or ``chaotic``) and a human ``description``.
     Every pattern except ``silent`` also carries ``rate_hz``; every pattern
     with at least three spikes carries ``isi_cv``; a burst additionally
     carries ``burst_isi_ms`` and ``inter_burst_ms``.
+
+Raises
+------
+ModelInputError
+    If the completed step count or step duration is nonpositive, the
+    observation exceeds the finite range or its rate would overflow.
 
 ---
 
@@ -77455,29 +77461,38 @@ Parameters
 ----------
 equations : list&#91;str&#93;
     Differential equations or map updates, one per state variable.
-threshold, reset : str or None
-    Spike condition and reset assignments.
-params, init : dict or None
-    Parameter values and initial state.
-dt, duration : float
-    Step in milliseconds and requested run length; capped at
-    ``max_steps`` steps (:data:`MAX_STEPS` by default; the experiment
-    contract refuses a longer synchronous run instead of shortening it).
-max_steps : int
-    Positive integer limit on the number of complete steps.
-current, protocol, frequency_hz : float, str, float
-    Injection protocol.
-legacy_clock : bool
-    Restore the sampling convention of a sealed v1 or v2 replay only.
-bias : float
-    Level a sine oscillates about; zero, and refused for any other
-    protocol, unless given.
-seed : int or None
+threshold : str | None, default=None
+    Spike condition evaluated after each update.
+reset : str | None, default=None
+    Assignments to run after a spike.
+params : dict&#91;str, float&#93; | None, default=None
+    Parameter values in the equations.
+init : dict&#91;str, float&#93; | None, default=None
+    Initial values of the state variables.
+dt : float, default=0.1
+    Positive time step in milliseconds.
+duration : float, default=100.0
+    Requested length in milliseconds. The rate uses the time
+    covered by the complete steps that actually ran.
+current : float, default=0.0
+    Drive level or amplitude.
+protocol : str, default="constant"
+    Injection waveform. The pulse protocol delivers at most five pulses.
+frequency_hz : float, default=10.0
+    Frequency of a sinusoidal drive.
+seed : int | None, default=None
     Key of the counter-based draws: ``rand()``, ``randn()``, ``poisson()``
     and the diffusion noise ``xi`` (the normal draw of its reserved call
     site over ``sqrt(dt)``). ``None`` keys them with the default seed; the
     experiment contract always passes a seed for a stochastic playground
     run and rejects one for equations that draw nothing.
+max_steps : int, default=MAX_STEPS
+    Limit on complete steps. This function caps the run. Studio
+    refuses longer synchronous requests before calling it.
+bias : float, default=0.0
+    Centre of a sine wave. Use zero for every other protocol.
+legacy_clock : bool, default=False
+    Restore the sampling convention of a sealed v1 or v2 replay only.
 
 Returns
 -------

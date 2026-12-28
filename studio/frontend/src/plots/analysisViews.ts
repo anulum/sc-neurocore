@@ -216,7 +216,7 @@ export function drawSensitivityView(ctx: CanvasRenderingContext2D, frame: PlotFr
   // No vertical axis stands here, so the names begin at the edge of the canvas.
   const right = frame.left + frame.plotWidth;
   const area = say(ctx, { ...frame, left: 4, plotWidth: right - 4 },
-    `base rate: ${String(sensResult.base_rate)} Hz (elasticity |Δrate/Δp|·|p|/rate)`);
+    `base rate: ${formatReading(sensResult.base_rate)} Hz (elasticity |Δrate/Δp|·|p|/rate)`);
   const height = frame.height - area.top - frame.bottom;
   const sens = all.slice(0, Math.min(15, Math.max(1, Math.floor(height / PLOT_ROW))));
   if (sens.length < all.length) {

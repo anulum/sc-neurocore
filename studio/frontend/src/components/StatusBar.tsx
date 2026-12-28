@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Status bar: what is running and what happened last
 
+import { formatReading } from "../plotAccessibility";
 import { countText } from "../countText";
 import { firingPatternText, spikeCountText } from "../firingPatternText";
 import { useStudioStore } from "../stores/studio";
@@ -65,7 +66,7 @@ export default function StatusBar() {
     if (sourceMode === "model") parts.push(selectedModelName);
     const spikes = spikeCountText(result.spike_count);
     parts.push(spikes);
-    parts.push(`${result.stats.rate_hz} Hz`);
+    parts.push(`${formatReading(result.stats.rate_hz)} Hz`);
     // Where there are too few spikes for a pattern, its name is their number, which stands there already.
     const pattern = result.pattern && firingPatternText(result.pattern.pattern, result.spike_count);
     if (pattern && pattern !== spikes) parts.push(pattern);

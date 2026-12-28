@@ -39,7 +39,7 @@ class TestFiringClassifier:
         assert r["pattern"] == "single_spike"
 
 
-@pytest.mark.parametrize("dt", [1.0, 1e155], ids=["ordinary", "large-clock"])
+@pytest.mark.parametrize("dt", [1.0, 1e155, 1e-165], ids=["ordinary", "large-clock", "small-clock"])
 def test_sinusoidal_catalogue_bursts_report_relative_variability_and_physical_gaps(
     dt: float,
 ) -> None:
@@ -58,8 +58,8 @@ def test_sinusoidal_catalogue_bursts_report_relative_variability_and_physical_ga
     pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
     assert pattern["pattern"] == "bursting"
     assert pattern["isi_cv"] == 0.808
-    assert pattern["burst_isi_ms"] == pytest.approx(3.4 * dt)
-    assert pattern["inter_burst_ms"] == pytest.approx(31.6 * dt)
+    assert pattern["burst_isi_ms"] == pytest.approx(3.4 * dt, rel=1e-12, abs=0.0)
+    assert pattern["inter_burst_ms"] == pytest.approx(31.6 * dt, rel=1e-12, abs=0.0)
 
 
 @pytest.mark.parametrize(

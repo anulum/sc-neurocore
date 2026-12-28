@@ -61,8 +61,10 @@ afterAll(async () => {
 const numbers = () => Array.from(host.querySelectorAll(".info-item"), ({ textContent }) => textContent);
 
 it("shows the service's numbers of a firing neuron, and opens its interval histogram", async () => {
-  useStudioStore.setState({ current: 2 });
-  await act(async () => { await get().runSimulation(); });
+  await act(async () => {
+    useStudioStore.setState({ current: 2 });
+    await get().runSimulation();
+  });
   expect(get().error).toBeNull();
   const { result } = get();
   const { rate_hz, isi_mean_ms, isi_cv } = result?.stats ?? {};
@@ -77,9 +79,33 @@ it("shows the service's numbers of a firing neuron, and opens its interval histo
 });
 
 it("has no interval to speak of in a silent neuron, and no histogram to open", async () => {
-  useStudioStore.setState({ current: 0.5 });
-  await act(async () => { await get().runSimulation(); });
+  await act(async () => {
+    useStudioStore.setState({ current: 0.5 });
+    await get().runSimulation();
+  });
   expect(get().error).toBeNull();
   expect(numbers()).toEqual(["spikes:0", "rate:0 Hz"]);
+  expect(host.querySelector("button")).toBeNull();
+});
+
+it("formats a live rate and gap while the store retains more rate digits", async () => {
+  await act(async () => {
+    useStudioStore.setState({ current: 1, equations: ["dv/dt = I"], threshold: "v > 0", dt: Math.PI, duration: 10 });
+    await get().runSimulation();
+  });
+  expect(get().error).toBeNull();
+  expect(get().result?.stats.rate_hz).toBe(1000 / Math.PI);
+  expect(get().result?.stats.isi_mean_ms).toBe(Math.PI);
+  expect(numbers()).toEqual(["spikes:3", "rate:318.3 Hz", "ISI:3.142 ms", "CV:0"]);
+});
+
+it("keeps one spike in a million milliseconds distinct from silence", async () => {
+  await act(async () => {
+    useStudioStore.setState({ current: 1, equations: ["dv/dt = I"], threshold: "v > 0", dt: 1_000_000, duration: 1_000_000 });
+    await get().runSimulation();
+  });
+  expect(get().error).toBeNull();
+  expect(get().result?.stats.rate_hz).toBe(0.001);
+  expect(numbers()).toEqual(["spikes:1", "rate:0.001 Hz"]);
   expect(host.querySelector("button")).toBeNull();
 });

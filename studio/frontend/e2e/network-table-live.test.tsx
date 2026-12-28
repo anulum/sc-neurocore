@@ -10,11 +10,21 @@
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { fetchGraphModels, graphModelContract } from "../src/api/client";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import NetworkCanvas from "../src/components/NetworkCanvas";
 import { useStudioStore } from "../src/stores/studio";
+
+beforeAll(() => {
+  const key = "IS_REACT_ACT_ENVIRONMENT";
+  const prior = Object.getOwnPropertyDescriptor(globalThis, key);
+  Reflect.set(globalThis, key, true);
+  return () => {
+    if (prior) Object.defineProperty(globalThis, key, prior);
+    else Reflect.deleteProperty(globalThis, key);
+  };
+});
 
 it("binds quick simulation totals to the network currently shown in the table", async () => {
   const server = await startCandidateTestServer();
@@ -26,7 +36,6 @@ it("binds quick simulation totals to the network currently shown in the table", 
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const state = useStudioStore.getState;
   const button = (title: string) => {
     const control = Array.from(container.querySelectorAll("button")).find(
@@ -134,12 +143,11 @@ it("binds quick simulation totals to the network currently shown in the table", 
     release();
     act(() => { root.unmount(); });
     container.remove();
-    // Requests still open end with the page they belong to, not in the next case's store.
-    await dom.happyDOM.abort();
+    // Let the last model request settle before restoring the shared store.
+    await dom.happyDOM.waitUntilComplete();
     settings.interceptor = previous;
     settings.requestHeaders = headers;
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
@@ -154,7 +162,6 @@ it("keeps canvas selection on the copied population until undo", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const state = useStudioStore.getState;
   const button = (title: string) => {
     const control = Array.from(container.querySelectorAll("button")).find(
@@ -214,12 +221,11 @@ it("keeps canvas selection on the copied population until undo", async () => {
   } finally {
     act(() => { root.unmount(); });
     container.remove();
-    // Requests still open end with the page they belong to, not in the next case's store.
-    await dom.happyDOM.abort();
+    // Let the last model request settle before restoring the shared store.
+    await dom.happyDOM.waitUntilComplete();
     settings.interceptor = previous;
     settings.requestHeaders = headers;
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });
@@ -312,7 +318,6 @@ it("offers the parameters of a model chosen in the editor", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const click = (name: string) => {
     const control = Array.from(container.querySelectorAll("button"))
       .find((button) => (button.getAttribute("aria-label") ?? button.textContent.trim()) === name);
@@ -321,11 +326,13 @@ it("offers the parameters of a model chosen in the editor", async () => {
   };
   const offered = () => Array.from(container.querySelectorAll('input[id^="population-params-"]'), (input) => input.id);
   const offers = async (model: string) => {
-    const { parameters } = await graphModelContract(model);
-    expect(parameters.length).toBeGreaterThan(0);
-    await act(async () => {
-      await expect.poll(offered).toEqual(parameters.map(({ name }) => `population-params-${name}`));
+    const expected = await act(async () => {
+      const contract = await graphModelContract(model);
+      expect(contract.parameters.length).toBeGreaterThan(0);
+      await expect.poll(() => useStudioStore.getState().populationModelContract).toEqual(contract);
+      return contract.parameters.map(({ name }) => `population-params-${name}`);
     });
+    expect(offered()).toEqual(expected);
   };
   try {
     dom.happyDOM.setURL(server.origin);
@@ -362,7 +369,6 @@ it("offers the parameters of a model chosen in the editor", async () => {
     await dom.happyDOM.waitUntilComplete();
     settings.requestHeaders = headers;
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
     await server.stop();
   }
 });

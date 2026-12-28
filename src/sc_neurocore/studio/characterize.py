@@ -245,8 +245,8 @@ def characterize_model(
     progress("trace", 0, "Running baseline simulation")
     baseline = simulate if simulate_baseline is None else simulate_baseline
     trace = baseline(**base_config)
-    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
     base_rate = _rate(trace)
+    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
     currents: list[float] = np.linspace(0.0, step_limit, CHARACTERIZE_SAMPLES).tolist()
     samples = []
     params = base_config.get("params") or {}

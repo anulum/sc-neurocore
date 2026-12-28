@@ -14,6 +14,7 @@
  * the guided flow's own step where there is one, which is what keeps the
  * workbench and the guided run from telling the reader different things.
  */
+import { formatReading } from "./plotAccessibility";
 import { countText } from "./countText";
 import type { SimulateResponse, StudioOperatorStatus } from "./api/client";
 import type { GuidedFlowState, GuidedFlowStepKey, GuidedFlowStepStatus } from "./guidedFlowState";
@@ -206,7 +207,7 @@ function simulationCard(inputs: OperatorWorkbenchInputs): OperatorWorkbenchCard 
   }
   return {
     action: "Inspect trace",
-    detail: `${countText(inputs.simulationResult.spike_count, "spike")}, ${inputs.simulationResult.stats.rate_hz} Hz`,
+    detail: `${countText(inputs.simulationResult.spike_count, "spike")}, ${formatReading(inputs.simulationResult.stats.rate_hz)} Hz`,
     key: "simulation",
     status: "ready",
     title: "Simulation",

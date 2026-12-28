@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — The Studio application: panels, toolbar and their connection to the store
 
+import { formatReading } from "./plotAccessibility";
 import { precisionFormat } from "./studioSimulationConfig";
 import { studioSeedSweepContext, studioSweepLimits, studioSweepValues } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
@@ -449,7 +450,7 @@ export default function App() {
           <div className="header-spacer" />
           {s.result?.pattern && (
             <span className="header-stats" data-pattern={s.result.pattern.pattern}>
-              {firingPatternText(s.result.pattern.pattern, s.result.spike_count)}{` · ${s.result.stats.rate_hz} Hz`}
+              {firingPatternText(s.result.pattern.pattern, s.result.spike_count)}{` · ${formatReading(s.result.stats.rate_hz)} Hz`}
             </span>
           )}
           <AuthControl />

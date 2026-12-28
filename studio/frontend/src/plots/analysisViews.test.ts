@@ -280,7 +280,7 @@ describe("drawSensitivityView", () => {
     ({ analysis_metadata: METADATA, base_rate, sensitivities });
 
   it("draws a bar for each defined elasticity, in proportion, and its value behind it", () => {
-    const drawing = draw(drawSensitivityView, result([{ param: "tau", sensitivity: 0.5 }, { param: "g", sensitivity: 0.25 }]));
+    const drawing = draw(drawSensitivityView, result([{ param: "tau", sensitivity: 0.5 }, { param: "g", sensitivity: 0.25 }], 100 / 3));
 
     // The bars begin behind the longer name, and the longest one leaves room for its value.
     const left = 4 + widthOf("tau") + 6;
@@ -298,7 +298,7 @@ describe("drawSensitivityView", () => {
       expect(x).toBeCloseTo((bars[i]?.x ?? NaN) + (bars[i]?.width ?? NaN) + 5, 2);
       expect(y).toBe((bars[i]?.y ?? NaN) + 13);
     });
-    expect(drawing.texts[0]).toMatchObject({ text: "base rate: 12 Hz (elasticity |Δrate/Δp|·|p|/rate)", at: [4, 18] });
+    expect(drawing.texts[0]).toMatchObject({ text: "base rate: 33.33 Hz (elasticity |Δrate/Δp|·|p|/rate)", at: [4, 18] });
     // Each name ends at its bar.
     for (const [i, name] of ["tau", "g"].entries()) {
       const label = drawing.texts.find(({ text }) => text === name);
