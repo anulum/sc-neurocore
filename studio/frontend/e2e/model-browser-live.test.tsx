@@ -220,7 +220,9 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     await server.stop();
     stopped = true;
     await type("AdEx");
-    expect(host.textContent).toContain("Catalogue query failed");
+    const note = [...host.querySelectorAll('[role="alert"]')].map(({ textContent }) => textContent)
+      .find((text) => text.startsWith("Catalogue query failed"));
+    expect(note).toMatch(/^Catalogue query failed\. The list below is not filtered\. Reason: \S/);
     expect(family.value).toBe("Map-based");
     expect(family.selectedOptions[0]?.textContent).toBe("Map-based (count unavailable)");
     expect(shown()).toEqual(everything);

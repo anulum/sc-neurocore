@@ -572,11 +572,7 @@ export default function ModelBrowser() {
                 </FilterChip>
             </div>
 
-            {queryError !== null && (
-                <div role="alert" style={{ fontSize: "var(--fs-meta)", color: "var(--error, #ff5252)", marginBottom: 4 }}>
-                    Catalogue query failed: {queryError}. The list below is not filtered.
-                </div>
-            )}
+            <FailureNote what="Catalogue query failed. The list below is not filtered." reason={queryError} />
 
             <CatalogueResults
                 models={models}
