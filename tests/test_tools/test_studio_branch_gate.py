@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = "src/sc_neurocore/studio/example.py"
 REJECT = """    if size < 0:  # pragma: no cover - named invariant
         raise ValueError("negative size")"""
-NORMALIZE = """    if size is not None:  # pragma: no branch - named invariant
+NORMALISE = """    if size is not None:  # pragma: no branch - named invariant
         size = int(size)"""
 HANDLE = """    except OverflowError:  # pragma: no cover - named invariant
         return bytes()"""
@@ -62,14 +62,14 @@ def _run(
     prefix, rejection, suffix = layout
     program = f"""def allocate(size):
 {prefix}{rejection}
-{suffix}{NORMALIZE}
+{suffix}{NORMALISE}
     try:
 {choice}        return bytes(size)
 {HANDLE}
 """
     clauses: list[_Clause] = [
         (rejection, "if-Raise", [1], [[0, 1]]),
-        (NORMALIZE, "partial", [], [[0, 2]]),
+        (NORMALISE, "partial", [], [[0, 2]]),
         (HANDLE, "ExceptHandler", [0, 1], []),
     ]
     return _measure_program(root, program, clauses, expression, change=change, fails=fails)
@@ -295,13 +295,13 @@ def test_used_exception_handler_is_no_longer_an_exemption(tmp_path: Path) -> Non
 def test_observed_bypass_invalidates_a_partial_branch(tmp_path: Path) -> None:
     """A conditional whose two paths ran must lose its partial exemption."""
     program = f"""def allocate(size):
-{NORMALIZE}
+{NORMALISE}
     return bytes(size or 0)
 """
     result = _measure_program(
         tmp_path,
         program,
-        [(NORMALIZE, "partial", [], [[0, 2]])],
+        [(NORMALISE, "partial", [], [[0, 2]])],
         "assert allocate('2') == bytes(2)\nassert allocate(None) == b''",
     )
     assert result.returncode == 1, result.stdout
