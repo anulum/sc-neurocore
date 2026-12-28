@@ -55317,10 +55317,36 @@ OSError
 Return one bounded page of stored contributions.
 
 ### Function `databank_leaderboard(*, path, limit, offset, max_bytes, max_records)`
-Aggregate the databank into a per-CPU, per-backend speed-up leaderboard.
+Rank the whole databank by its fastest backends and return one page of that order.
 
 A stored row that :func:`validate_submission` refuses, from an edited file or an older
 release, is left out; it stays in the databank.
+
+Parameters
+----------
+path : Path | None, default=None
+    File of the store; None takes the one of this account.
+limit : int, default=100
+    Most entries of the page, 1 to 1000.
+offset : int, default=0
+    Better entries before the page.
+max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+    Byte budget of the store.
+max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+    Record budget of the store.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    ``entries``, the greatest speed-up first and equal ones in the order of arrival, and
+    ``count``, how many of them the page holds.
+
+Raises
+------
+BenchmarkDatabankCapacityError
+    The store is beyond one of its budgets.
+ValueError
+    The page is outside its bounds, or a stored line does not hold a JSON object.
 
 ---
 
@@ -55337,6 +55363,47 @@ Append one complete record only if it fits both store budgets.
 A process-shared lock covers the capacity check and append. A capacity
 refusal leaves existing bytes unchanged. Each JSON record is also limited
 to one MiB, independent of the total store budget.
+
+### Function `require_page(limit, offset, max_records)`
+Refuse a page outside the supported bounds.
+
+Parameters
+----------
+limit : int
+    Most records of the page, 1 to :data:`MAX_DATABANK_PAGE_SIZE`.
+offset : int
+    Records before the page, 0 to ``max_records``.
+max_records : int
+    Record budget of the store.
+
+Raises
+------
+ValueError
+    One of the bounds is exceeded.
+
+### Function `iterate_databank(path, *, max_bytes, max_records)`
+Yield every stored record in the order of arrival.
+
+Parameters
+----------
+path : Path
+    File of the store; one that does not exist holds nothing.
+max_bytes : int
+    Byte budget of the store.
+max_records : int
+    Record budget of the store.
+
+Yields
+------
+dict&#91;str, Any&#93;
+    One record. The lines are read under the lock before the first one is given.
+
+Raises
+------
+BenchmarkDatabankCapacityError
+    The store is beyond one of its budgets.
+ValueError
+    A budget is not positive, or a line does not hold a JSON object.
 
 ### Function `read_databank(path, *, limit, offset, max_bytes, max_records)`
 Read one finite page while refusing a store beyond its declared budgets.

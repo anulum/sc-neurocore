@@ -93,6 +93,29 @@ def test_store_and_leaderboard_roundtrip(databank: Path) -> None:
     assert {e["handle"] for e in board["entries"]} == {"ada", "grace"}
 
 
+def test_the_leaderboard_ranks_every_stored_result_before_it_cuts_its_page(
+    client: TestClient, databank: Path
+) -> None:
+    """The best result leads although it arrived last; equal ones keep the order of arrival."""
+    run = _small_run()
+    for handle, speedup in (("slow", 2), ("first", 5), ("second", 5.0), ("best", 9.5)):
+        stated = json.loads(_with_speedup(run, str(speedup)))["submission"]
+        bc.store_contribution(stated, handle=handle, path=databank)
+
+    def handles(page: str) -> list[str]:
+        """Return who stands on one page, whose count agrees with it."""
+        board = client.get(f"/api/benchmarks/databank?{page}").json()
+        assert board["count"] == len(board["entries"])
+        return [entry["handle"] for entry in board["entries"]]
+
+    assert handles("limit=1") == ["best"]
+    assert handles("limit=2&offset=1") == ["first", "second"]
+    assert handles("limit=2&offset=3") == ["slow"]
+    assert handles("offset=4") == []
+    stored = [row["contributor"]["handle"] for row in bc.load_databank(path=databank)]
+    assert stored == ["slow", "first", "second", "best"]
+
+
 def test_a_submission_that_is_not_an_object_is_refused_whole() -> None:
     """Refuse a submission that is not a JSON object with one authored reason and no field checks."""
     payloads: tuple[object, ...] = ([], "submission", 7, None)

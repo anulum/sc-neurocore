@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -81,6 +82,67 @@ def append_databank(
             stream.write(encoded)
 
 
+def _record(line: bytes) -> dict[str, Any]:
+    """Parse one stored line, which holds one object."""
+    record = json.loads(line)
+    if not isinstance(record, dict):
+        raise ValueError("Benchmark databank record must be an object.")
+    return record
+
+
+def require_page(limit: int, offset: int, max_records: int) -> None:
+    """Refuse a page outside the supported bounds.
+
+    Parameters
+    ----------
+    limit : int
+        Most records of the page, 1 to :data:`MAX_DATABANK_PAGE_SIZE`.
+    offset : int
+        Records before the page, 0 to ``max_records``.
+    max_records : int
+        Record budget of the store.
+
+    Raises
+    ------
+    ValueError
+        One of the bounds is exceeded.
+    """
+    if not 1 <= limit <= MAX_DATABANK_PAGE_SIZE or not 0 <= offset <= max_records:
+        raise ValueError("Benchmark databank page is outside the supported bounds.")
+
+
+def iterate_databank(path: Path, *, max_bytes: int, max_records: int) -> Iterator[dict[str, Any]]:
+    """Yield every stored record in the order of arrival.
+
+    Parameters
+    ----------
+    path : Path
+        File of the store; one that does not exist holds nothing.
+    max_bytes : int
+        Byte budget of the store.
+    max_records : int
+        Record budget of the store.
+
+    Yields
+    ------
+    dict[str, Any]
+        One record. The lines are read under the lock before the first one is given.
+
+    Raises
+    ------
+    BenchmarkDatabankCapacityError
+        The store is beyond one of its budgets.
+    ValueError
+        A budget is not positive, or a line does not hold a JSON object.
+    """
+    canonical = path.expanduser().resolve()
+    if not canonical.exists():
+        return
+    with workspace_lock(canonical.parent, f"benchmark-{canonical.name}"):
+        rows = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
+    yield from map(_record, rows)
+
+
 def read_databank(
     path: Path,
     *,
@@ -90,17 +152,10 @@ def read_databank(
     max_records: int = DEFAULT_DATABANK_MAX_RECORDS,
 ) -> list[dict[str, Any]]:
     """Read one finite page while refusing a store beyond its declared budgets."""
-    if not 1 <= limit <= MAX_DATABANK_PAGE_SIZE or not 0 <= offset <= max_records:
-        raise ValueError("Benchmark databank page is outside the supported bounds.")
+    require_page(limit, offset, max_records)
     canonical = path.expanduser().resolve()
     if not canonical.exists():
         return []
     with workspace_lock(canonical.parent, f"benchmark-{canonical.name}"):
         rows = _read_records(canonical, max_bytes=max_bytes, max_records=max_records)
-        page = []
-        for line in rows[offset : offset + limit]:
-            record = json.loads(line)
-            if not isinstance(record, dict):
-                raise ValueError("Benchmark databank record must be an object.")
-            page.append(record)
-        return page
+        return [_record(line) for line in rows[offset : offset + limit]]

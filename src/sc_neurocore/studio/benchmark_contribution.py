@@ -42,7 +42,9 @@ from sc_neurocore.studio.benchmark_databank import (
     DEFAULT_DATABANK_MAX_BYTES,
     DEFAULT_DATABANK_MAX_RECORDS,
     append_databank,
+    iterate_databank,
     read_databank,
+    require_page,
 )
 from sc_neurocore.studio.dcls import probe_backends
 
@@ -308,16 +310,42 @@ def databank_leaderboard(
     max_bytes: int = DEFAULT_DATABANK_MAX_BYTES,
     max_records: int = DEFAULT_DATABANK_MAX_RECORDS,
 ) -> dict[str, Any]:
-    """Aggregate the databank into a per-CPU, per-backend speed-up leaderboard.
+    """Rank the whole databank by its fastest backends and return one page of that order.
 
     A stored row that :func:`validate_submission` refuses, from an edited file or an older
     release, is left out; it stays in the databank.
+
+    Parameters
+    ----------
+    path : Path | None, default=None
+        File of the store; None takes the one of this account.
+    limit : int, default=100
+        Most entries of the page, 1 to 1000.
+    offset : int, default=0
+        Better entries before the page.
+    max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+        Byte budget of the store.
+    max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+        Record budget of the store.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``entries``, the greatest speed-up first and equal ones in the order of arrival, and
+        ``count``, how many of them the page holds.
+
+    Raises
+    ------
+    BenchmarkDatabankCapacityError
+        The store is beyond one of its budgets.
+    ValueError
+        The page is outside its bounds, or a stored line does not hold a JSON object.
     """
-    rows = load_databank(
-        path=path, limit=limit, offset=offset, max_bytes=max_bytes, max_records=max_records
-    )
+    require_page(limit, offset, max_records)
     entries: list[dict[str, Any]] = []
-    for row in rows:
+    for row in iterate_databank(
+        path or _DATABANK_FILE, max_bytes=max_bytes, max_records=max_records
+    ):
         if validate_submission(row):
             continue
         fastest = max(row["backends"], key=lambda b: b.get("speedup_over_python", 0.0))
@@ -331,4 +359,5 @@ def databank_leaderboard(
             }
         )
     entries.sort(key=lambda e: e["speedup"], reverse=True)
-    return {"count": len(entries), "entries": entries}
+    page = entries[offset : offset + limit]
+    return {"count": len(page), "entries": page}

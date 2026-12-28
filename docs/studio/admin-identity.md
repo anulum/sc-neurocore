@@ -181,8 +181,8 @@ over its individual byte budget returns `413`; a full store returns `507`
 without changing existing bytes. A contribution whose `speedup_over_python` is
 not a number, or that holds NaN or infinity, is refused with `400`; a stored row
 of this kind is left out of the leaderboard. Databank reads accept `limit`
-(1–1000, default 100) and `offset`; the leaderboard counts and orders the
-returned page.
+(1–1000, default 100) and `offset`; the leaderboard ranks every stored
+contribution, returns that page of the order and counts its entries.
 
 ## 3. Authenticate requests
 
