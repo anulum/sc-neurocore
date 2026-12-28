@@ -50,6 +50,8 @@ names, syntax and allowed operations. Omitted equation variables start at zero.
 An additional initial value declares a held state variable: it keeps its value
 between steps unless an authored reset changes it. The result records both
 equation and held states.
+Without a reset, add `# detection: crossing` to count one spike for each time the
+threshold is reached; otherwise every step above it counts.
 [ODE editor](../ode-editor.md) describes the syntax.
 
 Changing to ODE mode does not make every catalogue analysis available.

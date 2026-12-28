@@ -139,6 +139,7 @@ export function createStudioSessionAndShareActions(
       equations: s.equations,
       threshold: s.threshold,
       reset: s.reset,
+      detection: s.detection,
       modelParams: s.modelParams,
       odeParams: s.odeParams,
       odeInit: s.odeInit,

@@ -15,7 +15,7 @@ import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState,
   compilerVerilogLoadedState, compilerIRLoadedState, compilerSVLoadedState } from "../compilerStoreState";
 import { studioBusyRefusalState } from "../studioAnalysisState";
 import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
-import { readableEquations } from "../studioEquationText";
+import { readableEquations, statedDetection } from "../studioEquationText";
 import type { StudioState } from "./studioTypes";
 
 /** Compiler entry points sharing exclusive request ownership. */
@@ -76,7 +76,7 @@ function plan(state: StudioState, operation: Operation): CompilePlan {
         { route: "/api/models/compile", body: request }) };
   }
   const request = { equations: state.equations, threshold: state.threshold,
-    reset: state.reset, params: state.odeParams, init: state.odeInit };
+    reset: state.reset, ...statedDetection(state.detection), params: state.odeParams, init: state.odeInit };
   return { key: canonicalSealText({ operation, source: "ode", request }),
     execute: async () => {
       readableEquations(request);

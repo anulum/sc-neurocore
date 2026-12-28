@@ -40,6 +40,7 @@ import {
   modelFilterState,
   numberRecordEntryState,
   protocolState,
+  detectionState,
   resetState,
   sourceModeState,
   sweepParamState,
@@ -62,7 +63,7 @@ interface LaterEdits {
  * chosen from, the choices themselves, and the return to a model's defaults.
  */
 export type StudioWorkspaceActions = Pick<StudioStoreActions,
-  "setSourceMode" | "setEquations" | "setThreshold" | "setReset" | "setOdeParam" | "setOdeInit" |
+  "setSourceMode" | "setEquations" | "setThreshold" | "setReset" | "setDetection" | "setOdeParam" | "setOdeInit" |
   "setModelParam" | "setModelIntegrator" | "setModelQFormat" | "setDt" | "setDuration" | "setCurrent" |
   "setProtocol" | "setFrequencyHz" | "setSeed" | "setTrial" | "keepTrial" | "setActiveTab" | "setCandidateDraft" |
   "setModelFilter" | "setCompareModel" | "setSweepParam" | "setSweepParamY" | "loadTemplates" | "loadModels" |
@@ -343,6 +344,12 @@ export function createStudioWorkspaceActions(
   setReset: (r) => {
     edited("source");
     set({ ...resetState(r), ...compilerConfigurationInvalidatedState() });
+    get().autoSimulate();
+  },
+  setDetection: (d) => {
+    if (d === get().detection) return;
+    edited("source");
+    set({ ...detectionState(d), ...compilerConfigurationInvalidatedState() });
     get().autoSimulate();
   },
   setOdeParam: (key, value) => {

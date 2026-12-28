@@ -32,6 +32,7 @@ function config(
     odeParams: { C: 1, E_L: -65, tau_m: 10 },
     protocol: "constant",
     reset: "v = -65",
+    detection: "level",
     seed: null,
     selectedModelName: "SCLapicqueLIFNeuron",
     sourceMode: "model",
@@ -55,6 +56,7 @@ describe("the experiment key", () => {
       selectedModelName: written.selectedModelName,
       seed: written.seed,
       reset: written.reset,
+      detection: written.detection,
       protocol: written.protocol,
       odeParams: written.odeParams,
       odeInit: written.odeInit,
@@ -83,10 +85,16 @@ describe("the experiment key", () => {
     ["the equations", config({ equations: ["dv/dt = -v"] })],
     ["the threshold", config({ threshold: "v > -40" })],
     ["the reset", config({ reset: "v = -70" })],
+    ["the way of counting spikes", config({ detection: "crossing" })],
     ["an ODE parameter", config({ odeParams: { C: 2, E_L: -65, tau_m: 10 } })],
     ["an initial value", config({ odeInit: { v: -70 } })],
   ])("changes when %s changes", (_label, changed) => {
     expect(studioExperimentKey(changed)).not.toBe(studioExperimentKey(config()));
+  });
+
+  it("is the one from before there was a choice, where every step above the threshold counts", () => {
+    // Results that a project has kept belong to their experiment by this key.
+    expect(studioExperimentKey(config())).not.toContain("detection");
   });
 
   it("changes when a field of the inactive branch changes", () => {

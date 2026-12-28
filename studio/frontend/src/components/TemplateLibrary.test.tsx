@@ -93,7 +93,7 @@ async function choose(name: string): Promise<void> {
 beforeEach(async () => {
   // Nothing of a template is on the page yet.
   useStudioStore.setState({ sourceMode: "ode", ...settledEquationsState({
-    ...get(), equations: ["dv/dt = 1"], threshold: "", reset: "", odeParams: {}, odeInit: { v: 0 },
+    ...get(), equations: ["dv/dt = 1"], threshold: "", reset: "", detection: "level", odeParams: {}, odeInit: { v: 0 },
   }) });
   asked = 0;
   host = document.body.appendChild(document.createElement("div"));
@@ -120,8 +120,8 @@ afterAll(async () => {
 
 /** What a run is built from. */
 const experiment = () => {
-  const { sourceMode, equations, threshold, reset, odeParams, odeInit, dt, duration, current, protocol, seed, trial } = get();
-  return { sourceMode, equations, threshold, reset, odeParams, odeInit, dt, duration, current, protocol, seed, trial };
+  const { sourceMode, equations, threshold, reset, detection, odeParams, odeInit, dt, duration, current, protocol, seed, trial } = get();
+  return { sourceMode, equations, threshold, reset, detection, odeParams, odeInit, dt, duration, current, protocol, seed, trial };
 };
 
 describe("the list", () => {

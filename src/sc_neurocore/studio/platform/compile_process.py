@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio compiler process task
+# SC-NeuroCore — Studio compiler process task
 
 """Importable process task for the Studio compiler endpoint."""
 
@@ -17,6 +17,11 @@ from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.compile_traceability import build_compile_traceability
 from sc_neurocore.studio.compile_work_bound import refuse_compile_work_over_bound
+from sc_neurocore.studio.event_detection import (
+    DEFAULT_EVENT_DETECTION,
+    EventDetection,
+    read_event_detection,
+)
 from sc_neurocore.studio.platform.action_evidence import (
     write_studio_action_evidence_manifest,
 )
@@ -59,6 +64,7 @@ def run_compile_process_task(
             init=request.init,
             module_name=request.module_name,
             verilog=verilog,
+            detection=request.detection,
         ).to_public_dict(),
         "module_name": request.module_name,
         "verilog": verilog,
@@ -112,6 +118,7 @@ def compile_equation_payload(payload: Mapping[str, object]) -> tuple[EquationCom
         params=request.params,
         init=request.init,
         module_name=request.module_name,
+        detection=request.detection,
     )
     return request, verilog
 
@@ -128,6 +135,7 @@ class EquationCompileRequest:
         params: dict[str, float] | None,
         init: dict[str, float] | None,
         module_name: str,
+        detection: EventDetection = DEFAULT_EVENT_DETECTION,
     ) -> None:
         self.equations = equations
         self.threshold = threshold
@@ -135,16 +143,19 @@ class EquationCompileRequest:
         self.params = params
         self.init = init
         self.module_name = module_name
+        self.detection = detection
 
 
 def _compile_request_from_payload(payload: Mapping[str, object]) -> EquationCompileRequest:
+    reset = _optional_string_field(payload, "reset")
     return EquationCompileRequest(
         equations=_string_list_field(payload, "equations"),
         threshold=_optional_string_field(payload, "threshold"),
-        reset=_optional_string_field(payload, "reset"),
+        reset=reset,
         params=_optional_float_mapping_field(payload, "params"),
         init=_optional_float_mapping_field(payload, "init"),
         module_name=_string_field(payload, "module_name", default="sc_neuron"),
+        detection=read_event_detection(payload.get("detection"), reset),
     )
 
 

@@ -30,6 +30,7 @@
 
 import type { AnalysisJobKind } from "./api/types";
 import { canonicalSealText } from "./evidenceSeal";
+import { statedDetection } from "./studioEquationText";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 import { precisionFormat, type StudioSimulationConfigInput } from "./studioSimulationConfig";
 
@@ -58,6 +59,7 @@ export function studioExperimentKey(input: StudioSimulationConfigInput): string 
     odeParams: input.odeParams,
     protocol: input.protocol,
     reset: input.reset,
+    ...statedDetection(input.detection),
     seed: input.seed,
     selectedModelName: input.selectedModelName,
     sourceMode: input.sourceMode,

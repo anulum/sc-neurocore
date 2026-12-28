@@ -11,7 +11,7 @@ import { defaultEquationIrConfiguration } from "./equationIrConfig";
 
 /** The equations of an experiment with all that belongs to them alone. */
 export type StudioEquationWork = Pick<StudioProjectSnapshotInput,
-  "equations" | "threshold" | "reset" | "odeParams" | "odeInit" | "equationIrConfig">;
+  "equations" | "threshold" | "reset" | "detection" | "odeParams" | "odeInit" | "equationIrConfig">;
 
 /** What the page holds to tell a reader's own unsaved equations from all others. */
 export interface StudioSettledEquations {
@@ -26,8 +26,8 @@ export interface StudioSettledEquations {
  * @returns The equations with what belongs to them, by reference.
  */
 export function studioEquationWork(source: StudioEquationWork): StudioEquationWork {
-  const { equations, threshold, reset, odeParams, odeInit, equationIrConfig } = source;
-  return { equations, threshold, reset, odeParams, odeInit, equationIrConfig };
+  const { equations, threshold, reset, detection, odeParams, odeInit, equationIrConfig } = source;
+  return { equations, threshold, reset, detection, odeParams, odeInit, equationIrConfig };
 }
 
 /**
@@ -41,6 +41,7 @@ export function studioEquationWork(source: StudioEquationWork): StudioEquationWo
 export function freshEquationWork(): StudioEquationWork {
   return {
     equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], threshold: "v > -50", reset: "v = -65",
+    detection: "level",
     odeParams: { E_L: -65, tau_m: 20, C: 10 }, odeInit: { v: -65 }, equationIrConfig: defaultEquationIrConfiguration(),
   };
 }

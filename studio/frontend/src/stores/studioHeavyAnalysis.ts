@@ -81,6 +81,7 @@ export function simulationConfigInput(s: StudioState): StudioSimulationConfigInp
     equations: s.equations,
     threshold: s.threshold,
     reset: s.reset,
+    detection: s.detection,
     odeParams: s.odeParams,
     odeInit: s.odeInit,
     dt: s.dt,

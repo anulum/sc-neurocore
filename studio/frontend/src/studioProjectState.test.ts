@@ -56,6 +56,7 @@ function snapshot(): StudioProjectStateSnapshot {
     equations: ["dv/dt = -v / tau"],
     threshold: "v > 1",
     reset: "v = 0",
+    detection: "level",
     odeParams: { tau: 10 },
     odeInit: { v: 0 },
     equationIrConfig: defaultEquationIrConfiguration(),
@@ -131,6 +132,15 @@ describe("Studio project state helpers", () => {
         expect(studioProjectSaveState(studioProjectRestoreState(restored))).toEqual(saved);
       }
     }
+  });
+
+  it("keeps how spikes are counted, and reads a project from before there was a choice as it was counted", () => {
+    const reopened = (state: unknown) => studioProjectStateFromLoadResponse({ state }, fallbackTrainingConfig).detection;
+    const saved = studioProjectSaveState({ ...snapshot(), reset: "", detection: "crossing" });
+    expect(reopened(saved)).toBe("crossing");
+    const { detection, ...earlier } = saved;
+    expect([detection, reopened(earlier), reopened({ ...earlier, detection: null })]).toEqual(["crossing", "level", "level"]);
+    expect(() => reopened({ ...earlier, detection: "edge" })).toThrow("in a way that is not known here");
   });
 
   it("takes equations and rules over several lines as they are stored, without a remark among the equations", () => {
@@ -254,6 +264,7 @@ describe("Studio project state helpers", () => {
       equations: [],
       threshold: "",
       reset: "",
+      detection: "level",
       odeParams: {},
       odeInit: {},
       selectedModelName: "",

@@ -59,6 +59,12 @@ from sc_neurocore.neurons.seed_domain import (
 )
 from sc_neurocore.neurons.universal_dsl import load_schema
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.event_detection import (
+    EventDetection,
+    EventDetectionRefusal,
+    read_event_detection,
+    stated_detection,
+)
 from sc_neurocore.studio.model_run_contract import (
     CATALOGUE_CURRENT_DEFAULTS,
     DEFAULT_CATALOGUE_CURRENT,
@@ -101,6 +107,7 @@ MODEL_REQUEST_FIELDS = (
 ODE_REQUEST_FIELDS = (
     "equations",
     "threshold",
+    "detection",
     "reset",
     "params",
     "init",
@@ -658,6 +665,15 @@ def _reading(field: str) -> Iterator[None]:
         raise ExperimentRejected(field=field, reason=str(refusal)) from refusal
 
 
+def _event_rule(request: Mapping[str, Any]) -> EventDetection:
+    """Return the event rule of an equation request."""
+    with _reading("reset"):
+        try:
+            return read_event_detection(request.get("detection"), request.get("reset"))
+        except EventDetectionRefusal as refusal:
+            raise ExperimentRejected(field="detection", reason=str(refusal)) from refusal
+
+
 def _equation_variables(equations: list[str]) -> list[str]:
     """Return the variables of the equations under the names that they read."""
     with _reading("equations"):
@@ -703,6 +719,7 @@ def _validate_ode_trial(request: Mapping[str, Any]) -> None:
     if not equations:
         raise ExperimentRejected(field="equations", reason="at least one equation is required")
     _equation_variables(equations)
+    _event_rule(request)
     _ode_randomness_kind(
         equations, request.get("threshold"), request.get("reset"), request.get("seed")
     )
@@ -826,7 +843,7 @@ def resolve_ode_experiment(
     ------
     ExperimentRejected
         A field that no equation run uses, an unparsable equation, two names that an
-        equation reads as one, a seed on noise-free equations, no complete step or an
+        equation reads as one, crossings asked for beside a reset, a seed on noise-free equations, no complete step or an
         oversized run.
     """
     max_steps = _experiment_limit(max_steps)
@@ -834,6 +851,7 @@ def resolve_ode_experiment(
     equations = list(request.get("equations") or [])
     threshold = request.get("threshold") or None
     reset = request.get("reset") or None
+    detection = _event_rule(request)
     params = _named_values(request, "params", "parameter")
     init = _named_values(request, "init", "state")
     dt = float(request.get("dt", STUDIO_DEFAULT_DT_MS))
@@ -897,9 +915,15 @@ def resolve_ode_experiment(
             "equations": equations,
             "threshold": threshold,
             "reset": reset,
+            **stated_detection(detection),
             "variables": variables,
             "equation_sha256": _sha256_json(
-                {"equations": equations, "threshold": threshold, "reset": reset}
+                {
+                    "equations": equations,
+                    "threshold": threshold,
+                    "reset": reset,
+                    **stated_detection(detection),
+                }
             ),
         },
         "numerical": {
@@ -941,6 +965,7 @@ def resolve_ode_experiment(
         "seed": effective_seed,
         "max_steps": max_steps,
         "legacy_clock": legacy_clock,
+        "detection": detection,
     }
     return _finish(
         source="ode",

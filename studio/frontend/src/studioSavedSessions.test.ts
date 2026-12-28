@@ -32,6 +32,7 @@ describe("Studio saved-session snapshots", () => {
     odeParams: { tau: 20 },
     protocol: "constant",
     reset: "v = -65",
+    detection: "level",
     selectedModelName: "lif",
     sourceMode: "model",
     threshold: "v > -50",
@@ -60,6 +61,7 @@ describe("Studio saved-session snapshots", () => {
       odeParams: { tau: 20 },
       protocol: "constant",
       reset: "v = -65",
+      detection: "level",
       selectedModelName: "lif",
       sourceMode: "model",
       threshold: "v > -50",
@@ -85,6 +87,12 @@ describe("Studio saved-session snapshots", () => {
       odeInit: { v: -64 },
       sourceMode: "ode",
     });
+  });
+
+  it("keeps how spikes are counted, and refuses a way that is not known", () => {
+    const kept = studioSavedSessionState({ ...demoInput, reset: "", detection: "crossing" });
+    expect(studioSavedSessionRestoreState(kept).detection).toBe("crossing");
+    expect(() => studioSavedSessionRestoreState({ ...kept, detection: "edge" })).toThrow("in a way that is not known here");
   });
 
   it("takes equations and rules over several lines as they are stored, without a remark among the equations", () => {
@@ -122,6 +130,7 @@ describe("Studio saved-session snapshots", () => {
       odeParams: { keep: 2 },
       protocol: "constant",
       reset: "",
+      detection: "level",
       selectedModelName: "",
       sourceMode: "model",
       threshold: "",

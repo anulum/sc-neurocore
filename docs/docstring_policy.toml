@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6742
+expected_file_count = 6746
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -613,6 +613,10 @@ path = "src/sc_neurocore/stochastic_doctor/__init__.py"
 rationale = "Load the optional native extension for the health checks of bitstreams."
 
 [[file]]
+path = "src/sc_neurocore/studio/api/cosim.py"
+rationale = "The co-simulation route names its refusals and carries the event rule of the equations."
+
+[[file]]
 path = "src/sc_neurocore/studio/api/decisions.py"
 rationale = "Decide on requests in worker threads, because a decision waits for its audit row."
 
@@ -627,6 +631,10 @@ rationale = "The append that Studio's comments and benchmark results share; a re
 [[file]]
 path = "src/sc_neurocore/studio/behavior_probe.py"
 rationale = "Measured behaviour facet: probe a model across a current sweep."
+
+[[file]]
+path = "src/sc_neurocore/studio/event_detection.py"
+rationale = "One reader of the event rule for runs, analyses, the compiler and stored documents of Studio."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/audit_log_lock.py"
@@ -713,6 +721,10 @@ path = "tests/module_reload.py"
 rationale = "Keep class identities when a test reloads a module"
 
 [[file]]
+path = "tests/studio_templates_support.py"
+rationale = "Fields that every equation template of Studio states."
+
+[[file]]
 path = "tests/test_bridges/test_photonic_noc_contracts.py"
 rationale = "Limits of the photonic bridge"
 
@@ -727,6 +739,10 @@ rationale = "Drift, seeds and bounds of the learning layer"
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"
 rationale = "What the repetition code corrects and refuses"
+
+[[file]]
+path = "tests/test_studio_event_detection.py"
+rationale = "A template without a reset gives one spike per crossing from the page to the replay."
 
 [[file]]
 path = "tests/test_studio_templates_hodgkin_huxley_rates.py"

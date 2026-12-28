@@ -37,7 +37,6 @@ from sc_neurocore.studio.experiment_spec import (
     ODE_REQUEST_FIELDS,
     ExperimentRejected,
     resolve_experiment,
-    run_experiment,
     run_model_analysis_sample,
 )
 from sc_neurocore.studio.replay_pack import build_replay_pack
@@ -55,14 +54,11 @@ Helper = Callable[[Mapping[str, Any]], object]
 
 
 @pytest.mark.parametrize("helper", [resolve_experiment, build_replay_pack])
-@pytest.mark.parametrize(
-    ("field", "value"), [("detection", "crossing"), ("method", "rk4"), ("substeps", 2)]
-)
+@pytest.mark.parametrize(("field", "value"), [("method", "rk4"), ("substeps", 2)])
 def test_an_option_that_no_run_uses_is_refused_by_its_name(
     helper: Helper, field: str, value: object
 ) -> None:
-    """The state never crosses its threshold, so a dropped option would give four wrong spikes."""
-    assert run_experiment(resolve_experiment(HELD_STATE))["spike_count"] == 4
+    """An option of the typed equation document is not dropped without a word."""
     with pytest.raises(ExperimentRejected) as refusal:
         helper({**HELD_STATE, field: value})
     assert refusal.value.field == field
@@ -98,6 +94,7 @@ def test_every_field_of_the_contract_is_accepted() -> None:
     equations: dict[str, Any] = {
         **HELD_STATE,
         "equations": ["dv/dt = -a * v + 0 * xi"],
+        "detection": "level",
         "reset": "v = 0",
         "params": {"a": 0.1},
         "protocol": "sine",

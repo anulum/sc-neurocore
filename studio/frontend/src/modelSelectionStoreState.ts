@@ -16,6 +16,8 @@
  * rather than trusting the shape.
  */
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
+import { defaultEquationIrConfiguration } from "./equationIrConfig";
+import { storedEventDetection } from "./studioEquationText";
 import {
   freshEquationWork, settledEquationsState, type StudioEquationWork, type StudioSettledEquations,
 } from "./studioEquationWork";
@@ -223,10 +225,15 @@ type LibraryEquations = Omit<StudioEquationWork, "equationIrConfig">
  */
 function libraryEquationsState(stated: LibraryEquations): LibraryEquationsStatePatch {
   const { current, dt, duration, protocol, ...equations } = stated;
+  const { model, ...compiler } = defaultEquationIrConfiguration();
   return {
     ...formerResultsClearedState(), ...NO_MODEL, ...UNSTATED_RUN_SETTINGS,
     // Units and compiler settings belong to the variables they were given for.
-    ...settledEquationsState({ ...freshEquationWork(), ...equations }),
+    // The typed compiler begins with the entry's own way of counting spikes, so that its module counts as the run does.
+    ...settledEquationsState({
+      ...freshEquationWork(), ...equations,
+      equationIrConfig: { ...compiler, model: { ...model, detection: equations.detection } },
+    }),
     current, dt, duration, protocol, modelQFormat: DEFAULT_PRECISION_Q_FORMAT,
     // A seed is refused for equations that draw no noise, so one of the work before must not stay.
     seed: null, sourceMode: "ode",
@@ -240,10 +247,10 @@ function libraryEquationsState(stated: LibraryEquations): LibraryEquationsStateP
  * @returns The patch.
  */
 export function templateSelectedState(template: NeuronTemplate): TemplateSelectedStatePatch {
-  const { current, dt, duration, threshold, reset } = template;
+  const { current, dt, duration, threshold, reset, detection } = template;
   return {
     ...libraryEquationsState({
-      current, dt, duration, threshold, reset, protocol: "constant",
+      current, dt, duration, threshold, reset, detection, protocol: "constant",
       equations: [...template.equations], odeInit: { ...template.init }, odeParams: { ...template.params },
     }),
     error: null,
@@ -262,7 +269,7 @@ export type TemplateWork = StudioEquationWork & Pick<StudioSimulationConfigInput
  */
 function templateWorkText(work: TemplateWork): string {
   const values = [work.odeParams, work.odeInit].map((held) => Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)));
-  return JSON.stringify([work.sourceMode, work.equations, work.threshold, work.reset, work.dt, work.duration,
+  return JSON.stringify([work.sourceMode, work.equations, work.threshold, work.reset, work.detection, work.dt, work.duration,
     work.current, work.protocol, String(work.seed), work.trial, work.equationIrConfig, ...values]);
 }
 
@@ -459,6 +466,7 @@ function odePresetState(preset: Record<string, unknown>): OdePresetSelectedState
     protocol: stringValue(preset.protocol, "constant"),
     reset: stringValue(preset.reset, ""),
     threshold: stringValue(preset.threshold, ""),
+    detection: storedEventDetection(preset.detection),
   });
 }
 

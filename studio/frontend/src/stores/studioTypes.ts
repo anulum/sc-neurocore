@@ -54,6 +54,7 @@ import type { ModelOpening } from "../studioAnalysisState";
 import type { StudioResultInputs } from "../studioResultInputs";
 import type { StudioReviewDraft, StudioReviewDrafts, StudioReviewRefusal } from "../studioReviewDiscussion";
 import type { StudioStageFailure } from "./studioStageFailure";
+import type { EventDetection } from "../studioEquationText";
 import type { StudioSettledEquations } from "../studioEquationWork";
 
 /** A template or an example that is to be opened once the reader has decided about their own equations. */
@@ -99,6 +100,7 @@ export interface StudioState extends StudioSettledEquations {
   equations: string[];
   threshold: string;
   reset: string;
+  detection: EventDetection;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
   equationIrConfig: EquationIrConfiguration;
@@ -395,6 +397,7 @@ export interface StudioState extends StudioSettledEquations {
   setEquations: (eqs: string[]) => void;
   setThreshold: (t: string) => void;
   setReset: (r: string) => void;
+  setDetection: (d: EventDetection) => void;
   setOdeParam: (key: string, value: number) => void;
   setOdeInit: (key: string, value: number) => void;
   setEquationIrConfig: (config: EquationIrConfiguration) => void;

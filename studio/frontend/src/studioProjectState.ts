@@ -26,7 +26,7 @@ import { readEventTrainingData, type EventTrainingData } from "./studioEventTrai
 import { readTrainingPreregistration } from "./trainingPreregistration";
 import { readTrainingModelKind, readTrainingTargetProfile } from "./trainingRequest";
 import { StudioRequestError } from "./api/client";
-import { storedEquations } from "./studioEquationText";
+import { type EventDetection, storedEquations, storedEventDetection } from "./studioEquationText";
 import type {
   DeletedProjectSummary,
   PopulationNode,
@@ -71,6 +71,7 @@ export interface StudioProjectSnapshotInput extends StudioGraphWorkspaceInput, S
   equations: string[];
   threshold: string;
   reset: string;
+  detection: EventDetection;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
   equationIrConfig: EquationIrConfiguration;
@@ -175,6 +176,7 @@ export function studioProjectSaveState(input: StudioProjectSnapshotInput): Studi
     equations: input.equations,
     threshold: input.threshold,
     reset: input.reset,
+    detection: input.detection,
     odeParams: input.odeParams,
     odeInit: input.odeInit,
     equationIrConfig: readEquationIrConfiguration(input.equationIrConfig),
@@ -416,6 +418,7 @@ export function studioProjectStateFromLoadResponse(
     equations: storedEquations(stringArrayValue(state.equations)),
     threshold: stringValue(state.threshold, ""),
     reset: stringValue(state.reset, ""),
+    detection: storedEventDetection(state.detection),
     odeParams: numberRecordValue(state.odeParams),
     odeInit: numberRecordValue(state.odeInit),
     equationIrConfig: readEquationIrConfiguration(state.equationIrConfig),

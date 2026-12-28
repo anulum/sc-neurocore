@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for Studio neuron ODE templates
 
+"""Keys that every Studio template must have, and the names that its test files share."""
+
 from __future__ import annotations
 
 import pytest
@@ -17,6 +19,7 @@ REQUIRED_KEYS = {
     "description",
     "equations",
     "threshold",
+    "detection",
     "reset",
     "params",
     "init",

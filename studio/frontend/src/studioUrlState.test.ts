@@ -24,6 +24,7 @@ const input: StudioShareUrlInput = {
   equations: ["dv/dt = -v / tau"],
   threshold: "v > 1",
   reset: "v = 0",
+  detection: "level",
   modelParams: { tau: 10 },
   odeParams: { tau: 20 },
   odeInit: { v: 0 },
@@ -48,6 +49,10 @@ describe("Studio share URL state codec", () => {
       c: 10,
       pr: "constant",
     });
+  });
+
+  it("names how spikes are counted only where it is not by every step", () => {
+    expect(studioShareUrlPayload({ ...input, detection: "crossing" }).dn).toBe("crossing");
   });
 
   it("uses ODE parameters when sharing an ODE-mode state", () => {

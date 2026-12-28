@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio compile traceability
+# SC-NeuroCore — Studio compile traceability
 
 """Path-free source-to-RTL traceability contracts for Studio compile results."""
 
@@ -18,6 +18,11 @@ from dataclasses import dataclass
 from typing import TypeAlias, cast
 
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.event_detection import (
+    DEFAULT_EVENT_DETECTION,
+    EventDetection,
+    stated_detection,
+)
 from sc_neurocore.studio.evidence_classification import (
     StudioEvidenceClassification,
     StudioEvidenceStatus,
@@ -62,6 +67,8 @@ class StudioCompileTraceability:
         Terminal status for this compile traceability object.
     source_payload_override : dict[str, JsonValue] | None, default=None
         Optional path-free payload for non-ODE sources such as catalogue models.
+    detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+        Event rule of the compiled equations, stated only where it is not level.
     """
 
     equations: tuple[str, ...]
@@ -76,6 +83,7 @@ class StudioCompileTraceability:
     evidence_classification: StudioEvidenceClassification = "compile"
     status: StudioEvidenceStatus = "completed"
     source_payload_override: dict[str, JsonValue] | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the public, path-free traceability payload."""
@@ -85,6 +93,7 @@ class StudioCompileTraceability:
             "params": cast(dict[str, JsonValue], self.params),
             "reset": self.reset,
             "threshold": self.threshold,
+            **stated_detection(self.detection),
         }
         output_payload: dict[str, JsonValue] = {
             "language": self.output_language,
@@ -116,6 +125,7 @@ def build_compile_traceability(
     init: FloatMap | None,
     module_name: str,
     verilog: str,
+    detection: EventDetection = DEFAULT_EVENT_DETECTION,
 ) -> StudioCompileTraceability:
     """Build path-free traceability for an equation-to-RTL compile result.
 
@@ -135,6 +145,8 @@ def build_compile_traceability(
         RTL module name requested by the operator.
     verilog : str
         Generated Verilog/SystemVerilog source.
+    detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+        Event rule that the equations were compiled with.
 
     Returns
     -------
@@ -156,6 +168,7 @@ def build_compile_traceability(
         init=dict(init or {}),
         module_name=module_name,
         verilog=verilog,
+        detection=detection,
     )
 
 

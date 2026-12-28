@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio simulation input state helpers
 import type { ModelParameters } from "./modelInputs";
 import type { SimulationSeedInput } from "./simulationSeed";
+import type { EventDetection } from "./studioEquationText";
 
 /**
  * The state patches that change what an experiment *is*, before it is run.
@@ -46,6 +47,11 @@ export interface StudioThresholdStatePatch {
 /** The post-spike reset expression changed. */
 export interface StudioResetStatePatch {
   reset: string;
+}
+
+/** Which steps count as a spike changed. */
+export interface StudioDetectionStatePatch {
+  detection: EventDetection;
 }
 
 /**
@@ -161,6 +167,16 @@ export function thresholdState(threshold: string): StudioThresholdStatePatch {
  */
 export function resetState(reset: string): StudioResetStatePatch {
   return { reset };
+}
+
+/**
+ * Set which steps count as a spike.
+ *
+ * @param detection - The way of counting.
+ * @returns The patch.
+ */
+export function detectionState(detection: EventDetection): StudioDetectionStatePatch {
+  return { detection };
 }
 
 /**

@@ -57,6 +57,42 @@ equation or a start value. `I` is the input current, and no parameter or
 variable may take that name. A parameter may not have the name of a variable
 either, because an equation reads only one value under a name.
 
+## Which Steps Count as a Spike
+
+The threshold is checked once after every step. A model with a reset leaves the
+threshold on the same step, so each such step is one spike. A model without a
+reset, such as Hodgkin-Huxley or FitzHugh-Nagumo, stays above its threshold for
+many steps in one spike. The line `# detection:` says how these are counted:
+
+```text
+dv/dt = v - v**3 / 3 - w + I
+dw/dt = 0.08 * (v + 0.7 - 0.8 * w)
+# threshold: v > 1.0
+# reset: (none)
+# detection: crossing
+```
+
+| Rule | What counts |
+|------|-------------|
+| `level` | every step on which the threshold holds |
+| `crossing` | a step on which the threshold holds and did not hold on the step before |
+
+By `level`, half the time step doubles the number of spikes of a model without a
+reset. By `crossing` it stays the same. A state that begins above the threshold
+has not crossed it.
+
+The Hodgkin-Huxley and FitzHugh-Nagumo templates count by `crossing`, every other
+template by `level`. Equations that you write yourself count by `level` until the
+text says otherwise. So does a project, a session or a replay pack that was saved
+before there was a choice, which keeps its results. The editor shows the rule of
+such a model without a reset; change the line to count its crossings.
+
+`crossing` beside a reset is refused, because it would have no effect there. The
+rule goes with the equations into every run and analysis, the precision
+comparison, the compiled module, exports, replay packs and share links. The typed
+compiler in the **IR** tab has an **Event detection** setting of its own; a template
+sets it to the template's rule.
+
 ## Parameter Recognition
 
 The tokeniser matches common neuroscience parameter naming conventions:
@@ -80,14 +116,17 @@ note below the editor says where the text and the next run part:
 - **A line that is not an equation**, such as `dw/dT = -w`, is named by its
   place and quoted. Nothing is run, compiled, exported or saved until it is
   corrected or begins with `#`. The same holds for a text without any equation.
-- **A second line for one variable, for the threshold or for the reset** is named
-  as well, and holds up the same work until each has one.
+- **A second line for one variable, for the threshold, the reset or the detection**
+  is named as well, and holds up the same work until each has one.
+- **A detection that is neither `level` nor `crossing`**, or `crossing` beside a
+  reset, holds up the same work too.
 - **A rule the text does not state** still applies as it was before, and the
-  note shows it. Write `# threshold: (none)` or `# reset: (none)` to remove it.
+  note shows it. Write `# threshold: (none)` or `# reset: (none)` to remove it, and
+  `# detection: level` to go back to counting every step.
 
 Remarks are for the person at the editor. A project or session keeps the
-equations, the threshold and the reset, not the remarks and blank lines around
-them. Opening a project shows that project's own text and ends an unsaved one.
+equations, the threshold, the reset and the detection, not the remarks and blank
+lines around them. Opening a project shows that project's own text and ends an unsaved one.
 
 A project that a script has written may hold a line break inside an equation, a
 threshold or a reset. Earlier versions may have used only the first line of such

@@ -29,6 +29,7 @@ const input: StudioSimulationConfigInput = {
   equations: ["dv/dt = -(v - e_l) / tau + i"],
   threshold: "v > -50",
   reset: "v = -65",
+  detection: "level",
   odeParams: { tau: 20, e_l: -65 },
   odeInit: { v: -65 },
   dt: 0.1,
@@ -102,6 +103,16 @@ describe("Studio simulation request builders", () => {
     expect(studioOtherModelConfig(page, "poisson", true)).toEqual({ ...other, model_name: "poisson", seed: 7 });
     // Whatever a single run states, this one states too.
     expect(Object.keys(studioOtherModelConfig(page, "poisson", true))).toEqual(Object.keys(studioSimulationConfig(page)));
+  });
+
+  it("states how spikes are counted only where it is not by every step", () => {
+    const crossing = { ...input, sourceMode: "ode", reset: "", detection: "crossing" } as const;
+    expect(studioSimulationConfig(crossing)).toMatchObject({ detection: "crossing", reset: null });
+    expect(studioPrecisionRequest(crossing)).toMatchObject({ detection: "crossing" });
+    expect(studioSimulationConfig({ ...input, detection: "crossing" })).not.toHaveProperty("detection");
+    for (const request of [studioSimulationConfig({ ...input, sourceMode: "ode" }), studioPrecisionRequest(input)]) {
+      expect(request).not.toHaveProperty("detection");
+    }
   });
 
   it("normalizes blank ODE threshold and reset fields to null for simulation", () => {

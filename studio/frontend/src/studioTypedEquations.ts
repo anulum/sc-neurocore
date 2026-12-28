@@ -7,7 +7,7 @@
 // SC-NeuroCore — carries a typed equation text into the store and remembers what it was handed over as
 
 import type { StudioState } from "./stores/studioTypes";
-import { readEquationText } from "./studioEquationText";
+import { type EventDetection, readEquationText } from "./studioEquationText";
 
 /** The last text a person typed, and what the store holds since. */
 export interface TypedEquations {
@@ -16,6 +16,7 @@ export interface TypedEquations {
   equations: readonly string[] | null;
   threshold: string;
   reset: string;
+  detection: EventDetection;
 }
 
 /**
@@ -33,10 +34,14 @@ export function carryTypedEquations(
 ): void {
   if (value === undefined) return;
   const read = readEquationText(value), before = get();
-  const next = { text: value, threshold: read.threshold ?? before.threshold, reset: read.reset ?? before.reset };
+  const next = {
+    text: value, threshold: read.threshold ?? before.threshold, reset: read.reset ?? before.reset,
+    detection: read.detection ?? before.detection,
+  };
   typed.current = { ...next, equations: null };
   before.setEquations(read.equations);
   before.setThreshold(next.threshold);
   before.setReset(next.reset);
+  before.setDetection(next.detection);
   typed.current = { ...next, equations: get().equations };
 }

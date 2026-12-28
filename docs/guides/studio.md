@@ -530,6 +530,10 @@ dv/dt = -(v - E_L) / tau_m + I / C
 ```
 
 Five built-in templates: LIF, Izhikevich, AdEx, Hodgkin-Huxley, FitzHugh-Nagumo.
+The last two have no reset. They carry the line `# detection: crossing` and count
+one spike for each time the voltage reaches the threshold. Without it, every step
+above the threshold counts. See
+[Which Steps Count as a Spike](../studio/ode-editor.md#which-steps-count-as-a-spike).
 
 ## Analysis Views
 

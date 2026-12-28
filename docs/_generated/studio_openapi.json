@@ -493,6 +493,15 @@
             "title": "Current",
             "type": "number"
           },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "dt": {
             "default": 0.1,
             "title": "Dt",
@@ -749,6 +758,15 @@
         "additionalProperties": false,
         "description": "Request body for equation-to-SystemVerilog compilation.",
         "properties": {
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "equations": {
             "items": {
               "type": "string"
@@ -1068,6 +1086,15 @@
         "additionalProperties": false,
         "description": "Direct RTL export with its historical default module name.",
         "properties": {
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "equations": {
             "items": {
               "type": "string"
@@ -1423,6 +1450,15 @@
       "FICurveRequest": {
         "description": "Constant-current firing-rate sweep sharing one resolved trial across levels.",
         "properties": {
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "dt": {
             "default": 0.1,
             "exclusiveMinimum": 0.0,
@@ -1682,6 +1718,15 @@
             "exclusiveMinimum": 0.0,
             "title": "Depth",
             "type": "number"
+          },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
           },
           "dt": {
             "default": 0.1,
@@ -1978,6 +2023,15 @@
             "default": 10.0,
             "title": "Current",
             "type": "number"
+          },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
           },
           "dt": {
             "anyOf": [
@@ -3078,6 +3132,15 @@
             "title": "Current",
             "type": "number"
           },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "dt": {
             "default": 0.1,
             "exclusiveMinimum": 0.0,
@@ -3208,6 +3271,15 @@
             "default": 10.0,
             "title": "Current",
             "type": "number"
+          },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
           },
           "dt": {
             "default": 0.1,
@@ -3924,6 +3996,15 @@
             "title": "Current",
             "type": "number"
           },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
+          },
           "dt": {
             "default": 0.1,
             "title": "Dt",
@@ -4068,6 +4149,15 @@
             "default": 0.0,
             "title": "Current",
             "type": "number"
+          },
+          "detection": {
+            "default": "level",
+            "enum": [
+              "level",
+              "crossing"
+            ],
+            "title": "Detection",
+            "type": "string"
           },
           "dt": {
             "default": 0.1,

@@ -9,11 +9,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  brokenEquationText, equationProblem, equationText, readableEquations, readEquationText, requireStudioEquations, storedEquations,
+  brokenEquationText, equationProblem, equationText, readableEquations, readEquationText, requireStudioEquations,
+  statedDetection, storedEquations, storedEventDetection, unknownDetection,
 } from "./studioEquationText";
 
 /** What a text says that states nothing at all. */
-const NOTHING = { equations: [], unread: [], doubled: [], threshold: null, reset: null };
+const NOTHING = { equations: [], unread: [], doubled: [], threshold: null, reset: null, detection: null };
 /** The ways to end a line that the editor knows. */
 const ENDS = ["\n", "\r\n", "\r"];
 
@@ -23,9 +24,31 @@ const problem = (equations: readonly string[]) => equationProblem({ equations })
 describe("reading a text", () => {
   it("reads back what it wrote, with and without rules", () => {
     const equations = ["dv/dt = -v / 10 + I", "dw/dt = -w"];
-    expect(readEquationText(equationText(equations, "v > 1", "v = 0; w = w + 1")))
+    expect(readEquationText(equationText(equations, "v > 1", "v = 0; w = w + 1", "level")))
       .toEqual({ ...NOTHING, equations, threshold: "v > 1", reset: "v = 0; w = w + 1" });
-    expect(readEquationText(equationText(equations, "", ""))).toEqual({ ...NOTHING, equations, threshold: "", reset: "" });
+    expect(readEquationText(equationText(equations, "", "", "level"))).toEqual({ ...NOTHING, equations, threshold: "", reset: "" });
+  });
+
+  it("writes how spikes are counted where no reset ends one, and reads it back", () => {
+    const lines = (threshold: string, reset: string, detection: "level" | "crossing") =>
+      equationText(["dv/dt = 1"], threshold, reset, detection).split("\n").slice(4);
+    expect(lines("v > 1", "v = 0", "level")).toEqual([]);
+    expect(lines("", "", "level")).toEqual([]);
+    expect(lines("v > 1", "", "level")).toEqual(["# detection: level"]);
+    expect(lines("v > 1", "", "crossing")).toEqual(["# detection: crossing"]);
+    expect(lines("v > 1", "v = 0", "crossing")).toEqual(["# detection: crossing"]);
+    for (const detection of ["level", "crossing"] as const) {
+      expect(readEquationText(equationText(["dv/dt = 1"], "v > 1", "", detection)).detection).toBe(detection);
+    }
+    expect(readEquationText("  #Detection:  CROSSING ").detection).toBe("crossing");
+  });
+
+  it("keeps an unknown way of counting, and a second line for it, among the lines", () => {
+    expect(readEquationText("dv/dt = 1\n# detection: edge")).toEqual({ ...NOTHING, equations: ["dv/dt = 1", "# detection: edge"] });
+    expect(readEquationText("# detection: level\n# detection: crossing")).toEqual({ ...NOTHING,
+      equations: ["# detection: crossing"], doubled: ["the detection"], detection: "level" });
+    expect(unknownDetection(["dv/dt = 1", "# detection: level", " # detection: edge"])).toBe(" # detection: edge");
+    expect(unknownDetection(["dv/dt = 1", "# threshold: v > 1"])).toBeUndefined();
   });
 
   it("finds nothing in an empty text and in one of remarks", () => {
@@ -69,7 +92,7 @@ describe("reading a text", () => {
 
   it("reads what the store then writes as no less doubled", () => {
     const { equations, threshold, reset } = readEquationText("dv/dt = 1\n# threshold: v > 1\n# threshold: v > 2\n# reset: v = 0");
-    expect(readEquationText(equationText(equations, threshold ?? "", reset ?? "")).doubled).toEqual(["the threshold"]);
+    expect(readEquationText(equationText(equations, threshold ?? "", reset ?? "", "level")).doubled).toEqual(["the threshold"]);
   });
 
   it("keeps every equation of a variable that has more than one, and names the variable once", () => {
@@ -119,10 +142,33 @@ describe("whether equations can be run", () => {
     expect(problem(["dv/dt = 1", " #RESET:v = 0 "])).toBe('" #RESET:v = 0 " is a second line for the reset. Keep one of them.');
   });
 
+  it("asks for a way of counting spikes that is known, and for one that fits the reset", () => {
+    const equations = ["dv/dt = 1"];
+    expect(problem([...equations, "# detection: edge"])).toBe('"# detection: edge" is no known way to count spikes. '
+      + "Write # detection: level to count every step on which the threshold holds, or # detection: crossing to count each time it is reached.");
+    expect(problem([...equations, "# detection: level"])).toBe('"# detection: level" is a second line for the detection. Keep one of them.');
+    expect(equationProblem({ equations, reset: "v = 0", detection: "crossing" })).toBe(
+      "crossing counts the spikes of equations without a reset. Write # reset: (none), or # detection: level.");
+    for (const work of [{ reset: " ", detection: "crossing" }, { detection: "crossing" }, { reset: "v = 0", detection: "level" }] as const) {
+      expect(equationProblem({ equations, ...work })).toBeNull();
+    }
+  });
+
   it("holds up only work that shows its equations", () => {
     expect(() => { requireStudioEquations({ sourceMode: "ode", equations: [] }); }).toThrow("there is none");
     expect(() => { requireStudioEquations({ sourceMode: "ode", equations: ["dv/dt = 1"], reset: "v = 0\n+ 1" }); }).toThrow("with a line break");
     expect(() => { requireStudioEquations({ sourceMode: "model", equations: ["words"], reset: "v = 0\n+ 1" }); }).not.toThrow();
+  });
+});
+
+describe("a stored way of counting spikes", () => {
+  it("is by every step where the document is from before there was a choice", () => {
+    expect([undefined, null, "level", "crossing"].map(storedEventDetection)).toEqual(["level", "level", "level", "crossing"]);
+    expect(() => storedEventDetection("edge")).toThrow("The stored equations count their spikes in a way that is not known here.");
+  });
+
+  it("is stated further only where it is another one", () => {
+    expect([statedDetection("level"), statedDetection("crossing")]).toEqual([{}, { detection: "crossing" }]);
   });
 });
 

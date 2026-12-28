@@ -84,6 +84,7 @@ function source(overrides: Partial<StudioGuidedFlowSource> = {}): StudioGuidedFl
     projectEvidenceBundle: null,
     protocol: "constant",
     reset: "v = -65",
+    detection: "level",
     result: null,
     resultExperimentKey: null,
     seed: null,

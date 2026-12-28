@@ -14,6 +14,11 @@ from typing import Any
 
 from sc_neurocore.studio.compile_traceability import build_compile_traceability
 from sc_neurocore.studio.compile_work_bound import refuse_compile_work_over_bound
+from sc_neurocore.studio.event_detection import (
+    DEFAULT_EVENT_DETECTION,
+    EventDetection,
+    read_event_detection,
+)
 
 
 def emit_sv_from_equation(
@@ -23,8 +28,12 @@ def emit_sv_from_equation(
     reset: str | None = None,
     init: dict[str, float] | None = None,
     module_name: str = "sc_ode_neuron",
+    detection: EventDetection = DEFAULT_EVENT_DETECTION,
 ) -> dict[str, Any]:
     """Direct equation → SystemVerilog via the Python equation compiler.
+
+    ``detection`` is the event rule of the equations; ``crossing`` is refused
+    beside a reset, as in a run.
 
     The work is bounded before the emitter runs, by
     :func:`~sc_neurocore.studio.compile_work_bound.refuse_compile_work_over_bound`.
@@ -32,6 +41,7 @@ def emit_sv_from_equation(
     from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 
     refuse_compile_work_over_bound(equations, threshold, reset)
+    detection = read_event_detection(detection, reset)
     ir_repr, verilog = equation_to_fpga(
         *equations,
         threshold=threshold,
@@ -39,6 +49,7 @@ def emit_sv_from_equation(
         params=params,
         init=init,
         module_name=module_name,
+        detection=detection,
     )
     return {
         "verilog": verilog,
@@ -53,6 +64,7 @@ def emit_sv_from_equation(
             init=init,
             module_name=module_name,
             verilog=verilog,
+            detection=detection,
         ).to_public_dict(),
     }
 
@@ -72,6 +84,7 @@ def cosim_traces(
     q_format: str = "Q8.8",
     overflow: str = "saturate",
     rounding: str = "truncate",
+    detection: EventDetection = DEFAULT_EVENT_DETECTION,
 ) -> dict[str, Any]:
     """Run the float64 reference and the bit-true fixed-point kernel side by side.
 
@@ -96,4 +109,5 @@ def cosim_traces(
         q_format=q_format,
         overflow=overflow,
         rounding=rounding,
+        detection=detection,
     )

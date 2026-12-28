@@ -43,6 +43,7 @@ def build_cosim_router(context: StudioApiContext) -> APIRouter:
                     q_format=req.q_format,
                     overflow=req.overflow,
                     rounding=req.rounding,
+                    detection=req.detection,
                 )
             except NativeToolUnavailable as exc:
                 raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None

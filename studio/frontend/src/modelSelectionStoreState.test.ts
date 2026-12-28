@@ -63,6 +63,7 @@ function template(overrides: Partial<NeuronTemplate> = {}): NeuronTemplate {
     name: overrides.name ?? "lif",
     params: overrides.params ?? { C: 1, E_L: -65, tau_m: 10 },
     reset: overrides.reset ?? "v = -65",
+    detection: overrides.detection ?? "level",
     threshold: overrides.threshold ?? "v > -50",
   };
 }
@@ -184,7 +185,7 @@ describe("model selection store state helpers", () => {
       ...formerResultsClearedState(),
       ...withEquations({
         equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], threshold: "v > -50", reset: "v = -65",
-        odeParams: { C: 1, E_L: -65, tau_m: 10 }, odeInit: { v: -65 },
+        detection: "level", odeParams: { C: 1, E_L: -65, tau_m: 10 }, odeInit: { v: -65 },
       }),
       current: 10,
       dt: 0.1,
@@ -195,6 +196,21 @@ describe("model selection store state helpers", () => {
     expect(state.equations).not.toBe(selected.equations);
     expect(state.odeInit).not.toBe(selected.init);
     expect(state.odeParams).not.toBe(selected.params);
+  });
+
+  it("brings the way of counting spikes with a template, for the run and for the typed compiler", () => {
+    const selected = template({ reset: "", detection: "crossing" }), state = templateSelectedState(selected);
+    expect([state.detection, state.equationIrConfig.model.detection]).toEqual(["crossing", "crossing"]);
+    const page = { ...state, seed: null, trial: "replay" as const };
+    expect(templateOnPage([selected], page)).toBe("lif");
+    expect(templateOnPage([selected], { ...page, detection: "level" })).toBe("");
+  });
+
+  it("reads the way of counting spikes of a preset, and refuses one that is not known", () => {
+    const preset = { equations: ["dv/dt = -v + I"], threshold: "v > 1" };
+    expect(presetSelection(preset).odeState?.detection).toBe("level");
+    expect(presetSelection({ ...preset, detection: "crossing" }).odeState?.detection).toBe("crossing");
+    expect(() => presetSelection({ ...preset, detection: "edge" })).toThrow("in a way that is not known here");
   });
 
   it("names the template on the page, in whatever order its parameters are held, and none once a value differs", () => {
@@ -297,7 +313,8 @@ describe("model selection store state helpers", () => {
       odeState: {
         ...formerResultsClearedState(),
         ...withEquations({
-          equations: ["dv/dt = -v / tau"], threshold: "v > -50", reset: "v = -65", odeParams: { tau: 10 }, odeInit: { v: -65 },
+          equations: ["dv/dt = -v / tau"], threshold: "v > -50", reset: "v = -65", detection: "level",
+          odeParams: { tau: 10 }, odeInit: { v: -65 },
         }),
         current: 0,
         dt: 0.2,
@@ -343,7 +360,7 @@ describe("the steps that load a preset", () => {
     expect(steps.map((step) => step.kind)).toEqual(["set-equations", "simulate", "run-precision"]);
     expect(steps[0]).toMatchObject({ state: {
       ...formerResultsClearedState(),
-      ...withEquations({ equations: ["dv/dt = -v + I"], threshold: "", reset: "", odeParams: { tau: 12 }, odeInit: {} }),
+      ...withEquations({ equations: ["dv/dt = -v + I"], threshold: "", reset: "", detection: "level", odeParams: { tau: 12 }, odeInit: {} }),
     } });
   });
 

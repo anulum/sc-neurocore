@@ -64622,11 +64622,13 @@ status : StudioEvidenceStatus, default="completed"
     Terminal status for this compile traceability object.
 source_payload_override : dict&#91;str, JsonValue&#93; | None, default=None
     Optional path-free payload for non-ODE sources such as catalogue models.
+detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+    Event rule of the compiled equations, stated only where it is not level.
 
 - **to_public_dict**()
   - Return the public, path-free traceability payload.
 
-### Function `build_compile_traceability(*, equations, threshold, reset, params, init, module_name, verilog)`
+### Function `build_compile_traceability(*, equations, threshold, reset, params, init, module_name, verilog, detection)`
 Build path-free traceability for an equation-to-RTL compile result.
 
 Parameters
@@ -64645,6 +64647,8 @@ module_name : str
     RTL module name requested by the operator.
 verilog : str
     Generated Verilog/SystemVerilog source.
+detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+    Event rule that the equations were compiled with.
 
 Returns
 -------
@@ -64745,13 +64749,16 @@ CompileWorkRefused
 
 ## Module `studio.compiler`
 
-### Function `emit_sv_from_equation(equations, params, threshold, reset, init, module_name)`
+### Function `emit_sv_from_equation(equations, params, threshold, reset, init, module_name, detection)`
 Direct equation → SystemVerilog via the Python equation compiler.
+
+``detection`` is the event rule of the equations; ``crossing`` is refused
+beside a reset, as in a run.
 
 The work is bounded before the emitter runs, by
 :func:`~sc_neurocore.studio.compile_work_bound.refuse_compile_work_over_bound`.
 
-### Function `cosim_traces(equations, threshold, reset, params, init, dt, duration, current, *, protocol, frequency_hz, q_format, overflow, rounding)`
+### Function `cosim_traces(equations, threshold, reset, params, init, dt, duration, current, *, protocol, frequency_hz, q_format, overflow, rounding, detection)`
 Run the float64 reference and the bit-true fixed-point kernel side by side.
 
 This is the precision comparison of
@@ -65513,6 +65520,49 @@ source_policy : str
     unsourced native graphs, without making an authored-model claim.
     A source binding, when present, must always replay successfully.
 
+
+---
+
+## Module `studio.event_detection`
+
+### Class `EventDetectionRefusal`
+The event rule of a request cannot be followed for its equations.
+
+
+### Function `read_event_detection(value, reset)`
+Return the event rule of a request, or say why its equations cannot follow it.
+
+Parameters
+----------
+value : object
+    The rule as the request states it, or None where it states none.
+reset : str | None
+    The reset assignments of the same request.
+
+Returns
+-------
+EventDetection
+    The rule to count by.
+
+Raises
+------
+EventDetectionRefusal
+    The rule is not known, or crossings are asked for beside a reset.
+EquationRefusal
+    The reset cannot be read.
+
+### Function `stated_detection(detection)`
+Return the entry that a specification or a record holds for a rule.
+
+Parameters
+----------
+detection : EventDetection
+    The rule that is counted by.
+
+Returns
+-------
+dict&#91;str, str&#93;
+    The rule under ``detection``, or nothing for ``level``.
 
 ---
 
@@ -66280,7 +66330,7 @@ Raises
 ------
 ExperimentRejected
     A field that no equation run uses, an unparsable equation, two names that an
-    equation reads as one, a seed on noise-free equations, no complete step or an
+    equation reads as one, crossings asked for beside a reset, a seed on noise-free equations, no complete step or an
     oversized run.
 
 ### Function `resolve_experiment(request, *, max_steps, legacy_clock, has_job)`
@@ -69419,7 +69469,7 @@ Build the default capability registry for the current Studio backend.
 ### Class `EquationCompileRequest`
 Validated JSON payload for an equation compile.
 
-- **__init__**(\*, equations, threshold, reset, params, init, module_name)
+- **__init__**(\*, equations, threshold, reset, params, init, module_name, detection)
 
 ### Function `run_compile_process_task(context, payload)`
 Compile one Studio ODE payload in an isolated process.
@@ -76385,7 +76435,7 @@ Parse a Studio Q-format label into ``(data_width, fraction)``.
 ``Q8.8`` is 16 bits with 8 fractional bits; the kernel supports total
 widths from 8 to 32 bits with at least one integer bit.
 
-### Function `precision_compare(equations, threshold, reset, params, init, dt, duration, current, *, protocol, frequency_hz, q_format, overflow, rounding, max_steps)`
+### Function `precision_compare(equations, threshold, reset, params, init, dt, duration, current, *, protocol, frequency_hz, q_format, overflow, rounding, max_steps, detection)`
 Run float64, bit-true fixed-point and parameter-quantised comparisons.
 
 Parameters
@@ -76401,6 +76451,8 @@ overflow, rounding:
     Kernel accumulate overflow and product rounding policies.
 max_steps:
     Synchronous step ceiling of the reference run.
+detection:
+    Event rule of all three runs, as the playground counts it.
 
 Returns
 -------
@@ -77305,7 +77357,8 @@ Return the request fields that re-resolve to this experiment.
 A drawn or defaulted seed is written back into the request and the trial is
 sealed as ``replay``, so the pack reproduces the run it recorded instead of
 drawing new randomness. A deterministic experiment carries no seed, because
-the run contract refuses one.
+the run contract refuses one. The event rule is written only where it is not
+the one that a request without it has.
 
 Parameters
 ----------
@@ -77803,7 +77856,7 @@ ValueError
 
 ## Module `studio.simulation`
 
-### Function `simulate(equations, threshold, reset, params, init, dt, duration, current, protocol, frequency_hz, seed, max_steps, bias, *, legacy_clock)`
+### Function `simulate(equations, threshold, reset, params, init, dt, duration, current, protocol, frequency_hz, seed, max_steps, bias, *, legacy_clock, detection)`
 Run an equation-neuron simulation and return its complete raw result.
 
 Parameters
@@ -77842,6 +77895,9 @@ bias : float, default=0.0
     Centre of a sine wave. Use zero for every other protocol.
 legacy_clock : bool, default=False
     Restore the sampling convention of a sealed v1 or v2 replay only.
+detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+    Whether every step on which the condition holds is a spike, or only one
+    on which it holds and did not before. The two differ without a reset.
 
 Returns
 -------

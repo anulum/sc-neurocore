@@ -7,6 +7,7 @@
 // SC-NeuroCore — Pure Studio simulation config input extraction
 import type { ModelParameters } from "./modelInputs";
 import type { SimulationSeedInput } from "./simulationSeed";
+import type { EventDetection } from "./studioEquationText";
 
 /**
  * Field-for-field assembly of {@link StudioSimulationConfigInput} from a narrow
@@ -29,6 +30,7 @@ export interface StudioSimulationConfigSource {
   equations: string[];
   threshold: string;
   reset: string;
+  detection: EventDetection;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
   dt: number;
@@ -60,6 +62,7 @@ export function studioSimulationConfigInput(
     equations: source.equations,
     threshold: source.threshold,
     reset: source.reset,
+    detection: source.detection,
     odeParams: source.odeParams,
     odeInit: source.odeInit,
     dt: source.dt,

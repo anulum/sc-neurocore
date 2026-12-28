@@ -26,6 +26,7 @@ from pydantic import (
 )
 
 from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.studio.event_detection import DEFAULT_EVENT_DETECTION, EventDetection
 from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
 from sc_neurocore.studio.model_run_contract import (
     CATALOGUE_CURRENT_DEFAULTS,
@@ -57,6 +58,7 @@ class SimulateRequest(BaseModel):
 
     equations: list[str]
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, FiniteFloat] | None = None
     init: dict[str, FiniteFloat] | None = None
@@ -207,6 +209,7 @@ class FICurveRequest(BaseModel):
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
@@ -257,6 +260,7 @@ class CompileRequest(BaseModel):
 
     equations: list[str] = Field(min_length=1)
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, float] | None = None
     init: dict[str, float] | None = None
@@ -362,6 +366,7 @@ class BifurcationRequest(BaseModel):
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
@@ -391,6 +396,7 @@ class SensitivityRequest(BaseModel):
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
@@ -442,6 +448,7 @@ class PrecisionRequest(BaseModel):
 
     equations: list[str]
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, FiniteFloat] | None = None
     init: dict[str, FiniteFloat] | None = None
@@ -707,6 +714,7 @@ class FreqResponseRequest(BaseModel):
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
@@ -758,6 +766,7 @@ class HeatmapRequest(BaseModel):
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
+    detection: EventDetection = DEFAULT_EVENT_DETECTION
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None

@@ -7,7 +7,7 @@
 // SC-NeuroCore — Studio simulation request builders
 import type { ModelParameters } from "./modelInputs";
 import type { SimulationSeedInput } from "./simulationSeed";
-import { readableEquations } from "./studioEquationText";
+import { type EventDetection, readableEquations, statedDetection } from "./studioEquationText";
 
 /**
  * Turning what the panel holds into the body of a request.
@@ -48,6 +48,8 @@ export interface StudioSimulationConfigInput {
   equations: string[];
   threshold: string;
   reset: string;
+  /** Which steps count as a spike; stated in a request only where it is not `level`. */
+  detection: EventDetection;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
   dt: number;
@@ -142,6 +144,7 @@ export function studioSimulationConfig(input: StudioSimulationConfigInput): Stud
     equations: readableEquations(input),
     threshold: input.threshold || null,
     reset: input.reset || null,
+    ...statedDetection(input.detection),
     params: input.odeParams,
     init: input.odeInit,
     dt: input.dt,
@@ -300,6 +303,7 @@ export function studioPrecisionRequest(
     equations: readableEquations(input),
     threshold: input.threshold,
     reset: input.reset,
+    ...statedDetection(input.detection),
     params: input.odeParams,
     init: input.odeInit,
     dt: input.dt,

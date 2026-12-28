@@ -33,7 +33,7 @@ function handleEditorMount(monaco: typeof import("monaco-editor")) {
  *
  * The editor's text is the store's rendering, except while a person is
  * typing. The store keeps only what the text means (the lines without the
- * blanks around them, the threshold and the reset), so its rendering differs
+ * blanks around them, the threshold, the reset and how spikes are counted), so its rendering differs
  * from the typed text. Handing that rendering back would replace the text
  * under the caret and move the caret to the end, and the rest of the typing
  * would land in the reset line. So the typed text stays for as long as the
@@ -54,19 +54,21 @@ function handleEditorMount(monaco: typeof import("monaco-editor")) {
  * @returns The editor and its note.
  */
 export default function EquationEditor() {
-  const { equations, threshold, reset } = useStudioStore();
+  const { equations, threshold, reset, detection } = useStudioStore();
   const typed = useRef<TypedEquations | null>(null);
-  const shown = useRef({ equations, threshold, reset, work: 0 });
+  const shown = useRef({ equations, threshold, reset, detection, work: 0 });
 
   // Other work ends the typed text for good. Dropping it is the same in every
   // render of this state, so a render React repeats or discards changes nothing.
   if (typed.current !== null && typed.current.equations !== null && (typed.current.equations !== equations
-    || typed.current.threshold !== threshold || typed.current.reset !== reset)) typed.current = null;
+    || typed.current.threshold !== threshold || typed.current.reset !== reset
+    || typed.current.detection !== detection)) typed.current = null;
   // A change that was not typed here is other work.
-  if (shown.current.equations !== equations || shown.current.threshold !== threshold || shown.current.reset !== reset) {
-    shown.current = { equations, threshold, reset, work: shown.current.work + (typed.current === null ? 1 : 0) };
+  if (shown.current.equations !== equations || shown.current.threshold !== threshold || shown.current.reset !== reset
+    || shown.current.detection !== detection) {
+    shown.current = { equations, threshold, reset, detection, work: shown.current.work + (typed.current === null ? 1 : 0) };
   }
-  const text = typed.current === null ? equationText(equations, threshold, reset) : typed.current.text;
+  const text = typed.current === null ? equationText(equations, threshold, reset, detection) : typed.current.text;
 
   return (
     <>
@@ -101,7 +103,7 @@ export default function EquationEditor() {
           theme="sc-ode-dark"
         />
       </div>
-      <EquationTextNote text={text} equations={equations} threshold={threshold} reset={reset} />
+      <EquationTextNote text={text} equations={equations} threshold={threshold} reset={reset} detection={detection} />
     </>
   );
 }

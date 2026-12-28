@@ -244,6 +244,29 @@ describe("the equation editor", () => {
     expect(get().result).toBe(before);
   });
 
+  it("counts each rise above the threshold once where the text says so, and names what does not fit", async () => {
+    const text = (reset: string, detection?: string) =>
+      ["dv/dt = 1", "# threshold: v > 1", `# reset: ${reset}`, ...(detection === undefined ? [] : [`# detection: ${detection}`])].join("\n");
+    await bring(() => { useStudioStore.setState({ equations: ["dv/dt = 1"], threshold: "v > 1", reset: "", odeInit: { v: 0 } }); });
+    expect(editor.getValue()).toBe("dv/dt = 1\n\n# threshold: v > 1\n# reset: (none)\n# detection: level");
+    await paste(text("(none)", "crossing"));
+    expect([said(), get().detection]).toEqual([[], "crossing"]);
+    await expect.poll(() => get().result?.spike_count).toBe(1);
+    await paste(text("(none)"));
+    expect([said(), get().detection]).toEqual([["The text does not state how spikes are counted. The way before still applies: "
+      + "crossing. To count every step on which the threshold holds, write # detection: level"], "crossing"]);
+    await paste(text("(none)", "edge"));
+    expect(said()).toEqual(["The line for the detection names no known way to count spikes. "
+      + "Write # detection: level to count every step on which the threshold holds, or # detection: crossing to count each time it is reached. "
+      + "Nothing is run or saved until then."]);
+    await paste(text("v = 0", "crossing"));
+    expect(said()).toEqual(["Nothing is run or saved: crossing counts the spikes of equations without a reset. "
+      + "Write # reset: (none), or # detection: level."]);
+    await paste(text("(none)", "level"));
+    expect([said(), get().detection]).toEqual([[], "level"]);
+    await expect.poll(() => get().result?.spike_count).toBeGreaterThan(10);
+  });
+
   it("names each rule that still applies without standing in the text, and none that does not", async () => {
     await paste("dv/dt = -v\n# reset: v = 0");
     expect(said()).toEqual(["The text does not state the threshold. The one before still applies: v > 1. To remove it, write # threshold: (none)"]);

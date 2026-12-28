@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6092
+    "test_files": 6093
   },
   "documentation": {
     "public_pages": [
@@ -8393,6 +8393,7 @@
       "tests/test_studio_equation_ir_process.py",
       "tests/test_studio_equation_ir_schema.py",
       "tests/test_studio_equation_reasons.py",
+      "tests/test_studio_event_detection.py",
       "tests/test_studio_event_manifest_corruption.py",
       "tests/test_studio_event_preview.py",
       "tests/test_studio_event_recording_bridge.py",

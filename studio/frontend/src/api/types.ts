@@ -9,6 +9,7 @@ import type { ModelParameters } from "../modelInputs";
 import type { SimulationSeed } from "../simulationSeed";
 // Shared Studio API DTO contracts.
 
+import type { EventDetection } from "../studioEquationText";
 import type { EventTrainingData } from "../studioEventTrainingData";
 
 /** An interspike-interval histogram: one more edge than it has counts. */
@@ -207,7 +208,7 @@ export interface SimulationExperiment {
   schema_version: "studio.experiment-spec.v1";
   source: "model" | "ode";
   model?: Record<string, string>;
-  equations?: { equations: string[]; threshold: string | null; reset: string | null; variables: string[]; equation_sha256: string };
+  equations?: { equations: string[]; threshold: string | null; reset: string | null; detection?: "crossing"; variables: string[]; equation_sha256: string };
   numerical: { method: string; family: string; dt: number; dt_source: string; substeps: number; time_unit: string };
   steps: { n_steps: number; duration_requested_ms: number; duration_effective_ms: number; synchronous_limit: number };
   parameters: Record<string, number | bigint | null>;
@@ -333,7 +334,7 @@ export interface FICurveResponse {
  */
 export interface NeuronTemplate {
   name: string; description: string; equations: string[];
-  threshold: string; reset: string; params: Record<string, number>;
+  threshold: string; reset: string; detection: EventDetection; params: Record<string, number>;
   init: Record<string, number>; dt: number; current: number; duration: number;
 }
 

@@ -6,7 +6,10 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — what the equation editor's text leaves out or cannot say
 
-import { brokenEquationText, EQUATION_FORM, readEquationText } from "../studioEquationText";
+import {
+  brokenEquationText, CROSSING_BESIDE_RESET, DETECTION_FORMS, EQUATION_FORM, type EventDetection, readEquationText,
+  unknownDetection,
+} from "../studioEquationText";
 
 /** The text on view and the rules in force. */
 export interface EquationTextNoteProps {
@@ -18,6 +21,8 @@ export interface EquationTextNoteProps {
   threshold: string;
   /** The reset the next run uses, empty when there is none. */
   reset: string;
+  /** Which steps the next run counts as a spike. */
+  detection: EventDetection;
 }
 
 /**
@@ -30,9 +35,9 @@ export interface EquationTextNoteProps {
  * @param props - The text and the rules in force.
  * @returns The note, empty when the text says everything a run uses.
  */
-export default function EquationTextNote({ text, equations, threshold, reset }: EquationTextNoteProps) {
+export default function EquationTextNote({ text, equations, threshold, reset, detection }: EquationTextNoteProps) {
   const { equations: written, unread, doubled, ...stated } = readEquationText(text);
-  const broken = brokenEquationText({ equations, threshold, reset });
+  const broken = brokenEquationText({ equations, threshold, reset }), unknown = unknownDetection(written) !== undefined;
   const [first] = unread;
   const said: string[] = [];
   if (written.length === 0) {
@@ -45,6 +50,10 @@ export default function EquationTextNote({ text, equations, threshold, reset }: 
   if (doubled.length > 0) {
     said.push(`There is more than one line for ${doubled.join(", ")}. Nothing is run or saved until each has one.`);
   }
+  if (unknown) {
+    said.push(`The line for the detection names no known way to count spikes. ${DETECTION_FORMS} Nothing is run or saved until then.`);
+  }
+  if (detection === "crossing" && reset !== "") said.push(`Nothing is run or saved: ${CROSSING_BESIDE_RESET}`);
   // Every other reason is gone only with an edit, and an edit ends this one as well.
   if (broken !== undefined && said.length === 0) {
     said.push(`"${broken}" is stored as one text with a line break, and earlier versions may have used only its first line. `
@@ -54,6 +63,10 @@ export default function EquationTextNote({ text, equations, threshold, reset }: 
     if (stated[name] === null && inForce !== "") {
       said.push(`The text does not state the ${name}. The one before still applies: ${inForce}. To remove it, write # ${name}: (none)`);
     }
+  }
+  if (stated.detection === null && !unknown && detection === "crossing") {
+    said.push("The text does not state how spikes are counted. The way before still applies: crossing. "
+      + "To count every step on which the threshold holds, write # detection: level");
   }
   return (
     <div className="equation-note">

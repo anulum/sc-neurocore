@@ -8,6 +8,11 @@
 
 """Curated ODE templates for the Studio equation playground.
 
+Each template states its event rule. The three integrate-and-fire templates reset
+the voltage on a spike and count by ``level``. The Hodgkin-Huxley and
+FitzHugh-Nagumo templates have no reset, so that they count one spike for each time
+that the voltage rises above the threshold (``crossing``).
+
 The rates of the Hodgkin-Huxley template that read ``x / (1 - exp(-x))`` in the
 textbook are written with ``exprel(x) = (exp(x) - 1) / x``, whose value at zero is
 one. The textbook form is zero over zero at -40 mV and -55 mV.
@@ -27,6 +32,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
         ),
         "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],
         "threshold": "v > -50",
+        "detection": "level",
         "reset": "v = -65",
         # C = 1 with I = 30 put v_inf at +235 mV and fired about 1670 Hz.
         "params": {"E_L": -65.0, "tau_m": 20.0, "C": 10.0},
@@ -43,6 +49,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
             "du/dt = a * (b * v - u)",
         ],
         "threshold": "v > 30",
+        "detection": "level",
         "reset": "v = c; u = u + d",
         "params": {"a": 0.02, "b": 0.2, "c": -65.0, "d": 8.0},
         "init": {"v": -65.0, "u": -14.0},
@@ -58,6 +65,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
             "dw/dt = (a * (v - E_L) - w) / tau_w",
         ],
         "threshold": "v > 0",
+        "detection": "level",
         "reset": "v = -68; w = w + b",
         "params": {
             "E_L": -70.6,
@@ -83,6 +91,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
             "dn/dt = 0.1 / exprel(-(v + 55) / 10) * (1 - n) - 0.125 * exp(-(v + 65) / 80) * n",
         ],
         "threshold": "v > 0",
+        "detection": "crossing",
         "reset": "",
         "params": {
             "C": 1.0,
@@ -106,6 +115,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
             "dw/dt = epsilon * (v + a - b * w)",
         ],
         "threshold": "v > 1.0",
+        "detection": "crossing",
         "reset": "",
         "params": {"epsilon": 0.08, "a": 0.7, "b": 0.8},
         "init": {"v": -1.0, "w": -0.5},

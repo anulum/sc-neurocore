@@ -28,8 +28,36 @@ const EQUATION = /^d([\p{L}\p{N}_]+)\/dt\s*=\s*\S/u;
 /** Where the editor begins another line. */
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-/** The line that states the threshold or the reset. */
-const RULE = /^#\s*(threshold|reset)\s*:(.*)$/i;
+/** The line that states the threshold, the reset or how spikes are counted. */
+const RULE = /^#\s*(threshold|reset|detection)\s*:(.*)$/i;
+
+/**
+ * Which steps count as a spike: `level` takes every step on which the threshold holds, `crossing` only one on which it
+ * holds and did not before. The two differ where no reset takes the state back below the threshold.
+ */
+export type EventDetection = "level" | "crossing";
+
+/** A line that says how spikes are counted, in words that are known. */
+const KNOWN_DETECTION = /^#\s*detection\s*:\s*(level|crossing)\s*$/i;
+
+/** Why the way of counting for equations without a reset cannot stand beside one. */
+export const CROSSING_BESIDE_RESET = "crossing counts the spikes of equations without a reset. "
+  + "Write # reset: (none), or # detection: level.";
+
+/** The two ways of counting, for a person who wrote something else. */
+export const DETECTION_FORMS = "Write # detection: level to count every step on which the threshold holds, "
+  + "or # detection: crossing to count each time it is reached.";
+
+/**
+ * Find a line that names no known way of counting.
+ *
+ * @param lines - The lines in force.
+ * @returns The first such line, absent when there is none.
+ */
+export function unknownDetection(lines: readonly string[]): string | undefined {
+  return lines.find((line) => RULE.exec(line.trim())?.[1]?.toLowerCase() === "detection"
+    && !KNOWN_DETECTION.test(line.trim()));
+}
 
 /** How an equation is written, for a person who wrote something else. */
 export const EQUATION_FORM = "dv/dt = …";
@@ -41,6 +69,8 @@ export interface EquationWork {
   threshold?: string;
   /** The reset, in the same way. */
   reset?: string;
+  /** How spikes are counted, in the same way. */
+  detection?: EventDetection;
 }
 
 /** What a text in the editor says. */
@@ -49,28 +79,62 @@ export interface EquationText {
   equations: string[];
   /** Those of them that are neither an equation nor a second rule, with their place in the text, counted from one. */
   unread: { line: number; text: string }[];
-  /** What has more than one line: the change of a variable, such as `dv/dt`, the threshold or the reset. */
+  /** What has more than one line: the change of a variable, such as `dv/dt`, or a rule, such as the threshold. */
   doubled: string[];
   /** The threshold, empty when the text says that there is none, or null when no line speaks of it. */
   threshold: string | null;
   /** The reset, in the same way. */
   reset: string | null;
+  /** How spikes are counted, or null when no line says it in words that are known. */
+  detection: EventDetection | null;
 }
 
 /**
- * Write equations, threshold and reset as the editor's text.
+ * Read how a stored document counts spikes.
+ *
+ * @param value - The stored entry, absent in a document from before there was a choice.
+ * @returns The entry, or `level` where there is none, since every earlier document was counted that way.
+ * @throws {Error} When the entry is there and unknown: another way of counting would be another experiment.
+ */
+export function storedEventDetection(value: unknown): EventDetection {
+  if (value === undefined || value === null) return "level";
+  if (value === "level" || value === "crossing") return value;
+  throw new Error("The stored equations count their spikes in a way that is not known here.");
+}
+
+/**
+ * Name the way of counting where it is not `level`, as requests, keys and links do.
+ *
+ * What was made before there was a choice then keeps its request and its key.
+ *
+ * @param detection - The way of counting.
+ * @returns The field, or none for `level`.
+ */
+export function statedDetection(detection: EventDetection): { detection?: EventDetection } {
+  return detection === "level" ? {} : { detection };
+}
+
+/**
+ * Write equations, threshold, reset and the way of counting as the editor's text.
+ *
+ * The way of counting is written where it makes a difference, which is beside a threshold without a reset, and wherever
+ * it is not `level`.
  *
  * @param equations - The equation lines.
  * @param threshold - The threshold expression, empty when there is none.
  * @param reset - The reset expression, empty when there is none.
- * @returns The equations, a blank line, then the two rules as comment lines.
+ * @param detection - Which steps count as a spike.
+ * @returns The equations, a blank line, then the rules as comment lines.
  */
-export function equationText(equations: readonly string[], threshold: string, reset: string): string {
+export function equationText(
+  equations: readonly string[], threshold: string, reset: string, detection: EventDetection,
+): string {
   return [
     ...equations,
     "",
     threshold ? `# threshold: ${threshold}` : "# threshold: (none)",
     reset ? `# reset: ${reset}` : "# reset: (none)",
+    ...(detection !== "level" || (threshold !== "" && reset === "") ? [`# detection: ${detection}`] : []),
   ].join("\n");
 }
 
@@ -104,12 +168,18 @@ function statedRule(value: string): string {
  * @returns What it says.
  */
 export function readEquationText(text: string): EquationText {
-  const read: EquationText = { equations: [], unread: [], doubled: [], threshold: null, reset: null };
+  const read: EquationText = { equations: [], unread: [], doubled: [], threshold: null, reset: null, detection: null };
   const stated: string[] = [];
   for (const [index, line] of text.split(LINE_BREAK).entries()) {
     const words = line.trim();
     const [, rule, value = ""] = RULE.exec(words) ?? [];
-    if (rule !== undefined) {
+    if (rule?.toLowerCase() === "detection") {
+      const detection = value.trim().toLowerCase();
+      stated.push("the detection");
+      // An unknown word, or a second line, stays among the lines and holds up every run.
+      if (read.detection === null && (detection === "level" || detection === "crossing")) read.detection = detection;
+      else read.equations.push(words);
+    } else if (rule !== undefined) {
       const name = rule.toLowerCase() === "threshold" ? "threshold" : "reset";
       stated.push(`the ${name}`);
       // Which of two is meant is not for the page to say. The second stays among the lines, and holds up every run.
@@ -157,9 +227,11 @@ export function brokenEquationText({ equations, threshold = "", reset = "" }: Eq
  * @returns The reason, or null when each line is an equation, nothing has two lines or a break and there is at least one.
  */
 export function equationProblem(work: EquationWork): string | null {
-  const { equations } = work, broken = brokenEquationText(work);
+  const { equations, reset = "", detection } = work, broken = brokenEquationText(work);
   if (equations.length === 0) return `there is none. Write one as ${EQUATION_FORM}`;
   if (broken !== undefined) return `"${broken}" is stored as one text with a line break. Edit the text; each line then counts by itself.`;
+  const unknown = unknownDetection(equations);
+  if (unknown !== undefined) return `"${unknown}" is no known way to count spikes. ${DETECTION_FORMS}`;
   const changes: string[] = [];
   for (const line of equations) {
     const [, rule] = RULE.exec(line.trim()) ?? [];
@@ -169,7 +241,8 @@ export function equationProblem(work: EquationWork): string | null {
     changes.push(`d${variable}/dt`);
   }
   const [doubled] = namedAgain(changes);
-  return doubled === undefined ? null : `there is more than one for ${doubled}. Write one for each variable.`;
+  if (doubled !== undefined) return `there is more than one for ${doubled}. Write one for each variable.`;
+  return detection === "crossing" && reset.trim() !== "" ? CROSSING_BESIDE_RESET : null;
 }
 
 /**

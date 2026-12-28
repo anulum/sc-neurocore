@@ -10,7 +10,7 @@ import { readModelCompilerChoices, snapshotModelCompilerChoices, type SavedModel
 import { readSimulationSeed, type SimulationSeedInput } from "./simulationSeed";
 import { readEquationIrConfiguration, type EquationIrConfiguration } from "./equationIrConfig";
 import { saveStudioGraphWorkspace, restoreStudioGraphWorkspace, type StudioGraphWorkspaceInput, type StudioGraphWorkspaceRestoreState } from "./studioGraphWorkspace";
-import { storedEquations } from "./studioEquationText";
+import { type EventDetection, storedEquations, storedEventDetection } from "./studioEquationText";
 
 /**
  * Taking a snapshot of an experiment, and reading one back.
@@ -33,6 +33,7 @@ export interface StudioSavedSessionInput extends StudioGraphWorkspaceInput, Save
   equations: string[];
   threshold: string;
   reset: string;
+  detection: EventDetection;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
   equationIrConfig: EquationIrConfiguration;
@@ -182,6 +183,7 @@ export function studioSavedSessionState(input: StudioSavedSessionInput): Record<
     equations: input.equations,
     threshold: input.threshold,
     reset: input.reset,
+    detection: input.detection,
     odeParams: input.odeParams,
     odeInit: input.odeInit,
     equationIrConfig: readEquationIrConfiguration(input.equationIrConfig),
@@ -218,6 +220,7 @@ export function studioSavedSessionRestoreState(
     equations: storedEquations(stringArrayValue(state.equations)),
     threshold: stringValue(state.threshold, ""),
     reset: stringValue(state.reset, ""),
+    detection: storedEventDetection(state.detection),
     odeParams: numberRecordValue(state.odeParams),
     odeInit: numberRecordValue(state.odeInit),
     equationIrConfig: readEquationIrConfiguration(state.equationIrConfig),

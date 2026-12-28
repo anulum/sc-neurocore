@@ -330,6 +330,7 @@ def _add_equation_ir_routes(router: APIRouter, context: StudioApiContext) -> Non
                     reset=req.reset,
                     init=req.init,
                     module_name=req.module_name,
+                    detection=req.detection,
                 )
             except AuthoredRefusal as refusal:
                 raise HTTPException(status_code=422, detail=str(refusal)) from None

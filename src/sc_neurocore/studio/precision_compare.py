@@ -53,6 +53,12 @@ from sc_neurocore.studio.analysis_contract import (
     attach_contract,
 )
 from sc_neurocore.studio.bit_true_execution import BitTrueTrace, run_bittrue_kernel
+from sc_neurocore.studio.event_detection import (
+    DEFAULT_EVENT_DETECTION,
+    EventDetection,
+    EventDetectionRefusal,
+    read_event_detection,
+)
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.simulation import (
     _requested_steps,
@@ -117,10 +123,17 @@ def _read_neuron(
     params: Mapping[str, float] | None,
     init: Mapping[str, float] | None,
     dt: float,
+    detection: object,
 ) -> EquationNeuron:
     """Build the neuron of a request, or refuse its texts with the reader's reason."""
     if not equations:
         raise _input_error("equations", "at least one equation is required")
+    try:
+        rule = read_event_detection(detection, reset)
+    except EventDetectionRefusal as refusal:
+        raise _input_error("detection", str(refusal)) from refusal
+    except EquationRefusal as refusal:
+        raise _input_error("equations", str(refusal)) from refusal
     try:
         return from_equations(
             *equations,
@@ -130,6 +143,7 @@ def _read_neuron(
             init=dict(init) if init else None,
             dt=dt,
             method="euler",
+            detection=rule,
         )
     except EquationRefusal as refusal:
         raise _input_error("equations", str(refusal)) from refusal
@@ -396,6 +410,7 @@ def precision_compare(
     overflow: str = "saturate",
     rounding: str = "truncate",
     max_steps: int = MAX_STEPS,
+    detection: EventDetection = DEFAULT_EVENT_DETECTION,
 ) -> dict[str, Any]:
     """Run float64, bit-true fixed-point and parameter-quantised comparisons.
 
@@ -412,6 +427,8 @@ def precision_compare(
         Kernel accumulate overflow and product rounding policies.
     max_steps:
         Synchronous step ceiling of the reference run.
+    detection:
+        Event rule of all three runs, as the playground counts it.
 
     Returns
     -------
@@ -460,7 +477,7 @@ def precision_compare(
         raise _input_error("q_format", _word_width_reason(q_format, data_width))
     q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
     q_label = parsed.q_label
-    neuron = _read_neuron(equations, threshold, reset, params, init, dt)
+    neuron = _read_neuron(equations, threshold, reset, params, init, dt, detection)
     from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic_contract
 
     arithmetic_refusal = "fixed-point arithmetic configuration is unsupported"
@@ -513,6 +530,7 @@ def precision_compare(
         protocol=protocol,
         frequency_hz=frequency_hz,
         max_steps=n_steps,
+        detection=detection,
     )
 
     kernel_neuron = from_equations(
@@ -523,6 +541,7 @@ def precision_compare(
         init=dict(init) if init else None,
         dt=dt,
         method=neuron.method,
+        detection=neuron.detection,
     )
     trace = _bit_true_run(kernel_neuron, q, drive_words)
     quantised_init = _quantised(
@@ -548,6 +567,7 @@ def precision_compare(
         protocol=protocol,
         frequency_hz=frequency_hz,
         max_steps=n_steps,
+        detection=detection,
     )
 
     display_index = np.asarray(float_result["display"]["sample_index"], dtype=np.int64)

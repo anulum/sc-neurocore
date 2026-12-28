@@ -25,7 +25,7 @@ import { copyStudioShareUrl, decodeModelLinkHash, decodeStudioStartupHash, type 
 const { clipboard } = navigator;
 const input: StudioShareUrlInput = {
   sourceMode: "ode", selectedModelName: "AdExNeuron", equations: ["dψ/dt = (-ψ + I) / τ  # Ruhelage: ψ = 0 😀"],
-  threshold: "ψ > 1", reset: "ψ = 0", modelParams: { tau: 10 }, odeParams: { τ: 20 }, odeInit: { ψ: 0.25 },
+  threshold: "ψ > 1", reset: "ψ = 0", detection: "level", modelParams: { tau: 10 }, odeParams: { τ: 20 }, odeInit: { ψ: 0.25 },
   dt: 0.05, duration: 250, current: 4, protocol: "step",
 };
 /** Both kinds of link, copied with what this browser offers. */

@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio share URL state codec
 import { parseStudioJson, stringifyStudioJson } from "./studioJson";
 import type { ModelParameters } from "./modelInputs";
+import type { EventDetection } from "./studioEquationText";
 
 /**
  * Putting a workspace in a link, and reading one back out of a link.
@@ -36,6 +37,7 @@ export interface StudioShareUrlInput {
   equations: string[];
   threshold: string;
   reset: string;
+  detection: EventDetection;
   modelParams: ModelParameters;
   odeParams: Record<string, number>;
   odeInit: Record<string, number>;
@@ -69,6 +71,8 @@ export interface StudioShareUrlPayload {
   eq: string[];
   th: string;
   rs: string;
+  /** How spikes are counted, where it is not `level`. */
+  dn?: EventDetection;
   p: ModelParameters;
   i: Record<string, number>;
   dt: number;
@@ -126,6 +130,7 @@ export function studioShareUrlPayload(input: StudioShareUrlInput): StudioShareUr
     eq: input.equations,
     th: input.threshold,
     rs: input.reset,
+    ...(input.detection === "level" ? {} : { dn: input.detection }),
     p: input.sourceMode === "model" ? input.modelParams : input.odeParams,
     i: input.odeInit,
     dt: input.dt,

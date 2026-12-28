@@ -217,11 +217,12 @@ describe("a typed text", () => {
   });
 
   it("is remembered with the store's own list, and leaves the rules it does not state", () => {
-    useStudioStore.setState({ threshold: "v > 100", reset: "v = 0" });
+    useStudioStore.setState({ threshold: "v > 100", reset: "v = 0", detection: "level" });
     const typed: { current: TypedEquations | null } = { current: null };
     carryTypedEquations(typed, "# mine\ndv/dt = -v\n# reset: v = 1", get);
     expect(get()).toMatchObject({ equations: ["dv/dt = -v"], threshold: "v > 100", reset: "v = 1" });
-    expect(typed.current).toEqual({ text: "# mine\ndv/dt = -v\n# reset: v = 1", equations: ["dv/dt = -v"], threshold: "v > 100", reset: "v = 1" });
+    expect(typed.current).toEqual({ text: "# mine\ndv/dt = -v\n# reset: v = 1", equations: ["dv/dt = -v"],
+      threshold: "v > 100", reset: "v = 1", detection: "level" });
     expect(typed.current?.equations).toBe(get().equations);
   });
 });

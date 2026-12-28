@@ -22,6 +22,7 @@ const modelInput: StudioSimulationConfigInput = {
   equations: ["dv/dt = 0"],
   threshold: "v > -50",
   reset: "v = -65",
+  detection: "level",
   odeParams: { tau: 20, e_l: -65 },
   odeInit: { v: -65 },
   dt: 0.1,

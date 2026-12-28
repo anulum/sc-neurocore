@@ -14,7 +14,7 @@ describe("sharing outside a browser", () => {
   it("has nothing to share with, and says so for both kinds of link", async () => {
     expect(browserStudioShareRuntime()).toBeNull();
     await expect(copyStudioShareUrlInRuntime({
-      sourceMode: "model", selectedModelName: "AdExNeuron", equations: [], threshold: "", reset: "", modelParams: {},
+      sourceMode: "model", selectedModelName: "AdExNeuron", equations: [], threshold: "", reset: "", detection: "level", modelParams: {},
       odeParams: {}, odeInit: {}, dt: 0.1, duration: 100, current: 10, protocol: "constant",
     })).resolves.toEqual({ ok: false, message: "Share URL is available only in a browser session." });
     await expect(copyModelLinkInRuntime("AdExNeuron"))

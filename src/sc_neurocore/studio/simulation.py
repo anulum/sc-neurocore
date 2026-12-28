@@ -27,6 +27,7 @@ from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.neurons.equation_names import names_as_read
 from sc_neurocore.neurons.equation_refusals import EquationRefusal, EquationStateFailure
 from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
+from sc_neurocore.studio.event_detection import DEFAULT_EVENT_DETECTION, EventDetection
 from sc_neurocore.studio.state_layout import (
     StateObservationError,
     equation_state,
@@ -346,6 +347,7 @@ def simulate(
     bias: float = 0.0,
     *,
     legacy_clock: bool = False,
+    detection: EventDetection = DEFAULT_EVENT_DETECTION,
 ) -> dict[str, Any]:
     """Run an equation-neuron simulation and return its complete raw result.
 
@@ -385,6 +387,9 @@ def simulate(
         Centre of a sine wave. Use zero for every other protocol.
     legacy_clock : bool, default=False
         Restore the sampling convention of a sealed v1 or v2 replay only.
+    detection : EventDetection, default=DEFAULT_EVENT_DETECTION
+        Whether every step on which the condition holds is a spike, or only one
+        on which it holds and did not before. The two differ without a reset.
 
     Returns
     -------
@@ -426,6 +431,7 @@ def simulate(
         init=init,
         dt=dt,
         rng_seed=seed if seed is not None else DEFAULT_LFSR16_SEED,
+        detection=detection,
     )
 
     var_names = list(neuron.state.keys())

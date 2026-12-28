@@ -23,6 +23,7 @@ const modelSource: StudioSimulationConfigSource = {
   equations: ["dv/dt = -(v - e_l) / tau + i"],
   threshold: "v > -50",
   reset: "v = -65",
+  detection: "level",
   odeParams: { tau: 20, e_l: -65 },
   odeInit: { v: -65 },
   dt: 0.1,
@@ -52,6 +53,7 @@ describe("studioSimulationConfigInput", () => {
       equations: modelSource.equations,
       threshold: "v > -50",
       reset: "v = -65",
+      detection: "level",
       odeParams: modelSource.odeParams,
       odeInit: modelSource.odeInit,
       dt: 0.1,
@@ -79,6 +81,7 @@ describe("studioSimulationConfigInput", () => {
     expect(input.odeInit).toBe(odeSource.odeInit);
     expect(input.threshold).toBe(odeSource.threshold);
     expect(input.reset).toBe(odeSource.reset);
+    expect(studioSimulationConfigInput({ ...odeSource, detection: "crossing" }).detection).toBe("crossing");
     expect(input.dt).toBe(odeSource.dt);
     expect(input.duration).toBe(odeSource.duration);
     expect(input.current).toBe(odeSource.current);
@@ -96,6 +99,7 @@ describe("studioSimulationConfigInput", () => {
         equations: modelSource.equations,
         threshold: modelSource.threshold,
         reset: modelSource.reset,
+        detection: modelSource.detection,
         odeParams: modelSource.odeParams,
         odeInit: modelSource.odeInit,
         dt: modelSource.dt,
@@ -115,6 +119,7 @@ describe("studioSimulationConfigInput", () => {
         equations: odeSource.equations,
         threshold: odeSource.threshold,
         reset: odeSource.reset,
+        detection: odeSource.detection,
         odeParams: odeSource.odeParams,
         odeInit: odeSource.odeInit,
         dt: odeSource.dt,
@@ -136,6 +141,7 @@ describe("studioSimulationConfigInput", () => {
       equations: [],
       threshold: "",
       reset: "",
+      detection: "level",
       odeParams: {},
       odeInit: {},
       dt: 0,

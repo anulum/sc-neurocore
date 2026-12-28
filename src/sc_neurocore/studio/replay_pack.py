@@ -59,6 +59,7 @@ import numpy as np
 
 from sc_neurocore._version import VERSION
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.event_detection import DEFAULT_EVENT_DETECTION
 from sc_neurocore.studio.evidence_seal import whole_double
 from sc_neurocore.studio.experiment_spec import (
     MODEL_REQUEST_FIELDS,
@@ -260,7 +261,8 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
     A drawn or defaulted seed is written back into the request and the trial is
     sealed as ``replay``, so the pack reproduces the run it recorded instead of
     drawing new randomness. A deterministic experiment carries no seed, because
-    the run contract refuses one.
+    the run contract refuses one. The event rule is written only where it is not
+    the one that a request without it has.
 
     Parameters
     ----------
@@ -277,6 +279,8 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
     """
     fields = ODE_REQUEST_FIELDS if spec.source == "ode" else MODEL_REQUEST_FIELDS
     pinned = {key: request[key] for key in fields if key in request and request[key] is not None}
+    if pinned.get("detection") == DEFAULT_EVENT_DETECTION:
+        del pinned["detection"]
     if spec.source == "model" and pinned.get("name") in CATALOGUE_CURRENT_DEFAULTS:
         pinned.setdefault("current", spec.public["protocol"]["current"])
     if spec.source == "model" and "params" in pinned:
