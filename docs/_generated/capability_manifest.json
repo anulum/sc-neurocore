@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6101
+    "test_files": 6102
   },
   "documentation": {
     "public_pages": [
@@ -4576,6 +4576,7 @@
       "tests/test_chiplet/test_hierarchical_partitioner_reporting_incremental_repartition.py",
       "tests/test_chiplet/test_hierarchical_partitioner_reporting_rank_mapper.py",
       "tests/test_ci_fuzz_workflow_contract.py",
+      "tests/test_ci_gates_are_independent.py",
       "tests/test_ci_playwright_browser_cache.py",
       "tests/test_circuit_primitives_lateral_inhibition.py",
       "tests/test_circuit_primitives_winner_take_all.py",

@@ -67,7 +67,10 @@ def test_native_gate_follows_same_job_producers_and_retained_full_suite_results(
         if step.get("name") != "Stage this shard's coverage data"
     )
     gate = steps[index]
-    assert gate["if"] == "matrix.coverage && matrix.shard-index == 8"
+    assert gate["if"] == (
+        "${{ !cancelled() && steps.prepared.outcome == 'success' "
+        "&& matrix.coverage && matrix.shard-index == 8 }}"
+    )
     assert not gate.get("continue-on-error", False)
     run = str(gate["run"])
     assert "tools/go_mat_coverage.py" in run and "subprocess.run(argv, check=True)" in run
@@ -93,7 +96,8 @@ def test_budget_uses_live_profile_and_the_actual_enclosing_timeout_expression() 
     assert str(steps[0]["uses"]).startswith("step-security/harden-runner@")
     clock = steps[1]
     assert clock["name"] == "Record native Go gate enclosing-job clock"
-    assert clock["if"] == gate["if"]
+    assert clock["if"] == "matrix.coverage && matrix.shard-index == 8"
+    assert str(gate["if"]).endswith(f"&& {clock['if']} }}}}")
     assert "SCN_NATIVE_GO_JOB_STARTED_EPOCH=" in str(clock["run"])
     assert "service-side job-start timestamp" in str(clock["run"])
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6836
+expected_file_count = 6837
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -759,6 +759,10 @@ rationale = "Limits of the photonic bridge"
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"
 rationale = "State what the committed inventory says about the jobs."
+
+[[file]]
+path = "tests/test_ci_gates_are_independent.py"
+rationale = "Hosted gates that do not hide one another"
 
 [[file]]
 path = "tests/test_cosim_izhikevich.py"

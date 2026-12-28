@@ -631,7 +631,7 @@ def test_nagumo_sato_and_sc_map_exact_coverage_and_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py" in step
     assert "src/sc_neurocore/neurons/models/sc_adaptive_threshold_map_neuron.py" in step
@@ -651,7 +651,7 @@ def test_ih_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 3" in step
+    assert "&& matrix.coverage && matrix.shard-index == 3 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/ih_neuron.py'" in step
     assert "tests/test_model_ih_neuron.py" in step
@@ -666,7 +666,7 @@ def test_persistent_na_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 3" in step
+    assert "&& matrix.coverage && matrix.shard-index == 3 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/persistent_na_neuron.py'" in step
     assert "tests/test_model_persistent_na_neuron.py" in step
@@ -681,7 +681,7 @@ def test_nmda_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 3" in step
+    assert "&& matrix.coverage && matrix.shard-index == 3 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/nmda_neuron.py'" in step
     assert "tests/test_model_nmda_neuron.py" in step
@@ -696,7 +696,7 @@ def test_sk_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 3" in step
+    assert "&& matrix.coverage && matrix.shard-index == 3 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/sk_neuron.py'" in step
     assert "tests/test_model_sk_neuron.py" in step
@@ -711,7 +711,7 @@ def test_ttype_ca_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 3" in step
+    assert "&& matrix.coverage && matrix.shard-index == 3 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/ttype_ca_neuron.py'" in step
     assert "tests/test_model_ttype_ca_neuron.py" in step
@@ -726,7 +726,7 @@ def test_glm_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/glm_neuron.py'" in step
     assert "tests/test_model_glm_neuron_glm_atomicity.py" in step
@@ -741,7 +741,7 @@ def test_mainen_sejnowski_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/neurons/models/mainen_sejnowski.py'" in step
     assert "tests/test_model_mainen_sejnowski_ms_atomicity.py" in step
@@ -756,7 +756,7 @@ def test_tc_lif_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "src/sc_neurocore/neurons/models/tc_lif.py" in step
     assert "src/sc_neurocore/neurons/models/sc_leaky_tc_lif.py" in step
@@ -773,7 +773,7 @@ def test_psn_exact_coverage_and_backend_parity_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "src/sc_neurocore/neurons/models/psn.py" in step
     assert "src/sc_neurocore/neurons/models/sc_resetting_psn.py" in step
@@ -789,7 +789,7 @@ def test_hdc_exact_coverage_is_hosted() -> None:
     end = workflow.index("\n      - name:", start + 1)
     step = workflow[start:end]
 
-    assert "if: matrix.coverage && matrix.shard-index == 4" in step
+    assert "&& matrix.coverage && matrix.shard-index == 4 }}" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "src/sc_neurocore/hdc/base.py" in step
     assert "src/sc_neurocore/hdc/classifier.py" in step

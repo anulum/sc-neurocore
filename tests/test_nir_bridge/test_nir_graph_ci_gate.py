@@ -16,16 +16,15 @@ from tools.ci_workflow_inventory import ci_job, ci_job_text
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_ci_enforces_exact_neuron_graph_coverage_on_python_312() -> None:
+def test_ci_enforces_exact_neuron_graph_coverage_on_the_primary_leg() -> None:
     """Keep the focused NIR graph gate exact and isolated from global omits."""
     workflow = ci_job_text("test")
     step = workflow.split("- name: NIR graph exact coverage", maxsplit=1)[1].split(
         "- name: Upload test results", maxsplit=1
     )[0]
 
-    # The coverage leg is gated on the `primary` matrix flag (the single leg
-    # that also runs the aggregate --cov), which is the exact-patch 3.12 entry.
-    assert "if: matrix.primary" in step
+    # The `primary` flag marks the one leg that also runs the aggregate coverage.
+    assert "&& matrix.primary }}" in step
     assert "COVERAGE_FILE=.coverage-nir-graph" in step
     assert "--rcfile=/dev/null --branch" in step
     assert "--include='src/sc_neurocore/nir_bridge/neuron_graph*.py'" in step

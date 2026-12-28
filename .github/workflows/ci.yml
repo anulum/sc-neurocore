@@ -72,6 +72,7 @@ jobs:
           cache: false
 
       - name: Install tools
+        id: tools
         run: |
           pip install --require-hashes \
             -r requirements/lint.txt \
@@ -81,15 +82,18 @@ jobs:
             -r requirements/studio-desktop-linux-x86_64.txt
 
       - name: Documentation policy scope
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python -m tools.docstring_policy_guard
 
       - name: Go documentation producer
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           go vet tools/godoc_coverage/main.go
           test -z "$(gofmt -l tools/godoc_coverage/main.go)"
           python -m tools.go_doc_ratchet
 
       - name: Go documentation adapter types and documentation
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           MYPYPATH: src:bridge:.
         run: |
@@ -112,9 +116,11 @@ jobs:
           ruff format --check "${files[@]}"
 
       - name: Capability manifest drift
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python tools/capability_manifest.py --check
 
       - name: Historical benchmark evidence
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # The tracked report must be what the gate writes now: a change that moves a gate id,
         # a path, a failure or a count commits the report again. The comparison runs here,
         # after the commit, because under artefact_commit a staged record fails the gate.
@@ -131,14 +137,17 @@ jobs:
           fi
 
       - name: Engine bindings location
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python tools/engine_bindings_location.py --check
 
       - name: Split import gate (report mode)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # Reports imports that cross the planned SC-NC destinations against their order
         # (tools/sc_nc_split_map.json). Report mode exits 0; a malformed map exits 2.
         run: python tools/sc_nc_import_gate.py
 
       - name: Changelog fragments
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # The check reads [tool.towncrier] and needs no towncrier. The draft then renders every
         # fragment with the locked towncrier, in an environment of its own, and writes nothing.
         run: |
@@ -148,6 +157,7 @@ jobs:
           "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
 
       - name: Import contracts
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # [tool.importlinter] in pyproject.toml. The tool reads the sources and imports none of
         # them, so its environment holds nothing but its own locked packages.
         run: |
@@ -156,6 +166,7 @@ jobs:
           PYTHONPATH=src "$RUNNER_TEMP/import-linter/bin/lint-imports" --no-cache
 
       - name: Python complexity ratchet
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # A push is compared with the commit main had before it, a pull request with its base, so
         # a ceiling cannot rise in any commit between them.
         env:
@@ -169,6 +180,7 @@ jobs:
           python tools/complexity_ratchet.py --base "$BASE"
 
       - name: Docstring ratchet
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # The base is the commit the complexity ratchet above compares with.
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -181,32 +193,41 @@ jobs:
           python -m tools.docstring_ratchet --base "$BASE"
 
       - name: llms.txt drift
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python tools/generate_llms_txt.py --check
 
       - name: API reference drift
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python scripts/generate_docs.py --check
 
       - name: GitHub App token format compatibility
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python tools/check_github_app_token_compat.py
 
       - name: ruff check
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: ruff check src/ tests/ benchmarks/ tools/capability_manifest.py
 
       - name: No star imports, suppressed or not
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         # --isolated also covers research/, which the ruff configuration excludes;
         # --ignore-noqa keeps a new `# noqa: F403` from hiding a star import.
         run: ruff check --isolated --no-cache --ignore-noqa --select F403,F405 .
 
       - name: ruff format
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: ruff format --check src/ tests/ benchmarks/ tools/capability_manifest.py
 
       - name: bandit
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bandit -r src/sc_neurocore/ -c pyproject.toml -q
 
       - name: mypy
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: mypy --strict src/sc_neurocore/
 
       - name: mypy on the engine's Python package
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           MYPYPATH: src:bridge
         run: mypy --strict --explicit-package-bases bridge/sc_neurocore_engine
@@ -1047,33 +1068,6 @@ jobs:
             echo "SC_NEUROCORE_TEST_JULIA_RELEASE=$release"
           } >> "$GITHUB_ENV"
 
-      - name: Check the Julia, Mojo and Python source inventories
-        if: matrix.primary
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          # Python loaders and tests refer to these sources by name. A move or
-          # deletion on either side can change the inventory even without a build.
-          if [ -n "${BASE//0/}" ] && [ "$BASE" != "$GITHUB_SHA" ]; then
-            changes=$(git diff --no-renames --name-only "$BASE" HEAD -- \
-              ':(glob)src/sc_neurocore/**/*.py' ':(glob)src/sc_neurocore/**/*.jl' \
-              'src/sc_neurocore/accel/mojo' ':(glob)benchmarks/**/*.py' \
-              ':(glob)tools/**/*.py' ':(glob)tests/**/*.py' \
-              docs/_generated/{julia_lane_inventory,mojo_lane_inventory,accel_stub_triage}.json \
-              .github/workflows/ci.yml)
-            if [ -z "$changes" ]; then
-              echo "No source inventory inputs changed."
-              exit 0
-            fi
-          fi
-          test -x "$SC_NEUROCORE_TEST_JULIA_RELEASE"
-          PATH="$(dirname "$SC_NEUROCORE_TEST_JULIA_RELEASE"):$PATH" \
-            python tools/julia_lane_inventory.py --check --require-julia
-          python tools/mojo_lane_inventory.py --check
-          python tools/accel_stub_triage.py --check
-
       # Go toolchain for the c-shared accel backends. Must match accel/go/go.mod's
       # `go 1.27.5` (and release.yml / security-scanners.yml). A mismatched
       # version makes `go build` reject the module under GOTOOLCHAIN=local.
@@ -1172,15 +1166,6 @@ jobs:
       - name: Verify HDL simulator versions
         run: python tools/check_icarus_verilog.py --minimum-major 12
 
-      - name: Verify SHD AXI input commits against Python golden vectors
-        if: matrix.primary
-        run: |
-          bash hdl/test_shd_axi.sh "$RUNNER_TEMP/shd-axi"
-          export TMPDIR="$RUNNER_TEMP/shd-axi"
-          python tools/cosim_axonal_delay_verilog.py
-          python tools/cosim_vmin_lif_verilog.py
-          python tools/cosim_dense_int8_verilog.py
-
       # The documentation-debt contracts measure TypeScript with the frontend's
       # own locked ESLint; they refuse to run without that installation.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1253,17 +1238,6 @@ jobs:
           assert qiskit_aer.__version__ == '0.18.4'
           assert pennylane.__version__ == '0.45.1'
           "
-
-      - name: Check ECP5 build feasibility and stochastic sweep
-        if: matrix.primary
-        shell: bash
-        run: |
-          set -euo pipefail
-          command -v yosys
-          command -v nextpnr-ecp5
-          python -m pytest --no-cov -n 2 -q \
-            tests/test_cli_resource_check.py::test_ecp5_build_gate_checks_routed_timing \
-            tests/test_stochastic_sweep.py::test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report
 
       - name: Install locked Python compliance scanners
         run: >-
@@ -1354,7 +1328,6 @@ jobs:
           REQUIRED=theta,dpi_neuron,quadratic_if,perfect_integrator,lapicque,expif,adex,sigmoid_rate,mcculloch_pitts,iqif,coba_lif,poisson,escape_rate,lgssm,ermentrout_kopell_pop,ermentrout_kopell_map,izhikevich2007,resonate_and_fire,adaptive_threshold_if,alpha,aihara_map,sc_chaotic_map,nagumo_sato_map,sc_adaptive_threshold_map,mat,sc_resetting_mat,benda_herz,sc_stochastic_rate_adaptation,rulkov_map,sc_upward_crossing_rulkov_map,wilson_cowan,wong_wang,jansen_rit,rk4_neurons,adc_to_spike,mixed_dense,dcls_tent,amari_field,brunel_wang,compte_wm,energy_lif,sc_normalized_energy_lif,non_resetting_lif,sc_non_resetting_adaptive_lif,sigma_delta,sc_sigma_delta_accumulator,mckean,cortical_column
           python tools/build_accel_backends.py --language go --require "$REQUIRED"
           python tools/build_accel_backends.py --language mojo --require "$REQUIRED" --mojo-command "$MOJO_BIN"
-          MOJO_BIN="$MOJO_BIN" python -m pytest -q --no-cov tests/test_accel/mojo_bundle_parity.py
 
           # Self-contained backends live in accel/<lang>/<model>/ and locate their
           # library with a Path(__file__).resolve().parent / "lib<model>.so" loader.
@@ -1411,10 +1384,6 @@ jobs:
             -o src/sc_neurocore/accel/mojo/math/libtopology.so \
             src/sc_neurocore/accel/mojo/math/topology.mojo
 
-      - name: Enforce Mojo ISA baseline (no AVX-512 drift)
-        shell: bash
-        run: python tools/check_mojo_isa_baseline.py
-
       # Bootstrap juliacall's Julia ONCE before the batched pytest
       # run. On first import juliacall's juliapkg installs + precompiles Julia
       # into the shared ~/.julia depot. Warming it here keeps every fresh batch
@@ -1434,6 +1403,7 @@ jobs:
       # --locked`; fetch their locked dependencies once so offline means
       # "no network during the test", not "nothing to build with".
       - name: Fetch the native safety crates' locked dependencies
+        id: prepared
         shell: bash
         run: |
           set -euo pipefail
@@ -1441,8 +1411,67 @@ jobs:
             cargo fetch --locked --manifest-path "$manifest"
           done
 
+      - name: Check the Julia, Mojo and Python source inventories
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # Python loaders and tests refer to these sources by name. A move or
+          # deletion on either side can change the inventory even without a build.
+          if [ -n "${BASE//0/}" ] && [ "$BASE" != "$GITHUB_SHA" ]; then
+            changes=$(git diff --no-renames --name-only "$BASE" HEAD -- \
+              ':(glob)src/sc_neurocore/**/*.py' ':(glob)src/sc_neurocore/**/*.jl' \
+              'src/sc_neurocore/accel/mojo' ':(glob)benchmarks/**/*.py' \
+              ':(glob)tools/**/*.py' ':(glob)tests/**/*.py' \
+              docs/_generated/{julia_lane_inventory,mojo_lane_inventory,accel_stub_triage}.json \
+              .github/workflows/ci.yml)
+            if [ -z "$changes" ]; then
+              echo "No source inventory inputs changed."
+              exit 0
+            fi
+          fi
+          test -x "$SC_NEUROCORE_TEST_JULIA_RELEASE"
+          PATH="$(dirname "$SC_NEUROCORE_TEST_JULIA_RELEASE"):$PATH" \
+            python tools/julia_lane_inventory.py --check --require-julia
+          python tools/mojo_lane_inventory.py --check
+          python tools/accel_stub_triage.py --check
+
+      - name: Verify SHD AXI input commits against Python golden vectors
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
+        run: |
+          bash hdl/test_shd_axi.sh "$RUNNER_TEMP/shd-axi"
+          export TMPDIR="$RUNNER_TEMP/shd-axi"
+          python tools/cosim_axonal_delay_verilog.py
+          python tools/cosim_vmin_lif_verilog.py
+          python tools/cosim_dense_int8_verilog.py
+
+      - name: Check ECP5 build feasibility and stochastic sweep
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v yosys
+          command -v nextpnr-ecp5
+          python -m pytest --no-cov -n 2 -q \
+            tests/test_cli_resource_check.py::test_ecp5_build_gate_checks_routed_timing \
+            tests/test_stochastic_sweep.py::test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report
+
+      - name: Mojo kernel bundle against the Python rules
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
+        shell: bash
+        run: >-
+          MOJO_BIN="$RUNNER_TEMP/sc-neurocore-mojo-bin/mojo"
+          python -m pytest -q --no-cov tests/test_accel/mojo_bundle_parity.py
+
+      - name: Enforce Mojo ISA baseline (no AVX-512 drift)
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
+        shell: bash
+        run: python tools/check_mojo_isa_baseline.py
+
       - name: Engine ABI proof tool exact branch coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ runner.temp }}/engine-abi-coverage.ini
@@ -1473,7 +1502,7 @@ jobs:
         # entry) may only be removed. The base is the pull request base, the previous main
         # commit for a push to main, or the merge base with main for any other ref, and the
         # ratchet runs as that base records it, so a candidate cannot weaken its own check.
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
@@ -1500,7 +1529,7 @@ jobs:
           python "$checker" check --base "$base" --root "$GITHUB_WORKSPACE"
 
       - name: Coverage exclusion ratchet exact branch coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ runner.temp }}/coverage-exclusion-ratchet.ini
@@ -1524,7 +1553,7 @@ jobs:
           python -m coverage report --show-missing
 
       - name: Native formal evidence quality and exact coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
@@ -1567,7 +1596,8 @@ jobs:
           python -m coverage report --show-missing
 
       - name: Native Studio application and exact coverage
-        if: matrix.primary
+        id: native_window
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         # The step takes about four minutes; a blocked native window must fail
         # here instead of holding the shard until the job limit.
         timeout-minutes: 15
@@ -1626,7 +1656,9 @@ jobs:
             python -m coverage run -m pytest -q "${tests[@]}" --basetemp="$namespace/pytest-union"
 
       - name: Preserve the native window's coverage for the union
-        if: matrix.primary
+        if: >-
+          ${{ !cancelled() && steps.prepared.outcome == 'success'
+          && steps.native_window.outcome == 'success' && matrix.primary }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: studio-window-coverage
@@ -1648,7 +1680,7 @@ jobs:
           retention-days: 7
 
       - name: Native equation compiler frontend coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         working-directory: studio/frontend
         shell: bash
         env:
@@ -1664,7 +1696,7 @@ jobs:
           npm run test:compiler-coverage
 
       - name: Native candidate job frontend exact coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         working-directory: studio/frontend
         shell: bash
         env:
@@ -1680,7 +1712,7 @@ jobs:
           npx vitest run --config vitest.candidates.config.ts
 
       - uses: ./.github/actions/studio-coverage-policy
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         id: coverage-policy
 
       - name: Record compiler and candidate frontend coverage
@@ -1707,7 +1739,7 @@ jobs:
           retention-days: 7
 
       - name: Native equation compiler browser workflow
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         working-directory: studio/frontend
         shell: bash
         env:
@@ -1735,7 +1767,7 @@ jobs:
             --output="$namespace/playwright"
 
       - name: Native workbench accessibility scan
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         working-directory: studio/frontend
         shell: bash
         env:
@@ -1762,7 +1794,7 @@ jobs:
             --output="$namespace/network-playwright"
 
       - name: Event training browser acceptance
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         working-directory: studio/frontend
         shell: bash
         env:
@@ -1801,6 +1833,7 @@ jobs:
           retention-days: 7
 
       - name: Install pinned Conda audit scanners
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
         env:
           TMPDIR: ${{ runner.temp }}
         run: |
@@ -1808,6 +1841,7 @@ jobs:
           echo "$RUNNER_TEMP/conda-audit-bin" >> "$GITHUB_PATH"
 
       - name: Test + coverage
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
         env:
           GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/grype-audit-db
         shell: bash
@@ -1832,7 +1866,7 @@ jobs:
           fi
 
       - name: Studio population graph exact coverage
-        if: matrix.coverage && matrix.shard-index == 7
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_graph.coveragerc
@@ -1859,7 +1893,7 @@ jobs:
 
       - name: Studio hosted job API and worker exact coverage
         # Shard 7 finished fastest among the successful coverage jobs.
-        if: matrix.coverage && matrix.shard-index == 7
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_host_jobs.coveragerc
@@ -1924,7 +1958,7 @@ jobs:
             python -m coverage combine --append --keep "$namespace/.coverage-host-jobs-statements"
 
       - name: Studio balanced network exact coverage
-        if: matrix.coverage && matrix.shard-index == 7
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 7 }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_ei_network.coveragerc
@@ -2106,7 +2140,8 @@ jobs:
           retention-days: 7
 
       - name: Prepare the Linux workspace durability check
-        if: matrix.coverage && matrix.shard-index == 6
+        id: durability
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         run: |
           if ! command -v strace; then
@@ -2115,7 +2150,9 @@ jobs:
           fi
 
       - name: Studio project and graph routes exact coverage
-        if: matrix.coverage && matrix.shard-index == 6
+        if: >-
+          ${{ !cancelled() && steps.prepared.outcome == 'success'
+          && steps.durability.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         env:
           OPENBLAS_NUM_THREADS: "1"
@@ -2247,7 +2284,7 @@ jobs:
           retention-days: 7
 
       - name: NIR graph exact coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-nir-graph python -m coverage run \
@@ -2260,7 +2297,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Studio fitting route and worker coverage
-        if: matrix.coverage && matrix.shard-index == 6
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         env:
           MKL_NUM_THREADS: "1"
@@ -2288,7 +2325,7 @@ jobs:
 
       - name: Studio simulation router exact coverage
         # The third coverage shard had the shortest completed successful run.
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         env:
           MKL_NUM_THREADS: "1"
@@ -2361,7 +2398,7 @@ jobs:
           retention-days: 7
 
       - name: Studio precision comparison coverage
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         env:
           MKL_NUM_THREADS: "1"
@@ -2429,7 +2466,7 @@ jobs:
           retention-days: 7
 
       - name: Studio audit and evidence route exact coverage
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           audit_results="$RUNNER_TEMP/studio-audit-routes"
@@ -2459,12 +2496,12 @@ jobs:
 
       - name: Research module tests
         # Neither the wheel nor the test shards hold these modules. The command is that of their guide.
-        if: matrix.shard-index == 1
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.shard-index == 1 }}
         shell: bash
         run: PYTHONPATH=src:bridge:research python -m pytest --import-mode=importlib research/tests/ -v
 
       - name: Bioware exact coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-bioware python -m coverage run \
@@ -2477,7 +2514,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Autonomous-learning bridge exact coverage
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-learning python -m coverage run \
@@ -2490,7 +2527,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Hierarchical partitioner exact coverage
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           export COVERAGE_FILE="$PWD/.coverage-hierarchical-partitioner"
@@ -2503,13 +2540,13 @@ jobs:
 
       - name: Studio distribution build coverage
         # Build copies in source and unpacked sdist map to the same owned hook.
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: bash .github/scripts/test-studio-distribution.sh
 
       - name: Studio Python-only wheel model clocks
         # The runner checks the installed modules against this checkout before merging.
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           namespace=$(mktemp -d "$RUNNER_TEMP/studio-wheel-clock.XXXXXXXX")
@@ -2593,7 +2630,7 @@ jobs:
 
       - name: Studio export and replay exact coverage
         # Measure every statement and branch before contributing to the package gate.
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           namespace="$RUNNER_TEMP/studio-replay-coverage"
@@ -2656,7 +2693,7 @@ jobs:
             python -m coverage combine --append --keep "$namespace/.coverage-replay-statements"
 
       - name: Studio scientific replay coverage
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         env:
           OPENBLAS_NUM_THREADS: "1"
@@ -2855,7 +2892,7 @@ jobs:
           retention-days: 7
 
       - name: Studio workspace review statement and branch coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         env:
           COVERAGE_FILE: ${{ runner.temp }}/studio-workspace-review/.coverage
@@ -2878,7 +2915,7 @@ jobs:
           python -m coverage report
 
       - name: Hardware catalogue exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         env:
           COVERAGE_FILE: .coverage-studio-hardware-catalogue
         run: |
@@ -2889,7 +2926,7 @@ jobs:
             --cov-report=term-missing --cov-fail-under=100
 
       - name: Candidate dimensional admission exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         env:
           COVERAGE_FILE: .coverage-studio-candidate-units
         run: |
@@ -2903,7 +2940,7 @@ jobs:
             --cov-report=term-missing --cov-fail-under=100
 
       - name: Candidate jobs and storage custody exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         env:
           COVERAGE_FILE: ${{ runner.temp }}/studio-candidate-jobs/.coverage
@@ -2959,7 +2996,7 @@ jobs:
           retention-days: 7
 
       - name: Studio policy exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-policy python -m coverage run \
@@ -2972,7 +3009,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Studio jobs exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-jobs python -m pytest \
@@ -2990,7 +3027,7 @@ jobs:
             --cov-branch --cov-report=term-missing
 
       - name: Studio evidence input limits exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-evidence-limits python -m coverage run \
@@ -3003,7 +3040,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Studio evidence process exact coverage
-        if: matrix.coverage && matrix.shard-index == 2
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 2 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-evidence-process python -m pytest \
@@ -3025,7 +3062,7 @@ jobs:
             --cov-branch --cov-report=term-missing
 
       - name: Studio evidence and recording raw branch coverage
-        if: matrix.coverage && matrix.shard-index == 6
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         run: |
           namespace="$RUNNER_TEMP/studio-raw-branches"
@@ -3069,7 +3106,7 @@ jobs:
             --branch-source "$platform/training_checkpoint.py"
 
       - name: Studio pipeline process raw branch coverage
-        if: matrix.coverage && matrix.shard-index == 6
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_raw_branches.coveragerc
@@ -3089,7 +3126,7 @@ jobs:
             --branch-source "$STUDIO_BRANCH_SOURCES"
 
       - name: Studio storage peer and seed raw branch coverage
-        if: matrix.coverage && matrix.shard-index == 6
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 6 }}
         shell: bash
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_raw_branches.coveragerc
@@ -3124,7 +3161,7 @@ jobs:
           retention-days: 7
 
       - name: Nagumo-Sato and SC adaptive-map exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-nagumo-sc-map python -m coverage run \
@@ -3143,7 +3180,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Ih exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-ih python -m coverage run \
@@ -3157,7 +3194,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: PersistentNa exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-persistent-na python -m coverage run \
@@ -3171,7 +3208,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: NMDA exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-nmda python -m coverage run \
@@ -3185,7 +3222,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: SK exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-sk python -m coverage run \
@@ -3199,7 +3236,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: TTypeCa exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 3
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 3 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-ttype-ca python -m coverage run \
@@ -3213,7 +3250,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: GLM exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-glm python -m coverage run \
@@ -3233,7 +3270,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: MainenSejnowski exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-mainen python -m coverage run \
@@ -3252,7 +3289,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: TwoCompartmentLIF exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-tc-lif python -m coverage run \
@@ -3275,7 +3312,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: ParallelSpiking exact coverage and backend parity
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-psn python -m coverage run \
@@ -3297,7 +3334,7 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: HDC exact coverage
-        if: matrix.coverage && matrix.shard-index == 4
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 4 }}
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-hdc python -m coverage run \
@@ -3310,14 +3347,18 @@ jobs:
             --fail-under=100 --show-missing
 
       - name: Prepare the real unsupported interpreter for Lapicque refusal checks
-        if: matrix.coverage && matrix.shard-index == 5
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 5 }}
         id: lapicque_unsupported_python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15.3"
 
       - name: Install the shard's locked test tools into the unsupported interpreter
-        if: matrix.coverage && matrix.shard-index == 5
+        id: lapicque_pins
+        if: >-
+          ${{ !cancelled() && steps.prepared.outcome == 'success'
+          && steps.lapicque_unsupported_python.outcome == 'success' && matrix.coverage
+          && matrix.shard-index == 5 }}
         # The admission test traces the refusal inside this interpreter with
         # coverage, so it needs the same hash-locked coverage as the shard.
         env:
@@ -3327,13 +3368,20 @@ jobs:
           --require-hashes --no-deps -r "$RUNNER_TEMP/test-tool-pins.txt"
 
       - name: Restore the qualified Lapicque capture interpreter
-        if: matrix.coverage && matrix.shard-index == 5
+        id: lapicque_interpreter
+        if: >-
+          ${{ !cancelled() && steps.prepared.outcome == 'success'
+          && steps.lapicque_pins.outcome == 'success' && matrix.coverage
+          && matrix.shard-index == 5 }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.11"
 
       - name: Lapicque capture and consumer exact branch coverage
-        if: matrix.coverage && matrix.shard-index == 5
+        if: >-
+          ${{ !cancelled() && steps.prepared.outcome == 'success'
+          && steps.lapicque_interpreter.outcome == 'success' && matrix.coverage
+          && matrix.shard-index == 5 }}
         run: |
           bash benchmarks/verify_lapicque_capture.sh \
             --checkout "$GITHUB_WORKSPACE" \
@@ -3361,7 +3409,7 @@ jobs:
           if-no-files-found: error
 
       - name: Recorder execution and publication branch coverage
-        if: matrix.primary
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.primary }}
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/facet-recorder-linux-coverage"
@@ -3416,7 +3464,7 @@ jobs:
       # A native failure preserves its own always() evidence, fails shard 8,
       # and skips success()-guarded shard coverage; the union then fails closed.
       - name: Complete native Go MAT statement gate
-        if: matrix.coverage && matrix.shard-index == 8
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' && matrix.coverage && matrix.shard-index == 8 }}
         id: native_go_mat
         env:
           SCN_NATIVE_GO_JOB_TIMEOUT_MINUTES: ${{ matrix.coverage && 300 || 240 }}
