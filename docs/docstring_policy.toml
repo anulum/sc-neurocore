@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6712
+expected_file_count = 6713
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -283,6 +283,10 @@ rationale = "Tests for VacuumNoiseSource zero-point computation."
 [[file]]
 path = "research/tests/test_meta_computing.py"
 rationale = "Quick tests of the time crystal, vacuum, oracle and event horizon models."
+
+[[file]]
+path = "research/tests/test_research_guide.py"
+rationale = "Runs the examples of the guide to the research modules."
 
 [[file]]
 path = "research/transcendent/__init__.py"

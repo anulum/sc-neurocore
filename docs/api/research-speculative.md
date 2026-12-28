@@ -27,14 +27,22 @@ PYTHONPATH=src:bridge:research python your_script.py
 ```
 
 ```python
-from exotic.space import SpaceComputingSubstrate
-from meta.time_crystal import TimeCrystalComputer
+from exotic.space import RadHardLayer
+from meta.time_crystal import TimeCrystalLayer
+
+layer = RadHardLayer(n_inputs=2, n_neurons=3, seu_rate=0.01)
+rates = layer.forward([0.2, 0.8])
+
+bits = TimeCrystalLayer(n_spins=8).get_bitstream(cycles=16)
 ```
 
 ## Running Speculative Tests
 
 ```bash
-PYTHONPATH=src:bridge:research python -m pytest research/tests/ -v
+PYTHONPATH=src:bridge:research python -m pytest --import-mode=importlib research/tests/ -v
 ```
+
+`--import-mode=importlib` keeps this folder apart from `tests/` in the root of the repository,
+which has the same name.
 
 See the `research/` directory in the repository root for full details.
