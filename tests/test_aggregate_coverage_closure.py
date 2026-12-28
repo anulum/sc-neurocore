@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 import sys
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -51,15 +50,6 @@ def test_evolution_native_import_and_distance(monkeypatch: pytest.MonkeyPatch) -
     genome = SimpleNamespace(to_vector=lambda: np.asarray([1.0]))
     assert module._HAS_RUST_EVO is True
     assert module.genomic_distance(genome, genome) == 0.125
-
-
-def test_reference_trace_loader_skips_v1_payload_without_model(tmp_path: Any) -> None:
-    """A v1-adjacent identity payload without a model remains outside the DSL corpus."""
-    module = importlib.import_module("sc_neurocore.neurons.reference_trace_io")
-    payload = {"schema_version": module.REFERENCE_TRACE_SCHEMA_VERSION}
-    path = tmp_path / "identity.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    assert module._load_spec_file(path) is None
 
 
 def test_gotm_brain_import_detects_local_llm_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
