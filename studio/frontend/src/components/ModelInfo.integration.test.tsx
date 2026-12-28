@@ -19,7 +19,6 @@ import { formatCitation } from "../citation";
 import { useStudioStore } from "../stores/studio";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import ModelInfo from "./ModelInfo";
-import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -35,7 +34,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, hostTime(120_000));
+});
 
 beforeEach(async () => {
   await allow("granted");
@@ -44,21 +43,21 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => { root.render(<ModelInfo />); await Promise.resolve(); });
-}, hostTime(120_000));
+});
 
 afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   // An opened model runs after a short delay; nothing of it may reach the next case.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: hostTime(60_000), interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, hostTime(120_000));
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
   await server?.stop();
-}, hostTime(120_000));
+});
 
 /** Let the reader allow the page to write to the clipboard, or forbid it, as the settings of a browser do. */
 async function allow(state: "granted" | "denied"): Promise<void> {
@@ -103,13 +102,13 @@ describe("the contract of the open model", () => {
     });
     expect(host.textContent).toContain(model.docstring);
     expect([host.textContent.includes(model.family), host.textContent.includes(model.maturity)]).toEqual([true, true]);
-  }, hostTime(120_000));
+  });
 
   it("calls a perfection that no receipt verifies a declared one", async () => {
     const { readiness } = await open("AdExNeuron");
     expect([readiness?.is_perfect, readiness?.is_perfect_verified]).toEqual([true, false]);
     expect(host.querySelector('[data-testid="perfect-badge"]')?.textContent).toBe("declared perfect · unverified");
-  }, hostTime(120_000));
+  });
 
   it("says that no silicon target is declared, or why there is none", async () => {
     expect(await open("HuberBraunNeuron")).toMatchObject({ terminal_silicon_tier: "", terminal_reason: "" });
@@ -117,7 +116,7 @@ describe("the contract of the open model", () => {
     const reasoned = await open("HillTononiNeuron");
     expect(reasoned.terminal_reason).not.toBe("");
     expect(line("terminal-reason")).toBe(`terminal:none — ${reasoned.terminal_reason}`);
-  }, hostTime(120_000));
+  });
 
   it("gives way to the reader's own equations, and says when a run would take too many steps", () => {
     act(() => {
@@ -147,7 +146,7 @@ describe("the publication of a model", () => {
     // Nothing of this is said about the next model.
     await open("AdExNeuron");
     expect([announced(), byHand()]).toEqual([[], null]);
-  }, hostTime(120_000));
+  });
 
   it("has authors without a link where it has no number", async () => {
     const { provenance } = await open("SCChaoticMapNeuron");
@@ -156,12 +155,12 @@ describe("the publication of a model", () => {
     expect(host.querySelector("a")).toBeNull();
     await press("How to cite");
     expect(await navigator.clipboard.readText()).toBe(formatCitation(provenance, "SCChaoticMapNeuron"));
-  }, hostTime(120_000));
+  });
 
   it("is left out for a model that has none", async () => {
     expect((await open("ArcaneNeuron")).provenance).toBeNull();
     expect([host.querySelector("a"), host.textContent.includes("How to cite")]).toEqual([null, false]);
-  }, hostTime(120_000));
+  });
 
   it.each([
     ["the reader forbids it", () => allow("denied")],
@@ -184,7 +183,7 @@ describe("the publication of a model", () => {
     await allow("granted");
     await press("How to cite");
     expect([announced(), byHand()]).toEqual([["Citation copied"], null]);
-  }, hostTime(120_000));
+  });
 });
 
 describe("the link to a model", () => {
@@ -196,8 +195,34 @@ describe("the link to a model", () => {
     await expect.poll(async () => {
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
       return announced();
-    }, { timeout: hostTime(30_000), interval: 50 }).toEqual([]);
-  }, hostTime(120_000));
+    }, { interval: 50 }).toEqual([]);
+  });
+
+  it("is said to be copied for as long after a second press as after the first", async () => {
+    await open("AdExNeuron");
+    await press("Copy link");
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 1_200); }); });
+    const pressed = performance.now();
+    await press("Copy link");
+    expect(announced()).toEqual(["Model link copied"]);
+    await expect.poll(async () => {
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      return announced();
+    }, { interval: 20 }).toEqual([]);
+    // The first press alone would have taken the message away 800 ms after the second.
+    expect(performance.now() - pressed).toBeGreaterThan(1_900);
+  });
+
+  it("is not said to be copied beside a model that was opened meanwhile", async () => {
+    const other = await open("EscapeRateNeuron");
+    await open("AdExNeuron");
+    await press("Copy link");
+    expect(announced()).toEqual(["Model link copied"]);
+    // The answer of the service comes at once here: a slow one would outlast the message and prove nothing.
+    await act(async () => { useStudioStore.setState({ modelDetail: other }); await Promise.resolve(); });
+    expect(line("validation-metric")).toBe(`validation:${other.validation_metric}`);
+    expect(announced()).toEqual([]);
+  });
 
   it("is not said to be copied when it was not", async () => {
     await open("AdExNeuron");
@@ -205,5 +230,5 @@ describe("the link to a model", () => {
     await press("Copy link");
     expect(announced()).toEqual(["Failed to execute 'writeText' on 'Clipboard': The request is not allowed"]);
     expect(await navigator.clipboard.readText()).toBe("what the reader had copied before");
-  }, hostTime(120_000));
+  });
 });

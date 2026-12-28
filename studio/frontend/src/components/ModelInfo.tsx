@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStudioStore } from "../stores/studio";
 import { formatCitation } from "../citation";
 import CopyCitation from "./CopyCitation";
@@ -16,6 +16,9 @@ import { perfectBadge, verifiedTiers, verifiedTiersSource } from "../modelReadin
 import { runStepsText, stepMilliseconds } from "../studioRunSteps";
 import { copyModelLinkInRuntime } from "../studioShareRuntime";
 
+/** How long the page says what became of a link. */
+const LINK_STATUS_MS = 2_000;
+
 /**
  * The selected model's contract, readiness and citation.
  *
@@ -23,7 +26,13 @@ import { copyModelLinkInRuntime } from "../studioShareRuntime";
  */
 export default function ModelInfo() {
   const { sourceMode, modelDetail, equations, odeParams, odeInit, dt, duration } = useStudioStore();
-  const [linkStatus, setLinkStatus] = useState<string | null>(null);
+  const [linkStatus, setLinkStatus] = useState<{ model: string; text: string } | null>(null);
+  // Each message stands for its own two seconds, also when the next one says the same.
+  useEffect(() => {
+    if (linkStatus === null) return undefined;
+    const timer = window.setTimeout(() => { setLinkStatus(null); }, LINK_STATUS_MS);
+    return () => { window.clearTimeout(timer); };
+  }, [linkStatus]);
   const badge = perfectBadge(modelDetail?.readiness ?? undefined);
 
   const citation = modelDetail ? formatCitation(modelDetail.provenance, modelDetail.name) : "";
@@ -40,8 +49,7 @@ export default function ModelInfo() {
             type="button"
             onClick={() => {
               void copyModelLinkInRuntime(modelDetail.name).then((result) => {
-                setLinkStatus(result.ok ? "Model link copied" : result.message);
-                window.setTimeout(() => { setLinkStatus(null); }, 2000);
+                setLinkStatus({ model: modelDetail.name, text: result.ok ? "Model link copied" : result.message });
               });
             }}
             title="Copy a link that opens this model; it names the model only, not the run settings"
@@ -53,9 +61,9 @@ export default function ModelInfo() {
           >
             Copy link
           </button>
-          {linkStatus !== null && (
+          {linkStatus?.model === modelDetail.name && (
             <span role="status" style={{ marginLeft: 6, fontSize: "var(--fs-meta)", color: "var(--text-muted)" }}>
-              {linkStatus}
+              {linkStatus.text}
             </span>
           )}
         </div>
