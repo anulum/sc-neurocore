@@ -13713,7 +13713,7 @@ bool
     ``True`` when Yosys and every later step that ran (nextpnr place and
     route, bitstream packing) succeeded. A later step whose tool is not
     installed is skipped with a message. ``False`` when Yosys is not
-    installed, or when any step that ran failed or exceeded the limit.
+    installed, or when any step could not be started, failed or exceeded the limit.
 
 ---
 

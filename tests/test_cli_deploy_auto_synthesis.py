@@ -173,6 +173,27 @@ def test_a_flow_that_fails_fails_the_command(
     assert (project / kept).is_file()
 
 
+@pytest.mark.parametrize("command", ["deploy", "compile"])
+def test_a_tool_that_cannot_be_started_fails_the_command(
+    command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file with the name of Yosys that is no program is not the same as no Yosys."""
+    project = tmp_path / "project"
+    arguments = {
+        "deploy": ("deploy", str(write_graph(tmp_path / "model.nir"))),
+        "compile": ("compile", "dv/dt = -v + I", "--reset", "v = 0", "--synthesize"),
+    }[command]
+    with only_tools(tmp_path / "tools"):
+        broken = tmp_path / "tools" / "yosys"
+        broken.write_text("no program\n", encoding="utf-8")
+        broken.chmod(0o755)
+        assert run_cli(*arguments, "--target", "ice40", "--output", str(project)) == 1
+    printed = capsys.readouterr().out
+    assert f"  {broken} could not be started: Exec format error." in printed
+    assert "Synthesis flow failed (errors above)" in printed
+    assert "Yosys not found" not in printed
+
+
 @pytest.mark.parametrize("seconds", ["0", "-1", "nan", "inf", "soon"])
 def test_a_limit_that_is_no_time_is_refused(
     seconds: str, capsys: pytest.CaptureFixture[str]

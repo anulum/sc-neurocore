@@ -366,7 +366,7 @@ def run_auto_synthesis(
         ``True`` when Yosys and every later step that ran (nextpnr place and
         route, bitstream packing) succeeded. A later step whose tool is not
         installed is skipped with a message. ``False`` when Yosys is not
-        installed, or when any step that ran failed or exceeded the limit.
+        installed, or when any step could not be started, failed or exceeded the limit.
     """
     if sources is None:
         sources = [f"{top_module}.sv"]
@@ -374,6 +374,9 @@ def run_auto_synthesis(
         return _run_flow(output_dir, top_module, cfg, sources, timeout_s)
     except subprocess.TimeoutExpired as expired:
         print(f"  {Path(expired.cmd[0]).name} did not end within {timeout_s:g} s.")
+        return False
+    except OSError as refused:
+        print(f"  {refused.filename} could not be started: {refused.strerror}.")
         return False
 
 
