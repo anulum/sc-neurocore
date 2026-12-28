@@ -1,23 +1,23 @@
 {
-  "reviewed": "2026-12-04",
+  "reviewed": "2026-12-28",
   "source_basis": "refs/heads/main",
-  "mirror_checked_at": "2026-12-04T21:41:41+00:00",
+  "mirror_checked_at": "2026-12-28T00:09:55+00:00",
   "families": {
     "Workbench": [
       {
         "name": "SC-NEUROCORE",
         "anchor": "sc-neurocore",
-        "responsibility": "v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Experimental Studio includes scoped recording, project export, replay and compiler-evidence workflows. The changelog records landed changes and hardware profiles define the physical evidence boundary.",
+        "responsibility": "v4.3.0 is released with fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Main carries the repairs and additions for the next release. Experimental Studio includes scoped recording, project export, replay and compiler-evidence workflows. The changelog records landed changes and hardware profiles define the physical evidence boundary.",
         "source": "https://github.com/anulum/sc-neurocore",
         "delivery": "Released",
         "target": "Release and physical evidence",
         "publication": {
           "release": "https://github.com/anulum/sc-neurocore/releases",
-          "pypi": "https://pypi.org/project/sc-neurocore/4.2.0/",
+          "pypi": "https://pypi.org/project/sc-neurocore/4.3.0/",
           "doi": "https://doi.org/10.5281/zenodo.18881374",
           "openssf_project": "https://www.bestpractices.dev/projects/12175"
         },
-        "canonical_revision": "29bf830ac8efa8bab440c2c9feedc0091d0d9800",
+        "canonical_revision": "208ecc3b0f284e9f9228fa57f4facd2295a6ca9a",
         "mirror_status": "synchronised",
         "embedded_components": [
           {
@@ -30,7 +30,7 @@
         ],
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "29bf830ac8efa8bab440c2c9feedc0091d0d9800"
+        "mirror_revision": "208ecc3b0f284e9f9228fa57f4facd2295a6ca9a"
       }
     ],
     "Neuromorphic components": [
@@ -41,11 +41,11 @@
         "source": "https://github.com/anulum/sc-nc-core",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "c5302f49feb35973d396aea78105d61f5f8bb579",
-        "mirror_status": "synchronised",
+        "canonical_revision": "e80ffa849e48db30722f7ffb01dd80ed8294542b",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "c5302f49feb35973d396aea78105d61f5f8bb579"
+        "mirror_revision": "2c82853910e8159a5c2b084141d896d6f30aad21"
       },
       {
         "name": "SC-NC-CATALOGUE",
@@ -54,11 +54,11 @@
         "source": "https://github.com/anulum/sc-nc-catalogue",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "1b747dbb9284ce2c3374d0848e5ca4e3eef0dfb5",
-        "mirror_status": "synchronised",
+        "canonical_revision": "f48209c6e56118277029646d1a08ae415d20b576",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "1b747dbb9284ce2c3374d0848e5ca4e3eef0dfb5"
+        "mirror_revision": "0c1d1be573b008630d7bc336d3e691b3016dd656"
       },
       {
         "name": "SC-NC-ENGINE",
@@ -67,11 +67,11 @@
         "source": "https://github.com/anulum/sc-nc-engine",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "40459cb5e2b11c3eee8931ac7a4a7a90850710d0",
-        "mirror_status": "synchronised",
+        "canonical_revision": "c628f062de0a2040b0b2856c920c7ef050edcdb8",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "40459cb5e2b11c3eee8931ac7a4a7a90850710d0"
+        "mirror_revision": "2109bac6da22011fbcebfd8c00ac43092d5f1775"
       },
       {
         "name": "SC-NC-BRIDGES",
@@ -80,11 +80,11 @@
         "source": "https://github.com/anulum/sc-nc-bridges",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "0f94c5ab80c3b87e9727dc7a101a91471b95e50b",
-        "mirror_status": "synchronised",
+        "canonical_revision": "22563163ee27d426a9f6e679cde515014103f031",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "0f94c5ab80c3b87e9727dc7a101a91471b95e50b"
+        "mirror_revision": "47a3f7a72e465f23b7c8fdafcffe5849e3499ca9"
       },
       {
         "name": "SC-NC-LEARN",
@@ -93,11 +93,11 @@
         "source": "https://github.com/anulum/sc-nc-learn",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "c513390121b01b7662357b4582e886f149bd826c",
-        "mirror_status": "synchronised",
+        "canonical_revision": "bd15d483791f09e64529d97b6bc1a1f57f9f395e",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "c513390121b01b7662357b4582e886f149bd826c"
+        "mirror_revision": "e2284c2650ed9aba69bab4723d2bc1b9a05197dd"
       },
       {
         "name": "SC-NC-DATA",
@@ -106,11 +106,11 @@
         "source": "https://github.com/anulum/sc-nc-data",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "df99cb6d3ed3533d6fd1097f83d56b868e105d25",
-        "mirror_status": "synchronised",
+        "canonical_revision": "b57faeca88c1104ab1e6d01d3d3deb8441f4abeb",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "df99cb6d3ed3533d6fd1097f83d56b868e105d25"
+        "mirror_revision": "a2cd7e6c787cd5f708a9c408488c36f2d9fdce8e"
       },
       {
         "name": "SC-NC-ANALYSIS",
@@ -119,11 +119,11 @@
         "source": "https://github.com/anulum/sc-nc-analysis",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "f4c9be567f870c840d0a634f5439117d4ab7503b",
-        "mirror_status": "synchronised",
+        "canonical_revision": "67418938dfe02a7d9bf9b47206e6152b30c230bd",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "f4c9be567f870c840d0a634f5439117d4ab7503b"
+        "mirror_revision": "abaab2ce8c33810ecd9edf5149df67b655d8f46c"
       },
       {
         "name": "SC-NC-COMPILER",
@@ -132,11 +132,11 @@
         "source": "https://github.com/anulum/sc-nc-compiler",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "ffbdfdb17f26c876972ddc698487296b50503791",
-        "mirror_status": "synchronised",
+        "canonical_revision": "6d1ab0906a125360e86de8f559080684cf840b1a",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "ffbdfdb17f26c876972ddc698487296b50503791"
+        "mirror_revision": "3930c9b115f0abcd968c6b87fc76d0f25e8e3c90"
       },
       {
         "name": "SC-NC-HARDWARE",
@@ -145,11 +145,11 @@
         "source": "https://github.com/anulum/sc-nc-hardware",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "1216424619c3a7709a4a4becb392b8122b77a117",
-        "mirror_status": "synchronised",
+        "canonical_revision": "c913bcba10d76ea174aa7c76b584e542862bf3b4",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "1216424619c3a7709a4a4becb392b8122b77a117"
+        "mirror_revision": "6afaba0fc7cc9e606f7a40921c5d5208c6f25414"
       },
       {
         "name": "SC-NC-VERIFY",
@@ -158,11 +158,11 @@
         "source": "https://github.com/anulum/sc-nc-verify",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "30642725ff759fdbefbd67ae9cf670ee736fabae",
-        "mirror_status": "synchronised",
+        "canonical_revision": "aee8e3552690dc410619f83b10798df93e9675e3",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "30642725ff759fdbefbd67ae9cf670ee736fabae"
+        "mirror_revision": "a01d51d3c9440ac0e7a5c5e88a49c5bcf79aa3de"
       },
       {
         "name": "SC-NC-STUDIO",
@@ -171,11 +171,11 @@
         "source": "https://github.com/anulum/sc-nc-studio",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "abafcf937696e362912de2af5a037a139bbfc710",
-        "mirror_status": "synchronised",
+        "canonical_revision": "adebb368532c96c336749136625838c9ade1b5f0",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "abafcf937696e362912de2af5a037a139bbfc710"
+        "mirror_revision": "ed8f7aa802936dda51f6e5c177cc074948b138ea"
       },
       {
         "name": "SC-NC-RESEARCH",
@@ -184,11 +184,11 @@
         "source": "https://github.com/anulum/sc-nc-research",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "92fa236c43458faa4535cd9f65d5069346713395",
-        "mirror_status": "synchronised",
+        "canonical_revision": "18e9b2379de50162b053fd4862a2fd859fec418b",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "92fa236c43458faa4535cd9f65d5069346713395"
+        "mirror_revision": "c49054d1d5c5346642119d24921ec0bed95eb10a"
       },
       {
         "name": "SC-NC-BENCH",
@@ -197,11 +197,11 @@
         "source": "https://github.com/anulum/sc-nc-bench",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "95cff4a623bfec12032ecd3fc6560a5daa413534",
-        "mirror_status": "synchronised",
+        "canonical_revision": "d71ab65f327f23b0f8eb40bd3e0a036bfc2f97b2",
+        "mirror_status": "behind",
         "plan_scope": "extraction_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "95cff4a623bfec12032ecd3fc6560a5daa413534"
+        "mirror_revision": "906481548e8e67409a34e30f0fc33b61722bffc1"
       }
     ],
     "Measurement and evidence": [
@@ -210,13 +210,17 @@
         "anchor": "evidence-manifest-toolkit",
         "responsibility": "Shared evidence schemas, canonical bytes, hashing, sealing, signatures and validation.",
         "source": "https://github.com/anulum/evidence-manifest-toolkit",
-        "delivery": "Runtime or validation",
+        "delivery": "Released",
         "target": "Versioned release",
-        "canonical_revision": "8d76a8395514ac966607073b5c4e350ec5b013a5",
+        "canonical_revision": "426e3e1457025976c23faa19b0e605e6e389b92b",
         "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "734dae8c10025883ce16a29859982de1f78e6e03"
+        "mirror_revision": "039fdec4e254d02a0c5870361a24f08093a029d6",
+        "publication": {
+          "release": "https://github.com/anulum/evidence-manifest-toolkit/releases/tag/v0.1.0",
+          "doi": "https://doi.org/10.5281/zenodo.25539422"
+        }
       },
       {
         "name": "MODEL-PROVENANCE-PACK",
@@ -225,11 +229,11 @@
         "source": "https://github.com/anulum/model-provenance-pack",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "3c31a3fe68239afdf2477060408935554c5b2eb0",
-        "mirror_status": "synchronised",
+        "canonical_revision": "808bc78823047ef62f954e780496adabe5a3fad9",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "3c31a3fe68239afdf2477060408935554c5b2eb0"
+        "mirror_revision": "48a29dca4a83ed089de38788bba0aefec3336b53"
       },
       {
         "name": "EXPERIMENT-LEDGER",
@@ -238,24 +242,28 @@
         "source": "https://github.com/anulum/experiment-ledger",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "e2cbed8ce9d8646af7b7b62cc671555fc6e3da95",
-        "mirror_status": "synchronised",
+        "canonical_revision": "a42de001404f0c3f95ed7d4011c6101a21336d7f",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "e2cbed8ce9d8646af7b7b62cc671555fc6e3da95"
+        "mirror_revision": "1cad2e022c8d03caaa3a494864dfd07d7600c367"
       },
       {
         "name": "SPIKE-LOG",
         "anchor": "spike-log",
         "responsibility": "Event-stream containers, integrity checks and replay.",
         "source": "https://github.com/anulum/spike-log",
-        "delivery": "Runtime or validation",
+        "delivery": "Released",
         "target": "Versioned release",
-        "canonical_revision": "27d73fb1b562c62e9c669ef40a12daaa229fa15d",
+        "canonical_revision": "8280563385c0623de560708bc34d84546b1fe9b9",
         "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "8cee3e4e95f564944c8b9bca0cc88cb932b310ae"
+        "mirror_revision": "236a79e7caf5d8ea61078fc1f991d73878926cdd",
+        "publication": {
+          "release": "https://github.com/anulum/spike-log/releases/tag/v0.1.1",
+          "doi": "https://doi.org/10.5281/zenodo.25630772"
+        }
       },
       {
         "name": "SPIKE-FORMAT-BRIDGE",
@@ -264,11 +272,11 @@
         "source": "https://github.com/anulum/spike-format-bridge",
         "delivery": "Package foundation",
         "target": "Versioned release",
-        "canonical_revision": "dfb081af3bbe0c949b380cca295adbd6301f33ba",
+        "canonical_revision": "b796cd73158c6c41bd3a7c74b6481d48683e46ed",
         "mirror_status": "synchronised",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "dfb081af3bbe0c949b380cca295adbd6301f33ba"
+        "mirror_revision": "b796cd73158c6c41bd3a7c74b6481d48683e46ed"
       },
       {
         "name": "SPIKE-CODEC-BENCH",
@@ -277,11 +285,11 @@
         "source": "https://github.com/anulum/spike-codec-bench",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "b52b95067b536c5b7a81d0cc5aac6524b011a0ee",
-        "mirror_status": "synchronised",
+        "canonical_revision": "5fbd51e83fcbcc28f726b1e366495b0ac3c8bb28",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "b52b95067b536c5b7a81d0cc5aac6524b011a0ee"
+        "mirror_revision": "4d7c92a0f362bc4503cef01032e5f00ef3b5ceb2"
       },
       {
         "name": "SPIKE-ENCODER-CHARACTERISER",
@@ -290,11 +298,11 @@
         "source": "https://github.com/anulum/spike-encoder-characteriser",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "291f9b0436acad2dc95de544e23f829fc776e6ce",
-        "mirror_status": "synchronised",
+        "canonical_revision": "4dbb2df025f9194c2c36ea8ac7ce7ff8d2e8edc1",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "291f9b0436acad2dc95de544e23f829fc776e6ce"
+        "mirror_revision": "3068197d983f9b8b40ceb8895cd9049856a22316"
       },
       {
         "name": "SPIKE-QUALITY-GATE",
@@ -303,11 +311,11 @@
         "source": "https://github.com/anulum/spike-quality-gate",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "4c1b5661ed40ed62bfa995db8f97b3f5a7fe98a0",
-        "mirror_status": "synchronised",
+        "canonical_revision": "e1c8c787fb09d1db1b9edcc3f389e5ebada42b80",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "4c1b5661ed40ed62bfa995db8f97b3f5a7fe98a0"
+        "mirror_revision": "5c5122349b20e865299b62347e8896788fd7830b"
       },
       {
         "name": "SPIKE-GROUNDTRUTH",
@@ -316,11 +324,11 @@
         "source": "https://github.com/anulum/spike-groundtruth",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "a2bfbc01035f756056e01c05024b74ae73298ee2",
-        "mirror_status": "synchronised",
+        "canonical_revision": "89b9a8061f22e65126245ee0f62d3a68cc2d714a",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "a2bfbc01035f756056e01c05024b74ae73298ee2"
+        "mirror_revision": "5d45b34f02dce57837b780bd942cedcd2094389e"
       },
       {
         "name": "SNN-DIVERGENCE-HARNESS",
@@ -329,11 +337,11 @@
         "source": "https://github.com/anulum/snn-divergence-harness",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "bd409e1e0d13f8e3880eef87eb31049fd14565e1",
-        "mirror_status": "synchronised",
+        "canonical_revision": "6390dd8d47dc394af7e2fec2c450a85bf4ab04fa",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "bd409e1e0d13f8e3880eef87eb31049fd14565e1"
+        "mirror_revision": "aaa3f68ab42893c3c2402cb471c6383bd5ebfce1"
       },
       {
         "name": "SC-STREAM-PROVER",
@@ -342,11 +350,11 @@
         "source": "https://github.com/anulum/sc-stream-prover",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "35ccc4195fc12a985743a69362e6b6419db4edbb",
-        "mirror_status": "synchronised",
+        "canonical_revision": "04ac25c57f759ba8b2144eb7aa60a40a395807eb",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "35ccc4195fc12a985743a69362e6b6419db4edbb"
+        "mirror_revision": "9b847d0e5ad2a224cfef0d3aec1e66f1d6645f3c"
       },
       {
         "name": "RANDOMNESS-WITNESS",
@@ -355,11 +363,11 @@
         "source": "https://github.com/anulum/randomness-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "4bc2239918ee4503c9178a7810a92426eeff511c",
-        "mirror_status": "synchronised",
+        "canonical_revision": "f41727e9816204fed3002909844037688d4f0e4c",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "4bc2239918ee4503c9178a7810a92426eeff511c"
+        "mirror_revision": "8ebe99c0e46e7ef810f08a5f318885edc68245f5"
       },
       {
         "name": "MUTATION-SNN",
@@ -368,11 +376,11 @@
         "source": "https://github.com/anulum/mutation-snn",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "4cd96ea45f9dd0a58b52664e6855f9fe8862b5bf",
-        "mirror_status": "synchronised",
+        "canonical_revision": "13499390023c5b57fcb0cfd31ec4cc0edb1bb1e3",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "4cd96ea45f9dd0a58b52664e6855f9fe8862b5bf"
+        "mirror_revision": "9f58470b8df56660598fd5924c94e648dc0347ae"
       },
       {
         "name": "NIR-CONFORMANCE",
@@ -381,11 +389,11 @@
         "source": "https://github.com/anulum/nir-conformance",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "6a14a08ec3a065c6833f3bfa3b0c83e47f12b1b0",
-        "mirror_status": "synchronised",
+        "canonical_revision": "90cfb1c4d5979dd39ca95f9a69cbb343b04053e3",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "6a14a08ec3a065c6833f3bfa3b0c83e47f12b1b0"
+        "mirror_revision": "cfb1b9cd839b9e3b629d9ca962a816eb4b4c8620"
       },
       {
         "name": "NEURO-EVIDENCE-BENCH",
@@ -394,11 +402,11 @@
         "source": "https://github.com/anulum/neuro-evidence-bench",
         "delivery": "Runtime or validation",
         "target": "Versioned release",
-        "canonical_revision": "b42ad364ef3703018518d94d0fc345fb01fe03af",
-        "mirror_status": "synchronised",
+        "canonical_revision": "68d0f465955e0e8c6cdf5a8eab332c3e6488a7a1",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "b42ad364ef3703018518d94d0fc345fb01fe03af"
+        "mirror_revision": "2e8afbef6c588a1b886ebd1eb6cc0d9bbb0eb93f"
       },
       {
         "name": "SPIKE-CALIBRATOR",
@@ -407,11 +415,11 @@
         "source": "https://github.com/anulum/spike-calibrator",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "96c7f400fb9680638345354771c998f1754174f1",
-        "mirror_status": "synchronised",
+        "canonical_revision": "ce81bac8fe3837ee6c759279a4eca8c271c7bb18",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "96c7f400fb9680638345354771c998f1754174f1"
+        "mirror_revision": "2e4ce66777de92dfb4456f3e0febe7b1ecda6963"
       },
       {
         "name": "LOOP-TIMING-WITNESS",
@@ -425,11 +433,11 @@
           "pypi": "https://pypi.org/project/loop-timing-witness/0.4.0/",
           "doi": "https://doi.org/10.5281/zenodo.24405489"
         },
-        "canonical_revision": "275bf80e63a5e792ed0b10e23434f6faade0b37c",
+        "canonical_revision": "fca62ca02f5790f9c62c2d568a580236d151f62e",
         "mirror_status": "synchronised",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "275bf80e63a5e792ed0b10e23434f6faade0b37c"
+        "mirror_revision": "fca62ca02f5790f9c62c2d568a580236d151f62e"
       },
       {
         "name": "BITSTREAM-EVIDENCE-CI",
@@ -438,11 +446,11 @@
         "source": "https://github.com/anulum/bitstream-evidence-ci",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "be31de607c985f3b8026377e2de6a8d7d21c4655",
+        "canonical_revision": "765c37616627720064e51b8d8ebc71d8112ffe49",
         "mirror_status": "synchronised",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "be31de607c985f3b8026377e2de6a8d7d21c4655"
+        "mirror_revision": "765c37616627720064e51b8d8ebc71d8112ffe49"
       },
       {
         "name": "PLASTICITY-WITNESS",
@@ -451,11 +459,11 @@
         "source": "https://github.com/anulum/plasticity-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "7ff33f6afb1b557119cf8fee24962e71a5235107",
-        "mirror_status": "synchronised",
+        "canonical_revision": "611499feba316b63d6584f3a9060006d568ca8d7",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "7ff33f6afb1b557119cf8fee24962e71a5235107"
+        "mirror_revision": "6f5308a9e3999c556268186e0bbeace25185c448"
       },
       {
         "name": "AER-LINK-WITNESS",
@@ -464,11 +472,11 @@
         "source": "https://github.com/anulum/aer-link-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "21f21fc14dee4fe5e421a37c3164a39278bcca0c",
+        "canonical_revision": "e3c3e4d1721d08f0ae04ce0e0143a0c1ab24b18e",
         "mirror_status": "synchronised",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "21f21fc14dee4fe5e421a37c3164a39278bcca0c"
+        "mirror_revision": "e3c3e4d1721d08f0ae04ce0e0143a0c1ab24b18e"
       },
       {
         "name": "RELIABILITY-WITNESS",
@@ -477,11 +485,11 @@
         "source": "https://github.com/anulum/reliability-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "a73587fa2d4d7965cbf5868b8835e458ee4ec581",
-        "mirror_status": "synchronised",
+        "canonical_revision": "a365edaabeb3a62e7b49fe47fa0682ab3ce10aa6",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "a73587fa2d4d7965cbf5868b8835e458ee4ec581"
+        "mirror_revision": "d7ce9b1af7f4f442dbae4a293e3691bd6ffd39dc"
       },
       {
         "name": "SIM-REAL-WITNESS",
@@ -490,11 +498,11 @@
         "source": "https://github.com/anulum/sim-real-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "706fb6a85b6606cbeec43158a7ad3e2006b697b4",
-        "mirror_status": "synchronised",
+        "canonical_revision": "3d1167e89347ef4ea2e062000f95c4b41ea897a0",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "706fb6a85b6606cbeec43158a7ad3e2006b697b4"
+        "mirror_revision": "267149686e1c4787e5f4225b8fe83d42b770984e"
       },
       {
         "name": "DEPLOY-PACK",
@@ -503,11 +511,11 @@
         "source": "https://github.com/anulum/deploy-pack",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "dc2e903f5049618b01bc5a5f7f83d4ac32a05afb",
-        "mirror_status": "synchronised",
+        "canonical_revision": "554430afdd46399ea1a933076711b5e95162a7e2",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "dc2e903f5049618b01bc5a5f7f83d4ac32a05afb"
+        "mirror_revision": "80dccce1ba12d27f3343278b6609aba4fc414e11"
       },
       {
         "name": "FIELD-OPS-WITNESS",
@@ -516,11 +524,11 @@
         "source": "https://github.com/anulum/field-ops-witness",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "928942a452008306eb328806e2bf0a2006c41b73",
-        "mirror_status": "synchronised",
+        "canonical_revision": "ea73b34094693c7a1f12ab5d6295fe1535c2c777",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "928942a452008306eb328806e2bf0a2006c41b73"
+        "mirror_revision": "b4f1388524017256750b6c8fa815748bb6c152ab"
       },
       {
         "name": "FLIGHT-RECORDER",
@@ -529,11 +537,11 @@
         "source": "https://github.com/anulum/flight-recorder",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "8e91020df594a08ff9e46a5fc9e80730caf252da",
-        "mirror_status": "synchronised",
+        "canonical_revision": "f2c9d30b608be8c11c30bb3a44d62b2df3720710",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "8e91020df594a08ff9e46a5fc9e80730caf252da"
+        "mirror_revision": "b3acdc8db192e2770a62c9251ae0216818343266"
       },
       {
         "name": "NEURO-SAFETY-CASE",
@@ -542,11 +550,11 @@
         "source": "https://github.com/anulum/neuro-safety-case",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "168b77a16f69cb92c71140a2d2ef41d7c5d11ab8",
-        "mirror_status": "synchronised",
+        "canonical_revision": "b7549a29ae7a3e8bd7e25eff4b61446515007394",
+        "mirror_status": "behind",
         "plan_scope": "implementation_acceptance_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "168b77a16f69cb92c71140a2d2ef41d7c5d11ab8"
+        "mirror_revision": "19dffd14d5ddd1a8e4aad5e507b2d88ffab6cf57"
       }
     ],
     "Circuit platform": [
@@ -557,11 +565,11 @@
         "source": "https://github.com/anulum/circuit-core",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "548d5d5c9d7d13bd92c52d028dbfd4529bc5c892",
+        "canonical_revision": "a44b4cf6041ae29f0f0a32bd2369968af448b5f0",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "548d5d5c9d7d13bd92c52d028dbfd4529bc5c892",
+        "mirror_revision": "a44b4cf6041ae29f0f0a32bd2369968af448b5f0",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [],
@@ -586,11 +594,11 @@
         "source": "https://github.com/anulum/circuit-technology",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "c071aaa40477b0d5c4ec9ecdb0e44615e4539ba7",
-        "mirror_status": "synchronised",
+        "canonical_revision": "e2c7bdad1334e19127611e8d7bd1ad71b6155188",
+        "mirror_status": "behind",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "c071aaa40477b0d5c4ec9ecdb0e44615e4539ba7",
+        "mirror_revision": "4e264238ce936465d0e50416494f819d2af06479",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [],
@@ -609,11 +617,11 @@
         "source": "https://github.com/anulum/circuit-flow",
         "delivery": "Hosted contracts",
         "target": "Versioned release",
-        "canonical_revision": "ee50e072e21a1357d32f20824ed8f488cc72e394",
-        "mirror_status": "synchronised",
+        "canonical_revision": "51b36cd42046434db371b97e25ac4d73e0da5124",
+        "mirror_status": "behind",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "ee50e072e21a1357d32f20824ed8f488cc72e394",
+        "mirror_revision": "4cdf8cbcd24df85fcb025f674e28f5fcd7950730",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [],
@@ -631,11 +639,11 @@
         "source": "https://github.com/anulum/circuit-digital",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "7c56421a8e221953264d7be68197054ade42aa90",
-        "mirror_status": "synchronised",
+        "canonical_revision": "7ba379f3af91748d3269c5bde811e2468e5ad74b",
+        "mirror_status": "behind",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "7c56421a8e221953264d7be68197054ade42aa90",
+        "mirror_revision": "935c34b776522901caefef3e40b2a37f1803ff79",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -655,11 +663,11 @@
         "source": "https://github.com/anulum/circuit-analog",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "219cba439acda5aa9e854c6eb8d16b36ee0d2729",
+        "canonical_revision": "b0ecce18afcf76dfb74504e5b8710eaa28124f6a",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "219cba439acda5aa9e854c6eb8d16b36ee0d2729",
+        "mirror_revision": "b0ecce18afcf76dfb74504e5b8710eaa28124f6a",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -676,11 +684,11 @@
         "source": "https://github.com/anulum/circuit-mixed-signal",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "0ee6adb6af0e43299d8867d0558b25d5d91ec4f7",
-        "mirror_status": "synchronised",
+        "canonical_revision": "d251270c41c2732b2ec6ecd1a7e93092ce18da43",
+        "mirror_status": "behind",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "0ee6adb6af0e43299d8867d0558b25d5d91ec4f7",
+        "mirror_revision": "1609c2ec0e3d21447519ca93a38c306d1f8edcef",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -697,11 +705,11 @@
         "source": "https://github.com/anulum/circuit-physical",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "07fc50c86ea31602070598a89ef19988961b35d8",
+        "canonical_revision": "b8cba475d502f924c6a27217bf95d8b23d13741c",
         "mirror_status": "synchronised",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "07fc50c86ea31602070598a89ef19988961b35d8",
+        "mirror_revision": "b8cba475d502f924c6a27217bf95d8b23d13741c",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -719,11 +727,11 @@
         "source": "https://github.com/anulum/circuit-prototyping",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "7b0ea2c5212daa84409e44b7a0ad82924b4dad50",
+        "canonical_revision": "e88cef60f82c9a009ccee6cdbdfe58ac58f49edb",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "7b0ea2c5212daa84409e44b7a0ad82924b4dad50",
+        "mirror_revision": "e88cef60f82c9a009ccee6cdbdfe58ac58f49edb",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -745,11 +753,11 @@
         "source": "https://github.com/anulum/circuit-assembly",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "58df0148c2ce1719d6a869f1b54587510e75ec41",
+        "canonical_revision": "29394e6869890c13bd6039f0df0933ae65177d6d",
         "mirror_status": "synchronised",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "58df0148c2ce1719d6a869f1b54587510e75ec41",
+        "mirror_revision": "29394e6869890c13bd6039f0df0933ae65177d6d",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -767,11 +775,11 @@
         "source": "https://github.com/anulum/circuit-acceptance",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "c81eb4ca4b0f91c83a890d0923ece11460819166",
+        "canonical_revision": "bb13fdbe2104178284dddcaeea36220611d46f08",
         "mirror_status": "synchronised",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "c81eb4ca4b0f91c83a890d0923ece11460819166",
+        "mirror_revision": "bb13fdbe2104178284dddcaeea36220611d46f08",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -789,11 +797,11 @@
         "source": "https://github.com/anulum/circuit-lab",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "40bf51894f80757e80cefdaf774d604da6425002",
-        "mirror_status": "synchronised",
+        "canonical_revision": "854e1de029681eb51a25439a52a1804ce0415c12",
+        "mirror_status": "behind",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "40bf51894f80757e80cefdaf774d604da6425002",
+        "mirror_revision": "006ac385372982f12a1d3ee11b96e80f8805af96",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -813,11 +821,11 @@
         "source": "https://github.com/anulum/circuit-workbench",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "1d58798c558311547166fa455ee7414028915135",
-        "mirror_status": "synchronised",
+        "canonical_revision": "375e50722285dc0bf6273f63396467c9dd902ce4",
+        "mirror_status": "behind",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "1d58798c558311547166fa455ee7414028915135",
+        "mirror_revision": "322f9b3cd5d8826c280df4b8d9efdae67db1e433",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -834,11 +842,11 @@
         "source": "https://github.com/anulum/circuit-manufacturing",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "f2403d94e0cee40ddb1f2b0ed8ca318fb27f0a6f",
-        "mirror_status": "synchronised",
+        "canonical_revision": "18bc789521879f74ba7b85f214f0e579ba0d0829",
+        "mirror_status": "behind",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "f2403d94e0cee40ddb1f2b0ed8ca318fb27f0a6f",
+        "mirror_revision": "7688025735a123f312554b5e60ca9380bd72ad78",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -866,11 +874,11 @@
         "source": "https://github.com/anulum/circuit-automation",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "0a12d011f0e8373e2755100c12a322ca101648bb",
+        "canonical_revision": "9667f7a659a9a44b83e84e24439990c8d1a49d0f",
         "mirror_status": "synchronised",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "0a12d011f0e8373e2755100c12a322ca101648bb",
+        "mirror_revision": "9667f7a659a9a44b83e84e24439990c8d1a49d0f",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -894,11 +902,11 @@
         "source": "https://github.com/anulum/circuit-learning",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "1fb94f6947730e8efa9f308f74c963321356cec2",
+        "canonical_revision": "e411062792b5d22284340de33a34618e59b60fe5",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "1fb94f6947730e8efa9f308f74c963321356cec2",
+        "mirror_revision": "e411062792b5d22284340de33a34618e59b60fe5",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -916,11 +924,11 @@
         "source": "https://github.com/anulum/circuit-fields",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "244022db90155a65d48a706915d9b768093ee7c3",
+        "canonical_revision": "5014d150ccb5664d86ea62564f884e96c88a6db7",
         "mirror_status": "synchronised",
         "plan_scope": "circuit_foundation_extensions_open",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "244022db90155a65d48a706915d9b768093ee7c3",
+        "mirror_revision": "5014d150ccb5664d86ea62564f884e96c88a6db7",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -937,11 +945,11 @@
         "source": "https://github.com/anulum/circuit-photonics",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "203fb321145508a35dd7db2f0b5752f40505f612",
+        "canonical_revision": "2a817e83a0438dc60bdf8905682a6afb3d5fdc72",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "203fb321145508a35dd7db2f0b5752f40505f612",
+        "mirror_revision": "2a817e83a0438dc60bdf8905682a6afb3d5fdc72",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -958,11 +966,11 @@
         "source": "https://github.com/anulum/circuit-devices",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "73ca47eb157b005d0efebc0036f025b8bf98bf42",
+        "canonical_revision": "90fbb940f4371933965e6ca534d114d92733e601",
         "mirror_status": "synchronised",
         "plan_scope": "original_circuit_scope_approved",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "73ca47eb157b005d0efebc0036f025b8bf98bf42",
+        "mirror_revision": "90fbb940f4371933965e6ca534d114d92733e601",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -979,11 +987,11 @@
         "source": "https://github.com/anulum/circuit-components",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "0df0b74b20f597cc7308e69c38a5b75ec2b989a4",
+        "canonical_revision": "47fd5049dde543103e316dc7e2cb6ad13d6f9fb0",
         "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "0df0b74b20f597cc7308e69c38a5b75ec2b989a4",
+        "mirror_revision": "47fd5049dde543103e316dc7e2cb6ad13d6f9fb0",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1003,11 +1011,11 @@
         "source": "https://github.com/anulum/circuit-schematics",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "22376da93989aa3b083060e6c8d319522f430aa1",
-        "mirror_status": "synchronised",
+        "canonical_revision": "0809da8b2a127867421f2874cabd5c5ca0bc2497",
+        "mirror_status": "behind",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "22376da93989aa3b083060e6c8d319522f430aa1",
+        "mirror_revision": "1c32131a8dff661f0c349e5911620b5d91bee28d",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1029,11 +1037,11 @@
         "source": "https://github.com/anulum/circuit-pcb",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "2bef13514d3bb14aed7e0c5115dc2fcf75735e0e",
+        "canonical_revision": "53a6a08bc65f5d2617ddc29bed86fa3fb2ff8008",
         "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "2bef13514d3bb14aed7e0c5115dc2fcf75735e0e",
+        "mirror_revision": "53a6a08bc65f5d2617ddc29bed86fa3fb2ff8008",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1057,11 +1065,11 @@
         "source": "https://github.com/anulum/circuit-power-and-interlocks",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "aad0a2d8ad2e6ffe3d6aca08398a3188dca05a07",
+        "canonical_revision": "daee5a8b49ee5a9290974d6e964a6ad35ae5a0a1",
         "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": "aad0a2d8ad2e6ffe3d6aca08398a3188dca05a07",
+        "mirror_revision": "daee5a8b49ee5a9290974d6e964a6ad35ae5a0a1",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [

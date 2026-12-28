@@ -24,7 +24,7 @@ check and reproduce. It serves researchers, software and circuit engineers,
 measurement teams and collaborators assessing the work. SC-NeuroCore is the
 existing software workbench; the smaller components, general circuit platform
 and manufacturing integrations are at the stages shown below.</p>
-<p><em>Last reviewed: 2026-12-04 against each repository's canonical local main.
+<p><em>Last reviewed: 2026-12-28 against each repository's canonical local main.
 Repository mirroring, package release and physical qualification have their
 own evidence.</em></p>
 <div class="grid cards">
@@ -80,11 +80,11 @@ semantics, implementation status and evidence requirements.</p>
 <tbody>
 <tr>
 <td>Neuromorphic workbench and components</td>
-<td>SC-NeuroCore brings simulation, learning, analysis, acceleration, compilation, neural codecs and experimental Studio workflows together. Its current public release is v4.2.0. Thirteen component repositories define focused extraction boundaries and versioned interfaces.</td>
+<td>SC-NeuroCore brings simulation, learning, analysis, acceleration, compilation, neural codecs and experimental Studio workflows together. Its current public release is v4.3.0. Thirteen component repositories define focused extraction boundaries and versioned interfaces.</td>
 </tr>
 <tr>
 <td>Evidence and measurement</td>
-<td>Twenty-six projects cover evidence records, benchmarking, data quality, numerical conformance, timing, deployment and assurance. LOOP-TIMING-WITNESS v0.4.0 is released with simulation and routed FPGA evidence. Its physical board measurements remain open.</td>
+<td>Twenty-six projects cover evidence records, benchmarking, data quality, numerical conformance, timing, deployment and assurance. LOOP-TIMING-WITNESS v0.4.0 is released with simulation and routed FPGA evidence. Its physical board measurements remain open. EVIDENCE-MANIFEST-TOOLKIT v0.1.0 and SPIKE-LOG v0.1.1 are first source releases with tested offline commands.</td>
 </tr>
 <tr>
 <td>General circuit engineering</td>
@@ -357,7 +357,7 @@ add independently reviewable contracts as their validation gates pass.</p>
 <tbody>
 <tr>
 <td>Integrating workbench</td>
-<td>v4.2.0 released at beta maturity. Development for v4.3.0 continues on main.</td>
+<td>v4.3.0 released at beta maturity. Main carries the work for the next release.</td>
 <td>A workbench that composes independently released components through versioned interfaces.</td>
 <td><a href="#neuromorphic-transition-roadmap">Workbench stability and extraction gates</a>, with separate FPGA board qualification.</td>
 </tr>
@@ -369,7 +369,7 @@ add independently reviewable contracts as their validation gates pass.</p>
 </tr>
 <tr>
 <td>Measurement and evidence</td>
-<td>A released timing witness verified in simulation and routed on a selected FPGA. Other projects span schemas, validation tooling, package foundations and developing runtimes.</td>
+<td>A released timing witness verified in simulation and routed on a selected FPGA, and first source releases of the evidence toolkit and the event log. Other projects span schemas, validation tooling and a package foundation.</td>
 <td>Qualified evidence and measurement paths from software to deployed systems.</td>
 <td>Original instrument captures, calibration, uncertainty, declared reference cases and independent reproduction.</td>
 </tr>
@@ -393,7 +393,7 @@ equipment or deployed unit. Delivery dates follow the evidence.</p>
 repository contains its foundation, documentation and validation tooling.
 It can already have a detailed implementation sequence and draft schemas.
 All 50 scaffold repositories have an architecture document in canonical main.
-The 4 December source check found only each repository's domain declaration
+The source check of 2026-12-28 found only each repository's domain declaration
 in those schema directories. The <strong>Wire schemas</strong> tier groups hosted
 contracts with the typed conversion package that also carries a schema.
 An accepted plan, a hosted schema, an installed runtime
@@ -475,7 +475,7 @@ DOI and repository citation metadata when reproducing a released result.
 Use the repository's own licence for source and hardware design files.
 The four electronics foundations use AGPL-3.0-or-later for software and
 CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
-<p>At the mirror check on 2026-12-04 21:41:41 UTC, 60 matched canonical main, 2 mirrored earlier revisions. The catalogue pins all 62 reviewed canonical revisions.</p>
+<p>At the mirror check on 2026-12-28 00:09:55 UTC, 19 matched canonical main, 43 mirrored earlier revisions. The catalogue pins all 62 reviewed canonical revisions.</p>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
 <tr>
@@ -488,9 +488,9 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 </thead>
 <tbody>
 <tr>
-<td>SC-NeuroCore 4.2.0</td>
+<td>SC-NeuroCore 4.3.0</td>
 <td><a href="https://github.com/anulum/sc-neurocore/releases">Releases</a></td>
-<td><a href="https://pypi.org/project/sc-neurocore/4.2.0/">PyPI</a></td>
+<td><a href="https://pypi.org/project/sc-neurocore/4.3.0/">PyPI</a></td>
 <td><a href="https://doi.org/10.5281/zenodo.18881374">Zenodo</a></td>
 <td><a href="https://www.bestpractices.dev/projects/12175">OpenSSF listing</a></td>
 </tr>
@@ -501,8 +501,27 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 <td><a href="https://doi.org/10.5281/zenodo.24405489">Zenodo</a></td>
 <td>See the repository for its current evidence.</td>
 </tr>
+<tr>
+<td>EVIDENCE-MANIFEST-TOOLKIT 0.1.0</td>
+<td><a href="https://github.com/anulum/evidence-manifest-toolkit/releases/tag/v0.1.0">Release</a></td>
+<td>Source release</td>
+<td><a href="https://doi.org/10.5281/zenodo.25539422">Zenodo</a></td>
+<td>See the repository for its current evidence.</td>
+</tr>
+<tr>
+<td>SPIKE-LOG 0.1.1</td>
+<td><a href="https://github.com/anulum/spike-log/releases/tag/v0.1.1">Release</a></td>
+<td>Source release</td>
+<td><a href="https://doi.org/10.5281/zenodo.25630772">Zenodo</a></td>
+<td>See the repository for its current evidence.</td>
+</tr>
 </tbody>
 </table></div>
+<p>The other 58 repositories carry a v0.1.0 release. It holds their documented
+architecture and validation tooling, and for some of them schemas, and is no
+statement that the described tool works. The group's shared build tooling will
+live in one more repository, SC-NC-FOUNDATION-TOOLS, which has no release and
+is not counted among the 62.</p>
 <h2 id="what-exists-today">What exists today</h2>
 <figure class="architecture-map"><img src="sc_neurocore_delivery_status_2026.svg" alt="Delivery boundaries across the 62 destinations, including released tools, developing runtimes, package foundations, hosted contracts and scaffolds."></figure>
 <p><a href="sc_neurocore_delivery_status_2026.svg">Open the delivery SVG</a>.</p>
@@ -516,7 +535,7 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 <tbody>
 <tr>
 <td><a id="sc-neurocore"></a><a href="https://github.com/anulum/sc-neurocore">SC-NEUROCORE</a></td>
-<td>v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. <a href="#snn-studio">SNN Studio</a> is a development preview with scoped recording, project export, replay and compiler-evidence workflows. The <a href="https://anulum.github.io/sc-neurocore/CHANGELOG/">changelog</a> records landed changes and <a href="https://anulum.github.io/sc-neurocore/guides/hardware_profiles/">hardware profiles</a> define the physical evidence boundary.</td>
+<td>v4.3.0 is released with fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Main carries the repairs and additions for the next release. <a href="#snn-studio">SNN Studio</a> is a development preview with scoped recording, project export, replay and compiler-evidence workflows. The <a href="https://anulum.github.io/sc-neurocore/CHANGELOG/">changelog</a> records landed changes and <a href="https://anulum.github.io/sc-neurocore/guides/hardware_profiles/">hardware profiles</a> define the physical evidence boundary.</td>
 </tr>
 <tr>
 <td><a href="#loop-timing-witness">LOOP-TIMING-WITNESS</a></td>
@@ -524,11 +543,11 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 </tr>
 <tr>
 <td><a href="#evidence-manifest-toolkit">EVIDENCE-MANIFEST-TOOLKIT</a></td>
-<td>Canonical main includes the offline evidence runtime and the evidence-core v2 exact-number contract and conformance vectors (development version 0.0.0.dev1). Operational and cross-tool qualification have separate evidence requirements.</td>
+<td>v0.1.0 is the first source release. It holds the offline evidence runtime with five commands, and the evidence-core v2 exact-number contract and conformance vectors. Operational and cross-tool qualification have separate evidence requirements.</td>
 </tr>
 <tr>
 <td><a href="#spike-log">SPIKE-LOG</a></td>
-<td>Canonical main contains the versioned container schema, bounded payload codecs, recording and slice commands, linked slice verification and safe integral-number canonicalisation. Live capture and replay scheduling remain open.</td>
+<td>v0.1.1 is released as source with commands that record, inspect, verify, replay and slice an event container. Recording reads one source, a retained simulator observation. Adapters for other files and live capture will follow, and replay does not promise wall-clock timing.</td>
 </tr>
 <tr>
 <td><a href="#spike-format-bridge">SPIKE-FORMAT-BRIDGE</a></td>
@@ -850,11 +869,11 @@ reports every current import that crosses it.</p>
 25 supporting tools. They serve the group through explicit data, measurement
 and evidence contracts and complement the SC-NC components.</p>
 <p>LOOP-TIMING-WITNESS 0.4.0 is released and tested in simulation. Qualification
-on the PolarFire SoC Icicle Kit remains open. Canonical
-EVIDENCE-MANIFEST-TOOLKIT includes the offline runtime and evidence-core v2
-conformance vectors in development version 0.0.0.dev1. Canonical SPIKE-LOG
-contains its versioned schema, bounded recording and slicing, and slice claim
-verification. Capture and replay scheduling remain open.</p>
+on the PolarFire SoC Icicle Kit remains open. EVIDENCE-MANIFEST-TOOLKIT 0.1.0 is
+the first source release of the offline runtime and the evidence-core v2
+conformance vectors. SPIKE-LOG 0.1.1 is released as source with commands that
+record, inspect, verify, replay and slice an event container. Live capture and
+replay with qualified timing remain open.</p>
 <p>NEURO-EVIDENCE-BENCH contains validation tooling. SNN-DIVERGENCE-HARNESS,
 SPIKE-FORMAT-BRIDGE, SPIKE-GROUNDTRUTH and SPIKE-QUALITY-GATE carry hosted
 wire schemas and bounded offline validators. SPIKE-FORMAT-BRIDGE also
@@ -873,7 +892,7 @@ carry repository foundations.</p>
 <tr>
 <td><a id="evidence-manifest-toolkit"></a><a href="https://github.com/anulum/evidence-manifest-toolkit"><strong>EVIDENCE-MANIFEST-TOOLKIT</strong></a></td>
 <td>Shared evidence schemas, canonical bytes, hashing, sealing, signatures and validation.<br><strong>Interfaces:</strong> Artefacts, schema/profile identities and trust policy → canonical manifests, seals and scoped verification outcomes.</td>
-<td><strong>Architecture stage</strong> · offline runtime, canonical evidence-core v2 and exact-number conformance vectors. Development version 0.0.0.dev1. Operational qualification remains open.</td>
+<td><strong>Architecture stage</strong> · offline runtime, canonical evidence-core v2 and exact-number conformance vectors. v0.1.0 is the first source release. Operational qualification remains open.</td>
 </tr>
 <tr>
 <td><a id="model-provenance-pack"></a><a href="https://github.com/anulum/model-provenance-pack"><strong>MODEL-PROVENANCE-PACK</strong></a></td>
@@ -888,7 +907,7 @@ carry repository foundations.</p>
 <tr>
 <td><a id="spike-log"></a><a href="https://github.com/anulum/spike-log"><strong>SPIKE-LOG</strong></a></td>
 <td>Event-stream containers, integrity checks and replay.<br><strong>Interfaces:</strong> Captured events and declared timebase → integrity-checked containers, slices and logical replay.</td>
-<td><strong>Architecture stage</strong> · bounded payload codecs, versioned container schema, recording and slicing, and linked slice verification. Live capture and replay scheduling remain open.</td>
+<td><strong>Architecture stage</strong> · bounded payload codecs, versioned container schema, and commands that record, inspect, verify, replay and slice. v0.1.1 is released as source. Live capture and replay with qualified timing remain open.</td>
 </tr>
 </tbody>
 </table></div>
@@ -1535,7 +1554,7 @@ components; an architecture document does not complete them.</p>
 <th>Layer</th>
 <th>Repositories</th>
 <th>Role and dependency rule</th>
-<th>Current stage (2026-12-04)</th>
+<th>Current stage (2026-12-28)</th>
 </tr>
 </thead>
 <tbody>
@@ -1543,7 +1562,7 @@ components; an architecture document does not complete them.</p>
 <td>Layer 0 — Evidence spine</td>
 <td><code>EVIDENCE-MANIFEST-TOOLKIT</code></td>
 <td>Canonical bytes, digests, signed statements, trust snapshots and clock-bound provenance consumed by all higher layers.</td>
-<td>Offline runtime and evidence-core v2 in development version 0.0.0.dev1.</td>
+<td>Offline runtime and evidence-core v2 in the first source release, 0.1.0.</td>
 </tr>
 <tr>
 <td>Layer 1 — Neutral contract &amp; technology kernel</td>
@@ -1653,7 +1672,7 @@ announced and current users continue with the existing package.</p>
 <td>1. v4.3.0 workbench hardening &amp; compiler qualification</td>
 <td>Land the reviewed numerical, Studio, codec, security, quantisation, multi-target FPGA calibration, Dense formal induction and AXI stream-counter fixes onto <code>main</code>, clear all CI/security checks and tag v4.3.0.</td>
 <td>All local and remote CI workflows green, 100 % covered Python statement/branch coverage, all 89 source-bound benchmark gates passing, compiler-bound co-simulation receipts current, strict MkDocs and security scanners clean.</td>
-<td><strong>Active</strong> (v4.2.0 released; verified v4.3.0 queue landing sequentially on <code>main</code>).</td>
+<td><strong>Done</strong> (v4.3.0 released on 8 December 2026).</td>
 </tr>
 <tr>
 <td>2. Retained workbench stability</td>
@@ -1695,7 +1714,7 @@ announced and current users continue with the existing package.</p>
 <tr>
 <th>Capability</th>
 <th>Settling evidence</th>
-<th>Current boundary (2026-12-04)</th>
+<th>Current boundary (2026-12-28)</th>
 </tr>
 </thead>
 <tbody>
