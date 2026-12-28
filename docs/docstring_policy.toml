@@ -1046,6 +1046,10 @@ path = "tests/test_neurons_package.py"
 rationale = "The lazy neuron package: one load for each name, and an unknown name."
 
 [[file]]
+path = "tests/test_predictive_spike_codec_python_route.py"
+rationale = "The predictive codec computed in Python, chosen through its public backend."
+
+[[file]]
 path = "tests/test_qec_surface.py"
 rationale = "What the rotated surface code checks, corrects and estimates"
 
@@ -16167,10 +16171,6 @@ rationale = "Exercise SC-NeuroCore: predictive spike codec predictive spike code
 [[file]]
 path = "tests/test_predictive_spike_codec_python_fallback_functions.py"
 rationale = "Exercise SC-NeuroCore: predictive spike codec python fallback functions."
-
-[[file]]
-path = "tests/test_predictive_spike_codec_python_fallback_path.py"
-rationale = "Exercise SC-NeuroCore: predictive spike codec python fallback path."
 
 [[file]]
 path = "tests/test_predictive_spike_codec_world_model_predictor.py"

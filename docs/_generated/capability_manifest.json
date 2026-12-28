@@ -7466,7 +7466,7 @@
       "tests/test_predictive_spike_codec_predictive_spike_codec_edge_cases.py",
       "tests/test_predictive_spike_codec_predictive_spike_codec_roundtrip.py",
       "tests/test_predictive_spike_codec_python_fallback_functions.py",
-      "tests/test_predictive_spike_codec_python_fallback_path.py",
+      "tests/test_predictive_spike_codec_python_route.py",
       "tests/test_predictive_spike_codec_wire_compatibility.py",
       "tests/test_predictive_spike_codec_world_model_predictor.py",
       "tests/test_pretrained.py",
