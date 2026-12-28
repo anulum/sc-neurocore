@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
-
 // SC-NeuroCore — Event-triggered LIF neuron: integrates on events, decays on leak ticks
-//
+
 // Unlike the clock-driven sc_lif_neuron.v, which integrates every cycle, this
 // module adds a weight to v_mem when an input event arrives (event_valid) and
 // decays v_mem when the leak timer fires (every LEAK_PERIOD cycles). The leak

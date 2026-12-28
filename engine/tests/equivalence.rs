@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Basic tests of bitstreams, LFSR, encoder and fixed-point LIF
 
 use sc_neurocore_engine::bitstream::{bitwise_and, pack, popcount, unpack};
 use sc_neurocore_engine::encoder::{BitstreamEncoder, Lfsr16};

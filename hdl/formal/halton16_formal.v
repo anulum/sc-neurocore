@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Formal properties of sc_halton16_source
 
-// SC-NeuroCore — Formal properties for sc_halton16_source
-//
 // Prove (k-induction):
 // P1. The counter (read through the FORMAL-only port formal_counter) is the
 //     number of enabled clocks since reset.

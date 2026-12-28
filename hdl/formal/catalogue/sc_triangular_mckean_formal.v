@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Reset-state check of the SC triangular McKean neuron
 
 `default_nettype none
 module sc_triangular_mckean_formal(input wire clk,input wire rst_n,input wire signed [63:0] current_t);

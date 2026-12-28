@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Reset-state check of the Benda-Herz neuron
 
 `default_nettype none
 module benda_herz_formal(input wire clk,input wire rst,input wire signed [31:0] rate_hz_q);

@@ -5,9 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Full benchmark runner for UpCloud GPU servers
 
-# SC-NeuroCore full benchmark runner for UpCloud GPU servers.
 # Targets: NVIDIA L40S GPU + AMD EPYC 9575F (Zen 5, AVX-512).
 #
 # Usage:

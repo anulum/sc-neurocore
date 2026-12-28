@@ -4,9 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
-
-// SC-NeuroCore — bounded safety harness for SC resetting MAT Q32.32
+// SC-NeuroCore — Bounded safety harness for SC resetting MAT Q32.32
 
 `default_nettype none
 module sc_resetting_mat_formal(

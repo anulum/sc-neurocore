@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Switching activity comparison: clock-driven and event-driven LIF
 
-# SC-NeuroCore — Switching activity comparison: clock-driven vs event-driven LIF
-#
 # Counts membrane-register bit toggles of two Python models, one of each
 # neuron, under identical sparse input. Toggles are one input of dynamic
 # power; clock distribution, the leak counter and control logic are not

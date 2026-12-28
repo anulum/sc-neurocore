@@ -5,10 +5,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Surrogate gradient training against Norse and snnTorch on UpCloud
 
-# SC-NeuroCore — UpCloud Surrogate Gradient Training Benchmark
-#
 # Head-to-head: SC-NeuroCore vs Norse vs snnTorch on MNIST
 # Architecture: 784 → 128 → 128 → 10, T=25, beta=0.9
 #

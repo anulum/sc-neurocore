@@ -4,9 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Triangular McKean variant, RK4 step in signed Q32.32
 
-// SC-NeuroCore — retained SC triangular recurrence in signed Q32.32
 `timescale 1ns/1ps
 module sc_triangular_mckean(
     input wire clk,

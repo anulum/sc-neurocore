@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
-
 // SC-NeuroCore — On-chip STDP synapse: runtime weight adaptation on FPGA
-//
+
 // LTP: post spike arrives while the entry pre trace is active.
 // LTD: pre spike arrives while the entry post trace is active.
 //

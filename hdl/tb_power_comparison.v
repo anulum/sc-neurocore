@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Testbench that counts register toggles of clocked and event-driven LIF
 
-// SC-NeuroCore — Switching activity comparison: clock-driven vs event-driven neuron
-//
 // Measures register toggle counts over N clock cycles with sparse input events.
 // Toggle count is proportional to dynamic power (P_dyn ~ C * V^2 * f * alpha,
 // where alpha = toggle rate).

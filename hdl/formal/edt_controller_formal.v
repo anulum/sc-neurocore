@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Formal properties of sc_edt_controller
 
-// SC-NeuroCore — Formal properties for sc_edt_controller
-//
 // Prove:
 // P1. No decision while disabled: enable==0 → decision_ready stays 0
 // P2. Freeze latch: once freeze asserts, it stays asserted until reset

@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Yosys synthesis of one chosen HDL module for Xilinx 7-series
 
 # Yosys synthesis script for SC-NeuroCore HDL modules
 # Targets Xilinx 7-series (Artix-7) via synth_xilinx

@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Formal properties of sc_tmr_voter
 
-// SC-NeuroCore — Formal properties for sc_tmr_voter
-//
 // Prove:
 // P1. Majority correctness: output is bitwise majority of inputs
 // P2. Error detection: error flag asserted iff any input disagrees with majority

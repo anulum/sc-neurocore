@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Benda-Herz phase and adaptation datapath in Q16.16
 
 // Source Benda-Herz phase/adaptation datapath, signed Q16.16.
 module benda_herz(

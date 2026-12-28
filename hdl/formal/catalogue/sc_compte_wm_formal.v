@@ -4,9 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
-
-// SC-NeuroCore — bounded safety harness for Compte Q16.16
+// SC-NeuroCore — Bounded safety harness for the Compte working-memory neuron in Q16.16
 
 module sc_compte_wm_formal(
     input wire clk, input wire rst_n, input wire signed [31:0] current_t,

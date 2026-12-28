@@ -4,9 +4,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Vivado block design and bitstream build for PYNQ-Z2
 
-# SC-NeuroCore — Vivado block design for PYNQ-Z2
 # Creates: Zynq PS + AXI interconnect + sc_shd_axi_wrapper
 #
 # Run from Vivado Tcl console or batch mode:

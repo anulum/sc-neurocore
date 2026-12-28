@@ -4,10 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
-
 // SC-NeuroCore — Testbench for sc_rstdp_synapse (reward-modulated STDP)
-//
+
 // Five checks with larger amplitudes than the default ones. The first check
 // that fails ends the simulation with $fatal, so that vvp returns an error.
 

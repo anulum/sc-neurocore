@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — Spike draw and adaptation register for SC stochastic rate adaptation
 
 module sc_stochastic_rate_adaptation(
     input wire clk, input wire rst, input wire valid,
