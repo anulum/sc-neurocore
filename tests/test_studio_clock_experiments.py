@@ -131,7 +131,7 @@ def test_firing_rate_sweep_counts_the_last_decimal_interval() -> None:
     )
     assert sweep["currents"] == [0.0, 1.0, 2.0, 3.0]
     # The three updates produce zero, one, one and three spikes in 0.3 ms.
-    assert sweep["rates"] == [0.0, 3333.33, 3333.33, 10000.0]
+    assert sweep["rates"] == pytest.approx([0.0, 1000 / 0.3, 1000 / 0.3, 10000.0], rel=1e-12)
 
 
 @pytest.mark.parametrize("encoded", ["true", "false", "-1", "0", "1.5", "4.5", "1e400", "null"])
