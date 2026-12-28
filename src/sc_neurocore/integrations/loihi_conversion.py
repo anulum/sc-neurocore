@@ -22,6 +22,9 @@ import numpy.typing as npt
 
 from .loihi_layer import LoihiNetworkConfig, LoihiReset
 
+#: The first number above the range of ``int64``.
+_INT64_END = 2.0**63
+
 #: What a stochastic weight means: the probability itself, or twice the probability less one.
 WeightEncoding = Literal["unipolar", "bipolar"]
 
@@ -129,7 +132,20 @@ class SCtoLavaConverter:
         reset: LoihiReset,
     ) -> LoihiNetworkConfig:
         """Scale a layer so that the weight ``largest`` becomes the largest integer weight."""
+        size = np.abs(weights)
+        if not np.all(np.isfinite(weights)):
+            raise ValueError("weights must be finite")
+        if np.any(size > largest):
+            raise ValueError(
+                f"a weight of size {np.max(size):g} lies outside [-{largest:g}, {largest:g}]"
+            )
         scale = _largest_weight(self.weight_bits) / largest
+        if not abs(threshold * scale) < _INT64_END:
+            raise ValueError(
+                f"the threshold {threshold:g} does not fit 64 bits beside weights up to {largest:g}"
+            )
+        if bias is not None and not np.all(np.abs(bias * scale) < _INT64_END):
+            raise ValueError("the bias must be finite and fit 64 bits in the unit of the weights")
         integer_threshold = round(threshold * scale)
         if integer_threshold < 1:
             raise ValueError(
@@ -177,17 +193,20 @@ class SCtoLavaConverter:
         TypeError
             If the object is no such layer.
         ValueError
-            If the neurons of an ``SCDenseLayer`` have noise or a reset voltage other than
-            their voltage at rest, which the integer neuron does not have, or if the
-            threshold is too small for the width of the weights.
+            If a weight or a bias is not finite, or a weight of a ``VectorizedSCLayer`` lies
+            outside [-1, 1]. If the neurons of an ``SCDenseLayer`` have noise or a reset
+            voltage other than their voltage at rest, which the integer neuron does not
+            have. If the threshold is too small for the width of the weights, or if the
+            threshold or a bias needs more than 64 bits beside them.
         """
         if hasattr(sc_layer, "neurons") and hasattr(sc_layer, "weight_values"):
             return self._convert_neuron_layer(sc_layer)
-        if not hasattr(sc_layer, "weights"):
+        weights = getattr(sc_layer, "weights", None)
+        if weights is None:
             raise TypeError(f"{type(sc_layer).__name__} is no dense stochastic layer")
         bias = getattr(sc_layer, "bias_values", None)
         return self._integer_layer(
-            np.asarray(sc_layer.weights, dtype=np.float64),
+            np.asarray(weights, dtype=np.float64),
             bias,
             largest=1.0,
             threshold=1.0,
@@ -250,8 +269,8 @@ class SCtoLavaConverter:
         TypeError
             If the network is not fully connected, such as a ``ConvSpikingNet``.
         ValueError
-            If a weight is not finite, or a threshold is too small for the width of the
-            weights.
+            If a weight or a bias is not finite, or a threshold is too small for the width
+            of the weights.
         """
         if not hasattr(spiking_net, "lifs"):
             raise TypeError(f"{type(spiking_net).__name__} is no fully connected spiking network")

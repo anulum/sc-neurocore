@@ -170,6 +170,9 @@ These are refused:
   neuron has neither (`ValueError`)
 - a threshold that rounds to zero beside the weights; a larger `weight_bits`
   helps (`ValueError`)
+- a weight or a bias that is not finite, a weight of a `VectorizedSCLayer` outside
+  `[-1, 1]`, and a threshold or a bias that needs more than 64 bits beside the
+  weights (`ValueError`)
 
 *Correction, 28 December 2026.* Up to version 4.3.0 `convert_training_model`
 failed for every network and `convert_dense_layer` for every `SCDenseLayer`. The

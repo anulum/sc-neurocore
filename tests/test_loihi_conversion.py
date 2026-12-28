@@ -289,6 +289,55 @@ def test_a_dense_layer_that_has_no_integer_form_is_refused(
         SCtoLavaConverter().convert_dense_layer(_dense(**changes))
 
 
+@pytest.mark.parametrize("weight_bits", [8, 32])
+@pytest.mark.parametrize(
+    ("weight", "message"),
+    [
+        (float("nan"), "weights must be finite"),
+        (float("-inf"), "weights must be finite"),
+        (1.5, r"a weight of size 1.5 lies outside \[-1, 1\]"),
+        (-1.25, r"a weight of size 1.25 lies outside \[-1, 1\]"),
+    ],
+)
+def test_an_assigned_weight_outside_the_range_is_refused(
+    weight_bits: int, weight: float, message: str
+) -> None:
+    """A layer whose weights a caller replaced gives no integer beyond the width."""
+    layer = VectorizedSCLayer(n_inputs=2, n_neurons=1, length=64)
+    layer.weights = np.array([[0.5, weight]])
+    with pytest.raises(ValueError, match=message):
+        SCtoLavaConverter(weight_bits).convert_dense_layer(layer)
+
+
+@pytest.mark.parametrize("weight_bits", [2, 8, 32])
+def test_the_ends_of_the_weight_range_are_converted(weight_bits: int) -> None:
+    """One and minus one are the largest integers of the width."""
+    layer = VectorizedSCLayer(n_inputs=2, n_neurons=1, length=64)
+    layer.weights = np.array([[1.0, -1.0]])
+    largest = 2 ** (weight_bits - 1) - 1
+
+    config = SCtoLavaConverter(weight_bits).convert_dense_layer(layer)
+
+    assert config.weights.tolist() == [[largest, -largest]]
+
+
+@pytest.mark.parametrize("bias", [float("nan"), float("inf"), 1e17])
+def test_a_bias_without_an_integer_form_is_refused(bias: float) -> None:
+    """A bias that is not finite or leaves 64 bits is named."""
+    layer = VectorizedSCLayer(n_inputs=2, n_neurons=1, length=64)
+    layer.bias_values = np.array([bias])
+    with pytest.raises(ValueError, match="the bias must be finite and fit 64 bits"):
+        SCtoLavaConverter().convert_dense_layer(layer)
+
+
+@pytest.mark.parametrize("weight", [1e-20, 1e-310])
+def test_a_threshold_beyond_64_bits_is_refused(weight: float) -> None:
+    """Weights that are tiny beside the threshold would need larger integers."""
+    layer = _dense(weight_values=[weight, 0.0])
+    with pytest.raises(ValueError, match="the threshold 1 does not fit 64 bits beside weights up"):
+        SCtoLavaConverter().convert_dense_layer(layer)
+
+
 def test_an_object_without_weights_is_refused() -> None:
     """Something else than a dense layer is named by its type."""
     with pytest.raises(TypeError, match="StochasticLIFNeuron is no dense stochastic layer"):
