@@ -79,3 +79,27 @@ def test_every_event_reaches_its_own_pixel_and_channel() -> None:
     frames = events_to_frames(events, 4, 3, dt_us=1000)
     assert np.argwhere(frames).tolist() == [[0, 1, 0, 3], [1, 0, 2, 0], [2, 0, 1, 2]]
     assert frames[1, 0, 2, 0] == 2.0
+
+
+@BOTH
+@pytest.mark.parametrize("duration_us", [None, 3000.0])
+@pytest.mark.parametrize(
+    ("event", "message"),
+    [
+        ((1.5, 0.0, 0.0, 1.0), "event 1 has x=1.5, which int64 cannot hold exactly"),
+        ((0.0, np.nan, 0.0, 1.0), "event 1 has y=nan, which int64 cannot hold exactly"),
+        ((0.0, 0.0, np.nan, 1.0), "event 1 has t=nan, which is not finite"),
+        ((0.0, 0.0, np.inf, 1.0), "event 1 has t=inf, which is not finite"),
+        ((0.0, 0.0, 0.0, np.nan), "event 1 has p=nan, which is not finite"),
+    ],
+)
+def test_an_event_without_a_pixel_or_a_time_is_refused(
+    convert: Convert, duration_us: float | None, event: tuple[float, ...], message: str
+) -> None:
+    """Fields of real numbers may hold what no sensor sends; it does not become another event."""
+    fields = np.dtype([(name, np.float64) for name in "xytp"])
+    whole = np.array([(1.0, 1.0, 0.0, 1.0)], dtype=fields)
+    assert convert(whole, 2, 2, duration_us=duration_us).sum() == 1
+    events = np.array([(1.0, 1.0, 0.0, 1.0), event], dtype=fields)
+    with pytest.raises(ValueError, match=message):
+        convert(events, 2, 2, duration_us=duration_us)

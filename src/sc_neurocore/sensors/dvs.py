@@ -135,13 +135,18 @@ def _bin_events(
     """Return the number of bins, and bin, row, column and ON flag of every event in the duration."""
     if width < 1 or height < 1 or not dt_us > 0:
         raise ValueError("width, height and dt_us must be positive")
-    x, y = events["x"].astype(np.int64), events["y"].astype(np.int64)
+    x, y = (_as_integers(events[name], name, np.dtype(np.int64)) for name in ("x", "y"))
     outside = (x < 0) | (x >= width) | (y < 0) | (y >= height)
     if outside.any():
         first = int(np.argmax(outside))
         raise ValueError(
             f"event {first} at x={x[first]}, y={y[first]} lies outside the {width} x {height} sensor"
         )
+    for name in ("t", "p"):
+        finite = np.isfinite(events[name])
+        if not finite.all():
+            first = int(np.argmin(finite))
+            raise ValueError(f"event {first} has {name}={events[name][first]}, which is not finite")
     elapsed = events["t"].astype(np.float64)
     if elapsed.size:
         elapsed -= elapsed.min()
