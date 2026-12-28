@@ -67967,9 +67967,9 @@ ValueError
 ### Function `compile_nir_graph(graph, *, module_name, dt, data_width, fraction, source_kind, target)`
 Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
-``dt`` is the timestep of the circuit, by default one time unit. With ``None`` the circuit
-keeps the step that the graph records, and a graph without one is compiled for one time
-unit. A step that contradicts the graph is refused. The result states the step as ``dt``.
+``dt`` is the timestep of the circuit. When it is omitted, the circuit keeps the step that
+the graph records, and a graph without one is compiled for one time unit. A step that
+contradicts the graph is refused. The result states the step as ``dt``.
 
 It also carries ``interchange_notes``: what importing the graph assumed
 (the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says

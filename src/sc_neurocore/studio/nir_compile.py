@@ -93,7 +93,7 @@ def compile_nir_graph(
     graph: Any,
     *,
     module_name: str = "sc_nir_network",
-    dt: float | None = 1.0,
+    dt: float | None = None,
     data_width: int = 16,
     fraction: int = 8,
     source_kind: Literal["lfsr", "sobol"] = "lfsr",
@@ -101,9 +101,9 @@ def compile_nir_graph(
 ) -> dict[str, Any]:
     """Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
-    ``dt`` is the timestep of the circuit, by default one time unit. With ``None`` the circuit
-    keeps the step that the graph records, and a graph without one is compiled for one time
-    unit. A step that contradicts the graph is refused. The result states the step as ``dt``.
+    ``dt`` is the timestep of the circuit. When it is omitted, the circuit keeps the step that
+    the graph records, and a graph without one is compiled for one time unit. A step that
+    contradicts the graph is refused. The result states the step as ``dt``.
 
     It also carries ``interchange_notes``: what importing the graph assumed
     (the timestep, the reset rule, recurrent delays) or approximated. ``timing`` says
@@ -195,5 +195,4 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
         version = read_nir_file_version(path)
     finally:
         os.unlink(path)
-    settings = {"dt": None, **options}
-    return {**compile_nir_graph(graph, **settings), "nir_version": version}
+    return {**compile_nir_graph(graph, **options), "nir_version": version}

@@ -194,6 +194,15 @@ def test_a_circuit_is_compiled_for_the_step_of_its_file(writer: str, tmp_path: P
     assert compiled["interchange_notes"] == []
 
 
+def test_a_graph_in_memory_is_compiled_for_the_step_that_it_records(tmp_path: Path) -> None:
+    """Without ``dt`` nothing is imposed on the graph, and another step than its own is refused."""
+    path = tmp_path / "network.nir"
+    _studio_file(0.5, path, before=False)
+    assert compile_nir_graph(nir.read(path))["dt"] == 0.5
+    with pytest.raises(NirRefusal, match="conflict with recorded execution settings"):
+        compile_nir_graph(nir.read(path), dt=1.0)
+
+
 def test_a_file_without_a_step_is_compiled_for_one_time_unit_and_says_so(tmp_path: Path) -> None:
     """The default is unchanged, and the result states it as an assumption."""
     compiled = compile_nir_file_bytes(_written(_native_graph(1.0), tmp_path / "network.nir"))
