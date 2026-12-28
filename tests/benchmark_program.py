@@ -397,7 +397,9 @@ def benchmark_host(root: Path, kernel: str, *, without: Iterable[str] = ()) -> B
         lane: str(Path(sources[lane]).with_name(f"lib{kernel}.so")) for lane in LIBRARY_LANES
     }
     linked_installation(
-        repository, real_files=sources.values(), withheld=[*libraries.values(), "accel/rust/target"]
+        repository,
+        real_files=[*sources.values(), f"accel/{kernel}.py"],
+        withheld=[*libraries.values(), "accel/rust/target"],
     )
     for folder in _LINKED_FOLDERS:
         (repository / folder).symlink_to(REPOSITORY / folder, target_is_directory=True)
