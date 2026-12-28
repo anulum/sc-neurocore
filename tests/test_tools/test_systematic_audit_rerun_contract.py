@@ -25,7 +25,6 @@ SC_NEUROCORE_STIMULI = MONOREPO_ROOT / "04_ARCANE_SAPIENCE" / "snn_stimuli" / "S
 
 def _check_ignore(path: str) -> str:
     """Return the gitignore rule that covers one audited path."""
-
     completed = subprocess.run(
         ["git", "check-ignore", "-v", path],
         cwd=REPO_ROOT,
@@ -38,7 +37,6 @@ def _check_ignore(path: str) -> str:
 
 def test_systematic_audit_gitignore_and_todo_findings_stay_closed() -> None:
     """Keep the old gitignore and TODO-placement findings closed."""
-
     assert ".env" in _check_ignore(".env")
     assert "TODO" in _check_ignore("TODO")
     assert "docs/internal/" in _check_ignore("docs/internal/TODO.md")
@@ -52,8 +50,9 @@ def test_systematic_audit_gitignore_and_todo_findings_stay_closed() -> None:
 
 def test_systematic_audit_spdx_and_memory_findings_stay_closed() -> None:
     """Rerun the old SPDX and SNN-memory audit classes deterministically."""
-
-    missing_headers = spdx_header_audit.missing_direct_header_paths(REPO_ROOT)
+    missing_headers = spdx_header_audit.faulty_header_lines(
+        spdx_header_audit.collect_records(REPO_ROOT)
+    )
     assert missing_headers == []
 
     # The SNN-memory audit reads stimulus records from the monorepo sibling tree

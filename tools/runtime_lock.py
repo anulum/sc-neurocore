@@ -32,6 +32,7 @@ from tools.spdx_header_audit import direct_header_text
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = "requirements/runtime.txt"
 LOCK = "pylock.toml"
+TITLE = "Runtime lock of the package"
 CREATOR = "sc-neurocore"
 URL = re.compile(
     r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/([\w.+-]+)"
@@ -88,7 +89,7 @@ def render_export(packages: list[dict[str, Any]], project: dict[str, Any]) -> st
     import tomli_w
 
     lock = tomli_w.dumps({**_header(project), "packages": packages})
-    return f"{direct_header_text(LOCK)}\n\n{lock}"
+    return f"{direct_header_text(LOCK, TITLE)}\n\n{lock}"
 
 
 def validate_export(raw: bytes, profile: DependencyProfile, project: dict[str, Any]) -> None:

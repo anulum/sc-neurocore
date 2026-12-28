@@ -145,8 +145,8 @@ def test_only_the_end_year_changes(rest: str, year: int) -> None:
 
 def test_an_inserted_header_names_the_present_year() -> None:
     """The header tool changes the file that it repairs, so the file ends in the year of that."""
-    assert end_years(direct_header_text("a.py", LAST_SECOND)) == {2026}
-    assert end_years(direct_header_text("a.py", NEW_YEAR)) == {2027}
+    assert end_years(direct_header_text("a.py", "Example", LAST_SECOND)) == {2026}
+    assert end_years(direct_header_text("a.py", "Example", NEW_YEAR)) == {2027}
 
 
 def _writes_ownership_lines(tree: ast.Module) -> bool:

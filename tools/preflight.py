@@ -24,7 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import cast
 
 import tomllib
@@ -508,24 +508,23 @@ def range_gates(base: str, changed: list[str]) -> list[tuple[str, list[str]]]:
 
 
 def check_spdx() -> bool:
-    """Check maintained files beneath the working directory for direct SPDX headers.
+    """Check the headers of the maintained files beneath the working directory.
 
     Returns
     -------
     bool
-        Whether the shared repository header checker reports no missing paths.
-        Missing paths are printed for repair; checker failures propagate.
+        Whether every file has its direct SPDX header, with a title that says what the file is.
+        The other files are printed for repair; checker failures propagate.
     """
     try:
         module = importlib.import_module("spdx_header_audit")
     except ModuleNotFoundError:
         module = importlib.import_module("tools.spdx_header_audit")
-    checker = cast(Callable[[pathlib.Path], list[str]], module.missing_direct_header_paths)
-    missing = checker(pathlib.Path("."))
-    if missing:
-        print("Missing SPDX headers:")
-        for f in missing:
-            print(f"  {f}")
+    faults = cast(list[str], module.faulty_header_lines(module.collect_records(pathlib.Path("."))))
+    if faults:
+        print("Files without an SPDX header or without a title in it:")
+        for line in faults:
+            print(f"  {line}")
         return False
     return True
 

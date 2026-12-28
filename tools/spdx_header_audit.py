@@ -18,10 +18,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Collection, Iterable, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.docstring_policy_git import POLICY_PATH
+from tools.docstring_policy_scope import parse_policy
 from tools.header_year import dated_text, present_year
 
 
@@ -34,8 +36,12 @@ HEADER_BODY = (
     "© Code 2020–2026 Miroslav Šotek. All rights reserved.",
     ORCID_MARKER,
     "Contact: www.anulum.li | protoscience@anulum.li",
-    "SC-NeuroCore — Source/config provenance header",
 )
+"""The six lines that are the same in every file. The seventh is the title of the file."""
+
+PLACEHOLDER_TITLE_LINE = "SC-NeuroCore — Source/config provenance header"
+"""What the seventh line said before every file had a title of its own."""
+
 HEADER_WINDOW_LINES = 20
 LEGACY_METADATA_PREFIXES = (
     "SPDX-License-Identifier:",
@@ -44,7 +50,7 @@ LEGACY_METADATA_PREFIXES = (
     "© Code ",
     "ORCID:",
     "Contact:",
-    "SC-NeuroCore — Source/config provenance header",
+    PLACEHOLDER_TITLE_LINE,
 )
 
 DIRECT_HEADER_PREFIX_BY_EXTENSION = {
@@ -123,6 +129,71 @@ SKIP_PARTS = {
 }
 
 
+GENERATED_PLACEHOLDER_GLOB = "src/sc_neurocore/neurons/model_descriptors/*.toml"
+"""Descriptors whose header comes from their generator."""
+
+HELD_PLACEHOLDER_PATHS = frozenset(
+    {
+        "benchmarks/bench_model_benda_herz.py",
+        "benchmarks/bench_sc_compte_wm_behavior_ensemble.py",
+        "benchmarks/bench_sc_compte_wm_network_all_runtimes.py",
+        "benchmarks/bench_sc_compte_wm_network_mojo.py",
+        "benchmarks/bench_sc_compte_wm_ring16.py",
+        "engine/rust-toolchain.toml",
+        "hdl/formal/catalogue/sc_compte_wm_ring16_formal.v",
+        "src/sc_neurocore/accel/go/cmd/bench_sc_compte_wm_network/main.go",
+        "src/sc_neurocore/accel/go/cmd/run_sc_compte_wm_network/main.go",
+        "src/sc_neurocore/accel/go/sc_stochastic_rate_adaptation/__init__.py",
+        "src/sc_neurocore/accel/go/sc_stochastic_rate_adaptation/sc_stochastic_rate_adaptation.go",
+        "src/sc_neurocore/accel/go/services/butera_respiratory_test.go",
+        "src/sc_neurocore/accel/go/services/connor_stevens_test.go",
+        "src/sc_neurocore/accel/go/services/nlif.go",
+        "src/sc_neurocore/accel/go/services/nlif_test.go",
+        "src/sc_neurocore/accel/go/services/wang_buzsaki_test.go",
+        "src/sc_neurocore/accel/julia/neurons/booth_rinzel.jl",
+        "src/sc_neurocore/accel/julia/neurons/nlif.jl",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/Project.toml",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/bench_sc_compte_wm_network.jl",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/run_sc_compte_wm_network.jl",
+        "src/sc_neurocore/accel/julia/sc_compte_wm_network/test_sc_compte_wm_network.jl",
+        "src/sc_neurocore/accel/mojo/kernels/nlif.mojo",
+        "src/sc_neurocore/accel/mojo/sc_stochastic_rate_adaptation/sc_stochastic_rate_adaptation_abi.mojo",
+        "src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py",
+        "src/sc_neurocore/neurons/model_schemas/adex.toml",
+        "src/sc_neurocore/neurons/model_schemas/benda_herz.toml",
+        "src/sc_neurocore/neurons/model_schemas/chialvo_map.toml",
+        "src/sc_neurocore/neurons/model_schemas/connor_stevens.toml",
+        "src/sc_neurocore/neurons/model_schemas/courage_nekorkin_map.toml",
+        "src/sc_neurocore/neurons/model_schemas/ermentrout_kopell_map_neuron.toml",
+        "src/sc_neurocore/neurons/model_schemas/escape_rate.toml",
+        "src/sc_neurocore/neurons/model_schemas/fitzhugh_nagumo.toml",
+        "src/sc_neurocore/neurons/model_schemas/fitzhugh_rinzel.toml",
+        "src/sc_neurocore/neurons/model_schemas/hindmarsh_rose.toml",
+        "src/sc_neurocore/neurons/model_schemas/hodgkin_huxley.toml",
+        "src/sc_neurocore/neurons/model_schemas/izhikevich.toml",
+        "src/sc_neurocore/neurons/model_schemas/izhikevich2007.toml",
+        "src/sc_neurocore/neurons/model_schemas/lif.toml",
+        "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
+        "src/sc_neurocore/neurons/model_schemas/pernarowski.toml",
+        "src/sc_neurocore/neurons/model_schemas/poisson.toml",
+        "src/sc_neurocore/neurons/model_schemas/quadratic_if.toml",
+        "src/sc_neurocore/neurons/model_schemas/rulkov_map.toml",
+        "src/sc_neurocore/neurons/model_schemas/sc_four_state_glif.toml",
+        "src/sc_neurocore/neurons/model_schemas/sc_stochastic_rate_adaptation.toml",
+        "src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
+        "src/sc_neurocore/neurons/model_schemas/theta.toml",
+        "src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml",
+        "src/sc_neurocore/neurons/model_schemas/wilson_hr.toml",
+        "tests/test_sc_compte_wm_ring16_rtl.py",
+    }
+)
+"""Files that keep the placeholder until they are renewed for another reason.
+
+A measurement, a receipt or a saved experiment holds the digest of these files, so another title
+alone would make it stale. A file leaves this list with the change that gives it a title.
+"""
+
+
 class CoverageKind(str, Enum):
     """SPDX coverage category for a tracked repository file."""
 
@@ -140,6 +211,7 @@ class SpdxRecord:
     kind: CoverageKind
     missing_direct_header: bool
     reason: str
+    placeholder_title: bool = False
 
 
 def tracked_files(root: Path) -> list[str]:
@@ -169,27 +241,107 @@ def _direct_header_prefix(path: str) -> str | None:
     return DIRECT_HEADER_PREFIX_BY_EXTENSION.get(Path(path).suffix.lower())
 
 
-def direct_header_text(path: str, now: datetime | None = None) -> str:
-    """Return the seven-line direct header that ``path`` gets at ``now``, the clock's time without it."""
+def direct_header_text(path: str, title: str, now: datetime | None = None) -> str:
+    """Return the seven-line direct header that a file gets.
+
+    Parameters
+    ----------
+    path : str
+        The file, whose extension decides how a comment begins.
+    title : str
+        What the file is, in a few words. It becomes the seventh line.
+    now : datetime | None, default=None
+        The moment of the change, with its time zone. The clock is read without it.
+
+    Returns
+    -------
+    str
+        The header without a line break at its end.
+
+    Raises
+    ------
+    ValueError
+        If files of this kind have no direct header, or if ``title`` is empty, is longer than one
+        line or is the old placeholder.
+    """
     prefix = _direct_header_prefix(path)
     if prefix is None:
         raise ValueError(f"no direct-header style for {path}")
-    header = "\n".join(f"{prefix} {line}" for line in HEADER_BODY)
+    title_line = f"SC-NeuroCore — {title}"
+    if title.split() != title.split(" ") or not title or title_line == PLACEHOLDER_TITLE_LINE:
+        raise ValueError(f"{path} needs a title that says what the file is, in one line")
+    header = "\n".join(f"{prefix} {line}" for line in (*HEADER_BODY, title_line))
     return dated_text(header, present_year(now))
+
+
+def _leading_text(root: Path, path: str) -> str:
+    """Return the lines in which the header of ``path`` has to stand, or nothing without the file."""
+    try:
+        lines = (root / path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    return "\n".join(lines[:HEADER_WINDOW_LINES])
 
 
 def has_direct_header(root: Path, path: str) -> bool:
     """Return true when ``path`` carries the direct SPDX header near the top."""
-    try:
-        leading = (root / path).read_text(encoding="utf-8").splitlines()[:HEADER_WINDOW_LINES]
-    except OSError:
-        return False
-    text = "\n".join(leading)
+    return _names_licence_and_author(_leading_text(root, path))
+
+
+def _names_licence_and_author(text: str) -> bool:
+    """Return true when the leading ``text`` of a file holds the direct SPDX header."""
     return SPDX_MARKER in text and ORCID_MARKER in text
 
 
-def classify_path(root: Path, path: str) -> SpdxRecord:
-    """Classify SPDX coverage for one tracked path."""
+def documented_python(root: Path) -> frozenset[str] | None:
+    """Return the Python files that the documentation policy under ``root`` lists.
+
+    A changed Python file has to join them, with its public names described. One that has not
+    joined yet gets its title in the same change, so it may keep the placeholder until then.
+
+    Parameters
+    ----------
+    root : Path
+        The repository.
+
+    Returns
+    -------
+    frozenset[str] | None
+        The files, or None without a policy, where no file is excused.
+    """
+    policy = root / POLICY_PATH
+    return frozenset(parse_policy(policy.read_bytes()).files) if policy.is_file() else None
+
+
+def _has_unheld_placeholder(path: str, text: str, documented: Collection[str] | None) -> bool:
+    """Return true when ``text`` carries the old placeholder and nothing keeps ``path`` from a title."""
+    held = (
+        path in HELD_PLACEHOLDER_PATHS
+        or fnmatch.fnmatch(path, GENERATED_PLACEHOLDER_GLOB)
+        or (documented is not None and path.endswith(".py") and path not in documented)
+    )
+    return not held and any(
+        line.endswith(f" {PLACEHOLDER_TITLE_LINE}") for line in text.splitlines()
+    )
+
+
+def classify_path(root: Path, path: str, documented: Collection[str] | None = None) -> SpdxRecord:
+    """Classify SPDX coverage for one tracked path.
+
+    Parameters
+    ----------
+    root : Path
+        The repository.
+    path : str
+        The file, relative to ``root``.
+    documented : Collection[str] | None, default=None
+        What ``documented_python`` returns. None excuses no Python file from a title.
+
+    Returns
+    -------
+    SpdxRecord
+        What the file's header has to be and what is wrong with it.
+    """
     if _has_skipped_part(path):
         return SpdxRecord(path, CoverageKind.UNCHECKED, False, "local cache/build path")
     if _is_generated_or_data(path):
@@ -199,8 +351,14 @@ def classify_path(root: Path, path: str) -> SpdxRecord:
     ):
         return SpdxRecord(path, CoverageKind.REUSE_METADATA, False, "upstream REUSE annotation")
     if _direct_header_prefix(path) is not None:
-        missing = not has_direct_header(root, path)
-        return SpdxRecord(path, CoverageKind.DIRECT_HEADER, missing, "comment-safe source/config")
+        text = _leading_text(root, path)
+        return SpdxRecord(
+            path,
+            CoverageKind.DIRECT_HEADER,
+            not _names_licence_and_author(text),
+            "comment-safe source/config",
+            placeholder_title=_has_unheld_placeholder(path, text, documented),
+        )
 
     extension = Path(path).suffix.lower()
     if extension in REUSE_METADATA_EXTENSIONS or path == "REUSE.toml":
@@ -211,7 +369,8 @@ def classify_path(root: Path, path: str) -> SpdxRecord:
 def collect_records(root: Path, paths: Iterable[str] | None = None) -> list[SpdxRecord]:
     """Collect SPDX coverage records for tracked or supplied files."""
     selected = tracked_files(root) if paths is None else list(paths)
-    return [classify_path(root, path) for path in selected]
+    documented = documented_python(root)
+    return [classify_path(root, path, documented) for path in selected]
 
 
 def missing_direct_header_paths(root: Path, paths: Iterable[str] | None = None) -> list[str]:
@@ -220,6 +379,15 @@ def missing_direct_header_paths(root: Path, paths: Iterable[str] | None = None) 
         record.path
         for record in collect_records(root, paths)
         if record.kind is CoverageKind.DIRECT_HEADER and record.missing_direct_header
+    ]
+
+
+def faulty_header_lines(records: Iterable[SpdxRecord]) -> list[str]:
+    """Return one line for each file whose header is missing or has no title of its own."""
+    return [
+        record.path if record.missing_direct_header else f"{record.path}: name what the file is"
+        for record in records
+        if record.missing_direct_header or record.placeholder_title
     ]
 
 
@@ -255,8 +423,8 @@ def _drop_legacy_metadata(lines: list[str], index: int, prefix: str) -> list[str
     return [*rewritten, *lines[cursor:]]
 
 
-def apply_direct_header(root: Path, path: str) -> bool:
-    """Insert the direct header into ``path`` if it is missing."""
+def apply_direct_header(root: Path, path: str, title: str) -> bool:
+    """Insert the direct header with ``title`` into ``path`` if it is missing."""
     if has_direct_header(root, path):
         return False
 
@@ -264,25 +432,16 @@ def apply_direct_header(root: Path, path: str) -> bool:
     if prefix is None:
         raise ValueError(f"no direct-header style for {path}")
 
+    header = direct_header_text(path, title).splitlines()
     target = root / path
     original = target.read_text(encoding="utf-8")
     newline = "\n" if original.endswith("\n") else ""
     lines = original.splitlines()
     index = _insertion_index(lines)
     lines = _drop_legacy_metadata(lines, index, prefix)
-    header = direct_header_text(path).splitlines()
     rewritten = "\n".join([*lines[:index], *header, "", *lines[index:]]) + newline
     target.write_text(rewritten, encoding="utf-8")
     return True
-
-
-def fix_missing_headers(root: Path, paths: Iterable[str] | None = None) -> list[str]:
-    """Apply direct headers to all missing direct-header targets."""
-    repaired: list[str] = []
-    for path in missing_direct_header_paths(root, paths):
-        if apply_direct_header(root, path):
-            repaired.append(path)
-    return repaired
 
 
 def _print_summary(records: Sequence[SpdxRecord]) -> None:
@@ -292,15 +451,26 @@ def _print_summary(records: Sequence[SpdxRecord]) -> None:
         print(f"{kind.value}: {count}")
     missing = sum(1 for record in records if record.missing_direct_header)
     print(f"missing_direct_headers: {missing}")
+    print(f"placeholder_titles: {sum(1 for record in records if record.placeholder_title)}")
 
 
 def _parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="repository root")
-    parser.add_argument("--fix", action="store_true", help="insert missing direct headers")
-    parser.add_argument("--list-missing", action="store_true", help="print missing paths")
-    parser.add_argument("--check", action="store_true", help="fail if direct headers are missing")
+    parser.add_argument(
+        "--add",
+        action="append",
+        nargs=2,
+        default=[],
+        metavar=("PATH", "TITLE"),
+        help="insert the missing direct header of PATH, whose last line says what the file is",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="fail if a direct header is missing or has no title of its own",
+    )
     return parser
 
 
@@ -309,24 +479,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root = args.root.resolve()
 
-    repaired: list[str] = []
-    if args.fix:
-        repaired = fix_missing_headers(root)
-        for path in repaired:
+    for path, title in args.add:
+        if apply_direct_header(root, path, title):
             print(f"repaired: {path}")
 
     records = collect_records(root)
-    missing = [record.path for record in records if record.missing_direct_header]
+    faults = faulty_header_lines(records)
     _print_summary(records)
+    for line in faults:
+        print(line)
 
-    if args.list_missing or missing:
-        for path in missing:
-            print(path)
-
-    should_check = args.check or not args.fix
-    if should_check and missing:
-        return 1
-    return 0
+    should_check = args.check or not args.add
+    return 1 if should_check and faults else 0
 
 
 if __name__ == "__main__":  # pragma: no cover - CLI entry point.

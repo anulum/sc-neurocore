@@ -110,6 +110,8 @@ hook.
 - **Rust**: `cargo fmt` before committing.
 - **Python**: `ruff format` + `ruff check` (both enforced in CI and preflight). Annotate new and changed code fully and run strict mypy.
 - **SPDX header**: Every `.py`, `.rs`, `.v` file must start with `# SPDX-License-Identifier: AGPL-3.0-or-later`.
+  The last line of the header is the title of the file and says in a few words what the file is, for example
+  `# SC-NeuroCore — Generator of the Markdown API reference`.
 
 ### Language-native API documentation
 

@@ -79,6 +79,27 @@ path preserves factual content by moving legacy `summary`, `commit`,
 `todo_rows_closed`, and `evidence` fields into canonical `content` and
 `source_ref` fields; it does not delete stimulus files.
 
+### Source file headers
+
+`tools/spdx_header_audit.py` checks that every tracked source and configuration
+file starts with the seven-line header. The seventh line is the title of the
+file and says in a few words what the file is. The check fails for a missing
+header and for the placeholder `Source/config provenance header`:
+
+```bash
+python tools/spdx_header_audit.py --check
+python tools/spdx_header_audit.py --add scripts/generate_docs.py "Generator of the Markdown API reference"
+```
+
+Files whose digest is held by a measurement, a receipt or a saved experiment
+keep the placeholder until they change for another reason, because a new title
+alone would make that record stale. `HELD_PLACEHOLDER_PATHS` names them. Remove
+a file from it in the change that gives the file its title. The descriptors in
+`neurons/model_descriptors` get their header from their generator. A Python file
+that `docs/docstring_policy.toml` does not list yet may keep the placeholder as
+well: it gets its title in the change that describes its public names and
+enrols it.
+
 ### Systematic audit rerun
 
 `tests/test_tools/test_systematic_audit_rerun_contract.py` keeps the concrete

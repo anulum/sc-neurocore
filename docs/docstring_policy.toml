@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6135
+expected_file_count = 6136
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -5294,6 +5294,10 @@ rationale = "Tracked owned source headers and licensed upstream metadata."
 [[file]]
 path = "tests/test_tools/test_spdx_header_audit.py"
 rationale = "Source header classification and actual Rayon REUSE annotation boundaries."
+
+[[file]]
+path = "tests/test_tools/test_systematic_audit_rerun_contract.py"
+rationale = "Keeps the findings of the systematic audit of 2026-07-04 closed."
 
 [[file]]
 path = "tools/spdx_header_audit.py"
