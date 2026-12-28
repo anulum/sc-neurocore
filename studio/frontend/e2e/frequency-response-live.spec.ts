@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FreqResponse } from "../src/api/types";
 import { enterReplaySeed } from "./replaySeed";
 import { parseStudioJson } from "../src/studioJson";
+import { hostTime } from "../src/hostTime";
 
 /**
  * Open an authored project via Studio's public store and wait for the real run.
@@ -105,7 +106,7 @@ function referenceAtTenHertz(bias: number): { gain: number; lag: number } {
  */
 async function measure(page: Page): Promise<{ result: FreqResponse; requestedMax: number }> {
   const asked = (r: { url: () => string }) => new URL(r.url()).pathname === "/api/freq-response";
-  const sent = page.waitForRequest(asked, { timeout: 60_000 });
+  const sent = page.waitForRequest(asked, { timeout: hostTime(120_000) });
   const completed = page.waitForResponse(asked);
   // An empty view offers the measurement a second time, so the toolbar's own button is named.
   await page.getByRole("group", { name: "Analyse", exact: true })

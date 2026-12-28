@@ -134,5 +134,5 @@ describe("the notice of a copy", () => {
     expect(over).toEqual(["kept"]);
     // A timer counts from the start of its turn, so it may seem a little early.
     expect(performance.now() - began).toBeGreaterThan(0.8 * STUDIO_SHARE_STATUS_CLEAR_DELAY_MS);
-  }, 30_000);
+  });
 });

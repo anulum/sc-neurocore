@@ -22,6 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { laboratoryJob, submitCohort, type CohortResult } from "../api/fitsApi";
 import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import CohortPanel from "./CohortPanel";
+import { hostTime } from "../hostTime";
 
 /** The parts of a cohort's document that a case changes. */
 interface Protocol {
@@ -139,7 +140,7 @@ async function open(job?: string): Promise<void> {
   if (job !== undefined) sessionStorage.setItem(KEY, job);
   root.render(<CohortPanel />);
   await expect.poll(() => host.querySelector("h3")).not.toBeNull();
-  if (job !== undefined) await expect.poll(() => host.querySelector("table"), { timeout: 60_000 }).not.toBeNull();
+  if (job !== undefined) await expect.poll(() => host.querySelector("table")).not.toBeNull();
 }
 
 /**
@@ -219,7 +220,7 @@ beforeAll(async () => {
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
   done = await ran(SHARED);
-}, 120_000);
+});
 
 beforeEach(() => {
   saved.length = 0;
@@ -266,7 +267,7 @@ describe("a cohort", () => {
     pick("cohort-import", json(sweep, "sweep.json"));
     await expect.poll(() => told("Cohort status")).toBe("Imported sweep.json; execution validates units, splits and budgets.");
     button("Run cohort").click();
-    await expect.poll(() => host.querySelector("table"), { timeout: 60_000 }).not.toBeNull();
+    await expect.poll(() => host.querySelector("table")).not.toBeNull();
 
     const id = sessionStorage.getItem(KEY) ?? "";
     expect(told("Cohort status")).toContain(`Background cohort: completed (${id})`);
@@ -301,7 +302,7 @@ describe("a cohort", () => {
     expect(host.textContent).toContain(`${named} Export, replay and comparison use this saved run, also after another file is imported.`);
     button("Export full cohort result").click();
     expect(JSON.parse(await saved[1]?.text ?? "")).toEqual(result);
-  }, 120_000);
+  });
 
   it("is the only one of the tab while it runs, and can be cancelled", async () => {
     await open();
@@ -310,17 +311,17 @@ describe("a cohort", () => {
     })));
     await expect.poll(() => button("Run cohort").disabled).toBe(false);
     button("Run cohort").click();
-    await expect.poll(() => told("Cohort status"), { timeout: 60_000 }).toContain("Background cohort: running (");
+    await expect.poll(() => told("Cohort status")).toContain("Background cohort: running (");
     expect(button("Run cohort").disabled).toBe(true);
     const id = sessionStorage.getItem(KEY) ?? "";
 
     button("Cancel cohort").click();
-    await expect.poll(() => told("Cohort status"), { timeout: 60_000 }).toContain(`Background cohort: cancelled (${id})`);
+    await expect.poll(() => told("Cohort status")).toContain(`Background cohort: cancelled (${id})`);
     expect((await laboratoryJob(id)).status).toBe("cancelled");
     expect(button("Run cohort").disabled).toBe(false);
     expect([...host.querySelectorAll("button")].map((entry) => entry.textContent)).toEqual(["Run cohort"]);
     expect(host.querySelector("table")).toBeNull();
-  }, 180_000);
+  });
 
   it.each([
     ["samples of one split alone", cohort((protocol) => { protocol.samples.length = 1; }), "a cohort needs both train and holdout samples"],
@@ -330,10 +331,10 @@ describe("a cohort", () => {
     pick("cohort-import", json(document));
     await expect.poll(() => button("Run cohort").disabled).toBe(false);
     button("Run cohort").click();
-    await expect.poll(() => told("Cohort status"), { timeout: 30_000 }).toContain(reason);
+    await expect.poll(() => told("Cohort status")).toContain(reason);
     expect(sessionStorage.getItem(KEY)).toBeNull();
     expect(button("Run cohort").disabled).toBe(false);
-  }, 60_000);
+  });
 
   it("leaves nothing to run, and says why, when the file picked last cannot be read", async () => {
     const place = join(server?.root ?? "", "gone.json");
@@ -349,7 +350,7 @@ describe("a cohort", () => {
       await expect.poll(() => told("Cohort status")).toMatch(reason);
       expect(button("Run cohort").disabled).toBe(true);
     }
-  }, 30_000);
+  });
 
   it("is the one picked last, also when a file picked before it is read later", async () => {
     const place = join(server?.root ?? "", "slow.json");
@@ -366,7 +367,7 @@ describe("a cohort", () => {
     expect(told("Cohort status")).toBe("Imported shared.json; execution validates units, splits and budgets.");
     expect(button("Run cohort").disabled).toBe(false);
     await rm(place);
-  }, 30_000);
+  });
 });
 
 describe("what is found about a result", () => {
@@ -396,9 +397,9 @@ describe("what is found about a result", () => {
     expect(button("Replay full cohort").disabled).toBe(true);
     expect(told("Cohort result status")).toBe("");
     release();
-    await expect.poll(() => told("Cohort result status"), { timeout: 30_000 }).toBe("Cohort replay reproduced the full result.");
+    await expect.poll(() => told("Cohort result status")).toBe("Cohort replay reproduced the full result.");
     expect(button("Replay full cohort").disabled).toBe(false);
-  }, 90_000);
+  });
 
   // What an update leaves in the ledger: results of an earlier release, each sealed under its own digest.
   it.each<[string, (made: Made) => object, string]>([
@@ -409,15 +410,15 @@ describe("what is found about a result", () => {
     const { result_sha256, ...made } = await resultOf(id);
     const kept = sealed({ ...made, ...earlier(made) }, "result_sha256");
     expect(kept.result_sha256).not.toBe(result_sha256);
-    const ledger = new DatabaseSync(join(server?.root ?? "", "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+    const ledger = new DatabaseSync(join(server?.root ?? "", "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
     try {
       expect(ledger.prepare("UPDATE jobs SET result = ? WHERE job_id = ?").run(JSON.stringify(kept), id).changes).toBe(1);
     } finally { ledger.close(); }
     await open(id);
     button("Replay full cohort").click();
-    await expect.poll(() => told("Cohort result status"), { timeout: 60_000 }).toBe(words);
+    await expect.poll(() => told("Cohort result status")).toBe(words);
     expect(button("Replay full cohort").disabled).toBe(false);
-  }, 120_000);
+  });
 
   it("is not told of the result of another run", async () => {
     await open(done);
@@ -428,20 +429,20 @@ describe("what is found about a result", () => {
     await expect.poll(() => button("Run cohort").disabled).toBe(false);
     button("Run cohort").click();
     await expect.poll(() => host.querySelector("table")).toBeNull();
-    await expect.poll(() => host.querySelector("table"), { timeout: 60_000 }).not.toBeNull();
+    await expect.poll(() => host.querySelector("table")).not.toBeNull();
     expect(sessionStorage.getItem(KEY)).not.toBe(done);
     expect(button("Replay full cohort").disabled).toBe(false);
     release();
     await dom.happyDOM.waitUntilComplete();
     expect(told("Cohort result status")).toBe("");
     expect(host.textContent).not.toContain("Cohort replay");
-  }, 120_000);
+  });
 
   it("compares measured trials with their units, and says which no other one beats", async () => {
     await open(done);
     expect(tradeoffs()).toBeUndefined();
     pick("measurement-import", json(await receipts()));
-    await expect.poll(tradeoffs, { timeout: 30_000 })
+    await expect.poll(tradeoffs)
       .toContain("operator-supplied receipts; instrument accuracy is not independently verified");
     const place = '[aria-label="Measured tradeoffs"]';
     expect([...host.querySelectorAll(`${place} thead th`)].map((entry) => entry.textContent))
@@ -449,21 +450,21 @@ describe("what is found about a result", () => {
     const [first, second] = (await resultOf(done)).trials.map(({ samples }) => String(samples.find(({ split }) => split === "holdout")?.value));
     expect(rows(place)).toEqual([["voltage", first, "1", "120", "0.25", "yes"], ["voltage", second, "2", "121", "1.25", "no"]]);
     expect(Number(second)).toBeGreaterThan(Number(first));
-  }, 60_000);
+  });
 
   it("says why there is no frontier, and why receipts could not be read, each instead of what stood there", async () => {
     await open(done);
     const none = "operator-supplied receipts; instrument accuracy is not independently verified"
       + "No frontier: at least two comparable measured trials are required";
     pick("measurement-import", json([]));
-    await expect.poll(tradeoffs, { timeout: 30_000 }).toBe(none);
+    await expect.poll(tradeoffs).toBe(none);
     pick("measurement-import", new File(["{not json"], "receipts.json"));
     await expect.poll(() => told("Cohort result status")).toMatch(/JSON/);
     expect(tradeoffs()).toBeUndefined();
     pick("measurement-import", json([]));
-    await expect.poll(tradeoffs, { timeout: 30_000 }).toBe(none);
+    await expect.poll(tradeoffs).toBe(none);
     expect(told("Cohort result status")).toBe("");
-  }, 90_000);
+  });
 
   it.each([
     ["compared", receipts],
@@ -474,12 +475,12 @@ describe("what is found about a result", () => {
     pick("measurement-import", json(await before()));
     await answered;
     pick("measurement-import", json([]));
-    await expect.poll(tradeoffs, { timeout: 30_000 }).toContain("No frontier: at least two");
+    await expect.poll(tradeoffs).toContain("No frontier: at least two");
     release();
     await dom.happyDOM.waitUntilComplete();
     expect(tradeoffs()).toContain("No frontier: at least two");
     expect(told("Cohort result status")).toBe("");
-  }, 90_000);
+  });
 
   it("changes nothing when a choice of files is taken back", async () => {
     await open(done);
@@ -488,7 +489,7 @@ describe("what is found about a result", () => {
     pick("measurement-import");
     await dom.happyDOM.waitUntilComplete();
     expect(host.innerHTML).toBe(before);
-  }, 60_000);
+  });
 });
 
 /*
@@ -518,5 +519,5 @@ describe("a service of another make", () => {
       dom.happyDOM.setURL(server?.origin ?? "");
       await new Promise((settle) => { other.close(settle); other.closeAllConnections(); });
     }
-  }, 30_000);
+  });
 });

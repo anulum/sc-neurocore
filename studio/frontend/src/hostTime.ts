@@ -46,3 +46,14 @@ export function hostTime(reference: number, host: Host = thisHost()): number {
   }
   return Math.min(CEILING_MS, Math.ceil(reference * Math.max(1, host.load / host.processors)));
 }
+
+/**
+ * What a test gives the service for each of its jobs, in place of the five minutes that an installation allows.
+ *
+ * Some cases need a job that goes on until they stop it. On a busy host the service would end it before.
+ *
+ * @returns The deadline in whole seconds, as an installation sets it.
+ */
+export function serviceJobSeconds(): number {
+  return Math.ceil(hostTime(3_600_000) / 1_000);
+}

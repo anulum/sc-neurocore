@@ -35,7 +35,7 @@ beforeAll(async () => {
   settings.interceptor = {
     beforeAsyncRequest: async ({ request }) => { sent.push(JSON.parse(await request.clone().text())); },
   };
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -128,5 +128,5 @@ describe("NetworkControls", () => {
     expect(error).toBeNull();
     expect(networkResult).toMatchObject({ n_exc: 120, n_inh: 35, n_total: 155, duration: 40 });
     expect([runButton().textContent, runButton().disabled]).toEqual(["Run E-I network", false]);
-  }, 60_000);
+  });
 });

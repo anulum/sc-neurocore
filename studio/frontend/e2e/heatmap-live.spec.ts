@@ -10,10 +10,10 @@ import { expect, test } from "@playwright/test";
 import type { HeatmapResponse, SimulateResponse } from "../src/api/types";
 import type { SimulationSeed } from "../src/simulationSeed";
 import { parseStudioJson } from "../src/studioJson";
+import { hostTime } from "../src/hostTime";
 
 test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@installed-journey:heatmap-coordinate" }, async ({ page, baseURL }) => {
-  test.setTimeout(180_000);
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(hostTime(120_000));
   const origin = new URL(baseURL ?? "").origin;
   const model = "Izhikevich2007Neuron";
   const project = `heatmap-measured-cell-${Date.now()}`;
@@ -167,7 +167,6 @@ test("selecting a cell replays the seed that produced its fresh heatmap", async 
 });
 
 test("a heatmap goes on without the page's connection, and is drawn from the same job once it is back", async ({ page, context, request, baseURL }) => {
-  test.setTimeout(180_000);
   const origin = new URL(baseURL ?? "").origin;
   const project = `heatmap-without-connection-${Date.now()}`;
   await page.addInitScript(() => {
@@ -203,7 +202,7 @@ test("a heatmap goes on without the page's connection, and is drawn from the sam
 
   const control = page.getByTestId("analysis-job-control");
   await expect(control.getByRole("alert")).toHaveText(
-    /^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/, { timeout: 30_000 },
+    /^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/,
   );
   await expect(control.getByTestId("analysis-job-control-phase")).toHaveAttribute("data-phase", "unknown");
   // Nothing invites the reader to start the same work a second time.
@@ -212,14 +211,14 @@ test("a heatmap goes on without the page's connection, and is drawn from the sam
   // The service comes to its end meanwhile. This question does not pass through the page.
   interface Reading { status: string; result: HeatmapResponse | null }
   const read = async () => await (await request.get(new URL(statusRoute, origin).toString())).json() as Reading;
-  await expect.poll(async () => (await read()).status, { timeout: 120_000 }).toBe("completed");
+  await expect.poll(async () => (await read()).status).toBe("completed");
   const { result } = await read();
   if (result === null) throw new Error("The completed heatmap has no result.");
   const canvas = page.getByRole("img", { name: /Firing rate over a × b/ });
   await expect(canvas).toHaveCount(0);
 
   await context.setOffline(false);
-  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  await expect(canvas).toBeVisible();
   await expect(control.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Data table", exact: true }).click();
   const rows = page.getByRole("table").last().getByRole("row");

@@ -7,7 +7,7 @@
 // SC-NeuroCore — Frontend ledger coverage including the native graph runtime
 
 import { configDefaults, defineConfig } from "vitest/config";
-import base from "../vitest.config.ts";
+import base, { defaultLimits } from "../vitest.config.ts";
 import { nativeGraphTests } from "../vitest.candidates.config.ts";
 import compiler from "../vitest.compiler.config.ts";
 import { webStorageFile } from "./web-storage-setup.ts";
@@ -15,6 +15,7 @@ import { webStorageFile } from "./web-storage-setup.ts";
 export default defineConfig({
   ...base,
   test: {
+    ...defaultLimits,
     coverage: { ...base.test?.coverage },
     projects: [
       { extends: "./vitest.config.ts", test: { name: "frontend" } },

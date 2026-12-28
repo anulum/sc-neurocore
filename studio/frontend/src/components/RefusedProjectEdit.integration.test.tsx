@@ -44,7 +44,7 @@ beforeAll(async () => {
       await held?.gate;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   name = `shared-${crypto.randomUUID()}`;
@@ -57,7 +57,7 @@ beforeEach(async () => {
   // Another editor moves the project on.
   await saveProject(name, { duration: 90 }, 1);
   expect(get()).toMatchObject({ projectRevision: { name, revision: 1 }, refusedEdits: [] });
-}, 60_000);
+});
 
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
@@ -66,7 +66,7 @@ afterEach(async () => {
   root.unmount();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -136,10 +136,10 @@ describe("a refused edit", () => {
     const branch = `${name}-kept`;
     field().value = branch;
     form()?.requestSubmit();
-    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`Kept as "${branch}".`);
+    await expect.poll(() => host.textContent).toContain(`Kept as "${branch}".`);
     expect(await keptAs(branch)).toMatchObject({ duration: 110 });
     expect(await loadProject(name)).toMatchObject({ state: { duration: 130 } });
-  }, 60_000);
+  });
 
   it("is settled by a save that holds the same", async () => {
     await (await submit(110))();
@@ -149,7 +149,7 @@ describe("a refused edit", () => {
     useStudioStore.setState(edit?.state ?? {});
     await get().saveProjectToServer(name);
     expect(get()).toMatchObject({ projectRevision: { name, revision: 3 }, refusedEdits: [] });
-  }, 60_000);
+  });
 
   it("is let go only after a second press, and not while an edit is being kept", async () => {
     await (await submit(110))();
@@ -170,9 +170,9 @@ describe("a refused edit", () => {
     get().discardRefusedEdit(edit?.submission ?? NaN);
     expect(offered()).toEqual([110]);
     answer.release();
-    await expect.poll(offered, { timeout: 30_000 }).toEqual([]);
+    await expect.poll(offered).toEqual([]);
     expect(await keptAs(`${name} (from revision 1)`)).toMatchObject({ duration: 110 });
-  }, 60_000);
+  });
 
   it("that is discarded is gone, and the one beside it stays", async () => {
     await (await submit(110))();
@@ -188,7 +188,7 @@ describe("a refused edit", () => {
     await expect.poll(() => forms().length).toBe(1);
     expect(offered()).toEqual([130]);
     expect(form()?.getAttribute("aria-label")).toBe("Keep refused edit");
-  }, 60_000);
+  });
 });
 
 describe("two edits that are refused", () => {
@@ -201,7 +201,7 @@ describe("two edits that are refused", () => {
     await second();
     expect(offered()).toEqual([120]);
     await expect.poll(() => field().value).toBe("");
-  }, 60_000);
+  });
 
   it("in the other order leave the later one and the name entered for it, and that one is kept", async () => {
     const [first, second] = [await submit(110), await submit(120)];
@@ -215,10 +215,10 @@ describe("two edits that are refused", () => {
     expect(get().refusedEdits).toBe(refusedEdits);
     expect(field().value).toBe(branch);
     form()?.requestSubmit();
-    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`Kept as "${branch}".`);
+    await expect.poll(() => host.textContent).toContain(`Kept as "${branch}".`);
     expect(await keptAs(branch)).toMatchObject({ duration: 120 });
     expect(form()).toBeNull();
-  }, 60_000);
+  });
 
   it("are over when the later one was kept: the earlier refusal does not bring the form back", async () => {
     const [first, second] = [await submit(110), await submit(120)];
@@ -227,13 +227,13 @@ describe("two edits that are refused", () => {
     const branch = `${name}-kept`;
     field().value = branch;
     form()?.requestSubmit();
-    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`Kept as "${branch}".`);
+    await expect.poll(() => host.textContent).toContain(`Kept as "${branch}".`);
     await first();
     expect(get()).toMatchObject({ refusedEdits: [], projectSaveNotice: null, error: null, duration: 120 });
     expect(host.textContent).toContain(`Kept as "${branch}".`);
     expect(form()).toBeNull();
     expect(await loadProject(name)).toMatchObject({ state: { duration: 90 } });
-  }, 60_000);
+  });
 
   it("while the later one is being kept do not disturb it", async () => {
     const [first, second] = [await submit(110), await submit(120)];
@@ -245,10 +245,10 @@ describe("two edits that are refused", () => {
     await answer.answered;
     await first();
     answer.release();
-    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`Kept as "${branch}".`);
+    await expect.poll(() => host.textContent).toContain(`Kept as "${branch}".`);
     expect(offered()).toEqual([]);
     expect(await keptAs(branch)).toMatchObject({ duration: 120 });
-  }, 60_000);
+  });
 
   it("say what became of the earlier one when it was being kept as the later refusal came", async () => {
     const [first, second] = [await submit(110), await submit(120)];
@@ -263,11 +263,11 @@ describe("two edits that are refused", () => {
     await expect.poll(() => field().value).toBe("");
     expect(canKeep()).toBe(false);
     answer.release();
-    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`The edit submitted before this one was kept as "${branch}".`);
+    await expect.poll(() => host.textContent).toContain(`The edit submitted before this one was kept as "${branch}".`);
     expect(await keptAs(branch)).toMatchObject({ duration: 110 });
     expect(offered()).toEqual([120]);
-    await expect.poll(canKeep, { timeout: 30_000 }).toBe(true);
-  }, 60_000);
+    await expect.poll(canKeep).toBe(true);
+  });
 
   it("of different work have a form each, in the order they were submitted, and are kept apart", async () => {
     const left = await submit(110);
@@ -282,11 +282,11 @@ describe("two edits that are refused", () => {
     expect(offered()).toEqual([110, 120]);
     expect(forms().map((one) => one.querySelector("input")?.value)).toEqual(["", branch]);
     forms()[1]?.requestSubmit();
-    await expect.poll(offered, { timeout: 30_000 }).toEqual([110]);
+    await expect.poll(offered).toEqual([110]);
     expect(await keptAs(branch)).toMatchObject({ duration: 120 });
-    await expect.poll(canKeep, { timeout: 30_000 }).toBe(true);
+    await expect.poll(canKeep).toBe(true);
     form()?.requestSubmit();
-    await expect.poll(offered, { timeout: 30_000 }).toEqual([]);
+    await expect.poll(offered).toEqual([]);
     expect(await keptAs(`${name} (from revision 1)`)).toMatchObject({ duration: 110 });
-  }, 60_000);
+  });
 });

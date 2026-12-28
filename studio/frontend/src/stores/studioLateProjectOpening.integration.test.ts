@@ -47,12 +47,12 @@ beforeAll(async () => {
     },
   };
   await saveProject("destination", { sourceMode: "ode", equations: ["dv/dt = -v / 3"], duration: 40, dt: 0.1 });
-}, 90_000);
+});
 
 /** Wait until no run is under way or about to start. An experiment may begin with a whole f-I curve. */
 async function settled(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 120_000, interval: 20 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 20 }).toBe(false);
 }
 
 beforeEach(async () => {
@@ -62,13 +62,13 @@ beforeEach(async () => {
   own = `own-${crypto.randomUUID()}`;
   await get().saveProjectToServer(own);
   expect(get()).toMatchObject({ error: null, projectSaveNotice: null, projectRevision: { name: own, revision: 1 } });
-}, 60_000);
+});
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
   holds.clear();
   await settled();
   useStudioStore.setState(initial, true);
-}, 150_000);
+});
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
@@ -150,13 +150,13 @@ describe("a project that arrives after a change of the work", () => {
     // Asked for again, the project replaces the work as usual.
     await get().loadProjectFromServer("destination");
     await expectDestination();
-  }, 200_000);
+  });
 
   it("replaces work that was changed before the project was asked for", async () => {
     get().setDuration(110);
     await whileOpening(() => undefined);
     await expectDestination();
-  }, 60_000);
+  });
 
   it("replaces work on which a change was taken back", async () => {
     await whileOpening(async () => {
@@ -166,7 +166,7 @@ describe("a project that arrives after a change of the work", () => {
       get().setDuration(20);
     });
     await expectDestination();
-  }, 60_000);
+  });
 
   it("says nothing of an earlier request once another project is asked for", async () => {
     const earlier = holdAnswer(OPEN);
@@ -177,7 +177,7 @@ describe("a project that arrives after a change of the work", () => {
     earlier.release();
     await older;
     expect(get()).toMatchObject({ projectRevision: { name: own, revision: 1 }, duration: 20, projectOpenNotice: null });
-  }, 60_000);
+  });
 
   it("takes the notice away when the next project asked for cannot be loaded", async () => {
     await whileOpening(() => { get().setDuration(110); });
@@ -186,7 +186,7 @@ describe("a project that arrives after a change of the work", () => {
     expect(get().projectOpenNotice).toBeNull();
     expect(get().error).toContain("never-saved");
     expect(get().duration).toBe(110);
-  }, 60_000);
+  });
 });
 
 describe("what the page fills in by itself while a project is on its way", () => {
@@ -198,12 +198,12 @@ describe("what the page fills in by itself while a project is on its way", () =>
     await whileOpening(async () => {
       expect(get().dt).not.toBe(detail.dt);
       details.release();
-      await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe("HodgkinHuxleyNeuron");
+      await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe("HodgkinHuxleyNeuron");
       expect(get().dt).toBe(detail.dt);
     });
     await choosing;
     await expectDestination();
-  }, 90_000);
+  });
 
   it("a current entered over a model's defaults is an edit", async () => {
     const details = holdAnswer("/api/models/HodgkinHuxleyNeuron");
@@ -212,11 +212,11 @@ describe("what the page fills in by itself while a project is on its way", () =>
     await whileOpening(async () => {
       get().setCurrent(3.5);
       details.release();
-      await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe("HodgkinHuxleyNeuron");
+      await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe("HodgkinHuxleyNeuron");
     });
     await choosing;
     expect(get()).toMatchObject({ projectOpenNotice: NOT_OPENED, current: 3.5, selectedModelName: "HodgkinHuxleyNeuron" });
-  }, 90_000);
+  });
 
   it.each(["type1_vs_type2", "ode"])("the settings of the experiment %s are no edit", async (kind) => {
     await get().loadPresets();
@@ -233,7 +233,7 @@ describe("what the page fills in by itself while a project is on its way", () =>
       expect(kept().work).not.toEqual(before.work);
     });
     await expectDestination();
-  }, 120_000);
+  });
 
   it("the compiler options of a project opened before are no edit", async () => {
     await get().selectModel("LapicqueNeuron");
@@ -249,10 +249,10 @@ describe("what the page fills in by itself while a project is on its way", () =>
     const before = get().modelIntegrator;
     await whileOpening(async () => {
       details.release();
-      await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe("LapicqueNeuron");
+      await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe("LapicqueNeuron");
       expect(get().modelQFormat).toBe(format);
     });
     expect(before).toBeDefined();
     await expectDestination();
-  }, 90_000);
+  });
 });

@@ -25,6 +25,7 @@ import {
   type ProjectDataset,
 } from "../api/projectDatasetsApi";
 import ProjectDatasets from "./ProjectDatasets";
+import { hostTime } from "../hostTime";
 
 const recording = Buffer.from("owned recording");
 const archive = Buffer.from("owned export");
@@ -79,6 +80,8 @@ const keep = ({ target }: Event) => { if (target instanceof HTMLAnchorElement) d
 // The files stay with the test; the page is not left for them.
 Object.assign((window as unknown as BrowserWindow).happyDOM.settings.navigation, { disableMainFrameNavigation: true, disableFallbackToSetURL: true });
 let root: Root | null;
+/** How long an answer of the service, or the end of a request, may take. */
+const waiting = { timeout: hostTime(120_000) };
 
 /** Write one of the documented Studio JSON responses to the real HTTP connection. */
 function json(response: ServerResponse, payload: unknown, status = 200): void {
@@ -203,7 +206,7 @@ it.each([
   const polled = format === "npz" ? Array<string>(3).fill(statusRoute) : [];
   expect(requests.map(item => item.path)).toEqual([exportRoute, ...polled, statusRoute + "/artifact"]);
   expect(downloads).toEqual([filename]);
-}, 10_000);
+});
 
 it.each([
   ["missing receipt", null],
@@ -261,11 +264,10 @@ async function mountPanel(exportAvailable = true): Promise<HTMLDivElement> {
 
 /** Await the visible result of a real loopback response. */
 async function expectPanel(panel: HTMLElement, text: string): Promise<void> {
-  for (let attempt = 0; attempt < 120; attempt += 1) {
+  await expect.poll(async () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-    if (panel.textContent.includes(text)) return;
-  }
-  expect(panel.textContent).toContain(text);
+    return panel.textContent;
+  }, { interval: 10 }).toContain(text);
 }
 
 /** Locate a real project action by its accessible button text. */
@@ -322,7 +324,7 @@ it.each([
   /** Ask for the file, and wait until the service has the request. */
   async function ask(panel: HTMLElement): Promise<ServerResponse> {
     await act(async () => { action(panel, label).click(); });
-    await expect.poll(() => held.length).toBe(1);
+    await expect.poll(() => held.length, waiting).toBe(1);
     const [response] = held.splice(0);
     if (response === undefined) throw new Error("The service has no request for the file.");
     return response;
@@ -338,7 +340,7 @@ it.each([
     try {
       answer(response);
       await expectPanel(panel, label);
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+      await act(async () => { await (window as unknown as BrowserWindow).happyDOM.waitUntilComplete(); });
     } finally {
       signOutEnds();
     }
@@ -348,8 +350,9 @@ it.each([
   }
 
   binary(await ask(panel), bytes, digest);
-  await expect.poll(async () => { await act(async () => { await Promise.resolve(); }); return downloads; }).toEqual([filename]);
-}, 20_000);
+  await expect.poll(async () => { await act(async () => { await Promise.resolve(); }); return downloads; }, waiting)
+    .toEqual([filename]);
+});
 
 it("reports a refused project list without exposing dataset actions", async () => {
   respond = (_, response) => { json(response, { detail: "The project is unavailable." }, 404); };
@@ -384,7 +387,10 @@ it("keeps the datasets it has and the reason of a refused download while the lis
 
   list = (response) => { json(response, [data, { ...data, dataset_id: "f".repeat(64) }]); };
   await refresh(2);
-  await expect.poll(async () => { await act(async () => { await Promise.resolve(); }); return panel.querySelectorAll("li").length; }).toBe(2);
+  await expect.poll(async () => {
+    await act(async () => { await Promise.resolve(); });
+    return panel.querySelectorAll("li").length;
+  }, waiting).toBe(2);
   expect(alerts()).toEqual(["Recording changed."]);
 });
 
@@ -412,12 +418,12 @@ it("abandons an old workspace request when switching projects", async () => {
     }
   };
   const panel = await mountPanel(false);
-  await vi.waitFor(() => { expect(requests.map(item => item.path)).toEqual([collection]); });
+  await vi.waitFor(() => { expect(requests.map(item => item.path)).toEqual([collection]); }, waiting);
   await act(async () => {
     root?.render(<ProjectDatasets key="next" name="Next workspace" projectId={null} refresh={0} exportAvailable={false} />);
   });
   await expectPanel(panel, "Revision 8");
-  await vi.waitFor(() => { expect(previousRequestClosed).toBe(true); });
+  await vi.waitFor(() => { expect(previousRequestClosed).toBe(true); }, waiting);
   expect(panel.textContent).not.toContain("Revision 4");
   expect(panel.textContent).not.toContain("Export NPZ with evidence");
 });
@@ -435,11 +441,11 @@ it("stops polling and withholds the artifact when the panel closes", async () =>
   const panel = await mountPanel();
   await expectPanel(panel, "Export NPZ with evidence");
   await act(async () => { action(panel, "Export NPZ with evidence").click(); });
-  await vi.waitFor(() => { expect(requests.map(item => item.path)).toContain(statusRoute); });
+  await vi.waitFor(() => { expect(requests.map(item => item.path)).toContain(statusRoute); }, waiting);
   await act(async () => { root?.unmount(); });
   root = null;
   panel.remove();
-  await vi.waitFor(() => { expect(pollClosed).toBe(true); });
+  await vi.waitFor(() => { expect(pollClosed).toBe(true); }, waiting);
   expect(requests.map(item => item.path)).toEqual([collection, exportRoute, statusRoute]);
   expect(downloads).toEqual([]);
 });

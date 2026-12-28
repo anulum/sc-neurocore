@@ -15,6 +15,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import CandidateCatalogueStart from "./CandidateCatalogueStart";
+import { hostTime } from "../hostTime";
 
 let server: CandidateTestServer;
 let stopServer: CandidateTestServer["stop"] | undefined;
@@ -28,7 +29,7 @@ beforeAll(async () => {
   stopServer = server.stop;
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" } }];
-}, 40_000);
+});
 beforeEach(() => {
   dom.happyDOM.setURL(server.origin);
   adopted = [];
@@ -61,7 +62,7 @@ async function click(label: string): Promise<void> {
 
 /** Observe real HTTP/React changes within the unchanged startup budget. */
 async function until(condition: () => boolean): Promise<void> {
-  const end = Date.now() + 30_000;
+  const end = Date.now() + hostTime(120_000);
   while (!condition()) {
     if (Date.now() > end) throw new Error("Catalogue candidate observation expired.");
     await act(async () => { await new Promise((done) => setTimeout(done, 25)); });

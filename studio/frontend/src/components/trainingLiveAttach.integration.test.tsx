@@ -36,9 +36,7 @@ let host: HTMLElement;
 let root: Root;
 
 beforeAll(async () => {
-  // One run goes on beside all cases. The service ends a job after five minutes unless told otherwise, and a loaded
-  // machine can take longer than that for this file.
-  server = await startCandidateTestServer(undefined, undefined, "host", undefined, 3_600);
+  server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   // Only the delivery of a real answer waits; nothing in it is read or changed.
@@ -54,7 +52,7 @@ beforeAll(async () => {
   finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1 }))).job_id;
   await jobReaches(() => fetchTrainingStatus(finished), "completed");
   running = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1_000_000 }))).job_id;
-}, 360_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -65,7 +63,7 @@ beforeEach(async () => {
   await get().selectTrainingJob(finished);
   await get().materializeTrainingWeights();
   expect(get()).toMatchObject({ error: null, trainingWeightMaterialization: { source_job_id: finished } });
-}, 150_000);
+});
 
 afterEach(async () => {
   hold = null;
@@ -73,18 +71,18 @@ afterEach(async () => {
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   if (running !== "") await stopTraining(running);
   settings.interceptor = original.interceptor;
   settings.requestHeaders = original.headers;
   await server?.stop();
-}, 90_000);
+});
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 120_000, interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
 }
 
 /** What the page says of the weights that the run on it was given. */
@@ -127,7 +125,7 @@ it("says before which epoch the run took them", async () => {
   await shows(() => said() === "");
   await follow(running);
   await shows(() => /^Live attach ?taken before epoch \d+$/.test(said()));
-}, 300_000);
+});
 
 it.each([
   ["cannot read", "{", "invalid_command", "the run could not read the request"],
@@ -143,7 +141,7 @@ it.each([
   await shows(() => said() === `Live attachrefused before epoch ${String(epoch)}: ${reason}. The run goes on with its own weights.`);
   await shows(() => (get().trainingEpochs.at(-1)?.epoch ?? -1) > epoch);
   expect(get()).toMatchObject({ error: null, trainingStatus: "running" });
-}, 300_000);
+});
 
 it("keeps what the run said before the service's answer was read", async () => {
   await follow(running);
@@ -162,7 +160,7 @@ it("keeps what the run said before the service's answer was read", async () => {
   await shows(() => get().trainingWeightLiveAttach !== null);
   expect(get().trainingLiveAttachOutcome).toEqual(outcome);
   expect(said()).toContain(`Target${running}`);
-}, 300_000);
+});
 
 it("says nothing of them beside another run that was chosen meanwhile", async () => {
   await follow(running);
@@ -177,7 +175,7 @@ it("says nothing of them beside another run that was chosen meanwhile", async ()
   await given;
   expect(get()).toMatchObject({ error: null, trainingJobId: finished, trainingWeightLiveAttach: null, trainingLiveAttachOutcome: null });
   await shows(() => said() === "");
-}, 300_000);
+});
 
 it("drops what a run said of earlier ones, and says that it ended before it could take these", async () => {
   // One sample in a batch: the second and last epoch is still going when the weights are delivered.
@@ -192,4 +190,4 @@ it("drops what a run said of earlier ones, and says that it ended before it coul
   await shows(() => get().trainingStatus === "completed");
   await shows(() => said().startsWith("Live attachnot taken: the run ended before its next epochTarget"));
   expect(get().trainingEpochs.map(({ epoch }) => epoch)).toEqual([0, 1]);
-}, 300_000);
+});

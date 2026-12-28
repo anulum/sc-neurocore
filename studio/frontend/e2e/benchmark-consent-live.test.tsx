@@ -85,7 +85,7 @@ it("records a single consent while the contribution is being saved", async () =>
     container.remove();
     await server.stop();
   }
-}, 90_000);
+});
 
 it("says why a benchmark gave no result and why the databank could not be read, until either succeeds", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -145,16 +145,16 @@ it("says why a benchmark gave no result and why the databank could not be read, 
       },
     };
     /** Read the page again and again, each time after React has drawn what arrived: inside one long `act` it draws nothing. */
-    const seen = <Read,>(read: () => Read, timeout = 30_000) => expect.poll(async () => {
+    const seen = <Read,>(read: () => Read) => expect.poll(async () => {
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
       return read();
-    }, { timeout });
+    });
     const leaderboard = () => /Databank leaderboard \((\d+)\)/.exec(container.textContent)?.[1];
     /** Run the benchmark and contribute what it gave. */
     const contribute = async () => {
       if (container.querySelector("summary") === null) {
         await act(async () => { action("Run on my machine").click(); });
-        await seen(() => container.querySelector("summary"), 60_000).not.toBeNull();
+        await seen(() => container.querySelector("summary")).not.toBeNull();
       }
       container.querySelector("summary")?.click();
       await act(async () => { action("Contribute").click(); });
@@ -187,4 +187,4 @@ it("says why a benchmark gave no result and why the databank could not be read, 
     container.remove();
     await server.stop();
   }
-}, 180_000);
+});

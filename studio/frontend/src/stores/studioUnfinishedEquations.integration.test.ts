@@ -47,7 +47,7 @@ beforeAll(async () => {
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
-}, 90_000);
+});
 
 beforeEach(() => {
   posts.length = 0;
@@ -57,9 +57,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -105,7 +105,7 @@ describe.each(ACTIONS)("%s", (_, route, start) => {
     const sent = posts.filter(({ path }) => path === route);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toContain(JSON.stringify(corrected).slice(1, -1));
-  }, 120_000);
+  });
 });
 
 describe("work that is kept", () => {
@@ -115,13 +115,13 @@ describe("work that is kept", () => {
     useStudioStore.setState({ equations: [...READABLE, "dw/dT = -w"] });
     expect(await get().saveProjectToServer("finished")).toContain('"dw/dT = -w" is not an equation.');
     expect(await loadProject("finished")).toMatchObject({ revision: 1, state: { equations: READABLE } });
-  }, 60_000);
+  });
 
   it("is kept with a catalogue model on the page, whatever its equations are", async () => {
     useStudioStore.setState({ sourceMode: "model", selectedModelName: "AdExNeuron", equations: ["dw/dT = -w"] });
     expect(await get().saveProjectToServer("model work")).toBeNull();
     expect((await loadProject("model work")).state).toMatchObject({ equations: ["dw/dT = -w"], sourceMode: "model" });
-  }, 60_000);
+  });
 
   it("is no session of this browser before its equations can be read", () => {
     useStudioStore.setState({ equations: ["dw/dT = -w"] });
@@ -145,7 +145,7 @@ describe("equations that a script has saved", () => {
     expect(get().error).toBeNull();
     expect(get().verilogSrc).toContain("module");
     expect(posts.map(({ path }) => path)).toEqual(["/api/simulate", "/api/compile"]);
-  }, 120_000);
+  });
 });
 
 describe("a project that a script has written", () => {
@@ -182,7 +182,7 @@ describe("a project that a script has written", () => {
     }
     expect(posts).toEqual([]);
     expect(await loadProject(name)).toMatchObject({ revision: 1, state: own });
-  }, 120_000);
+  });
 
   it.each([
     ["both equations", TWO, [2, 3, 4, 5, 6, 7], 9],
@@ -190,22 +190,22 @@ describe("a project that a script has written", () => {
   ] as const)("runs %s once its text is edited so", async (label, equations, spikes, last) => {
     await open(`edited for ${label.replaceAll(",", "")}`, { equations: [TWO.join("\n")], ...RULES });
     carryTypedEquations({ current: null }, [...equations, `# threshold: ${RULES.threshold}`, `# reset: ${RULES.reset}`].join("\n"), get);
-    await expect.poll(() => get().result?.spikes ?? null, { timeout: 30_000 }).toEqual(spikes);
+    await expect.poll(() => get().result?.spikes ?? null).toEqual(spikes);
     expect(get().result?.states.w?.at(-1)).toBe(last);
     expect(posts.map(({ path }) => path)).toEqual(["/api/simulate"]);
     expect(JSON.parse(posts[0]?.body ?? "")).toEqual({ ...RUN, equations, ...RULES });
     const name = get().projectRevision?.name ?? "";
     expect(await get().saveProjectToServer(name)).toBeNull();
     expect(await loadProject(name)).toMatchObject({ revision: 2, state: { equations, ...RULES, ...SETTINGS } });
-  }, 60_000);
+  });
 
   it("runs with blanks and breaks around its texts, and without its remarks", async () => {
     await saveProject("around", { sourceMode: "ode", ...SETTINGS, equations: ["# from the script", `  ${TWO[0]} \r\n`, TWO[1]],
       threshold: "v >= 2\n", reset: "\nv = 0" });
     await get().loadProjectFromServer("around");
-    await expect.poll(() => get().result?.spikes ?? null, { timeout: 30_000 }).toEqual([2, 3, 4, 5, 6, 7]);
+    await expect.poll(() => get().result?.spikes ?? null).toEqual([2, 3, 4, 5, 6, 7]);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe("a typed text", () => {
@@ -237,22 +237,22 @@ describe("the page", () => {
     expect(get().error).toBeNull();
     expect(chosen()).toBe(false);
     get().setEquations(READABLE);
-    await expect.poll(() => get().result?.states.w?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(() => get().result?.states.w?.length ?? 0).toBeGreaterThan(0);
     expect(posts.map(({ path }) => path)).toEqual(["/api/simulate"]);
     expect(chosen()).toBe(true);
-  }, 60_000);
+  });
 
   it("still runs a catalogue model by itself beside equations that cannot be read", async () => {
     await get().selectModel("AdExNeuron");
     useStudioStore.setState({ sourceMode: "model", equations: ["words"], result: null });
     get().autoSimulate();
-    await expect.poll(() => get().result?.model_name ?? null, { timeout: 30_000 }).toBe("AdExNeuron");
-  }, 60_000);
+    await expect.poll(() => get().result?.model_name ?? null).toBe("AdExNeuron");
+  });
 
   it("says nothing of a compile that is still under way when the equations are taken apart", async () => {
     const compiling = get().runCompile();
     get().setEquations(["du"]);
     await compiling;
     expect(get()).toMatchObject({ isSimulating: false, error: null });
-  }, 60_000);
+  });
 });

@@ -33,7 +33,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
@@ -45,7 +45,7 @@ beforeEach(() => {
 async function idle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   });
 }
 
@@ -54,7 +54,7 @@ afterEach(async () => {
   act(() => { root.unmount(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -88,7 +88,7 @@ it("says so in its name, above its table and, a moment later, above the plot, un
   await expect.poll(async () => {
     await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 50); }));
     return notice()?.textContent;
-  }, { timeout: 30_000 }).toBe(OUTDATED_RESULT);
+  }).toBe(OUTDATED_RESULT);
   await idle();
   expect(plotName()).toBe(`${former.name} ${OUTDATED_RESULT}`);
 
@@ -103,7 +103,7 @@ it("says so in its name, above its table and, a moment later, above the plot, un
   expect(plotName()).not.toBe(former.name);
   expect([plotName(), caption()].join()).not.toContain(OUTDATED_RESULT);
   expect(notice()).toBeNull();
-}, 120_000);
+});
 
 it("says nothing of a view that shows no result yet", async () => {
   await act(async () => { await get().loadPreset("threshold"); });
@@ -126,7 +126,7 @@ it("says nothing of a view that shows no result yet", async () => {
   expect(plotName()).not.toContain(OUTDATED_RESULT);
   act(() => { get().setActiveTab("trace"); });
   expect(plotName()).toContain(OUTDATED_RESULT);
-}, 90_000);
+});
 
 it("takes the files of a result off the workbench until the result fits the settings again", async () => {
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
@@ -135,7 +135,7 @@ it("takes the files of a result off the workbench until the result fits the sett
     await expect.poll(async () => {
       await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 50); }));
       return get().result;
-    }, { timeout: 90_000 }).not.toBeNull();
+    }).not.toBeNull();
     await idle();
     /** The three files on offer: which of them can be saved, and what each says of itself. */
     const files = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-label="Import and export"] button'))
@@ -160,4 +160,4 @@ it("takes the files of a result off the workbench until the result fits the sett
       "Download the frequency response as JSON", "Download the frequency response as CSV", "Download the frequency response as JSON or CSV",
     ]);
   } finally { localStorage.clear(); }
-}, 180_000);
+});

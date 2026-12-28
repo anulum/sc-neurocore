@@ -12,6 +12,7 @@ import { expect, test, type Page, type Response } from "@playwright/test";
 import type { AnalysisJobReceipt, CompileResponse, FICurveResponse, StudioJobRecord, SynthResult } from "../src/api/types";
 import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import { parseStudioJson } from "../src/studioJson";
+import { hostTime } from "../src/hostTime";
 
 /**
  * Wait for a production write triggered by one operator action.
@@ -24,7 +25,7 @@ import { parseStudioJson } from "../src/studioJson";
 async function submit(page: Page, path: string, action: () => Promise<void>): Promise<Response> {
   const [response] = await Promise.all([
     page.waitForResponse((reply) => reply.request().method() === "POST"
-      && new URL(reply.url()).pathname === path, { timeout: 60_000 }),
+      && new URL(reply.url()).pathname === path, { timeout: hostTime(120_000) }),
     action(),
   ]);
   expect(response.ok(), await response.text()).toBe(true);

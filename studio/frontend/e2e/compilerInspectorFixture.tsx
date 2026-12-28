@@ -21,7 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
 import CompilerInspector from "../src/components/CompilerInspector";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
-import { hostTime } from "../src/hostTime";
+import { hostTime, serviceJobSeconds } from "../src/hostTime";
 import { useStudioStore } from "../src/stores/studio";
 
 const initial = useStudioStore.getState();
@@ -60,6 +60,7 @@ beforeAll(async () => {
     SC_NEUROCORE_STUDIO_JOB_ROOT: join(namespace, "jobs"),
     SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(namespace, "audit.jsonl"),
     SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(namespace, "projects"),
+    SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
   }, stdio: ["ignore", "pipe", "pipe"] });
   server = running;
   running.stdout.pipe(log, { end: false });
@@ -72,7 +73,7 @@ beforeAll(async () => {
     if (!stopping) endedEarly = `code ${String(code)}, signal ${String(signal)}`;
   });
   const held = await new Promise<string>((accept, reject) => {
-    const deadline = setTimeout(() => { reject(new Error(`Inspector API announced no port: ${said}`)); }, hostTime(30_000));
+    const deadline = setTimeout(() => { reject(new Error(`Inspector API announced no port: ${said}`)); }, hostTime(120_000));
     createInterface({ input: running.stdout }).once("line", (line) => {
       clearTimeout(deadline);
       try {
@@ -96,23 +97,19 @@ beforeAll(async () => {
         response.resume(); resolve(response.statusCode === 200);
       });
       request.once("error", () => { resolve(false); });
-      request.setTimeout(1000, () => { request.destroy(); });
+      request.setTimeout(hostTime(1000), () => { request.destroy(); });
     });
     expect(healthy).toBe(true);
-  }, { timeout: hostTime(30_000), interval: 500 });
-}, hostTime(35_000));
+  }, { timeout: hostTime(120_000), interval: 500 });
+});
 
-// Give the child its full shutdown interval before the hook deadline.
-// Reaping the process, flushing its log and removing the workspace take time too.
-const shutdownMs = 10_000;
-const cleanupMs = 5_000;
 afterAll(async () => {
   const running = server;
   const early = endedEarly;
   if (running !== null) {
     stopping = true;
     if (early === null) running.kill("SIGINT");
-    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, shutdownMs);
+    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, hostTime(120_000));
     try { await closed; } finally { clearTimeout(deadline); }
   }
   rmSync(namespace, { recursive: true, force: true });
@@ -124,7 +121,7 @@ afterAll(async () => {
   if (running !== null && running.exitCode !== 0 && running.signalCode !== "SIGINT") {
     throw new Error(`Inspector API stopped with code ${String(running.exitCode)}, signal ${String(running.signalCode)}.`);
   }
-}, shutdownMs + cleanupMs);
+});
 
 beforeEach(() => {
   container = document.createElement("div"); document.body.append(container);

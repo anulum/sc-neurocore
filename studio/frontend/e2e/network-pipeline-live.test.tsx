@@ -38,7 +38,7 @@ it("discards delayed pipeline evidence after editing the network", async () => {
   const click = (title: string) => { act(() => { button(title).click(); }); };
   const wait = async (ready: () => boolean) => {
     await act(async () => {
-      await expect.poll(() => state().error ?? ready(), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => state().error ?? ready()).toBe(true);
     });
   };
   let release!: () => void;
@@ -132,4 +132,4 @@ it("discards delayed pipeline evidence after editing the network", async () => {
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 90_000);
+});

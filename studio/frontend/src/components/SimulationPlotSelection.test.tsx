@@ -17,6 +17,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { drawPlotPanel, type Drawing, type DrawnRect } from "../plots/plotTestSupport";
 import { useStudioStore } from "../stores/studio";
 import SimulationPlot from "./SimulationPlot";
+import { hostTime } from "../hostTime";
 
 const { getState, setState } = useStudioStore;
 const initial = getState();
@@ -36,7 +37,7 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-}, 90_000);
+});
 afterAll(async () => { await server?.stop(); });
 
 beforeEach(() => {
@@ -65,10 +66,10 @@ afterEach(() => {
 /**
  * Wait until the service has answered the run in progress.
  *
- * @throws {Error} When the run is still in progress after thirty seconds.
+ * @throws {Error} When the run is still in progress after thirty seconds, or longer on a busy host.
  */
 async function settled(): Promise<void> {
-  const end = Date.now() + 30_000;
+  const end = Date.now() + hostTime(120_000);
   while (getState().isSimulating) {
     if (Date.now() > end) throw new Error("The run did not end");
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
@@ -137,7 +138,7 @@ it.each([["model", 1], ["ode", 2]] as const)("runs the %s again with the values 
     [map.param_x]: map.x_values[column], [map.param_y]: map.y_values[row],
   });
   expect(getState().result?.stats.rate_hz).toBe(map.rates[row]?.[column]);
-}, 90_000);
+});
 
 it("takes the outermost cells and nothing past them", async () => {
   const { map, cells } = await sweep("ode");
@@ -165,7 +166,7 @@ it("takes the outermost cells and nothing past them", async () => {
   click(...middle(top));
   expect(getState().error).toContain("computed with other settings");
   expect(getState().odeParams).toMatchObject({ [map.param_y]: map.y_values[0] });
-}, 90_000);
+});
 
 it("takes a click for a choice only on the heatmap", async () => {
   const { cells } = await sweep("ode");
@@ -181,4 +182,4 @@ it("takes a click for a choice only on the heatmap", async () => {
   act(() => { setState({ activeTab: "heatmap", heatmapResult: null }); });
   click(...middle(cell));
   expect(getState()).toMatchObject({ activeTab: "heatmap", isSimulating: false, error: null });
-}, 90_000);
+});

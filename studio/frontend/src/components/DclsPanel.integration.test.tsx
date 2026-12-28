@@ -19,12 +19,13 @@ import { evaluateDcls, fetchDclsBenchmark, fetchDclsInfo } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { failureText } from "../failureText";
 import DclsPanel from "./DclsPanel";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const EVALUATE = "/api/dcls/evaluate";
-const waiting = { timeout: 30_000 };
+const waiting = { timeout: hostTime(120_000) };
 let server: CandidateTestServer | undefined;
 /** An address where nobody listens. */
 let gone = "";
@@ -55,7 +56,7 @@ beforeAll(async () => {
       if (held !== null && new URL(request.url).pathname === EVALUATE && kernels.length <= held.first) await held.until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -71,7 +72,7 @@ afterEach(async () => {
   await dom.happyDOM.waitUntilComplete();
   root.unmount();
   host.remove();
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -140,7 +141,7 @@ describe("the delay view", () => {
     expect(host.textContent).toContain(`Backends: ${info.backend_order.join(" → ")}`);
     await expect.poll(() => host.textContent, waiting).toContain(`${benchmark.cpu} · ${benchmark.isolation_mode}`);
     expect(notes()).toEqual([]);
-  }, 90_000);
+  });
 
   it("keeps the kernel within the taps there are, and gives back what was chosen when there is room again", async () => {
     root.render(<DclsPanel />);
@@ -159,7 +160,7 @@ describe("the delay view", () => {
     await expect.poll(centres, waiting).toEqual([11]);
     expect([slider("centre").shown, slider("sigma").shown]).toEqual(["11.00", "8.00"]);
     expect(kernels.at(-1)).toEqual({ centre_q88: 2816, sigma_q88: 2048, n_taps: 12 });
-  }, 120_000);
+  });
 
   it("draws the kernel that the sliders name now, also when the answer for an earlier one comes last", async () => {
     held = { first: 1, until: new Promise<void>((settle) => { letGo = settle; }) };
@@ -172,7 +173,7 @@ describe("the delay view", () => {
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(kernels).toHaveLength(2);
     expect(centres()).toEqual([7]);
-  }, 90_000);
+  });
 
   it("says why a part is missing, and takes the reason back when the part comes", async () => {
     dom.happyDOM.setURL(gone);
@@ -198,5 +199,5 @@ describe("the delay view", () => {
     move("centre", "6");
     await expect.poll(gates, waiting).toEqual([]);
     expect(notes()).toHaveLength(4);
-  }, 90_000);
+  });
 });

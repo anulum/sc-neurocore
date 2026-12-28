@@ -11,6 +11,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
+import { hostTime, serviceJobSeconds } from "./src/hostTime.ts";
 
 const python = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON;
 if (python === undefined || !isAbsolute(python) || !existsSync(python)) {
@@ -33,7 +34,7 @@ const installedModule = execFileSync(python, ["-I", "-c", [
   "import sys, sc_neurocore",
   "assert Path(sc_neurocore.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()), 'Studio imports outside the installed environment'",
   "print(Path(sc_neurocore.__file__).resolve())",
-].join("\n")], { cwd: root, timeout: 30_000, encoding: "utf8" }).trim();
+].join("\n")], { cwd: root, timeout: hostTime(120_000), encoding: "utf8" }).trim();
 
 const origin = `http://127.0.0.1:${port}`;
 const path = `${dirname(python)}${delimiter}${process.env.PATH ?? ""}`;
@@ -50,8 +51,8 @@ export default defineConfig({
     "project-restart-installed.spec.ts",
   ],
   grep: /@installed-journey:/,
-  timeout: 900_000,
-  expect: { timeout: 60_000 },
+  timeout: hostTime(900_000),
+  expect: { timeout: hostTime(120_000) },
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -76,9 +77,10 @@ export default defineConfig({
       SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(root, "audit.jsonl"),
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"),
       SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: origin,
+      SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
     },
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: hostTime(120_000),
     url: `${origin}/api/health`,
   },
 });

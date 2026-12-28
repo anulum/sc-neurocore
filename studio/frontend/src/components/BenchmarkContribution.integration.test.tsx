@@ -19,11 +19,12 @@ import { fetchDatabank } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { failureText } from "../failureText";
 import BenchmarkContribution from "./BenchmarkContribution";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = settings.requestHeaders;
-const waiting = { timeout: 60_000 };
+const waiting = { timeout: hostTime(120_000) };
 let server: CandidateTestServer | undefined;
 /** An address where nobody listens. */
 let gone = "";
@@ -38,7 +39,7 @@ beforeAll(async () => {
   closed.close();
   await once(closed, "close");
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -51,7 +52,7 @@ afterEach(async () => {
   await dom.happyDOM.waitUntilComplete();
   root.unmount();
   host.remove();
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original;
@@ -112,7 +113,7 @@ describe("a contribution", () => {
     expect(preview()).toBeUndefined();
     await expect.poll(board, waiting).toBe(String(count + 1));
     expect(host.textContent).toContain(" · timing-lab");
-  }, 150_000);
+  });
 
   it("is unconfirmed when no answer comes, and may have been saved", async () => {
     root.render(<BenchmarkContribution />);
@@ -124,5 +125,5 @@ describe("a contribution", () => {
     await press("Contribute");
     await expect.poll(notes, waiting).toEqual([`Contribution unconfirmed. Check the databank before trying again. Reason: ${reason}`]);
     expect(preview()).toContain("dcls_max_forward_batch_q88");
-  }, 150_000);
+  });
 });

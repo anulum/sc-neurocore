@@ -64,7 +64,7 @@ const asked = (start: string) => requests.filter((request) => request.line.start
 /** Wait until no simulation runs or waits. */
 async function settled(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 beforeAll(async () => {
@@ -77,14 +77,14 @@ beforeAll(async () => {
     },
     afterAsyncResponse: async ({ request }) => { await held.get(lineOf(request)); },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; localStorage.clear(); });
 afterEach(async () => {
   held.clear();
   await settled();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -123,7 +123,7 @@ describe("showing a restored experiment", () => {
     expect(get()).toMatchObject({ sourceMode: "ode", equations: ["dv/dt = -v"], duration: 80, error: null });
     expect(asked("GET /api/models")).toEqual([]);
     expect(asked("POST /api/simulate").map((run) => parseStudioJson(run.body ?? "null"))).toMatchObject([{ equations: ["dv/dt = -v"], duration: 80 }]);
-  }, 120_000);
+  });
 
   it("restores a workspace without a chosen model, asks for no details and runs nothing", async () => {
     saveModel("dataset workspace", "");
@@ -134,7 +134,7 @@ describe("showing a restored experiment", () => {
     await settled();
     expect(get()).toMatchObject({ selectedModelName: "", modelDetail: null, error: null });
     expect(requests).toEqual([]);
-  }, 120_000);
+  });
 
   it("runs a restored model only once its details are here, for the restored time", async () => {
     saveModel("integrator", "PerfectIntegratorNeuron");
@@ -142,16 +142,16 @@ describe("showing a restored experiment", () => {
     requests.length = 0;
     const release = holdAnswer("GET /api/models/PerfectIntegratorNeuron");
     get().loadSession(sessionId("integrator"));
-    await expect.poll(() => asked("GET /api/models/PerfectIntegratorNeuron").length, { timeout: 30_000, interval: 20 }).toBe(1);
+    await expect.poll(() => asked("GET /api/models/PerfectIntegratorNeuron").length, { interval: 20 }).toBe(1);
     expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", modelDetail: null, duration: 60 });
     expect(asked("POST")).toEqual([]);
     release();
-    await expect.poll(() => asked("POST").length, { timeout: 30_000, interval: 50 }).toBe(1);
+    await expect.poll(() => asked("POST").length, { interval: 50 }).toBe(1);
     await settled();
     expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
     expect(asked("POST").map((run) => run.line)).toEqual(["POST /api/models/simulate"]);
     expect(parseStudioJson(asked("POST")[0]?.body ?? "null")).toMatchObject({ model_name: "PerfectIntegratorNeuron", duration: 60 });
-  }, 120_000);
+  });
 
   it.each([
     ["details", "PerfectIntegratorNeuron"],
@@ -162,14 +162,14 @@ describe("showing a restored experiment", () => {
     requests.length = 0;
     const release = holdAnswer(`GET /api/models/${model}`);
     get().loadSession(sessionId("model"));
-    await expect.poll(() => asked(`GET /api/models/${model}`).length, { timeout: 30_000, interval: 20 }).toBe(1);
+    await expect.poll(() => asked(`GET /api/models/${model}`).length, { interval: 20 }).toBe(1);
     get().loadSession(sessionId("equations"));
     release();
     await dom.happyDOM.waitUntilComplete();
     await settled();
     expect(get()).toMatchObject({ sourceMode: "ode", equations: ["dv/dt = -v"], modelDetail: null, error: null });
     expect(asked("POST").map((run) => run.line)).toEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 
   it("keeps the project revision asked for last when an older one arrives after it", async () => {
     useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"], duration: 20 });
@@ -188,7 +188,7 @@ describe("showing a restored experiment", () => {
       .toEqual(["GET /api/project/load/alpha?revision=1", "GET /api/project/load/alpha?revision=2"]);
     expect(get()).toMatchObject({ projectRevision: { name: "alpha", revision: 2 }, duration: 30, error: null });
     expect(asked("POST /api/simulate").map((run) => parseStudioJson(run.body ?? "null"))).toMatchObject([{ duration: 30 }]);
-  }, 120_000);
+  });
 });
 
 /** Models with settings of their own, none of them the model's default. */
@@ -242,7 +242,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
     expect(asked("GET /api/models")).toEqual([]);
 
     get().setSourceMode("model");
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe(changed.model);
+    await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe(changed.model);
     await settled();
     expect(get()).toMatchObject({ ...stored, sourceMode: "model", modelCompilerNotice: null, error: null });
     expect(get().modelParams).toEqual(stored.modelParams);
@@ -257,7 +257,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
     await get().saveProjectToServer(project);
     const saves = asked("POST /api/project/save");
     expect(parseStudioJson(saves[0]?.body ?? "null")).toMatchObject({ state: { ...stored, sourceMode: "model" } });
-  }, 120_000);
+  });
 
   it("shows the model of a saved session as it was saved", async () => {
     const stored = await modelBehindEquations(CHANGED[0]);
@@ -265,10 +265,10 @@ describe("turning to the model of an experiment saved with its equations", () =>
     await anotherModel();
     get().loadSession(sessionId("behind"));
     get().setSourceMode("model");
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe(stored.selectedModelName);
+    await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe(stored.selectedModelName);
     await settled();
     expect(get()).toMatchObject({ ...stored, sourceMode: "model", error: null });
-  }, 120_000);
+  });
 
   it("fills only the compiler settings that were not stored, and says which", async () => {
     const stored = await modelBehindEquations(CHANGED[0]);
@@ -277,13 +277,13 @@ describe("turning to the model of an experiment saved with its equations", () =>
     await anotherModel();
     get().loadSession(sessionId("older"));
     get().setSourceMode("model");
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe(stored.selectedModelName);
+    await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe(stored.selectedModelName);
     await settled();
     expect(get()).toMatchObject({
       ...stored, modelIntegrator: "euler",
       modelCompilerNotice: "This saved workspace used the current catalogue defaults for integrator euler.",
     });
-  }, 120_000);
+  });
 
   it.each(["ode", "model"] as const)("keeps the settings saved in the source %s when the page turns away and back before the details are here", async (source) => {
     const stored = await modelBehindEquations(CHANGED[0]);
@@ -293,16 +293,16 @@ describe("turning to the model of an experiment saved with its equations", () =>
     const release = holdAnswer("GET /api/models/AdExNeuron");
     get().loadSession(sessionId("turned"));
     get().setSourceMode("model");
-    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { timeout: 30_000, interval: 20 }).toBeGreaterThan(0);
+    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { interval: 20 }).toBeGreaterThan(0);
     get().setSourceMode("ode");
     release();
     await dom.happyDOM.waitUntilComplete();
     expect(get()).toMatchObject({ ...stored, sourceMode: "ode", modelDetail: null });
     get().setSourceMode("model");
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe("AdExNeuron");
+    await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe("AdExNeuron");
     await settled();
     expect(get()).toMatchObject({ ...stored, sourceMode: "model", error: null });
-  }, 120_000);
+  });
 
   it("takes the details once and runs once when the models are chosen again before the details are here", async () => {
     const stored = await modelBehindEquations(CHANGED[0]);
@@ -314,7 +314,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
     const release = holdAnswer("GET /api/models/AdExNeuron");
     get().setSourceMode("model");
     get().setSourceMode("model");
-    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { timeout: 30_000, interval: 20 }).toBe(2);
+    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { interval: 20 }).toBe(2);
     // A second arrival would put the stored settings over what the reader has changed since the first.
     const taken = new Set<unknown>();
     const stop = useStudioStore.subscribe(({ modelDetail }) => { if (modelDetail !== null) taken.add(modelDetail); });
@@ -325,7 +325,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
     expect(taken.size).toBe(1);
     expect(asked("POST /api/models/simulate")).toHaveLength(1);
     expect(get()).toMatchObject({ ...stored, sourceMode: "model", error: null });
-  }, 120_000);
+  });
 
   it("keeps the settings of a model the service does not know, says so, and asks again", async () => {
     useStudioStore.setState({
@@ -337,7 +337,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
     await settled();
     for (const count of [1, 2]) {
       get().setSourceMode("model");
-      await expect.poll(() => get().error, { timeout: 30_000, interval: 20 }).toBe("Model 'NoSuchNeuron' not found");
+      await expect.poll(() => get().error, { interval: 20 }).toBe("Model 'NoSuchNeuron' not found");
       expect(get()).toMatchObject({ selectedModelName: "NoSuchNeuron", modelParams: { gain: 2 }, dt: 0.03, modelDetail: null });
       expect(asked("GET /api/models/NoSuchNeuron")).toHaveLength(count);
       get().setSourceMode("ode");
@@ -345,7 +345,7 @@ describe("turning to the model of an experiment saved with its equations", () =>
       expect(get().error).toBeNull();
     }
     expect(asked("POST /api/models/simulate")).toEqual([]);
-  }, 120_000);
+  });
 
   it.each([
     ["details", "AdExNeuron"],
@@ -360,14 +360,14 @@ describe("turning to the model of an experiment saved with its equations", () =>
     const release = holdAnswer(`GET /api/models/${model}`);
     get().loadSession(sessionId("left"));
     get().setSourceMode("model");
-    await expect.poll(() => asked(`GET /api/models/${model}`).length, { timeout: 30_000, interval: 20 }).toBe(1);
+    await expect.poll(() => asked(`GET /api/models/${model}`).length, { interval: 20 }).toBe(1);
     await get().selectModel("PerfectIntegratorNeuron");
     release();
     await dom.happyDOM.waitUntilComplete();
     await settled();
     expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", modelParams, dt, error: null });
     expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
-  }, 120_000);
+  });
 
   it("opens a model chosen here with its defaults when the page turned to equations before its details came", async () => {
     await modelBehindEquations(CHANGED[0]);
@@ -377,15 +377,15 @@ describe("turning to the model of an experiment saved with its equations", () =>
     requests.length = 0;
     const release = holdAnswer("GET /api/models/AdExNeuron");
     const chosen = get().selectModel("AdExNeuron");
-    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { timeout: 30_000, interval: 20 }).toBe(1);
+    await expect.poll(() => asked("GET /api/models/AdExNeuron").length, { interval: 20 }).toBe(1);
     get().setSourceMode("ode");
     release();
     await chosen;
     held.clear();
     get().setSourceMode("model");
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 20 }).toBe("AdExNeuron");
+    await expect.poll(() => get().modelDetail?.name, { interval: 20 }).toBe("AdExNeuron");
     await settled();
     expect(get().modelParams.a).not.toBe(3.5);
     expect(get().modelParams.a).toBe(get().modelDetail?.params.find((field) => field.name === "a")?.default);
-  }, 120_000);
+  });
 });

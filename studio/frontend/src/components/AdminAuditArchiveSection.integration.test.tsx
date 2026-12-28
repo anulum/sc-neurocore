@@ -28,6 +28,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { useStudioStore } from "../stores/studio";
 import AdminAuditArchiveSection from "./AdminAuditArchiveSection";
 import AdminPanel from "./AdminPanel";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -98,12 +99,12 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   if (server === undefined) throw new Error("The service did not start.");
   await open(server.origin);
-}, 60_000);
+});
 
 afterEach(() => {
   held = null;
@@ -125,7 +126,7 @@ afterAll(async () => {
  *
  * @param seen - Whether it does.
  */
-const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 60_000, interval: 20 }).toBe(true); };
+const shows = async (seen: () => boolean) => { await expect.poll(seen, { interval: 20 }).toBe(true); };
 
 /** The panel's section on archives. */
 function section(): HTMLElement {
@@ -228,8 +229,8 @@ async function review(latest: string): Promise<void> {
  *
  * The service's own job manager and archive writer make them, a job for each; over its route, which starts a process
  * for every archive, a thousand would take many minutes. The process that makes them ends before the case does: it is
- * stopped after four minutes, and it stops by itself when the test run is gone. It is told which process that is, since
- * the run may end while it still loads the service. Without all archives the files are removed.
+ * stopped after four minutes, later on a busy host, and it stops by itself when the test run is gone. It is told which
+ * process that is, since the run may end while it still loads the service. Without all archives the files are removed.
  *
  * @param files - The directory of the service.
  * @param count - How many archives.
@@ -252,13 +253,14 @@ async function fill(files: string, count: number): Promise<void> {
     "for _ in range(int(sys.argv[2])):",
     "    go_on()",
     "    job = manager.submit(kind='evidence', owner='studio-audit-quarantine', request_id=None, task=write)",
-    "    if manager.wait(job.job_id, 30.0).status != 'completed': raise RuntimeError('An archive was not written.')",
+    "    ended = manager.wait(job.job_id, float(sys.argv[5]))",
+    "    if ended.status != 'completed': raise RuntimeError('An archive was not written.')",
     "manager.close()",
   ].join("\n");
   const repo = resolve(import.meta.dirname, "../../../..");
-  const words = [files, String(count), `${legacy.join("\n")}\n`, String(process.pid)];
+  const words = [files, String(count), `${legacy.join("\n")}\n`, String(process.pid), String(hostTime(120_000) / 1_000)];
   await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", code, ...words], {
-    cwd: repo, timeout: 240_000, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`, PYTHONDONTWRITEBYTECODE: "1" },
+    cwd: repo, timeout: hostTime(240_000), env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`, PYTHONDONTWRITEBYTECODE: "1" },
   }).catch(async (error: unknown) => {
     await rm(files, { recursive: true });
     throw error;
@@ -325,7 +327,7 @@ describe("the audit archives", () => {
     await press(PURGE);
     expect(figures()).toMatchObject({ Retain: "1", "Prune candidates": "0", "Last purge": "1 purged / 1 retained" });
     expect(warnings()).toEqual([]);
-  }, 120_000);
+  });
 
   it("are listed so that a plan names every archive a purge would take, however many stay", async () => {
     await archive(9 - (await kept()).length);
@@ -339,14 +341,14 @@ describe("the audit archives", () => {
     await review("4");
     expect(named()).toEqual(all.slice(4));
     expect(section().textContent).not.toContain("Kept and not listed");
-  }, 120_000);
+  });
 
   it("are made up to a number of rows, which the browser holds between one and a thousand", async () => {
     type(LIMIT, "5000");
     button(CREATE).click();
     type(LIMIT, "0");
     button(CREATE).click();
-    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    await dom.happyDOM.waitUntilComplete();
     expect(sent()).toEqual([]);
     for (const [typed, limit] of [["5000", 1000], ["0", 1], ["2.7", 2], ["1e400", 100], ["", 100]] as const) {
       requests.length = 0;
@@ -356,7 +358,7 @@ describe("the audit archives", () => {
       await settled();
       expect(sent()).toEqual([{ call: `POST ${ARCHIVE}`, body: { limit } }]);
     }
-  }, 120_000);
+  });
 });
 
 describe("a purge of archives", () => {
@@ -381,7 +383,7 @@ describe("a purge of archives", () => {
     expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: all.length - 1, reviewed_job_ids: [entries.at(-1)?.job_id] } }]);
     expect((await kept()).map((entry) => entry.archive_id)).toEqual(all.slice(0, -1));
     expect(warnings()).toEqual([]);
-  }, 120_000);
+  });
 
   it("leaves an archive alone that the page showed as kept, also when another one was made meanwhile", async () => {
     await archive(2);
@@ -399,7 +401,7 @@ describe("a purge of archives", () => {
     // The plan was read again: the archive the new one displaced is a candidate now, for the reader to see before the next purge.
     expect(named()).toEqual(all.slice(-2, -1));
     expect(warnings()).toEqual([]);
-  }, 120_000);
+  });
 
   it("names an archive that was gone already, and takes the others", async () => {
     await archive(3);
@@ -414,7 +416,7 @@ describe("a purge of archives", () => {
     const left = (await kept()).map((entry) => entry.job_id);
     expect(left).toEqual(entries.slice(0, -2).map((entry) => entry.job_id));
     expect(left).not.toContain(one?.job_id);
-  }, 120_000);
+  });
 
   it("stops at an archive that the system does not let go of, and does not say that it is still there", async () => {
     await archive(4);
@@ -436,7 +438,7 @@ describe("a purge of archives", () => {
       // The purge moves the folder aside before it empties it; with the right back, the service's files can go.
       for (const folder of [broken, `.purge-${broken}`]) await chmod(join(jobs, folder, "evidence"), 0o700).catch(() => undefined);
     }
-  }, 120_000);
+  });
 
   it("takes a thousand archives at once at most, the oldest ones, and leaves the rest to the next purge", async () => {
     const files = await mkdtemp(join(tmpdir(), "candidate-ui-"));
@@ -468,7 +470,7 @@ describe("a purge of archives", () => {
       expect(figures()).toMatchObject({ "Last purge": "1 purged / 1 retained", "Prune candidates": "0" });
       expect((await kept()).map((entry) => entry.job_id)).toEqual([newest?.job_id]);
     } finally { await full.stop(); }
-  }, 300_000);
+  });
 
   it("is open again when the plan's number is, and closed when the plan takes nothing", async () => {
     await archive(2);
@@ -482,9 +484,11 @@ describe("a purge of archives", () => {
     await review(String(count));
     expect(button(PURGE).disabled).toBe(true);
     type(RETAIN, "1");
-    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    // The page draws in order: once it shows what a later press has brought, it has followed the typing too.
+    button(VALIDATE).click();
+    await shows(() => warnings().includes("Audit archive JSON is required"));
     expect(section().querySelector('[role="status"]')).toBeNull();
-  }, 120_000);
+  });
 
   it("waits for a new review once another archive was made, since it would take one the page did not name", async () => {
     await archive(2);
@@ -497,7 +501,7 @@ describe("a purge of archives", () => {
     await review(String(all.length - 1));
     expect(named()).toEqual(all.slice(-2));
     expect(button(PURGE).disabled).toBe(false);
-  }, 120_000);
+  });
 
   it.each([["a purge", PURGE], ["a new archive", CREATE]])("waits for a new review when nobody knows whether %s was made", async (_what, name) => {
     await archive(2);
@@ -509,7 +513,7 @@ describe("a purge of archives", () => {
     expect(warnings()[0]).toMatch(/\S/);
     expect(rows()).toEqual([NO_PLAN]);
     expect(button(PURGE).disabled).toBe(true);
-  }, 120_000);
+  });
 
   it("is reviewed for the number that was typed, held between one and a thousand, or for the one before when it was emptied", async () => {
     expect(field(RETAIN).value).toBe("10");
@@ -522,7 +526,7 @@ describe("a purge of archives", () => {
       expect(requests.map((request) => request.call)).toEqual([`GET ${ARCHIVE}/retention?retain_latest=${latest}`]);
       expect(field(RETAIN).value).toBe(String(latest));
     }
-  }, 90_000);
+  });
 });
 
 describe("an archive to check or restore", () => {
@@ -534,18 +538,19 @@ describe("an archive to check or restore", () => {
     ["null", "Audit archive JSON must be a JSON object"],
     ["3", "Audit archive JSON must be a JSON object"],
   ])("is not sent when it reads %j, and the page names the field", async (typed, message) => {
-    const told = async () => { await new Promise((resolve) => { setTimeout(resolve, 200); }); return warnings(); };
+    const waiting = { timeout: hostTime(120_000), interval: 20 };
     for (const name of [VALIDATE, RESTORE]) {
       type("Audit archive JSON", "{}");
       type("Audit archive manifest JSON", "[]");
       button(name).click();
-      expect(await told()).toEqual(["Audit archive manifest JSON must be a JSON object"]);
+      await expect.poll(warnings, waiting).toEqual(["Audit archive manifest JSON must be a JSON object"]);
       type("Audit archive JSON", typed);
       button(name).click();
-      expect(await told()).toEqual([message]);
+      await expect.poll(warnings, waiting).toEqual([message]);
     }
+    await dom.happyDOM.waitUntilComplete();
     expect(requests).toEqual([]);
-  }, 60_000);
+  });
 
   it("goes out as it was pasted, with or without its manifest, and an older message goes", async () => {
     await archive(1);
@@ -564,7 +569,7 @@ describe("an archive to check or restore", () => {
       { call: `POST ${ARCHIVE}/restore`, body: { archive: pasted, manifest: JSON.parse(written.manifest) as unknown } },
     ]);
     expect(get().auditArchiveRestore?.job_id).toMatch(/\S/);
-  }, 90_000);
+  });
 
   it("that was changed is called invalid with the service's reasons, and restoring it is refused", async () => {
     await archive(1);
@@ -578,7 +583,7 @@ describe("an archive to check or restore", () => {
     // The refusal of the restore stands above what the check has found.
     expect(warnings()).toEqual(["The manifest belongs to another archive.", "The manifest belongs to another archive."]);
     expect(figures()["Restore job"]).toBe("none");
-  }, 90_000);
+  });
 
   it("shows a warning of the check beside its errors", () => {
     // The answer has a place for warnings, but the service has none to give yet: validate_studio_audit_quarantine_archive
@@ -592,8 +597,8 @@ describe("an archive to check or restore", () => {
         onValidateAuditArchive={get().validateAuditQuarantineArchive}
       />,
     );
-    return expect.poll(warnings, { timeout: 10_000 }).toEqual(["one row skipped"]);
-  }, 30_000);
+    return expect.poll(warnings).toEqual(["one row skipped"]);
+  });
 });
 
 it("every control is locked while a request is on its way, and a form a script submits then sends the numbers it stood for", async () => {
@@ -616,4 +621,4 @@ it("every control is locked while a request is on its way, and a form a script s
     [`POST ${ARCHIVE}`, { limit: 100 }], [`GET ${ARCHIVE}/retention?retain_latest=10`, null],
   ]));
   await settled();
-}, 90_000);
+});

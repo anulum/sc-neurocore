@@ -56,13 +56,13 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   await get().selectModel(MODEL);
   expect(get()).toMatchObject({ isSimulating: false, simulationQueued: false, error: null });
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(async () => {
   releaseHeld?.();
@@ -71,9 +71,9 @@ afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -119,14 +119,14 @@ describe("a simulation asked for while a run holds the Studio", () => {
       const before = get().duration;
       get().setDuration(before + 37);
       // The edit's own simulation finds the Studio busy and waits instead of being dropped.
-      await expect.poll(() => get().simulationQueued, { timeout: 10_000, interval: 20 }).toBe(true);
+      await expect.poll(() => get().simulationQueued, { interval: 20 }).toBe(true);
       await act(async () => { await Promise.resolve(); });
       expect(host.textContent).toContain("Simulation running…");
       expect(host.textContent).toContain("then a simulation of the latest settings");
       run.release();
       await running;
-      await expect.poll(() => runs().length, { timeout: 60_000, interval: 50 }).toBe(2);
-      await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+      await expect.poll(() => runs().length, { interval: 50 }).toBe(2);
+      await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
       expect(runs()).toMatchObject([{ model_name: MODEL, duration: before }, { model_name: MODEL, duration: before + 37 }]);
       expect(get().result?.model_name).toBe(MODEL);
       expect(get().resultExperimentKey).toBe(studioExperimentKey(studioSimulationConfigInput(get())));
@@ -136,7 +136,7 @@ describe("a simulation asked for while a run holds the Studio", () => {
       await act(async () => { root.unmount(); });
       host.remove();
     }
-  }, 120_000);
+  });
 
   it("lets every simulation asked for during a run share one run", async () => {
     const run = holdNextRun();
@@ -153,7 +153,7 @@ describe("a simulation asked for while a run holds the Studio", () => {
     expect(runs()).toHaveLength(2);
     expect(get()).toMatchObject({ isSimulating: false, simulationQueued: false, error: null });
     expect(get().result?.model_name).toBe(MODEL);
-  }, 120_000);
+  });
 });
 
 /**
@@ -202,7 +202,7 @@ describe("a run asked for while another holds the Studio", () => {
     run.release();
     await running;
     expect(get().isSimulating).toBe(false);
-  }, 60_000);
+  });
 });
 
 describe("a network pipeline asked for with no populations", () => {
@@ -212,7 +212,7 @@ describe("a network pipeline asked for with no populations", () => {
     await get().runPipelineAction();
     expect(get()).toMatchObject({ error: "The network has no populations yet; add one before running the pipeline.", isSimulating: false });
     expect(requests).toHaveLength(sent);
-  }, 60_000);
+  });
 });
 
 describe("a sweep asked for with a parameter missing", () => {
@@ -221,7 +221,7 @@ describe("a sweep asked for with a parameter missing", () => {
     await get().runBifurcation();
     expect(refusal()).toStrictEqual({ code: "analysis_selection_sweep_param_blank", text: "Choose a parameter in Sweep X to run a bifurcation sweep." });
     expect(jobs()).toStrictEqual([]);
-  }, 60_000);
+  });
 
   it("refuses a 2-D sweep for each axis left unchosen, in that axis's words", async () => {
     await get().runHeatmap();
@@ -232,5 +232,5 @@ describe("a sweep asked for with a parameter missing", () => {
     await get().runHeatmap();
     expect(refusal()).toStrictEqual({ code: "analysis_selection_heatmap_param_y_blank", text: "Choose a second parameter in Sweep Y to run a 2-D sweep." });
     expect(jobs()).toStrictEqual([]);
-  }, 60_000);
+  });
 });

@@ -39,7 +39,7 @@ beforeAll(async () => {
     await jobReaches(() => fetchTrainingStatus(job), "completed");
     runs.set(epochs, job);
   }
-}, 360_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -53,24 +53,24 @@ afterEach(async () => {
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = originalHeaders;
   await server?.stop();
-}, 90_000);
+});
 
 /** Choose a run in the page's own list and wait for its charts. */
 async function open(epochs: number): Promise<TrainingEpochMetrics[]> {
   const job = runs.get(epochs) ?? "";
   const picker = () => host.querySelector<HTMLSelectElement>("#training-retained-job");
-  await expect.poll(() => [...picker()?.options ?? []].some(({ value }) => value === job), { timeout: 90_000, interval: 20 }).toBe(true);
+  await expect.poll(() => [...picker()?.options ?? []].some(({ value }) => value === job), { interval: 20 }).toBe(true);
   const list = picker();
   if (list === null) throw new Error("The page has no list of runs.");
   list.value = job;
   list.dispatchEvent(new Event("change", { bubbles: true }));
-  await expect.poll(() => get().trainingEpochs.length, { timeout: 90_000, interval: 20 }).toBe(epochs);
-  await expect.poll(() => host.querySelectorAll("svg[role=img]").length, { timeout: 10_000, interval: 20 }).toBe(2);
+  await expect.poll(() => get().trainingEpochs.length, { interval: 20 }).toBe(epochs);
+  await expect.poll(() => host.querySelectorAll("svg[role=img]").length, { interval: 20 }).toBe(2);
   return get().trainingEpochs;
 }
 
@@ -109,7 +109,7 @@ it.each([
     // A tenth of a pixel, to which the lines are written, is less than a hundredth of the axis.
     expect(Math.abs(low + ((bottom - y) / (bottom - top)) * (high - low) - Number(text))).toBeLessThan((high - low) / 100);
   }
-}, 150_000);
+});
 
 it("draws a run of one epoch as a point for each of its values", async () => {
   const [epoch] = await open(1);
@@ -123,4 +123,4 @@ it("draws a run of one epoch as a point for each of its values", async () => {
   const [trained = 0, validated = 0] = [...chart("loss").querySelectorAll("circle")].map((point) => Number(point.getAttribute("cy")));
   // The greater loss is drawn higher.
   expect(trained < validated).toBe((epoch?.train_loss ?? 0) > (epoch?.val_loss ?? 0));
-}, 150_000);
+});

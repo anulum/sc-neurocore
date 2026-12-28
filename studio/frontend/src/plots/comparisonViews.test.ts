@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 
 import type { AnalysisResultMetadata, PrecisionEventComparison, PrecisionResponse, SimulateResponse } from "../api/client";
 import { startCandidateTestServer } from "../candidateTestServer";
-import { hostTime } from "../hostTime";
 import { PLOT_AXIS, PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
 import {
   drawCompareView,
@@ -315,7 +314,7 @@ describe("drawPrecisionView", () => {
     } finally {
       await server.stop();
     }
-  }, hostTime(60_000));
+  });
 
   it("draws both runs on one scale and their error below, and names both arithmetics", () => {
     const drawing = draw(drawPrecisionView, comparison);

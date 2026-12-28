@@ -63,7 +63,7 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   sent.length = 0;
@@ -75,7 +75,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -86,7 +86,7 @@ afterAll(async () => {
 /** Let a run that a change scheduled start, then wait until the Studio is idle again. */
 async function settle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -159,7 +159,7 @@ describe("a change to the model's definition voids what was built from it and re
     expect(get()).toMatchObject({ irText: "", svSource: "", irResult: null });
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 
   it("a catalogue model's parameter", async () => {
     const opened = await builtModel();
@@ -168,7 +168,7 @@ describe("a change to the model's definition voids what was built from it and re
     expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
     await settle();
     expect(sent).toStrictEqual(["POST /api/models/simulate"]);
-  }, 120_000);
+  });
 });
 
 describe("switching the source", () => {
@@ -187,11 +187,11 @@ describe("switching the source", () => {
     sent.length = 0;
     get().setSourceMode("model");
     expect(get()).toMatchObject({ sourceMode: "model", irText: "", svSource: "" });
-    await expect.poll(() => get().modelDetail?.name, { timeout: 60_000, interval: 50 }).toBe(MODEL);
+    await expect.poll(() => get().modelDetail?.name, { interval: 50 }).toBe(MODEL);
     await settle();
     // One run, the one the opened model starts once its details are in; the switch itself starts none.
     expect(sent).toStrictEqual([`GET /api/models/${MODEL}`, "POST /api/models/simulate"]);
-  }, 120_000);
+  });
 
   it("re-simulates when the source changes and the model is at hand, and not when it stays", async () => {
     await builtModel();
@@ -202,7 +202,7 @@ describe("switching the source", () => {
     get().setSourceMode("ode");
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 });
 
 describe("resetting to the defaults", () => {
@@ -220,7 +220,7 @@ describe("resetting to the defaults", () => {
     expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
     await settle();
     expect(sent).toStrictEqual(["POST /api/models/simulate"]);
-  }, 120_000);
+  });
 
   it("only simulates again for an ODE, keeping its inputs and what was built", async () => {
     const built = await builtOde();
@@ -231,7 +231,7 @@ describe("resetting to the defaults", () => {
     expectWritten(get(), { current: 3, duration: 900, ...built });
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 
   it("only simulates again for the catalogue source before any model's details have arrived, keeping its inputs", async () => {
     expect(get()).toMatchObject({ sourceMode: "model", modelDetail: null });
@@ -242,7 +242,7 @@ describe("resetting to the defaults", () => {
     expectWritten(get(), { current: 3, duration: 900 });
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 });
 
 describe("choosing an equation template", () => {
@@ -260,7 +260,7 @@ describe("choosing an equation template", () => {
     expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 
   it("changes nothing and simulates nothing for a name the library does not hold", async () => {
     await get().loadTemplates();
@@ -271,7 +271,7 @@ describe("choosing an equation template", () => {
     expect(get()).toBe(before);
     await settle();
     expect(sent).toStrictEqual([]);
-  }, 120_000);
+  });
 });
 
 describe("a change to how the model is compiled voids what was built, without re-simulating", () => {
@@ -285,7 +285,7 @@ describe("a change to how the model is compiled voids what was built, without re
     expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
     await settle();
     expect(sent).toStrictEqual([]);
-  }, 120_000);
+  });
 });
 
 describe("a change to the run's stimulus re-simulates and keeps what was built", () => {
@@ -302,7 +302,7 @@ describe("a change to the run's stimulus re-simulates and keeps what was built",
     expectWritten(get(), { ...written, ...built });
     await settle();
     expect(sent).toStrictEqual(["POST /api/simulate"]);
-  }, 120_000);
+  });
 
   it.each<[string, Setter, Partial<StudioState>]>([
     ["the current", (s) => { s.setCurrent(4); }, { current: 4 }],
@@ -314,7 +314,7 @@ describe("a change to the run's stimulus re-simulates and keeps what was built",
     expectWritten(get(), { ...written, verilogSrc: rtl, modelParams: opened.modelParams });
     await settle();
     expect(sent).toStrictEqual(["POST /api/models/simulate"]);
-  }, 120_000);
+  });
 });
 
 describe("a seed restored among a model's parameters", () => {
@@ -340,7 +340,7 @@ describe("a seed restored among a model's parameters", () => {
     await settle();
     expect(modelRuns.length).toBeGreaterThanOrEqual(1);
     expect(modelRuns).toStrictEqual(modelRuns.map(() => ({ seed: 42, params: { rate_hz: 100 } })));
-  }, 120_000);
+  });
 });
 
 describe("a change to what is on screen neither voids nor re-simulates", () => {
@@ -358,5 +358,5 @@ describe("a change to what is on screen neither voids nor re-simulates", () => {
     expectWritten(get(), { ...written, ...built });
     await settle();
     expect(sent).toStrictEqual([]);
-  }, 120_000);
+  });
 });

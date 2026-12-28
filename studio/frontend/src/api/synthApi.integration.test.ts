@@ -26,7 +26,7 @@ let equipped: CandidateTestServer | undefined, bare: CandidateTestServer | undef
 beforeAll(async () => {
   [equipped, bare] = await Promise.all([startCandidateTestServer(), startCandidateTestServer(undefined, undefined, "empty")]);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 120_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
@@ -70,4 +70,4 @@ it("takes the source, the target and both records to the service unchanged, the 
   dom.happyDOM.setURL(bare?.origin ?? "");
   await expect(runSynthesisTerminal(compiled.verilog, "ecp5", trace, other.compared)).rejects.toBeInstanceOf(StudioRequestError);
   await expect(runSynthesisTerminal(other.compiled.verilog, "ecp5", trace, compared)).rejects.toBeInstanceOf(StudioRequestError);
-}, 180_000);
+});

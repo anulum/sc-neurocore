@@ -43,7 +43,7 @@ describe("the audit log of a running service", () => {
     // The header a browser sends by itself with a page's own requests.
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
     setStudioAuthToken((await loginStudioBrowserUser("alice", password)).access_token);
-  }, 90_000);
+  });
 
   afterAll(async () => {
     setStudioAuthToken(null);
@@ -74,5 +74,5 @@ describe("the audit log of a running service", () => {
       await writeFile(path, `${log}\n`);
       expect(await said()).toBe(sentence);
     }
-  }, 60_000);
+  });
 });

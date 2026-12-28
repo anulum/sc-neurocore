@@ -19,6 +19,7 @@ import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
 import { startCandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import SynthesisDashboard, { ProvenanceMatrixSummary, SiliconTerminalSummary } from "./SynthesisDashboard";
+import { hostTime } from "../hostTime";
 
 const provenanceMatrix: SynthesisTargetProvenanceMatrix = {
   evidence_classification: "synthesis",
@@ -280,7 +281,7 @@ it("restricts catalogue routing to admitted targets and requires generated RTL i
       await vi.waitFor(() => {
         const { result, error } = useStudioStore.getState();
         expect(result?.experiment?.source, error ?? "Waiting for the ODE run").toBe("ode");
-      }, { timeout: 20_000 });
+      }, { timeout: hostTime(120_000) });
     });
     expect(available()).toContain("gowin");
     expect(target.value).toBe("ecp5");
@@ -289,7 +290,7 @@ it("restricts catalogue routing to admitted targets and requires generated RTL i
     expect(Array.from(buttons, (button) => button.disabled)).toEqual([true, true]);
     expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
   });
-}, 90_000);
+});
 
 /**
  * Mount the dashboard against an isolated Studio job store and real tool discovery.
@@ -345,7 +346,7 @@ async function submitSynthesis(panel: HTMLElement, label: string) {
   if (!button || button.disabled) throw new Error(`Unavailable action: ${label}`);
   await act(async () => {
     button.click();
-    await vi.waitFor(() => { expect(useStudioStore.getState().isSimulating).toBe(false); }, { timeout: 60_000 });
+    await vi.waitFor(() => { expect(useStudioStore.getState().isSimulating).toBe(false); }, { timeout: hostTime(120_000) });
   });
   expect(useStudioStore.getState().error).toBeNull();
 }
@@ -359,7 +360,7 @@ it("reports missing synthesis tools and explains why a valid design cannot be bu
     expect(panel.textContent).toContain("yosys not found");
     expect(panel.textContent).not.toContain("Synthesis Results");
   }, "empty");
-}, 90_000);
+});
 
 it("compares a synthesised XOR across targets and shows a subsequent estimate without losing the job", async () => {
   await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
@@ -389,14 +390,14 @@ it("compares a synthesised XOR across targets and shows a subsequent estimate wi
     await act(async () => {
       await vi.waitFor(() => {
         expect(get().synthesisEvidenceBundle, get().synthesisEvidenceBundleError ?? "Exporting comparison").not.toBeNull();
-      }, { timeout: 20_000 });
+      }, { timeout: hostTime(120_000) });
     });
     expect(get().synthesisEvidenceBundle?.artifact_paths).toContain(
       `evidence/jobs/${multi}/artifacts/synthesis/multi-target-result.json`,
     );
     await submitSynthesis(panel, "Estimate");
     await act(async () => {
-      await vi.waitFor(() => { expect(get().synthEstimate?.resources.luts).toBe(14); });
+      await vi.waitFor(() => { expect(get().synthEstimate?.resources.luts).toBe(14); }, { timeout: hostTime(120_000) });
     });
     expect(panel.textContent).toContain("ICE40 — Resource Estimate");
     expect(panel.textContent).toContain("14 / 5280");
@@ -413,7 +414,7 @@ it("compares a synthesised XOR across targets and shows a subsequent estimate wi
     expect(panel.textContent).not.toContain(`job ${multi}`);
     expect(get().synthesisEvidenceBundle).toBeNull();
   });
-}, 150_000);
+});
 
 /** A memory of 31 iCE40 blocks, one more than the device has, beside a small one that two families build of cells without a counted cost. */
 const WIDE_STORE = `module wide_store(input clk, input write, input [7:0] at, input [495:0] value,
@@ -435,6 +436,8 @@ it("says of every target whether its device holds the design, and where cells ar
     await submitSynthesis(panel, "All Targets");
     const result = useStudioStore.getState().multiTargetResult;
     if (!result) throw new Error("Missing target comparison");
+    // A target that was not built has no verdict. Its reason says why.
+    expect(Object.entries(result.targets).filter(([, { success }]) => !success).map(([target, { error }]) => [target, error])).toEqual([]);
     const verdicts = Object.fromEntries(Object.entries(result.targets).map(([target, { fits_device }]) => [target, fits_device]));
     expect(verdicts).toEqual({ ice40: false, ecp5: null, gowin: null, xilinx: true });
     const table = panel.querySelector("table");
@@ -454,7 +457,7 @@ it("says of every target whether its device holds the design, and where cells ar
     // Four sentences at once are read with the table, not called out.
     expect(table?.querySelectorAll('[role="status"]')).toHaveLength(0);
   });
-}, 300_000);
+});
 
 it("retains the complete synthesis diagnostic in every failed target row", async () => {
   const missing = "missing_equation_dependency_with_a_long_name_to_identify_the_failed_component";
@@ -479,4 +482,4 @@ it("retains the complete synthesis diagnostic in every failed target row", async
       expect(row.querySelector('[role="alert"]')?.textContent).toContain(failure.error);
     }
   });
-}, 90_000);
+});

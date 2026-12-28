@@ -50,7 +50,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 60_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -70,14 +70,14 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 it("says that it is waiting, why it was refused, and that there are none only when the service says so", async () => {
   holdList();
   root.render(<ProjectDatasets name="not-saved-yet" projectId={null} refresh={0} exportAvailable={false} />);
   await expect.poll(said).toEqual([[null, LOADING]]);
   release();
-  await expect.poll(() => said()[0]?.[0], { timeout: 10_000 }).toBe("alert");
+  await expect.poll(() => said()[0]?.[0]).toBe("alert");
   expect(said()).toHaveLength(1);
   const [refusal] = said();
 
@@ -85,11 +85,12 @@ it("says that it is waiting, why it was refused, and that there are none only wh
   expect(useStudioStore.getState().projectSaveResult?.name).toBe("not-saved-yet");
   holdList();
   root.render(<ProjectDatasets name="not-saved-yet" projectId={null} refresh={1} exportAvailable={false} />);
-  await new Promise((settle) => { setTimeout(settle, 200); });
+  // The answer is there and waits.
+  await expect.poll(() => hold === null).toBe(true);
   expect(said()).toEqual([refusal]);
   release();
-  await expect.poll(said, { timeout: 10_000 }).toEqual([[null, NONE]]);
-}, 60_000);
+  await expect.poll(said).toEqual([[null, NONE]]);
+});
 
 it("neither lists the recordings of another project that has the name by now nor adds one to it", async () => {
   const name = "taken-recordings";
@@ -100,7 +101,7 @@ it("neither lists the recordings of another project that has the name by now nor
   expect(other).not.toBe(mine);
 
   root.render(<ProjectDatasets name={name} projectId={mine} refresh={0} exportAvailable={false} />);
-  await expect.poll(said, { timeout: 10_000 }).toEqual([["alert", expect.stringMatching(/no longer holds the project/)]]);
+  await expect.poll(said).toEqual([["alert", expect.stringMatching(/no longer holds the project/)]]);
   // The service looks for the job first, so this is a real one, though not of a recording.
   const request = buildAnalysisJobRequest({ ...initial, sourceMode: "ode" }, { analysis: "fi_curve" });
   if (!request.ok) throw new Error(request.error);
@@ -110,5 +111,5 @@ it("neither lists the recordings of another project that has the name by now nor
   await expect(attachProjectDataset(name, 1, other, job)).rejects.toMatchObject({ status: 404 });
 
   root.render(<ProjectDatasets name={name} projectId={other} refresh={0} exportAvailable={false} />);
-  await expect.poll(said, { timeout: 10_000 }).toEqual([[null, NONE]]);
-}, 60_000);
+  await expect.poll(said).toEqual([[null, NONE]]);
+});

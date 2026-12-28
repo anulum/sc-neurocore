@@ -109,7 +109,7 @@ beforeAll(async () => {
       sent.push({ line, bearer: headers.get("authorization"), key: headers.get("idempotency-key"), body });
     },
   };
-}, 120_000);
+});
 
 beforeEach(async () => {
   signal = new AbortController().signal;
@@ -132,7 +132,7 @@ afterAll(async () => {
   settings.requestHeaders = requestHeaders;
   settings.interceptor = interceptor;
   await stopServer?.();
-}, 60_000);
+});
 
 describe("a recording", () => {
   it("goes out in chunks, each after the last one was acknowledged, and is sealed under the digest of its bytes", async () => {
@@ -152,7 +152,7 @@ describe("a recording", () => {
     expect(await seal(upload)).toBe(200);
     await discardRecording(upload);
     expect(await seal(upload)).toBe(404);
-  }, 60_000);
+  });
 
   it.each([["without a byte", 0, 0], ["one byte larger than the limit", 136, 135]])("%s is refused before anything leaves", async (_, size, limit) => {
     await expect(stageRecording(new File([file.slice(0, size)], "source.npy"), "npy", { ...catalogue, max_bytes: limit }, signal, () => undefined))
@@ -183,7 +183,7 @@ describe("a recording", () => {
     expect(course.filter((line) => line.startsWith("PUT"))).toHaveLength(chunks);
     const upload = course.at(-1)?.split("/").at(-1) ?? "";
     await expect.poll(() => seal(upload)).toBe(404);
-  }, 60_000);
+  });
 
   it("whose upload the service lost on the way fails with the reason of the service", async () => {
     departure = async (line) => {
@@ -195,7 +195,7 @@ describe("a recording", () => {
     await expect(stageRecording(file, "npy", { ...catalogue, chunk_bytes: 60 }, signal, (bytes) => { acknowledged.push(bytes); }))
       .rejects.toThrow("Recording or upload not found.");
     expect(acknowledged).toEqual([60]);
-  }, 60_000);
+  });
 });
 
 /**
@@ -244,7 +244,7 @@ describe("a service of another make", () => {
       expect(sent.at(-1)?.bearer).toBe(`Bearer ${own}`);
       await expect(discardRecording("u1")).resolves.toBeUndefined();
     });
-  }, 60_000);
+  });
 
   it("that does not name the file it sends has it saved as a compressed recording", async () => {
     const sha256 = createHash("sha256").update("hello").digest("hex");
@@ -275,7 +275,7 @@ describe("a job", () => {
     setStudioAuthToken(foreign);
     await expect(recordingStatus(first.job_id, signal)).rejects.toThrow("Recording job not found.");
     await expect(cancelRecording(first.job_id)).rejects.toThrow("Recording job not found.");
-  }, 120_000);
+  });
 
   it("that is cancelled ends without a result, and has nothing to save", async () => {
     const staged = await stage(numpy(1_000_000, 8, (index) => (index * 7919) % 30_011));
@@ -286,7 +286,7 @@ describe("a job", () => {
     course.length = 0;
     await expect(downloadRecording(cancelled)).rejects.toThrow("The recording job has no downloadable artefact.");
     expect([course, saved]).toEqual([[], []]);
-  }, 120_000);
+  });
 
   it("asked about by a reader who has left asks nothing of the service", async () => {
     const left = AbortSignal.abort(), staged = { upload_id: "a".repeat(48), source: { kind: "npy", size: 136, sha256: "a".repeat(64) } } as const;
@@ -320,7 +320,7 @@ describe("the file of a job", () => {
     setStudioAuthToken(foreign);
     await expect(downloadRecording(encoded)).rejects.toThrow("Recording or upload not found.");
     expect(saved).toHaveLength(2);
-  }, 120_000);
+  });
 
   it("is not asked for when the job left none", async () => {
     const inspected = await ended(await submitRecording("inspect", await stage(), {}, signal));
@@ -328,5 +328,5 @@ describe("the file of a job", () => {
     course.length = 0;
     await expect(downloadRecording(inspected)).rejects.toThrow("The recording job has no downloadable artefact.");
     expect([course, saved]).toEqual([[], []]);
-  }, 60_000);
+  });
 });

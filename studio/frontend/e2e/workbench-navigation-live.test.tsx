@@ -138,7 +138,7 @@ it("navigates the saved design, chooses hardware without launching tools and run
     const rerun = async (edit: () => void) => {
       const former = get().result;
       act(edit);
-      await act(async () => { await expect.poll(() => !get().isSimulating && get().result !== former, { timeout: 30_000 }).toBe(true); });
+      await act(async () => { await expect.poll(() => !get().isSimulating && get().result !== former).toBe(true); });
     };
     // Under a constant drive a shorter run holds the first spikes of the longer one; the ramp would climb faster in it.
     await rerun(() => { get().setProtocol("constant"); });
@@ -166,7 +166,7 @@ it("navigates the saved design, chooses hardware without launching tools and run
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 110_000);
+});
 
 it("stays on screen while an equation cannot be identified and runs again once it is corrected", async () => {
   const { loader } = await import("@monaco-editor/react");
@@ -210,7 +210,7 @@ it("stays on screen while an equation cannot be identified and runs again once i
     await settle();
     expect(host.querySelector("#studio-title")).not.toBeNull();
     // The edit schedules a simulation, whose refusal is what the reader is told.
-    await expect.poll(async () => { await settle(); return host.textContent; }, { timeout: 20_000, interval: 100 })
+    await expect.poll(async () => { await settle(); return host.textContent; }, { interval: 100 })
       .toContain("A sealable string must not contain an unpaired surrogate.");
     expect(host.querySelector("#studio-title")).not.toBeNull();
 
@@ -231,7 +231,7 @@ it("stays on screen while an equation cannot be identified and runs again once i
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 110_000);
+});
 
 it("dismisses the notice of a link, opens the synthesis of a compiled design and hands out the evidence of its project", async () => {
   const { loader } = await import("@monaco-editor/react");
@@ -320,7 +320,7 @@ it("dismisses the notice of a link, opens the synthesis of a compiled design and
       saved.length = 0;
       click(`Download project evidence artefact ${path}`);
       // The page checks the bytes before it saves them, which the DOM does not count as work of its own.
-      await act(async () => { await expect.poll(() => saved.length, { timeout: 30_000 }).toBe(1); });
+      await act(async () => { await expect.poll(() => saved.length).toBe(1); });
       const bytes = new Uint8Array(await (saved[0]?.bytes ?? Promise.resolve(new ArrayBuffer(0))));
       expect(createHash("sha256").update(bytes).digest("hex"))
         .toBe(bundle?.artifacts.find(artifact => artifact.relative_path === path)?.sha256);
@@ -345,4 +345,4 @@ it("dismisses the notice of a link, opens the synthesis of a compiled design and
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 110_000);
+});

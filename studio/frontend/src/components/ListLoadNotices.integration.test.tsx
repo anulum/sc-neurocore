@@ -60,7 +60,7 @@ beforeAll(async () => {
   await get().saveProjectToServer("thrown away");
   await get().deleteServerProject("thrown away", null);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -76,7 +76,7 @@ afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -162,7 +162,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(notices()).toEqual([]);
     expect(get()[field]).toEqual(entries);
     expect(get().error).toBe("The failure of another action.");
-  }, 60_000);
+  });
 
   it("goes when the reader dismisses it", async () => {
     act(() => { root.render(<ListLoadNotices />); });
@@ -171,7 +171,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(notices()).toHaveLength(1);
     await press(`Dismiss the notice of the ${name}`);
     expect(notices()).toEqual([]);
-  }, 60_000);
+  });
 
   it("says nothing of an older request once a newer one was made", async () => {
     const shown: unknown[] = [];
@@ -185,12 +185,12 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(count(get()[field])).toBeGreaterThan(0);
     expect(shown.filter((text) => text !== null)).toEqual([]);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 
   it("stays when an older list arrives after a newer request failed", async () => {
     holdAnswer(path);
     const older = get()[action]();
-    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
+    await expect.poll(() => held, { interval: 5 }).toBeNull();
     dom.happyDOM.setURL(gone);
     await get()[action]();
     const reported = await refusal(path);
@@ -201,7 +201,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     await older;
     expect(get()[error]).toBe(reported);
     expect(get()[field]).toEqual(initial[field]);
-  }, 60_000);
+  });
 });
 
 it("names every list when all of them fail", async () => {
@@ -209,7 +209,7 @@ it("names every list when all of them fail", async () => {
   dom.happyDOM.setURL(gone);
   await act(async () => { await Promise.all(lists.map(({ action }) => get()[action]())); });
   expect(notices().map((notice) => notice.split(" could not be loaded")[0])).toEqual(lists.map(({ label }) => label));
-}, 60_000);
+});
 
 it("stands on the Studio page, where refreshing the projects fails and works again", async () => {
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
@@ -221,4 +221,4 @@ it("stands on the Studio page, where refreshing the projects fails and works aga
   await press("Retry project list");
   expect(notices().filter((notice) => notice.startsWith("Project list"))).toEqual([]);
   expect(host.querySelector('[aria-label="Open project kept r1"]')).not.toBeNull();
-}, 90_000);
+});

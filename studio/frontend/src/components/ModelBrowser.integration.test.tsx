@@ -59,7 +59,7 @@ const referred = (element: Element, attribute: string): (string | undefined)[] =
 const told = (read: () => unknown) => expect.poll(async () => {
   await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
   return read();
-}, { timeout: 60_000 });
+});
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -67,7 +67,7 @@ beforeAll(async () => {
   dom.happyDOM.setURL(server.origin);
   network.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   catalogue = await fetchModels();
-}, 120_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -75,7 +75,7 @@ beforeEach(async () => {
   root = createRoot(host);
   act(() => { root.render(<ModelBrowser />); });
   await told(() => rows().length).toBe(catalogue.length);
-}, 90_000);
+});
 
 afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
@@ -115,7 +115,7 @@ it("lists every model of the service with its contract, its source and a button 
   for (const has of [(m: ModelSummary) => Boolean(m.provenance?.doi), (m: ModelSummary) => Boolean(m.terminal_silicon_tier), (m: ModelSummary) => Boolean(m.terminal_reason)]) {
     expect(new Set(catalogue.map(has)).size).toBe(2);
   }
-}, 60_000);
+});
 
 it("says beside its name what keeps a model from being described, and why", () => {
   const [entry] = catalogue;
@@ -156,7 +156,7 @@ it("keeps the parts of two lists on one page apart", async () => {
     await act(async () => { other.unmount(); await dom.happyDOM.waitUntilComplete(); });
     second.remove();
   }
-}, 90_000);
+});
 
 describe("the mark for the first drawing of the catalogue", () => {
   const marks = () => performance.getEntriesByName("studio:catalogue-drawn", "mark").length;
@@ -179,7 +179,7 @@ describe("the mark for the first drawing of the catalogue", () => {
     await act(async () => { await useStudioStore.getState().loadModels(); });
     expect(useStudioStore.getState().models).not.toBe(models);
     expect(marks()).toBe(1);
-  }, 90_000);
+  });
 
   it("is not needed: a browser without it shows the same list", async () => {
     // React gives each opened panel its own ids.
@@ -198,7 +198,7 @@ describe("the mark for the first drawing of the catalogue", () => {
       Reflect.deleteProperty(performance, "mark");
     }
     expect([rows().length, marks()]).toEqual([catalogue.length, 0]);
-  }, 90_000);
+  });
 });
 
 it("says how many models a search leaves, and which one is chosen", async () => {
@@ -214,7 +214,7 @@ it("says how many models a search leaves, and which one is chosen", async () => 
   const current = rows().filter((row) => row.getAttribute("aria-current") === "true");
   expect(current.map((row) => referred(row, "aria-describedby"))).toEqual([[part("model-contract-AdExNeuron")?.textContent]]);
   expect(rows().filter((row) => row.hasAttribute("aria-current"))).toEqual(current);
-}, 90_000);
+});
 
 it("follows a scan of the service by its number and says how it ended", async () => {
   const button = host.querySelector<HTMLButtonElement>('[data-testid="model-scan-job-button"]');
@@ -235,4 +235,4 @@ it("follows a scan of the service by its number and says how it ended", async ()
   expect([button.textContent, button.disabled, part("model-scan-job-status")]).toEqual(["cancelled", false, null]);
   // A scan without a result has no figures, neither beside the rows nor above them.
   expect([...host.querySelectorAll("*")].filter(({ textContent }) => textContent === "class")).toEqual([]);
-}, 180_000);
+});

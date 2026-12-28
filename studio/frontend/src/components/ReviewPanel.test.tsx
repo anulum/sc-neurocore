@@ -29,7 +29,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
@@ -112,7 +112,7 @@ it("shows a persisted reply under its parent and keeps it off a different revisi
 
   const original = await listReviewComments(name, first.revision);
   expect(original.comments).toContainEqual(expect.objectContaining({ body: response, reply_to: comment_id }));
-}, 65_000);
+});
 
 it("does not comment on another project that took the name of the one under review, and keeps what was written", async () => {
   const name = "replaced-review";
@@ -151,7 +151,7 @@ it("does not comment on another project that took the name of the one under revi
   useStudioStore.setState({ projectRevision: { name, revision: 1, projectId: null, stateSha256: null } });
   await expect.poll(shown).toEqual(["Meant for the second project"]);
   expect(alert()).toBe("");
-}, 65_000);
+});
 
 it("does not show a late answer about the project before under the one that took its name", async () => {
   const name = "late-review";
@@ -170,7 +170,7 @@ it("does not show a late answer about the project before under the one that took
   };
   try {
     open(mine);
-    await expect.poll(() => answered, { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => answered).toBe(true);
     await deleteProject(name);
     const other = await saveProject(name, { duration: 110 });
     await addReviewComment(name, 1, "Said about the second project", null);
@@ -183,4 +183,4 @@ it("does not show a late answer about the project before under the one that took
   await dom.happyDOM.waitUntilComplete();
   expect(shown()).toEqual(["Said about the second project"]);
   expect(alert()).toBe("");
-}, 65_000);
+});

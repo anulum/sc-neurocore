@@ -18,8 +18,6 @@ import {
   synthesisUnavailable,
 } from "./adminOperatorHarness";
 
-test.setTimeout(60_000);
-
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -96,7 +94,8 @@ test("missing active panel capability fails closed at startup", async ({ page })
   await expect(page.getByLabel("Guided flow", { exact: true }).locator('li[data-step="simulate"]'))
     .toContainText("unsupported: Backend capability contract is missing from the registry.");
   await page.keyboard.press("Space");
-  await page.waitForTimeout(100);
+  // A run would send its request within the key press, so it is counted before one that is sent and answered after it.
+  await page.evaluate(async () => { await fetch("/api/studio/capabilities"); });
   expect(api.requests("/api/simulate")).toBe(0);
 });
 

@@ -182,7 +182,7 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     if (differing === undefined) throw new Error("No proven model declares another silicon tier");
     const inRow = badges(rowOf(differing)).map(badge => [badge.textContent, badge.title]);
     await press(rowOf(differing)?.querySelector<HTMLButtonElement>("button.model-row-select") ?? undefined);
-    await expect.poll(async () => { await settle(); return get().modelDetail?.name ?? null; }, { timeout: 20_000, interval: 100 }).toBe(differing);
+    await expect.poll(async () => { await settle(); return get().modelDetail?.name ?? null; }, { interval: 100 }).toBe(differing);
     const verified = host.querySelector('[data-testid="verified-tiers"]');
     const inDetail = badges(verified?.parentElement ?? undefined).map(badge => [badge.textContent.replace(/^(science|silicon) /, ""), badge.title]);
     expect(inDetail).toEqual(inRow);
@@ -207,7 +207,7 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     await expect.poll(async () => {
       await settle();
       return get().result?.model_name ?? null;
-    }, { timeout: 20_000, interval: 100 }).toBe("AdExNeuron");
+    }, { interval: 100 }).toBe("AdExNeuron");
     expect(get().selectedModelName).toBe("AdExNeuron");
     expect(row()?.getAttribute("aria-current")).toBe("true");
 
@@ -233,7 +233,7 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
-}, 110_000);
+});
 
 it("groups a family whose name is also an inherited property", () => {
   const model = { name: "AdExNeuron", category: "constructor" };
@@ -305,7 +305,7 @@ it("disables the scan control while a scan is submitted and frees it when the su
     vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
-}, 110_000);
+});
 
 it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern filterable", async () => {
   const server = await startCandidateTestServer();
@@ -324,7 +324,7 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
     const catalogue = await fetchModels();
     const receipt = await submitModelScanJob();
     const read = () => fetchStudioJobAtStatusRoute(receipt.status_route);
-    await expect.poll(async () => (await read()).status, { timeout: 110_000, interval: 250 }).toBe("completed");
+    await expect.poll(async () => (await read()).status, { interval: 250 }).toBe("completed");
     const scan = validateModelScanJobResult((await read()).result);
     if (!scan.ok) throw new Error(scan.error);
     const entry = catalogue.find(item => item.name === "AdExNeuron");
@@ -365,7 +365,7 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 150_000);
+});
 
 it("keeps the newest search when older requests finish late or lose the service", async () => {
   const server = await startCandidateTestServer();
@@ -405,13 +405,13 @@ it("keeps the newest search when older requests finish late or lose the service"
     const expected = await serviceMatches(server.origin, { text: "AdEx" });
     expect(expected.length).toBeGreaterThan(0);
     act(() => { root.render(<ModelBrowser />); });
-    await expect.poll(() => held.has("initial reply"), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => held.has("initial reply")).toBe(true);
     act(() => { initial.setModelFilter("Izhikevich"); });
-    await expect.poll(() => held.size, { timeout: 15_000 }).toBe(3);
+    await expect.poll(() => held.size).toBe(3);
     act(() => { initial.setModelFilter("AdEx"); });
     const names = () => Array.from(host.querySelectorAll("button.model-row-select"))
       .map(button => button.getAttribute("title")?.split(": ")[0]).sort();
-    await expect.poll(names, { timeout: 20_000 }).toEqual(expected);
+    await expect.poll(names).toEqual(expected);
     await server.stop();
     stopped = true;
     await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
@@ -427,4 +427,4 @@ it("keeps the newest search when older requests finish late or lose the service"
     vi.unstubAllGlobals();
     if (!stopped) await server.stop();
   }
-}, 90_000);
+});

@@ -9,7 +9,7 @@
 import { availableParallelism } from "node:os";
 import { describe, expect, it } from "vitest";
 
-import { CEILING_MS, hostTime, thisHost } from "./hostTime";
+import { CEILING_MS, hostTime, serviceJobSeconds, thisHost } from "./hostTime";
 
 describe("a time limit", () => {
   it.each([1, 2, 4, 24, 96])("is the reference on a host with a free processor, of %i", (processors) => {
@@ -35,5 +35,11 @@ describe("a time limit", () => {
     expect(host.processors).toBe(availableParallelism());
     expect(host.load).toBeGreaterThanOrEqual(0);
     expect(hostTime(30_000)).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it("gives a job of the service from one to four hours, in seconds", () => {
+    expect(serviceJobSeconds()).toBeGreaterThanOrEqual(3_600);
+    expect(serviceJobSeconds() % 1).toBe(0);
+    expect(serviceJobSeconds()).toBeLessThanOrEqual(CEILING_MS / 1_000);
   });
 });

@@ -55,7 +55,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 300_000);
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -73,7 +73,7 @@ afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -103,7 +103,7 @@ async function shows(state: () => boolean): Promise<void> {
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     return state();
-  }, { timeout: 60_000, interval: 30 }).toBe(true);
+  }, { interval: 30 }).toBe(true);
 }
 
 /**
@@ -151,7 +151,7 @@ async function press(key: string): Promise<void> {
   await act(async () => { action(key).click(); });
 }
 
-describe("a card of the operator workbench", { timeout: 120_000 }, () => {
+describe("a card of the operator workbench", () => {
   it("tells what the page holds, and offers no export before there is something to export", async () => {
     await open();
     expect(Array.from(host.querySelectorAll(".operator-workbench [data-card]"), (item) => item.getAttribute("data-card")))

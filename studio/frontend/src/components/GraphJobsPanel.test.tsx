@@ -21,6 +21,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { useStudioStore } from "../stores/studio";
 import { studioInitialData } from "../stores/studioInitialState";
 import GraphJobsPanel from "./GraphJobsPanel";
+import { hostTime } from "../hostTime";
 
 let server: CandidateTestServer;
 let stopServer: CandidateTestServer["stop"] | undefined;
@@ -37,7 +38,7 @@ function button(label: string): HTMLButtonElement {
 
 /** Await actual UI/network transitions under React's ordinary update boundary. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     if (Date.now() >= deadline) throw new Error(`Graph panel expired: ${container.textContent}`);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)); });
@@ -54,7 +55,7 @@ beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   server = await startCandidateTestServer();
   stopServer = server.stop;
-}, 65_000);
+});
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -73,7 +74,7 @@ afterEach(async () => {
   dom.happyDOM.setURL(server.origin); setStudioAuthToken(null);
   await dom.happyDOM.waitUntilComplete();
   // One deadline for every job the case left running, so several cannot add up past the hook's limit.
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + hostTime(120_000);
   for (const job of await listGraphJobs("local")) {
     if (graphJobActive(job)) {
       await cancelGraphJob(job.job_id, "local");
@@ -84,7 +85,7 @@ afterEach(async () => {
     }
   }
   container.remove();
-}, 90_000);
+});
 afterAll(async () => { await stopServer?.(); });
 
 /** The files the page has handed to the browser. */
@@ -149,7 +150,7 @@ it("gates the account, runs actual work and exports the exact verified original 
   await until(() => container.querySelector('ul[aria-label="Stored graph calculations"] button') !== null);
   await act(async () => { container.querySelector<HTMLButtonElement>('ul[aria-label="Stored graph calculations"] button')?.click(); });
   await until(() => !button("Export verified result").disabled);
-}, 90_000);
+});
 
 it("reports corrupt browser recovery and resets only its local pointer before allowing another job", async () => {
   const workspace = useStudioStore.getState().graphWorkspaceId;
@@ -174,7 +175,7 @@ it("cancels actual running background work through the visible authority control
   await until(() => container.querySelector('[data-testid="selected-graph-job"]')?.textContent.includes(": cancelled") === true);
   expect(button("Export verified result").disabled).toBe(true);
   expect(useStudioStore.getState().graphSimResult).toBeNull();
-}, 90_000);
+});
 
 it("shows an actual oversized complete-result failure without exposing a partial export", async () => {
   await act(async () => {
@@ -187,4 +188,4 @@ it("shows an actual oversized complete-result failure without exposing a partial
   expect(container.textContent).toContain("Graph job JSON exceeds its byte limit.");
   expect(button("Export verified result").disabled).toBe(true);
   expect(useStudioStore.getState().graphSimResult).toBeNull();
-}, 90_000);
+});

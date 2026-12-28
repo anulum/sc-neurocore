@@ -19,6 +19,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import HostedStudioPanel from "./HostedStudioPanel";
 import SnnStudioPanel from "./SnnStudioPanel";
 import { HostCatalogueRefusal, requestHostFederation } from "./hostBridge";
+import { hostTime } from "./hostTime";
 
 /*
  * The page is a top-level window at the host origin, so the parent the panel writes to is itself, and
@@ -169,14 +170,14 @@ it("ignores wrong source, origin, id, type, malformed messages and cancelled Str
 it("times out, ignores late answers and permits a fresh retry", async () => {
   const from = performance.now();
   await mount();
-  while (host.querySelector('[role="alert"]') === null && performance.now() - from < 20_000) await delivered(20);
+  while (host.querySelector('[role="alert"]') === null && performance.now() - from < hostTime(120_000)) await delivered(20);
   // The time that the panel gives the host, waited for in full.
   expect(performance.now() - from).toBeGreaterThan(4_900);
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Host catalogue request timed out.");
   await answer([own]); expect(host.querySelector("dl")).toBeNull();
   await press();
   await answer([own]); expect(host.querySelector("dl")).not.toBeNull();
-}, 30_000);
+});
 
 it("cancels on unmount and discards late answers", async () => {
   await mount(); await act(async () => { root?.unmount(); }); root = undefined;

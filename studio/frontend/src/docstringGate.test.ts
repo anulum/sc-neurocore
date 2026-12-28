@@ -26,10 +26,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { hostTime } from "./hostTime";
 
 // Building a type-aware ESLint program is slow, and one instance is reused
 // across the cases so the cost is paid once rather than four times.
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = hostTime(120_000);
 
 /** An exported function with no docblock: the gate must reject this. */
 const UNDOCUMENTED = `export function unlabelled(value: number): number {

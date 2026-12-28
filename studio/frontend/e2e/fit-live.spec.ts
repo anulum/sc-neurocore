@@ -68,7 +68,7 @@ test("a candidate's model is fitted, validated on held-out data and replayed", a
   await page.getByRole("button", { name: "Run fit", exact: true }).click();
 
   const fitted = page.getByRole("table", { name: "Fitted parameters" });
-  await expect(fitted).toBeVisible({ timeout: 120_000 });
+  await expect(fitted).toBeVisible();
   const vRest = Number(await fitted.getByRole("row").filter({ hasText: "v_rest" }).locator("td").first().innerText());
   const tau = Number(await fitted.getByRole("row").filter({ hasText: "tau_m" }).locator("td").first().innerText());
   expect(Math.abs(vRest + 65)).toBeLessThan(0.5);
@@ -103,7 +103,7 @@ test("a candidate's model is fitted, validated on held-out data and replayed", a
   expect(saved.holdout[0]?.rmse).toBeCloseTo(rmse, 9);
   await expect(page.getByRole("list", { name: "Hold-out error" })).toContainText(rmse.toPrecision(4));
   await page.getByRole("button", { name: "Replay", exact: true }).click();
-  await expect(page.locator("#fit-outcome")).toContainText("Replay reproduced the result", { timeout: 120_000 });
+  await expect(page.locator("#fit-outcome")).toContainText("Replay reproduced the result");
 });
 
 test("input gain and capacitance, seen only as a ratio, are reported unconstrained", async ({ page }) => {
@@ -117,7 +117,7 @@ test("input gain and capacitance, seen only as a ratio, are reported unconstrain
   await page.getByRole("button", { name: "Run fit", exact: true }).click();
 
   const outcome = page.locator("#fit-outcome");
-  await expect(outcome).toContainText("The data do not constrain the combination", { timeout: 120_000 });
+  await expect(outcome).toContainText("The data do not constrain the combination");
   await expect(page.getByRole("table", { name: "Fitted parameters" })).toContainText("not stated");
 });
 

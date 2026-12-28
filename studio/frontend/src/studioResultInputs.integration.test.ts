@@ -57,7 +57,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 /**
  * Hold the service's next answer from a path.
@@ -77,7 +77,7 @@ function hold(path: string): { arrived: Promise<void>; letGo: () => void } {
 /** Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. */
 async function idle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
 }
 
 afterEach(async () => {
@@ -87,7 +87,7 @@ afterEach(async () => {
   files.length = 0;
   await idle();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -119,7 +119,7 @@ describe("a result on the page", () => {
     // With a threshold it has spikes, and so a spike-triggered average.
     useStudioStore.setState({ sweepParam: "a", sweepParamY: "b", duration: 200, threshold: "v > 1" });
     await get().runSimulation();
-  }, 120_000);
+  });
 
   it("is outdated as soon as a setting that it depends on is another one, and not before", async () => {
     await get().runFICurve();
@@ -170,7 +170,7 @@ describe("a result on the page", () => {
     expect(change({ odeParams: { ...get().odeParams, a: 0.8 } })).toEqual(ofTheExperiment);
     // Settings that cannot be identified are not those of any result.
     expect(change({ current: Number.POSITIVE_INFINITY })).toEqual([...ofTheExperiment, "multi"]);
-  }, 400_000);
+  });
 
   it("is saved as a file only while the settings on the page are its own", async () => {
     await get().runFreqResponse();
@@ -197,7 +197,7 @@ describe("a result on the page", () => {
     useStudioStore.setState({ resultInputs: { ...get().resultInputs, fiResult: "another", freqResult: "another" } });
     expect([saved("fi-curve"), get().error]).toEqual([run, null]);
     expect([saved("freq"), get().error]).toEqual([[], OUTDATED_EXPORT]);
-  }, 120_000);
+  });
 
   it("is not outdated any more once it was computed again", async () => {
     await get().runPrecision();
@@ -211,7 +211,7 @@ describe("a result on the page", () => {
     // Of all results only this one depends on the number format.
     useStudioStore.setState({ modelQFormat: "Q4.12" });
     expect(outdated()).toEqual(["precision"]);
-  }, 120_000);
+  });
 
   it("of the spike-triggered average is outdated if the trace it was taken from was", () => {
     useStudioStore.setState({ current: 0.7 });
@@ -232,7 +232,7 @@ describe("a result on the page", () => {
       const running = start();
       await arrived;
       get().setDuration(150);
-      await expect.poll(() => get().simulationQueued, { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => get().simulationQueued).toBe(true);
       const said: string[] = [];
       const leave = useStudioStore.subscribe(({ error }) => { if (error !== null) said.push(error); });
       letGo();
@@ -253,14 +253,14 @@ describe("a result on the page", () => {
       expect(get().activeTab).toBe(view);
       useStudioStore.setState({ duration: 140 });
       expect(outdated()).toContain(view);
-    }, 150_000);
+    });
 
     it("does not reach the page with its refusal either", async () => {
       await overtake(refused);
       await refused();
       expect(get()[name]).toBeNull();
       expect(get().error).not.toBeNull();
-    }, 150_000);
+    });
   });
 });
 
@@ -270,7 +270,7 @@ it("of a model is not saved before its details have come, nor while the run afte
   await details.arrived;
   get().setDuration(110);
   // The run that the edit asks for waits for the model, so the page has nothing to save.
-  await expect.poll(() => get().simulationQueued, { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => get().simulationQueued).toBe(true);
   get().exportCSV();
   expect([get().result, outdated(), files]).toEqual([null, [], []]);
   details.letGo();
@@ -293,7 +293,7 @@ it("of a model is not saved before its details have come, nor while the run afte
   expect([get().result?.experiment?.steps.duration_requested_ms, outdated()]).toEqual([120, []]);
   get().exportCSV();
   expect(files).toHaveLength(1);
-}, 90_000);
+});
 
 describe("a sweep whose job is on the way", () => {
   beforeEach(async () => {
@@ -301,7 +301,7 @@ describe("a sweep whose job is on the way", () => {
     await idle();
     useStudioStore.setState({ duration: 40, sweepParam: "a", sweepParamY: "b" });
     await get().runSimulation();
-  }, 90_000);
+  });
 
   it.each([
     ["bifurcation", "bifResult", () => get().runBifurcation(), { sweepParam: "tau" }],
@@ -329,7 +329,7 @@ describe("a sweep whose job is on the way", () => {
     expect([get()[name] === null, get().error, outdated()]).toEqual([false, null, []]);
     useStudioStore.setState(others);
     expect(outdated()).toEqual([view]);
-  }, 200_000);
+  });
 });
 
 describe("a comparison whose answer is on the way", () => {
@@ -338,7 +338,7 @@ describe("a comparison whose answer is on the way", () => {
     await get().selectModel("LapicqueNeuron");
     await idle();
     get().setCompareModel("AdExNeuron");
-  }, 90_000);
+  });
 
   it.each([
     ["result", "another model", "AdExNeuron", "ThetaNeuron"], ["result", "no model", "AdExNeuron", ""],
@@ -356,7 +356,7 @@ describe("a comparison whose answer is on the way", () => {
     get().setCompareModel("AdExNeuron");
     await get().runCompare(asked);
     expect([get().compareResult !== null, get().error === null]).toEqual(kind === "result" ? [true, true] : [false, false]);
-  }, 60_000);
+  });
 });
 
 it("a comparison is outdated beside the refusal of another one, until its own model B is chosen again", async () => {
@@ -377,12 +377,12 @@ it("a comparison is outdated beside the refusal of another one, until its own mo
   expect(studioViewIsOutdated(get())).toBe(true);
   get().setCompareModel("AdExNeuron");
   expect(studioViewIsOutdated(get())).toBe(false);
-}, 90_000);
+});
 
 it("of a characterised model is outdated once a parameter of the model is another one", async () => {
   await get().selectModel("LapicqueNeuron");
   get().runCharacterize();
-  await expect.poll(() => get().charResult, { timeout: 90_000 }).not.toBeNull();
+  await expect.poll(() => get().charResult).not.toBeNull();
   expect(outdated()).toEqual([]);
   const { modelParams } = get(), [name, value] = Object.entries(modelParams)[0] ?? ["", 0];
   useStudioStore.setState({ activeTab: "characterize", modelParams: { ...modelParams, [name]: Number(value) + 1 } });
@@ -395,7 +395,7 @@ it("of a characterised model is outdated once a parameter of the model is anothe
   // The figures of a characterisation are those of its run.
   get().exportData();
   expect(files).toEqual(["characterisation.svg"]);
-}, 150_000);
+});
 
 /** What each kind of experiment needs for a result in every view, and the view that it does not have. */
 const EXPERIMENTS = {
@@ -435,7 +435,7 @@ it.each(["equations", "model"] as const)("of every kind stays only with its own 
   get().computeSTA();
   if (kind === "model") {
     get().runCharacterize();
-    await expect.poll(() => get().charResult, { timeout: 120_000 }).not.toBeNull();
+    await expect.poll(() => get().charResult).not.toBeNull();
   }
   /** The views that show a result of the experiment on the page. */
   const kept = (): View[] => VIEWS.filter(([activeTab, name]) => get()[name] !== null && !studioViewIsOutdated({ ...get(), activeTab })).map(([view]) => view);
@@ -466,7 +466,7 @@ it.each(["equations", "model"] as const)("of every kind stays only with its own 
     expect(kept()).toEqual(all);
     await change();
     // A project that is opened runs once the details of its model have come.
-    await expect.poll(() => [get().error, get().result === null || get().result === complete.result], { timeout: 60_000 }).toEqual([null, false]);
+    await expect.poll(() => [get().error, get().result === null || get().result === complete.result]).toEqual([null, false]);
     await idle();
     expect(kept().filter((view) => view !== "network")).toEqual(["trace", "phase", "isi", ...models]);
     expect(saved()).toEqual([]);
@@ -479,7 +479,7 @@ it.each(["equations", "model"] as const)("of every kind stays only with its own 
   expect(kept()).toContain("bifurcation");
   expect(after.analysis_metadata.result_sha256).not.toBe(before.analysis_metadata.result_sha256);
   expect(describeBifurcation(after).table.rows).not.toEqual(describeBifurcation(before).table.rows);
-}, 700_000);
+});
 
 describe("what a result was computed with", () => {
   it("is written down for the results in a patch and kept for the others", () => {
@@ -494,7 +494,7 @@ describe("what a result was computed with", () => {
     expect(studioViewIsOutdated({ ...get(), activeTab: "trace", resultInputs: { result: null } })).toBe(true);
     expect(studioViewIsOutdated({ ...get(), activeTab: "trace", current: Number.NaN, resultInputs: { result: null } })).toBe(true);
     expect(studioViewIsOutdated({ ...get(), activeTab: "trace", result: null, resultInputs: { result: "other" } })).toBe(false);
-  }, 60_000);
+  });
 
   it("holds the step of a network in milliseconds, whatever the clock of the model counts", async () => {
     await get().selectModel("LapicqueNeuron");
@@ -505,5 +505,5 @@ describe("what a result was computed with", () => {
     expect(studioNetworkRequest(inSeconds).dt).toBeCloseTo(0.1, 12);
     expect(studioNetworkRequest({ ...inSeconds, sourceMode: "ode" }).dt).toBe(0.0001);
     expect(studioResultInputsNow("networkResult", inSeconds)).not.toBe(studioResultInputsNow("networkResult", { ...inSeconds, sourceMode: "ode" }));
-  }, 60_000);
+  });
 });

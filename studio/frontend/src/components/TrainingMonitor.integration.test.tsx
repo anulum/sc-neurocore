@@ -14,7 +14,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { fetchStudioJobAtStatusRoute, fetchTrainingStatus, startTraining, submitModelScanJob } from "../api/client";
 import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
-import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import { trainingRequestBody } from "../trainingRequest";
 import TrainingMonitor from "./TrainingMonitor";
@@ -36,7 +35,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, hostTime(120_000));
+});
 
 beforeEach(async () => {
   useStudioStore.setState({ trainingConfig: endless });
@@ -45,23 +44,23 @@ beforeEach(async () => {
   root = createRoot(host);
   root.render(<TrainingMonitor />);
   await shows(() => announced().length > 0);
-}, hostTime(90_000));
+});
 
 afterEach(async () => {
   root.unmount();
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, hostTime(60_000));
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
   await server?.stop();
-}, hostTime(90_000));
+});
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: hostTime(90_000), interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
 }
 
 /** The list of retained runs. */
@@ -102,7 +101,7 @@ it("announces each state of a run once, from the start to the stop", async () =>
   // The word "Training" is spoken only; the badge shows the bare state.
   const [state] = [...host.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === "Training stopped");
   expect(state?.querySelector(".visually-hidden")?.textContent).toBe("Training ");
-}, hostTime(120_000));
+});
 
 describe("after the loss of a run", () => {
   beforeAll(async () => {
@@ -116,12 +115,12 @@ describe("after the loss of a run", () => {
     await loseServer(first, lost);
     server = await startCandidateTestServer(undefined, undefined, "host", undefined, undefined, first.root);
     dom.happyDOM.setURL(server.origin);
-  }, hostTime(300_000));
+  });
 
   beforeEach(async () => {
     // It is the latest run, so the page opens it; what a case does comes after that.
     await shows(() => announced().includes("Training unknown"));
-  }, hostTime(90_000));
+  });
 
   it("tells a layer that hardly fires from a silent one, and a small loss from none", async () => {
     const epoch = {
@@ -132,7 +131,7 @@ describe("after the loss of a run", () => {
     await shows(() => host.textContent.includes("Layer Spike Rates"));
     for (const text of ["lifs.016.7%", "lifs.10.03%", "lifs.20.0%", "beta: 0.00042", "Train Loss: 0.0000312", "Val Loss: 0.0000",
       "Train Acc: 0.04%", "Val Acc: 93.8%"]) expect(host.textContent).toContain(text);
-  }, hostTime(60_000));
+  });
 
   it("neither stops nor replaces a run of which nobody knows whether it goes on", async () => {
     expect([...picker().options].find(({ value }) => value === lost)?.textContent).toBe(`${lost} · unknown`);
@@ -143,5 +142,5 @@ describe("after the loss of a run", () => {
     expect(button("Train")).toBeUndefined();
     expect([button("Stop")?.disabled, button("Stop")?.title]).toEqual([true, "Refresh to confirm the run before stopping"]);
     expect(button("Resume from checkpoint")?.disabled).toBe(true);
-  }, hostTime(120_000));
+  });
 });

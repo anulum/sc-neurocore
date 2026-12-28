@@ -24,7 +24,7 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-}, 90_000);
+});
 afterAll(async () => { await server?.stop(); });
 
 it("converts an adjustable second clock before running the millisecond network", async () => {
@@ -40,7 +40,7 @@ it("converts an adjustable second clock before running the millisecond network",
   expect(dt).toBe(0.0002);
   expect(networkResult?.dt).toBe(0.2);
   expect(networkResult?.rate_time).toEqual(Array.from({ length: 50 }, (_, i) => i * 0.2));
-}, 60_000);
+});
 
 it("keeps custom millisecond steps after leaving a seconds-based model", async () => {
   const detail = await fetchModelDetail("JansenRitUnit");
@@ -53,7 +53,7 @@ it("keeps custom millisecond steps after leaving a seconds-based model", async (
   expect(error).toBeNull();
   expect(networkResult?.dt).toBe(0.25);
   expect(networkResult?.rate_time).toEqual(Array.from({ length: 40 }, (_, i) => i * 0.25));
-}, 60_000);
+});
 
 it("loses no step when the seconds of the model become milliseconds", async () => {
   const detail = await fetchModelDetail("AstrocyteModel");
@@ -67,4 +67,4 @@ it("loses no step when the seconds of the model become milliseconds", async () =
   // 0.0041 * 1000 is a little more than 4.1, and 82 ms would then hold nineteen steps.
   expect(networkResult?.dt).toBe(4.1);
   expect(networkResult?.rate_time).toHaveLength(20);
-}, 60_000);
+});

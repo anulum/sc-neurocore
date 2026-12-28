@@ -16,6 +16,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import HostedExecutionPanel from "./HostedExecutionPanel";
 import { HOST_API_PROTOCOL, HOST_OPERATIONS, type HostOperation } from "./hostApiTypes";
 import { hostedExample, HOST_OPERATION_LABELS } from "./hostedExamples";
+import { hostTime } from "./hostTime";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -121,9 +122,9 @@ async function delivered(): Promise<void> {
 }
 /** Wait, in real time, for a condition that asynchronous messages settle. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
-    expect(Date.now()).toBeLessThan(deadline);
+    expect(Date.now(), `The panel never came to: ${condition.toString()}`).toBeLessThan(deadline);
     await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 1)); });
   }
 }
@@ -166,9 +167,9 @@ function button(label: string): HTMLButtonElement {
 async function click(label: string): Promise<void> {
   expect(button(label).disabled).toBe(false);
   await act(async () => { button(label).click(); });
-  const deadline = Date.now() + 2_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (host.textContent.includes("Waiting for local runtime…")) {
-    expect(Date.now()).toBeLessThan(deadline);
+    expect(Date.now(), `The panel still waits for the local runtime after "${label}".`).toBeLessThan(deadline);
     await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 1)); });
   }
 }

@@ -20,6 +20,7 @@ import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
 import { studioStageExperimentKey } from "../stores/studioStageFailure";
 import ParameterSliders, { boundsHolding, sliderBounds } from "./ParameterSliders";
+import { hostTime } from "../hostTime";
 
 describe("sliderBounds", () => {
   it("uses the curated range when it is a valid interval", () => {
@@ -95,7 +96,7 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-}, 60_000);
+});
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -169,7 +170,7 @@ async function simulation() {
     await vi.waitFor(() => {
       const { result, error } = useStudioStore.getState();
       expect(result, error ?? "Waiting for the simulated trace").not.toBeNull();
-    }, { timeout: 20_000 });
+    }, { timeout: hostTime(120_000) });
   });
   const { result } = useStudioStore.getState();
   if (!result) throw new Error("Missing simulation");
@@ -217,7 +218,7 @@ it("binds an edited integer state to the simulated initial condition", async () 
   const result = await simulation();
   expect(result.experiment?.parameters.v).toBe(129);
   expect(result.initial_state?.v).toBe(129);
-}, 30_000);
+});
 
 it("marks unadmitted state read-only even without a declared unit", async () => {
   await openModel("AdaptiveThresholdMoENeuron");
@@ -255,7 +256,7 @@ it("preserves seed drafts exactly and replays the chosen Poisson trial", async (
   const result = await simulation();
   expect(result.experiment?.randomness).toMatchObject({ seed: 123, trial: "replay" });
   expect(result.experiment?.parameters.rate_hz).toBe(85);
-}, 30_000);
+});
 
 /** What the panel says about the seed that the run on view drew. */
 const drawnSeed = () => container.querySelector('[data-testid="drawn-seed"]');
@@ -269,7 +270,7 @@ async function runOnView(source: string) {
       expect(state.isSimulating).toBe(false);
       expect(state.resultExperimentKey).toBe(studioStageExperimentKey(state));
       expect(state.result?.experiment?.randomness.seed_source).toBe(source);
-    }, { timeout: 20_000 });
+    }, { timeout: hostTime(120_000) });
   });
   const { result } = useStudioStore.getState();
   if (!result?.experiment) throw new Error("Missing simulation");
@@ -302,14 +303,14 @@ it("keeps the trial on view with the seed that its run drew, only while the page
   expect(document.activeElement).toBe(input("seed"));
   const kept = await runOnView("request");
   expect([kept.seed, kept.trace, kept.spikes]).toEqual([drawn.seed, drawn.trace, drawn.spikes]);
-}, 60_000);
+});
 
 it("offers no trial to keep where the model draws nothing", async () => {
   await openModel("PerfectIntegratorNeuron");
   await choose("trial mode", "fresh");
   await runOnView("none");
   expect(drawnSeed()).toBeNull();
-}, 30_000);
+});
 
 it("holds a loaded current and duration, and keeps its room while they are moved", async () => {
   await openModel("PerfectIntegratorNeuron");
@@ -325,7 +326,7 @@ it("holds a loaded current and duration, and keeps its room while they are moved
   expect(reach("I")).toEqual(["-100", "100", "0.01", "0.04"]);
   expect(input("I").getAttribute("aria-valuetext")).toBe("0.0400");
   await simulation();
-}, 30_000);
+});
 
 it("holds a loaded parameter outside the range that its model declares", async () => {
   await openModel("AdExNeuron");
@@ -355,4 +356,4 @@ it("runs the edited ODE and its sinusoidal input independently of an inactive mo
   expect(result.experiment).toMatchObject({ source: "ode", parameters: { tau_m: 25 }, initial_state: { v: -60 } });
   expect(result.raw?.drive?.[50]).toBeCloseTo(10);
   expect(result.raw?.drive?.[150]).toBeCloseTo(-10);
-}, 30_000);
+});

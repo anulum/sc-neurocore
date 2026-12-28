@@ -13,7 +13,6 @@ import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { fetchStudioJobs } from "../api/client";
-import { hostTime } from "../hostTime";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "./studio";
 import { studioSweepLimits } from "./studioHeavyAnalysis";
@@ -28,7 +27,7 @@ let server: CandidateTestServer | undefined;
 /** Wait until nothing runs any more, and nothing is about to. */
 async function idle(): Promise<void> {
   await new Promise<void>((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
 }
 
 /** Open a model with a short run. */
@@ -43,12 +42,12 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 120_000);
+});
 
 afterEach(async () => {
   await idle();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = originalHeaders;
@@ -63,7 +62,7 @@ it("sweeps a number of steps in whole steps", async () => {
   const { bifResult, error } = get();
   expect(error).toBeNull();
   expect(bifResult?.param_values).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-}, 300_000);
+});
 
 it("sweeps a share up to the whole, on either axis", async () => {
   await open("GalvesLocherbachNeuron");
@@ -76,7 +75,7 @@ it("sweeps a share up to the whole, on either axis", async () => {
   expect([error, heatmapResult?.param_x, heatmapResult?.param_y]).toEqual([null, "decay", other]);
   expect(heatmapResult?.x_values).toHaveLength(15);
   expect([heatmapResult?.x_values[0], heatmapResult?.x_values.at(-1)]).toEqual([expect.closeTo(0.19, 12), 1]);
-}, 300_000);
+});
 
 it("says that a parameter takes too few values, and starts no job", async () => {
   await open("CazellesMapNeuron");
@@ -90,7 +89,7 @@ it("says that a parameter takes too few values, and starts no job", async () => 
   await get().runHeatmap();
   expect(get().error).toBe("analysis_selection_heatmap_values_y_few");
   expect((await fetchStudioJobs()).jobs).toHaveLength(before);
-}, 200_000);
+});
 
 it("knows the limits of the open model only", async () => {
   await open("GranuleCell");
@@ -99,14 +98,14 @@ it("knows the limits of the open model only", async () => {
   });
   expect(studioSweepLimits({ ...get(), sourceMode: "ode" })).toEqual({});
   expect(studioSweepLimits({ ...get(), modelDetail: null })).toEqual({});
-}, 120_000);
+});
 
 it("knows no limits of a model whose parameters the service cannot describe", async () => {
   await get().selectModel("GLMNeuron");
   await idle();
   expect(get().modelDetail).toMatchObject({ name: "GLMNeuron", parameter_kinds: null });
   expect(studioSweepLimits(get())).toEqual({});
-}, hostTime(120_000));
+});
 
 it("withdraws a sweep whose settings a part of the page changes before the page is busy with it", async () => {
   await open("GranuleCell");
@@ -121,4 +120,4 @@ it("withdraws a sweep whose settings a part of the page changes before the page 
   // Its settings are gone, so the page is never busy with it, and says at its end that it was withdrawn.
   expect(new Set(busy)).toEqual(new Set([false]));
   expect(get()).toMatchObject({ bifResult: null, analysisExperimentKey: null, error: null, isSimulating: false, withdrawnRuns: ["bifurcation"] });
-}, hostTime(300_000));
+});

@@ -9,9 +9,23 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
 import { frontendCoverageScope } from "./scripts/coverage-scope.ts";
+import { hostTime } from "./src/hostTime.ts";
+
+/**
+ * What a case, a hook and a poll get that name no limit of their own. A limit ends what hangs and measures no machine,
+ * so it is generous. A case and a hook get far more than one poll, so that the poll that hangs is the one that says so,
+ * also when the host has become busier since the case began. Name another limit only for something longer than this, or
+ * for one that is meant to run out.
+ */
+export const defaultLimits = {
+  testTimeout: hostTime(900_000),
+  hookTimeout: hostTime(900_000),
+  expect: { poll: { timeout: hostTime(120_000) } },
+};
 
 export default defineConfig({
   test: {
+    ...defaultLimits,
     // These HTTP cases use a real Python server and run in the native candidate
     // cohort, whose job installs the Studio backend before starting Vitest.
     exclude: [

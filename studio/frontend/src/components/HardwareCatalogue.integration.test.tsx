@@ -74,7 +74,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
@@ -94,13 +94,13 @@ afterEach(async () => {
   localStorage.clear();
   useStudioStore.setState(initial, true);
   requests.length = 0;
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 /**
  * Hold the next answer about the catalogue.
@@ -116,7 +116,7 @@ function holdCatalogue(): Promise<void> {
 
 /** Wait until the page shows something; it runs by itself, as it does for a reader. */
 async function shows(seen: () => unknown): Promise<void> {
-  await expect.poll(seen, { timeout: 30_000, interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
 }
 
 const articles = () => [...host.querySelectorAll("article")];
@@ -165,7 +165,7 @@ it("shows every registration of the service with its limits, and gives the synth
   await expect.poll(count).toEqual(["Loading hardware catalogue…"]);
   expect([...target().options].map(({ value }) => value)).toEqual(["ice40"]);
   release();
-  await expect.poll(names, { timeout: 30_000 }).toEqual(registered.entries.map(({ name }) => name));
+  await expect.poll(names).toEqual(registered.entries.map(({ name }) => name));
 
   expect(count()).toEqual([`${String(registered.entries.length)} matching registrations`]);
   expect(host.textContent).toContain(registered.evidence_scope);
@@ -198,7 +198,7 @@ it("shows every registration of the service with its limits, and gives the synth
   expect(told("Gowin GW2A-18")).toContain(
     "Device selector: not device-bound. Package selector: not specified by this registration. Routing tool: not offered by this profile.",
   );
-}, 60_000);
+});
 
 it("chooses the target of the synthesis panel, and starts nothing", async () => {
   root.render(<SynthesisDashboard />);
@@ -210,7 +210,7 @@ it("chooses the target of the synthesis panel, and starts nothing", async () => 
   await expect.poll(() => target().value).toBe("gowin");
   expect([use("iCE40 UP5K").getAttribute("aria-pressed"), use("Gowin GW2A-18").getAttribute("aria-pressed")]).toEqual(["false", "true"]);
   expect(requests).toEqual([]);
-}, 60_000);
+});
 
 it("offers a catalogue model only the two targets it can be routed for", async () => {
   useStudioStore.setState({ sourceMode: "model" });
@@ -220,7 +220,7 @@ it("offers a catalogue model only the two targets it can be routed for", async (
   use("Gowin GW2A-18").click();
   use("ECP5 LFE5U-25F").click();
   await expect.poll(() => target().value).toBe("ecp5");
-}, 60_000);
+});
 
 it("finds registrations by name or identity in one category, and leaves the target alone", async () => {
   root.render(<SynthesisDashboard />);
@@ -242,13 +242,13 @@ it("finds registrations by name or identity in one category, and leaves the targ
   category("all");
   await expect.poll(() => articles().length).toBe(registered.entries.length);
   expect(target().value).toBe("ice40");
-}, 60_000);
+});
 
 it("says why there is no catalogue, and reads it on request", async () => {
   dom.happyDOM.setURL(gone);
   root.render(<SynthesisDashboard />);
   const alert = () => host.querySelector('section[aria-label="Hardware catalogue"] [role="alert"]')?.textContent ?? "";
-  await expect.poll(alert, { timeout: 30_000 }).toMatch(/ECONNREFUSED.*Retry hardware catalogue$/);
+  await expect.poll(alert).toMatch(/ECONNREFUSED.*Retry hardware catalogue$/);
   expect([count(), articles().length]).toEqual([[], 0]);
   dom.happyDOM.setURL(origin);
   const answered = holdCatalogue();
@@ -256,8 +256,8 @@ it("says why there is no catalogue, and reads it on request", async () => {
   await answered;
   expect([alert(), count()]).toEqual(["", ["Loading hardware catalogue…"]]);
   release();
-  await expect.poll(() => articles().length, { timeout: 30_000 }).toBe(registered.entries.length);
-}, 60_000);
+  await expect.poll(() => articles().length).toBe(registered.entries.length);
+});
 
 /** A panel that shows the catalogue for a time and learns the targets from it, as the synthesis panel does, but under one of two readings. */
 function Panel({ open, reading = 0 }: { open: boolean; reading?: number }) {
@@ -282,8 +282,8 @@ it("tells a panel nothing once it has left the page", async () => {
   await new Promise((resolve) => { setTimeout(resolve, 100); });
   expect(host.innerHTML).toBe("<output></output>");
   root.render(<Panel open />);
-  await expect.poll(() => host.querySelector("output")?.textContent.split(" ").sort(), { timeout: 30_000 }).toEqual(["ecp5", "gowin", "ice40", "xilinx"]);
-}, 60_000);
+  await expect.poll(() => host.querySelector("output")?.textContent.split(" ").sort()).toEqual(["ecp5", "gowin", "ice40", "xilinx"]);
+});
 
 it("reads the catalogue again for another listener, and shows no refusal of the older reading", async () => {
   // The older question goes to an address where nobody listens, and is slow to leave.
@@ -308,7 +308,7 @@ it("reads the catalogue again for another listener, and shows no refusal of the 
   expect(articles()).toEqual([]);
   release();
   await shows(() => articles().length > 0);
-}, 60_000);
+});
 
 it("opens over the workbench, keeps its keys from it, and gives them back when it is closed", async () => {
   // The workbench as it starts, with a model of the catalogue.
@@ -338,4 +338,4 @@ it("opens over the workbench, keeps its keys from it, and gives them back when i
     await expect.poll(() => useStudioStore.getState().activeTab).toBe("fi-curve");
     expect(heard).toEqual(["3"]);
   } finally { window.removeEventListener("keydown", listen); }
-}, 120_000);
+});

@@ -30,7 +30,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -42,7 +42,7 @@ beforeEach(() => {
 /** Wait until nothing runs any more, and nothing is about to. */
 async function idle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
 }
 
 afterEach(async () => {
@@ -51,7 +51,7 @@ afterEach(async () => {
   root.unmount();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original;
@@ -77,7 +77,7 @@ describe("the step count of the panel", () => {
     const { error, result } = get();
     expect([error, result?.n_steps]).toEqual([null, count]);
     await expect.poll(steps).toBe(count.toLocaleString());
-  }, 120_000);
+  });
 
   it("is what the service makes of typed equations, and goes on where the service refuses the run", async () => {
     useStudioStore.setState({
@@ -92,5 +92,5 @@ describe("the step count of the panel", () => {
     await get().runSimulation();
     expect(get().error).toContain("100001 steps exceed the synchronous limit of 100000");
     await expect.poll(steps).toBe(`${(100_001).toLocaleString()} · a run may take ${(100_000).toLocaleString()}`);
-  }, 120_000);
+  });
 });

@@ -38,16 +38,16 @@ beforeAll(async () => {
       return Promise.resolve();
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -77,7 +77,7 @@ describe("server projects", () => {
     expect(get().projectRevision).toMatchObject({ name: "alpha", revision: 1 });
     expect(get().serverProjects.map((project) => project.name)).toContain("alpha");
     expect(requests).toContain("GET /api/project/list");
-  }, 60_000);
+  });
 
   it("moves a deleted project to the trash and lists both again, since a delete can be undone", async () => {
     await get().saveProjectToServer("beta");
@@ -86,7 +86,7 @@ describe("server projects", () => {
     expect(get().error).toBeNull();
     expect(get().serverProjects.map((project) => project.name)).not.toContain("beta");
     expect(get().deletedProjects.map((project) => project.name)).toContain("beta");
-  }, 60_000);
+  });
 
   it("restores a deleted project by its token and lists both again", async () => {
     await get().saveProjectToServer("gamma");
@@ -97,19 +97,19 @@ describe("server projects", () => {
     expect(get().error).toBeNull();
     expect(get().serverProjects.map((project) => project.name)).toContain("gamma");
     expect(get().deletedProjects.map((project) => project.token)).not.toContain(deleted.token);
-  }, 60_000);
+  });
 
   it("reports the service's refusal to delete a project it does not hold", async () => {
     const refusal = await refusalOf(() => deleteProject("never-saved"));
     await get().deleteServerProject("never-saved", null);
     expect(get().error).toBe(refusal);
-  }, 60_000);
+  });
 
   it("reports the service's refusal to restore a token it does not know", async () => {
     const refusal = await refusalOf(() => restoreProject("unknown-token"));
     await get().restoreDeletedServerProject("unknown-token");
     expect(get().error).toBe(refusal);
-  }, 60_000);
+  });
 
   it("reports a trash, a save and a list that cannot reach a service that is gone, and keeps the list it had", async () => {
     await get().saveProjectToServer("delta");
@@ -126,13 +126,13 @@ describe("server projects", () => {
     await get().listServerProjects();
     expect(get().serverProjectsError).toBe(await refusal("/api/project/list"));
     expect(get().serverProjects).toBe(listed);
-  }, 120_000);
+  });
 });
 
 describe("share links", () => {
   // Loading the catalogue chooses its first model and waits for that model's first run, and for any run
   // still holding the Studio: the live service's time, not the default hook limit.
-  beforeEach(async () => { await get().loadModels(); }, 60_000);
+  beforeEach(async () => { await get().loadModels(); });
 
   /**
    * Open the page at a link, as a reader following it does.
@@ -146,15 +146,15 @@ describe("share links", () => {
     await get().applyShareLink();
     expect(get().linkNotice).toContain("\"Gone\"");
     expect(requests.filter((request) => request.startsWith("GET /api/models/Gone"))).toStrictEqual([]);
-  }, 60_000);
+  });
 
   it("opens the model a model link names and leaves the run settings alone", async () => {
     get().setCurrent(4);
     follow(buildModelLinkUrl("AdExNeuron", window.location));
     await get().applyShareLink();
-    await expect.poll(() => get().modelDetail?.name ?? null, { timeout: 30_000, interval: 50 }).toBe("AdExNeuron");
+    await expect.poll(() => get().modelDetail?.name ?? null, { interval: 50 }).toBe("AdExNeuron");
     expect(get().current).toBe(4);
-  }, 60_000);
+  });
 
   it("does nothing when the address carries no link", async () => {
     follow(`${origin}/`);
@@ -164,23 +164,23 @@ describe("share links", () => {
     expect(get().linkNotice).toBeNull();
     expect(get().selectedModelName).toBe(before);
     expect(requests).toStrictEqual([]);
-  }, 60_000);
+  });
 
   it("says so when a shared run names a model the catalogue does not hold", async () => {
     follow(buildStudioShareUrl({ ...get(), sourceMode: "model", selectedModelName: "Gone", current: 2, duration: 50 }, window.location));
     await get().applyShareLink();
     expect(get().linkNotice).toContain("\"Gone\"");
     expect(get().current).not.toBe(2);
-  }, 60_000);
+  });
 
   it("applies a shared run's settings and opens its model", async () => {
     follow(buildStudioShareUrl({
       ...get(), sourceMode: "model", selectedModelName: "AdExNeuron", current: 2, duration: 50, protocol: "constant",
     }, window.location));
     await get().applyShareLink();
-    await expect.poll(() => get().modelDetail?.name ?? null, { timeout: 30_000, interval: 50 }).toBe("AdExNeuron");
+    await expect.poll(() => get().modelDetail?.name ?? null, { interval: 50 }).toBe("AdExNeuron");
     expect(get()).toMatchObject({ current: 2, duration: 50, protocol: "constant" });
-  }, 60_000);
+  });
 
   // MATNeuron has a default current of its own, 0.7. A link's current stands over it, zero as well.
   it.each([2, 0])("keeps a shared current of %d over the model's own default, and runs with it", async (current) => {
@@ -191,5 +191,5 @@ describe("share links", () => {
     expect(get().modelDetail).toMatchObject({ name: "MATNeuron", default_current: 0.7 });
     expect(get()).toMatchObject({ current, duration: 50, protocol: "constant", error: null });
     expect(get().result?.current_trace[0]).toBe(current);
-  }, 60_000);
+  });
 });

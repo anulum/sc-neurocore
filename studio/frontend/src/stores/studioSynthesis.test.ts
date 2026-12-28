@@ -15,6 +15,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { STUDIO_BUSY_REFUSAL } from "../studioAnalysisState";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 /*
  * Every synthesis, job receipt and job list here is the candidate service's own. Answers are
@@ -65,7 +66,7 @@ function parseJson(text: string): unknown {
 
 /** Wait, in real time, for a condition the live exchange settles. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 240_000;
+  const deadline = Date.now() + hostTime(240_000);
   while (!condition()) {
     expect(Date.now()).toBeLessThan(deadline);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -194,7 +195,7 @@ beforeAll(async () => {
   expect(get().latestMultiTargetSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
   handles = { latestSynthesisJobId: single, latestMultiTargetSynthesisJobId: get().latestMultiTargetSynthesisJobId };
   useStudioStore.setState(initial, true);
-}, 600_000);
+});
 
 beforeEach(() => {
   departures.length = 0; held = 0; departureGate = null; answerGate = null;
@@ -207,7 +208,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 240_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -228,7 +229,7 @@ it.each(actions)("%s withdraws old success during rerun and failure", async (act
   expect(get()[FIELD[action]]).toBeNull();
   expect(get().error).not.toBeNull();
   expect(get().withdrawnRuns).toEqual(["verilog"]);
-}, 360_000);
+});
 
 it.each(actions)("%s rejects old success after source invalidation", async (action) => {
   await compileOde();
@@ -240,7 +241,7 @@ it.each(actions)("%s rejects old success after source invalidation", async (acti
   expect(get().synthResult).toBeNull();
   expect(get().multiTargetResult).toBeNull();
   expect(get().isSimulating).toBe(false);
-}, 360_000);
+});
 
 it.each(actions)("%s rejects old failure after target change", async (action) => {
   await compileOde();
@@ -251,7 +252,7 @@ it.each(actions)("%s rejects old failure after target change", async (action) =>
   get().setSynthTarget("ecp5");
   release(); await run;
   expect(get()).toMatchObject({ error: null, isSimulating: false, withdrawnRuns: ["synth"] });
-}, 360_000);
+});
 
 it.each(actions)("%s drops its answer when the target is chosen away and back during the run", async (action) => {
   await compileOde();
@@ -268,7 +269,7 @@ it.each(actions)("%s drops its answer when the target is chosen away and back du
   expect(get().latestSynthesisJobId).toBeNull();
   expect(get().latestMultiTargetSynthesisJobId).toBeNull();
   expect(get()).toMatchObject({ isSimulating: false, withdrawnRuns: ["synth"] });
-}, 360_000);
+});
 
 it.each(actions)("%s drops a refused run's failure when the target is chosen away and back during it", async (action) => {
   await compileOde();
@@ -281,7 +282,7 @@ it.each(actions)("%s drops a refused run's failure when the target is chosen awa
   release(); await run;
   expect(get().error).toBeNull();
   expect(get().isSimulating).toBe(false);
-}, 360_000);
+});
 
 it.each(actions)("%s ends with the seal refusal when its target becomes unsealable during the run", async (action) => {
   await compileOde();
@@ -296,7 +297,7 @@ it.each(actions)("%s ends with the seal refusal when its target becomes unsealab
   expect(get().synthResult).toBeNull();
   expect(get().multiTargetResult).toBeNull();
   expect(get().isSimulating).toBe(false);
-}, 360_000);
+});
 
 it.each(actions)("%s remains owned during operator refresh", async (action) => {
   await compileOde();
@@ -311,7 +312,7 @@ it.each(actions)("%s remains owned during operator refresh", async (action) => {
   expect(get().latestSynthesisJobId).toBeNull();
   expect(get().latestMultiTargetSynthesisJobId).toBeNull();
   expect(get().isSimulating).toBe(false);
-}, 360_000);
+});
 
 it.each(actions)("%s preserves currency across an unrelated simulation duration change", async (action) => {
   await compileOde();
@@ -322,7 +323,7 @@ it.each(actions)("%s preserves currency across an unrelated simulation duration 
   release(); await run;
   expect(get()[FIELD[action]]).not.toBeNull();
   expect(get()[JOB_FIELD[action]]).toMatch(/^sj_[0-9a-f]{16}$/);
-}, 360_000);
+});
 
 it.each(actions)("%s refuses a second run while the first holds the Studio", async (action) => {
   await compileOde();
@@ -337,7 +338,7 @@ it.each(actions)("%s refuses a second run while the first holds the Studio", asy
   expect(departures.filter((item) => item.method === "POST" && item.path === ROUTE[action])).toHaveLength(1);
   release(); await run;
   expect(get().isSimulating).toBe(false);
-}, 360_000);
+});
 
 it("withdraws both export handles before a refused request", async () => {
   // A fresh ODE workspace has no compiled RTL yet; the handles are the service's own from earlier runs.
@@ -348,7 +349,7 @@ it("withdraws both export handles before a refused request", async () => {
   expect(get().latestSynthesisJobId).toBeNull();
   expect(get().latestMultiTargetSynthesisJobId).toBeNull();
   expect(get().error).toBe("Generate Verilog first");
-}, 60_000);
+});
 
 it.each(actions)("%s exports its receipt job despite a newer foreign job", async (action: Action) => {
   await onFreshService(async (origin) => {
@@ -368,7 +369,7 @@ it.each(actions)("%s exports its receipt job despite a newer foreign job", async
     expect(get()[JOB_FIELD[action]]).toBe(own?.job_id);
     expect(get()[JOB_FIELD[action]]).not.toBe(foreign);
   });
-}, 480_000);
+});
 
 it("exports the job the terminal synthesis created despite a newer foreign job", async () => {
   await onFreshService(async (origin) => {
@@ -391,4 +392,4 @@ it("exports the job the terminal synthesis created despite a newer foreign job",
     expect(created[1]?.job_id).toBe(foreign);
     expect(get().latestSynthesisJobId).toBe(created[0]?.job_id);
   });
-}, 480_000);
+});

@@ -49,14 +49,14 @@ beforeAll(async () => {
       if (typeof body === "object" && body !== null) lastFrequencyRequest = { ...body };
     },
   };
-}, 120_000);
+});
 
 afterEach(async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -67,7 +67,7 @@ afterAll(async () => {
 /** Let a run that a change scheduled start, then wait until the Studio is idle again. */
 async function settle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 120_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -103,7 +103,7 @@ describe("live answers reach the store through the readers", () => {
     await settle();
     expect(get().result?.stats).toMatchObject({ isi_mean_ms: null, isi_cv: null, isi_histogram: null });
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it("takes a run with exactly two spikes, whose histogram bins its one interval", async () => {
     // At the default drive the ODE fires twice in 70 ms (twice from 60 to 80 ms): the smallest run with intervals.
@@ -114,7 +114,7 @@ describe("live answers reach the store through the readers", () => {
     expect(run?.spike_count).toBe(2);
     expect(run?.stats.isi_histogram?.counts.reduce((sum, count) => sum + count, 0)).toBe(1);
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it("takes a frequency response, and one whose bounds are equal", async () => {
     await liveSpikingRun();
@@ -126,7 +126,7 @@ describe("live answers reach the store through the readers", () => {
     if (lastFrequencyRequest === null) throw new Error("The page sent no frequency-response request.");
     const equal = await fetchFreqResponse({ ...lastFrequencyRequest, freq_min: 20, freq_max: 20, n_freqs: 3 });
     expect(equal.frequencies_hz).toStrictEqual([20, 20, 20]);
-  }, 180_000);
+  });
 
   it("takes a comparison whose second run records no scalar state", async () => {
     await liveSpikingRun();
@@ -139,7 +139,7 @@ describe("live answers reach the store through the readers", () => {
     const description = describeCompare(compared);
     expect(description.sentence).toContain("no recorded state");
     expect(description.table.rows[1]?.slice(4)).toStrictEqual(["", "none", "none"]);
-  }, 180_000);
+  });
 
   it("describes a multi-model run whose model records no scalar state", async () => {
     await get().runMultiSimulate([VECTOR_STATE_MODEL]);
@@ -147,7 +147,7 @@ describe("live answers reach the store through the readers", () => {
     if (runs === null || runs.length === 0) throw new Error(`No live multi-model run: ${String(get().error)}`);
     expect(runs[0]?.states).toStrictEqual({});
     expect(describeMulti(runs).table.rows[0]?.slice(1, 4)).toStrictEqual(["", "none", "none"]);
-  }, 180_000);
+  });
 
   it("keeps the previous result when a run fails", async () => {
     const previous = await liveSpikingRun();
@@ -155,7 +155,7 @@ describe("live answers reach the store through the readers", () => {
     await get().runSimulation();
     expect(get().error).toContain("ECONNREFUSED");
     expect(get().result).toBe(previous);
-  }, 120_000);
+  });
 });
 
 describe("malformed copies of live answers are refused, each naming the broken contract", () => {
@@ -208,7 +208,7 @@ describe("malformed copies of live answers are refused, each naming the broken c
     expect(refusal(() => readCompareResponse(brokenA))).toBe(code);
     expect(refusal(() => readCompareResponse(brokenB))).toBe(code);
     expect(refusal(() => readCompareResponse(compared))).toBe("accepted");
-  }, 120_000);
+  });
 
   it("refuses frequencies and per-frequency lists that break the contract", async () => {
     await liveSpikingRun();
@@ -244,5 +244,5 @@ describe("malformed copies of live answers are refused, each naming the broken c
     delete withoutStatus.point_status;
     expect(refusal(() => readFreqResponse(withoutStatus))).toBe("frequency_response_point_status_length");
     expect(refusal(() => readFreqResponse(copy({})))).toBe("accepted");
-  }, 180_000);
+  });
 });

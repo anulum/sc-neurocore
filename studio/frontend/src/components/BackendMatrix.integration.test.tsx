@@ -25,7 +25,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   dom.happyDOM.setURL(server.origin);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original;
@@ -66,7 +66,7 @@ it("puts the reference first, then the Rust backends under the names they have t
       ["mojo", "approximate", "mojo: approximate parity vs the Python reference"],
     ],
   });
-}, 60_000);
+});
 
 it("does not speak of a parity where a backend claims none", async () => {
   const { backends } = await shown("ButeraRespiratoryNeuron");
@@ -76,9 +76,9 @@ it("does not speak of a parity where a backend claims none", async () => {
       name, "n/a", `${name}: no parity with the Python reference is claimed`,
     ]),
   ]);
-}, 60_000);
+});
 
 it("shows nothing for a model that Python alone implements", async () => {
   expect((await fetchModelDetail("ATypeKNeuron")).backends).toHaveLength(1);
   expect(await shown("ATypeKNeuron")).toEqual({ heading: "", backends: [] });
-}, 60_000);
+});

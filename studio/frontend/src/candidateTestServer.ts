@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { hostTime } from "./hostTime.ts";
+import { hostTime, serviceJobSeconds } from "./hostTime.ts";
 
 /** One actual FastAPI server, with an exclusively owned durable job root. */
 export interface CandidateTestServer {
@@ -35,7 +35,7 @@ async function stopChild(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const closed = once(child, "exit");
   child.kill("SIGTERM");
-  const timer = setTimeout(() => { child.kill("SIGKILL"); }, hostTime(10_000));
+  const timer = setTimeout(() => { child.kill("SIGKILL"); }, hostTime(120_000));
   try { await closed; } finally { clearTimeout(timer); }
 }
 
@@ -45,13 +45,13 @@ async function stopChild(child: ChildProcess): Promise<void> {
  * @param origin - Kernel-selected loopback origin announced by the server.
  */
 async function waitReady(origin: string): Promise<void> {
-  const deadline = Date.now() + hostTime(30_000);
+  const deadline = Date.now() + hostTime(120_000);
   while (Date.now() < deadline) {
     const ready = await new Promise<boolean>((accept) => {
       const request = get(`${origin}/api/health`, (response) => {
         response.resume(); accept(response.statusCode === 200);
       });
-      request.setTimeout(1000, () => { request.destroy(); });
+      request.setTimeout(hostTime(1_000), () => { request.destroy(); });
       request.once("error", () => { accept(false); });
     });
     if (ready) return;
@@ -92,7 +92,7 @@ export async function jobReaches(read: () => Promise<JobReading>, wanted: string
  * @param otherwise - What to say when it never comes about; the limit only ends such a wait.
  */
 async function until(so: () => boolean, otherwise: string): Promise<void> {
-  const deadline = Date.now() + hostTime(30_000);
+  const deadline = Date.now() + hostTime(120_000);
   while (!so()) {
     if (Date.now() >= deadline) throw new Error(otherwise);
     await delay(50);
@@ -106,7 +106,7 @@ async function until(so: () => boolean, otherwise: string): Promise<void> {
  * @returns The status of each worker's job, and the worker's process id, which is also that of the group it leads.
  */
 function recordedWorkers(root: string): { status: string; id: number }[] {
-  const ledger = new DatabaseSync(join(root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+  const ledger = new DatabaseSync(join(root, "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
   try {
     return ledger.prepare("SELECT status, group_id FROM job_workers JOIN jobs USING (job_id)").all()
       .map(({ status, group_id }) => ({ status: String(status), id: Number(group_id) }));
@@ -139,7 +139,7 @@ export async function loseServer(server: CandidateTestServer, elsewhere: string)
   // The server goes first, so that it cannot record the loss of its workers.
   for (const id of [server.pid, ...workers()]) process.kill(id, "SIGKILL");
   // A process that is still ending can hold the ledger for a moment.
-  const ledger = new DatabaseSync(join(server.root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+  const ledger = new DatabaseSync(join(server.root, "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
   try {
     const { changes } = ledger.prepare("UPDATE jobs SET lease_owner = 'another-machine' || substr(lease_owner, instr(lease_owner, ':')) WHERE job_id = ?").run(elsewhere);
     if (Number(changes) !== 1) throw new Error(`The ledger has no job ${elsewhere}.`);
@@ -161,13 +161,13 @@ export async function loseServer(server: CandidateTestServer, elsewhere: string)
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
  * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
- * @param jobTimeoutSeconds - Optional deadline for the service's own jobs, in place of its default.
+ * @param jobTimeoutSeconds - The deadline of the service for each of its jobs; without one it is ample and follows the host.
  * @param takenOver - The files of an earlier server that was killed, which this one goes on with and removes in the end.
  * @returns The ready origin, the job root, the server's process id and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
-  toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string, jobTimeoutSeconds?: number,
+  toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string, jobTimeoutSeconds = serviceJobSeconds(),
   takenOver?: string,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
@@ -207,13 +207,12 @@ export async function startCandidateTestServer(
     "sock=socket.socket(); sock.bind(('127.0.0.1',0)); sock.listen(128)",
     "origin='http://127.0.0.1:'+str(sock.getsockname()[1])",
     "origins=(origin, sys.argv[4]) if sys.argv[4] else (origin,)",
-    "limits=dict(job_default_timeout_seconds=float(sys.argv[5])) if sys.argv[5] else {}",
     "print(json.dumps({'port':sock.getsockname()[1]}),flush=True)",
-    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, websocket_allowed_origins=origins, **auth, **limits)), fd=sock.fileno(), log_level='warning')",
+    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, websocket_allowed_origins=origins, job_default_timeout_seconds=float(sys.argv[5]), **auth)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
   const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
     "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
-    jobTimeoutSeconds === undefined ? "" : String(jobTimeoutSeconds),
+    String(jobTimeoutSeconds),
   ], {
     cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`,
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },
@@ -225,7 +224,7 @@ export async function startCandidateTestServer(
   child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   try {
     const origin = await new Promise<string>((accept, reject) => {
-      const timer = setTimeout(() => { reject(new Error(`Candidate server startup expired: ${stderr}`)); }, hostTime(30_000));
+      const timer = setTimeout(() => { reject(new Error(`Candidate server startup expired: ${stderr}`)); }, hostTime(120_000));
       let output = "";
       child.stdout.on("data", (chunk: Buffer) => {
         output += chunk.toString();

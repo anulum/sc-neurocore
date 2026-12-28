@@ -20,8 +20,6 @@ import {
   type ApiMockPayload,
 } from "./adminOperatorHarness";
 
-test.setTimeout(60_000);
-
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

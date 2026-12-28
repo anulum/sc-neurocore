@@ -41,7 +41,7 @@ async function permitCopying(state: PermissionState): Promise<void> {
 
 /** The next change of the notice. */
 const notice = async (text: string | null) => {
-  await expect.poll(() => get().shareNotice, { timeout: 10_000, interval: 10 }).toBe(text);
+  await expect.poll(() => get().shareNotice, { interval: 10 }).toBe(text);
 };
 
 /** Resolves when a deadline that was set before this call has passed: the browser runs equal delays in their order. */
@@ -76,7 +76,7 @@ describe("copying a share link", () => {
     await clipboard.writeText("something else");
     await permitCopying("denied");
     get().shareURL();
-    await expect.poll(() => get().shareNotice, { timeout: 10_000, interval: 10 }).toContain("The request is not allowed");
+    await expect.poll(() => get().shareNotice, { interval: 10 }).toContain("The request is not allowed");
     await permitCopying("granted");
     expect(await clipboard.readText()).toBe("something else");
   });
@@ -108,12 +108,22 @@ describe("copying a share link", () => {
   });
 
   it("keeps the newer notice when the older one's time is up, and clears it at its own time", async () => {
-    get().shareURL();
-    await notice(COPIED);
-    const olderIsOver = deadlineSetBefore();
-    await permitCopying("denied");
-    get().shareURL();
-    await expect.poll(() => get().shareNotice, { timeout: 1_000, interval: 10 }).toContain("The request is not allowed");
+    const scene = { late: true };
+    let olderIsOver = Promise.resolve();
+    // On a busy host the newer notice can come only when the older one's time is up, which shows nothing: play it again.
+    while (scene.late) {
+      await permitCopying("granted");
+      scene.late = false;
+      // Set before the older notice comes, so it is over no later than the time of that notice.
+      void deadlineSetBefore().then(() => { scene.late = true; });
+      get().shareURL();
+      await notice(COPIED);
+      olderIsOver = deadlineSetBefore();
+      await permitCopying("denied");
+      get().shareURL();
+      await expect.poll(() => get().shareNotice, { interval: 10 })
+        .toContain("The request is not allowed");
+    }
     await olderIsOver;
     expect(get().shareNotice).toContain("The request is not allowed");
     await notice(null);

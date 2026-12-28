@@ -24,6 +24,7 @@ import { studioExperimentKey } from "../studioExperimentKey";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -66,7 +67,7 @@ function arm(at: "departure" | "answer", path: string): number {
 
 /** Wait, in real time, for a condition the live exchange settles. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     expect(Date.now()).toBeLessThan(deadline);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -115,7 +116,7 @@ beforeAll(async () => {
       await new Promise<void>((open) => { releases.push(open); });
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   departures.length = 0; held = 0; departureGate = null; answerGate = null;
@@ -128,7 +129,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initialState, true);
-}, 120_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -149,7 +150,7 @@ describe("a simulation response that arrives late", () => {
     expect(get().isSimulating).toBe(false);
     expect(get().resultExperimentKey).toBeNull();
     expect(get().result).toBe(before);
-  }, 120_000);
+  });
 
   it("reports the current input's own error when a refused run ends after the input became invalid", async () => {
     await choose("model");
@@ -162,7 +163,7 @@ describe("a simulation response that arrives late", () => {
     expect(get().error).toContain("NaN");
     expect(get().isSimulating).toBe(false);
     expect(get().resultExperimentKey).toBeNull();
-  }, 120_000);
+  });
 
   it.each(["model", "ode"] as const)("discards an obsolete %s failure", async (sourceMode) => {
     await choose(sourceMode);
@@ -175,7 +176,7 @@ describe("a simulation response that arrives late", () => {
     expect(get().error).toBeNull();
     expect(get().isSimulating).toBe(false);
     expect(get().resultExperimentKey).toBeNull();
-  }, 120_000);
+  });
 
   it("reports invalid input without rejecting the fire-and-forget action", async () => {
     useStudioStore.setState({ dt: Number.NaN });
@@ -184,7 +185,7 @@ describe("a simulation response that arrives late", () => {
     expect(get().isSimulating).toBe(false);
     expect(get().resultExperimentKey).toBeNull();
     expect(departures.filter((item) => item.method === "POST")).toEqual([]);
-  }, 60_000);
+  });
 
   it("does not land on an experiment the reader has since changed", async () => {
     await choose("model");
@@ -202,7 +203,7 @@ describe("a simulation response that arrives late", () => {
     // The run it belonged to really has ended; leaving the panel spinning
     // would be a second lie on top of the first.
     expect(after.isSimulating).toBe(false);
-  }, 120_000);
+  });
 
   it("lands, and records its experiment, when nothing changed under it", async () => {
     await choose("model");
@@ -219,7 +220,7 @@ describe("a simulation response that arrives late", () => {
     expect(after.result).not.toBe(before);
     expect(after.resultExperimentKey).toBe(expected);
     expect(after.isSimulating).toBe(false);
-  }, 120_000);
+  });
 });
 
 describe("a simulation rerun replaces completion evidence", () => {
@@ -247,5 +248,5 @@ describe("a simulation rerun replaces completion evidence", () => {
     await get().runSimulation();
     expect(simulationComplete()).toBe(true);
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 });

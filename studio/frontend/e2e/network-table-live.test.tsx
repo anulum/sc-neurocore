@@ -38,7 +38,7 @@ it("binds quick simulation totals to the network currently shown in the table", 
   const click = (title: string) => { act(() => { button(title).click(); }); };
   const wait = async (ready: () => boolean) => {
     await act(async () => {
-      await expect.poll(() => state().error ?? ready(), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => state().error ?? ready()).toBe(true);
     });
   };
   let release!: () => void;
@@ -142,7 +142,7 @@ it("binds quick simulation totals to the network currently shown in the table", 
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 90_000);
+});
 
 it("keeps canvas selection on the copied population until undo", async () => {
   const server = await startCandidateTestServer();
@@ -166,7 +166,7 @@ it("keeps canvas selection on the copied population until undo", async () => {
   const click = (title: string) => { act(() => { button(title).click(); }); };
   const wait = async (ready: () => boolean) => {
     await act(async () => {
-      await expect.poll(() => state().error ?? ready(), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => state().error ?? ready()).toBe(true);
     });
   };
   try {
@@ -222,7 +222,7 @@ it("keeps canvas selection on the copied population until undo", async () => {
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 90_000);
+});
 
 /**
  * Hold delivery of a real population creation while the user edits the graph.
@@ -284,7 +284,7 @@ it("retires a pending copy when its source is deleted and keeps deletion undoabl
     state().redoGraphEdit();
     expect(state().graphPopulations).toEqual([]);
   });
-}, 60_000);
+});
 
 it("leaves a reopened session untouched when a pending copy completes", async () => {
   await withPendingCopy(async (id, finish) => {
@@ -301,7 +301,7 @@ it("leaves a reopened session untouched when a pending copy completes", async ()
     expect(state().graphNotice).toBeNull();
     state().deleteSession(saved);
   });
-}, 60_000);
+});
 
 it("offers the parameters of a model chosen in the editor", async () => {
   const server = await startCandidateTestServer();
@@ -324,7 +324,7 @@ it("offers the parameters of a model chosen in the editor", async () => {
     const { parameters } = await graphModelContract(model);
     expect(parameters.length).toBeGreaterThan(0);
     await act(async () => {
-      await expect.poll(offered, { timeout: 30_000 }).toEqual(parameters.map(({ name }) => `population-params-${name}`));
+      await expect.poll(offered).toEqual(parameters.map(({ name }) => `population-params-${name}`));
     });
   };
   try {
@@ -337,7 +337,7 @@ it("offers the parameters of a model chosen in the editor", async () => {
     click("Table view");
     click("+ Exc");
     await act(async () => {
-      await expect.poll(() => useStudioStore.getState().graphPopulations.length, { timeout: 30_000 }).toBe(1);
+      await expect.poll(() => useStudioStore.getState().graphPopulations.length).toBe(1);
     });
     const [population] = useStudioStore.getState().graphPopulations;
     if (!population) throw new Error("A population is required");
@@ -347,7 +347,7 @@ it("offers the parameters of a model chosen in the editor", async () => {
     const select = container.querySelector<HTMLSelectElement>("#population-model");
     if (!select) throw new Error("Missing the model");
     await act(async () => {
-      await expect.poll(() => Array.from(select.options, (option) => option.value), { timeout: 30_000 }).toContain("AdExNeuron");
+      await expect.poll(() => Array.from(select.options, (option) => option.value)).toContain("AdExNeuron");
     });
     act(() => {
       select.value = "AdExNeuron";
@@ -365,4 +365,4 @@ it("offers the parameters of a model chosen in the editor", async () => {
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 120_000);
+});

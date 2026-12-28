@@ -253,4 +253,4 @@ it("gives up on a host that says nothing", async () => {
   expect(refusal).toEqual(new HostApiRefusal("Runtime request timed out."));
   // The time that the panel gives the host, waited for in full.
   expect(performance.now() - from).toBeGreaterThan(44_000);
-}, 60_000);
+});

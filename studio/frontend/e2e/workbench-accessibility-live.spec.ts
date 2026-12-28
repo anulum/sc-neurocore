@@ -333,7 +333,7 @@ test("an analysis view names itself with its own numbers and tables them, not th
   // Every non-trace view used to be named "... Its values are in the CSV and
   // JSON exports", which hold only the trace.
   const plot = page.getByRole("img", { name: /^f-I curve over I from / });
-  await expect(plot).toBeVisible({ timeout: 120_000 });
+  await expect(plot).toBeVisible();
   await expect(plot).toHaveAttribute("aria-label", /\d+ points: .*Currents are in the model's own units\.$/);
 
   await page.getByRole("button", { name: "Data table", exact: true }).click();
@@ -858,7 +858,7 @@ test("the administration shows the whole names of recorded actions, evidence and
     await expect(page.locator(".admin-metrics > div").filter({ hasText: "Latest identity" }))
       .toContainText(/studio\.identity\.(browser_users|service_accounts)\.list/);
     await page.getByRole("button", { name: "Create evidence bundle" }).click();
-    await expect(page.locator(".admin-manifest-row span")).toHaveText(["audit_export", "evidence_chain"], { timeout: 60_000 });
+    await expect(page.locator(".admin-manifest-row span")).toHaveText(["audit_export", "evidence_chain"]);
     expect((await textsNotWhole(page)).notWhole).toEqual([]);
 
     // The longest words that these rows can hold, written into them: no test can make a worker outlive its job at will.

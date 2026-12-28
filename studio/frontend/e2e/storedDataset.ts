@@ -9,6 +9,7 @@
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { hostTime } from "../src/hostTime";
 
 /** What the stored dataset is to say of itself. */
 export interface StoredDataset {
@@ -55,7 +56,7 @@ export async function storeDataset(projects: string, { project, revision, record
   const repository = resolve(import.meta.dirname, "../../..");
   await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python",
     ["-c", code, project, String(revision), recording, eligibility], {
-      cwd: repository, timeout: 120_000,
+      cwd: repository, timeout: hostTime(120_000),
       env: { ...process.env, PYTHONPATH: `${repository}/src`, PYTHONDONTWRITEBYTECODE: "1", SC_NEUROCORE_STUDIO_PROJECT_ROOT: projects },
     });
 }

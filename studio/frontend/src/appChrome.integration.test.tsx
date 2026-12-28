@@ -19,7 +19,6 @@ import App from "./App";
 import { Btn, CapabilityUnavailable } from "./appChrome";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { panelCapabilityState } from "./capabilityShell";
-import { hostTime } from "./hostTime";
 import { useStudioStore } from "./stores/studio";
 
 const NOT_READ = "The Studio has not read yet what the service offers, so this view stays closed.";
@@ -56,7 +55,7 @@ beforeAll(async () => {
       if (new URL(request.url).pathname === "/api/studio/capabilities") await held;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -74,7 +73,7 @@ afterEach(async () => {
   host.remove();
   localStorage.clear();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -98,7 +97,7 @@ async function until(holds: () => boolean): Promise<void> {
   await expect.poll(async () => {
     await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 20); }));
     return holds();
-  }, { timeout: 60_000 }).toBe(true);
+  }).toBe(true);
 }
 
 describe("the toolbar", () => {
@@ -116,7 +115,7 @@ describe("the toolbar", () => {
     await until(() => !get().isSimulating);
     expect(get()).toMatchObject({ activeTab: view, error: null });
     expect(get()[result]).not.toBeNull();
-  }, hostTime(300_000));
+  });
 });
 
 describe("a view whose capability is not there", () => {
@@ -133,7 +132,7 @@ describe("a view whose capability is not there", () => {
     await until(() => get().capabilities.length > 0);
     expect(closed()).toEqual([]);
     expect(simulateStep()).not.toContain(NOT_READ);
-  }, 120_000);
+  });
 
   it("does not call the contract missing where the list could not be read", async () => {
     dom.happyDOM.setURL(gone);
@@ -142,7 +141,7 @@ describe("a view whose capability is not there", () => {
     expect(host.querySelector('[data-testid="api-unreachable"]')?.textContent).toContain("could not read its capability registry");
     expect(closed()).toEqual(["Trace", "unknown", NOT_READ, ""]);
     expect(host.textContent).not.toContain("missing from the registry");
-  }, 120_000);
+  });
 
   it("names what the service lacks for it, and links its documentation", async () => {
     // The page opens in the view: its tab cannot be chosen.
@@ -158,7 +157,7 @@ describe("a view whose capability is not there", () => {
     expect([link?.getAttribute("href"), link?.target, link?.rel]).toEqual([
       "https://anulum.github.io/sc-neurocore/studio/synthesis-dashboard/", "_blank", "noreferrer",
     ]);
-  }, 120_000);
+  });
 
   it("is missing from a list that has other entries, and says so", async () => {
     await act(async () => { await get().loadCapabilities(); });
@@ -166,7 +165,7 @@ describe("a view whose capability is not there", () => {
     expect(others).toHaveLength(get().capabilities.length - 1);
     act(() => { root.render(<CapabilityUnavailable state={panelCapabilityState(others, "train")} />); });
     expect(closed()).toEqual(["Training", "unavailable", "Backend capability contract is missing from the registry.", ""]);
-  }, 60_000);
+  });
 });
 
 describe("an action button", () => {

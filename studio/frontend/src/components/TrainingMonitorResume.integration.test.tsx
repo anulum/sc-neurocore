@@ -17,6 +17,7 @@ import { useStudioStore } from "../stores/studio";
 import { epochsToContinue } from "../trainingResume";
 import { trainingRequestBody } from "../trainingRequest";
 import TrainingMonitor from "./TrainingMonitor";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -40,7 +41,7 @@ beforeAll(async () => {
   };
   finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 2 }))).job_id;
   await jobReaches(() => fetchTrainingStatus(finished), "completed");
-}, 360_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -55,24 +56,24 @@ beforeEach(async () => {
   runs.dispatchEvent(new Event("change", { bubbles: true }));
   await shows(() => host.querySelector("[role=status]")?.textContent === "Training completed" && get().trainingObservedConfig !== null);
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(async () => {
   root.unmount();
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 90_000);
+});
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 90_000, interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
 }
 
 /** The button with a name. */
@@ -89,38 +90,38 @@ const NEEDS = "This run has done 2 epochs. To resume it, set Epochs to 3 or more
 
 it.each([1, 2])("does not resume a run of two epochs with a total of %i, and names the smallest total", async (total) => {
   get().setTrainingConfig("epochs", total);
-  await expect.poll(needs, { timeout: 10_000, interval: 20 }).toBe(NEEDS);
+  await expect.poll(needs, { interval: 20 }).toBe(NEEDS);
   expect(button("Resume from checkpoint").disabled).toBe(true);
   const before = get();
   await get().attachTrainingWeights("exact_resume");
   expect(get()).toEqual({ ...before, error: NEEDS });
   expect(requests).toEqual([]);
-}, 60_000);
+});
 
 it("resumes a run of two epochs with a total of three, which trains the third alone", async () => {
   get().setTrainingConfig("epochs", 3);
   await shows(() => !button("Resume from checkpoint").disabled);
   expect(needs()).toBeNull();
   button("Resume from checkpoint").click();
-  await expect.poll(() => get().error ?? get().trainingWeightAttach, { timeout: 90_000, interval: 20 })
+  await expect.poll(() => get().error ?? get().trainingWeightAttach, { interval: 20 })
     .toMatchObject({ mode: "exact_resume", source_job_id: finished });
   expect(needs()).toBeNull();
-  await expect.poll(() => get().trainingStatus, { timeout: 150_000, interval: 50 }).toBe("completed");
+  await expect.poll(() => get().trainingStatus, { timeout: hostTime(150_000), interval: 50 }).toBe("completed");
   expect(get().trainingEpochs.map(({ epoch }) => epoch)).toEqual([2]);
   // It has done three now, and says so.
-  await expect.poll(needs, { timeout: 10_000, interval: 20 }).toBe("This run has done 3 epochs. To resume it, set Epochs to 4 or more.");
-}, 300_000);
+  await expect.poll(needs, { interval: 20 }).toBe("This run has done 3 epochs. To resume it, set Epochs to 4 or more.");
+});
 
 it("starts a new run from the same weights that is shorter than the run they come from", async () => {
   get().setTrainingConfig("epochs", 1);
-  await expect.poll(needs, { timeout: 10_000, interval: 20 }).toBe(NEEDS);
+  await expect.poll(needs, { interval: 20 }).toBe(NEEDS);
   expect(button("Attach (warm-start)").disabled).toBe(false);
   button("Attach (warm-start)").click();
-  await expect.poll(() => get().error ?? get().trainingWeightAttach, { timeout: 90_000, interval: 20 })
+  await expect.poll(() => get().error ?? get().trainingWeightAttach, { interval: 20 })
     .toMatchObject({ mode: "warm_start", source_job_id: finished });
-  await expect.poll(() => get().trainingStatus, { timeout: 150_000, interval: 50 }).toBe("completed");
+  await expect.poll(() => get().trainingStatus, { timeout: hostTime(150_000), interval: 50 }).toBe("completed");
   expect(get().trainingEpochs.map(({ epoch }) => epoch)).toEqual([0]);
-}, 300_000);
+});
 
 it("leaves to the service what the page does not know", () => {
   const ran = { ...initial.trainingConfig, epochs: 1 };

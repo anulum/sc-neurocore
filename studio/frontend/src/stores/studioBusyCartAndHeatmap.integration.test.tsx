@@ -56,13 +56,13 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   await get().selectModel(MODEL);
   expect(get()).toMatchObject({ isSimulating: false, simulationQueued: false, error: null });
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(async () => {
   releaseHeld?.();
@@ -74,9 +74,9 @@ afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -139,7 +139,7 @@ it.each(["runSimulationIntoCart", "runAnalysisIntoCart"] as const)(
     expect(requests).toStrictEqual(["POST /api/models/simulate"]);
     run.release();
     await running;
-  }, 60_000);
+  });
 
 it("refuses a heatmap point chosen while a run holds the Studio, says so, and keeps the parameters", async () => {
   // A leaky integrator measures every point of a 2-D sweep quickly; the conductance model leaves points unmeasured.
@@ -150,7 +150,7 @@ it("refuses a heatmap point chosen while a run holds the Studio, says so, and ke
   get().setSweepParam(x);
   get().setSweepParamY(y);
   await get().runHeatmap();
-  await expect.poll(() => get().isSimulating, { timeout: 120_000, interval: 100 }).toBe(false);
+  await expect.poll(() => get().isSimulating, { interval: 100 }).toBe(false);
   expect(get().error).toBeNull();
   const heatmap = get().heatmapResult;
   if (heatmap === null) throw new Error("The service returned no heatmap.");
@@ -164,4 +164,4 @@ it("refuses a heatmap point chosen while a run holds the Studio, says so, and ke
   expect(requests).toStrictEqual(["POST /api/models/simulate"]);
   run.release();
   await running;
-}, 180_000);
+});

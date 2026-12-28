@@ -29,6 +29,8 @@ let server: CandidateTestServer | undefined;
 let gone = "";
 /** What to wait for before a request leaves, or before its answer reaches the page; nothing is changed. */
 const before = new Map<string, Promise<void>>(), after = new Map<string, Promise<void>>();
+/** The models whose answers have arrived, held or not. */
+const arrived: string[] = [];
 /** Let through what is held; also after a case that failed before it did. */
 const releases: (() => void)[] = [];
 let host: HTMLElement;
@@ -60,7 +62,12 @@ beforeAll(async () => {
   const model = (url: string) => new URL(url).pathname.split("/").at(-2) ?? "";
   settings.interceptor = {
     beforeAsyncRequest: async ({ request }) => { await before.get(model(request.url)); return undefined; },
-    afterAsyncResponse: async ({ request }) => { await after.get(model(request.url)); return undefined; },
+    afterAsyncResponse: async ({ request }) => {
+      const asked = model(request.url);
+      arrived.push(asked);
+      await after.get(asked);
+      return undefined;
+    },
   };
   const listener = createServer().listen(0, "127.0.0.1");
   await once(listener, "listening");
@@ -69,7 +76,7 @@ beforeAll(async () => {
   gone = `http://127.0.0.1:${String(address.port)}`;
   listener.close();
   await once(listener, "close");
-}, 120_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -84,6 +91,7 @@ afterEach(async () => {
   for (const release of releases.splice(0)) release();
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
+  arrived.length = 0;
 });
 
 afterAll(async () => {
@@ -127,7 +135,7 @@ describe("ModelCapabilitiesStrip", () => {
     expect(host.innerHTML).toBe("");
     await answered();
     expect(rows()).toEqual(FIRST_ROWS);
-  }, 60_000);
+  });
 
   it("says why there are no rows when the service cannot be asked, and takes it back for the next model", async () => {
     dom.happyDOM.setURL(gone);
@@ -144,19 +152,21 @@ describe("ModelCapabilitiesStrip", () => {
     release();
     await answered();
     expect(rows()).toEqual(FIRST_ROWS);
-  }, 60_000);
+  });
 
   it("leaves out the late answer for a model that is not chosen any more", async () => {
     const release = hold(after, WHOLE), next = hold(after, FIRST);
     show(WHOLE);
     show(FIRST);
+    await expect.poll(() => arrived).toContain(WHOLE);
     release();
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 500); }); });
+    // What is asked only now is answered later than what was let through.
+    await act(async () => { await fetchModelCapabilities(WHOLE); });
     expect(host.innerHTML).toBe("");
     next();
     await answered();
     expect(rows()).toEqual(FIRST_ROWS);
-  }, 60_000);
+  });
 
   it("keeps the rows when the question about an earlier model fails late", async () => {
     const release = hold(before, WHOLE);
@@ -164,11 +174,10 @@ describe("ModelCapabilitiesStrip", () => {
     show(WHOLE);
     dom.happyDOM.setURL(server?.origin ?? "");
     show(FIRST);
-    await expect.poll(async () => { await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); }); return rows().length; },
-      { timeout: 30_000 }).toBe(5);
+    await expect.poll(async () => { await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); }); return rows().length; }).toBe(5);
     release();
     await answered();
     expect(rows()).toEqual(FIRST_ROWS);
     expect(host.querySelector('[role="alert"]')).toBeNull();
-  }, 60_000);
+  });
 });

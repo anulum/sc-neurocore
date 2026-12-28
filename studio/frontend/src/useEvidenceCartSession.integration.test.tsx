@@ -62,8 +62,15 @@ function cart(): EvidenceCartSession {
   return session;
 }
 
-/** Let React draw what has been set. */
-const drawn = () => new Promise((settle) => { setTimeout(settle, 20); });
+/** Read the page until it shows what is expected. */
+const shown = <Read,>(read: () => Read) => expect.poll(read);
+
+/** Let React draw what has been set: a drawing asked for now comes with all that was set before it. */
+async function drawn(): Promise<void> {
+  session = undefined;
+  root.render(<StrictMode><Cart /></StrictMode>);
+  await shown(() => session !== undefined).toBe(true);
+}
 
 /** What the page says beside the cart. */
 const said = () => host.querySelector('[style*="--danger"]')?.textContent ?? null;
@@ -75,7 +82,7 @@ const said = () => host.querySelector('[style*="--danger"]')?.textContent ?? nul
  */
 async function choose(name: string): Promise<void> {
   await get().selectModel(name);
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued).toBe(false);
   expect(get().error).toBeNull();
   useStudioStore.setState({ result: null, fiResult: null });
 }
@@ -115,7 +122,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 90_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -124,8 +131,8 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   root.render(<StrictMode><Cart /></StrictMode>);
-  await expect.poll(() => session?.cart.items).toEqual([]);
-}, 90_000);
+  await shown(() => session?.cart.items).toEqual([]);
+});
 
 afterEach(async () => {
   root.unmount();
@@ -133,12 +140,12 @@ afterEach(async () => {
   departure = null;
   // A change of the source near the end of a case may have asked for a run of its own.
   await new Promise((settle) => { setTimeout(settle, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued).toBe(false);
   await dom.happyDOM.waitUntilComplete();
   host.remove();
   saved.length = 0;
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
@@ -146,19 +153,19 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
   it("goes into the cart once with all that came, also when it is asked for twice, and a repeat is refused in words", async () => {
     await Promise.all([cart()[action](), cart()[action]()]);
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     const [entry] = cart().cart.items, came = get()[slot];
     expect(entry).toMatchObject({ kind, sourceName: MODEL, payload: { source_mode: "model" } });
     expect(entry?.payload).toMatchObject(kind === "simulation" ? { ...came } : { analysis_kind: "fi_curve", result: came });
     expect(said()).toBeNull();
 
     await cart()[action]();
-    await expect.poll(said).toBe(`${finished}. The evidence cart holds its result already, so it was not added again.`);
+    await shown(said).toBe(`${finished}. The evidence cart holds its result already, so it was not added again.`);
     expect(get()[slot]).not.toBe(came);
     expect(cart().cart.items).toEqual([entry]);
 
@@ -168,37 +175,37 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
     await drawn();
     expect(get().error).toMatch(/ECONNREFUSED/);
     expect(said()).toBeNull();
-  }, 120_000);
+  });
 
   it("goes into the cart also when its result was on the page before", async () => {
     await (kind === "simulation" ? get().runSimulation() : get().runFICurve());
     expect(get()[slot]).not.toBeNull();
     expect(cart().cart.items).toEqual([]);
     await cart()[action]();
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     expect(said()).toBeNull();
-  }, 120_000);
+  });
 
   it("is in the cart already when another one stood between", async () => {
     const { duration } = get();
     for (const [wanted, held] of [[duration, 1], [duration * 2, 2], [duration, 2]] as const) {
       useStudioStore.setState({ duration: wanted });
       await cart()[action]();
-      await expect.poll(() => cart().cart.items.length).toBe(held);
+      await shown(() => cart().cart.items.length).toBe(held);
     }
-    await expect.poll(said).toMatch(/holds its result already/);
-  }, 120_000);
+    await shown(said).toMatch(/holds its result already/);
+  });
 
   it("stays when the equations are chosen as soon as it is there, which takes it off the page", async () => {
     const leave = useStudioStore.subscribe((state, before) => {
       if (state[slot] !== null && state[slot] !== before[slot]) setTimeout(() => { state.setSourceMode("ode"); }, 0);
     });
     try { await cart()[action](); } finally { leave(); }
-    await expect.poll(() => get().sourceMode).toBe("ode");
+    await shown(() => get().sourceMode).toBe("ode");
     expect(get()[slot]).toBeNull();
-    await expect.poll(() => cart().cart.items.map(({ sourceName }) => sourceName)).toEqual([MODEL]);
+    await shown(() => cart().cart.items.map(({ sourceName }) => sourceName)).toEqual([MODEL]);
     expect(cart().cart.items[0]).toMatchObject({ payload: { source_mode: "model" } });
-  }, 120_000);
+  });
 
   it("bears the name of the model it was asked for, wherever the page is when the run ends", async () => {
     // No click gets between a result and the end of its run, but the store may: the name is taken when the run starts.
@@ -208,17 +215,17 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
       }
     });
     try { await cart()[action](); } finally { leave(); }
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     expect([get().sourceMode, get().selectedModelName]).toEqual(["ode", "AdExNeuron"]);
     expect(cart().cart.items[0]).toMatchObject({ sourceName: MODEL, payload: { source_mode: "model" } });
-  }, 120_000);
+  });
 
   it("is one entry beside that of another model", async () => {
     await cart()[action]();
     await choose("AdExNeuron");
     await cart()[action]();
-    await expect.poll(() => cart().cart.items.map(({ sourceName }) => sourceName)).toEqual([MODEL, "AdExNeuron"]);
-  }, 120_000);
+    await shown(() => cart().cart.items.map(({ sourceName }) => sourceName)).toEqual([MODEL, "AdExNeuron"]);
+  });
 
   it("that the service cannot be asked for leaves the cart alone, which says nothing: the run does", async () => {
     dom.happyDOM.setURL(gone);
@@ -227,82 +234,82 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
     expect(get().error).toMatch(/ECONNREFUSED/);
     expect(cart().cart.items).toEqual([]);
     expect(said()).toBeNull();
-  }, 60_000);
+  });
 
   it("without a digest that can be read is not added, and the page says why", async () => {
     await withoutDigest(() => cart()[action]());
-    await expect.poll(said).toBe(`${finished}, but its result carries no readable digest, so it was not added to the `
+    await shown(said).toBe(`${finished}, but its result carries no readable digest, so it was not added to the `
       + "evidence cart: an entry the cart cannot identify could not be verified.");
     expect(cart().cart.items).toEqual([]);
 
     // The next one that can be identified is added, and the page takes back what it said.
     await cart()[action]();
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     expect(said()).toBeNull();
 
     // A failed run leaves the result before it on the page. That one is not spoken of a second time.
     await choose("AdExNeuron");
     await withoutDigest(() => cart()[action]());
-    await expect.poll(said).toMatch(/no readable digest/);
+    await shown(said).toMatch(/no readable digest/);
     await cart().exportSessionCart();
-    await expect.poll(said).toBeNull();
+    await shown(said).toBeNull();
     dom.happyDOM.setURL(gone);
     await cart()[action]();
     await drawn();
     expect(get().error).toMatch(/ECONNREFUSED/);
     expect(said()).toBeNull();
     expect(cart().cart.items).toHaveLength(1);
-  }, 120_000);
+  });
 });
 
 describe("the file of the cart", () => {
   it("holds every entry in order, can be checked, and is out of date with the next entry", async () => {
     await cart().runSimulationIntoCart();
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     expect(cart().exportSatisfiesGuided).toBe(false);
     await cart().exportSessionCart();
-    await expect.poll(() => cart().exportSatisfiesGuided).toBe(true);
+    await shown(() => cart().exportSatisfiesGuided).toBe(true);
     await cart().runAnalysisIntoCart();
-    await expect.poll(() => cart().cart.items.length).toBe(2);
+    await shown(() => cart().cart.items.length).toBe(2);
     expect(cart().exportSatisfiesGuided).toBe(false);
     await cart().exportSessionCart();
-    await expect.poll(() => cart().exportSatisfiesGuided).toBe(true);
+    await shown(() => cart().exportSatisfiesGuided).toBe(true);
 
     expect(saved).toHaveLength(2);
     const files = await Promise.all(saved.map(async ({ text }) => JSON.parse(await text ?? "null") as EvidenceCartExportBundle));
     expect(files.map(({ entries }) => entries.map((entry) => entry.kind))).toEqual([["simulation"], ["simulation", "analysis"]]);
     expect(files[1]).toEqual(cart().exportBundle);
     for (const file of files) expect(await verifyEvidenceCartExportRoundTrip(file)).toEqual({ ok: true });
-  }, 120_000);
+  });
 
   it("that the browser cannot save is told, the cart keeps its entries, and it is saved the next time", async () => {
     await cart().runSimulationIntoCart();
-    await expect.poll(() => cart().cart.items.length).toBe(1);
+    await shown(() => cart().cart.items.length).toBe(1);
     // A document without a body has no place for the link that saves a file.
     const { body } = document;
     body.remove();
     try { await expect(cart().exportSessionCart()).rejects.toThrow(TypeError); } finally { document.documentElement.append(body); }
-    await expect.poll(said).toMatch(/append/);
+    await shown(said).toMatch(/append/);
     expect(cart()).toMatchObject({ exportBundle: null, exportSatisfiesGuided: false });
     expect(cart().cart.items).toHaveLength(1);
     expect(saved).toEqual([]);
 
     await cart().exportSessionCart();
-    await expect.poll(() => cart().exportSatisfiesGuided).toBe(true);
+    await shown(() => cart().exportSatisfiesGuided).toBe(true);
     expect(said()).toBeNull();
     expect(saved).toHaveLength(1);
-  }, 120_000);
+  });
 
   it("is refused while the cart is empty, and that is taken back as soon as an analysis begins", async () => {
     await expect(cart().exportSessionCart()).rejects.toThrow(/cart/i);
-    await expect.poll(said).toMatch(/cart/i);
+    await shown(said).toMatch(/cart/i);
     let go: () => void = () => undefined;
     departure = new Promise((settle) => { go = settle; });
     const running = cart().runAnalysisIntoCart();
-    await expect.poll(said).toBeNull();
+    await shown(said).toBeNull();
     expect(get().isSimulating).toBe(true);
     go();
     await running;
-    await expect.poll(() => cart().cart.items.length).toBe(1);
-  }, 120_000);
+    await shown(() => cart().cart.items.length).toBe(1);
+  });
 });

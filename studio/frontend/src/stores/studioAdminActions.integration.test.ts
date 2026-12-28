@@ -81,7 +81,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 /** Signing in reads the operator's view as well; leave the session alone, so that a case shows what its own action read. */
 const signedInOnly = () => { useStudioStore.setState({ ...initial, authSession: get().authSession }, true); };
@@ -92,7 +92,7 @@ beforeEach(async () => {
   expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "alice" });
   signedInOnly();
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(() => {
   held = null;
@@ -133,14 +133,14 @@ describe("audit", () => {
     expect(calls()).toStrictEqual(["GET /api/studio/audit/status"]);
     expect(get().auditStatus).toMatchObject({ configured: true, healthy: false, sink_type: "jsonl" });
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("reads the last hundred audit records for an export", async () => {
     await get().loadAuditExport();
     expect(calls()).toStrictEqual([EXPORT]);
     expect(get().auditExport?.events.map((event) => event.principal_id)).toContain("alice");
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("archives the quarantine and refreshes the operator status, the jobs and the export", async () => {
     const { jobId } = await archiveQuarantine();
@@ -150,14 +150,14 @@ describe("audit", () => {
     expect(get().operatorStatus).not.toBeNull();
     expect(get().auditExport?.events.length).toBeGreaterThan(0);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("reads the retention plan for the archives to keep", async () => {
     await get().loadAuditQuarantineArchiveRetention(3);
     expect(calls()).toStrictEqual(["GET /api/studio/audit/quarantine/archive/retention?retain_latest=3"]);
     expect(get().auditArchiveRetention).toMatchObject({ retain_latest: 3 });
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("validates an archive against its manifest, and finds one that was changed", async () => {
     const { archive, manifest } = await archiveQuarantine();
@@ -167,7 +167,7 @@ describe("audit", () => {
     await get().validateAuditQuarantineArchive({ ...archive, archive_id: "another" }, manifest);
     expect(get().auditArchiveValidation?.valid).toBe(false);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("restores an archive and refreshes the operator status and the jobs", async () => {
     const { archive, manifest } = await archiveQuarantine();
@@ -180,7 +180,7 @@ describe("audit", () => {
     expect(jobIds()).toContain(get().auditArchiveRestore?.job_id);
     expect(get().operatorStatus).not.toBeNull();
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("restores nothing from an archive that was changed, and says the service's reason in words", async () => {
     const { archive, manifest } = await archiveQuarantine();
@@ -190,7 +190,7 @@ describe("audit", () => {
     await get().restoreAuditQuarantineArchive(changed, manifest);
     expect(get().auditError).toBe("The manifest belongs to another archive.");
     expect(get()).toMatchObject({ auditLoading: false, auditArchiveRestore: null });
-  }, 60_000);
+  });
 
   it("purges by the retention plan and reads the plan again", async () => {
     const { jobId: older } = await archiveQuarantine();
@@ -207,7 +207,7 @@ describe("audit", () => {
     expect(jobIds()).toContain(newest);
     expect(jobIds()).not.toContain(older);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 });
 
 describe("jobs, identities and the operator", () => {
@@ -220,7 +220,7 @@ describe("jobs, identities and the operator", () => {
     expect(get().jobStatus).not.toBeNull();
     expect(jobIds()).toContain(jobId);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("lists the service accounts and the browser users", async () => {
     await get().loadIdentityServiceAccounts();
@@ -228,7 +228,7 @@ describe("jobs, identities and the operator", () => {
     expect(get().identityServiceAccounts).toMatchObject([{ principal_id: "svc-1", roles: ["studio.viewer"] }]);
     expect(get().identityBrowserUsers.map((user) => user.username)).toEqual(expect.arrayContaining(["alice", "bob"]));
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("shows the operator status with the job list", async () => {
     const { jobId } = await archiveQuarantine();
@@ -239,7 +239,7 @@ describe("jobs, identities and the operator", () => {
     expect(get().operatorStatus).not.toBeNull();
     expect(jobIds()).toContain(jobId);
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
-  }, 60_000);
+  });
 
   it("changes an account in each way it can, and refreshes both lists and the audit export every time", async () => {
     const refreshed = sorted([ACCOUNTS, USERS, EXPORT]);
@@ -281,7 +281,7 @@ describe("jobs, identities and the operator", () => {
     expect(get().authSession?.authenticated).toBe(false);
     await get().loginBrowserUser("ada", second);
     expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "ada" });
-  }, 90_000);
+  });
 
   it("tells whether an account was changed: made, refused, made but no longer to be read, or too late for who asked", async () => {
     const own = { active: true, expires_at_utc: null, roles: ["studio.admin"] };
@@ -305,22 +305,22 @@ describe("jobs, identities and the operator", () => {
     let release: () => void = () => undefined;
     held = { path: "/api/studio/identity/browser-users/eve", until: new Promise((resolve) => { release = resolve; }) };
     const late = get().updateIdentityBrowserUser("eve", { ...own, active: false });
-    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    await expect.poll(() => held, { interval: 20 }).toBeNull();
     await get().logoutBrowserUser();
     release();
     expect(await late).toBe(false);
-  }, 90_000);
+  });
 
   it("drops an answer that arrives after the operator has signed out", async () => {
     let release: () => void = () => undefined;
     held = { path: "/api/studio/audit/export", until: new Promise((resolve) => { release = resolve; }) };
     const reading = get().loadAuditExport();
-    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    await expect.poll(() => held, { interval: 20 }).toBeNull();
     await get().logoutBrowserUser();
     release();
     await reading;
     expect(get()).toMatchObject({ auditExport: null, auditLoading: false });
-  }, 60_000);
+  });
 });
 
 it("gives the reason when the audit status cannot be read, which every reader may see", async () => {
@@ -331,12 +331,12 @@ it("gives the reason when the audit status cannot be read, which every reader ma
   expect(get().auditError).toMatch(/\S/);
   expect(get().auditError).not.toBe("Audit status check failed");
   expect(get()).toMatchObject({ auditStatus: null, auditLoading: false });
-}, 90_000);
+});
 
 it("asks for no compile bundle before anything was compiled", async () => {
   await get().exportCompileEvidenceBundle();
   expect(calls()).toStrictEqual([]);
-}, 60_000);
+});
 
 describe("a reader without the right to administer", () => {
   it.each([
@@ -366,5 +366,5 @@ describe("a reader without the right to administer", () => {
       auditArchiveValidation: null, auditArchiveRestore: null, auditArchivePurge: null, jobStatus: null,
       operatorStatus: null, identityServiceAccounts: [], identityBrowserUsers: [],
     });
-  }, 60_000);
+  });
 });

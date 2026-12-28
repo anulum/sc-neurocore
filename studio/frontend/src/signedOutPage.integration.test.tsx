@@ -55,12 +55,12 @@ beforeAll(async () => {
   dom.happyDOM.setURL(`${server.origin}/studio/`);
   await get().loginBrowserUser("alice", password);
   document.body.append(host);
-}, 120_000);
+});
 
 afterEach(async () => {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 120_000, interval: 50 }).toBe(false);
-}, 150_000);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
+});
 
 afterAll(async () => {
   root.unmount();
@@ -93,29 +93,29 @@ function holdAnswer(path: string): () => void {
 async function press(name: string): Promise<void> {
   const button = () => Array.from(host.querySelectorAll("button"))
     .find((item) => (item.getAttribute("aria-label") ?? item.textContent) === name && !item.disabled);
-  await expect.poll(button, { timeout: 60_000, interval: 50 }).toBeDefined();
+  await expect.poll(button, { interval: 50 }).toBeDefined();
   button()?.click();
 }
 
 it("shows nothing of the work from the moment they leave, whatever the service still answers", async () => {
   root.render(<StandaloneStudioPanel />);
-  await expect.poll(() => host.querySelector("header"), { timeout: 20_000 }).not.toBeNull();
-  await expect.poll(() => get().result, { timeout: 120_000, interval: 50 }).not.toBeNull();
+  await expect.poll(() => host.querySelector("header")).not.toBeNull();
+  await expect.poll(() => get().result, { interval: 50 }).not.toBeNull();
   await get().importCSV(Array.from({ length: 12 }, (_, i) => i - 60).join("\n"));
   expect(get().importedTrace).not.toBeNull();
   expect(host.querySelector("canvas")).not.toBeNull();
 
   const imported = holdAnswer(IMPORT);
   const late = get().importCSV(Array.from({ length: 12 }, (_, i) => i - 50).join("\n"));
-  await expect.poll(() => held.has(IMPORT), { timeout: 60_000, interval: 20 }).toBe(false);
+  await expect.poll(() => held.has(IMPORT), { interval: 20 }).toBe(false);
   const leave = holdAnswer(LOGOUT);
   await press("Logout browser session");
   await press("Close without saving");
-  await expect.poll(() => host.textContent, { timeout: 10_000, interval: 5 }).toBe("Signing out…");
+  await expect.poll(() => host.textContent, { interval: 5 }).toBe("Signing out…");
   expect(host.innerHTML).toBe('<p role="status">Signing out…</p>');
 
   // Neither an answer that comes late nor a key brings anything back or asks for anything.
-  await expect.poll(() => held.has(LOGOUT), { timeout: 60_000, interval: 20 }).toBe(false);
+  await expect.poll(() => held.has(LOGOUT), { interval: 20 }).toBe(false);
   requests.length = 0;
   imported();
   await late;
@@ -126,7 +126,7 @@ it("shows nothing of the work from the moment they leave, whatever the service s
 
   // The service has confirmed it, and still nothing is shown until the fresh page is there.
   leave();
-  await expect.poll(() => get().authSession?.authenticated, { timeout: 60_000, interval: 20 }).toBe(false);
+  await expect.poll(() => get().authSession?.authenticated, { interval: 20 }).toBe(false);
   await dom.happyDOM.waitUntilComplete();
   expect(host.textContent).toBe("Signing out…");
-}, 300_000);
+});

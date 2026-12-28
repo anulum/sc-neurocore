@@ -17,8 +17,8 @@ import { describeCharacterization } from "../viewDescriptions";
 import { drawCharacterizeView } from "./stateViews";
 
 let studio: CandidateTestServer | undefined;
-beforeAll(async () => { studio = await startCandidateTestServer(); }, 90_000);
-afterAll(async () => { await studio?.stop(); }, 10_000);
+beforeAll(async () => { studio = await startCandidateTestServer(); });
+afterAll(async () => { await studio?.stop(); });
 
 /**
  * Ask the service.
@@ -58,7 +58,7 @@ it("names the parameters of a real model that change its rate the most", async (
   expect(written[from + 5]).toBe(`the first 5 of ${String(tried.length)} tried; all are in the data table`);
   // The model declares others first.
   expect(tried.slice(0, 5).map(({ param }) => param)).not.toEqual(largest);
-}, 90_000);
+});
 
 it("says which parameters of a real model were not tried", async () => {
   const name = "BertramPhantomBurster";
@@ -78,4 +78,4 @@ it("says which parameters of a real model were not tried", async () => {
     .toContain(`not tried: ${String(untried.length)} more parameters; the data table names them`);
   expect(describeCharacterization(result).table.rows.filter(([, value]) => value === "not tried").map(([label]) => label))
     .toEqual(untried.map((param) => `Rate change for ${param}`));
-}, 90_000);
+});

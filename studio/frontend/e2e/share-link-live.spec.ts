@@ -7,6 +7,7 @@
 // SC-NeuroCore — Workbench share links in a fresh browser session
 
 import { expect, test, type Page } from "@playwright/test";
+import { hostTime } from "../src/hostTime";
 
 const model = "PerfectIntegratorNeuron";
 const input = { current: "17", duration: "120", protocol: "step" };
@@ -125,7 +126,8 @@ test("copy confirmation and a real simulation refusal keep their own lifetimes",
   await openWorkbench(page, `./#model=${modelName}`, modelName);
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1_000)));
+  // The page's clock runs on until the pause reaches it, and it cannot be paused at a time that has passed.
+  await page.clock.pauseAt(new Date(await page.evaluate((ahead) => Date.now() + ahead, hostTime(5_000))));
 
   const origin = new URL(page.url()).origin;
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
@@ -147,7 +149,7 @@ test("copy confirmation and a real simulation refusal keep their own lifetimes",
   expect(await response.json()).toMatchObject({ detail: { field: "seed", reason } });
   const rejection = page.getByRole("alert").filter({ hasText: reason });
   await expect(rejection).toBeVisible();
-  await expect(confirmation).toBeVisible({ timeout: 5_000 });
+  await expect(confirmation).toBeVisible();
 
   // Cross the first copy's deadline. The second confirmation and the refusal still belong here.
   await page.clock.runFor(451);

@@ -36,6 +36,8 @@ let stranger: CandidateTestServer | undefined;
 let gone = "";
 /** Every request that leaves the page, and when. */
 const requests: { line: string; at: number }[] = [];
+/** When the answer to each question about a job reached the page. */
+const answers: number[] = [];
 const scans: ModelScanJobSession[] = [];
 
 beforeAll(async () => {
@@ -49,13 +51,17 @@ beforeAll(async () => {
   stranger = await startCandidateTestServer();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
-    // The request is only noted; it leaves as it is.
+    // The request and its answer are only noted; both pass as they are.
     beforeAsyncRequest: ({ request }) => {
       requests.push({ line: `${request.method} ${new URL(request.url).pathname}`, at: performance.now() });
       return Promise.resolve();
     },
+    afterAsyncResponse: ({ request }) => {
+      if (request.method === "GET") answers.push(performance.now());
+      return Promise.resolve();
+    },
   };
-}, 120_000);
+});
 
 /**
  * Turn the page to a service.
@@ -68,7 +74,7 @@ function turnTo(origin: string | undefined): void {
 
 beforeEach(() => {
   turnTo(server?.origin);
-  requests.length = 0;
+  requests.length = answers.length = 0;
 });
 
 afterEach(async () => {
@@ -76,13 +82,13 @@ afterEach(async () => {
   turnTo(server?.origin);
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(opening, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await Promise.all([server?.stop(), stranger?.stop()]);
-}, 60_000);
+});
 
 /**
  * The least time that a wait can take. A timer counts from the start of the turn of the event loop it was set in, so on
@@ -98,6 +104,12 @@ const questions = () => requests.filter(({ line }) => line.startsWith("GET "));
 
 /** The times between them. */
 const waits = () => questions().slice(1).map(({ at }, n) => at - (questions()[n]?.at ?? 0));
+
+/** How long the page waited after each answer until it asked again; the time the service took is not in it. */
+const pauses = () => answers.flatMap((answered) => {
+  const next = questions().find(({ at }) => at > answered);
+  return next === undefined ? [] : [next.at - answered];
+});
 
 /**
  * Read an answer as the page does, and keep what it fails with.
@@ -160,7 +172,7 @@ describe("an analysis whose service cannot be reached for a while", () => {
 
   it("gets its result once the service answers again", async () => {
     const { running, states } = runAndLose((lost) => { if (lost === 3) turnTo(server?.origin); });
-    await expect.poll(() => states.filter(({ phase }) => phase === "unknown").length, { timeout: 30_000 }).toBe(3);
+    await expect.poll(() => states.filter(({ phase }) => phase === "unknown").length).toBe(3);
     const outcome = await running;
     if (!outcome.ok) throw new Error(outcome.error);
     expect(outcome.state).toMatchObject({ phase: "completed", error: null });
@@ -176,30 +188,30 @@ describe("an analysis whose service cannot be reached for a while", () => {
 
     // The first three questions were lost, and after each the page waited twice as long as before.
     for (const [n, wait] of [100, 200, 400].entries()) expect(waits()[n]).toBeGreaterThanOrEqual(atLeast(wait));
-  }, 60_000);
+  });
 
   it("ends when the service that answers does not know the job", async () => {
     const { running, states } = runAndLose((lost) => { if (lost === 2) turnTo(stranger?.origin); });
-    await expect.poll(() => states.at(-1)?.phase, { timeout: 30_000 }).toBe("failed");
+    await expect.poll(() => states.at(-1)?.phase).toBe("failed");
     expect(states.filter(({ phase }) => phase === "unknown")).toHaveLength(2);
     expect(await running).toMatchObject({ ok: false, stage: "session", state: { phase: "failed", result: null } });
     expect(states.at(-1)?.error).not.toContain("did not answer");
     const asked = requests.length;
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     expect(requests).toHaveLength(asked);
-  }, 60_000);
+  });
 
   it("is asked about as often as before once the service answers again", async () => {
     // This curve takes the service fifty times as long, so that it is asked for more than once after the loss.
     const { running } = runAndLose((lost) => { if (lost === 4) turnTo(server?.origin); },
       { ...curve, simulation: { ...curve.simulation, duration: 5_000 } });
-    await expect.poll(() => Math.min(...waits().slice(4)), { timeout: 60_000 }).toBeLessThan(atLeast(800));
+    await expect.poll(() => Math.min(...pauses())).toBeLessThan(atLeast(800));
     expect(waits()[3]).toBeGreaterThanOrEqual(atLeast(800));
     // Nobody needs the curve itself.
     const cancelled = await fetch(`${questions()[0]?.line.replace("GET ", "") ?? ""}/cancel`, { method: "POST" });
     expect(cancelled.ok).toBe(true);
     expect(await running).toMatchObject({ ok: false, state: { phase: "cancelled" } });
-  }, 120_000);
+  });
 
   it("says in the status bar why it takes so long, and shows its curve in the end", async () => {
     const said: string[] = [], errors = new Set<string | null>();
@@ -211,9 +223,9 @@ describe("an analysis whose service cannot be reached for a while", () => {
     try {
       useStudioStore.setState({ sourceMode: "ode" });
       const running = useStudioStore.getState().runFICurve();
-      await expect.poll(() => requests.some(({ line }) => line.startsWith("GET /api/")), { timeout: 60_000 }).toBe(true);
+      await expect.poll(() => requests.some(({ line }) => line.startsWith("GET /api/"))).toBe(true);
       turnTo(gone);
-      await expect.poll(() => said.at(-1), { timeout: 60_000 }).toBe("f-I curve (state not known, asking again)");
+      await expect.poll(() => said.at(-1)).toBe("f-I curve (state not known, asking again)");
       turnTo(server?.origin);
       await running;
     } finally { stop(); }
@@ -222,7 +234,7 @@ describe("an analysis whose service cannot be reached for a while", () => {
     const { error, fiResult, isSimulating } = useStudioStore.getState();
     expect([error, isSimulating]).toEqual([null, false]);
     expect(fiResult?.currents.length).toBeGreaterThan(1);
-  }, 120_000);
+  });
 });
 
 describe("a catalogue scan whose service cannot be reached for a while", () => {
@@ -250,7 +262,7 @@ describe("a catalogue scan whose service cannot be reached for a while", () => {
       else if (lost === 0 && state.jobId !== null) turnTo(gone);
     });
     await session.startScan();
-    await expect.poll(() => phases.slice(phases.lastIndexOf("unknown") + 1).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await expect.poll(() => phases.slice(phases.lastIndexOf("unknown") + 1).length).toBeGreaterThan(0);
     expect(lost).toBe(3);
     const after = phases.lastIndexOf("unknown") + 1;
     expect(["pending", "running", "completed"]).toContain(phases[after]);
@@ -259,8 +271,8 @@ describe("a catalogue scan whose service cannot be reached for a while", () => {
     expect(requests.filter(({ line }) => line.startsWith("POST "))).toHaveLength(1);
     // It is asked about less and less often while it is away, and as often as before once it is back.
     for (const [n, wait] of [100, 200, 400].entries()) expect(waits()[n]).toBeGreaterThanOrEqual(atLeast(wait));
-    await expect.poll(() => Math.min(...waits().slice(3)), { timeout: 60_000 }).toBeLessThan(atLeast(400));
-  }, 90_000);
+    await expect.poll(() => Math.min(...pauses())).toBeLessThan(atLeast(400));
+  });
 
   it("ends when the service that answers does not know the job", async () => {
     const phases: string[] = [];
@@ -269,10 +281,10 @@ describe("a catalogue scan whose service cannot be reached for a while", () => {
       if (jobId !== null && phase !== "failed") turnTo(phase === "unknown" ? stranger?.origin : gone);
     });
     await session.startScan();
-    await expect.poll(() => phases.at(-1), { timeout: 60_000 }).toBe("failed");
+    await expect.poll(() => phases.at(-1)).toBe("failed");
     expect(phases).toContain("unknown");
     expect(session.getState().error).not.toContain("did not answer");
-  }, 90_000);
+  });
 });
 
 describe("what the reader is told", () => {

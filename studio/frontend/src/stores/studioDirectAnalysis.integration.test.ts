@@ -56,7 +56,7 @@ beforeAll(async () => {
       posts.push({ path: new URL(request.url).pathname, body: JSON.parse(await request.clone().text()) as Record<string, unknown> });
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(origin);
@@ -71,9 +71,9 @@ afterEach(async () => {
   // A changed setting starts a run a moment later; let it start and end inside its own case.
   dom.happyDOM.setURL(origin);
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -134,7 +134,7 @@ describe.each(cases)("%s", (action, field, path) => {
     expect(complete()).toBe(true);
     expect(get()[field]).not.toBe(first);
     expect(get()).toMatchObject({ error: null, isSimulating: false });
-  }, 90_000);
+  });
 
   it.each([["success", () => origin], ["failure", () => gone]] as const)("drops a %s that arrives after the source changed", async (_, address) => {
     dom.happyDOM.setURL(address());
@@ -145,7 +145,7 @@ describe.each(cases)("%s", (action, field, path) => {
     expect(get()[field]).toBeNull();
     expect(get()).toMatchObject({ error: null, isSimulating: false });
     expect(complete()).toBe(false);
-  }, 60_000);
+  });
 
   it("refuses a step that is no number without asking the service", async () => {
     useStudioStore.setState({ dt: Number.NaN });
@@ -175,14 +175,14 @@ describe("the ranges of a phase plane", () => {
     expect(posts[0]?.body).toMatchObject({ ranges: {
       v: roomAround(Math.min(...v), Math.max(...v), PHASE_ROOM), w: roomAround(Math.min(...w), Math.max(...w), PHASE_ROOM),
     } });
-  }, 60_000);
+  });
 
   it("are the fixed ones once the run no longer belongs to the settings", async () => {
     await simulated();
     useStudioStore.setState({ duration: 60 });
     await get().runNullclines();
     expect(posts[0]?.body).toMatchObject({ ranges: { v: [-80, 40], w: [-2, 2] } });
-  }, 60_000);
+  });
 
   // The service sends no run like these three, so the run on screen is given them directly.
   it.each([
@@ -194,7 +194,7 @@ describe("the ranges of a phase plane", () => {
     expect(posts).toStrictEqual([]);
     expect(get().error).toContain(words);
     expect(get().isSimulating).toBe(false);
-  }, 60_000);
+  });
 
   it("are read from more samples than a call takes as arguments", async () => {
     const result = await simulated();
@@ -202,7 +202,7 @@ describe("the ranges of a phase plane", () => {
     useStudioStore.setState({ result: { ...result, states: { ...result.states, v } } });
     await get().runNullclines();
     expect(posts[0]?.body).toMatchObject({ ranges: { v: roomAround(0, 199_999, PHASE_ROOM) } });
-  }, 60_000);
+  });
 
   it("need initial values for two variables, which is said without asking the service", async () => {
     useStudioStore.setState({ odeInit: { v: 0 } });
@@ -229,7 +229,7 @@ it.each([["answered", () => origin], ["failed", () => gone]] as const)(
     await pending;
     expect(get().error).toContain("NaN");
     expect(get()).toMatchObject({ isSimulating: false, analysisExperimentKey: null });
-  }, 60_000);
+  });
 
 describe("the number format", () => {
   it("is sent with the comparison and recorded with its result", async () => {
@@ -239,7 +239,7 @@ describe("the number format", () => {
     expect(posts.find((post) => post.path === "/api/precision")?.body).toMatchObject({ q_format: "Q16.16" });
     expect(JSON.parse(get().analysisExperimentKey ?? "null")).toMatchObject({ qFormat: "Q16.16" });
     expect(complete()).toBe(true);
-  }, 60_000);
+  });
 
   it("withdraws the completion of a comparison made in another one, and keeps its plot", async () => {
     await get().runPrecision();
@@ -252,7 +252,7 @@ describe("the number format", () => {
     expect(get().precResult).toBe(plotted);
     get().setModelQFormat(format);
     expect(complete()).toBe(true);
-  }, 60_000);
+  });
 
   it.each([["success", () => origin], ["failure", () => gone]] as const)(
     "drops a comparison's %s once another one was chosen", async (_, address) => {
@@ -262,7 +262,7 @@ describe("the number format", () => {
       await pending;
       expect(get()).toMatchObject({ precResult: null, error: null, isSimulating: false });
       expect(complete()).toBe(false);
-    }, 60_000);
+    });
 
   it("does not concern a frequency response", async () => {
     const pending = get().runFreqResponse();
@@ -270,7 +270,7 @@ describe("the number format", () => {
     await pending;
     expect(get().error).toBeNull();
     expect(complete()).toBe(true);
-  }, 60_000);
+  });
 
   it("is not excused by an older frequency plot", async () => {
     await get().runFreqResponse();
@@ -281,7 +281,7 @@ describe("the number format", () => {
     await get().runPrecision();
     expect(get().error).toBeNull();
     expect(complete()).toBe(true);
-  }, 60_000);
+  });
 });
 
 // This model counts its step in seconds, so a run at a step of 0.01 has 10 ms between its samples, whether one has told or not.
@@ -304,4 +304,4 @@ it.each([
   if (typeof sweep !== "number") throw new Error(`No sweep was asked for: ${String(get().error)}`);
   expect(sweep).toBeLessThanOrEqual(limit);
   expect(sweep).toBeGreaterThan(limit * 0.99);
-}, 60_000);
+});

@@ -83,7 +83,13 @@ async function pass(held: Hold[], request: { method: string; url: string }): Pro
  * @param seen - Whether it does.
  */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 60_000, interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
+}
+
+/** Give what was let go time to reach the page: at least until a question asked after it is answered. */
+async function arrives(): Promise<void> {
+  await (await fetch("/api/health")).text();
+  await new Promise((settle) => { setTimeout(settle, 200); });
 }
 
 /** The button of the page with a text, if it has one. */
@@ -199,7 +205,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 90_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -207,7 +213,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-}, 30_000);
+});
 
 afterEach(async () => {
   session = undefined;
@@ -219,7 +225,7 @@ afterEach(async () => {
   host.remove();
   saved.length = 0;
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
@@ -227,13 +233,13 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server.stop();
-}, 60_000);
+});
 
 describe.each(FILES)("$file", ({ name, line, offer, ask, told }) => {
   it("is saved for a person who stays, and for nobody else", async () => {
     await offer();
     await ask();
-    await expect.poll(() => saved, { timeout: 30_000 }).toEqual([name]);
+    await expect.poll(() => saved).toEqual([name]);
     const before = told();
 
     // Asked for before the sign-out, and ready during it.
@@ -247,14 +253,14 @@ describe.each(FILES)("$file", ({ name, line, offer, ask, told }) => {
     await ask();
     await late.reached;
     late.release();
-    await new Promise((settle) => { setTimeout(settle, 200); });
+    await arrives();
     expect(saved).toEqual([name]);
     expect(told()).toBe(before);
 
     goodbye.release();
     await dom.happyDOM.waitUntilComplete();
     expect(saved).toEqual([name]);
-  }, 180_000);
+  });
 
   it("that cannot be had is told to a person who stays, and to nobody else", async () => {
     /** Ask for the file where nobody answers. */
@@ -271,7 +277,7 @@ describe.each(FILES)("$file", ({ name, line, offer, ask, told }) => {
     const departure = await lose();
     const goodbye = await leave();
     departure.release();
-    await new Promise((settle) => { setTimeout(settle, 200); });
+    await arrives();
     expect(told()).toBe(before);
     goodbye.release();
     await dom.happyDOM.waitUntilComplete();
@@ -281,9 +287,9 @@ describe.each(FILES)("$file", ({ name, line, offer, ask, told }) => {
     await get().loginBrowserUser("alice", password);
     await offer();
     (await lose()).release();
-    await expect.poll(told, { timeout: 30_000 }).toMatch(/ECONNREFUSED/);
+    await expect.poll(told).toMatch(/ECONNREFUSED/);
     expect(saved).toEqual([]);
-  }, 180_000);
+  });
 });
 
 it.each(FILES.slice(-1))("$file asked for before a sign-out the service never hears of is nobody's, and the next person gets theirs", async ({ name, line, offer, ask }) => {
@@ -304,8 +310,8 @@ it.each(FILES.slice(-1))("$file asked for before a sign-out the service never he
   await get().loginBrowserUser("alice", password);
   await offer();
   await ask();
-  await expect.poll(() => saved, { timeout: 30_000 }).toEqual([name]);
-}, 120_000);
+  await expect.poll(() => saved).toEqual([name]);
+});
 
 describe("the evidence cart", () => {
   /** Put a run into the cart of the page. */
@@ -314,7 +320,8 @@ describe("the evidence cart", () => {
     root.render(<Cart />);
     await shows(() => session?.cart.items.length === 0);
     await session?.runSimulationIntoCart();
-    await expect.poll(() => [session?.error, session?.cart.items.length]).toEqual([null, 1]);
+    await expect.poll(() => [session?.error, session?.cart.items.length])
+      .toEqual([null, 1]);
   }
 
   it("is saved for a person who stays, and for nobody else", async () => {
@@ -335,7 +342,7 @@ describe("the evidence cart", () => {
     expect(saved).toHaveLength(1);
     expect(session?.exportBundle).toBe(bundle);
     expect(session?.error).toBeNull();
-  }, 180_000);
+  });
 
   it("that is empty is refused with a reason to a person who stays, and nobody else is told", async () => {
     root.render(<Cart />);
@@ -347,7 +354,8 @@ describe("the evidence cart", () => {
     await dom.happyDOM.waitUntilComplete();
 
     await expect(session?.exportSessionCart()).rejects.toThrow(/cart/i);
-    await expect.poll(() => host.querySelector('[role="alert"]')?.textContent).toMatch(/cart/i);
+    await expect.poll(() => host.querySelector('[role="alert"]')?.textContent)
+      .toMatch(/cart/i);
     expect(saved).toEqual([]);
-  }, 60_000);
+  });
 });

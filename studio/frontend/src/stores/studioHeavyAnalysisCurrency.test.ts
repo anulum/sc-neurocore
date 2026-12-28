@@ -58,7 +58,7 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 120_000);
+});
 
 beforeEach(async () => {
   submitted.length = 0;
@@ -66,7 +66,7 @@ beforeEach(async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
   get().setSourceMode("ode");
   await settle();
-}, 90_000);
+});
 
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
@@ -79,7 +79,7 @@ afterEach(async () => {
   } finally {
     useStudioStore.setState(initial, true);
   }
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -96,7 +96,7 @@ function complete(): boolean {
 /** Let a run that a change scheduled start, then wait until the Studio is idle again. */
 async function settle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -163,7 +163,7 @@ it.each(["failed", "cancelled", "timed_out"] as const)("does not relabel old res
   const pendingComplete = complete();
   if (status === "cancelled") {
     // An operator cancels the running job through the service's own route.
-    await expect.poll(() => lastJob, { timeout: 30_000, interval: 20 }).not.toBe("");
+    await expect.poll(() => lastJob, { interval: 20 }).not.toBe("");
     const cancel = await fetch(`${server?.origin ?? ""}/api/studio/jobs/${lastJob}/cancel`, {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}",
     });
@@ -179,7 +179,7 @@ it.each(["failed", "cancelled", "timed_out"] as const)("does not relabel old res
   dom.happyDOM.setURL(server?.origin ?? "");
   await get().runFICurve();
   expect(complete()).toBe(true);
-}, 180_000);
+});
 
 it("withdraws completion on a stale sweep choice without submitting", async () => {
   get().setSweepParam("tau_m");
@@ -195,7 +195,7 @@ it("withdraws completion on a stale sweep choice without submitting", async () =
   expect(get().analysisExperimentKey).toBeNull();
   expect(get().fiResult).toBe(oldResult);
   expect(complete()).toBe(false);
-}, 180_000);
+});
 
 /** Settings the experiment key refuses, written through the store's own actions, and the refusal the reader sees. */
 const UNSEALABLE = [
@@ -218,7 +218,7 @@ it.each(UNSEALABLE)("reports %s and submits nothing", async (_, write, refusal) 
   // The earlier curve stays on screen but no longer counts as this experiment's completed analysis.
   expect(get().analysisExperimentKey).toBeNull();
   expect(get().fiResult).toBe(oldResult);
-}, 180_000);
+});
 
 it.each(UNSEALABLE)("ends a running analysis with the refusal of %s", async (_, write, refusal) => {
   const admitted = holdAdmission();
@@ -231,7 +231,7 @@ it.each(UNSEALABLE)("ends a running analysis with the refusal of %s", async (_, 
   expect(get().isSimulating).toBe(false);
   expect(get().analysisExperimentKey).toBeNull();
   expect(get().fiResult).toBeNull();
-}, 180_000);
+});
 
 it.each(["completed", "failed"] as const)("does not land a late %s analysis on a different source", async (status) => {
   if (status === "failed") await writeFailingEquation();
@@ -246,7 +246,7 @@ it.each(["completed", "failed"] as const)("does not land a late %s analysis on a
   expect(get().isSimulating).toBe(false);
   expect(complete()).toBe(false);
   expect(get().error).toBeNull();
-}, 180_000);
+});
 
 it("attests the heatmap itself and withdraws it on a failed rerun", async () => {
   get().setSweepParam("tau_m");
@@ -264,4 +264,4 @@ it("attests the heatmap itself and withdraws it on a failed rerun", async () => 
   expect(await jobStatus(server)).toBe("failed");
   expect(get().heatmapExperimentKey).toBeNull();
   expect(get().heatmapResult).toBe(old);
-}, 180_000);
+});

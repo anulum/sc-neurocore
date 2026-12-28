@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import { serviceJobSeconds } from "../src/hostTime";
 
 const REPOSITORY = resolve(import.meta.dirname, "../../..");
 
@@ -52,7 +53,10 @@ async function serviceWithoutPages(): Promise<{ origin: string; carry: (page: st
   const service: ChildProcess = spawn("python", ["-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
     "--host", "127.0.0.1", "--port", String(port), "--log-level", "warning"], {
     cwd: root, stdio: "ignore",
-    env: { ...process.env, PYTHONPATH: join(root, "src"), PYTHONDONTWRITEBYTECODE: "1", SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects") },
+    env: {
+      ...process.env, PYTHONPATH: join(root, "src"), PYTHONDONTWRITEBYTECODE: "1", SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"),
+      SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
+    },
   });
   const ended = new Promise<void>((accept) => { service.once("exit", () => { accept(); }); });
   const carry = async (page: string): Promise<void> => {
@@ -61,7 +65,7 @@ async function serviceWithoutPages(): Promise<{ origin: string; carry: (page: st
   };
   const stop = async (): Promise<void> => { service.kill("SIGTERM"); await ended; await rm(root, { recursive: true }); };
   try {
-    await expect.poll(() => fetch(`${origin}/api/health`).then((answer) => answer.status, () => 0), { timeout: 120_000 }).toBe(200);
+    await expect.poll(() => fetch(`${origin}/api/health`).then((answer) => answer.status, () => 0)).toBe(200);
   } catch (failure) { await stop(); throw failure; }
   return { origin, carry, stop };
 }
@@ -82,7 +86,7 @@ async function choose(page: Page, name: string): Promise<void> {
 test("a model's reference page is shown, or the reader learns why there is none", async ({ page, request }) => {
   await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");
-  await expect(page.getByText(/^\d+\/\d+ models$/)).toBeVisible();
+  await expect(page.getByText(/^\d+\/[1-9]\d* models$/)).toBeVisible();
   const section = page.getByRole("button", { name: "Reference documentation", exact: true });
   const shown = page.getByRole("region", { name: "Reference documentation of AdExNeuron" });
   const missing = page.getByText("No reference page for this model yet.");

@@ -9,6 +9,7 @@
 import { isAbsolute } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
+import { hostTime, serviceJobSeconds } from "./src/hostTime.ts";
 
 /**
  * Return a port from the environment, refusing anything that is not one.
@@ -48,14 +49,14 @@ export default defineConfig({
   testMatch: "event-training-live.spec.ts",
   // A shared workstation can be heavily loaded; the budget is for the
   // boundary, not for the host's spare capacity.
-  timeout: 900_000,
-  expect: { timeout: 60_000 },
+  timeout: hostTime(900_000),
+  expect: { timeout: hostTime(120_000) },
   fullyParallel: false,
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
   outputDir: `${eventRoot}/playwright`,
   use: {
-    actionTimeout: 30_000,
+    actionTimeout: hostTime(120_000),
     baseURL: `${uiOrigin}/studios/sc-neurocore/`,
     trace: "retain-on-failure",
   },
@@ -71,9 +72,10 @@ export default defineConfig({
       env: {
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
+        SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${apiOrigin}/api/health`,
     },
     {
@@ -82,7 +84,7 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_API_ORIGIN: apiOrigin,
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${uiOrigin}/studios/sc-neurocore/`,
     },
   ],

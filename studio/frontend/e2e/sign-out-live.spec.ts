@@ -189,7 +189,7 @@ async function importTrace(page: Page, samples: readonly number[]): Promise<void
 test("an imported trace goes with its person, also one whose answer comes while they leave", async ({ page }) => {
   // The run that the page starts by itself is refused when it leaves before the sign-in, as it does on a warm service.
   await page.getByRole("group", { name: "Simulate" }).getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
   expect(await importedPoints(page)).toBe(0);
   await importTrace(page, Array.from({ length: 1000 }, (_, i) => 40 * Math.sin(i / 50) - 20));
   await expect.poll(() => importedPoints(page)).toBeGreaterThan(100);
@@ -233,7 +233,7 @@ test("an imported trace goes with its person, also one whose answer comes while 
   // The next person sees their own run, also when it is drawn again.
   await signIn(page, "bob");
   await page.getByRole("group", { name: "Simulate" }).getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
   expect(await importedPoints(page)).toBe(0);
   await page.getByRole("tab", { name: "f-I curve", exact: true }).click();
   await page.getByRole("tab", { name: "Trace", exact: true }).click();

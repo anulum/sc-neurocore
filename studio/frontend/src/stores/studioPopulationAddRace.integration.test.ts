@@ -60,7 +60,7 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   sent.length = 0;
@@ -74,7 +74,7 @@ afterEach(async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -111,7 +111,7 @@ describe("Studio population adds", () => {
     expect(sent.map((add) => add.x)).toStrictEqual([100, 300]);
     expect(get().graphPopulations.map((population) => population.label)).toStrictEqual(["Exc 0", "Exc 1"]);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 
   it("does not spend a label on an add that fails", async () => {
     const departure = gate();
@@ -128,5 +128,5 @@ describe("Studio population adds", () => {
       ["stopped", "Inh 0"], ["live", "Inh 0"],
     ]);
     expect(get().graphPopulations.map((population) => population.label)).toStrictEqual(["Inh 0"]);
-  }, 60_000);
+  });
 });

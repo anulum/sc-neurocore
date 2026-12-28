@@ -20,6 +20,7 @@ import { useStudioStore } from "./stores/studio";
 import type { StudioState, ViewTab } from "./stores/studioTypes";
 import { freshEquationWork, settledEquationsState } from "./studioEquationWork";
 import { withdrawnRunText } from "./withdrawnRuns";
+import { hostTime } from "./hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -42,7 +43,7 @@ beforeAll(async () => {
   gone = stopped.origin;
   await stopped.stop();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 180_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -57,7 +58,7 @@ beforeEach(() => {
 /** Wait until nothing runs any more, and nothing waits for its turn. */
 async function idle(): Promise<void> {
   await act(async () => {
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 200_000, interval: 25 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: hostTime(200_000), interval: 25 }).toBe(false);
   });
 }
 
@@ -66,13 +67,13 @@ afterEach(async () => {
   act(() => { root.unmount(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 220_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   dom.happyDOM.setURL(original.url);
   await Promise.all([server?.stop(), hurried?.stop()]);
-}, 60_000);
+});
 
 const region = () => host.querySelector('[data-testid="withdrawn-run"]');
 const said = () => region()?.textContent;
@@ -137,7 +138,7 @@ it.each<Run>([
   expect(get()[result]).not.toBeNull();
   expect(region()).toBe(status);
   expect(said()).toBe("");
-}, 300_000);
+});
 
 it("names the run of each view, and what the phase plane adds to the simulation", () => {
   expect(withdrawnRunText("characterize")).toBe(
@@ -159,7 +160,7 @@ it("says so of a run that the service never answered, instead of the refusal of 
   await idle();
   expect(get().error).not.toBeNull();
   expect(said()).toBe("");
-}, 150_000);
+});
 
 it("says so of an analysis that runs as a job, and says why instead when the settings cannot be sent at all", async () => {
   dom.happyDOM.setURL(hurried?.origin ?? "");
@@ -177,7 +178,7 @@ it("says so of an analysis that runs as a job, and says why instead when the set
   expect(get()).toMatchObject({ fiResult: null, withdrawnRuns: [] });
   expect(get().error).toContain("NaN");
   expect(said()).toBe("");
-}, 150_000);
+});
 
 it("says it of each view on its own, and nothing once another experiment is open", async () => {
   act(() => { void get().runFreqResponse(); });
@@ -191,7 +192,7 @@ it("says it of each view on its own, and nothing once another experiment is open
   await idle();
   act(() => { get().setActiveTab("freq"); });
   expect([get().withdrawnRuns, said()]).toEqual([[], ""]);
-}, 150_000);
+});
 
 it("tells another person at the page nothing of a network somebody else had run", async () => {
   await act(async () => { await population(); });
@@ -202,14 +203,14 @@ it("tells another person at the page nothing of a network somebody else had run"
     expect(get()).toMatchObject({ error: null, graphSimResult: null, pipelineResult: null, pipelineRunning: false, withdrawnRuns: [] });
     act(() => { useStudioStore.setState({ authSession: null }); });
   }
-}, 150_000);
+});
 
 it("says so on the page above the view, and not above the recordings", async () => {
   // The page opens with a model, as it does for a reader; the editor of the equations is not part of this.
   act(() => { useStudioStore.setState(initial, true); });
   await act(async () => { root.render(<App />); await Promise.resolve(); });
   await act(async () => {
-    await expect.poll(() => get().capabilities.length > 0 && get().modelDetail !== null, { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => get().capabilities.length > 0 && get().modelDetail !== null).toBe(true);
   });
   await idle();
   expect(get()).toMatchObject({ error: null, selectedModelName: get().modelDetail?.name });
@@ -226,4 +227,4 @@ it("says so on the page above the view, and not above the recordings", async () 
   expect([host.querySelector("main")?.getAttribute("role"), region()]).toEqual(["region", null]);
   act(() => { recordings?.click(); });
   expect(said()).toBe(withdrawnRunText("characterize"));
-}, 150_000);
+});

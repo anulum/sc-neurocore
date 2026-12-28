@@ -16,6 +16,7 @@ import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { parseStudioJson } from "../studioJson";
 import { studioProjectSaveState } from "../studioProjectState";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -48,7 +49,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   await get().loadPresets();
@@ -63,14 +64,14 @@ beforeEach(async () => {
  */
 async function idle(state = get): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => state().isSimulating || state().simulationQueued, { timeout: 240_000, interval: 25 }).toBe(false);
+  await expect.poll(() => state().isSimulating || state().simulationQueued, { timeout: hostTime(240_000), interval: 25 }).toBe(false);
 }
 
 afterEach(async () => {
   held = null;
   await idle();
   useStudioStore.setState(initial, true);
-}, 300_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -190,7 +191,7 @@ describe("the library", () => {
         expect({ id, before, stored: storedBy(used) }).toEqual({ id, before, stored });
       }
     }
-  }, 1_800_000);
+  }, hostTime(1_800_000));
 });
 
 describe("the examples", () => {
@@ -233,7 +234,7 @@ describe("the examples", () => {
       expect(compared).toMatchObject(example.suggested_view === "precision" ? [{ ...wanted, q_format: "Q8.8" }] : []);
     }
     expect(ran).toBeGreaterThanOrEqual(16);
-  }, 900_000);
+  }, hostTime(900_000));
 
   it("keep the run settings that the reader edits while their model is loading, in their first run too", async () => {
     const { arrived, letGo } = holdAnswer("/api/models/HodgkinHuxleyNeuron");
@@ -265,7 +266,7 @@ describe("the examples", () => {
     await third;
     expect(settingsShown()).toEqual({ current: 15, duration: 200, protocol: "ramp", seed: 7 });
     expect(ownRuns()[0]).toMatchObject({ current: 15, duration: 200, protocol: "ramp", seed: 7 });
-  }, 120_000);
+  });
 
   it("keep the frequency and the trial that the reader sets while they are loading, and else bring those of a fresh page", async () => {
     for (const id of ["threshold", "refractory"]) {
@@ -280,7 +281,7 @@ describe("the examples", () => {
       await get().loadPreset(id);
       expect({ id, frequencyHz: get().frequencyHz, trial: get().trial }).toEqual({ id, frequencyHz: 10, trial: "replay" });
     }
-  }, 120_000);
+  });
 
   it("keep the run settings that the reader edits during their first run", async () => {
     const { arrived, letGo } = holdAnswer("/api/models/simulate");
@@ -294,7 +295,7 @@ describe("the examples", () => {
     expect(settingsShown()).toEqual({ current: 9, duration: 150, protocol: "pulse", seed: null });
     expect(settingsOfTheRun()).toEqual({ current: 9, duration: 150, protocol: "pulse" });
     expect(runs().map(({ current, duration }) => [current, duration])).toEqual([[20, 100], [9, 150]]);
-  }, 120_000);
+  });
 
   it("bring their own step, unless it is that of the equations that the reader has just set", async () => {
     await get().selectModel("AdExNeuron");
@@ -322,7 +323,7 @@ describe("the examples", () => {
     await third;
     expect(get().dt).toBe(get().modelDetail?.dt);
     expect(get().dt).not.toBe(0.03);
-  }, 180_000);
+  });
 
   it.each<[string, () => void, () => unknown, unknown]>([
     ["the equations", () => { get().setEquations(["dv/dt = -v / 7 + I"]); }, () => get().equations, ["dv/dt = -v / 7 + I"]],
@@ -351,7 +352,7 @@ describe("the examples", () => {
     expect(get().exampleWaiting).toEqual({ kind: "example", id: "chaos", title: "Chaotic Spiking" });
     await get().loadPreset("chaos", true);
     expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "ChialvoMapNeuron", experimentOpenNotice: null, exampleWaiting: null });
-  }, 120_000);
+  });
 
   it.each<[string, () => void, () => unknown, unknown]>([
     ["a parameter of the model", () => { get().setModelParam("tau_w", 77); }, () => get().modelParams.tau_w, 77],
@@ -370,7 +371,7 @@ describe("the examples", () => {
     expect(get().selectedModelName).toBe("AdExNeuron");
     // Without the list of examples, the page has only the name that it asked for.
     expect(get().experimentOpenNotice).toContain('The experiment "chaos" was not opened');
-  }, 120_000);
+  });
 
   it("are not analysed when the service refuses to run them, and the refusal stays", async () => {
     const { arrived, letGo } = holdAnswer("/api/models/HodgkinHuxleyNeuron");
@@ -384,7 +385,7 @@ describe("the examples", () => {
     expect(get().error).toBeTruthy();
     await idle();
     expect(asked.filter(({ path }) => path.startsWith("/api/analysis"))).toEqual([]);
-  }, 120_000);
+  });
 });
 
 describe("another experiment", () => {
@@ -437,10 +438,10 @@ describe("another experiment", () => {
 
     await get().selectModel("LapicqueNeuron");
     get().runCharacterize();
-    await expect.poll(() => get().charResult, { timeout: 90_000 }).not.toBeNull();
+    await expect.poll(() => get().charResult).not.toBeNull();
     await get().selectModel("AdExNeuron");
     expect(get().charResult).toBeNull();
-  }, 400_000);
+  });
 
   it("is not begun by choosing the source that is already open", async () => {
     await get().loadPreset("threshold");
@@ -448,5 +449,5 @@ describe("another experiment", () => {
     expect(result).not.toBeNull();
     get().setSourceMode("ode");
     expect(get().result).toBe(result);
-  }, 60_000);
+  });
 });

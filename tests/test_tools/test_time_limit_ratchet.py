@@ -159,13 +159,18 @@ page.setDefaultTimeout(300);
 page.goto(url, {timeout: 2}); // expires: simulate interruption
 test.setTimeout(45_000);
 const deadline = Date.now() + 20;
+beforeAll(start, 3_000);
+afterEach(async () => {
+  await stop();
+}, 500);
+afterAll(stop);
 """,
         encoding="utf-8",
     )
     git(tmp_path, "add", ".")
     report = run(tmp_path, 1)
-    assert "8 unscaled limits, 1 explained" in report
-    for row in (1, 4, 5, 6, 7, 8, 10, 11):
+    assert "10 unscaled limits, 1 explained" in report
+    for row in (1, 4, 5, 6, 7, 8, 10, 11, 12, 15):
         assert f"job.test.tsx:{row}:" in report
     page.write_text(
         """const LIMIT = hostTime(20);
@@ -173,6 +178,7 @@ test("timeout: 3", () => {}, LIMIT);
 setTimeout(settle, 20);
 await page.waitForTimeout(50);
 vi.waitFor(() => value, {interval: 10, timeout: hostTime(40)});
+beforeEach(start, hostTime(3_000));
 """,
         encoding="utf-8",
     )

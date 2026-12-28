@@ -38,12 +38,12 @@ beforeAll(async () => {
       return undefined;
     },
   };
-}, 90_000);
+});
 
 /** Wait until nothing runs any more, and nothing is about to. */
 async function idle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
 }
 
 /** Open a model whose step of 0.0005 s lasts half a millisecond. */
@@ -53,13 +53,13 @@ beforeEach(async () => {
   expect(get().modelDetail?.clock?.unit).toBe("s");
   useStudioStore.setState({ dt: 0.0005, duration: 20, current: 1 });
   asked.length = 0;
-}, 90_000);
+});
 
 afterEach(async () => {
   await idle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -81,7 +81,7 @@ describe("with a model whose step is in seconds", () => {
     await get().validateGraphAction();
     expect(last("/api/graph/validate")).toMatchObject({ dt: 0.5, duration: 20 });
     expect(get().graphErrors).toEqual([]);
-  }, 90_000);
+  });
 
   it("a new connection gets the weight that suits the step of the network", async () => {
     await get().addPopulation("excitatory");
@@ -93,7 +93,7 @@ describe("with a model whose step is in seconds", () => {
     await get().addProjection(second, first);
     expect(inSeconds).toBeGreaterThan(0);
     expect(get().graphProjections[1]?.weight).toBe(inSeconds);
-  }, 90_000);
+  });
 
   it("a file of a network sets its own step, and Undo gives back the one before, whatever is open by then", async () => {
     await get().addPopulation("excitatory");
@@ -111,7 +111,7 @@ describe("with a model whose step is in seconds", () => {
     useStudioStore.setState({ sourceMode: "ode" });
     get().undoGraphEdit();
     expect(get().dt).toBe(0.5);
-  }, 90_000);
+  });
 
   it("a result of a network goes when its step becomes another time, though its number stays", async () => {
     await get().addPopulation("excitatory");
@@ -119,14 +119,14 @@ describe("with a model whose step is in seconds", () => {
     expect(get().graphSimResult).not.toBeNull();
     useStudioStore.setState({ sourceMode: "ode" });
     expect(get().graphSimResult).toBeNull();
-  }, 90_000);
+  });
 
   it("samples without a time are as far apart as those of the run beside them", async () => {
     await get().runSimulation();
     expect(get().result?.dt).toBe(0.5);
     await get().importCSV(Array.from({ length: 12 }, (_, i) => i - 60).join("\n"));
     expect(get().importedTrace?.time.slice(0, 3)).toEqual([0, 0.5, 1]);
-  }, 90_000);
+  });
 });
 
 it("samples without a time follow a model that makes many small steps in one", async () => {
@@ -135,4 +135,4 @@ it("samples without a time follow a model that makes many small steps in one", a
   expect(get()).toMatchObject({ dt: 0.01, result: { dt: 1 } });
   await get().importCSV(Array.from({ length: 12 }, (_, i) => i - 60).join("\n"));
   expect(get().importedTrace?.time.slice(0, 3)).toEqual([0, 1, 2]);
-}, 90_000);
+});

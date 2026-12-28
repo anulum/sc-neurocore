@@ -30,7 +30,7 @@ it.each([false, true])("cannot revive a cancelled graph from a late poll (discon
   expect(current().error).toBeNull();
   expect(current().artifact).toBeNull();
   expect(useStudioStore.getState().graphSimResult).toBeNull();
-}, 90_000);
+});
 
 it.each([false, true])("keeps the newer selected calculation after an old selection response (disconnect=%s)", async (disconnect) => {
   await act(async () => { await current().submit(false); });
@@ -58,7 +58,7 @@ it.each([false, true])("keeps the newer selected calculation after an old select
   expect(current().artifact).toBe(verified);
   expect(current().error).toBeNull();
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it.each(["validation", "admission"] as const)("keeps a restored workspace independent of an old %s response", async (stage) => {
   const before = await authorityJobCount();
@@ -88,7 +88,7 @@ it.each(["validation", "admission"] as const)("keeps a restored workspace indepe
     await until(() => current().artifact !== null);
     expect(await authorityJobCount()).toBe(before + 1);
   } else expect(await authorityJobCount()).toBe(before);
-}, 90_000);
+});
 
 it("does not carry a delayed cancellation error or busy state into a restored workspace", async () => {
   const gate = await responseGate("POST", (path) => path.endsWith("/cancel"));
@@ -112,7 +112,7 @@ it("does not carry a delayed cancellation error or busy state into a restored wo
   expect(current().error).toBeNull();
   expect(current().busy).toBe(false);
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("withdraws adoption when the graph changes while its real completed-result revalidation is held", async () => {
   let preparations = 0;
@@ -128,7 +128,7 @@ it("withdraws adoption when the graph changes while its real completed-result re
   await until(() => current().resultError?.includes("different graph") === true);
   expect(current().artifact).toBe(verified);
   expect(useStudioStore.getState().graphSimResult).toBeNull();
-}, 90_000);
+});
 
 it("restores a selected history pointer without retained preparation and ignores its delayed old read after restore", async () => {
   await act(async () => { await current().submit(false); });
@@ -152,7 +152,7 @@ it("restores a selected history pointer without retained preparation and ignores
   expect(current().artifact).toBeNull();
   expect(current().blockedRecovery).toBe(false);
   expect(current().error).toBeNull();
-}, 90_000);
+});
 
 it.each(["preparation", "admission", "artifact", "revalidation", "cancellation", "restoration", "scientific-edit"] as const)(
   "refuses an old %s after its complete HTTP body arrived but actual WebCrypto is still pending", async (stage) => {
@@ -206,7 +206,7 @@ it.each(["preparation", "admission", "artifact", "revalidation", "cancellation",
     expect(useStudioStore.getState().graphSimResult).toBeNull();
     expect(useStudioStore.getState().graphJobRecovery).toBeNull();
     expect(await authorityJobCount()).toBe(before + (stage === "preparation" || stage === "restoration" || stage === "scientific-edit" ? 0 : 1));
-  }, 90_000,
+  },
 );
 
 it("observes a known durable selection even when the real history response has not arrived", async () => {
@@ -225,7 +225,7 @@ it("observes a known durable selection even when the real history response has n
   expect(current().selected?.job_id).toBe(id);
   await act(async () => { gate.release(); await dom.happyDOM.waitUntilComplete(); });
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("refuses a retained retry when its actual input-seal digest completes in another workspace", async () => {
   const before = await authorityJobCount();
@@ -251,7 +251,7 @@ it("refuses a retained retry when its actual input-seal digest completes in anot
   expect(current().busy).toBe(false);
   expect(current().unconfirmed).toBe(false);
   expect(await authorityJobCount()).toBe(before + 1);
-}, 90_000);
+});
 
 it("keeps a newly acknowledged job when older server history arrives late", async () => {
   await act(async () => { await current().submit(false); });
@@ -275,7 +275,7 @@ it("keeps a newly acknowledged job when older server history arrives late", asyn
   expect(current().history[0]?.status).toBe("completed");
   expect(current().selected?.job_id).toBe(latest);
   expect(await authorityJobCount()).toBe(count + 1);
-}, 90_000);
+});
 
 it("lists a recovered submission once when history already contains the lost acknowledgement", async () => {
   const count = await authorityJobCount();
@@ -299,4 +299,4 @@ it("lists a recovered submission once when history already contains the lost ack
   expect(current().history.filter(job => job.job_id === id)).toHaveLength(1);
   expect(current().history[0]?.status).toBe("completed");
   expect(await authorityJobCount()).toBe(count + 1);
-}, 90_000);
+});

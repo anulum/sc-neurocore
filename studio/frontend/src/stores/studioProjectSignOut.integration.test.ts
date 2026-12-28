@@ -52,12 +52,12 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   await get().loginBrowserUser("alice", password);
   expect(get().authSession).not.toBeNull();
-}, 30_000);
+});
 
 afterEach(() => {
   held = null;
@@ -83,7 +83,7 @@ async function answeredAfterSignOut(path: string, action: () => Promise<void>): 
   let release: () => void = () => undefined;
   held = { path, until: new Promise((resolve) => { release = resolve; }) };
   const late = action();
-  await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+  await expect.poll(() => held, { interval: 20 }).toBeNull();
   await get().logoutBrowserUser();
   const left = get();
   requests.length = 0;
@@ -114,7 +114,7 @@ it("a save that was made stands at the service, and leaves nothing on the page",
   expect(told).toBeNull();
   expect(get()).toMatchObject({ projectRevision: null, projectSaveResult: null });
   expect(await heldProjects()).toContain("late");
-}, 60_000);
+});
 
 it("a project that was asked for is not opened, and its refusal not told", async () => {
   await saveProject("asked", { duration: 5 }, null);
@@ -123,7 +123,7 @@ it("a project that was asked for is not opened, and its refusal not told", async
     expect(get()).toMatchObject({ duration: initial.duration, error: null, projectRevision: null });
     await get().loginBrowserUser("alice", password);
   }
-}, 60_000);
+});
 
 it("a refused save leaves neither its conflict nor its reason", async () => {
   await get().saveProjectToServer("moved");
@@ -133,14 +133,14 @@ it("a refused save leaves neither its conflict nor its reason", async () => {
   // Whoever asked for the save is told how it ended; only the page is not changed by it.
   expect(told).toContain("Use Keep refused edit");
   expect(get()).toMatchObject({ error: null, projectSaveNotice: null, refusedEdits: [] });
-}, 60_000);
+});
 
 it("a branch that was made stands at the service, and the page says nothing of it", async () => {
   await refuseAnEdit("shared");
   expect(await answeredAfterSignOut("/api/project/shared/branch-refused-edit", () => keep("shared-kept"))).toEqual([]);
   expect(get().projectBranchMessage).toBeNull();
   expect(await heldProjects()).toContain("shared-kept");
-}, 60_000);
+});
 
 it("a refused branch leaves no reason, and the next person can keep an edit", async () => {
   await refuseAnEdit("taken");
@@ -150,7 +150,7 @@ it("a refused branch leaves no reason, and the next person can keep an edit", as
   await get().loginBrowserUser("alice", password);
   await keep("taken-kept-too");
   expect(get().projectBranchMessage).toBe('Kept as "taken-kept-too".');
-}, 60_000);
+});
 
 it("a delete and a restore stand at the service, and ask for no list", async () => {
   await saveProject("dropped", {}, null);
@@ -161,7 +161,7 @@ it("a delete and a restore stand at the service, and ask for no list", async () 
   expect(await answeredAfterSignOut("/api/project/restore", () => get().restoreDeletedServerProject(trashed.token))).toEqual([]);
   await get().loginBrowserUser("alice", password);
   expect((await loadProject("dropped", null)).name).toBe("dropped");
-}, 60_000);
+});
 
 it.each([
   ["delete", "/api/project/never-there", () => get().deleteServerProject("never-there", null)],
@@ -172,4 +172,4 @@ it.each([
   useStudioStore.setState({ error: null });
   expect(await answeredAfterSignOut(path, action)).toEqual([]);
   expect(get().error).toBeNull();
-}, 60_000);
+});

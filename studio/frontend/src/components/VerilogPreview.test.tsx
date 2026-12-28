@@ -35,7 +35,7 @@ beforeAll(async () => {
   // The page loads the installed editor from its own address; here it comes from the same package.
   loader.config({ monaco });
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-}, 300_000);
+});
 
 afterAll(() => {
   monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
@@ -88,7 +88,7 @@ describe("VerilogPreview", () => {
       await expect.poll(async () => {
         await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
         return monaco.editor.getEditors().length;
-      }, { timeout: 20_000 }).toBe(1);
+      }).toBe(1);
       const [viewer] = monaco.editor.getEditors();
       expect(viewer?.getModel()?.getLanguageId()).toBe("systemverilog");
       expect(viewer?.getValue()).toBe(compiled.verilog);
@@ -125,5 +125,5 @@ describe("VerilogPreview", () => {
       dom.happyDOM.setURL(previous);
       await server.stop();
     }
-  }, 90_000);
+  });
 });

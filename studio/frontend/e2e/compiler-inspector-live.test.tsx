@@ -46,7 +46,7 @@ async function click(label: string, busy: "isSimulating" | "compileEvidenceBundl
   if (button === undefined || button.disabled) throw new Error(`Unavailable Inspector action: ${label}`);
   await act(async () => {
     button.click();
-    await expect.poll(() => useStudioStore.getState()[busy], { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState()[busy]).toBe(false);
   });
   expect(useStudioStore.getState().error).toBeNull();
 }
@@ -72,7 +72,7 @@ it("emits native RTL with every authored equation and initial state through the 
     equations: [["v", "-v + w + I"], ["w", "-w"]], initial_state: [["v", 2], ["w", 3]],
   } });
   expect(state.svSource).toContain("module sc_equation_neuron");
-}, 60_000);
+});
 
 it("compiles partial initial and held state through the visible Inspector controls", async () => {
   const configuration = defaultEquationIrConfiguration();
@@ -93,7 +93,7 @@ it("compiles partial initial and held state through the visible Inspector contro
   await click("Emit SV");
   expect(useStudioStore.getState().svSource).toContain("w_out");
   expect(useStudioStore.getState().irResult?.source_graph_sha256).toBe(built?.source_graph_sha256);
-}, 60_000);
+});
 
 it("compiles, checks, replays and exports the authored source through Inspector controls", async () => {
   await click("Build IR");
@@ -130,7 +130,7 @@ it("compiles, checks, replays and exports the authored source through Inspector 
   if (artifact === null) throw new Error("Exported manifest control absent");
   await act(async () => {
     artifact.click();
-    await expect.poll(() => saved.length, { timeout: 10_000 }).toBe(4);
+    await expect.poll(() => saved.length).toBe(4);
   });
   const manifestFile = saved.at(-1);
   if (manifestFile === undefined || bundle === null) throw new Error("Manifest download absent");
@@ -151,7 +151,7 @@ it("compiles, checks, replays and exports the authored source through Inspector 
   expect(failed.compileEvidenceBundle).toBeNull();
   expect(failed.compileEvidenceBundleError).toBeTruthy();
   expect(container.textContent).toContain(failed.compileEvidenceBundleError);
-}, 180_000);
+});
 
 it.each(["ode", "model"] as const)("retains a reproducible %s compile export alongside native equation authoring", async (sourceMode) => {
   const hardwareSeed = 6547;
@@ -191,7 +191,7 @@ it.each(["ode", "model"] as const)("retains a reproducible %s compile export alo
   const reproducedResult: unknown = JSON.parse(reproducedText);
   expect(reproducedResult).toMatchObject({ verilog: compiled.verilogSrc,
     compile_traceability: { input_sha256: trace.input_sha256, output: { module_name: trace.output.module_name } } });
-}, 120_000);
+});
 
 it("keeps a real guided compile refusal with the configuration it failed under", async () => {
   const detail = await fetchModelDetail("PerfectIntegratorNeuron");
@@ -206,7 +206,7 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   expect(useStudioStore.getState().fiResult).not.toBeNull();
   await openWorkbench();
   await act(async () => {
-    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().capabilities.length)
       .toBeGreaterThan(0);
   });
   const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
@@ -216,7 +216,7 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   expect(action?.textContent).toContain("Compile RTL");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().stageFailure?.message, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().stageFailure?.message)
       .toContain("Q8.8 cannot hold this neuron");
   });
   expect(action?.textContent).toContain("Retry: Compile RTL");
@@ -230,7 +230,7 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   expect(container.querySelector('[data-step="compile"]')?.getAttribute("data-status")).toBe("current");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().compileTraceability)
       .toMatchObject({ source_payload: { q_format: "Q16.16", params: { v_threshold: 128 } } });
   });
   expect(action?.textContent).toContain("Run RTL co-sim");
@@ -240,7 +240,7 @@ it("keeps a real guided compile refusal with the configuration it failed under",
     expect(useStudioStore.getState().isSimulating).toBe(true);
     format.value = "Q8.8";
     format.dispatchEvent(new Event("change", { bubbles: true }));
-    await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 20_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
   });
   expect(useStudioStore.getState().stageFailure).toBeNull();
   expect(useStudioStore.getState().cosimResult).toBeNull();
@@ -251,18 +251,18 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   });
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().compileTraceability)
       .toMatchObject({ source_payload: { q_format: "Q16.16" } });
   });
   expect(action?.textContent).toBe("Run next step: Run RTL co-sim");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().cosimResult?.bit_exact, { timeout: 20_000 }).toBe(true);
+    await expect.poll(() => useStudioStore.getState().cosimResult?.bit_exact).toBe(true);
   });
   const reported = useStudioStore.getState().cosimResult;
   expect(reported?.rtl.trace_sha256).toBe(reported?.reference.trace_sha256);
   expect(container.querySelector('[data-step="cosim"]')?.getAttribute("data-status")).toBe("completed");
-}, 90_000);
+});
 
 it("reports a guided compile that a saved format it cannot identify has stopped", async () => {
   const detail = await fetchModelDetail("PerfectIntegratorNeuron");
@@ -276,7 +276,7 @@ it("reports a guided compile that a saved format it cannot identify has stopped"
   expect(useStudioStore.getState().error).toBeNull();
   await openWorkbench();
   await act(async () => {
-    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().capabilities.length)
       .toBeGreaterThan(0);
   });
   const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
@@ -285,7 +285,7 @@ it("reports a guided compile that a saved format it cannot identify has stopped"
   expect(action?.textContent).toContain("Compile RTL");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().stageFailure, { timeout: 20_000 }).not.toBeNull();
+    await expect.poll(() => useStudioStore.getState().stageFailure).not.toBeNull();
   });
   const { error, isSimulating, stageFailure, compileTraceability } = useStudioStore.getState();
   expect(isSimulating).toBe(false);
@@ -294,7 +294,7 @@ it("reports a guided compile that a saved format it cannot identify has stopped"
   expect(error).toContain("Q-format");
   expect(container.querySelector(".error-banner")?.textContent).toContain(error);
   expect(action?.textContent).toContain("Compile RTL");
-}, 90_000);
+});
 
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {
   const state = useStudioStore.getState();
@@ -321,7 +321,7 @@ it.each(["native", "ode", "model"] as const)("opens the live workbench's %s comp
   expect(action?.textContent).toBe("Export compile bundle");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().compileEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().compileEvidenceBundleLoading).toBe(false);
   });
   expect(useStudioStore.getState().compileEvidenceBundleError).toBeNull();
   expect(action?.textContent).toBe("Open compile bundle");
@@ -333,7 +333,7 @@ it.each(["native", "ode", "model"] as const)("opens the live workbench's %s comp
   if (artifact === null) throw new Error("The workbench did not open the compile evidence controls");
   await act(async () => {
     artifact.click();
-    await expect.poll(() => saved.length, { timeout: 10_000 }).toBe(1);
+    await expect.poll(() => saved.length).toBe(1);
   });
   const [downloaded] = saved;
   if (downloaded === undefined) throw new Error("Replay download absent");
@@ -345,7 +345,7 @@ it.each(["native", "ode", "model"] as const)("opens the live workbench's %s comp
     method: "POST",
     route: { native: "/api/ir/replay", ode: "/api/compile", model: "/api/models/compile" }[compiler],
   });
-}, 120_000);
+});
 
 it("keeps project and hardware evidence reachable before and after compilation", async () => {
   const state = useStudioStore.getState();
@@ -361,7 +361,7 @@ it("keeps project and hardware evidence reachable before and after compilation",
   };
   await clickWorkbenchExport("Export project bundle");
   await act(async () => {
-    await expect.poll(() => useStudioStore.getState().projectEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().projectEvidenceBundleLoading).toBe(false);
   });
   const projectBundle = useStudioStore.getState().projectEvidenceBundle;
   if (projectBundle === null) throw new Error("Workbench project evidence absent");
@@ -381,13 +381,13 @@ it("keeps project and hardware evidence reachable before and after compilation",
   expect(job).toMatch(/^sj_/);
   await clickWorkbenchExport("Export synthesis bundle");
   await act(async () => {
-    await expect.poll(() => useStudioStore.getState().synthesisEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().synthesisEvidenceBundleLoading).toBe(false);
   });
   expect(useStudioStore.getState().synthesisEvidenceBundle?.artifact_paths)
     .toContain(`evidence/jobs/${String(job)}/record.json`);
   await clickWorkbenchExport("Open synthesis bundle");
   expect(useStudioStore.getState().activeTab).toBe("synth");
-}, 180_000);
+});
 
 it("keeps direct equation RTL and actual fixed-point comparison available", async () => {
   const request = { equations: ["dv/dt = I"], init: { v: 7 }, params: {},
@@ -401,7 +401,7 @@ it("keeps direct equation RTL and actual fixed-point comparison available", asyn
   expect(comparison.float_result.states.v).toEqual([7.5, 8]);
   expect(comparison.fixed_result.states.v).toEqual(comparison.float_result.states.v);
   expect(comparison.error.max_error).toBe(0);
-}, 120_000);
+});
 
 it("exports the saved receipt across another write and retires it on opening the new revision", async () => {
   await openWorkbench();
@@ -421,13 +421,12 @@ it("exports the saved receipt across another write and retires it on opening the
   });
   await act(async () => {
     field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
-    await expect.poll(() => store().projectSaveResult?.name, { timeout: 15_000 }).toBe(name);
+    await expect.poll(() => store().projectSaveResult?.name).toBe(name);
     // The receipt arrives before saveProjectToServer refreshes the list.
     // Finish that read before the independent writer creates another revision.
     const revision = store().projectSaveResult?.revision;
     expect(revision).toBeDefined();
-    await expect.poll(() => store().serverProjects.find(project => project.name === name)?.revision,
-      { timeout: 15_000 }).toBe(revision);
+    await expect.poll(() => store().serverProjects.find(project => project.name === name)?.revision).toBe(revision);
   });
   const saved = store().projectSaveResult;
   if (!saved) throw new Error("Save receipt missing");
@@ -438,7 +437,7 @@ it("exports the saved receipt across another write and retires it on opening the
   expect(latest.parent_revision).toBe(saved.revision);
   await act(async () => {
     button(`Export ${name} project evidence bundle`).click();
-    await expect.poll(() => store().projectEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => store().projectEvidenceBundleLoading).toBe(false);
   });
   const bundle = store().projectEvidenceBundle;
   if (!bundle) throw new Error(store().projectEvidenceBundleError ?? "Missing saved revision");
@@ -467,10 +466,10 @@ it("exports the saved receipt across another write and retires it on opening the
     };
     const saving = store().saveProjectToServer(other);
     try {
-      await expect.poll(() => status, { timeout: 15_000 }).toBe(200);
+      await expect.poll(() => status).toBe(200);
       button(`Open project ${name} r${String(latest.revision)}`).click();
       await expect.poll(() => store().projectRevision?.revision).toBe(latest.revision);
-      await expect.poll(() => store().isSimulating, { timeout: 15_000 }).toBe(false);
+      await expect.poll(() => store().isSimulating).toBe(false);
       expect(store().projectSaveResult).toBeNull();
     } finally {
       release();
@@ -484,7 +483,7 @@ it("exports the saved receipt across another write and retires it on opening the
   expect(store().projectSaveResult).toBeNull();
   expect(store().serverProjects.some(p => p.name === other)).toBe(true);
   expect(container.querySelector('button[aria-label$="project evidence bundle"]')).toBeNull();
-}, 120_000);
+});
 
 it("exports no evidence of another project that has the name of the saved one", async () => {
   await openWorkbench();
@@ -495,10 +494,10 @@ it("exports no evidence of another project that has the name of the saved one", 
   await saveProject(name, { sourceMode: "ode", equations: ["dv/dt = 1"], duration: 5 });
   await act(async () => {
     container.querySelector<HTMLButtonElement>(`button[aria-label="Export ${name} project evidence bundle"]`)?.click();
-    await expect.poll(() => store().projectEvidenceBundleError, { timeout: 60_000 }).toMatch(/no longer holds the project/);
+    await expect.poll(() => store().projectEvidenceBundleError).toMatch(/no longer holds the project/);
   });
   expect(store().projectEvidenceBundle).toBeNull();
-}, 120_000);
+});
 
 it("retries guided synthesis after selecting a routable target without repeating co-simulation", async () => {
   const detail = await fetchModelDetail("PerfectIntegratorNeuron");
@@ -514,7 +513,7 @@ it("retries guided synthesis after selecting a routable target without repeating
   });
   await openWorkbench();
   await act(async () => {
-    await expect.poll(() => read().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => read().capabilities.length).toBeGreaterThan(0);
   });
   const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
   expect(action?.textContent).toContain("Skip training");
@@ -522,7 +521,7 @@ it("retries guided synthesis after selecting a routable target without repeating
   expect(action?.textContent).toContain("Run RTL co-sim");
   await act(async () => {
     action?.click();
-    await expect.poll(() => read().isSimulating, { timeout: 45_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().error).toBeNull();
   const parity = read().cosimResult;
@@ -541,7 +540,7 @@ it("retries guided synthesis after selecting a routable target without repeating
     action?.click();
     expect(read().isSimulating).toBe(true);
     read().setSynthTarget("ecp5");
-    await expect.poll(() => read().isSimulating, { timeout: 90_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().synthResult).toBeNull();
   expect(read().latestSynthesisJobId).toBeNull();
@@ -550,7 +549,7 @@ it("retries guided synthesis after selecting a routable target without repeating
   act(() => { read().setSynthTarget("ice40"); });
   await act(async () => {
     action?.click();
-    await expect.poll(() => read().isSimulating, { timeout: 90_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().error).toBeNull();
   expect(read().cosimResult).toBe(parity);
@@ -558,7 +557,7 @@ it("retries guided synthesis after selecting a routable target without repeating
   expect(read().synthResult?.silicon_terminal?.target).toBe("ice40");
   expect(read().synthResult?.silicon_terminal?.artifacts.routed_design_sha256).toMatch(/^[a-f0-9]{64}$/);
   expect(read().latestSynthesisJobId).toMatch(/^sj_/);
-}, 240_000);
+});
 
 it("keeps a later project load error when changing the failed synthesis target", async () => {
   const read = useStudioStore.getState;
@@ -587,7 +586,7 @@ it("discards guided ODE synthesis after leaving and returning to its target", as
   expect(read().compileTraceability).not.toBeNull();
   await openWorkbench();
   await act(async () => {
-    await expect.poll(() => read().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => read().capabilities.length).toBeGreaterThan(0);
   });
   const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
   expect(action?.textContent).toContain("Skip training");
@@ -607,7 +606,7 @@ it("discards guided ODE synthesis after leaving and returning to its target", as
     expect(read().isSimulating).toBe(true);
     read().setSynthTarget("ecp5");
     read().setSynthTarget("ice40");
-    await expect.poll(() => read().isSimulating, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().latestSynthesisJobId).toBeNull();
   expect(read().synthResult).toBeNull();
@@ -615,7 +614,7 @@ it("discards guided ODE synthesis after leaving and returning to its target", as
   expect(action?.textContent).toBe("Run next step: Run synthesis");
   await act(async () => {
     action?.click();
-    await expect.poll(() => read().isSimulating, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().synthResult?.success).toBe(true);
   const job = read().latestSynthesisJobId;
@@ -623,7 +622,7 @@ it("discards guided ODE synthesis after leaving and returning to its target", as
   expect(action?.textContent).toContain("Export evidence");
   await act(async () => {
     action?.click();
-    await expect.poll(() => read().synthesisEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+    await expect.poll(() => read().synthesisEvidenceBundleLoading).toBe(false);
   });
   const bundle = read().synthesisEvidenceBundle;
   if (!bundle) throw new Error("Missing synthesis evidence after guided export");
@@ -632,7 +631,7 @@ it("discards guided ODE synthesis after leaving and returning to its target", as
   expect(records).toEqual([path]);
   const record = await fetchStudioJobArtifact(bundle.job_id, path);
   expect(JSON.parse(await record.text()) as unknown).toMatchObject({ job_id: job, status: "completed" });
-}, 240_000);
+});
 
 it.each(["ice40", "retired-device"])("retires the %s resource estimate and its errors on device changes", async (target) => {
   const read = useStudioStore.getState;
@@ -659,7 +658,7 @@ it.each(["ice40", "retired-device"])("retires the %s resource estimate and its e
   });
   expect(read().synthEstimate).toBeNull();
   expect(read().error).toBeNull();
-}, 60_000);
+});
 
 it("ignores a pending resource estimate after invalidating the compiled IR", async () => {
   const read = useStudioStore.getState;
@@ -675,4 +674,4 @@ it("ignores a pending resource estimate after invalidating the compiled IR", asy
   expect(read().irText).toBe("");
   expect(read().synthEstimate).toBeNull();
   expect(read().error).toBeNull();
-}, 60_000);
+});

@@ -42,17 +42,17 @@ beforeAll(async () => {
   gone = `http://127.0.0.1:${String(address.port)}`;
   listener.close();
   await once(listener, "close");
-}, 120_000);
+});
 
 afterEach(async () => {
   session.dispose();
   await dom.happyDOM.waitUntilComplete();
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = usual;
   await Promise.all([server?.stop(), hurried?.stop()]);
-}, 60_000);
+});
 
 /** Start an analysis on a service. */
 function start(at: string | undefined, payload: AnalysisJobRequestBody["payload"]): Promise<void> {
@@ -65,7 +65,7 @@ function start(at: string | undefined, payload: AnalysisJobRequestBody["payload"
   return session.startJob({ analysis: "fi_curve", payload });
 }
 
-const reaches = (phase: string) => expect.poll(() => states.at(-1)?.phase, { timeout: 60_000, interval: 10 }).toBe(phase);
+const reaches = (phase: string) => expect.poll(() => states.at(-1)?.phase, { interval: 10 }).toBe(phase);
 
 /** The alert that the header shows for the newest state. */
 function said(): string | undefined {
@@ -84,24 +84,24 @@ it("tells of a cancelled analysis that it was cancelled", async () => {
   await fetch(`/api/studio/jobs/${String(states.at(-1)?.jobId)}/cancel`, { method: "POST" });
   await reaches("cancelled");
   expect(said()).toBe("The analysis was cancelled.");
-}, 90_000);
+});
 
 it("tells of one that took too long that it was stopped", async () => {
   await start(hurried?.origin, LONG);
   await reaches("timed_out");
   expect(said()).toBe("The analysis took longer than the service allows and was stopped.");
-}, 90_000);
+});
 
 it("does not call an analysis failed while the service does not answer", async () => {
   await start(server?.origin, LONG);
   const job = String(states.at(-1)?.jobId);
   dom.happyDOM.setURL(gone);
-  await expect.poll(() => states.at(-1)?.error, { timeout: 30_000 }).not.toBeNull();
+  await expect.poll(() => states.at(-1)?.error).not.toBeNull();
   expect(said()).toMatch(/^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/);
   dom.happyDOM.setURL(server?.origin ?? "");
   await fetch(`/api/studio/jobs/${job}/cancel`, { method: "POST" });
   await reaches("cancelled");
-}, 90_000);
+});
 
 it("names the reason of one that nobody took, without saying where it failed", async () => {
   await start(gone, LONG);
@@ -109,4 +109,4 @@ it("names the reason of one that nobody took, without saying where it failed", a
   const reason = states.at(-1)?.error;
   expect(reason).toBeTruthy();
   expect(said()).toBe(`The analysis failed (${String(reason)}).`);
-}, 60_000);
+});

@@ -27,7 +27,7 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-}, 90_000);
+});
 afterAll(async () => { await server?.stop(); });
 
 afterEach(() => { setState(initial, true); });
@@ -43,7 +43,7 @@ async function measure(sourceMode: "model" | "ode", axis: "x" | "y" | null = nul
   setState({ trial: "fresh" });
   await getState().selectModel("SCStochasticRateAdaptationNeuron");
   expect(getState().modelDetail?.name).toBe("SCStochasticRateAdaptationNeuron");
-  await expect.poll(() => getState().isSimulating, { timeout: 30_000 }).toBe(false);
+  await expect.poll(() => getState().isSimulating).toBe(false);
   expect(getState().error).toBeNull();
   setState({
     sourceMode,
@@ -77,7 +77,7 @@ it.each(["model", "ode"] as const)("replays a measured %s cell without rounding 
   } else {
     expect(state.modelParams.seed).toBe(9223372036854775807n);
   }
-}, 90_000);
+});
 
 it("replays a cell only while both axes of its heatmap are the chosen ones", async () => {
   const map = await measure("ode");
@@ -92,7 +92,7 @@ it("replays a cell only while both axes of its heatmap are the chosen ones", asy
   await selectStudioHeatmapPoint(map, 0, 0, getState, setState);
   expect(getState().error).toBeNull();
   expect(getState().odeParams).toEqual({ tau: map.x_values[0], gain: map.y_values[0] });
-}, 90_000);
+});
 
 it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed, and refuses a second point meanwhile", async (axis) => {
   const busy = "Another run is still in progress; start this one again when it has finished.";
@@ -109,7 +109,7 @@ it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed, 
   expect(state.modelParams.seed).toBeUndefined();
   expect(state.result?.experiment?.randomness.seed).toBe(axis === "x" ? 189 : 190);
   expect(state.result?.stats.rate_hz).toBe(map.rates[3]?.[2]);
-}, 90_000);
+});
 
 it("refuses stale, blank and inexact cells before changing the experiment", async () => {
   const map = await measure("model", "x");
@@ -130,4 +130,4 @@ it("refuses stale, blank and inexact cells before changing the experiment", asyn
   setState({ heatmapExperimentKey: null });
   await refuse(map, "other settings");
   expect(getState().modelParams.seed).toBe(9223372036854775807n);
-}, 90_000);
+});

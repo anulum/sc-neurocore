@@ -51,7 +51,7 @@ beforeAll(async () => {
   // The last event comes before the service has recorded the end, and the training view lists what is recorded.
   await jobReaches(() => fetchTrainingStatus(job_id), "completed");
   run = job_id;
-}, 300_000);
+});
 
 beforeEach(() => {
   // The page has followed the run to its end. With no run on it, the training view would choose this one, drop the epochs
@@ -67,7 +67,7 @@ afterEach(async () => {
   await close();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
@@ -139,7 +139,7 @@ it("marks a network each time that it is drawn anew, and none while there is non
   act(() => { host.querySelector<HTMLButtonElement>("button[aria-pressed]")?.click(); });
   expect(host.querySelector("table")).not.toBeNull();
   expect(marks("network-drawn")).toBe(4);
-}, 60_000);
+});
 
 it("marks the charts of a training once for each new epoch", async () => {
   expect(epochs.map(({ epoch }) => epoch)).toEqual([0, 1]);
@@ -149,7 +149,7 @@ it("marks the charts of a training once for each new epoch", async () => {
     act(() => { useStudioStore.setState({ trainingEpochs: epochs.slice(0, seen) }); });
     expect(marks("training-chart-drawn")).toBe(expected);
   }
-}, 60_000);
+});
 
 it("shows the same views in a browser without such marks", async () => {
   await act(() => get().addPopulation("excitatory"));
@@ -162,4 +162,4 @@ it("shows the same views in a browser without such marks", async () => {
     expect(await withoutMarks(view)).toBe(usual);
     expect(marks(name)).toBe(0);
   }
-}, 90_000);
+});

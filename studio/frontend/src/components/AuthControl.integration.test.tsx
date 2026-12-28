@@ -60,7 +60,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(`${server.origin}/studio/?view=trace#s=an-experiment`);
@@ -70,7 +70,7 @@ beforeEach(async () => {
   root = createRoot(host);
   act(() => { root.render(<AuthControl />); });
   requests.length = 0;
-}, 30_000);
+});
 
 afterEach(() => {
   act(() => { root.unmount(); });
@@ -174,7 +174,7 @@ async function change(duration: number): Promise<void> {
   requests.length = 0;
   await elsewhere(async () => {
     get().setDuration(duration);
-    await expect.poll(() => requests, { timeout: 10_000 }).toContain("POST /api/simulate");
+    await expect.poll(() => requests).toContain("POST /api/simulate");
     await dom.happyDOM.waitUntilComplete();
   });
   requests.length = 0;
@@ -220,7 +220,7 @@ it("signs in with what the form holds, and keeps the work of a session that ende
   expect(host.querySelector(".auth-control")?.textContent).toContain("alice");
   expect((await fetchStudioAuthSession()).principal_id).toBe("alice");
   expect(get().duration).toBe(55);
-}, 60_000);
+});
 
 it("asks what is to become of the work, and signs nobody out who stays", async () => {
   await change(123);
@@ -237,7 +237,7 @@ it("asks what is to become of the work, and signs nobody out who stays", async (
   expect(token()).toBe(left);
   expect(get()).toMatchObject({ duration: 123, authSession: { principal_id: "alice" } });
   expect(window.location.hash).toBe("#s=an-experiment");
-}, 60_000);
+});
 
 it("closes the work without saving it, ends the session and leaves nothing of it in the tab", async () => {
   const ended = token();
@@ -260,7 +260,7 @@ it("closes the work without saving it, ends the session and leaves nothing of it
   setStudioAuthToken(ended);
   await expect(fetchStudioAuthSession()).rejects.toThrow();
   expect(await heldProjects()).toEqual([]);
-}, 60_000);
+});
 
 it("saves the work to the project it was opened from, and signs out once the service has it", async () => {
   await saveProject("opened", { equations: ["dv/dt = -v"], duration: 5 }, null);
@@ -277,7 +277,7 @@ it("saves the work to the project it was opened from, and signs out once the ser
   expect(window.location.hash).toBe("");
   expect(await heldProjects()).toContain("opened");
   expect(await loadProject("opened")).toMatchObject({ revision: 2, state: { duration: 321 } });
-}, 60_000);
+});
 
 it("tells why a save was refused, keeps the person signed in, and saves under another name", async () => {
   await saveProject("shared", { equations: ["dv/dt = -v"], duration: 5 }, null);
@@ -305,7 +305,7 @@ it("tells why a save was refused, keeps the person signed in, and saves under an
   expect(await heldProjects()).toContain("shared by alice");
   expect(await loadProject("shared by alice")).toMatchObject({ state: { duration: 77 } });
   expect(await loadProject("shared")).toMatchObject({ revision: 2, state: { duration: 6 } });
-}, 60_000);
+});
 
 it("signs nobody out who closes the question while the save is on its way", async () => {
   askToLeave();
@@ -318,7 +318,7 @@ it("signs nobody out who closes the question while the save is on its way", asyn
   expect(requests).toEqual([`POST ${SAVE}`, "GET /api/project/list"]);
   expect((await fetchStudioAuthSession()).principal_id).toBe("alice");
   expect(await heldProjects()).toContain("kept");
-}, 60_000);
+});
 
 it("ends only once while the sign-out is on its way", async () => {
   askToLeave();
@@ -329,7 +329,7 @@ it("ends only once while the sign-out is on its way", async () => {
   expect(button("Save and sign out").disabled).toBe(true);
   await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
   expect(requests).toEqual([`POST ${LOGOUT}`]);
-}, 60_000);
+});
 
 it("leaves the page although the service refuses the sign-out, and the fresh page tells it once", async () => {
   // The same person has ended this session from somewhere else, so the service no longer knows it.
@@ -347,7 +347,7 @@ it("leaves the page although the service refuses the sign-out, and the fresh pag
   sessionStorage.setItem("sc-studio-fit-job", "a-receipt-of-the-next-person");
   expect((await freshStore()).authError).toBeNull();
   expect(sessionStorage.getItem("sc-studio-fit-job")).toBe("a-receipt-of-the-next-person");
-}, 60_000);
+});
 
 it("keeps what is typed into the dialog from the workbench's shortcuts", () => {
   const heard: string[] = [];

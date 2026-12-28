@@ -27,7 +27,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   dom.happyDOM.setURL(server.origin);
-}, 90_000);
+});
 
 beforeEach(() => {
   useStudioStore.setState({
@@ -62,7 +62,7 @@ it("takes the area that the phase portrait of the run on the page shows", async 
     expect(range?.[0]).toBeCloseTo(least - room, 12);
     expect(range?.[1]).toBeCloseTo(most + room, 12);
   }
-}, 60_000);
+});
 
 it("finds a nullcline in nearly every column of the grid when the voltage has no unit", async () => {
   // The oscillator of FitzHugh and Nagumo, whose voltage stays between -2 and 2.
@@ -76,7 +76,7 @@ it("finds a nullcline in nearly every column of the grid when the voltage has no
   expect(grid?.x).toHaveLength(60);
   // The cubic leaves the portrait only near its two ends.
   expect(new Set(nullcline_0?.points.map(([v]) => v)).size).toBeGreaterThan(50);
-}, 90_000);
+});
 
 it("takes fixed domains without a run of these settings", async () => {
   const fixed = { v: [-80, 40], w: [-2, 2] };
@@ -85,14 +85,14 @@ it("takes fixed domains without a run of these settings", async () => {
   expect(studioNullclineRanges(get(), "v", "w")).not.toEqual(fixed);
   useStudioStore.setState({ current: 6 });
   expect(studioNullclineRanges(get(), "v", "w")).toEqual(fixed);
-}, 60_000);
+});
 
 it("surrounds a value that a run never leaves, however large it is", async () => {
   useStudioStore.setState({ equations: ["dv/dt = 0*v", "dw/dt = -w"], odeInit: { v: 1e20, w: 1 } });
   await run();
   expect(new Set(get().result?.states.v)).toEqual(new Set([1e20]));
   expect(studioNullclineRanges(get(), "v", "w").v).toEqual([0.95e20, 1.05e20]);
-}, 60_000);
+});
 
 it("refuses a run without samples of a variable, or with one that is no number", async () => {
   await run();
@@ -103,7 +103,7 @@ it("refuses a run without samples of a variable, or with one that is no number",
   const states = { ...result.states, w: (result.states.w ?? []).map((value, index) => index === 7 ? Number.NaN : value) };
   expect(() => studioNullclineRanges({ ...get(), result: { ...result, states } }, "v", "w"))
     .toThrow("Current simulation has non-finite samples for w");
-}, 60_000);
+});
 
 it.each<[string, [number, number]]>([
   ["a lower end that is no number", [Number.NaN, 1]], ["an upper end that is no number", [0, Number.NaN]],

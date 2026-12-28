@@ -15,6 +15,7 @@ import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { STUDIO_BUSY_REFUSAL } from "../studioAnalysisState";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -53,7 +54,7 @@ function selectModel(): void {
 
 /** Wait, in real time, for a condition the live exchange settles. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     expect(Date.now()).toBeLessThan(deadline);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -124,7 +125,7 @@ beforeAll(async () => {
   expect(get().latestSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
   odeSynthesis = { synthResult: get().synthResult, latestSynthesisJobId: get().latestSynthesisJobId };
   useStudioStore.setState(initial, true);
-}, 300_000);
+});
 
 beforeEach(() => {
   departures.length = 0; held = 0; departureGate = null; answerGate = null;
@@ -138,7 +139,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 120_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -155,7 +156,7 @@ it.each(actions)("%s drops an obsolete success", async (action) => {
   expect(get().compileTraceability).toBeNull();
   expect(get().cosimResult).toBeNull();
   expect(get()).toMatchObject({ isSimulating: false, withdrawnRuns: ["verilog"] });
-}, 120_000);
+});
 
 it.each(actions)("%s drops an obsolete failure", async (action) => {
   dom.happyDOM.setURL(stoppedOrigin);
@@ -165,7 +166,7 @@ it.each(actions)("%s drops an obsolete failure", async (action) => {
   get().setModelQFormat("Q16.16");
   release(); await pending;
   expect(get()).toMatchObject({ error: null, isSimulating: false, withdrawnRuns: ["verilog"] });
-}, 120_000);
+});
 
 it.each(actions)("%s withdraws previous success while rerunning and after failure", async (action) => {
   await get()[action]();
@@ -180,7 +181,7 @@ it.each(actions)("%s withdraws previous success while rerunning and after failur
   expect(get()[field]).toBeNull();
   expect(get().error).not.toBeNull();
   expect(get().withdrawnRuns).toEqual(["synth"]);
-}, 120_000);
+});
 
 it.each([false, true])("ODE compile rejects obsolete outcomes, failure=%s", async (fail) => {
   useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS });
@@ -192,7 +193,7 @@ it.each([false, true])("ODE compile rejects obsolete outcomes, failure=%s", asyn
   release(); await pending;
   expect(get().compileTraceability).toBeNull();
   expect(get().error).toBeNull();
-}, 120_000);
+});
 
 it("accepts ODE compilation despite unrelated duration changes", async () => {
   useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS });
@@ -203,7 +204,7 @@ it("accepts ODE compilation despite unrelated duration changes", async () => {
   release(); await pending;
   expect(get().compileTraceability).not.toBeNull();
   expect(get().verilogSrc).toMatch(/\bmodule\b/);
-}, 120_000);
+});
 
 it.each(actions)("%s respects its actual current dependency", async (action) => {
   const armed = arm("answer", ROUTE[action]);
@@ -213,7 +214,7 @@ it.each(actions)("%s respects its actual current dependency", async (action) => 
   release(); await pending;
   if (action === "runCompile") expect(get().compileTraceability).not.toBeNull();
   else expect(get().cosimResult).toBeNull();
-}, 120_000);
+});
 
 it.each(actions)("%s reports invalid changed configuration and releases busy state", async (action) => {
   const armed = arm("answer", ROUTE[action]);
@@ -223,7 +224,7 @@ it.each(actions)("%s reports invalid changed configuration and releases busy sta
   release(); await pending;
   expect(get().error).toContain("not offered");
   expect(get().isSimulating).toBe(false);
-}, 120_000);
+});
 
 it.each(actions)("%s refuses a second run while the first holds the Studio", async (action) => {
   const armed = arm("answer", ROUTE[action]);
@@ -235,7 +236,7 @@ it.each(actions)("%s refuses a second run while the first holds the Studio", asy
   expect(departures.filter((item) => item.method === "POST" && item.path === ROUTE[action])).toHaveLength(1);
   release(); await pending;
   expect(get().isSimulating).toBe(false);
-}, 120_000);
+});
 
 it("emits no SystemVerilog for a graph built from equations that have since changed", async () => {
   useStudioStore.setState({ sourceMode: "ode" });
@@ -248,7 +249,7 @@ it("emits no SystemVerilog for a graph built from equations that have since chan
   release(); await pending;
   expect(departures.slice(before).filter((item) => item.path === "/api/ir/emit-sv")).toEqual([]);
   expect(get().isSimulating).toBe(false);
-}, 120_000);
+});
 
 it("reports the current-input refusal when a graph check fails after the equations changed", async () => {
   useStudioStore.setState({ sourceMode: "ode" });
@@ -264,7 +265,7 @@ it("reports the current-input refusal when a graph check fails after the equatio
   release(); await pending;
   expect(get().error).toBe("Build IR for the current equation inputs before inspecting it.");
   expect(get().isSimulating).toBe(false);
-}, 120_000);
+});
 
 it("compiles typed equations with the initial state of each", async () => {
   const equations = ["dv/dt = -v + w + I", "dw/dt = -w"];
@@ -275,14 +276,14 @@ it("compiles typed equations with the initial state of each", async () => {
   // The service names the source it compiled.
   expect(get().compileTraceability?.source_payload).toMatchObject({ equations, init: { v: 2, w: 3 } });
   expect(get().verilogSrc).toContain("module sc_");
-}, 60_000);
+});
 
 it("refuses unsupported parity without an HTTP call", async () => {
   useStudioStore.setState({ sourceMode: "ode" });
   await get().runCosim();
   expect(departures.filter((item) => item.method === "POST")).toEqual([]);
   expect(get().error).toContain("requires catalogue model");
-}, 60_000);
+});
 
 it.each(["rerun", "success", "current"] as const)("withdraws model synthesis qualification on parity %s", async (change) => {
   await get().runCompile();
@@ -301,7 +302,7 @@ it.each(["rerun", "success", "current"] as const)("withdraws model synthesis qua
   expect(get().compileTraceability).toBe(oldTrace);
   expect(get().verilogSrc).toBe(verilog);
   if (change === "success") expect(get().cosimResult?.bit_exact).toBe(true);
-}, 120_000);
+});
 
 it("preserves ODE synthesis when only simulation current changes", () => {
   useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS, ...odeSynthesis });
@@ -328,4 +329,4 @@ it("withdraws compiled output immediately when resetting model defaults", async 
   expect(get().error).toBeTruthy();
   expect(get().compileTraceability).toBeNull();
   expect(departures.slice(before).filter((item) => item.method === "POST")).toHaveLength(1);
-}, 120_000);
+});

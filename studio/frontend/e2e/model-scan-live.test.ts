@@ -17,6 +17,7 @@ import { firingPatternText } from "../src/firingPatternText";
 import { fetchStudioJobAtStatusRoute } from "../src/api/client";
 import { validateModelScanJobResult } from "../src/modelScanJobValidation";
 import { useStudioStore } from "../src/stores/studio";
+import { hostTime } from "../src/hostTime";
 
 it("shows the worker's catalogue evidence, filters by its firing patterns, and refuses a truncated copy of the same run", async () => {
   const server = await startCandidateTestServer();
@@ -46,7 +47,7 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     if (!button) throw new Error("Missing catalogue scan button");
     act(() => { button.click(); });
     expect(button.disabled).toBe(true);
-    const deadline = Date.now() + 110_000;
+    const deadline = Date.now() + hostTime(120_000);
     while (button.disabled && Date.now() < deadline) {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
     }
@@ -113,14 +114,14 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     expect(button.disabled).toBe(true);
     expect(host.textContent).not.toContain(metadata.result_sha256.slice(0, 10));
     await act(async () => {
-      await vi.waitFor(() => { expect(polls.size).toBe(2); }, { timeout: 10_000 });
+      await vi.waitFor(() => { expect(polls.size).toBe(2); }, { timeout: hostTime(120_000) });
       const next = [...polls].find(path => path !== route);
       if (!next) throw new Error("No replacement scan to cancel");
       const cancelled = await fetch(next + "/cancel", { method: "POST" });
       expect(cancelled.status).toBe(200);
       await cancelled.json();
     });
-    const cancellationDeadline = Date.now() + 10_000;
+    const cancellationDeadline = Date.now() + hostTime(120_000);
     while (button.disabled && Date.now() < cancellationDeadline) {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
     }
@@ -138,4 +139,4 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 145_000);
+});

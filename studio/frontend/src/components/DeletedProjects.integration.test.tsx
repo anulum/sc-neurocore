@@ -32,7 +32,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -98,4 +98,4 @@ it("tells deleted projects of one name apart, and brings back the one that was c
   ]);
   expect(get().error).toBeNull();
   expect(await loadProject("column")).toMatchObject({ state: { duration: 11 } });
-}, 60_000);
+});

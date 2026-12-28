@@ -7,6 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { defineConfig, devices } from "@playwright/test";
+import { hostTime } from "./src/hostTime.ts";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -53,9 +54,9 @@ export default defineConfig({
     "trace-data-custody-live.spec.ts",
     "workbench-accessibility-live.spec.ts",
   ],
-  timeout: 30_000,
+  timeout: hostTime(900_000),
   expect: {
-    timeout: 15_000,
+    timeout: hostTime(120_000),
   },
   fullyParallel: true,
   reporter: process.env.CI ? "github" : "list",
@@ -72,7 +73,7 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 5174",
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: hostTime(120_000),
     url: "http://127.0.0.1:5174",
   },
 });

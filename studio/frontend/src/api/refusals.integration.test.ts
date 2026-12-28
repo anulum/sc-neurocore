@@ -27,7 +27,7 @@ let accounts: CandidateTestServer | undefined, open: CandidateTestServer | undef
 beforeAll(async () => {
   accounts = await startCandidateTestServer(password, ["studio.admin"]);
   open = await startCandidateTestServer();
-}, 180_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(accounts?.origin ?? "");
@@ -43,7 +43,7 @@ afterEach(() => {
 afterAll(async () => {
   await accounts?.stop();
   await open?.stop();
-}, 60_000);
+});
 
 /**
  * How the service refuses a request.
@@ -57,7 +57,7 @@ async function refusal(request: Promise<unknown>): Promise<[number, unknown, str
   return [error.status, error.detail, error.message];
 }
 
-describe("a refusal by a code alone", { timeout: 60_000 }, () => {
+describe("a refusal by a code alone", () => {
   it("asks a person who is not signed in to sign in", async () => {
     expect(await refusal(fetchStudioOperatorStatus())).toEqual([401, "missing_principal", "Sign in to do this."]);
   });

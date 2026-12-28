@@ -19,6 +19,7 @@ import { fetchModelDoc } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import ModelDocViewer from "./ModelDocViewer";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -52,7 +53,7 @@ beforeAll(async () => {
     },
     afterAsyncResponse: async () => { await held; },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -71,7 +72,7 @@ afterEach(async () => {
   root.unmount();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -86,7 +87,7 @@ async function press(): Promise<void> {
   await expect.poll(toggle).not.toBeNull();
   toggle()?.click();
 }
-const waiting = { timeout: 30_000 };
+const waiting = { timeout: hostTime(120_000) };
 
 describe("a model's reference page", () => {
   it("is asked for when its section is opened, and each time it is opened", async () => {
@@ -112,7 +113,7 @@ describe("a model's reference page", () => {
     await press();
     await expect.poll(page, waiting).not.toBeNull();
     expect(asked).toEqual(["/api/models/AdExNeuron/doc"]);
-  }, 90_000);
+  });
 
   it("is said to be missing only when the service says that the model has none", async () => {
     // The service has no page for a name that is not in its catalogue, whichever pages it carries.
@@ -121,7 +122,7 @@ describe("a model's reference page", () => {
     await press();
     await expect.poll(() => host.textContent, waiting).toContain("No reference page for this model yet.");
     expect(host.querySelector('[role="alert"]')).toBeNull();
-  }, 60_000);
+  });
 
   it("that cannot be loaded says why, and is there when the section is opened again", async () => {
     dom.happyDOM.setURL(gone);
@@ -136,7 +137,7 @@ describe("a model's reference page", () => {
     await expect.poll(() => host.querySelector('[role="alert"]')).toBeNull();
     await press();
     await expect.poll(page, waiting).not.toBeNull();
-  }, 90_000);
+  });
 
   it("is folded away when another model is chosen, and an answer for the former one is not shown", async () => {
     hold();
@@ -152,7 +153,7 @@ describe("a model's reference page", () => {
     await press();
     await expect.poll(() => page()?.textContent, waiting).toContain("# LapicqueNeuron");
     expect(page()?.getAttribute("aria-label")).toBe("Reference documentation of LapicqueNeuron");
-  }, 90_000);
+  });
 
   it("is not offered while the equations are open or no model is chosen", async () => {
     await expect.poll(toggle).not.toBeNull();

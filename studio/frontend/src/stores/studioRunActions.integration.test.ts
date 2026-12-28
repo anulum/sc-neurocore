@@ -45,7 +45,7 @@ beforeAll(async () => {
       return Promise.resolve();
     },
   };
-}, 90_000);
+});
 
 afterAll(async () => {
   fetchSettings.interceptor = originalInterceptor;
@@ -75,7 +75,7 @@ it("starts no other run while a network run is in flight, says so, and shows tha
   const state = store.getState();
   expect(state).toMatchObject({ isSimulating: false, error: BUSY, activeTab: "network", multiResults: null });
   expect(state.networkResult).toMatchObject({ duration: studioInitialData.duration, dt: studioInitialData.dt });
-}, 60_000);
+});
 
 it("starts no network run while a multi-model run is in flight, says so, and shows the models' results", async () => {
   const store = runStore();
@@ -87,7 +87,7 @@ it("starts no network run while a multi-model run is in flight, says so, and sho
   const state = store.getState();
   expect(state).toMatchObject({ isSimulating: false, error: BUSY, activeTab: "multi", networkResult: null });
   expect(state.multiResults?.map((run) => run.model_name)).toStrictEqual(["AdExNeuron", "Izhikevich2007Neuron"]);
-}, 60_000);
+});
 
 it("runs at most four of the named models, each with the run's own duration and stimulus", async () => {
   const store = runStore();
@@ -100,7 +100,7 @@ it("runs at most four of the named models, each with the run's own duration and 
     names.map((name) => ({ model_name: name, params: {}, dt: null, duration: 60, current: 6, protocol: "step", frequency_hz: 10, trial: "replay" })),
   ]);
   expect(multiResults?.map((run) => run.model_name)).toStrictEqual(names);
-}, 60_000);
+});
 
 it.each([[80, [0, 0]], [25, [5, 3]]])("drives several models at %d Hz as each of them alone", async (frequencyHz, spikes) => {
   const names = ["Izhikevich2007Neuron", "AdExNeuron"];
@@ -114,7 +114,7 @@ it.each([[80, [0, 0]], [25, [5, 3]]])("drives several models at %d Hz as each of
   const alone = await Promise.all(names.map((name) => simulateModel({ name, ...drive, frequency_hz: frequencyHz })));
   const samples = (run: SimulateResponse) => ({ time: run.time, states: run.states, spikes: run.spikes });
   expect(multiResults?.map(samples)).toEqual(alone.map(samples));
-}, 60_000);
+});
 
 /** One model that draws at random beside one that does not, which refuses a seed. */
 const MIXED = ["PoissonNeuron", "AdExNeuron"], STEADY = { duration: 100, current: 125, protocol: "constant" };
@@ -137,7 +137,7 @@ it.each([73, 74])("gives the seed %d of the page to the model that draws at rand
   expect(same.error).toBeNull();
   expect(same.compareResult?.b.spikes).toEqual(same.compareResult?.a.spikes);
   expect(same.compareResult?.b.spikes).toEqual(alone[0]?.spikes);
-}, 60_000);
+});
 
 it("draws a seed of its own for a fresh trial, which gives the same run again", async () => {
   const store = runStore();
@@ -151,7 +151,7 @@ it("draws a seed of its own for a fresh trial, which gives the same run again", 
   ]);
   const again = await simulateModel({ name: MIXED[0], ...STEADY, seed: randomness?.[0]?.seed });
   expect(again.spikes).toEqual(multiResults?.[0]?.spikes);
-}, 60_000);
+});
 
 it("says why a seed is refused that the model that draws cannot take", async () => {
   const store = runStore();
@@ -161,7 +161,7 @@ it("says why a seed is refused that the model that draws cannot take", async () 
   expect(multiResults).toBeNull();
   expect(error).toContain("PoissonNeuron");
   expect(error).toContain("65536");
-}, 60_000);
+});
 
 it("runs the network for the chosen duration and step", async () => {
   const store = runStore();
@@ -170,7 +170,7 @@ it("runs the network for the chosen duration and step", async () => {
   const { error, networkResult } = store.getState();
   expect(error).toBeNull();
   expect(networkResult).toMatchObject({ duration: 40, dt: 0.2 });
-}, 60_000);
+});
 
 it("sends one changed network parameter with the others as they were", async () => {
   const store = runStore();
@@ -181,7 +181,7 @@ it("sends one changed network parameter with the others as they were", async () 
   expect(error).toBeNull();
   const inhibitory = studioInitialData.networkParams.n_inh;
   expect(networkResult).toMatchObject({ n_exc: 120, n_inh: inhibitory, n_total: 120 + inhibitory });
-}, 60_000);
+});
 
 // Last, because it stops the service this file shares.
 it("reports a network run and a multi-model run that cannot reach the service, and ends each run", async () => {
@@ -207,4 +207,4 @@ it("reports a network run and a multi-model run that cannot reach the service, a
   expect(store.getState()).toMatchObject({
     isSimulating: false, multiResults: null, activeTab: "multi", error: await refusal("/api/multi-simulate"),
   });
-}, 60_000);
+});

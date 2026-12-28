@@ -25,6 +25,7 @@ interface ModelContract {
 import type {
   CompileResponse, ModelCosimReport, ReplayPack, SiliconTerminalResult, SimulateResponse,
 } from "../src/api/client";
+import { hostTime } from "../src/hostTime";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -216,8 +217,8 @@ test("guided hardware recovery binds a real co-simulation retry to its routed RT
   await page.getByRole("button", { name: `Open project ${projectName} r1`, exact: true }).click();
   const next = page.getByRole("button", { name: "Run next guided step" });
   try {
-    await expect.poll(() => restoredStatus, { timeout: 20_000 }).toBe(200);
-    await expect(next).toBeDisabled({ timeout: 2_000 });
+    await expect.poll(() => restoredStatus).toBe(200);
+    await expect(next).toBeDisabled();
   } finally {
     releaseSimulation();
   }
@@ -344,7 +345,7 @@ test("guided compilation retains its refusal and retries the current fixed-point
   await step.click();
   const previousFormatResponse = page.waitForResponse(isCompile);
   try {
-    await expect.poll(() => pendingStatus, { timeout: 20_000 }).toBe(422);
+    await expect.poll(() => pendingStatus).toBe(422);
     await format.selectOption("Q16.16");
   } finally {
     release();
@@ -466,7 +467,7 @@ test("Poisson constructor controls run, replay, export and preserve observed sta
   const environment = { ...process.env };
   delete environment.PYTHONPATH;
   const output = execFileSync(REPLAY_PYTHON, ["-m", "sc_neurocore.studio.replay_pack", packPath, "--json"], {
-    cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: 120_000,
+    cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: hostTime(120_000),
   });
   const replayed = JSON.parse(output) as { verdict: string; differences: unknown[] };
   expect(replayed).toMatchObject({ verdict: "match", differences: [] });

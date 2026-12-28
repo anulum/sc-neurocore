@@ -13,6 +13,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -56,7 +57,7 @@ beforeAll(async () => {
       await new Promise<void>((release) => { releases.push(release); });
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   departures.length = 0; holding = null; held = 0;
@@ -69,7 +70,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -79,7 +80,7 @@ afterAll(async () => {
 
 /** Wait, in real time, for a condition the live exchange settles. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     expect(Date.now()).toBeLessThan(deadline);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -112,7 +113,7 @@ it.each(cases)("%s withdraws the old bundle during a failed rerun", async (surfa
   expect(during).toBeNull();
   expect(get()[field]).toBeNull();
   expect(get()[errorField]).not.toBeNull();
-}, 60_000);
+});
 
 it.each(cases.slice(1))("%s drops stale bundle success and failure", async (surface, field, errorField) => {
   for (const exported of [request, refused]) {
@@ -126,7 +127,7 @@ it.each(cases.slice(1))("%s drops stale bundle success and failure", async (surf
     expect(get()[errorField]).toContain("workspace changed during export");
     await settle();
   }
-}, 90_000);
+});
 
 it.each(cases)("%s refuses a duplicate export without state mutation", async (surface) => {
   holding = (method, path) => method === "POST" && path === BUNDLE;
@@ -139,7 +140,7 @@ it.each(cases)("%s refuses a duplicate export without state mutation", async (su
   expect(after).toBe(state);
   await run; await duplicate;
   expect(departures.filter((item) => item.method === "POST" && item.path === BUNDLE)).toHaveLength(1);
-}, 60_000);
+});
 
 it("admin export remains valid while the selected experiment changes", async () => {
   holding = (method, path) => method === "POST" && path === BUNDLE;
@@ -150,7 +151,7 @@ it("admin export remains valid while the selected experiment changes", async () 
   await run;
   expect(get().evidenceBundle?.job_id).toMatch(/^sj_[0-9a-f]{16}$/);
   expect(get().evidenceBundleError).toBeNull();
-}, 60_000);
+});
 
 it("independent surface exports can overlap", async () => {
   holding = (method, path) => method === "POST" && path === BUNDLE;
@@ -164,7 +165,7 @@ it("independent surface exports can overlap", async () => {
   expect(compiled).toMatch(/^sj_[0-9a-f]{16}$/);
   expect(synthesised).toMatch(/^sj_[0-9a-f]{16}$/);
   expect(compiled).not.toBe(synthesised);
-}, 60_000);
+});
 
 it("drops synthesis bundle completion after job identity changes during refresh", async () => {
   holding = (method, path) => method === "GET" && REFRESH.has(path);
@@ -175,7 +176,7 @@ it("drops synthesis bundle completion after job identity changes during refresh"
   await run;
   expect(get().synthesisEvidenceBundle).toBeNull();
   expect(get().synthesisEvidenceBundleLoading).toBe(false);
-}, 60_000);
+});
 
 it("reports the current input's own error when a refused export ends after the input became unsealable", async () => {
   holding = (method, path) => method === "POST" && path === BUNDLE;
@@ -187,7 +188,7 @@ it("reports the current input's own error when a refused export ends after the i
   expect(get().projectEvidenceBundle).toBeNull();
   expect(get().projectEvidenceBundleError).toContain("NaN");
   expect(get().projectEvidenceBundleLoading).toBe(false);
-}, 60_000);
+});
 
 it.each(cases)("%s clears its previous bundle context while a new export runs", async (surface) => {
   await get().createEvidenceBundleForSurface(surface, request);
@@ -202,7 +203,7 @@ it.each(cases)("%s clears its previous bundle context while a new export runs", 
   const second = get().bundleContexts[surface];
   expect(second?.jobId).toMatch(/^sj_[0-9a-f]{16}$/);
   expect(second?.jobId).not.toBe(first?.jobId);
-}, 60_000);
+});
 
 it("reports unsealable project input without making a request", async () => {
   useStudioStore.setState({ dt: Number.NaN });
@@ -210,7 +211,7 @@ it("reports unsealable project input without making a request", async () => {
   expect(departures.filter((item) => item.method === "POST")).toEqual([]);
   expect(get().projectEvidenceBundleError).toContain("NaN");
   expect(get().projectEvidenceBundleLoading).toBe(false);
-}, 60_000);
+});
 
 it("preserves a historical project bundle without qualifying a changed experiment", async () => {
   await get().createEvidenceBundleForSurface("project", request);
@@ -220,7 +221,7 @@ it("preserves a historical project bundle without qualifying a changed experimen
   changeExperiment();
   expect(studioGuidedFlowInputs(get(), decisions).evidenceExported).toBe(false);
   expect(get().projectEvidenceBundle).toBe(old);
-}, 60_000);
+});
 
 it("does not count an administrative bundle as experiment export", async () => {
   await get().createEvidenceBundle(request);
@@ -228,4 +229,4 @@ it("does not count an administrative bundle as experiment export", async () => {
   expect(studioGuidedFlowInputs(get(), {
     trainingSkipped: false, evidenceExportSatisfied: false,
   }).evidenceExported).toBe(false);
-}, 60_000);
+});

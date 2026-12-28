@@ -27,6 +27,7 @@ import { useStudioStore } from "../stores/studio";
 import CandidatePanel from "./CandidatePanel";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { listCandidateJobs } from "../api/candidatesApi";
+import { hostTime } from "../hostTime";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -39,7 +40,7 @@ beforeAll(async () => {
   const dom = window as unknown as Window;
   dom.happyDOM.setURL(server.origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 40_000);
+});
 afterAll(async () => { await stopServer?.(); });
 
 beforeEach(async () => {
@@ -103,7 +104,7 @@ async function fill(selector: string, value: string): Promise<void> {
 
 /** Observe real HTTP and worker completion without replacing timers or fetch. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     if (Date.now() >= deadline) throw new Error(`Candidate action expired: ${status()}`);
     await act(async () => { await new Promise((accept) => setTimeout(accept, 50)); });
@@ -198,7 +199,7 @@ describe("CandidatePanel", () => {
     expect(status()).toMatch(/^\d+ spikes in 20 steps \(euler, dt 0\.1 ms at 800 pA\); final state \w+=/);
     await until(() => container.querySelector('[aria-label="Stored candidate jobs"]') !== null);
     await press("Refresh candidate jobs");
-  }, 90_000);
+  });
 
   it("asks for the number of an emptied field and starts nothing at zero", async () => {
     await fill("#candidate-draft", JSON.stringify(candidateFixture()));
@@ -215,7 +216,7 @@ describe("CandidatePanel", () => {
     await until(() => status().includes("spikes in 7 steps"));
     expect(status()).toContain("at 0 pA");
     expect(await listCandidateJobs()).toHaveLength(before + 1);
-  }, 60_000);
+  });
 
   it("reports located refusals and preserves passing, failing and diverged reference results", async () => {
     const document = candidateFixture();
@@ -253,7 +254,7 @@ describe("CandidatePanel", () => {
     await press("Simulate");
     await until(() => status().includes("diverged at step"));
     expect(status()).not.toContain("final state");
-  }, 90_000);
+  });
 
   it("exports original job bytes after draft changes and reports actual download and transport failures", async () => {
     const document = candidateFixture();
@@ -335,5 +336,5 @@ describe("CandidatePanel", () => {
       dom.happyDOM.setURL(server.origin);
       window.removeEventListener("click", keep, true);
     }
-  }, 90_000);
+  });
 });

@@ -42,15 +42,17 @@ let server: CandidateTestServer | undefined;
 let hurried: CandidateTestServer | undefined;
 /** Every request that leaves the page. */
 const requests: string[] = [];
-/** When each question about a job left it. */
+/** When each question about a job left it, and when its answer arrived. */
 const asked: number[] = [];
+const answered: number[] = [];
 /** What a run reported, in order: its states, and its patches for the store. */
 let states: AnalysisJobViewState[];
 let patches: unknown[];
 
 beforeAll(async () => {
   [server, hurried] = await Promise.all([
-    startCandidateTestServer(), startCandidateTestServer(undefined, undefined, "host", undefined, 1),
+    startCandidateTestServer(),
+    startCandidateTestServer(undefined, undefined, "host", undefined, 1), // expires: its job must run out of time
   ]);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
@@ -59,12 +61,16 @@ beforeAll(async () => {
       if (request.method === "GET") asked.push(performance.now());
       return Promise.resolve();
     },
+    afterAsyncResponse: ({ request }) => {
+      if (request.method === "GET") answered.push(performance.now());
+      return Promise.resolve();
+    },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server?.origin ?? "");
-  requests.length = asked.length = 0;
+  requests.length = asked.length = answered.length = 0;
   states = [];
   patches = [];
 });
@@ -100,6 +106,7 @@ const phases = () => states.map(({ phase }) => phase).filter((phase, index, all)
 async function expectSilence(): Promise<void> {
   const reported = [states.length, patches.length, requests.length];
   await new Promise((resolve) => { setTimeout(resolve, 200); });
+  await dom.happyDOM.waitUntilComplete();
   expect([states.length, patches.length, requests.length]).toEqual(reported);
 }
 
@@ -125,8 +132,9 @@ describe("runStudioAnalysisJob", () => {
     expect(phases()).toContain("running");
     expect(phases().at(-1)).toBe("completed");
     expect(states.at(-1)).toBe(outcome.state);
-    // It asked as often as it was told to: half a second would usually lie between any two questions.
-    expect(Math.min(...asked.slice(1).map((time, i) => time - (asked[i] ?? 0)))).toBeLessThan(400);
+    // It asked as often as it was told to: by itself it waits half a second after an answer. The time the service takes
+    // is not counted, and the bound cannot grow with a busy host, because from half a second on it would prove nothing.
+    expect(Math.min(...asked.slice(1).map((time, i) => time - (answered[i] ?? 0)))).toBeLessThan(400);
 
     // What is shown is what the service keeps of the job.
     const record = await fetchStudioJobRecord(outcome.state.jobId ?? "");
@@ -136,7 +144,7 @@ describe("runStudioAnalysisJob", () => {
     expect(patches).toEqual([START, outcome.patch]);
     expect(requests.filter((request) => request.startsWith("POST"))).toEqual(["POST /api/analysis/jobs"]);
     await expectSilence();
-  }, 120_000);
+  });
 
   it.each([
     ["failed", failing, () => server], ["timed_out", curve, () => hurried],
@@ -156,7 +164,7 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome.state).toMatchObject({ phase: verdict, result: null });
     expect(patches).toEqual([START, failurePatch]);
     await expectSilence();
-  }, 120_000);
+  });
 
   it("says why the service starts no job for a run that fails in its first step", async () => {
     const outcome = await run(logarithm(-1));
@@ -167,7 +175,7 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome.state).toMatchObject({ phase: "failed", jobId: null, result: null });
     expect(patches).toEqual([START, failurePatch]);
     expect(requests).toEqual(["POST /api/analysis/jobs"]);
-  }, 120_000);
+  });
 
   it("ends when an operator cancels the job", async () => {
     const cancelled: Promise<Response>[] = [];
@@ -183,7 +191,7 @@ describe("runStudioAnalysisJob", () => {
     const error = jobWithoutResultText("The analysis", "cancelled");
     expect(outcome).toMatchObject({ ok: false, error, stage: "session", state: { phase: "cancelled" } });
     expect(patches).toEqual([START, studioAnalysisFailureState(error)]);
-  }, 120_000);
+  });
 
   it("says why when nobody answers, and does not try again", async () => {
     // Port 9 is the discard service; nothing listens to it on this host.
@@ -199,7 +207,7 @@ describe("runStudioAnalysisJob", () => {
     expect(patches).toEqual([START, studioAnalysisFailureState(reason)]);
     expect(requests).toEqual(["POST /api/analysis/jobs"]);
     await expectSilence();
-  }, 60_000);
+  });
 
   it("ends at once for a caller whose own way to submit refuses before it asks anybody", async () => {
     // Not a stand-in for the service, which cannot answer within the same turn of the page: this is a
@@ -210,7 +218,7 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome).toMatchObject({ ok: false, error: "Signed out.", stage: "session", state: { phase: "failed" } });
     expect(patches).toEqual([START, studioAnalysisFailureState("Signed out.")]);
     expect(requests).toEqual([]);
-  }, 60_000);
+  });
 
   // Both answers below are the service's own; what a caller that is shown them writes into them is then judged again.
   it("shows no result that an observer has turned into another analysis", async () => {
@@ -223,20 +231,20 @@ describe("runStudioAnalysisJob", () => {
     });
     expect(outcome.state?.phase).toBe("completed");
     expect(patches).toEqual([START, failurePatch]);
-  }, 120_000);
+  });
 
   it("names the phase of a failure whose reason an observer has removed", async () => {
     const outcome = await run(failing, { onState: (state) => { if (state.phase === "failed") Object.assign(state, { error: null }); } });
     expect(outcome).toMatchObject({ ok: false, error: "analysis_runner_terminal_failed" });
     expect(patches).toEqual([START, studioAnalysisFailureState("analysis_runner_terminal_failed")]);
-  }, 120_000);
+  });
 
   it("needs nobody to report to", async () => {
     const outcome = await runStudioAnalysisJob(curve);
     expect(outcome).toMatchObject({ ok: true, kind: "fi_curve", patch: { activeTab: "fi-curve" } });
     expect(await runStudioAnalysisJob({ ...curve, simulation: { ...curve.simulation, dt: Number.NaN } })).toMatchObject({ ok: false, stage: "request" });
     expect(await runStudioAnalysisJob(failing)).toMatchObject({ ok: false, stage: "session" });
-  }, 120_000);
+  });
 });
 
 it.each<[AnalysisJobPhase, boolean, boolean]>([

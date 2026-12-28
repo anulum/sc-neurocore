@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 
 import type { PrecisionResponse } from "./api/client";
 import { startCandidateTestServer } from "./candidateTestServer";
-import { hostTime } from "./hostTime";
 import { drawPrecisionView } from "./plots/comparisonViews";
 import { plotFrame } from "./plots/plotFrame";
 import { PLOT_ROW } from "./plots/plotText";
@@ -182,7 +181,7 @@ describe("drawLine", () => {
     } finally {
       await server.stop();
     }
-  }, hostTime(60_000));
+  });
 
   it("keeps a flat trace on its baseline when all measured voltages agree", () => {
     const { ctx, drawn } = plotCanvas(400, 200);

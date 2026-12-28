@@ -60,7 +60,7 @@ function inspect(path, source, changed) {
     for (const n of hits) results[n] = reasons.has(n);
   }
 
-  /** Check test cases, wait options and elapsed-time bounds, excluding intervals. */
+  /** Check test cases, hooks, wait options and elapsed-time bounds, excluding intervals. */
   function visit(node) {
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText(file);
@@ -68,13 +68,14 @@ function inspect(path, source, changed) {
       if (/^(it|test|describe)(\.|\(|$)/.test(name) && args.length >= 3) {
         limit(args.at(-1));
       }
+      if (/^(before|after)(All|Each)$/.test(name)) limit(args[1]);
       if (/^(test|jest|vi)\.setTimeout$/.test(name) ||
           /\.(setDefaultTimeout|setDefaultNavigationTimeout)$/.test(name)) {
         limit(args.at(-1));
       }
       if (/(^|\.)(waitFor|waitUntil|waitForValueToChange|poll)$/.test(name)) limit(args[1]);
     }
-    if (ts.isPropertyAssignment(node) && /^(timeout|actionTimeout|navigationTimeout|testTimeout)$/.test(node.name.text)) {
+    if (ts.isPropertyAssignment(node) && /^(timeout|actionTimeout|navigationTimeout|testTimeout|hookTimeout)$/.test(node.name.text)) {
       limit(node.initializer);
     }
     if (ts.isShorthandPropertyAssignment(node) && node.name.text === "timeout") limit(node.name);

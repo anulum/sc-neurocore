@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import { browserRunFolder } from "./e2e/browserRunFolder.ts";
+import { hostTime, serviceJobSeconds } from "./src/hostTime.ts";
 
 /**
  * Return a port from the environment, refusing anything that is not one.
@@ -49,8 +50,8 @@ export default defineConfig({
   testMatch: ["experiment-export-live.spec.ts", "codegen-copy-live.spec.ts", "share-link-live.spec.ts", "saved-sessions-live.spec.ts", "operator-readiness-live.spec.ts", "sign-out-live.spec.ts", "experiment-examples-live.spec.ts", "outdated-results-live.spec.ts"],
   // A shared workstation can be heavily loaded; the budget is for the
   // boundary, not for the host's spare capacity.
-  timeout: 900_000,
-  expect: { timeout: 60_000 },
+  timeout: hostTime(900_000),
+  expect: { timeout: hostTime(120_000) },
   fullyParallel: false,
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
@@ -72,9 +73,10 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(browserRunFolder(), "projects"),
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
+        SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${apiOrigin}/api/health`,
     },
     {
@@ -83,7 +85,7 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_API_ORIGIN: apiOrigin,
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${uiOrigin}/studios/sc-neurocore/`,
     },
   ],

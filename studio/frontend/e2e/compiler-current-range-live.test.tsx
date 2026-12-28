@@ -29,7 +29,7 @@ it("stops guided routing when the current would wrap in the compiled format", as
   expect(useStudioStore.getState().compileTraceability).not.toBeNull();
   await openWorkbench();
   await act(async () => {
-    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().capabilities.length)
       .toBeGreaterThan(0);
   });
   const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
@@ -38,7 +38,7 @@ it("stops guided routing when the current would wrap in the compiled format", as
   expect(action?.textContent).toContain("Run RTL co-sim");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().stageFailure?.message, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().stageFailure?.message)
       .toContain("outside Q8.8");
   });
   expect(action?.textContent).toContain("Retry: Run RTL co-sim");
@@ -55,7 +55,7 @@ it("stops guided routing when the current would wrap in the compiled format", as
   expect(action?.textContent).toBe("Run next step: Compile RTL");
   await act(async () => {
     action?.click();
-    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+    await expect.poll(() => useStudioStore.getState().compileTraceability)
       .toMatchObject({ source_payload: { q_format: "Q16.16" } });
   });
   expect(action?.textContent).toBe("Run next step: Run RTL co-sim");
@@ -66,10 +66,10 @@ it("stops guided routing when the current would wrap in the compiled format", as
     action?.click();
     expect(read().isSimulating).toBe(true);
     read().setCurrent(0.5);
-    await expect.poll(() => read().isSimulating, { timeout: 20_000 }).toBe(false);
+    await expect.poll(() => read().isSimulating).toBe(false);
   });
   expect(read().compileTraceability).toBe(compiled);
   expect(read().cosimResult).toBeNull();
   expect(read().stageFailure).toBeNull();
   expect(read().latestSynthesisJobId).toBeNull();
-}, 90_000);
+});

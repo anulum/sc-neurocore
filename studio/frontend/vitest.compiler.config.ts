@@ -9,7 +9,7 @@
 import { randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { configDefaults, defineConfig } from "vitest/config";
-import base from "./vitest.config.ts";
+import base, { defaultLimits } from "./vitest.config.ts";
 import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 import { webStorageFile } from "./scripts/web-storage-setup.ts";
 
@@ -84,6 +84,7 @@ export default defineConfig({
         // Not inherited: the root's include list would join this project's.
         extends: false,
         test: {
+          ...defaultLimits,
           // Only the session persistence cases get Node's own Web Storage, in a private per-run file;
           // the cohort's other node-environment files keep a process without storage.
           name: "compiler-storage",

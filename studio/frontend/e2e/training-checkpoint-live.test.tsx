@@ -19,6 +19,7 @@ import TrainingMonitor from "../src/components/TrainingMonitor";
 import { useStudioStore } from "../src/stores/studio";
 import { parseTrainingCheckpointPayload } from "../src/trainingCheckpoint";
 import { trainingCheckpointExportPlan } from "../src/trainingExports";
+import { hostTime } from "../src/hostTime";
 
 /**
  * Create a portable document with the real producer and its digest algorithm.
@@ -33,7 +34,7 @@ function portableDocument(): string {
     "doc = build_training_checkpoint(job_id='sj_portable', status='completed', config={'epochs':3,'max_grad_norm':0.0})",
     "print(json.dumps(doc.to_public_dict()))",
   ].join("\n")], {
-    encoding: "utf8", timeout: 30_000, cwd: repo,
+    encoding: "utf8", timeout: hostTime(120_000), cwd: repo,
     env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`, PYTHONDONTWRITEBYTECODE: "1" },
   });
 }
@@ -136,4 +137,4 @@ it("restores a portable training file without adopting stale evidence or delayed
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 90_000);
+});

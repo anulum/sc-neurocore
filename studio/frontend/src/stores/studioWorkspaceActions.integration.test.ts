@@ -37,16 +37,16 @@ beforeAll(async () => {
       requests.push({ line, body: request.method === "POST" ? await request.clone().text() : null });
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -81,7 +81,7 @@ describe("the libraries", () => {
     await get().loadTemplates();
     const response = await fetch("/api/templates");
     expect(get().templates).toEqual(parseStudioJson(await response.text()));
-  }, 60_000);
+  });
 
   it("reports a model library and a preset library that cannot reach a service that is gone", async () => {
     const gone = await startCandidateTestServer();
@@ -95,7 +95,7 @@ describe("the libraries", () => {
     expect(get().modelsError).toBe(await refusal("/api/models"));
     await get().loadPresets();
     expect(get().presetsError).toBe(await refusal("/api/presets"));
-  }, 120_000);
+  });
 });
 
 describe("loading a preset", () => {
@@ -106,9 +106,9 @@ describe("loading a preset", () => {
     await get().loadPreset("type1_vs_type2");
     expect(get().modelDetail?.name).toBe(preset.model_name);
     expect(get()).toMatchObject({ current: preset.current, duration: preset.duration, protocol: preset.protocol });
-    await expect.poll(() => posted("/api/analysis/jobs").length, { timeout: 30_000, interval: 50 }).toBe(1);
+    await expect.poll(() => posted("/api/analysis/jobs").length, { interval: 50 }).toBe(1);
     expect(posted("/api/analysis/jobs")[0]).toMatchObject({ analysis: "fi_curve", payload: { model_name: preset.model_name } });
-  }, 120_000);
+  });
 
   it("sets an equation preset's equations, then runs the precision comparison it suggests", async () => {
     const preset = await servicePreset("fpga_precision");
@@ -116,10 +116,10 @@ describe("loading a preset", () => {
     await get().loadPreset("fpga_precision");
     expect(get().sourceMode).toBe("ode");
     expect(get().equations).toEqual(preset.equations);
-    await expect.poll(() => posted("/api/precision").length, { timeout: 30_000, interval: 50 }).toBe(1);
+    await expect.poll(() => posted("/api/precision").length, { interval: 50 }).toBe(1);
     expect(posted("/api/precision")[0]).toMatchObject({ equations: preset.equations });
     expect(posted("/api/analysis/jobs")).toStrictEqual([]);
-  }, 120_000);
+  });
 
   it("sets an equation preset's equations, then opens the view it names and runs it", async () => {
     const preset = await servicePreset("fitzhugh_oscillator");
@@ -129,8 +129,8 @@ describe("loading a preset", () => {
     expect(get().sourceMode).toBe("ode");
     expect(get().equations).toEqual(preset.equations);
     expect(get().activeTab).toBe("phase");
-    await expect.poll(() => posted("/api/simulate").length, { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => posted("/api/simulate").length, { interval: 50 }).toBeGreaterThanOrEqual(1);
     expect(posted("/api/simulate").at(-1)).toMatchObject({ equations: preset.equations });
     expect(posted("/api/precision")).toStrictEqual([]);
-  }, 120_000);
+  });
 });

@@ -14,6 +14,7 @@ import { setStudioAuthToken } from "../src/api/http";
 import type { NetworkGraph } from "../src/api/types";
 import { graphJobActive, type GraphJob } from "../src/graphJobs";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
+import { hostTime } from "../src/hostTime";
 
 let server: CandidateTestServer | null = null;
 const dom = window as unknown as Window;
@@ -41,7 +42,7 @@ function graph(count = 2, duration = 20, dt = 0.1): NetworkGraph {
  * @param deadline - When to give up; one minute from now unless the caller shares its own.
  * @returns The settled job.
  */
-async function settled(jobId: string, deadline = Date.now() + 60_000): Promise<GraphJob> {
+async function settled(jobId: string, deadline = Date.now() + hostTime(120_000)): Promise<GraphJob> {
   for (;;) {
     const job = await getGraphJob(jobId, "local");
     if (!graphJobActive(job)) return job;
@@ -50,7 +51,7 @@ async function settled(jobId: string, deadline = Date.now() + 60_000): Promise<G
   }
 }
 
-beforeAll(async () => { server = await startCandidateTestServer(); }, 65_000);
+beforeAll(async () => { server = await startCandidateTestServer(); });
 beforeEach(() => {
   dom.happyDOM.setURL(backend().origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -61,7 +62,7 @@ afterEach(async () => {
   setStudioAuthToken(null);
   dom.happyDOM.setURL(backend().origin);
   // One deadline for every job the case left running, so several cannot add up past the hook's limit.
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + hostTime(120_000);
   for (const job of await listGraphJobs("local")) {
     if (graphJobActive(job)) {
       await cancelGraphJob(job.job_id, "local");
@@ -69,7 +70,7 @@ afterEach(async () => {
     }
   }
   await dom.happyDOM.waitUntilComplete();
-}, 90_000);
+});
 afterAll(async () => { if (server !== null) await server.stop(); });
 
 it("prepares without allocation, submits exact captured bytes and recovers the same durable job", async () => {
@@ -98,7 +99,7 @@ it("prepares without allocation, submits exact captured bytes and recovers the s
     .rejects.toThrow("This submission was already used for another network. Start the run again.");
   expect(await listGraphJobs("local")).toHaveLength(before.length + 1);
   await expect(listGraphJobs("another-actor")).rejects.toThrow("Invalid graph job record or actor");
-}, 90_000);
+});
 
 it("stops malformed, changed-input, aborted and switched-account submissions before allocation", async () => {
   const before = await listGraphJobs("local");
@@ -118,12 +119,12 @@ it("stops malformed, changed-input, aborted and switched-account submissions bef
   await expect(getGraphJob("../outside", "local")).rejects.toThrow("Invalid graph job identifier");
   await expect(getGraphJob("sj_0000000000000000", "local")).rejects.toThrow("The service has no such job of yours.");
   expect(await listGraphJobs("local")).toHaveLength(before.length);
-}, 90_000);
+});
 
 it("cancels an actually running above-sync graph through the authority", async () => {
   const prepared = await prepareGraphJob(graph(2000, 1000, 1));
   const receipt = await submitGraphJob(prepared, "local", "running-graph-cancel");
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + hostTime(120_000);
   while ((await getGraphJob(receipt.job.job_id, "local")).status === "pending") {
     if (Date.now() >= deadline) throw new Error("Graph worker never started.");
     await new Promise((accept) => setTimeout(accept, 20));
@@ -135,4 +136,4 @@ it("cancels an actually running above-sync graph through the authority", async (
   expect(final.status).toBe("cancelled");
   expect(final.result).toBeNull();
   await expect(downloadGraphJobArtifact(final)).rejects.toThrow("no complete result");
-}, 90_000);
+});

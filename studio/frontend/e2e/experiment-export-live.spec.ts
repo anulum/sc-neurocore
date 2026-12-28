@@ -17,6 +17,7 @@ import type {
   ReplayPack, SimulateResponse, StudioEvidenceBundleResponse,
 } from "../src/api/types";
 import { parseStudioJson } from "../src/studioJson";
+import { hostTime } from "../src/hostTime";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -194,7 +195,7 @@ for (const source of ["model", "ode"] as const) {
     const environment = { ...process.env };
     delete environment.PYTHONPATH;
     const output = execFileSync(REPLAY_PYTHON, ["-m", "sc_neurocore.studio.replay_pack", packPath, "--json"], {
-      cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: 120_000,
+      cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: hostTime(120_000),
     });
     const replayed = JSON.parse(output) as ReplayOutcome;
     expect(replayed).toMatchObject({ verdict: "match", differences: [],
@@ -364,7 +365,7 @@ with contextlib.redirect_stdout(io.StringIO()):
 print(json.dumps({"request": exported["REQUEST"],
                   "expectation": replay_expectation(exported["result"])}))
 `, scriptPath], {
-    cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: 120_000,
+    cwd: testInfo.outputDir, env: environment, encoding: "utf-8", timeout: hostTime(120_000),
   });
   const executed: unknown = JSON.parse(output);
   const reference = page.waitForResponse(
@@ -382,6 +383,8 @@ print(json.dumps({"request": exported["REQUEST"],
 });
 
 test("a downloaded pack replays in a separate interpreter and reports tampering", async ({ page }, testInfo) => {
+  // Each of the two replays below may take as long as a whole case may otherwise.
+  test.setTimeout(hostTime(2_000_000));
   await openStudioWithTheModel(page);
   await chooseNondefaultExperiment(page);
 
@@ -389,7 +392,7 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
   const packResponse = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/export/replay-pack",
-    { timeout: 60_000 },
+    { timeout: hostTime(120_000) },
   );
   await page.getByTestId("export-replay-pack").click();
   const response = await packResponse;
@@ -424,7 +427,7 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
   const replayed = execFileSync(
     REPLAY_PYTHON,
     ["-m", "sc_neurocore.studio.replay_pack", packPath, "--json"],
-    { cwd: workspace, env: environment, encoding: "utf-8", timeout: 900_000 },
+    { cwd: workspace, env: environment, encoding: "utf-8", timeout: hostTime(900_000) },
   );
   const outcome = JSON.parse(replayed) as ReplayOutcome;
 
@@ -454,7 +457,7 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
     output = execFileSync(
       REPLAY_PYTHON,
       ["-m", "sc_neurocore.studio.replay_pack", tamperedPath],
-      { cwd: workspace, env: environment, encoding: "utf-8", timeout: 900_000 },
+      { cwd: workspace, env: environment, encoding: "utf-8", timeout: hostTime(900_000) },
     );
   } catch (failure) {
     const error = failure as { status: number; stdout: string };
@@ -586,7 +589,7 @@ for (const [source, selectedModelName] of [
     const environment = { ...process.env };
     delete environment.PYTHONPATH;
     const result = JSON.parse(execFileSync(REPLAY_PYTHON, ["-m", "sc_neurocore.studio.replay_pack", path, "--json"], {
-      cwd: testInfo.outputDir, env: environment, encoding: "utf8", timeout: 120_000,
+      cwd: testInfo.outputDir, env: environment, encoding: "utf8", timeout: hostTime(120_000),
     })) as ReplayOutcome;
     expect(result).toMatchObject({ verdict: "match", differences: [] });
 
@@ -622,18 +625,28 @@ for (const [source, selectedModelName] of [
           if (outcome === "forward") await route.continue();
           else await route.abort("failed");
         });
-        await page.getByRole("button", { name: `Open session ${name}`, exact: true }).click();
-        await started;
-        await page.getByPlaceholder("Search models...").fill("AdExNeuron");
-        const selected = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models/AdExNeuron");
-        await page.getByTestId("model-contract-AdExNeuron").locator("..").click();
-        await selected;
-        await expect(page.getByTestId("slider-tau_w")).toBeVisible();
-        const settled = outcome === "forward"
-          ? page.waitForResponse((r) => new URL(r.url()).pathname === detailPath)
-          : page.waitForEvent("requestfailed", { predicate: (r) => new URL(r.url()).pathname === detailPath });
-        releaseRead();
-        await settled;
+        let settled: Promise<{ url: () => string }>;
+        // The held request is let go also when a wait fails.
+        try {
+          await page.getByRole("button", { name: `Open session ${name}`, exact: true }).click();
+          await started;
+          await page.getByPlaceholder("Search models...").fill("AdExNeuron");
+          const selected = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models/AdExNeuron");
+          await page.getByTestId("model-contract-AdExNeuron").locator("..").click();
+          await selected;
+          await expect(page.getByTestId("slider-tau_w")).toBeVisible();
+          settled = outcome === "forward"
+            ? page.waitForResponse((r) => new URL(r.url()).pathname === detailPath)
+            : page.waitForEvent("requestfailed", { predicate: (r) => new URL(r.url()).pathname === detailPath });
+        } finally {
+          releaseRead();
+        }
+        const late = new URL((await settled).url());
+        // The page reads the late answer before it gets one that it asked for afterwards, and then draws.
+        await page.evaluate(async (models) => {
+          await (await fetch(models)).arrayBuffer();
+          await new Promise<void>((resolve) => { requestAnimationFrame(() => { setTimeout(resolve); }); });
+        }, new URL("/api/models", late).href);
         await expect(page.getByTestId("slider-tau_w")).toBeVisible();
         await expect(page.getByTestId("slider-tau_a")).toHaveCount(0);
         await expect(page.getByRole("alert")).toHaveCount(0);
@@ -722,7 +735,7 @@ test("browser session writes report real quota failures and recover without losi
     body: JSON.stringify({ quota, afterFailedSave, unsaved }), contentType: "application/json",
   });
   const notice = page.getByTestId("session-storage-status");
-  await expect(notice).toHaveAttribute("role", "alert", { timeout: 5000 });
+  await expect(notice).toHaveAttribute("role", "alert");
   await expect(notice).toContainText("local storage is full");
   await expect(notice).toContainText("A session marked “this page only” is lost when the page is reloaded.");
 
@@ -799,7 +812,7 @@ async function exportWorkbenchProject(page: Page): Promise<StudioEvidenceBundleR
   await expect(action).toHaveText("Export project bundle");
   const [response] = await Promise.all([
     page.waitForResponse((value) => new URL(value.url()).pathname === "/api/studio/evidence/bundle",
-      { timeout: 20_000 }),
+      { timeout: hostTime(120_000) }),
     action.click(),
   ]);
   expect(response.ok(), await response.text()).toBe(true);
@@ -856,7 +869,7 @@ test("the workbench exports the new saved revision after a previous project bund
   let bundle: StudioEvidenceBundleResponse;
   try {
     await page.getByTestId("slider-I").fill("17");
-    await expect.poll(simulation.status, { timeout: 20_000 }).toBe(200);
+    await expect.poll(simulation.status).toBe(200);
     await expect(page.getByRole("button", { name: "Running…", exact: true })).toBeDisabled();
     saved = await saveEvidenceProject(page, name);
     expect(saved.parent_revision).toBe(original.revision);
@@ -871,7 +884,7 @@ test("the workbench exports the new saved revision after a previous project bund
     await expect(downloadArtifact).toHaveCount(0);
     await expect(action).toHaveText("Export project bundle");
     await action.click();
-    await expect.poll(exported.status, { timeout: 20_000 }).toBe(200);
+    await expect.poll(exported.status).toBe(200);
 
     const simulated = page.waitForResponse((reply) => new URL(reply.url()).pathname === simulationPath);
     simulation.release();

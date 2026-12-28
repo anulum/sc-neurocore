@@ -20,6 +20,7 @@ import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -57,9 +58,7 @@ const ATTACH = "POST /api/studio/training/weight-restore/attach", JOBS = "GET /a
 const asked = (line: string) => requests.filter((request) => request === line).length;
 
 beforeAll(async () => {
-  // One run goes on beside all cases. The service ends a job after five minutes unless told otherwise, and a loaded
-  // machine can take longer than that for this file.
-  server = await startCandidateTestServer(undefined, undefined, "host", undefined, 3_600);
+  server = await startCandidateTestServer();
   origin = server.origin;
   dom.happyDOM.setURL(origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
@@ -90,7 +89,7 @@ beforeAll(async () => {
       await hold.gate;
     },
   };
-}, 360_000);
+});
 
 beforeEach(() => { requests.length = 0; saved.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
@@ -109,7 +108,7 @@ afterAll(async () => {
   navigation.disableMainFrameNavigation = original.navigation.main;
   navigation.disableFallbackToSetURL = original.navigation.fallback;
   await server?.stop();
-}, 90_000);
+});
 
 /**
  * Keep the next answer to a request from the page.
@@ -276,7 +275,7 @@ describe("the weights of a run", () => {
     refused.release();
     await lost;
     expect(get()).toMatchObject({ trainingWeightRestoreVerification: null, error: null });
-  }, 60_000);
+  });
 
   it("are not saved as verified when the verification belongs to another plan, and the reader is told why", async () => {
     await get().importTrainingCheckpointText(checkpoint);
@@ -303,7 +302,7 @@ describe("the weights of a run", () => {
     await get().materializeTrainingWeights();
     expect(get().error).toBe(await refusal(restoreTrainingWeights(FORGOTTEN)));
     expect(get().trainingWeightMaterialization).toEqual(restored);
-  }, 120_000);
+  });
 
   it("are given to a run that goes on, once they have been restored", async () => {
     const needed = "A running target job and a verified source are required.";
@@ -326,7 +325,7 @@ describe("the weights of a run", () => {
     await get().liveAttachTrainingWeights();
     expect(get().error).toBe(await refusal(attachTrainingWeightsLive(finished, finished)));
     expect(get().trainingWeightLiveAttach).toEqual(attached);
-  }, 120_000);
+  });
 });
 
 describe("a run from the weights of another", () => {
@@ -350,13 +349,13 @@ describe("a run from the weights of another", () => {
     expect(started).not.toBe(finished);
     expect(get()).toMatchObject({ error: null, trainingStatus: "running", trainingObservedConfig: form,
       trainingWeightAttach: { source_job_id: finished, job_id: started, mode }, trainingExperimentKey: studioTrainingKey(form) });
-    await expect.poll(() => get().trainingStatus, { timeout: 150_000, interval: 50 }).toBe("completed");
+    await expect.poll(() => get().trainingStatus, { timeout: hostTime(150_000), interval: 50 }).toBe("completed");
     expect(get().trainingEpochs.length).toBeGreaterThan(0);
-    await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { timeout: 30_000, interval: 50 }).toBe("completed");
+    await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { interval: 50 }).toBe("completed");
     // It was listed as soon as it had started, before its end was read.
     expect(requests.indexOf(JOBS)).toBeGreaterThan(requests.indexOf(ATTACH));
     expect(requests.indexOf(JOBS)).toBeLessThan(requests.indexOf(`GET /api/training/status/${started}`));
-  }, 210_000);
+  });
 
   it("is not started when the service refuses, and the run followed before stays", async () => {
     useStudioStore.setState({ trainingJobId: FORGOTTEN, trainingStatus: "completed" });
@@ -379,7 +378,7 @@ describe("a run from the weights of another", () => {
     await late;
     expect(asked(JOBS)).toBe(1);
     expect(get()).toMatchObject({ trainingJobId: running, trainingWeightAttach: null, error: null });
-    await expect.poll(() => get().trainingJobs.length, { timeout: 30_000, interval: 20 }).toBeGreaterThan(2);
+    await expect.poll(() => get().trainingJobs.length, { interval: 20 }).toBeGreaterThan(2);
 
     useStudioStore.setState({ trainingJobId: FORGOTTEN, trainingStatus: "completed" });
     const refused = holdAnswer(ATTACH);
@@ -391,5 +390,5 @@ describe("a run from the weights of another", () => {
     await lost;
     expect(requests).toEqual([]);
     expect(get()).toMatchObject({ trainingJobId: running, error: null });
-  }, 90_000);
+  });
 });

@@ -31,7 +31,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   dom.happyDOM.setURL(server.origin);
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -74,7 +74,7 @@ it("shows the service's numbers of a firing neuron, and opens its interval histo
   expect(histogram?.textContent).toBe("View ISI histogram →");
   act(() => { histogram?.click(); });
   expect(get().activeTab).toBe("isi");
-}, 60_000);
+});
 
 it("has no interval to speak of in a silent neuron, and no histogram to open", async () => {
   useStudioStore.setState({ current: 0.5 });
@@ -82,4 +82,4 @@ it("has no interval to speak of in a silent neuron, and no histogram to open", a
   expect(get().error).toBeNull();
   expect(numbers()).toEqual(["spikes:0", "rate:0 Hz"]);
   expect(host.querySelector("button")).toBeNull();
-}, 60_000);
+});

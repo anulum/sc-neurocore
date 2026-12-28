@@ -64,7 +64,7 @@ beforeAll(async () => {
       if (held !== undefined) { held.arrived(); await held.gate; held.passed(); }
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; localStorage.clear(); });
 afterEach(async () => {
@@ -73,9 +73,9 @@ afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -107,8 +107,8 @@ const equationRuns = () => requests.filter((request) => request.line === "POST /
  */
 async function chooseModel(name: string): Promise<void> {
   await get().selectModel(name);
-  await expect.poll(() => get().result?.model_name ?? null, { timeout: 30_000, interval: 50 }).toBe(name);
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().result?.model_name ?? null, { interval: 50 }).toBe(name);
+  await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -118,7 +118,7 @@ async function chooseModel(name: string): Promise<void> {
  */
 async function composeStochasticExperiment(seed: bigint): Promise<void> {
   await get().selectModel("SCStochasticRateAdaptationNeuron");
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
   get().setModelParam("tau_a", 37);
   get().setDt(0.5);
   get().setDuration(20);
@@ -127,8 +127,8 @@ async function composeStochasticExperiment(seed: bigint): Promise<void> {
     const run = get().result;
     return run?.model_name === "SCStochasticRateAdaptationNeuron" && run.experiment?.steps.duration_requested_ms === 20
       && String(run.experiment.randomness.seed) === String(seed);
-  }, { timeout: 30_000, interval: 50 }).toBe(true);
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  }, { interval: 50 }).toBe(true);
+  await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -155,8 +155,8 @@ describe("a restored experiment", () => {
     requests.length = 0;
     if (source === "session") get().loadSession(sessionId("saved"));
     else await get().loadProjectFromServer("restored-experiment");
-    await expect.poll(() => modelRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
-    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => modelRuns().length, { interval: 50 }).toBe(1);
+    await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
     expect(get().modelDetail?.name).toBe("SCStochasticRateAdaptationNeuron");
     expect(get().modelParams).toMatchObject({ tau_a: 37 });
     expect(get().dt).toBe(0.5);
@@ -164,7 +164,7 @@ describe("a restored experiment", () => {
     expect(parseStudioJson(modelRuns()[0]?.body ?? "")).toMatchObject({
       model_name: "SCStochasticRateAdaptationNeuron", dt: 0.5, duration: 20, seed: 9223372036854775807n,
     });
-  }, 180_000);
+  });
 
   it.each([
     ["arrives", "SCStochasticRateAdaptationNeuron"],
@@ -185,24 +185,24 @@ describe("a restored experiment", () => {
     // Let the late reply reach the page and whatever it would do there happen before the checks.
     await late.delivered;
     await dom.happyDOM.waitUntilComplete();
-    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
     expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
     expect(Object.keys(get().modelParams)).toContain("g_na");
     expect(get().seed).toBeNull();
     expect(get().error).toBeNull();
     expect(modelRuns().map((run) => modelOf(run.body))).toStrictEqual(["HodgkinHuxleyNeuron"]);
-  }, 180_000);
+  });
 
   it("reports a model whose details cannot be read, keeps its seed, and runs nothing", async () => {
     await saveSessionOfMissingModel("saved");
     await chooseModel("AdExNeuron");
     requests.length = 0;
     get().loadSession(sessionId("saved"));
-    await expect.poll(() => get().error, { timeout: 30_000, interval: 50 }).toContain("NoSuchNeuron");
+    await expect.poll(() => get().error, { interval: 50 }).toContain("NoSuchNeuron");
     expect(get().modelDetail).toBeNull();
     expect(String(get().seed)).toBe("42");
     expect(modelRuns()).toStrictEqual([]);
-  }, 60_000);
+  });
 });
 
 describe("a model reply that arrives late", () => {
@@ -221,7 +221,7 @@ describe("a model reply that arrives late", () => {
     expect(Object.keys(get().modelParams)).toContain("g_na");
     expect(Object.keys(get().modelParams)).not.toContain("g_a");
     expect(modelRuns().map((run) => modelOf(run.body))).toStrictEqual(["HodgkinHuxleyNeuron"]);
-  }, 120_000);
+  });
 
   it("does not replace an equation experiment the reader switched to meanwhile", async () => {
     const pending = hold("/api/models/ATypeKNeuron");
@@ -231,13 +231,13 @@ describe("a model reply that arrives late", () => {
     pending.release();
     await choosing;
     // Switching to the equations runs them, once the edit delay has passed.
-    await expect.poll(() => equationRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
-    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => equationRuns().length, { interval: 50 }).toBe(1);
+    await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
     expect(get().sourceMode).toBe("ode");
     expect(get().modelDetail).toBeNull();
     expect(get().modelParams).toStrictEqual({});
     expect(modelRuns()).toStrictEqual([]);
-  }, 120_000);
+  });
 
   it("keeps an equation template the reader chose meanwhile", async () => {
     await get().loadTemplates();
@@ -249,14 +249,14 @@ describe("a model reply that arrives late", () => {
     get().selectTemplate("lif");
     pending.release();
     await choosing;
-    await expect.poll(() => equationRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
-    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => equationRuns().length, { interval: 50 }).toBe(1);
+    await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
     expect(get().sourceMode).toBe("ode");
     expect(get().equations).toStrictEqual(template.equations);
     expect(get().odeParams).toStrictEqual(template.params);
     expect(get().modelDetail).toBeNull();
     expect(modelRuns()).toStrictEqual([]);
-  }, 120_000);
+  });
 });
 
 describe("choosing the source", () => {
@@ -273,7 +273,7 @@ describe("choosing the source", () => {
     await opening;
     expect(get().projectRevision?.name).toBe("still-loading");
     expect(get().equations).toEqual(["dv/dt = -v / 7"]);
-  }, 90_000);
+  });
 
   it("of the catalogue opens its first model with that model's own settings when none is chosen", async () => {
     await get().loadTemplates();
@@ -281,26 +281,26 @@ describe("choosing the source", () => {
     const { selectedModelName, dt, modelParams } = get();
     expect(selectedModelName).toBe(get().models[0]?.name);
     get().selectTemplate("lif");
-    await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
     expect(get()).toMatchObject({ sourceMode: "ode", selectedModelName: "", modelDetail: null, modelParams: {} });
     requests.length = 0;
     get().setSourceMode("model");
-    await expect.poll(() => modelRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => modelRuns().length, { interval: 50 }).toBe(1);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
     expect(get()).toMatchObject({ sourceMode: "model", selectedModelName, dt, modelParams, error: null });
     expect(equationRuns()).toStrictEqual([]);
-  }, 90_000);
+  });
 
   it("of the catalogue asks for no model, and runs nothing, while none is chosen and the list is not here", async () => {
     useStudioStore.setState({ sourceMode: "ode", selectedModelName: "", modelDetail: null });
     get().setSourceMode("model");
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
     expect(get()).toMatchObject({ sourceMode: "model", modelDetail: null });
     expect(requests.filter((request) => request.line.startsWith("GET /api/models/"))).toEqual([]);
     expect([...equationRuns(), ...modelRuns()]).toEqual([]);
     // The list opens its first model once it is here.
     await get().loadModels();
     expect(get().modelDetail?.name).toBe(get().models[0]?.name);
-  }, 60_000);
+  });
 });

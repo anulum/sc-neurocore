@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { CompileResponse, ModelCompileRequest } from "../src/api/types";
+import { hostTime } from "../src/hostTime";
 
 const experiment = {
   sourceMode: "model", selectedModelName: "AdExNeuron", modelParams: {},
@@ -22,7 +23,7 @@ const experiment = {
  * @param origin - The actual Studio service origin.
  */
 async function openStudio(page: Page, origin: string): Promise<void> {
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(hostTime(120_000));
   await page.addInitScript(() => {
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -68,7 +69,7 @@ async function openProject(page: Page, name: string, revision = 1): Promise<void
 async function generate(page: Page): Promise<{ request: ModelCompileRequest; rtl: string; sha256: string }> {
   const [compiled] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/compile"
-      && response.request().method() === "POST", { timeout: 60_000 }),
+      && response.request().method() === "POST", { timeout: hostTime(120_000) }),
     page.getByRole("button", { name: "Generate RTL", exact: true }).click(),
   ]);
   expect(compiled.ok(), await compiled.text()).toBe(true);
@@ -97,7 +98,6 @@ async function saveProject(page: Page, project: string): Promise<number> {
 }
 
 test("catalogue compiler settings survive project and session reopen", { tag: "@installed-journey:compiler-settings-reopen" }, async ({ page, browser, baseURL }, testInfo) => {
-  test.setTimeout(240_000);
   const origin = new URL(baseURL ?? "").origin;
   const project = `compiler-custody-${Date.now()}`;
   const legacy = project + "-legacy";

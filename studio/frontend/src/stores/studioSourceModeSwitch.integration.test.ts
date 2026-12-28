@@ -36,22 +36,22 @@ beforeAll(async () => {
       requests.push({ line, body: request.method === "POST" ? await request.clone().text() : null });
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   await get().selectModel(MODEL);
   expect(get()).toMatchObject({ sourceMode: "model", isSimulating: false, error: null });
   expect(get().result?.model_name).toBe(MODEL);
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -70,8 +70,8 @@ const modelRuns = () => requests.filter((request) => request.line === "POST /api
  * @param count - How many there should be.
  */
 async function settled(sent: () => number, count: number): Promise<void> {
-  await expect.poll(sent, { timeout: 30_000, interval: 50 }).toBe(count);
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(sent, { interval: 50 }).toBe(count);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 describe("switching the design source", () => {
@@ -82,7 +82,7 @@ describe("switching the design source", () => {
     expect(modelRuns()).toStrictEqual([]);
     expect(get().error).toBeNull();
     expect(get().result?.model_name).toBeUndefined();
-  }, 60_000);
+  });
 
   it("runs the model again when switching back", async () => {
     get().setSourceMode("ode");
@@ -92,7 +92,7 @@ describe("switching the design source", () => {
     await settled(() => modelRuns().length, 1);
     expect(modelRuns()).toMatchObject([{ model_name: MODEL }]);
     expect(get().result?.model_name).toBe(MODEL);
-  }, 60_000);
+  });
 
   it("runs nothing when the source does not change", async () => {
     get().setSourceMode("model");
@@ -100,5 +100,5 @@ describe("switching the design source", () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
     expect(get().isSimulating).toBe(false);
     expect(requests).toStrictEqual([]);
-  }, 60_000);
+  });
 });

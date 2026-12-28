@@ -65,13 +65,13 @@ beforeAll(async () => {
       if (held !== undefined) { held.arrived(); await held.gate; }
     },
   };
-}, 120_000);
+});
 
 /** Wait until nothing runs any more, nothing waits for its turn, and nothing is about to start. */
 async function idle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 90_000, interval: 25 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   });
 }
 
@@ -81,7 +81,7 @@ beforeEach(async () => {
   await idle();
   expect(get()).toMatchObject({ error: null, result: { model_name: "AdExNeuron" } });
   requests.length = 0;
-}, 120_000);
+});
 
 afterEach(async () => {
   await idle();
@@ -90,7 +90,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   holds.clear();
   useStudioStore.setState(initial, true);
-}, 120_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -138,7 +138,7 @@ it("refuses every analysis of a model whose details have not come, says why, and
   await get().runFreqResponse();
   expect(get()).toMatchObject({ activeTab: "freq", error: null });
   expect(get().freqResult).not.toBeNull();
-}, 180_000);
+});
 
 it("lets a simulation wait for the details, and makes one run of all that asked, with the model's own step", async () => {
   const { reached, release } = holdDetails("HodgkinHuxleyNeuron");
@@ -153,7 +153,7 @@ it("lets a simulation wait for the details, and makes one run of all that asked,
   expect([error, result?.model_name, dt]).toEqual([null, "HodgkinHuxleyNeuron", modelDetail?.dt]);
   expect(dt).not.toBe(former);
   expect(modelRuns()).toEqual([expect.objectContaining({ model_name: "HodgkinHuxleyNeuron", dt })]);
-}, 120_000);
+});
 
 it("runs nothing for a model that could not be loaded until it is chosen again, and leaves the reason on the page", async () => {
   dom.happyDOM.setURL(gone);
@@ -174,7 +174,7 @@ it("runs nothing for a model that could not be loaded until it is chosen again, 
   expect(get()).toMatchObject({ modelOpening: null, result: { model_name: "HodgkinHuxleyNeuron" } });
   await get().runFreqResponse();
   expect(get()).toMatchObject({ activeTab: "freq", error: null });
-}, 180_000);
+});
 
 it("runs a saved session although its model's details could not be loaded, since the session holds the settings", async () => {
   get().setDt(0.05);
@@ -185,13 +185,13 @@ it("runs a saved session although its model's details could not be loaded, since
   dom.happyDOM.setURL(gone);
   get().loadSession(get().savedSessions.find(({ name }) => name === "own step")?.id ?? "");
   expect(get()).toMatchObject({ dt: 0.05, modelOpening: "loading", selectedModelName: "AdExNeuron" });
-  await expect.poll(() => get().modelOpening, { timeout: 30_000 }).toBeNull();
+  await expect.poll(() => get().modelOpening).toBeNull();
   expect(get().error).not.toBeNull();
   dom.happyDOM.setURL(server?.origin ?? "");
   await get().runSimulation();
   expect(get()).toMatchObject({ error: null, result: { model_name: "AdExNeuron" } });
   expect(modelRuns()).toEqual([expect.objectContaining({ model_name: "AdExNeuron", dt: 0.05 })]);
-}, 120_000);
+});
 
 it("does not hold the equations that are chosen meanwhile", async () => {
   const { reached, release } = holdDetails("HodgkinHuxleyNeuron");
@@ -204,7 +204,7 @@ it("does not hold the equations that are chosen meanwhile", async () => {
   release();
   await opened;
   expect(get()).toMatchObject({ modelOpening: null, sourceMode: "ode" });
-}, 120_000);
+});
 
 it("waits for the model that was chosen last, whichever details come first", async () => {
   const first = holdDetails("HodgkinHuxleyNeuron"), last = holdDetails("LapicqueNeuron");
@@ -226,13 +226,13 @@ it("waits for the model that was chosen last, whichever details come first", asy
   later.release();
   await passed;
   expect(get()).toMatchObject({ error: null, modelOpening: null, selectedModelName: "AdExNeuron" });
-}, 120_000);
+});
 
 it("closes the buttons of the runs on the page while the status bar names the model that is loading", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(async () => { root?.render(<App />); await Promise.resolve(); });
-  await act(async () => { await expect.poll(() => get().capabilities.length, { timeout: 30_000 }).toBeGreaterThan(0); });
+  await act(async () => { await expect.poll(() => get().capabilities.length).toBeGreaterThan(0); });
   await idle();
   const closed = () => Object.fromEntries(["Run", "Characterize", "Measure frequency response", "Run E-I network", "Run async analysis"].map((label) => {
     const button = [...host.querySelectorAll<HTMLButtonElement>(".header-actions button")].find(({ textContent }) => textContent === label);
@@ -262,4 +262,4 @@ it("closes the buttons of the runs on the page while the status bar names the mo
   // The network canvas has a model of its own for each population.
   act(() => { get().setActiveTab("canvas"); });
   expect(status()).toBe("");
-}, 180_000);
+});

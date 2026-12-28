@@ -138,11 +138,10 @@ afterEach(async () => {
 
 /** Wait for a response to update the mounted recording panel. */
 async function settled(present: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  await expect.poll(async () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-    if (present()) return;
-  }
-  expect(present()).toBe(true);
+    return present();
+  }, { interval: 10, message: `The panel never came to: ${present.toString()}` }).toBe(true);
 }
 
 /** Mount the real rendered controls after the catalogue arrives. */
@@ -277,6 +276,9 @@ it.each([false, true])("binds attachment to the original saved revision on impor
     expected_revision: project.revision, job_id: jobId, project_id: project.projectId,
   });
   await settled(() => sent("GET", `${datasets}?project_id=${project.projectId}`).length === (refused ? 1 : 2));
+  // After a refusal the list is not asked for again.
+  await act(async () => { await (window as unknown as BrowserWindow).happyDOM.waitUntilComplete(); });
+  expect(sent("GET", `${datasets}?project_id=${project.projectId}`)).toHaveLength(refused ? 1 : 2);
 });
 
 it("shows Spike Log verification scope without offering a rewritten artifact", async () => {

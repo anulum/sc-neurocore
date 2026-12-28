@@ -31,7 +31,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 afterEach(async () => {
   await dom.happyDOM.waitUntilComplete();
@@ -90,4 +90,4 @@ it.each([
   expect(await bundled(job, "evidence/chain.json")).toMatchObject({
     verified: true, complete: true, entries: [{ name: "evidence/analyses/000.json", receipt_id: receipt.receipt_id, verdict: "verified" }],
   });
-}, 120_000);
+});

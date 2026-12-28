@@ -26,6 +26,7 @@ import { setStudioAuthToken } from "./api/http";
 import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { failureText } from "./failureText";
 import { useLaboratoryJob } from "./useLaboratoryJob";
+import { hostTime } from "./hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -105,11 +106,11 @@ function Laboratory({ storageKey }: { storageKey: string }) {
 }
 
 const laboratories = () => [...host.querySelectorAll("li")].map(({ textContent: status, dataset: { busy, result, error } }) => ({ status, busy, result, error }));
-const until = async (seen: () => boolean, timeout = 30_000) => {
+const until = async (seen: () => boolean, timeout = 120_000) => {
   await expect.poll(async () => {
     await act(async () => { await delay(20); });
     return seen();
-  }, { timeout, interval: 1 }).toBe(true);
+  }, { timeout: hostTime(timeout), interval: 1 }).toBe(true);
 };
 /** Leave the page alone for longer than two of its questions are apart, and count what it asked. */
 async function asked(): Promise<number> {
@@ -117,6 +118,11 @@ async function asked(): Promise<number> {
   const before = requests.length;
   await act(async () => { await delay(1_000); });
   return requests.length - before;
+}
+/** Wait until the page asks once more. */
+async function asksAgain(): Promise<void> {
+  const before = requests.length;
+  await until(() => requests.length > before);
 }
 
 beforeEach(() => {
@@ -178,7 +184,7 @@ it("tells that the service lost a job or cannot know its outcome, and asks no mo
     { status: "interrupted", busy: "false", result: "false", error: reason },
     { status: "unknown", busy: "false", result: "false", error: "" },
   ]);
-}, 120_000);
+});
 
 it("asks no more for a job once the person's session has ended elsewhere", async () => {
   const password = crypto.randomUUID();
@@ -191,16 +197,16 @@ it("asks no more for a job once the person's session has ended elsewhere", async
   await until(() => laboratories()[0]?.status === "running");
   expect(laboratories()).toEqual([{ status: "running", busy: "true", result: "false", error: "" }]);
   // While the job runs, the page goes on asking.
-  expect(await asked()).toBeGreaterThan(0);
+  await asksAgain();
 
   await act(async () => { await logoutStudioBrowserUser(); });
   await until(() => laboratories()[0]?.status !== "running");
   expect(laboratories()[0]).toMatchObject({ status: "unavailable", busy: "false", result: "false" });
   expect(laboratories()[0]?.error).toMatch(/\S/);
   expect(await asked()).toBe(0);
-}, 90_000);
+});
 
-describe("a job of a laboratory", { timeout: 120_000 }, () => {
+describe("a job of a laboratory", () => {
   let open: CandidateTestServer | undefined;
   let gone = "";
   const SHORT = { generations: 2, population: 8 };
@@ -220,9 +226,9 @@ describe("a job of a laboratory", { timeout: 120_000 }, () => {
     gone = `http://127.0.0.1:${String((listener.address() as AddressInfo).port)}`;
     listener.close();
     open = await startCandidateTestServer();
-  }, 90_000);
+  });
   beforeEach(() => { dom.happyDOM.setURL(open?.origin ?? ""); });
-  afterAll(async () => { await open?.stop(); }, 60_000);
+  afterAll(async () => { await open?.stop(); });
 
   it("the service does not know is told with its reason, and asked for once", async () => {
     const reason = failureText(await laboratoryJob("sj_0000000000000000").catch((error: unknown) => error));
@@ -244,7 +250,7 @@ describe("a job of a laboratory", { timeout: 120_000 }, () => {
     await until(() => job.status !== "recovering");
     expect(laboratories()[0]).toMatchObject({ status: "status unavailable; retrying", busy: "true", result: "false" });
     expect(job.error).toMatch(/\S/);
-    expect(await asked()).toBeGreaterThan(0);
+    await asksAgain();
     dom.happyDOM.setURL(open?.origin ?? "");
     await until(() => job.status === "completed");
     expect(laboratories()).toEqual([{ status: "completed", busy: "false", result: "true", error: "" }]);
@@ -289,7 +295,7 @@ describe("a job of a laboratory", { timeout: 120_000 }, () => {
     let late: Promise<void> = Promise.resolve();
     act(() => { late = cancel(); });
     await second.arrived;
-    await until(() => job.status === "completed", 90_000);
+    await until(() => job.status === "completed", 600_000);
     second.letGo();
     await act(async () => { await late; });
     expect(requests.filter((request) => request.startsWith("POST"))).toHaveLength(3);

@@ -38,12 +38,12 @@ beforeAll(async () => {
       return Promise.resolve();
     },
   };
-}, 120_000);
+});
 
 /** Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. */
 async function idle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
 }
 
 beforeEach(async () => {
@@ -51,13 +51,13 @@ beforeEach(async () => {
   // Short, and with noise in the equations of the editor too.
   useStudioStore.setState({ duration: 2, equations: ["dv/dt = -v + I + 0.1 * xi"], threshold: "", reset: "" });
   runs.length = 0;
-}, 90_000);
+});
 
 afterEach(async () => {
   await idle();
   localStorage.clear();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -92,7 +92,7 @@ it.each([["model", "/api/models/simulate"], ["ode", "/api/simulate"]] as const)(
     expect(modelParams.seed).toBe(ODD);
     await idle();
     expect([runs, get().error, used()]).toEqual([[route], null, LARGEST]);
-  }, 90_000);
+  });
 
 it("keeps the seed of a session in the browser, and runs with it again", async () => {
   useStudioStore.setState({ sourceMode: "ode", seed: LARGEST, modelParams: { seed: ODD } });
@@ -103,7 +103,7 @@ it("keeps the seed of a session in the browser, and runs with it again", async (
   expect([get().seed, get().modelParams.seed]).toEqual([LARGEST, ODD]);
   await idle();
   expect([runs, get().error, used()]).toEqual([["/api/simulate"], null, LARGEST]);
-}, 90_000);
+});
 
 it("neither opens nor runs a session whose seed is none", async () => {
   useStudioStore.setState({ sourceMode: "ode", seed: LARGEST });
@@ -117,4 +117,4 @@ it("neither opens nor runs a session whose seed is none", async () => {
   expect(get().error).toContain("Saved simulation seed must be a non-negative integer below 2^63");
   await idle();
   expect(runs).toEqual([]);
-}, 90_000);
+});

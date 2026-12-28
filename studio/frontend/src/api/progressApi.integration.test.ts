@@ -63,7 +63,7 @@ beforeAll(async () => {
     body: JSON.stringify({ username: "alice", password }),
   });
   token = ((await answer.json()) as { access_token: string }).access_token;
-}, 90_000);
+});
 
 afterEach(async () => {
   setStudioAuthToken(null);
@@ -81,7 +81,7 @@ describe("the progress socket", () => {
     setStudioAuthToken(token);
     const { socket, told } = follow("characterize", REQUEST);
     expect(socket.url).toBe(`${server.origin.replace("http", "ws")}/ws/progress`);
-    await expect.poll(() => told.length, { timeout: 60_000, interval: 10 }).toBeGreaterThan(0);
+    await expect.poll(() => told.length, { interval: 10 }).toBeGreaterThan(0);
     // The service names the way that the token came, and never the token.
     expect(socket.protocol).toBe("studio-auth");
     // The service sends no such frame; one that a gateway has damaged is an event like any other.
@@ -90,25 +90,25 @@ describe("the progress socket", () => {
     const damaged = new page.MessageEvent("message", { data: "{" });
     (socket as unknown as InstanceType<Window["WebSocket"]>).dispatchEvent(damaged);
     expect(told).toHaveLength(before);
-    await expect.poll(last(told), { timeout: 60_000, interval: 10 }).toBe("complete");
+    await expect.poll(last(told), { interval: 10 }).toBe("complete");
     expect(told.at(-1)).toMatchObject({ type: "complete", result: { randomness: { seed: SEED } } });
     expect(new Set(told.map(({ type }) => type))).toEqual(new Set(["progress", "complete"]));
-  }, 90_000);
+  });
 
   it("reports the service's refusal of a person who is not signed in as an error message", async () => {
     if (server === undefined) throw new Error("The service did not start.");
     openPage(server.origin, nodeSocket);
     const { told } = follow("characterize", REQUEST);
-    await expect.poll(() => told, { timeout: 30_000, interval: 10 }).toEqual([{ type: "error", msg: "WebSocket connection failed" }]);
-  }, 60_000);
+    await expect.poll(() => told, { interval: 10 }).toEqual([{ type: "error", msg: "WebSocket connection failed" }]);
+  });
 
   it("is a secure one on a secure page, and reports that nobody answers there", async () => {
     if (server === undefined) throw new Error("The service did not start.");
     openPage(server.origin.replace("http", "https"), nodeSocket);
     const { socket, told } = follow("characterize", REQUEST);
     expect(socket.url).toBe(`${server.origin.replace("http", "wss")}/ws/progress`);
-    await expect.poll(() => told, { timeout: 30_000, interval: 10 }).toEqual([{ type: "error", msg: "WebSocket connection failed" }]);
-  }, 60_000);
+    await expect.poll(() => told, { interval: 10 }).toEqual([{ type: "error", msg: "WebSocket connection failed" }]);
+  });
 
   it("is not opened when a seed cannot be written exactly", () => {
     if (server === undefined) throw new Error("The service did not start.");

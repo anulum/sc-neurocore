@@ -20,7 +20,7 @@ beforeAll(async () => {
     { headers: { "sec-fetch-site": "none" } });
   expect(actual.status).toBe(200);
   response = await actual.json() as Record<string, unknown>;
-}, 40_000);
+});
 afterAll(async () => { await stopServer?.(); });
 
 it("retains the actual canonical response without rewriting candidate JSON", () => {

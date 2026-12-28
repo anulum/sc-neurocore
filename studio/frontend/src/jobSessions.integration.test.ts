@@ -23,6 +23,7 @@ import {
 import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { jobWithoutResultText } from "./jobWithoutResult";
 import { canSubmitModelScanJob, createModelScanJobSession, type ModelScanJobViewState } from "./modelScanJob";
+import { hostTime } from "./hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -33,6 +34,8 @@ let server: CandidateTestServer | undefined, hurried: CandidateTestServer | unde
 let gone = "";
 /** Every request that left the page. */
 const requests: string[] = [];
+/** Every request whose answer is here, whether or not the page has been given it. */
+const answers: string[] = [];
 /** What to wait for before a request leaves, or before its answer reaches the page; nothing is changed. */
 const held: { request?: Promise<void> | undefined; answer?: Promise<void> | undefined } = {};
 /** Closes the sessions of a case. */
@@ -58,7 +61,11 @@ beforeAll(async () => {
       await held.request;
       return undefined;
     },
-    afterAsyncResponse: async () => { await held.answer; return undefined; },
+    afterAsyncResponse: async ({ request }) => {
+      answers.push(`${request.method} ${new URL(request.url).pathname}`);
+      await held.answer;
+      return undefined;
+    },
   };
   const listener = createServer().listen(0, "127.0.0.1");
   await once(listener, "listening");
@@ -67,27 +74,27 @@ beforeAll(async () => {
   gone = `http://127.0.0.1:${String(address.port)}`;
   listener.close();
   await once(listener, "close");
-}, 120_000);
+});
 
 /** Turn the page to a service. */
 const turnTo = (to: CandidateTestServer | undefined) => { dom.happyDOM.setURL(to?.origin ?? ""); };
 
 beforeEach(() => {
   turnTo(server);
-  requests.length = 0;
+  requests.length = answers.length = 0;
   held.request = held.answer = undefined;
 });
 
 afterEach(async () => {
   for (const close of open.splice(0)) close();
   await dom.happyDOM.waitUntilComplete();
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await Promise.all([server?.stop(), hurried?.stop()]);
-}, 60_000);
+});
 
 /** A followed job, whichever of the two it is. */
 interface Followed {
@@ -133,8 +140,8 @@ function follow(kind: "analysis" | "scan", told: (state: AnalysisJobViewState | 
 }
 
 /** Wait until the newest state has a phase. */
-const reaches = (job: Followed, phase: string, timeout = 60_000) =>
-  expect.poll(() => job.states.at(-1)?.phase, { timeout, interval: 10 }).toBe(phase);
+const reaches = (job: Followed, phase: string, reference = 120_000) =>
+  expect.poll(() => job.states.at(-1)?.phase, { timeout: hostTime(reference), interval: 10 }).toBe(phase);
 
 /** The job of the newest state. */
 const id = (job: Followed) => job.states.at(-1)?.jobId ?? "";
@@ -162,7 +169,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     await job.start();
     await started;
     await job.start();
-    await reaches(job, "completed", 400_000);
+    await reaches(job, "completed", 600_000);
     expect(requests.filter((line) => line === submission)).toHaveLength(1);
     const phases = job.states.map(({ phase }) => phase);
     // Each phase once, in the order in which a job goes through them; a quick one can pass over the first.
@@ -182,7 +189,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     expect([job.holdsResult(), job.free()]).toEqual([false, true]);
     expect(job.states.at(-1)?.error).toBe(jobWithoutResultText(subject, "cancelled"));
     await asksNothing();
-  }, 600_000);
+  });
 
   it("says that nobody took the job, and tries again when asked to", async () => {
     dom.happyDOM.setURL(gone);
@@ -198,7 +205,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     expect(job.states.at(-1)?.error).toBeNull();
     await cancel(id(job));
     await reaches(job, "cancelled");
-  }, 90_000);
+  });
 
   it("says that the service gave the job no more time", async () => {
     turnTo(hurried);
@@ -208,7 +215,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     expect([job.holdsResult(), job.free()]).toEqual([false, true]);
     expect(job.states.at(-1)?.error).toBe(jobWithoutResultText(subject, "timed_out"));
     await asksNothing();
-  }, 90_000);
+  });
 
   it("submits, asks and tells nothing once it is closed, whenever that is", async () => {
     // Before its first job, when nothing else would keep it from starting one.
@@ -237,7 +244,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     await late.start(LONG);
     expect(requests.filter((line) => line === submission)).toHaveLength(2);
     await cancel(id(late));
-  }, 90_000);
+  });
 
   it.each([
     ["the receipt", false, false], ["that nobody took the job", false, true],
@@ -245,6 +252,7 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
   ] as const)("does not tell %s when it comes after the closing", async (_name, submitted, lost) => {
     let release!: () => void;
     const until = new Promise<void>((resolve) => { release = resolve; });
+    open.push(release);
     /** From now on nothing gets through; what is lost is sent to where nobody listens. */
     const holdAll = () => {
       held[lost ? "request" : "answer"] = until;
@@ -254,21 +262,24 @@ describe.each(["analysis", "scan"] as const)("the session of one %s", (kind) => 
     if (!submitted) holdAll();
     const started = job.start(LONG);
     const line = submitted ? /^GET / : /^POST /;
-    await expect.poll(() => requests.filter((request) => line.test(request)).length, { timeout: 30_000 }).toBe(1);
-    // Long enough for the answer to be here, waiting.
-    await new Promise((resolve) => { setTimeout(resolve, lost ? 0 : 1_000); });
+    await expect.poll(() => requests.filter((request) => line.test(request)).length).toBe(1);
+    // What the closing overtakes is here and waits: the question that will be lost, or the answer.
+    const waiting = () => (lost ? requests : answers).filter((entry) => line.test(entry)).length;
+    await expect.poll(waiting).toBe(1);
     job.close();
     const told = job.states.map(({ phase }) => phase);
     expect(told).toHaveLength(submitted ? 2 : 1);
     release();
     await started;
+    // It has come through to the page, which would have told it by now.
+    await dom.happyDOM.waitUntilComplete();
     await asksNothing();
     expect(job.states.map(({ phase }) => phase)).toEqual(told);
     held.request = held.answer = undefined;
     turnTo(server);
     // Whatever the service took on is ended, so that it does not keep the next case waiting.
     for (const { job_id, status } of (await fetchStudioJobs()).jobs) if (["pending", "running"].includes(status)) await cancel(job_id);
-  }, 90_000);
+  });
 });
 
 it("goes on asking about a job whose machine cannot be reached, until it is known to have ended", async () => {
@@ -285,15 +296,15 @@ it("goes on asking about a job whose machine cannot be reached, until it is know
     // The service knows that one of its workers is gone, and cannot look for the other.
     await reaches(here, "interrupted");
     expect([here.free(), here.holdsResult()]).toEqual([true, false]);
-    await expect.poll(() => away.states.at(-1)?.error, { timeout: 60_000 }).not.toMatch(/did not answer/);
+    await expect.poll(() => away.states.at(-1)?.error).not.toMatch(/did not answer/);
     expect([away.states.at(-1)?.phase, away.free()]).toEqual(["unknown", false]);
     const asked = requests.length;
-    await expect.poll(() => requests.length, { timeout: 30_000 }).toBeGreaterThan(asked + 2);
+    await expect.poll(() => requests.length).toBeGreaterThan(asked + 2);
     expect(new Set(requests.slice(asked))).toEqual(new Set([`GET /api/studio/jobs/${id(away)}`]));
 
     // The other machine turns out to be this one, and the worker is gone too.
     process.kill(next.pid, "SIGKILL");
-    const ledger = new DatabaseSync(join(lost.root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+    const ledger = new DatabaseSync(join(lost.root, "jobs", "job_ledger.sqlite3"), { timeout: hostTime(120_000) });
     try {
       const { changes } = ledger.prepare("UPDATE jobs SET lease_owner = replace(lease_owner, 'another-machine', ?) WHERE job_id = ?")
         .run(hostname(), id(away));
@@ -307,4 +318,4 @@ it("goes on asking about a job whose machine cannot be reached, until it is know
   } finally {
     await (next ?? lost).stop();
   }
-}, 300_000);
+});

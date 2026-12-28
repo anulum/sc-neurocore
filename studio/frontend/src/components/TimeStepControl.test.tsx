@@ -18,6 +18,7 @@ import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
 import ParameterSliders from "./ParameterSliders";
 import TimeStepControl from "./TimeStepControl";
+import { hostTime } from "../hostTime";
 
 /** Keep the committed step visible even when the editor holds an invalid draft. */
 function Editor({ detail, initial }: { detail: ModelDetail; initial: number }) {
@@ -46,7 +47,7 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-}, 60_000);
+});
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -197,11 +198,11 @@ it("withholds the clock until metadata arrives and reruns a repaired macro step"
     await vi.waitFor(() => {
       const { result, error } = useStudioStore.getState();
       expect(result, error ?? "Waiting for the repaired simulation").toMatchObject({ dt: 1, n_steps: 100 });
-    }, { timeout: 20_000 });
+    }, { timeout: hostTime(120_000) });
   });
   expect(useStudioStore.getState().dt).toBe(0.01);
   expect(container.textContent).not.toContain("incompatible");
-}, 30_000);
+});
 
 it("uses the edited bin width and rate together when driving a Poisson step protocol", async () => {
   const response = await fetch(`${server.origin}/api/models/PoissonNeuron`);
@@ -228,10 +229,10 @@ it("uses the edited bin width and rate together when driving a Poisson step prot
         n_steps: 200, dt: 0.5,
         effective_inputs: { dt: 0.5, step_ms: 0.5, protocol: "step", parameters: { rate_hz: 75 } },
       });
-    }, { timeout: 20_000 });
+    }, { timeout: hostTime(120_000) });
   });
   const { modelParams, result } = useStudioStore.getState();
   expect(modelParams).not.toHaveProperty("dt_ms");
   expect(result?.raw?.drive?.slice(39, 41)).toEqual([0, 10]);
   expect(result?.raw?.drive?.slice(159, 161)).toEqual([10, 0]);
-}, 30_000);
+});

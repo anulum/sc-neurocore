@@ -146,7 +146,7 @@ beforeAll(async () => {
   shown = new Window({ url: page });
   vi.stubGlobal("window", shown);
   Object.defineProperty(globalThis, PAGE_ADDRESS, { configurable: true, value: new URL(page) });
-}, 90_000);
+});
 
 beforeEach(() => {
   conditions = { ...usual };
@@ -160,7 +160,7 @@ afterEach(async () => {
   release();
   await ended();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   vi.unstubAllGlobals();
@@ -172,7 +172,7 @@ afterAll(async () => {
 });
 
 /** Wait until the run on screen has ended. */
-const ended = () => expect.poll(() => get().isSimulating, { timeout: 60_000, interval: 10 }).toBe(false);
+const ended = () => expect.poll(() => get().isSimulating, { interval: 10 }).toBe(false);
 
 /**
  * Characterise the model and wait for the result.
@@ -222,7 +222,7 @@ describe("over the progress socket", () => {
     expect(get().charResult).toBe(result);
     expect(get().analysisExperimentKey).toBeNull();
     expect(seen).toMatchObject({ submitted: 2, http: 0 });
-  }, 90_000);
+  });
 
   it("drops the progress of a run whose source was changed meanwhile", async () => {
     const stop = atProgress((percent) => percent > 0, otherSource);
@@ -231,7 +231,7 @@ describe("over the progress socket", () => {
     stop();
     expect(get()).toMatchObject(nothingShown);
     expect(seen).toMatchObject({ submitted: 1, http: 0 });
-  }, 60_000);
+  });
 
   it("drops the result of a run whose source was changed right before it arrived", async () => {
     let last = 0;
@@ -246,7 +246,7 @@ describe("over the progress socket", () => {
     stop();
     expect(get()).toMatchObject(nothingShown);
     expect(seen).toMatchObject({ submitted: 2, http: 0 });
-  }, 90_000);
+  });
 
   it("drops the service's refusal of a run whose source was changed meanwhile", async () => {
     useStudioStore.setState({ duration: 1e9 });
@@ -254,7 +254,7 @@ describe("over the progress socket", () => {
     otherSource();
     await ended();
     expect(get()).toMatchObject(nothingShown);
-  }, 60_000);
+  });
 
   it("names the value that the service refuses and the reason", async () => {
     const refusalOf = async (change: Partial<ReturnType<typeof get>>) => {
@@ -266,7 +266,7 @@ describe("over the progress socket", () => {
     expect(await refusalOf({ modelParams: { a: 1, nonsense: 2 } })).toBe("params.nonsense: unknown parameter");
     expect(await refusalOf({ modelParams: { a: 1 }, duration: -1 })).toBe("duration: Input should be greater than 0");
     expect(seen).toMatchObject({ submitted: 2, http: 0 });
-  }, 60_000);
+  });
 
   it("names an input that is no number, before a run and in the middle of one", async () => {
     useStudioStore.setState({ dt: Number.NaN });
@@ -282,32 +282,32 @@ describe("over the progress socket", () => {
     stop();
     expect(get().error).toContain("NaN");
     expect(get()).toMatchObject({ charResult: null, analysisExperimentKey: null });
-  }, 60_000);
+  });
 
   it("gives a reader who turns to the equations their run, and no characterisation", async () => {
     useStudioStore.setState({ equations: ["dv/dt = -v"], duration: 32 });
     const stop = atProgress((percent) => percent > 0, () => { get().setSourceMode("ode"); });
     get().runCharacterize();
-    await expect.poll(() => get().result, { timeout: 60_000, interval: 10 }).not.toBeNull();
+    await expect.poll(() => get().result, { interval: 10 }).not.toBeNull();
     stop();
     expect(get()).toMatchObject({ sourceMode: "ode", charResult: null, analysisExperimentKey: null, error: null });
-  }, 90_000);
+  });
 
   it("goes on through the service's signs of life in a long step", async () => {
     // Each run of this model takes seconds; the service speaks up after one without progress.
     useStudioStore.setState({ selectedModelName: "TraubMilesNeuron", modelParams: {}, current: 1, dt: 0.01, duration: 200 });
     get().runCharacterize();
-    await expect.poll(() => seen.alive, { timeout: 50_000, interval: 10 }).toBeGreaterThan(0);
+    await expect.poll(() => seen.alive, { interval: 10 }).toBeGreaterThan(0);
     const { progressMsg } = get();
-    await expect.poll(() => get().progressMsg, { timeout: 50_000, interval: 10 }).not.toBe(progressMsg);
+    await expect.poll(() => get().progressMsg, { interval: 10 }).not.toBe(progressMsg);
     expect(get()).toMatchObject({ isSimulating: true, error: null });
     otherSource();
-  }, 120_000);
+  });
 
   it("stays with a socket that opened in time, however long the run takes", async () => {
     conditions.frames = "held";
     get().runCharacterize();
-    await expect.poll(() => seen.submitted, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.submitted, { interval: 10 }).toBe(1);
     await new Promise((resolve) => { setTimeout(resolve, PROGRESS_OPEN_TIMEOUT_MS + 500); });
     expect(get().isSimulating).toBe(true);
     expect(seen.http).toBe(0);
@@ -315,13 +315,13 @@ describe("over the progress socket", () => {
     await ended();
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 1, http: 0 });
-  }, 60_000);
+  });
 
   it("lets go of the socket itself once it has the result, or the source was changed", async () => {
     // The service ends the socket too; its end is held back, so that only the page's own can be seen.
     conditions.goodbye = "held";
     await characterised();
-    await expect.poll(() => seen.letGo, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.letGo, { interval: 10 }).toBe(1);
     expect(held).not.toHaveLength(0);
     release();
 
@@ -330,17 +330,19 @@ describe("over the progress socket", () => {
     get().runCharacterize();
     await ended();
     stop();
-    await expect.poll(() => seen.letGo, { timeout: 30_000, interval: 10 }).toBe(1);
-  }, 90_000);
+    await expect.poll(() => seen.letGo, { interval: 10 }).toBe(1);
+  });
 
   it("leaves a result alone when its socket ends afterwards", async () => {
     await characterised();
     const completed = get();
-    await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.ended, { interval: 10 }).toBe(1);
+    // The page has heard of the end as well once a question asked after it is answered.
+    await (await fetch("/api/health")).text();
     await new Promise((resolve) => { setTimeout(resolve, 50); });
     expect(get()).toBe(completed);
     expect(seen.http).toBe(0);
-  }, 60_000);
+  });
 });
 
 describe("a socket lost after the run was submitted", () => {
@@ -356,7 +358,7 @@ describe("a socket lost after the run was submitted", () => {
     await characterised();
     expect(get().error).toBeNull();
     expect(seen).toMatchObject({ sockets: 2, submitted: 2, http: 0 });
-  }, 90_000);
+  });
 });
 
 describe("over HTTP", () => {
@@ -366,36 +368,36 @@ describe("over HTTP", () => {
     expect(get().error).toBeNull();
     expect(get().analysisExperimentKey).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 0, http: 1 });
-  }, 60_000);
+  });
 
   it("runs when the socket has not opened in time, and lets go of that socket", async () => {
     Object.assign(conditions, { socket: "held", answer: "held" });
     const started = performance.now();
     get().runCharacterize();
-    await expect.poll(() => seen.http, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.http, { interval: 10 }).toBe(1);
     // A timer may fire a moment before its time by another clock.
     expect(performance.now() - started).toBeGreaterThan(PROGRESS_OPEN_TIMEOUT_MS - 20);
     // The socket goes at once, and not only when the result is there.
-    await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.ended, { interval: 10 }).toBe(1);
     expect(get().isSimulating).toBe(true);
-    await expect.poll(() => held.length, { timeout: 30_000, interval: 10 }).toBe(2);
+    await expect.poll(() => held.length, { interval: 10 }).toBe(2);
     release();
     await ended();
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 0, http: 1 });
-  }, 60_000);
+  });
 
   it("runs nothing when the source was changed before the socket opened", async () => {
     conditions.socket = "held";
     get().runCharacterize();
-    await expect.poll(() => seen.sockets, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.sockets, { interval: 10 }).toBe(1);
     otherSource();
     release();
     await ended();
-    await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.ended, { interval: 10 }).toBe(1);
     expect(get()).toMatchObject(nothingShown);
     expect(seen).toMatchObject({ submitted: 0, http: 0 });
-  }, 60_000);
+  });
 
   it("runs nothing when the source was changed and the socket never opens", async () => {
     conditions.socket = "held";
@@ -403,19 +405,19 @@ describe("over HTTP", () => {
     otherSource();
     await ended();
     expect(get()).toMatchObject(nothingShown);
-    await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.ended, { interval: 10 }).toBe(1);
     expect(seen).toMatchObject({ submitted: 0, http: 0 });
-  }, 60_000);
+  });
 
   it.each([["result", "held"], ["failure", "lost"]] as const)("drops a %s that arrives after the source changed", async (_, answer) => {
     Object.assign(conditions, { socket: "refused", answer });
     get().runCharacterize();
-    await expect.poll(() => held.length, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => held.length, { interval: 10 }).toBe(1);
     otherSource();
     release();
     await ended();
     expect(get()).toMatchObject(nothingShown);
-  }, 60_000);
+  });
 
   it("names an answer that is no characterisation, and says when there is none", async () => {
     Object.assign(conditions, { socket: "refused", answer: "empty" });
@@ -428,7 +430,7 @@ describe("over HTTP", () => {
     expect(get().error).toMatch(/\S/);
     expect(get().error).not.toBe("Malformed characterisation result");
     expect(get()).toMatchObject({ analysisExperimentKey: null, charResult: null });
-  }, 60_000);
+  });
 
   it("runs in a browser without web sockets", async () => {
     const own = globalThis.WebSocket;
@@ -440,7 +442,7 @@ describe("over HTTP", () => {
     }
     expect(get().analysisExperimentKey).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 0, http: 1 });
-  }, 60_000);
+  });
 });
 
 /**
@@ -500,12 +502,12 @@ describe("events that were already on their way", () => {
     expect(get().error).toBeNull();
     expect(get().analysisExperimentKey).not.toBeNull();
     expect(seen).toMatchObject({ submitted: 2, http: 0 });
-  }, 90_000);
+  });
 
   it("does not take a dropped run up again when its source comes back", async () => {
     conditions.frames = "held";
     const dropped = startKept();
-    await expect.poll(() => seen.submitted, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.submitted, { interval: 10 }).toBe(1);
     otherSource();
     dropped.message({ type: "progress", pct: 40, msg: "late" });
     expect(get()).toMatchObject(nothingShown);
@@ -514,7 +516,7 @@ describe("events that were already on their way", () => {
     dropped.message({ type: "progress", pct: 60, msg: "later" });
     dropped.message({ type: "error", msg: "later still" });
     expect(get()).toBe(left);
-  }, 60_000);
+  });
 
   it("runs once over HTTP, whatever still arrives from the socket it gave up", async () => {
     conditions.socket = "held";
@@ -531,20 +533,20 @@ describe("events that were already on their way", () => {
     expect(get().error).toBeNull();
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ submitted: 0, http: 1 });
-  }, 60_000);
+  });
 
   it("runs once over HTTP when the socket refuses to send", async () => {
     conditions.socket = "held";
     const socket = startKept();
     // The real socket throws, since it is not open yet.
     socket.open();
-    await expect.poll(() => seen.http, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.http, { interval: 10 }).toBe(1);
     socket.close();
     await ended();
     expect(get().error).toBeNull();
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ submitted: 0, http: 1 });
-  }, 60_000);
+  });
 });
 
 /**
@@ -568,7 +570,7 @@ describe("a socket whose open handler behaves unlike any known one", () => {
     await characterised();
     expect(get().error).toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 0, http: 1 });
-  }, 60_000);
+  });
 
   it("keeps to a socket that was open at once, when its opening limit passes in the run", async () => {
     conditions.frames = "held";
@@ -583,7 +585,7 @@ describe("a socket whose open handler behaves unlike any known one", () => {
     });
     vi.stubGlobal("WebSocket", function openAlready() { return open; });
     get().runCharacterize();
-    await expect.poll(() => seen.submitted, { timeout: 30_000, interval: 10 }).toBe(1);
+    await expect.poll(() => seen.submitted, { interval: 10 }).toBe(1);
     await new Promise((resolve) => { setTimeout(resolve, PROGRESS_OPEN_TIMEOUT_MS + 500); });
     expect(get().isSimulating).toBe(true);
     expect(seen.http).toBe(0);
@@ -592,5 +594,5 @@ describe("a socket whose open handler behaves unlike any known one", () => {
     expect(get()).toMatchObject({ error: null });
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 1, http: 0 });
-  }, 60_000);
+  });
 });

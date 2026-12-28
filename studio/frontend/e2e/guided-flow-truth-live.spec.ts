@@ -53,7 +53,7 @@ function guidedStep(page: Page, step: string) {
 async function openStudio(page: Page): Promise<void> {
   await page.goto("./");
   await expect(page.getByPlaceholder("Search models...")).toBeVisible();
-  await expect(page.getByText(/^\d+\/\d+ models$/)).toBeVisible();
+  await expect(page.getByText(/^\d+\/[1-9]\d* models$/)).toBeVisible();
 }
 
 /**
@@ -90,44 +90,65 @@ async function interceptModelSimulations(
   });
 }
 
+/** Something that happens once, and can be waited for. */
+interface Signal {
+  given: Promise<void>;
+  give: () => void;
+}
+
+/**
+ * Make a signal that has not been given yet.
+ *
+ * @returns The signal.
+ */
+function signal(): Signal {
+  let give: () => void = () => undefined;
+  const given = new Promise<void>((resolve) => { give = resolve; });
+  return { given, give };
+}
+
 test("a late simulation of the previous model cannot complete the model now selected", async ({ page }) => {
-  let releaseFirst: () => void = () => undefined;
-  const firstHeld = new Promise<void>((resolve) => { releaseFirst = resolve; });
-  let firstDelivered: () => void = () => undefined;
-  const delivered = new Promise<void>((resolve) => { firstDelivered = resolve; });
-  let firstArrived: () => void = () => undefined;
-  const arrived = new Promise<void>((resolve) => { firstArrived = resolve; });
-  let held = false;
+  // The first real answer to each model is held: `arrived` once it is here, `released` once the page may have it.
+  const first = { arrived: signal(), released: signal() }, second = { arrived: signal(), released: signal() };
+  const held = new Map([[FIRST_MODEL, first], [SECOND_MODEL, second]]);
   await interceptModelSimulations(page, async (route, modelName) => {
-    if (modelName !== FIRST_MODEL || held) {
+    const run = held.get(modelName ?? "");
+    if (run === undefined) {
       await route.continue();
       return;
     }
-    held = true;
-    // Take the real answer, then hold it until the reader has moved on.
+    held.delete(modelName ?? "");
     const response = await route.fetch();
-    firstArrived();
-    await firstHeld;
+    run.arrived.give();
+    await run.released.given;
     await route.fulfill({ response });
-    firstDelivered();
   });
 
   await openStudio(page);
   await selectModel(page, FIRST_MODEL);
-  await arrived;
+  await first.arrived.given;
   await selectModel(page, SECOND_MODEL);
-  await expect(page.getByTestId("model-integration-method")).toBeVisible();
 
-  releaseFirst();
-  await delivered;
-  // The first model's run arrived after the second was selected: it is not
+  const simulate = guidedStep(page, "simulate");
+  await expect(simulate).toHaveAttribute("data-status", "current");
+  // Every state that the step takes from here on, also one that is gone again before anybody looks.
+  const states = await simulate.evaluateHandle((step) => {
+    const seen: (string | null)[] = [];
+    new MutationObserver(() => { seen.push(step.getAttribute("data-status")); })
+      .observe(step, { attributes: true, attributeFilter: ["data-status"] });
+    return seen;
+  });
+  first.released.give();
+  // The second model is run by itself once the page has taken the answer to the first: that one is not
   // evidence of the second model, so simulation must still be to do.
-  await expect(page.getByRole("button", { name: "Run next guided step" }))
-    .toContainText("Run simulation");
-  await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "current");
+  await second.arrived.given;
+  await expect(page.getByRole("button", { name: "Run next guided step" })).toContainText("Run simulation");
+  await expect(simulate).toHaveAttribute("data-status", "current");
+  expect(await states.jsonValue()).not.toContain("completed");
 
-  await page.getByRole("button", { name: "Run next guided step" }).click();
-  await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "completed");
+  second.released.give();
+  await expect(simulate).toHaveAttribute("data-status", "completed");
+  await expect.poll(async () => (await states.jsonValue()).at(-1)).toBe("completed");
 });
 
 test("editing a parameter withdraws the analysis while the new run completes", async ({ page }) => {

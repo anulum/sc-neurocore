@@ -78,7 +78,7 @@ beforeAll(async () => {
   for (const job of [asked, other]) {
     await jobReaches(() => fetchTrainingStatus(job), "completed");
   }
-}, 360_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(origin);
@@ -86,10 +86,10 @@ beforeEach(async () => {
   const listed = get().trainingJobs;
   await get().selectTrainingJob(asked);
   // The events of a finished run end with a last reading of the list, which no case must take for its own.
-  await expect.poll(() => get().trainingJobs !== listed && !get().trainingJobsLoading, { timeout: 30_000, interval: 20 }).toBe(true);
+  await expect.poll(() => get().trainingJobs !== listed && !get().trainingJobsLoading, { interval: 20 }).toBe(true);
   get().setTrainingConfig("epochs", 1);
   expect(get()).toMatchObject({ trainingJobId: asked, trainingStatus: "completed", trainingJobsError: null, error: null });
-}, 60_000);
+});
 
 afterEach(() => { dom.happyDOM.setURL(origin); useStudioStore.setState(initial, true); });
 
@@ -98,7 +98,7 @@ afterAll(async () => {
   while ((await fetchTrainingJobs()).some((job) => job.status === "running")) await new Promise((resolve) => { setTimeout(resolve, 250); });
   settings.requestHeaders = originalHeaders;
   await server?.stop();
-}, 120_000);
+});
 
 describe("an answer on another run than the one asked for", () => {
   /**
@@ -139,7 +139,7 @@ describe("an answer on another run than the one asked for", () => {
     await expectRefused(asked, other, () => get().attachTrainingWeights(),
       expect.objectContaining({ source_job_id: other, status: "running", mode: "warm_start" }),
       { error: "Training attachment response does not identify the requested operation" });
-  }, 60_000);
+  });
 
   it("is not shown as the list of runs when it lists something else", async () => {
     await expectRefused("/training/jobs", "/training/surrogates", () => get().loadTrainingJobs(),

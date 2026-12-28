@@ -160,7 +160,7 @@ test("network history yields to the active dialogue and the native text editor",
   const help = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
   await expect(help.getByRole("button", { name: "Close keyboard shortcuts" })).toBeFocused();
   await page.keyboard.press("Control+z");
-  await expect(rows).toHaveCount(2, { timeout: 5_000 });
+  await expect(rows).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
 
@@ -282,18 +282,15 @@ test("every toolbar control has an accessible name the browser can compute", asy
 }) => {
   await openCanvas(page);
 
-  const buttons = page.locator("button");
-  const count = await buttons.count();
-  expect(count).toBeGreaterThan(0);
-  const unnamed: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const button = buttons.nth(index);
-    if (!(await button.isVisible())) continue;
-    // The browser's own accessible-name computation, not the markup.
-    const name = ((await button.getAttribute("aria-label")) ?? (await button.innerText())).trim();
-    if (name.length === 0) unnamed.push(await button.evaluate((node) => node.outerHTML));
-  }
-
+  // All in one look: the page holds hundreds of buttons, and its lists may change between two questions.
+  const { seen, unnamed } = await page.locator("button").evaluateAll((buttons) => {
+    const visible = buttons.filter((button) => button.checkVisibility({ visibilityProperty: true }));
+    // The name is the button's label or else the text that is drawn in it.
+    const nameless = visible.filter((button) =>
+      (button.getAttribute("aria-label") ?? (button as HTMLElement).innerText).trim() === "");
+    return { seen: visible.length, unnamed: nameless.map((button) => button.outerHTML) };
+  });
+  expect(seen).toBeGreaterThan(0);
   expect(unnamed).toEqual([]);
 });
 
@@ -693,9 +690,7 @@ test("dragging a node moves the picture and leaves the run's digest unchanged", 
     steps: 12,
   });
   await page.mouse.up();
-  const end = await node.boundingBox();
-  expect(end).not.toBeNull();
-  expect(Math.abs((end?.x ?? 0) - start.x)).toBeGreaterThan(50);
+  await expect.poll(async () => Math.abs(((await node.boundingBox())?.x ?? start.x) - start.x)).toBeGreaterThan(50);
 
   expect(before).toMatch(/^[0-9a-f]{64}$/);
   expect(await digestOfRun()).toBe(before);

@@ -51,20 +51,20 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => { root.render(<ExampleDialog />); });
   await act(async () => { await Promise.all([get().loadTemplates(), get().loadPresets()]); });
-}, 60_000);
+});
 
 /** Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. */
 async function idle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   });
 }
 
@@ -75,7 +75,7 @@ afterEach(async () => {
   host.remove();
   localStorage.clear();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -169,7 +169,7 @@ describe.each(["template", "example"] as const)("equations that were written and
       expect(get().exampleWaiting).toBeNull();
     }
     expect(requests).toEqual([]);
-  }, 60_000);
+  });
 
   it("go when the reader opens it without saving, and nothing is stored", async () => {
     await write();
@@ -178,7 +178,7 @@ describe.each(["template", "example"] as const)("equations that were written and
     expect(dialog()).toBeNull();
     expect(get()).toMatchObject(OPENED[kind]());
     expect(requests).toEqual(["/api/simulate"]);
-  }, 60_000);
+  });
 
   it("are saved to a project first, and it opens once the service has them", async () => {
     await write();
@@ -195,7 +195,7 @@ describe.each(["template", "example"] as const)("equations that were written and
     expect(get()).toMatchObject(OPENED[kind]());
     expect(requests).toEqual([SAVE, "/api/simulate"]);
     expect(await loadProject(`mine before a ${kind}`)).toMatchObject({ revision: 1, state: { equations: OWN } });
-  }, 60_000);
+  });
 
   it("stay with the reason on view when the service refuses to save them", async () => {
     await saveProject(`taken before a ${kind}`, { sourceMode: "ode", equations: ["dv/dt = 1"] }, null);
@@ -208,7 +208,7 @@ describe.each(["template", "example"] as const)("equations that were written and
     expect(get()).toMatchObject({ equations: OWN, exampleWaiting: { kind } });
     expect(requests).toEqual([SAVE]);
     expect(await loadProject(`taken before a ${kind}`)).toMatchObject({ revision: 1, state: { equations: ["dv/dt = 1"] } });
-  }, 60_000);
+  });
 
   it("stay when the question is closed while they are being saved", async () => {
     await write();
@@ -222,7 +222,7 @@ describe.each(["template", "example"] as const)("equations that were written and
     await idle();
     expect(get()).toMatchObject({ equations: OWN, exampleWaiting: null });
     expect((await listProjects()).map((project) => project.name)).toContain(`kept before a ${kind}`);
-  }, 60_000);
+  });
 
   it("are asked about as well while they stand behind a model of the catalogue", async () => {
     await write();
@@ -232,7 +232,7 @@ describe.each(["template", "example"] as const)("equations that were written and
     expect(dialog()).not.toBeNull();
     await press("Open without saving");
     expect(get()).toMatchObject(OPENED[kind]());
-  }, 60_000);
+  });
 });
 
 describe("nothing is asked", () => {
@@ -250,14 +250,14 @@ describe("nothing is asked", () => {
     await opensAtOnce();
     await act(async () => { await get().loadPreset("threshold"); });
     await opensAtOnce();
-  }, 60_000);
+  });
 
   it("after an edit that was taken back", async () => {
     const { equations } = get();
     await write();
     act(() => { get().setEquations([...equations]); });
     await opensAtOnce();
-  }, 60_000);
+  });
 
   it("after the equations were saved to a project or a session, nor after one was opened", async () => {
     await write();
@@ -272,7 +272,7 @@ describe("nothing is asked", () => {
     act(() => { get().loadSession(get().savedSessions[0]?.id ?? ""); });
     expect(get().equations).toEqual(OWN);
     await opensAtOnce();
-  }, 90_000);
+  });
 
   it("but it is, once a project that was opened is edited, or what was saved is another project by now", async () => {
     await saveProject("another", { sourceMode: "ode", equations: ["dv/dt = 2"], duration: 5 }, null);
@@ -292,7 +292,7 @@ describe("nothing is asked", () => {
     await idle();
     await choose("template");
     expect(dialog()).not.toBeNull();
-  }, 60_000);
+  });
 });
 
 it("asks about each choice anew, with an empty name and no former reason", async () => {
@@ -307,4 +307,4 @@ it("asks about each choice anew, with an empty name and no former reason", async
   expect(dialog()?.querySelector("p")?.textContent).toContain("Threshold Behavior");
   expect(dialog()?.querySelector("input")?.value).toBe("");
   expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
-}, 60_000);
+});

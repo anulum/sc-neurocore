@@ -45,7 +45,7 @@ beforeAll(async () => {
       held.passed();
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; });
 afterEach(async () => {
@@ -54,9 +54,9 @@ afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -111,8 +111,8 @@ it("resolves a chosen model only after its first run, so the f-I curve asked for
   expect(jobs().map((request) => parseStudioJson(request.body ?? "null"))).toMatchObject([
     { analysis: "fi_curve", payload: { model_name: "HodgkinHuxleyNeuron" } },
   ]);
-  await expect.poll(() => get().fiResult !== null, { timeout: 60_000, interval: 50 }).toBe(true);
-}, 120_000);
+  await expect.poll(() => get().fiResult !== null, { interval: 50 }).toBe(true);
+});
 
 it("says so, and starts nothing, when an analysis is asked for while a run is in flight", async () => {
   await get().selectModel("HodgkinHuxleyNeuron");
@@ -125,7 +125,7 @@ it("says so, and starts nothing, when an analysis is asked for while a run is in
   expect(jobs()).toStrictEqual([]);
   run.release();
   await running;
-}, 120_000);
+});
 
 it("runs a model chosen during the first model's run once that run is over, and shows nothing of the first", async () => {
   const first = holdRun("AdExNeuron");
@@ -133,7 +133,7 @@ it("runs a model chosen during the first model's run once that run is over, and 
   await first.reached;
   const choosingSecond = get().selectModel("HodgkinHuxleyNeuron");
   // The second model's first run waits for the Studio rather than being dropped.
-  await expect.poll(() => get().simulationQueued, { timeout: 30_000, interval: 20 }).toBe(true);
+  await expect.poll(() => get().simulationQueued, { interval: 20 }).toBe(true);
   expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
   first.release();
   await first.delivered;
@@ -144,4 +144,4 @@ it("runs a model chosen during the first model's run once that run is over, and 
   expect(get().result?.model_name).toBe("HodgkinHuxleyNeuron");
   expect(requests.filter((request) => request.line === "POST /api/models/simulate").map((request) => modelOf(request.body)))
     .toEqual(["AdExNeuron", "HodgkinHuxleyNeuron"]);
-}, 120_000);
+});

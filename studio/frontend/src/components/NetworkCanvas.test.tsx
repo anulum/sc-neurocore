@@ -34,11 +34,11 @@ beforeAll(async () => {
   dom.happyDOM.setURL(server.origin);
   network.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   network.interceptor = { beforeAsyncRequest: ({ request }) => { asked.push(new URL(request.url).pathname); return Promise.resolve(); } };
-}, 120_000);
+});
 
 beforeEach(() => { asked.length = 0; });
 
-afterEach(async () => { await dom.happyDOM.waitUntilComplete(); }, 60_000);
+afterEach(async () => { await dom.happyDOM.waitUntilComplete(); });
 
 afterAll(async () => {
   network.requestHeaders = original.headers;
@@ -450,9 +450,9 @@ describe("NetworkCanvas population editor", () => {
     );
     expect(container.querySelector<HTMLInputElement>("#population-count")?.value).toBe("100");
     await act(async () => {
-      await expect.poll(() => useStudioStore.getState().populationModelContract?.model, { timeout: 15_000 }).toBe("AdExNeuron");
+      await expect.poll(() => useStudioStore.getState().populationModelContract?.model).toBe("AdExNeuron");
       // The canvas asks which models there are, and the service gives the contract of the one that is edited.
-      await expect.poll(() => useStudioStore.getState().graphModels, { timeout: 15_000 })
+      await expect.poll(() => useStudioStore.getState().graphModels)
         .toEqual(expect.arrayContaining(["AdExNeuron", "SCLapicqueLIFNeuron"]));
     });
     expect(useStudioStore.getState().populationModelContract?.parameters).toContainEqual({ default: 20, kind: "float", name: "tau" });

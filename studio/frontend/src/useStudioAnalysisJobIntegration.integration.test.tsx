@@ -22,6 +22,7 @@ import { studioAnalysisKey } from "./studioExperimentKey";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { useStudioAnalysisJobIntegration, type UseStudioAnalysisJobIntegrationResult } from "./useStudioAnalysisJobIntegration";
+import { hostTime } from "./hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -61,7 +62,7 @@ beforeAll(async () => {
       if (request.url.endsWith("/api/simulate")) await held;
     },
   };
-}, 120_000);
+});
 
 /**
  * The analysis panel, as the workbench joins it to the store.
@@ -103,13 +104,13 @@ afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 /** Start what the panel shows, as often as asked before it is drawn again. */
 function start(times = 1): void {
@@ -123,7 +124,7 @@ async function reaches(phase: string): Promise<void> {
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
     return panel.state.phase;
-  }, { timeout: 150_000, interval: 20 }).toBe(phase);
+  }, { timeout: hostTime(150_000), interval: 20 }).toBe(phase);
 }
 
 /** How many jobs the page has asked for. */
@@ -151,7 +152,7 @@ it("runs once however often it is started, and puts the result on the page with 
     analysisExperimentKey: studioAnalysisKey(studioSimulationConfigInput(get()), "fi_curve", get()),
   });
   expect([panel.busy, panel.canSubmit, panel.state.error]).toEqual([false, true, null]);
-}, 200_000);
+});
 
 it("is not started where the service does not offer it, nor with settings that are no longer on the page", () => {
   const { request } = panel;
@@ -169,7 +170,7 @@ it("does not put a result on the page once its settings are others", async () =>
   act(() => { useStudioStore.setState({ duration: 20 }); });
   await reaches("completed");
   expect(get()).toMatchObject({ fiResult: null, analysisExperimentKey: null });
-}, 200_000);
+});
 
 it("does not put a sweep on the page once another parameter is chosen for it", async () => {
   show("bifurcation");
@@ -177,7 +178,7 @@ it("does not put a sweep on the page once another parameter is chosen for it", a
   act(() => { useStudioStore.setState({ sweepParam: "gain", sweepParamY: "tau" }); });
   await reaches("completed");
   expect(get()).toMatchObject({ bifResult: null, analysisExperimentKey: null });
-}, 200_000);
+});
 
 it("puts a result under its own name while the panel shows another analysis, whose parameters it does not have", async () => {
   start();
@@ -186,7 +187,7 @@ it("puts a result under its own name while the panel shows another analysis, who
   await reaches("completed");
   expect(get().fiResult?.analysis_metadata.analysis_type).toBe("fi_curve");
   expect(get().heatmapResult).toBeNull();
-}, 200_000);
+});
 
 it.each([["before", false], ["after", true]] as const)("leaves a run alone that ends %s the job", async (_name, later) => {
   let release: () => void = () => undefined;
@@ -201,7 +202,7 @@ it.each([["before", false], ["after", true]] as const)("leaves a run alone that 
   release();
   await act(async () => { await run; });
   expect([get().isSimulating, get().result === null, get().fiResult === null, get().error]).toEqual([false, false, false, null]);
-}, 200_000);
+});
 
 it("leaves the reason on the page why a run was refused, and gives its own beside it", async () => {
   start();
@@ -223,11 +224,11 @@ it("leaves the reason on the page why a run was refused, and gives its own besid
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
     return panel.state.jobId;
-  }, { timeout: 60_000, interval: 5 }).not.toBeNull();
+  }, { interval: 5 }).not.toBeNull();
   expect((await fetch(`/api/studio/jobs/${String(panel.state.jobId)}/cancel`, { method: "POST" })).ok).toBe(true);
   await reaches("cancelled");
   expect([get().error, panel.canSubmit, panel.state.error === null]).toEqual([reason, true, false]);
   start();
   await reaches("completed");
   expect(panel.state.error).toBeNull();
-}, 400_000);
+});

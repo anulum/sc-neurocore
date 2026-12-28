@@ -72,7 +72,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -97,7 +97,7 @@ afterEach(async () => {
   localStorage.clear();
   useStudioStore.setState(initial, true);
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -109,7 +109,7 @@ afterAll(async () => {
 async function settled(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   });
 }
 
@@ -125,7 +125,7 @@ async function open(): Promise<void> {
 /** Show the entry and wait for the run of its first model; opening a model takes the error of the page away. */
 async function openAndRun(): Promise<void> {
   await open();
-  await act(() => expect.poll(() => get().result !== null, { timeout: 60_000, interval: 50 }).toBe(true));
+  await act(() => expect.poll(() => get().result !== null, { interval: 50 }).toBe(true));
   await settled();
 }
 
@@ -207,7 +207,7 @@ describe("the public entry on a page of its own", () => {
     expect(missing()).toEqual([]);
     // It stands alone, so it asks nothing of a page around it.
     expect(bridged).toEqual([]);
-  }, 90_000);
+  });
 
   it("offers the data of a frequency response, and no picture of it", async () => {
     await open();
@@ -215,7 +215,7 @@ describe("the public entry on a page of its own", () => {
     const offers = find(HTMLElement, '[aria-label="Import and export"]');
     expect(offers.querySelector('[title="Download the frequency response as JSON"]')).not.toBeNull();
     expect(find(HTMLButtonElement, '[title="Download the frequency response as JSON or CSV"]', offers).disabled).toBe(true);
-  }, 90_000);
+  });
 });
 
 describe("a save the service refuses", () => {
@@ -242,7 +242,7 @@ describe("a save the service refuses", () => {
 
     expect([saying(said).length, saying("An export failed.").length]).toEqual([0, 1]);
     expect(get()).toMatchObject({ projectSaveNotice: null, error: "An export failed." });
-  }, 90_000);
+  });
 
   it("keeps the edit as it was sent, under a name that is free, and asks for it once at a time", async () => {
     await openAndRun();
@@ -258,7 +258,7 @@ describe("a save the service refuses", () => {
     act(() => { keep.click(); });
     expect(keep.disabled).toBe(true);
     act(() => { keep.click(); form.requestSubmit(); });
-    await expect.poll(() => held === null, { timeout: 30_000, interval: 5 }).toBe(true);
+    await expect.poll(() => held === null, { interval: 5 }).toBe(true);
     await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
     expect(branches).toHaveLength(1);
     expect(host.textContent).toContain("That branch name is already in use.");
@@ -277,7 +277,7 @@ describe("a save the service refuses", () => {
     await press(find(HTMLButtonElement, "button", told()[0]));
     expect(told()).toEqual([]);
     expect(get().duration).toBe(530);
-  }, 90_000);
+  });
 
   it.each(["blank", "absent"])("leaves the name of the branch to the service when the entry is %s", async (entry) => {
     act(() => { root.render(<RefusedProjectEdit />); });
@@ -290,7 +290,7 @@ describe("a save the service refuses", () => {
 
     expect(branches).toEqual([{ base_revision: 1, project_id: projectId, state: expect.objectContaining({ duration: 42 }) as unknown }]);
     expect(find(HTMLElement, '[role="status"]').textContent).toContain(`Kept as "${entry} (from revision 1)".`);
-  }, 90_000);
+  });
 
   it("gives the refused edit of another project a form of its own, without the name entered for the first", async () => {
     act(() => { root.render(<RefusedProjectEdit />); });
@@ -302,5 +302,5 @@ describe("a save the service refuses", () => {
       [expect.stringContaining("Keep the submitted edit of one from revision 1, 1 of 2."), "for one only"],
       [expect.stringContaining("Keep the submitted edit of two from revision 1, 2 of 2."), ""],
     ]);
-  }, 90_000);
+  });
 });

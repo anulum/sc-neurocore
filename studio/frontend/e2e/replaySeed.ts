@@ -8,6 +8,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { parseStudioJson } from "../src/studioJson";
+import { hostTime } from "../src/hostTime";
 
 /**
  * Wait for the exact replay before requesting a second analysis on the same workbench.
@@ -23,7 +24,7 @@ export async function enterReplaySeed(
     if (new URL(response.url()).pathname !== path || response.request().method() !== "POST") return false;
     const config = parseStudioJson(response.request().postData() ?? "") as { trial: string; seed?: number | bigint };
     return config.trial === "replay" && config.seed === seed;
-  }, { timeout: 60_000 });
+  }, { timeout: hostTime(120_000) });
   await page.getByRole("textbox", { name: "seed", exact: true }).fill(String(seed));
   const response = await simulated;
   expect(response.ok(), await response.text()).toBe(true);

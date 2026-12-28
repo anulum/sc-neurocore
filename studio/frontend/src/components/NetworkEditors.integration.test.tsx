@@ -52,13 +52,13 @@ beforeAll(async () => {
       if (held !== null && new URL(request.url).pathname === held.path) await held.until;
     },
   };
-}, 120_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -67,7 +67,7 @@ beforeEach(async () => {
   root.render(<NetworkCanvas />);
   await shows(() => get().graphModels.length > 0);
   press("Table view");
-}, 60_000);
+});
 
 afterEach(async () => {
   held = null;
@@ -75,11 +75,11 @@ afterEach(async () => {
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 /** Wait until the page or its store has something. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 30_000, interval: 10 }).toBe(true);
+  await expect.poll(seen, { interval: 10 }).toBe(true);
 }
 
 /** Let the page draw what a click or a key has changed. */
@@ -175,8 +175,8 @@ async function open(index = 0): Promise<void> {
   await drawn();
 }
 
-describe("the editor of a population", { timeout: 60_000 }, () => {
-  beforeEach(async () => { await add("+ Exc"); }, 60_000);
+describe("the editor of a population", () => {
+  beforeEach(async () => { await add("+ Exc"); });
 
   it("offers what the service lets a population of its model have, and says why the rest is left out", async () => {
     await open();
@@ -302,7 +302,7 @@ describe("the editor of a population", { timeout: 60_000 }, () => {
   });
 });
 
-describe("the editor of a projection", { timeout: 60_000 }, () => {
+describe("the editor of a projection", () => {
   /** The table's name for the only projection. */
   const edge = () => named("Edit projection ")[0]?.slice("Edit projection ".length) ?? "";
 
@@ -318,7 +318,7 @@ describe("the editor of a projection", { timeout: 60_000 }, () => {
     expect(projection()).toMatchObject({ source: population(0).id, target: population(1).id });
     pressNamed(`Edit projection ${edge()}`);
     await drawn();
-  }, 60_000);
+  });
 
   it("shows what the projection has, field by field", () => {
     expect([editor()?.getAttribute("aria-label"), editor()?.querySelector("h3")?.textContent]).toEqual(

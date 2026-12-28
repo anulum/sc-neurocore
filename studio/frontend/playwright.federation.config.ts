@@ -7,13 +7,14 @@
 // SC-NeuroCore — built Module Federation browser contract
 
 import { defineConfig, devices } from "@playwright/test";
+import { hostTime } from "./src/hostTime.ts";
 
 export default defineConfig({
   testDir: "./e2e",
   testMatch: ["module-federation-host.spec.ts", "module-federation-opaque.spec.ts"],
-  timeout: 60_000,
+  timeout: hostTime(900_000),
   expect: {
-    timeout: 15_000,
+    timeout: hostTime(120_000),
   },
   reporter: process.env.CI ? "github" : "list",
   use: {
@@ -30,13 +31,13 @@ export default defineConfig({
     {
       command: "npm run preview -- --host 127.0.0.1 --port 5184 --strictPort",
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: "http://127.0.0.1:5184/studios/sc-neurocore/remoteEntry.js",
     },
     {
       command: "vite --config e2e/federation-host/vite.config.ts",
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: "http://127.0.0.1:5185",
     },
   ],

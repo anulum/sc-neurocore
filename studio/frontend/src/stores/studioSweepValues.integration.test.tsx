@@ -33,7 +33,7 @@ const settle = () => act(() => new Promise<void>((resolve) => { setTimeout(resol
 /** Wait until nothing runs any more, and nothing is about to. */
 async function idle(): Promise<void> {
   await act(() => new Promise<void>((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); }));
-  await expect.poll(async () => { await settle(); return get().isSimulating || get().simulationQueued; }, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(async () => { await settle(); return get().isSimulating || get().simulationQueued; }, { interval: 25 }).toBe(false);
 }
 
 beforeAll(async () => {
@@ -49,7 +49,7 @@ beforeAll(async () => {
     } }),
   });
   expect(saved.status).toBe(200);
-}, 90_000);
+});
 
 beforeEach(async () => {
   localStorage.setItem("sc-studio-onboarding-dismissed", "true");
@@ -58,10 +58,10 @@ beforeEach(async () => {
   act(() => { root.render(<App />); });
   await act(async () => { await get().loadProjectFromServer("two of nine"); });
   // The sliders and the sweep need what the service says of the model, which comes after the project.
-  await expect.poll(async () => { await settle(); return get().modelDetail?.name; }, { timeout: 60_000, interval: 25 }).toBe("Izhikevich2007Neuron");
+  await expect.poll(async () => { await settle(); return get().modelDetail?.name; }, { interval: 25 }).toBe("Izhikevich2007Neuron");
   await idle();
   expect(get()).toMatchObject({ error: null, selectedModelName: "Izhikevich2007Neuron", modelParams: { a: 0.025, b: -4 } });
-}, 120_000);
+});
 
 afterEach(async () => {
   await idle();
@@ -69,7 +69,7 @@ afterEach(async () => {
   host.remove();
   localStorage.clear();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = originalHeaders;
@@ -111,8 +111,8 @@ it("sweeps such a parameter around the value that its model has, by both ways of
   const start = [...host.querySelectorAll("button")].find(({ textContent }) => textContent === "Run async analysis");
   expect(start?.disabled).toBe(false);
   act(() => { start?.click(); });
-  await expect.poll(async () => { await settle(); return get().heatmapResult !== null; }, { timeout: 120_000, interval: 50 }).toBe(true);
+  await expect.poll(async () => { await settle(); return get().heatmapResult !== null; }, { interval: 50 }).toBe(true);
   // Both runs give the same result; only its receipt also says when each was made.
   expect({ ...get().heatmapResult, evidence_receipt: null }).toEqual({ ...heatmapResult, evidence_receipt: null });
   expect(get().modelParams).toEqual({ a: 0.025, b: -4 });
-}, 300_000);
+});

@@ -41,8 +41,8 @@ const lif = {
 };
 
 let studio: CandidateTestServer | undefined;
-beforeAll(async () => { studio = await startCandidateTestServer(); }, 35_000);
-afterAll(async () => { await studio?.stop(); }, 10_000);
+beforeAll(async () => { studio = await startCandidateTestServer(); });
+afterAll(async () => { await studio?.stop(); });
 
 /** Submit an analysis to the ready service and return its public response. */
 async function measure<T>(path: string, body: object): Promise<T> {
@@ -100,7 +100,7 @@ it("names the current and the plane of nullclines that the run did not keep to",
   expect(await spoken(planar, "constant", 0.5, {})).toMatch(/w-nullcline \d+ points\.$/u);
   expect(await spoken(planar, "step", 0, {})).toMatch(/w-nullcline \d+ points; nullclines for a current of 0, the drive ran from 0 to 0\.5\.$/u);
   expect(await spoken(spatial, "constant", 0.5, { z: 0.1 })).toMatch(/w-nullcline \d+ points; nullclines in the plane z = 0\.1\.$/u);
-}, 30_000);
+});
 
 it("describes the recorded spikes and firing pattern for a characterised model", async () => {
   const result = await measure<CharacterizeResponse>("characterize", {

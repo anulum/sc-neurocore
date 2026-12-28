@@ -17,7 +17,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { simulateCandidate } from "../api/candidatesApi";
 import { failureText } from "../failureText";
-import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import CandidatePanel from "./CandidatePanel";
 
@@ -102,5 +101,5 @@ it("asks for the numbers, then for the draft, and only then says that the servic
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     return status();
-  }, { timeout: hostTime(30_000) }).toBe(refusal);
-}, hostTime(60_000));
+  }).toBe(refusal);
+});

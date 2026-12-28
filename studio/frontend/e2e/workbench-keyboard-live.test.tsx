@@ -54,9 +54,9 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await useStudioStore.getState().loadModels();
-    await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
     await useStudioStore.getState().selectModel("PerfectIntegratorNeuron");
-    await expect.poll(() => useStudioStore.getState().result?.model_name, { timeout: 15_000 })
+    await expect.poll(() => useStudioStore.getState().result?.model_name)
       .toBe("PerfectIntegratorNeuron");
     settings.interceptor = {
       afterAsyncResponse: ({ request, response }) => {
@@ -85,8 +85,8 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     });
     expect(submitted).toEqual([]);
     await act(async () => {
-      await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 15_000 }).toBeGreaterThan(0);
-      await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 15_000 }).toBe(false);
+      await expect.poll(() => useStudioStore.getState().capabilities.length).toBeGreaterThan(0);
+      await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
     });
     heading.focus();
     const space = new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true });
@@ -97,7 +97,7 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     await act(async () => {
       heading.dispatchEvent(command);
       heading.dispatchEvent(space);
-      await expect.poll(() => submitted, { timeout: 15_000 }).toEqual([200]);
+      await expect.poll(() => submitted).toEqual([200]);
       await dom.happyDOM.waitUntilComplete();
     });
     expect(command.defaultPrevented).toBe(false);
@@ -122,7 +122,7 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     expectPanel("trace");
     await act(async () => {
       await useStudioStore.getState().selectModel("AdExNeuron");
-      await expect.poll(() => useStudioStore.getState().result?.model_name, { timeout: 15_000 })
+      await expect.poll(() => useStudioStore.getState().result?.model_name)
         .toBe("AdExNeuron");
       await dom.happyDOM.waitUntilComplete();
     });
@@ -152,7 +152,7 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});
 
 it("draws a standalone network, then follows the selected cell into phase and interval views", async () => {
   const server = await startCandidateTestServer();
@@ -178,7 +178,7 @@ it("draws a standalone network, then follows the selected cell into phase and in
       expect(start?.textContent).toBe("Run E-I network");
       await act(async () => {
         start?.click();
-        await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+        await expect.poll(() => get().isSimulating).toBe(false);
       });
       expect(get().result).toBeNull();
       const net = get().networkResult;
@@ -209,7 +209,7 @@ it("draws a standalone network, then follows the selected cell into phase and in
       await act(async () => {
         useStudioStore.setState({ current: 800, duration: 200 });
         await get().selectModel("AdExNeuron");
-        await expect.poll(() => get().result?.model_name, { timeout: 15_000 }).toBe("AdExNeuron");
+        await expect.poll(() => get().result?.model_name).toBe("AdExNeuron");
       });
       const run = get().result;
       if (!run?.stats.isi_histogram) throw new Error("Expected repeated firing in the driven AdEx cell");
@@ -265,7 +265,7 @@ it("draws a standalone network, then follows the selected cell into phase and in
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});
 
 it("inspects the original run without resubmission and exports its trace with the guided f-I curve", async () => {
   const server = await startCandidateTestServer();
@@ -293,7 +293,7 @@ it("inspects the original run without resubmission and exports its trace with th
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await get().selectModel("PerfectIntegratorNeuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 15_000 }).toBe("PerfectIntegratorNeuron");
+    await expect.poll(() => get().result?.model_name).toBe("PerfectIntegratorNeuron");
     // Start with a selected model and no trace, as before the first manual run.
     useStudioStore.setState({ result: null, resultExperimentKey: null });
     settings.interceptor = {
@@ -309,7 +309,7 @@ it("inspects the original run without resubmission and exports its trace with th
     act(() => { pending.click(); });
     expect(get().isSimulating).toBe(false);
     await act(async () => {
-      await expect.poll(() => get().capabilities.length, { timeout: 15_000 }).toBeGreaterThan(0);
+      await expect.poll(() => get().capabilities.length).toBeGreaterThan(0);
     });
     const card = host.querySelector<HTMLButtonElement>('[data-card="simulation"] button');
     const strip = host.querySelector('[data-testid="evidence-cart-strip"]');
@@ -323,7 +323,7 @@ it("inspects the original run without resubmission and exports its trace with th
     expect(document.activeElement?.id).toBe("studio-run-status");
     expect(document.activeElement?.textContent).toContain("Simulation running");
     await act(async () => {
-      await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+      await expect.poll(() => get().isSimulating).toBe(false);
       await dom.happyDOM.waitUntilComplete();
     });
     const trace = get().result;
@@ -341,7 +341,7 @@ it("inspects the original run without resubmission and exports its trace with th
     expect(next.textContent).toContain("Run f-I analysis");
     await act(async () => {
       next.click();
-      await expect.poll(() => get().fiResult, { timeout: 20_000 }).not.toBeNull();
+      await expect.poll(() => get().fiResult).not.toBeNull();
       await dom.happyDOM.waitUntilComplete();
     });
     expect(strip?.textContent).toContain("analysis:1");
@@ -369,7 +369,7 @@ it("inspects the original run without resubmission and exports its trace with th
       const index = saved.length;
       await act(async () => {
         button.click();
-        await expect.poll(() => get().error ?? saved.length, { timeout: 15_000 }).toBe(index + 1);
+        await expect.poll(() => get().error ?? saved.length).toBe(index + 1);
       });
       const replay = saved[index];
       if (replay === undefined) throw new Error("Missing replay document");
@@ -393,7 +393,7 @@ it("inspects the original run without resubmission and exports its trace with th
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});
 
 it("shows why a silent baseline has undefined elasticity after a real sensitivity job", async () => {
   const server = await startCandidateTestServer();
@@ -414,9 +414,9 @@ it("shows why a silent baseline has undefined elasticity after a real sensitivit
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await useStudioStore.getState().loadModels();
-    await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => useStudioStore.getState().isSimulating).toBe(false);
     await useStudioStore.getState().selectModel("PerfectIntegratorNeuron");
-    await expect.poll(() => useStudioStore.getState().result?.model_name, { timeout: 15_000 })
+    await expect.poll(() => useStudioStore.getState().result?.model_name)
       .toBe("PerfectIntegratorNeuron");
     useStudioStore.setState({ current: 0, sweepParam: "" });
     settings.interceptor = {
@@ -449,7 +449,7 @@ it("shows why a silent baseline has undefined elasticity after a real sensitivit
       await act(async () => { await dom.happyDOM.waitUntilComplete(); });
       return container.querySelector('[data-testid="analysis-job-control-error"]')?.getAttribute("data-error-code")
         ?? useStudioStore.getState().sensResult?.analysis_metadata.status;
-    }, { timeout: 25_000, interval: 0 }).toBe("completed");
+    }, { interval: 0 }).toBe("completed");
     expect(submitted).toHaveLength(1);
     expect(container.querySelector('[data-testid="analysis-job-control-error"]')?.textContent).toBeUndefined();
     const result = useStudioStore.getState().sensResult;
@@ -471,7 +471,7 @@ it("shows why a silent baseline has undefined elasticity after a real sensitivit
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 145_000);
+});
 
 it("identifies the requested word format from both precision controls through the measured trace", async () => {
   const server = await startCandidateTestServer();
@@ -502,8 +502,8 @@ it("identifies the requested word format from both precision controls through th
     useStudioStore.setState({ sourceMode: "ode", modelQFormat: "Q16.16" });
     await act(async () => { root.render(<App />); });
     await act(async () => {
-      await expect.poll(() => get().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
-      await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+      await expect.poll(() => get().capabilities.length).toBeGreaterThan(0);
+      await expect.poll(() => get().isSimulating).toBe(false);
     });
     act(() => { get().setActiveTab("precision"); });
     const panel = container.querySelector("main");
@@ -519,7 +519,7 @@ it("identifies the requested word format from both precision controls through th
       expect(toolbar?.textContent).toContain("Check Q16.16 precision");
       await act(async () => {
         check.click();
-        await expect.poll(() => get().isSimulating, { timeout: 25_000 }).toBe(false);
+        await expect.poll(() => get().isSimulating).toBe(false);
       });
       expect(get().error).toBeNull();
       expect(get().precResult?.arithmetic?.q_format).toBe("Q16.16");
@@ -538,7 +538,7 @@ it("identifies the requested word format from both precision controls through th
       if (!rerun) throw new Error("Missing default precision action");
       await act(async () => {
         rerun.click();
-        await expect.poll(() => get().isSimulating, { timeout: 25_000 }).toBe(false);
+        await expect.poll(() => get().isSimulating).toBe(false);
       });
       expect(get().error).toBeNull();
       expect(get().precResult?.arithmetic?.q_format).toBe("Q8.8");
@@ -559,7 +559,7 @@ it("identifies the requested word format from both precision controls through th
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 110_000);
+});
 it("keeps the plotted measurements and table aligned through sweeps and direct analyses", async () => {
   const server = await startCandidateTestServer();
   const dom = window as unknown as Window;
@@ -582,7 +582,7 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       await act(async () => {
         useStudioStore.setState({ current: 500, duration: 80 });
         await get().selectModel("Izhikevich2007Neuron");
-        await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("Izhikevich2007Neuron");
+        await expect.poll(() => get().result?.model_name).toBe("Izhikevich2007Neuron");
       });
       const table = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Data table");
       act(() => { table?.click(); });
@@ -630,7 +630,7 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       expect(frequency?.textContent).toBe("Measure frequency response");
       await act(async () => {
         frequency?.click();
-        await expect.poll(() => get().isSimulating, { timeout: 50_000 }).toBe(false);
+        await expect.poll(() => get().isSimulating).toBe(false);
       });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toContain("Response at each drive frequency");
@@ -641,7 +641,7 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       expect(characterize?.textContent).toBe("Characterize");
       await act(async () => {
         characterize?.click();
-        await expect.poll(() => get().isSimulating, { timeout: 50_000 }).toBe(false);
+        await expect.poll(() => get().isSimulating).toBe(false);
       });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toBe("Characterisation");
@@ -662,7 +662,7 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 160_000);
+});
 
 it("keeps the latest trace import when older results and refusals arrive late", async () => {
   const server = await startCandidateTestServer();
@@ -747,7 +747,7 @@ it("keeps the latest trace import when older results and refusals arrive late", 
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});
 
 it("only overlays nullclines on the phase portrait for their own experiment", async () => {
   const server = await startCandidateTestServer();
@@ -787,11 +787,11 @@ it("only overlays nullclines on the phase portrait for their own experiment", as
     });
     press("ODE");
     await act(async () => {
-      await expect.poll(() => get().result?.states.w?.length, { timeout: 15_000 }).toBe(500);
+      await expect.poll(() => get().result?.states.w?.length).toBe(500);
     });
     press("Nullclines");
     await act(async () => {
-      await expect.poll(() => get().nullclineResult?.var_names, { timeout: 15_000 }).toEqual(["w", "v"]);
+      await expect.poll(() => get().nullclineResult?.var_names).toEqual(["w", "v"]);
     });
     expect(get().error).toBeNull();
     expect(get().nullclineResult?.nullcline_0.points.length).toBeGreaterThan(0);
@@ -803,13 +803,13 @@ it("only overlays nullclines on the phase portrait for their own experiment", as
     const previous = get().result;
     await act(async () => {
       get().setOdeInit("v", 2);
-      await expect.poll(() => get().result, { timeout: 15_000 }).not.toBe(previous);
+      await expect.poll(() => get().result).not.toBe(previous);
     });
     expect(get().result?.states.v?.[0]).toBeCloseTo(2);
     expect(caption()).toContain("nullclines not computed");
     press("Nullclines");
     await act(async () => {
-      await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+      await expect.poll(() => get().isSimulating).toBe(false);
     });
     expect(caption()).toContain("Phase portrait of v against w");
     expect(host.querySelector("tbody tr")?.firstElementChild?.textContent).toBe("w");
@@ -824,7 +824,7 @@ it("only overlays nullclines on the phase portrait for their own experiment", as
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 70_000);
+});
 
 it("keeps a restored project visible when earlier project lists arrive late", async () => {
   const server = await startCandidateTestServer();
@@ -903,4 +903,4 @@ it("keeps a restored project visible when earlier project lists arrive late", as
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});

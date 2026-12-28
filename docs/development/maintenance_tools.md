@@ -715,7 +715,20 @@ python tools/time_limit_ratchet.py --base origin/main
 ```
 
 Page tests are read with the TypeScript compiler of `studio/frontend`, so run
-`npm ci` there first. Two kinds of number are no limit of this sort:
+`npm ci` there first. A case, a hook or a poll that names no limit gets the one
+of `defaultLimits` in `studio/frontend/vitest.config.ts`, and a browser test that
+of its Playwright configuration. On an idle host that is a quarter of an hour for
+a case and two minutes for a single wait, and more on a busy one. A limit ends
+what hangs and does not measure a machine: name one only where the default is too
+short, and leave ample room in it. A pause is a limit
+too when the test expects something to have happened after it. Wait for the
+thing itself instead, for example with `expect.poll()`.
+
+The Studio service ends a job of an installation after five minutes. A server that
+a page test starts gets `serviceJobSeconds()` instead, an hour or more, so that a
+run which a case needs is still running when a busy host reaches that case.
+
+Two kinds of number are no limit of this sort:
 
 - A test that lets a limit expire on purpose says so on the line itself, with a
   comment such as `# expires: the server never answers`, or `// expires:` in

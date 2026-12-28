@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { ResolvedTrainingConfig } from "../src/api/types";
+import { hostTime } from "../src/hostTime";
 
 test("event input reaches real training, checkpoint export and workspace reopening", async ({ page }) => {
   const root = process.env.SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT;
@@ -53,7 +54,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
     const status = await page.request.get(`/api/training/status/${start.job_id}`);
     const value = await status.json() as { status: string };
     return value.status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
   const checkpoint = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export checkpoint", exact: true }).click();
   const checkpointPath = await (await checkpoint).path();
@@ -118,7 +119,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${attachment.job_id}`);
     return (await status.json() as { status: string }).status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
   const continued = await page.request.get(`/api/training/checkpoint/${attachment.job_id}`);
   const continuation = await continued.json() as { config: ResolvedTrainingConfig };
   expect(continuation.config.event_data).toEqual(pack.config.event_data);
@@ -132,7 +133,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${uninterrupted.job_id}`);
     return (await status.json() as { status: string }).status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
   const files: string[] = [];
   for (const [label, job] of [["resumed", attachment.job_id], ["uninterrupted", uninterrupted.job_id]]) {
     const artifact = await page.request.get(`/api/studio/jobs/${job}/artifacts/training/model_state.pt`);
@@ -143,7 +144,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
     writeFileSync(path, body);
     files.push(path);
   }
-  const compared = execFileSync("python", ["e2e/event_training_state.py", ...files], { encoding: "utf-8", timeout: 60_000 });
+  const compared = execFileSync("python", ["e2e/event_training_state.py", ...files], { encoding: "utf-8", timeout: hostTime(120_000) });
   expect(compared).toContain("Complete saved training states match");
 
   // Restore the original portable document while the resumed run is on screen.

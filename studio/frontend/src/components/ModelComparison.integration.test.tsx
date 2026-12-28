@@ -30,7 +30,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   dom.happyDOM.setURL(server.origin);
-}, 90_000);
+});
 
 beforeEach(async () => {
   await useStudioStore.getState().loadModels();
@@ -39,7 +39,7 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   act(() => { root.render(<ModelComparison />); });
-}, 60_000);
+});
 
 afterEach(() => {
   act(() => { root.unmount(); });

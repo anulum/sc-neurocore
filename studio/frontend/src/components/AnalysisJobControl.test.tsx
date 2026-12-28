@@ -24,6 +24,7 @@ import { applyStudioPanelAnalysisPatch } from "../studioPanelAnalysisPatch";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { useStudioAnalysisJobIntegration, type UseStudioAnalysisJobIntegrationResult } from "../useStudioAnalysisJobIntegration";
 import AnalysisJobControl, { decideAnalysisJobControlStart, isAnalysisJobControlSubmitEnabled } from "./AnalysisJobControl";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -63,7 +64,7 @@ beforeAll(async () => {
       if (request.url.endsWith("/api/simulate")) await held;
     },
   };
-}, 120_000);
+});
 
 /**
  * The control, joined to the store and the service as the workbench joins it.
@@ -103,14 +104,14 @@ afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
-}, 60_000);
+});
 
 /**
  * A part of the control.
@@ -145,7 +146,7 @@ async function reaches(name: AnalysisJobPhase): Promise<void> {
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     return phase()[0];
-  }, { timeout: 150_000, interval: 5 }).toBe(name);
+  }, { timeout: hostTime(150_000), interval: 5 }).toBe(name);
 }
 
 it("starts the job that the panel asks for, and tells how it goes until its end", async () => {
@@ -162,7 +163,7 @@ it("starts the job that the panel asks for, and tells how it goes until its end"
     .toEqual(["fi_curve", meta?.evidence_classification, meta?.schema_version, "completed"]);
   // The strip names the result; the numbers are in the plot.
   expect(host.textContent).not.toContain("currents");
-}, 200_000);
+});
 
 it("starts nothing that the service would refuse, and says why", () => {
   act(() => { useStudioStore.setState({ dt: Number.NaN }); });
@@ -184,7 +185,7 @@ it("starts nothing while the page or a job is busy", async () => {
   expect([get().isSimulating, offers()]).toEqual([true, ["Run async analysis", false, "false"]]);
   expect(decideAnalysisJobControlStart(panel)).toBe("blocked_busy");
   letGo();
-  await expect.poll(async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); return get().isSimulating; }, { timeout: 30_000 }).toBe(false);
+  await expect.poll(async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); return get().isSimulating; }).toBe(false);
   expect([submitted, offers()[1]]).toEqual([0, true]);
 
   // Asked twice before it is drawn again, the control hands the second start to nobody.
@@ -194,7 +195,7 @@ it("starts nothing while the page or a job is busy", async () => {
   expect(isAnalysisJobControlSubmitEnabled({ busy: true, canSubmit: true, request })).toBe(false);
   await reaches("completed");
   expect(submitted).toBe(1);
-}, 200_000);
+});
 
 it("says why a job has failed, and offers the next one", async () => {
   dom.happyDOM.setURL(gone);
@@ -204,7 +205,7 @@ it("says why a job has failed, and offers the next one", async () => {
   if (error === null) throw new Error("The failure has no reason.");
   expect([said?.getAttribute("data-error-code"), said?.textContent, said?.getAttribute("role")]).toEqual([error, analysisJobErrorMessage(error), "alert"]);
   expect([offers(), part("control-completed-summary")]).toEqual([["Run async analysis", true, "false"], null]);
-}, 60_000);
+});
 
 it.each<AnalysisJobPhase>([
   "submitting", "pending", "running", "completed", "failed", "cancelled", "timed_out", "interrupted", "unknown", "malformed",

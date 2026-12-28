@@ -17,6 +17,7 @@ import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import FitPanel from "../src/components/FitPanel";
 import { useStudioStore } from "../src/stores/studio";
+import { hostTime } from "../src/hostTime";
 
 const dom = window as unknown as Window;
 const initial = useStudioStore.getState();
@@ -97,7 +98,7 @@ async function upload(...files: File[]): Promise<void> {
  * @param text - Expected status or result.
  */
 async function outcome(text: string): Promise<void> {
-  const deadline = Date.now() + 90_000;
+  const deadline = Date.now() + hostTime(120_000);
   const panel = control("#fit-outcome");
   while (!panel.textContent.includes(text)) {
     if (Date.now() > deadline || /Background fit: (failed|timed_out|interrupted)/.test(panel.textContent)) {
@@ -112,7 +113,7 @@ beforeAll(async () => {
   const started = await startCandidateTestServer();
   server = started;
   return started.stop;
-}, 65_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(server.origin);
@@ -178,7 +179,7 @@ it("retains the actual model and split through edits, remount and replay", async
   expect(sessionStorage.getItem("sc-studio-fit-job")).toBe(receipt);
   click("Replay");
   await outcome("Replay reproduced the result");
-}, 200_000);
+});
 
 it("rejects incomplete inputs before dispatch and distinguishes zero from a blank bound", async () => {
   const panel = control("#fit-outcome");
@@ -213,7 +214,7 @@ it("rejects incomplete inputs before dispatch and distinguishes zero from a blan
   await outcome("has no canonical schema to fit");
   expect(host.querySelector<HTMLInputElement>('[aria-label="Parameter 1 high bound"]')?.value).toBe("10");
   expect(sessionStorage.getItem("sc-studio-fit-job")).toBeNull();
-}, 100_000);
+});
 
 it("keeps a previous hold-out untouched when a batch cannot be read or repeats a name", async () => {
   await prepare();
@@ -254,7 +255,7 @@ it("cancels the submitted worker and recovers the terminal receipt without fitte
   await outcome("Background fit: cancelled");
   expect(control("#fit-outcome").textContent).toContain(id);
   expect(control("#fit-outcome").textContent).not.toContain("Fitted parameters");
-}, 120_000);
+});
 
 it("identifies a nameless ratio-only model by its result and withholds individual errors", async () => {
   await prepare();
@@ -275,7 +276,7 @@ it("identifies a nameless ratio-only model by its result and withholds individua
   expect(result).toMatch(/Saved run for unnamed model, observed v, seed 7 \(result [a-f0-9]{16}/);
   expect(result).toContain("The data do not constrain the combination");
   expect(result.match(/not stated/g)?.length).toBeGreaterThanOrEqual(2);
-}, 110_000);
+});
 
 it("does not present a rejected point as a fit when no domain value satisfies the constraint", async () => {
   await prepare();
@@ -287,4 +288,4 @@ it("does not present a rejected point as a fit when no domain value satisfies th
   expect(panel.textContent).toContain("Generation 1: no feasible trial");
   expect(panel.textContent).not.toContain("Fitted parameters");
   expect(panel.querySelector('[aria-label="Hold-out error"]')).toBeNull();
-}, 110_000);
+});

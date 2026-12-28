@@ -8,6 +8,7 @@
 
 import { expect, test } from "@playwright/test";
 import type { NetworkResult, PrecisionResponse } from "../src/api/types";
+import { hostTime } from "../src/hostTime";
 
 test("shows the network raster and both population rates before a single-cell trace exists", async ({ page }) => {
   // Defer catalogue discovery. The network uses its own inputs and real API.
@@ -21,7 +22,7 @@ test("shows the network raster and both population rates before a single-cell tr
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
   try {
-    page.setDefaultTimeout(30_000);
+    page.setDefaultTimeout(hostTime(120_000));
     await Promise.all([
       page.waitForRequest("**/api/models"),
       page.goto("./", { waitUntil: "domcontentloaded" }),

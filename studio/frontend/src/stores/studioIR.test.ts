@@ -83,7 +83,7 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   sent.length = 0;
@@ -101,10 +101,10 @@ afterEach(async () => {
   // A source switch near the end of the case schedules its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -159,7 +159,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().svSource).toContain("sc_equation_neuron");
     expect(get().isSimulating).toBe(false);
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it("inspects and emits the current built graph without rebuilding its authored source", async () => {
     await get().runBuildIR();
@@ -175,7 +175,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().svSource).toContain("sc_equation_neuron");
     expect(get().isSimulating).toBe(false);
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it.each([false, true])("does not restore artefacts when a numeric draft becomes incomplete, failed=%s", async (failed) => {
     if (failed) useStudioStore.setState({ equations: [REFUSED_EQUATION] });
@@ -192,7 +192,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().irText).toBe("");
     expect(get().svSource).toBe("");
     expect(get().isSimulating).toBe(false);
-  }, 120_000);
+  });
 
   it("drops an obsolete emitted SV answer", async () => {
     const emission = holdAnswer("/api/ir/emit-sv");
@@ -206,7 +206,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().svSource).toBe("");
     expect(get().irText).toBe("");
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it("drops an obsolete SV emission failure", async () => {
     const built = holdAnswer("/api/ir/build");
@@ -226,7 +226,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().svSource).toBe("");
     expect(get().irText).toBe("");
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it.each(["runEmitSV", "runCompile"] as const)("withdraws the source %s produced before synthesis in another mode", async (producer) => {
     await get()[producer]();
@@ -239,7 +239,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(get().svSource).toBe("");
     expect(get().verilogSrc).toBe("");
     expect(get().irText).toBe("");
-  }, 120_000);
+  });
 
   it.each([false, true])("drops an obsolete native build answer before SV emission, failed=%s", async (failed) => {
     if (failed) useStudioStore.setState({ equations: [REFUSED_EQUATION] });
@@ -253,7 +253,7 @@ describe("Studio native IR and emitted sources", () => {
     expect(routes()).toStrictEqual(["/api/ir/build"]);
     expect(get().svSource).toBe("");
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 
   it("sends newly compiled Verilog to synthesis instead of older emitted SV", async () => {
     await get().runEmitSV();
@@ -264,7 +264,7 @@ describe("Studio native IR and emitted sources", () => {
     await get().runSynthesis();
     expect(sent.filter((request) => request.path === "/api/synth/run").map((request) => request.verilog)).toStrictEqual([rtl]);
     expect(get().svSource).toBe("");
-  }, 120_000);
+  });
 
   it.each([["runBuildIR", "runCompile"], ["runEmitSV", "runEmitSV"]] as const)(
     "%s refuses a duplicate and withdraws the sources %s produced when it fails",
@@ -289,5 +289,5 @@ describe("Studio native IR and emitted sources", () => {
       expect(get().verilogSrc).toBe("");
       expect(get().irText).toBe("");
       expect(get().isSimulating).toBe(false);
-    }, 120_000);
+    });
 });

@@ -110,7 +110,6 @@ async function holdResponse(page: Page, pattern: string) {
 
 test("keep the submitted edit after switching projects and resolving a branch name collision",
   { tag: "@installed-journey:refused-edit-recovery" }, async ({ page, browser, baseURL }, info) => {
-    test.setTimeout(180_000);
     if (!baseURL) throw new Error("Installed Studio URL missing");
     const shared = `Shared experiment ${Date.now()}`;
     const occupied = shared + " (from revision 1)";

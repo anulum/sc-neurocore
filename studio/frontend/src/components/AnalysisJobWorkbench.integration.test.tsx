@@ -33,6 +33,8 @@ const CURVE: AnalysisJobSelection = { analysis: "fi_curve" };
 let server: CandidateTestServer | undefined;
 /** Every request that leaves the page, and when. */
 const requests: { what: string; at: number }[] = [];
+/** When the service's answer to each of them arrived. */
+const answers: { what: string; at: number }[] = [];
 let host: HTMLElement;
 let root: Root;
 
@@ -44,12 +46,17 @@ beforeAll(async () => {
       requests.push({ what: `${request.method} ${new URL(request.url).pathname}`, at: performance.now() });
       return Promise.resolve();
     },
+    afterAsyncResponse: ({ request }) => {
+      answers.push({ what: `${request.method} ${new URL(request.url).pathname}`, at: performance.now() });
+      return Promise.resolve();
+    },
   };
   dom.happyDOM.setURL(server.origin);
-}, 90_000);
+});
 
 beforeEach(() => {
   requests.length = 0;
+  answers.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -127,25 +134,28 @@ it("runs one analysis at a time, from the press to its end", async () => {
   root.render(<AnalysisJobWorkbench simulationInput={equations} selection={CURVE} selectedAnalysisLabel="f-I curve" hookOptions={hookOptions} />);
   await expect.poll(() => part("control-submit")).not.toBeNull();
   button().click();
-  await expect.poll(phase, { timeout: 60_000, interval: 5 }).toBe("running");
+  await expect.poll(phase, { interval: 5 }).toBe("running");
   expect([button().disabled, button().getAttribute("aria-busy"), button().textContent]).toEqual([true, "true", analysisJobPhaseLabel("running")]);
   button().click();
-  await expect.poll(phase, { timeout: 90_000 }).toBe("completed");
+  await expect.poll(phase).toBe("completed");
   expect(part("control-completed-summary")?.textContent).toMatch(/^fi_curve · \w+ · studio\.\S+ · completed$/);
   expect([button().disabled, button().getAttribute("aria-busy"), button().textContent]).toEqual([false, "false", "Run async analysis"]);
 
   expect(requests.filter(({ what }) => what.startsWith("POST")).map(({ what }) => what)).toEqual(["POST /api/analysis/jobs"]);
-  // It asks as often as it was told to, not twice a second: on average less than 400 ms lie between two questions.
-  const polls = requests.filter(({ what }) => what.startsWith("GET"));
-  expect(polls.length - 1).toBeGreaterThan(((polls.at(-1)?.at ?? 0) - (polls[0]?.at ?? 0)) / 400);
+  // It asks as often as it was told to, not twice a second: less than 400 ms can pass from an answer to the next question.
+  // The shortest pause tells, since a busy host makes the others longer.
+  const times = (calls: typeof requests) => calls.filter(({ what }) => what.startsWith("GET")).map(({ at }) => at);
+  const asked = times(requests), heard = times(answers);
+  const pauses = asked.slice(1).map((at, place) => at - (heard[place] ?? Number.NaN));
+  expect(Math.min(...pauses)).toBeLessThan(400);
   await expectSilence(200);
-}, 180_000);
+});
 
 it("asks nothing more about its job once it has left the page", async () => {
   root.render(<AnalysisJobWorkbench simulationInput={equations} selection={CURVE} selectedAnalysisLabel="f-I curve" />);
   await expect.poll(() => part("control-submit")).not.toBeNull();
   button().click();
-  await expect.poll(phase, { timeout: 60_000 }).toBe("running");
+  await expect.poll(phase).toBe("running");
   const job = requests.at(-1)?.what.split("/").at(-1) ?? "";
   root.render(null);
   await expect.poll(() => part("workbench")).toBeNull();
@@ -153,7 +163,7 @@ it("asks nothing more about its job once it has left the page", async () => {
   // The job is the service's own; it is ended here only so that it does not outlast the case.
   expect(["running", "completed"]).toContain((await fetchStudioJobRecord(job)).status);
   await fetch(`/api/studio/jobs/${job}/cancel`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-}, 180_000);
+});
 
 /** A view that hands its job on. */
 function View({ hand }: { hand: (job: UseAnalysisJobResult) => void }) {

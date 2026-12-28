@@ -20,12 +20,13 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { failureText } from "../failureText";
 import { useStudioStore } from "../stores/studio";
 import ModelBrowser from "./ModelBrowser";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = settings.requestHeaders;
 const initial = useStudioStore.getState();
-const waiting = { timeout: 60_000 };
+const waiting = { timeout: hostTime(120_000) };
 let server: CandidateTestServer | undefined;
 /** An address where nobody listens. */
 let gone = "";
@@ -40,7 +41,7 @@ beforeAll(async () => {
   closed.close();
   await once(closed, "close");
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -53,7 +54,7 @@ afterEach(async () => {
   root.unmount();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original;
@@ -70,7 +71,7 @@ describe("the health of the catalogue", () => {
     await expect.poll(() => host.querySelectorAll("button.model-row-select").length, waiting).toBeGreaterThan(100);
     await dom.happyDOM.waitUntilComplete();
     expect(notes()).toEqual([]);
-  }, 90_000);
+  });
 
   it("is said to be unchecked, with the reason, when it could not be read", async () => {
     dom.happyDOM.setURL(gone);
@@ -78,5 +79,5 @@ describe("the health of the catalogue", () => {
     expect(reason).not.toBe("");
     root.render(<ModelBrowser />);
     await expect.poll(notes, waiting).toContain(`It could not be checked whether the metadata of every model can be read. Reason: ${reason}`);
-  }, 60_000);
+  });
 });

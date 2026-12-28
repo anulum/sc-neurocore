@@ -213,7 +213,7 @@ describe("selected catalogue clocks against Studio", () => {
     } finally {
       await server.stop();
     }
-  }, 90_000);
+  });
 
   it("simulates Aihara at the display interval and compiles its declared recurrence", async () => {
     const server = await startCandidateTestServer();
@@ -254,7 +254,7 @@ describe("selected catalogue clocks against Studio", () => {
     } finally {
       await server.stop();
     }
-  }, 90_000);
+  });
 
   it("explains a missing executable schema for the selected catalogue model", async () => {
     const server = await startCandidateTestServer();
@@ -271,5 +271,5 @@ describe("selected catalogue clocks against Studio", () => {
     } finally {
       await server.stop();
     }
-  }, 45_000);
+  });
 });

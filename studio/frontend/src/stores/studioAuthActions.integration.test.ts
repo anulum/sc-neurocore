@@ -20,6 +20,7 @@ import { STUDIO_AUTH_STORAGE_KEY, unauthenticatedStudioAuthSession } from "../st
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -71,7 +72,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => {
   dom.happyDOM.setURL(origin);
@@ -134,7 +135,7 @@ function holdRequest(path: string): () => void {
  * @param call - Its method and path.
  */
 const asked = async (call: string) => {
-  await expect.poll(() => calls().includes(call), { timeout: 30_000, interval: 20 }).toBe(true);
+  await expect.poll(() => calls().includes(call), { interval: 20 }).toBe(true);
 };
 
 /**
@@ -156,7 +157,7 @@ describe("the session check", () => {
     expect(requests).toStrictEqual([]);
     expect(get().authSession).toEqual(unauthenticatedStudioAuthSession());
     expect(await sentToken()).toBeNull();
-  }, 60_000);
+  });
 
   it("hands a stored token to the client and loads the session it opens", async () => {
     await get().loginBrowserUser("alice", password);
@@ -170,7 +171,7 @@ describe("the session check", () => {
     expect(requests).toStrictEqual([{ call: `GET ${SESSION}`, token: `Bearer ${token ?? ""}` }]);
     expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "alice", roles: ["studio.admin"] });
     expect(get()).toMatchObject({ authLoading: false, authError: null });
-  }, 60_000);
+  });
 
   it("drops a stored token when the session cannot be read, and gives the reason", async () => {
     await get().loginBrowserUser("alice", password);
@@ -182,7 +183,7 @@ describe("the session check", () => {
     expect(get().authSession).toEqual(unauthenticatedStudioAuthSession());
     dom.happyDOM.setURL(origin);
     expect(await sentToken()).toBeNull();
-  }, 60_000);
+  });
 
   it("drops a stored token the service does not know, and gives its refusal", async () => {
     sessionStorage.setItem(STUDIO_AUTH_STORAGE_KEY, "unknown");
@@ -191,7 +192,7 @@ describe("the session check", () => {
     await get().loadAuthSession();
     expect(storedToken()).toBeNull();
     expect(get().authError).toBe(reason);
-  }, 60_000);
+  });
 });
 
 describe("signing in", () => {
@@ -204,7 +205,7 @@ describe("signing in", () => {
     expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "alice", roles: ["studio.admin"] });
     expect(get().operatorStatus).not.toBeNull();
     expect(get()).toMatchObject({ authLoading: false, authError: null });
-  }, 60_000);
+  });
 
   it("shows the request as loading until the service answers", async () => {
     useStudioStore.setState({ authError: "earlier" });
@@ -215,7 +216,7 @@ describe("signing in", () => {
     release();
     await signingIn;
     expect(get().authLoading).toBe(false);
-  }, 60_000);
+  });
 
   it("reports a refused sign-in by the service's reason, and keeps no token", async () => {
     await get().loginBrowserUser("alice", "wrong");
@@ -226,7 +227,7 @@ describe("signing in", () => {
     expect(get().authLoading).toBe(false);
     expect(storedToken()).toBeNull();
     expect(await sentToken()).toBeNull();
-  }, 60_000);
+  });
 
   it("removes the new token again when the session it should open cannot be read", async () => {
     dom.happyDOM.setURL(gone);
@@ -244,7 +245,7 @@ describe("signing in", () => {
     expect(calls()).toStrictEqual([`POST ${LOGIN}`, `GET ${SESSION}`]);
     dom.happyDOM.setURL(origin);
     expect(await sentToken()).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe("signing out", () => {
@@ -260,7 +261,7 @@ describe("signing out", () => {
     });
     await get().startTraining();
     expect(get().trainingJobId).not.toBeNull();
-    await expect.poll(() => get().trainingJobs.length, { timeout: 30_000, interval: 50 }).toBeGreaterThan(0);
+    await expect.poll(() => get().trainingJobs.length, { interval: 50 }).toBeGreaterThan(0);
   }
 
   /** Every state the sign-out must leave, whatever the service answered. */
@@ -288,7 +289,7 @@ describe("signing out", () => {
     requests.length = 0;
     const listing = get().loadTrainingJobs();
     await asked("GET /api/training/jobs");
-    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    await expect.poll(() => held, { interval: 20 }).toBeNull();
     useStudioStore.setState({ trainingJobs: [] });
     const releaseLogout = holdAnswer(LOGOUT);
     const signingOut = get().logoutBrowserUser();
@@ -305,14 +306,14 @@ describe("signing out", () => {
     // The service has revoked the token, not only the page forgotten it.
     setStudioAuthToken(token);
     expect(await refusalOf(fetchStudioAuthSession)).toMatch(/\S/);
-  }, 90_000);
+  });
 
   it("asks for no list of a person's runs when one starts while they sign out", async () => {
     await get().loginBrowserUser("alice", password);
     useStudioStore.setState({ trainingConfig: { ...get().trainingConfig, dataset: "synthetic", epochs: 1 } });
     const releaseStart = holdAnswer("/api/training/start");
     const starting = get().startTraining();
-    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    await expect.poll(() => held, { interval: 20 }).toBeNull();
     const releaseLogout = holdAnswer(LOGOUT);
     const signingOut = get().logoutBrowserUser();
     await asked(`POST ${LOGOUT}`);
@@ -326,7 +327,7 @@ describe("signing out", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(calls()).toEqual([]);
     expectSignedOut();
-  }, 90_000);
+  });
 
   it("signs out on the page even when the service cannot be reached, and gives the reason", async () => {
     await followTraining();
@@ -339,7 +340,7 @@ describe("signing out", () => {
     expect(get().authError).toBe(await refusalOf(() => fetch(LOGOUT, { method: "POST" })));
     dom.happyDOM.setURL(origin);
     expect(await sentToken()).toBeNull();
-  }, 90_000);
+  });
 
   it("forgets the names of the projects, the kept and the deleted ones", async () => {
     await get().loginBrowserUser("alice", password);
@@ -356,7 +357,7 @@ describe("signing out", () => {
     expect(get()).toMatchObject({
       serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null, reviewDrafts: {},
     });
-  }, 60_000);
+  });
 
   it("lets neither a list of projects, nor a project, nor the refusal of one arrive after it", async () => {
     await get().loginBrowserUser("alice", password);
@@ -371,14 +372,14 @@ describe("signing out", () => {
       useStudioStore.setState({ projectRevision: null });
       const release = holdAnswer(path);
       const late = action();
-      await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+      await expect.poll(() => held, { interval: 20 }).toBeNull();
       await get().logoutBrowserUser();
       const left = get();
       release();
       await late;
       expect(get(), path).toBe(left);
     }
-  }, 60_000);
+  });
 
   describe("with runs on the page", () => {
     const RESTORE = "/api/studio/training/weight-restore", LIVE = "/api/studio/training/weight-restore/attach/live";
@@ -400,18 +401,18 @@ describe("signing out", () => {
           onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
         });
       });
-    }, 360_000);
+    });
 
     beforeEach(async () => {
       await get().loginBrowserUser("alice", password);
       await get().loadTrainingJobs();
-    }, 60_000);
+    });
 
     afterAll(async () => {
       dom.happyDOM.setURL(origin);
       await get().loginBrowserUser("alice", password);
       await stopTraining(running);
-    }, 60_000);
+    });
 
     /** See that the page shows what a case is about, and that nothing of it is left once the person has signed out. */
     async function signOutWith(...fields: (keyof typeof initial)[]): Promise<void> {
@@ -427,15 +428,15 @@ describe("signing out", () => {
       get().setTrainingConfig("model_kind", "qcfs_conversion");
       get().setTrainingConfig("preregistration", { ...CRITERION, metric: "conversion_accuracy_drop", threshold: 1 });
       await get().startTraining();
-      await expect.poll(() => get().trainingPreregistrationVerdict, { timeout: 240_000, interval: 50 }).not.toBeNull();
+      await expect.poll(() => get().trainingPreregistrationVerdict, { timeout: hostTime(240_000), interval: 50 }).not.toBeNull();
       await signOutWith("trainingPreregistrationVerdict", "trainingConversionResult");
-    }, 270_000);
+    });
 
     it("forgets a checkpoint and the verification of its weights", async () => {
       await get().importTrainingCheckpointText(downloadTrainingCheckpoint(source).then((checkpoint) => checkpoint.text()));
       await get().verifyTrainingWeightRestoreArtifact();
       await signOutWith("trainingWeightRestorePlan", "trainingWeightRestoreVerification");
-    }, 60_000);
+    });
 
     it("forgets restored weights and the runs they were given to", async () => {
       await get().selectTrainingJob(source);
@@ -451,7 +452,7 @@ describe("signing out", () => {
       await get().selectTrainingJob(running);
       await get().liveAttachTrainingWeights();
       await signOutWith("trainingWeightLiveAttach");
-    }, 270_000);
+    });
 
     it("forgets as well what is asked for while it is on its way to the service", async () => {
       await get().saveProjectToServer("kept");
@@ -473,7 +474,7 @@ describe("signing out", () => {
         // The service still knows the person, so it answers; the answer comes once they are gone.
         const release = holdAnswer(path);
         const late = action();
-        await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+        await expect.poll(() => held, { interval: 20 }).toBeNull();
         arrive();
         await signingOut;
         const left = get();
@@ -482,7 +483,7 @@ describe("signing out", () => {
         expect(get(), path).toBe(left);
         expectSignedOut();
       }
-    }, 120_000);
+    });
 
     it.each([
       ["a trace", Array.from({ length: 12 }, (_, i) => String(i - 60)).join("\n")],
@@ -491,7 +492,7 @@ describe("signing out", () => {
       await get().loginBrowserUser("alice", password);
       const release = holdAnswer(IMPORT);
       const running = get().importCSV(csv);
-      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      await expect.poll(() => held, { interval: 20 }).toBeNull();
       const arrive = holdRequest(LOGOUT);
       const signingOut = get().logoutBrowserUser();
       await asked(`POST ${LOGOUT}`);
@@ -502,7 +503,7 @@ describe("signing out", () => {
       expect(get()).toBe(leaving);
       const releaseSecond = holdAnswer(IMPORT);
       const begun = get().importCSV(csv);
-      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      await expect.poll(() => held, { interval: 20 }).toBeNull();
       arrive();
       await signingOut;
       const left = get();
@@ -516,7 +517,7 @@ describe("signing out", () => {
       await get().loginBrowserUser("alice", password);
       await get().importCSV(csv);
       expect([get().importedTrace === null, get().error === null]).toEqual(csv.includes("e308") ? [true, false] : [false, true]);
-    }, 120_000);
+    });
 
     it("gives a late answer on weights to nobody, also when the same run is on the page again", async () => {
       await get().selectTrainingJob(source);
@@ -524,7 +525,7 @@ describe("signing out", () => {
       await get().selectTrainingJob(running);
       const release = holdAnswer(LIVE);
       const late = get().liveAttachTrainingWeights();
-      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      await expect.poll(() => held, { interval: 20 }).toBeNull();
       await get().logoutBrowserUser();
       await get().loginBrowserUser("alice", password);
       await get().loadTrainingJobs();
@@ -532,14 +533,14 @@ describe("signing out", () => {
       release();
       await late;
       expect(get()).toMatchObject({ error: null, trainingJobId: running, trainingWeightLiveAttach: null });
-    }, 270_000);
+    });
 
     it("lets no late answer bring them back, nor a late refusal", async () => {
       /** Sign out while the answer to an action is on its way, and let it arrive after that. */
       async function signOutBefore(path: string, action: () => Promise<void>): Promise<void> {
         const release = holdAnswer(path);
         const late = action();
-        await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+        await expect.poll(() => held, { interval: 20 }).toBeNull();
         await get().logoutBrowserUser();
         release();
         await late;
@@ -589,6 +590,6 @@ describe("signing out", () => {
         // Neither the file nor the refusal reaches whoever sits at the page after the sign-out.
         expect(saved).toHaveLength(1);
       } finally { document.removeEventListener("click", watch, true); }
-    }, 270_000);
+    });
   });
 });

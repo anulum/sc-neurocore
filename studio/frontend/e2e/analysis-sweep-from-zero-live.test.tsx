@@ -61,7 +61,7 @@ it("refuses to sweep a parameter at 0 on any axis and sweeps the same model's no
       .find(item => (item.getAttribute("title") ?? "").startsWith("PerfectIntegratorNeuron:"));
     if (!row) throw new Error("The PerfectIntegratorNeuron row is missing.");
     act(() => { row.click(); });
-    await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { timeout: 20_000, interval: 100 })
+    await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { interval: 100 })
       .toBe("PerfectIntegratorNeuron");
     expect(get().modelParams).toMatchObject({ v_reset: 0, v_threshold: 1 });
 
@@ -118,7 +118,7 @@ it("refuses to sweep a parameter at 0 on any axis and sweeps the same model's no
       await settle();
       return container.querySelector('[data-testid="analysis-job-control-error"]')?.getAttribute("data-error-code")
         ?? get().bifResult?.analysis_metadata.status;
-    }, { timeout: 60_000, interval: 0 }).toBe("completed");
+    }, { interval: 0 }).toBe("completed");
     const swept = get().bifResult;
     if (!swept) throw new Error("The sweep did not reach the plot.");
     expect(swept.param_name).toBe("v_threshold");
@@ -136,4 +136,4 @@ it("refuses to sweep a parameter at 0 on any axis and sweeps the same model's no
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 180_000);
+});

@@ -30,9 +30,7 @@ let host: HTMLElement;
 let root: Root;
 
 beforeAll(async () => {
-  // One run goes on beside all cases. The service ends a job after five minutes unless told otherwise, and a loaded
-  // machine can take longer than that for this file.
-  server = await startCandidateTestServer(undefined, undefined, "host", undefined, 3_600);
+  server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1 }))).job_id;
@@ -45,7 +43,7 @@ beforeAll(async () => {
       onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
     });
   });
-}, 360_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -53,24 +51,24 @@ beforeEach(async () => {
   root = createRoot(host);
   root.render(<TrainingMonitor />);
   await shows(() => [finished, running].every((run) => [...picker().options].some((option) => option.value === run)));
-}, 60_000);
+});
 
 afterEach(async () => {
   root.unmount();
   await dom.happyDOM.abort();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   if (running !== "") await stopTraining(running);
   settings.requestHeaders = headers;
   await server?.stop();
-}, 90_000);
+});
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 90_000, interval: 20 }).toBe(true);
+  await expect.poll(seen, { interval: 20 }).toBe(true);
 }
 
 /** The list of retained runs. */
@@ -114,7 +112,7 @@ async function give(target: string): Promise<void> {
   // The service takes weights once the process of the run works, which its first epoch shows.
   await shows(() => useStudioStore.getState().trainingEpochs.length > 0);
   press("Live attach");
-  await expect.poll(() => useStudioStore.getState().error ?? useStudioStore.getState().trainingWeightLiveAttach, { timeout: 90_000, interval: 20 })
+  await expect.poll(() => useStudioStore.getState().error ?? useStudioStore.getState().trainingWeightLiveAttach, { interval: 20 })
     .toMatchObject({ target_job_id: target, source_job_id: finished });
   expect(host.textContent).toMatch(new RegExp(`Target\\W*${target}\\W*Source\\W*${finished}`));
 }
@@ -123,7 +121,7 @@ it("gives the restored weights of a finished run to one chosen from the list", a
   await restore();
   await choose(running, "running");
   await give(running);
-}, 240_000);
+});
 
 it("gives the restored weights of a finished run to one started after them", async () => {
   await restore();
@@ -134,4 +132,4 @@ it("gives the restored weights of a finished run to one started after them", asy
   expect([finished, running]).not.toContain(started);
   await give(started);
   await stopTraining(started);
-}, 240_000);
+});

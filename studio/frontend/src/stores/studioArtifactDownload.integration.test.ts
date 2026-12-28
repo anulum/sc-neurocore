@@ -54,7 +54,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 90_000);
+});
 
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
@@ -124,7 +124,7 @@ it("saves an artefact whose bytes match its bundle entry, as the named file", as
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
   expect(bytes.length).toBe(entry.size_bytes);
   expect(JSON.parse(bytes.toString("utf-8"))).toMatchObject({ name: "artefact-download-match" });
-}, 120_000);
+});
 
 it("saves an artefact of the administration's own bundle", async () => {
   await useStudioStore.getState().saveProjectToServer("artefact-download-admin");
@@ -141,7 +141,7 @@ it("saves an artefact of the administration's own bundle", async () => {
   const bytes = await seen[0]?.bytes;
   if (bytes === undefined || bytes === null) throw new Error("The saved payload was not readable.");
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
-}, 120_000);
+});
 
 it("saves nothing when the stored artefact changed after the bundle was sealed: the service refuses to serve it", async () => {
   const bundle = await exportProjectBundle("artefact-download-tampered");
@@ -152,7 +152,7 @@ it("saves nothing when the stored artefact changed after the bundle was sealed: 
   expect(seen).toStrictEqual([]);
   expect(useStudioStore.getState().projectEvidenceBundleError)
     .toBe("The file of this job is gone from the service, or is not the one that the job recorded.");
-}, 120_000);
+});
 
 it("refuses before saving a payload whose size or digest differs from its bundle entry", async () => {
   // The service will not send such bytes, so the reader's own check is given them directly (ruling R1(b)).
@@ -164,7 +164,7 @@ it("refuses before saving a payload whose size or digest differs from its bundle
   await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes)]))).rejects.toThrow("Evidence artefact SHA-256 mismatch");
   await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes - 1)]))).rejects.toThrow("Evidence artefact size mismatch");
   expect(seen).toStrictEqual([]);
-}, 120_000);
+});
 
 it("finishes a verified download that was in flight when a newer bundle replaced it, and leaves the newer bundle alone", async () => {
   const older = await exportProjectBundle("artefact-download-older");
@@ -191,7 +191,7 @@ it("finishes a verified download that was in flight when a newer bundle replaced
   expect(JSON.parse(bytes.toString("utf-8"))).toMatchObject({ name: "artefact-download-older" });
   expect(useStudioStore.getState().projectEvidenceBundle).toBe(newer);
   expect(useStudioStore.getState().projectEvidenceBundleError).toBeNull();
-}, 180_000);
+});
 
 /**
  * Point the page at the stopped service and hold the next request bound for it before it leaves.
@@ -231,7 +231,7 @@ it("keeps a late download failure out of the bundle that replaced it", async () 
   expect(useStudioStore.getState().projectEvidenceBundle).toBe(newer);
   expect(useStudioStore.getState().projectEvidenceBundleError).toBeNull();
   expect(seen).toStrictEqual([]);
-}, 180_000);
+});
 
 it("does not let an older download's failure replace a newer download's diagnostic", async () => {
   const bundle = await exportProjectBundle("artefact-download-newer-diagnostic");
@@ -250,7 +250,7 @@ it("does not let an older download's failure replace a newer download's diagnost
   expect(useStudioStore.getState().projectEvidenceBundleError)
     .toBe("The file of this job is gone from the service, or is not the one that the job recorded.");
   expect(seen).toStrictEqual([]);
-}, 180_000);
+});
 
 it("keeps each panel's download diagnostic to itself", async () => {
   await exportProjectBundle("artefact-download-own-panel");
@@ -268,4 +268,4 @@ it("keeps each panel's download diagnostic to itself", async () => {
   expect(useStudioStore.getState().compileEvidenceBundleError).toBe(compileRefusal);
   expect(useStudioStore.getState().evidenceBundleError).toBeNull();
   expect(seen).toStrictEqual([]);
-}, 180_000);
+});

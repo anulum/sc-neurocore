@@ -43,13 +43,13 @@ beforeAll(async () => {
     },
   };
   served = await (await fetch(`${server.origin}/api/templates`)).json() as NeuronTemplate[];
-}, 90_000);
+});
 
 /** Wait until nothing runs any more, and nothing is about to: an edit starts its run after a short delay. */
 async function idle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
-    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 25 }).toBe(false);
   });
 }
 
@@ -101,15 +101,15 @@ beforeEach(async () => {
   act(() => { root.render(<TemplateLibrary />); });
   // Before the service has answered, there is nothing to choose.
   expect([...list().options].map((option) => option.value)).toEqual([""]);
-  await act(async () => { await expect.poll(() => get().templates.length, { timeout: 30_000 }).toBeGreaterThan(0); });
-}, 60_000);
+  await act(async () => { await expect.poll(() => get().templates.length).toBeGreaterThan(0); });
+});
 
 afterEach(async () => {
   await idle();
   act(() => { root.unmount(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -150,7 +150,7 @@ describe("the list", () => {
       await choose("lif");
       expect([experiment(), list().value]).toEqual([chosen, "lif"]);
     }
-  }, 120_000);
+  });
 
   it("names none after other work is opened, also when that work was saved from a changed template", async () => {
     await choose("lif");
@@ -165,7 +165,7 @@ describe("the list", () => {
     // The template chosen last can be chosen again.
     await choose("izhikevich");
     expect(get().equations).toEqual(served.find(({ name }) => name === "izhikevich")?.equations);
-  }, 60_000);
+  });
 
   it("names a template that a project brings back as it was saved", async () => {
     await choose("adex");
@@ -174,7 +174,7 @@ describe("the list", () => {
     await act(async () => { await get().loadProjectFromServer("template-unchanged"); });
     await idle();
     expect(list().value).toBe("adex");
-  }, 60_000);
+  });
 
   it("changes nothing when the line above the templates is chosen", async () => {
     await choose("lif");
@@ -201,4 +201,4 @@ it("a template runs the same whatever was set before it", async () => {
     expect(experiment()).toEqual(chosen);
     expect(get().result?.states).toEqual(result?.states);
   }
-}, 120_000);
+});

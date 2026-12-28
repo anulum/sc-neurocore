@@ -19,6 +19,7 @@ import { listProjectDatasets } from "../api/projectDatasetsApi";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import RecordingsPanel from "./RecordingsPanel";
+import { hostTime } from "../hostTime";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -44,7 +45,7 @@ const watch = (event: Event) => {
   if (payload === undefined) throw new Error("The saved file has no content.");
   saved.push({ name: anchor.download, text: payload.text() });
 };
-const waiting = { timeout: 60_000, interval: 10 };
+const waiting = { timeout: hostTime(120_000), interval: 10 };
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
@@ -63,7 +64,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 60_000);
+});
 
 beforeEach(() => {
   asked = 0;
@@ -80,7 +81,7 @@ afterEach(async () => {
   await dom.happyDOM.waitUntilComplete();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
@@ -88,7 +89,7 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   await server?.stop();
-}, 60_000);
+});
 
 /** Put a recording into a project of the service. */
 const store = (project: string, revision: number, recording: string, eligibility: "eligible" | "refused") =>
@@ -122,7 +123,7 @@ describe("the recordings of a project", () => {
     const listed = await listProjectDatasets(name, id, new AbortController().signal);
     expect(listed.map((dataset) => dataset.artifact.current_eligibility).sort()).toEqual(["eligible", "refused"]);
     await expect.poll(standing, waiting).toEqual(listed.map((dataset) => dataset.artifact.current_eligibility));
-  }, 180_000);
+  });
 
   it("go with the project that is replaced, and come back with it", async () => {
     const name = "replaced-and-restored";
@@ -146,7 +147,7 @@ describe("the recordings of a project", () => {
     await expect.poll(() => saved.length, waiting).toBe(1);
     expect(saved[0]?.name).toBe("recording.slog");
     expect(await saved[0]?.text).toBe("recording of the first");
-  }, 180_000);
+  });
 
   it("stay as they are when the project is saved, and when an opening fails", async () => {
     const name = "saved-meanwhile";
@@ -160,8 +161,8 @@ describe("the recordings of a project", () => {
     expect(get().projectRevision).toMatchObject({ name, revision: 2 });
     await get().loadProjectFromServer("never-saved");
     expect(get().error).not.toBeNull();
-    await new Promise((settle) => { setTimeout(settle, 200); });
+    await dom.happyDOM.waitUntilComplete();
     expect(rows()).toEqual([row]);
     expect(asked).toBe(before);
-  }, 180_000);
+  });
 });

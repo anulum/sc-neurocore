@@ -33,7 +33,7 @@ beforeAll(async () => {
       return Promise.resolve();
     },
   };
-}, 120_000);
+});
 
 afterAll(async () => {
   setStudioAuthToken(null);
@@ -59,4 +59,4 @@ it("asks as the person who is signed in, and says so when nobody answers", async
   await once(listener, "close");
   dom.happyDOM.setURL(`http://127.0.0.1:${String(address.port)}`);
   await expect(fetchHardwareCatalogue()).rejects.toThrow();
-}, 60_000);
+});

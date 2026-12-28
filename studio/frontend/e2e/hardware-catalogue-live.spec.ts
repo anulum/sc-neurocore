@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 import type { HardwareCatalogueResponse } from "../src/hardwareCatalogueTypes";
+import { serviceJobSeconds } from "../src/hostTime";
 
 /**
  * Ask the system for a port that nothing uses.
@@ -44,7 +45,7 @@ async function ownStudio(): Promise<{
   const files = await mkdtemp(join(tmpdir(), "sc-neurocore-own-studio-"));
   const api = `http://127.0.0.1:${String(await freePort())}`, ui = `http://127.0.0.1:${String(await freePort())}`;
   const answers = async (address: string) => {
-    await expect.poll(() => fetch(address).then((answer) => answer.status, () => 0), { timeout: 120_000 }).toBe(200);
+    await expect.poll(() => fetch(address).then((answer) => answer.status, () => 0)).toBe(200);
   };
   const ended = async (child: ChildProcess) => {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -59,6 +60,7 @@ async function ownStudio(): Promise<{
       ...process.env, SC_NEUROCORE_STUDIO_CORS_ORIGINS: `${api},${ui}`, SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: `${api},${ui}`,
       SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(files, "audit.jsonl"), SC_NEUROCORE_STUDIO_JOB_ROOT: join(files, "jobs"),
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(files, "projects"), SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: join(files, "benchmarks.jsonl"),
+      SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
     },
   });
   let service = serve();
@@ -156,10 +158,13 @@ test("a service that is away is said in words, and the catalogue is there once t
     const page = await context.newPage();
     await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
     await page.goto(studio.page);
-    await expect(page.getByText(/^\d+\/\d+ models$/)).toBeVisible();
+    await expect(page.getByText(/^\d+\/[1-9]\d* models$/)).toBeVisible();
+    // The page has read what the service can do; without it the view could not be opened.
+    const view = page.getByRole("tab", { name: "FPGA synthesis", exact: true });
+    await expect(view).toBeEnabled();
     await studio.stopService();
     const refused = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/hardware/catalogue");
-    await page.getByRole("tab", { name: "FPGA synthesis", exact: true }).click();
+    await view.click();
     expect((await refused).status()).toBe(502);
     const section = page.getByRole("region", { name: "Hardware catalogue", exact: true });
     await section.getByText("Hardware catalogue", { exact: true }).click();

@@ -38,7 +38,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -55,7 +55,7 @@ afterEach(() => {
 afterAll(async () => {
   settings.requestHeaders = headers;
   await server?.stop();
-}, 60_000);
+});
 
 /** Open the table of a view, and read what stands below it. */
 function said(): Element | null {
@@ -113,11 +113,11 @@ it.each(cases)("says all of it in the view %s", async (activeTab, limit, measure
   useStudioStore.setState(Object.fromEntries(Object.entries(results).map(([name, value]) =>
     [name, typeof value === "object" && value !== null && "contract" in value ? { ...value, contract: undefined } : value])));
   expect(said()).toBeNull();
-}, 120_000);
+});
 
 it("says nothing below the table of a run", async () => {
   const result = await simulateModel({ name: "AdExNeuron", duration: 20, current: 10 });
   const charResult = await fetchCharacterize({ name: "AdExNeuron", dt: 0.5, duration: 20, current: 10 });
   useStudioStore.setState({ result, charResult, activeTab: "trace" });
   expect(said()).toBeNull();
-}, 120_000);
+});

@@ -89,7 +89,7 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; pipelineRequests.length = 0; saved.length = 0; });
 afterEach(async () => {
@@ -157,7 +157,7 @@ const shown = () => get().populationModelContract?.model ?? null;
  *
  * @param model - The model.
  */
-const shows = (model: string) => expect.poll(shown, { timeout: 30_000, interval: 10 }).toBe(model);
+const shows = (model: string) => expect.poll(shown, { interval: 10 }).toBe(model);
 
 describe("the contract of the selected population's model", () => {
   const [SLOW, FAST, UNKNOWN] = ["AdExNeuron", "AdaptiveThresholdIFNeuron", "NoSuchNeuron"] as const;
@@ -172,7 +172,7 @@ describe("the contract of the selected population's model", () => {
     answer.release();
     await dom.happyDOM.waitUntilComplete();
     expect(shown()).toBe(FAST);
-  }, 60_000);
+  });
 
   it("stays when the reader has gone back to the model already shown", async () => {
     const [slow = "", fast = ""] = await populationsOf(SLOW, FAST);
@@ -186,7 +186,7 @@ describe("the contract of the selected population's model", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(shown()).toBe(FAST);
     expect(requests.filter((line) => line === contractOf(FAST))).toHaveLength(1);
-  }, 60_000);
+  });
 
   it("does not report an earlier model's refusal over the one shown", async () => {
     const [unknown = "", fast = ""] = await populationsOf(UNKNOWN, FAST);
@@ -199,7 +199,7 @@ describe("the contract of the selected population's model", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(shown()).toBe(FAST);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 
   it("follows a model chosen in the editor, and only for the population it shows", async () => {
     const [edited = "", other = ""] = await populationsOf(SLOW, SLOW);
@@ -213,7 +213,7 @@ describe("the contract of the selected population's model", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(requests).toEqual([]);
     expect(shown()).toBe(FAST);
-  }, 60_000);
+  });
 
   it("is not asked for when no population, or one the network does not hold, is selected", async () => {
     const [first = ""] = await populationsOf("AdExNeuron");
@@ -224,22 +224,22 @@ describe("the contract of the selected population's model", () => {
     expect(get().selectedPopulationId).toBe(`${first}-gone`);
     await dom.happyDOM.waitUntilComplete();
     expect(requests.filter((line) => line.startsWith("GET "))).toEqual([]);
-  }, 60_000);
+  });
 
   it("offers no parameters, and says why, when the service knows no such model", async () => {
     const [known = "", unknown = ""] = await populationsOf(FAST, UNKNOWN);
     get().selectPopulation(known);
     await shows(FAST);
     get().selectPopulation(unknown);
-    await expect.poll(() => get().error, { timeout: 30_000, interval: 10 }).toMatch(/NoSuchNeuron/);
+    await expect.poll(() => get().error, { interval: 10 }).toMatch(/NoSuchNeuron/);
     expect(shown()).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe("what the service refuses about the network", () => {
   const CHECK = "POST /api/graph/validate";
   const refused = () => get().graphIssues.map(({ id, attribute }) => `${String(id)}.${attribute}`);
-  const refuses = (...issues: string[]) => expect.poll(refused, { timeout: 30_000, interval: 10 }).toEqual(issues);
+  const refuses = (...issues: string[]) => expect.poll(refused, { interval: 10 }).toEqual(issues);
 
   /**
    * Add two populations and have the first one's neuron count refused.
@@ -267,7 +267,7 @@ describe("what the service refuses about the network", () => {
     expect(refused()).toEqual([]);
     expect(get().graphErrors).toEqual([]);
     expect(asked(CHECK)).toBe(2);
-  }, 60_000);
+  });
 
   it("is asked about again when the network changed while the service was answering", async () => {
     const [first = "", second = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
@@ -280,7 +280,7 @@ describe("what the service refuses about the network", () => {
     answer.release();
     await check;
     expect(refused()).toEqual([`${second}.count`]);
-  }, 60_000);
+  });
 
   it.each([
     ["the edit is undone", () => { get().undoGraphEdit(); }],
@@ -290,7 +290,7 @@ describe("what the service refuses about the network", () => {
     change(first);
     await refuses();
     expect(get().graphErrors).toEqual([]);
-  }, 60_000);
+  });
 
   it.each([
     ["duration", "its control has", () => { get().setDuration(0); }, () => { get().setDuration(5); }],
@@ -303,9 +303,9 @@ describe("what the service refuses about the network", () => {
     await get().validateGraphAction();
     expect(get().graphErrors).toEqual([expect.stringContaining(`Graph ${setting} must be`)]);
     change();
-    await expect.poll(() => get().graphErrors, { timeout: 30_000, interval: 10 }).toEqual([]);
+    await expect.poll(() => get().graphErrors, { interval: 10 }).toEqual([]);
     expect(get().graphIssues).toEqual([]);
-  }, 60_000);
+  });
 
   it("is not asked about again for a population that only moves on the canvas", async () => {
     const [first] = await refusedPopulation();
@@ -314,7 +314,7 @@ describe("what the service refuses about the network", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(requests).toEqual([]);
     expect(refused()).toEqual([`${first}.count`]);
-  }, 60_000);
+  });
 
   it("goes with the projection it was about", async () => {
     const [first = "", second = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
@@ -325,7 +325,7 @@ describe("what the service refuses about the network", () => {
     expect(refused()).toEqual([`${projection}.delay`]);
     get().removeProjection(projection);
     await refuses();
-  }, 60_000);
+  });
 
   it("goes with the network an imported file replaces", async () => {
     await get().addPopulation("excitatory");
@@ -338,7 +338,7 @@ describe("what the service refuses about the network", () => {
     expect(get().graphPopulations).toHaveLength(1);
     await refuses();
     expect(get().graphErrors).toEqual([]);
-  }, 60_000);
+  });
 
   it("comes back with the edit that is redone", async () => {
     const [first, second] = await refusedPopulation();
@@ -348,7 +348,7 @@ describe("what the service refuses about the network", () => {
     await refuses(`${first}.count`);
     get().redoGraphEdit();
     await refuses(`${first}.count`, `${second}.count`);
-  }, 60_000);
+  });
 
   it("stays on view, with the reason, when the service cannot be asked again", async () => {
     const [first] = await refusedPopulation();
@@ -357,7 +357,7 @@ describe("what the service refuses about the network", () => {
     await get().validateGraphAction();
     expect(get().error).toBe(reason);
     expect(refused()).toEqual([`${first}.count`]);
-  }, 60_000);
+  });
 
   it("leaves nothing behind on a network that is empty again", async () => {
     const [first, second] = await refusedPopulation();
@@ -365,7 +365,7 @@ describe("what the service refuses about the network", () => {
     get().removePopulation(first);
     await dom.happyDOM.waitUntilComplete();
     expect(get().graphErrors).toEqual([]);
-  }, 60_000);
+  });
 
   it("is dropped, not asked about again, when a saved session is opened", async () => {
     const [first = ""] = await populationsOf("AdExNeuron");
@@ -379,7 +379,7 @@ describe("what the service refuses about the network", () => {
     expect(asked(CHECK)).toBe(0);
     expect(get().graphErrors).toEqual([]);
     get().deleteSession(sessionId("sound network"));
-  }, 60_000);
+  });
 
   it("stays with the workspace it was about when another one is opened", async () => {
     await populationsOf("AdExNeuron");
@@ -399,7 +399,7 @@ describe("what the service refuses about the network", () => {
     expect(get().graphErrors).toEqual([]);
     expect(refused()).toEqual([]);
     get().deleteSession(sessionId("sound network"));
-  }, 60_000);
+  });
 });
 
 describe("the models a population may use", () => {
@@ -408,7 +408,7 @@ describe("the models a population may use", () => {
     expect(get().error).toBeNull();
     expect(get().graphModels).toContain("AdExNeuron");
     expect(get().graphModels).toEqual(await fetchGraphModels());
-  }, 60_000);
+  });
 
   it("stay as they were, and the reader is told, when the list cannot be loaded", async () => {
     await get().loadGraphModels();
@@ -417,7 +417,7 @@ describe("the models a population may use", () => {
     await get().loadGraphModels();
     expect(get()).toMatchObject({ graphModelsError: reason, error: null });
     expect(get().graphModels).toBe(before);
-  }, 60_000);
+  });
 });
 
 describe("projections", () => {
@@ -426,7 +426,7 @@ describe("projections", () => {
     await get().addProjection("missing", target);
     expect(get().error).toBe("Source population missing not found");
     expect(asked(PROJECTION)).toBe(0);
-  }, 60_000);
+  });
 
   it("join the two populations with the sign of the source, and go with an undo", async () => {
     await get().addPopulation("excitatory");
@@ -441,7 +441,7 @@ describe("projections", () => {
     expect(back?.weight).toBeLessThan(0);
     get().undoGraphEdit();
     expect(get().graphProjections).toEqual([out]);
-  }, 60_000);
+  });
 
   it("are not drawn, and the reason is given, when the service does not create them", async () => {
     const [source = "", target = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
@@ -449,7 +449,7 @@ describe("projections", () => {
     await get().addProjection(source, target);
     expect(get().error).toBe(reason);
     expect(get().graphProjections).toEqual([]);
-  }, 60_000);
+  });
 
   it("stay selected when a population that is not one of their ends is removed", async () => {
     const [source = "", target = "", other = ""] = await populationsOf("AdExNeuron", "AdExNeuron", "AdExNeuron");
@@ -461,7 +461,7 @@ describe("projections", () => {
     expect(get().selectedProjectionId).toBe(projection);
     get().removePopulation(target);
     expect(get()).toMatchObject({ graphProjections: [], selectedProjectionId: null });
-  }, 60_000);
+  });
 
   it("keep their seed and their autapses in a copy, which the route that creates them does not carry", async () => {
     const [source = "", target = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
@@ -474,7 +474,7 @@ describe("projections", () => {
     expect(copy).toMatchObject({ seed: 7, autapses: true });
     expect([copy?.source, copy?.target]).toEqual(get().selectedPopulationIds);
     expect(get().graphPopulations).toHaveLength(4);
-  }, 60_000);
+  });
 });
 
 describe("a deletion of several objects at once", () => {
@@ -498,7 +498,7 @@ describe("a deletion of several objects at once", () => {
     expect(get()).toMatchObject({ graphPopulations, graphProjections });
     get().redoGraphEdit();
     removed();
-  }, 60_000);
+  });
 
   it("leaves the choice of whatever stays, and drops the choice of whatever goes", async () => {
     const [first = "", second = "", third = ""] = await populationsOf("AdExNeuron", "AdExNeuron", "AdExNeuron");
@@ -509,7 +509,7 @@ describe("a deletion of several objects at once", () => {
     expect(get()).toMatchObject({ selectedPopulationIds: [first], selectedPopulationId: first });
     get().removeFromNetwork([first], []);
     expect(get()).toMatchObject({ selectedPopulationIds: [], selectedPopulationId: null, graphProjections: [] });
-  }, 60_000);
+  });
 
   it("is no edit when the network holds none of them", async () => {
     await populationsOf("AdExNeuron");
@@ -518,7 +518,7 @@ describe("a deletion of several objects at once", () => {
     get().removeFromNetwork([], []);
     expect(get().graphPopulations).toBe(graphPopulations);
     expect(get().graphHistory).toBe(graphHistory);
-  }, 60_000);
+  });
 });
 
 describe("running the network", () => {
@@ -539,7 +539,7 @@ describe("running the network", () => {
     expect(asked(PIPELINE)).toBe(0);
     const [population] = get().graphPopulations;
     expect(get()).toMatchObject({ isSimulating: false, graphSimResult: { success: true, n_total: population?.count } });
-  }, 60_000);
+  });
 
   it("does not run a network the service refuses, and places the refusal", async () => {
     await get().simulateGraphAction();
@@ -550,7 +550,7 @@ describe("running the network", () => {
     expect(get().graphIssues).toMatchObject([{ kind: "population", id: first, attribute: "count" }]);
     expect(get().isSimulating).toBe(false);
     expect(asked(SIMULATE)).toBe(0);
-  }, 60_000);
+  });
 
   it("says why a run failed, and is free for the next one", async () => {
     const [first = ""] = await populationsOf("AlphaMotorNeuron");
@@ -562,7 +562,7 @@ describe("running the network", () => {
     get().updatePopulation(first, { drive: { kind: "constant", current: 1 } });
     await get().simulateGraphAction();
     expect(get()).toMatchObject({ error: null, isSimulating: false, graphSimResult: { success: true } });
-  }, 60_000);
+  });
 });
 
 describe("the network's files", () => {
@@ -580,7 +580,7 @@ describe("the network's files", () => {
     await get().importGraphNIR(new File([new Uint8Array(bytes)], "network.nir"));
     expect(get().graphPopulations).toMatchObject([{ model: population?.model, count: population?.count }]);
     expect(get().graphNotice).toMatch(/^Imported a NIR file this Studio wrote/);
-  }, 60_000);
+  });
 
   it("saves the notebook the service writes", async () => {
     await get().addPopulation("excitatory");
@@ -590,7 +590,7 @@ describe("the network's files", () => {
     const notebook: unknown = JSON.parse(String(await saved[0]?.bytes));
     expect(notebook).toMatchObject({ nbformat: 4 });
     expect(get().graphNotice).toMatch(/^Notebook written/);
-  }, 60_000);
+  });
 
   it("saves nothing, and says why, when the service refuses to write one", async () => {
     const [first = ""] = await populationsOf("AdExNeuron");
@@ -606,7 +606,7 @@ describe("the network's files", () => {
     expect(get().error).toBe(reasons.join("; "));
     expect(saved).toEqual([]);
     expect(get().graphNotice).toBeNull();
-  }, 60_000);
+  });
 
   it("keeps the network, and says why, when a file cannot be read", async () => {
     await populationsOf("AdExNeuron");
@@ -614,7 +614,7 @@ describe("the network's files", () => {
     await get().importGraphNIR(new File(["x"], "bad.nir"));
     expect(get().error).toMatch(/\S/);
     expect(get().graphPopulations).toBe(before);
-  }, 60_000);
+  });
 });
 
 describe("running the network through the hardware pipeline", () => {
@@ -641,7 +641,7 @@ describe("running the network through the hardware pipeline", () => {
       { graph: studioGraphRequest(graphPopulations, graphProjections, 20, 0.1, 11), target: "ecp5" },
     ]);
     expect(get()).toMatchObject({ error: null, pipelineResult: { target: "ecp5" }, pipelineRunning: false, isSimulating: false });
-  }, 120_000);
+  });
 
   it("says why the service refused the run, and is free for the next one", async () => {
     await get().addPopulation("excitatory");
@@ -649,5 +649,5 @@ describe("running the network through the hardware pipeline", () => {
     await get().runPipelineAction();
     expect(get().error).toMatch(/^unknown synthesis target; supported targets: .*ice40/);
     expect(get()).toMatchObject({ pipelineResult: null, pipelineRunning: false, isSimulating: false });
-  }, 60_000);
+  });
 });

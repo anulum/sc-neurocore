@@ -30,6 +30,7 @@ import { dirname, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { MIN_SAMPLES, buildArtefact, commitLabel, isolationLabel, type MeasureSamples } from "./renderTimingReport";
+import { hostTime } from "../src/hostTime";
 
 test.describe.configure({ mode: "serial" });
 
@@ -131,7 +132,7 @@ async function open(page: Page): Promise<void> {
 async function chooseModel(page: Page, name: string): Promise<void> {
   await page.getByPlaceholder("Search models...").fill(name);
   await page.getByTestId(`model-contract-${name}`).locator("..").click();
-  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: hostTime(300_000) });
 }
 
 test.beforeAll(({ browser }) => {
@@ -180,7 +181,7 @@ test("a simulation request is drawn as a trace, at three run lengths", async ({ 
   for (const [dt, steps] of [["1", "1 000"], ["0.1", "10 000"], ["0.01", "100 000"]] as const) {
     await page.getByTestId("slider-dt").fill(dt);
     await page.getByTestId("slider-T (ms)").fill("1000");
-    await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 300_000 });
+    await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: hostTime(300_000) });
     const samples: number[] = [];
     for (let index = 0; index < SAMPLES; index += 1) {
       // Alternating 990 and 1 000 ms makes every sample a new request.
@@ -277,7 +278,7 @@ test("each training epoch's event is drawn in the charts", async ({ page }) => {
     const answer = await page.request.get(`/api/training/status/${start.job_id}`);
     status = ((await answer.json()) as { status: string }).status;
     return status;
-  }, { timeout: 1_200_000 }).toMatch(TRAINING_ENDED);
+  }, { timeout: hostTime(1_200_000) }).toMatch(TRAINING_ENDED);
   // A run that ended any other way fails here, with its status, not after the whole wait.
   expect(status).toBe("completed");
   // Each epoch's arrival is paired with the first chart draw after it.

@@ -66,7 +66,7 @@ beforeAll(async () => {
   server = null;
   server = await startCandidateTestServer(password, ["studio.admin"], "host", undefined, undefined, lost.root);
   await signIn(server);
-}, 300_000);
+});
 
 afterAll(async () => {
   useStudioStore.setState(initial, true);
@@ -82,7 +82,7 @@ it("shows the runs a lost service left behind, with their settings, and leaves t
   await get().loadTrainingJobs();
   expect(get()).toMatchObject({ trainingJobs: kept, trainingJobsError: null, trainingJobId: elsewhere, trainingStatus: "unknown" });
   await get().selectTrainingJob(here);
-  await expect.poll(() => get().trainingStatus, { timeout: 30_000, interval: 20 }).toBe("interrupted");
+  await expect.poll(() => get().trainingStatus, { interval: 20 }).toBe("interrupted");
   expect(get()).toMatchObject({ trainingJobId: here, trainingJobsError: null, error: null });
   // What the form leaves open the service settles, and says so.
   expect(initial.trainingConfig.max_grad_norm).toBeUndefined();
@@ -90,21 +90,21 @@ it("shows the runs a lost service left behind, with their settings, and leaves t
   expect(get().trainingConfig).toEqual(initial.trainingConfig);
   // The run on screen is not one of the form's settings.
   expect(get().trainingExperimentKey).toBeNull();
-  await expect.poll(() => get().trainingEpochs[0], { timeout: 30_000, interval: 20 }).toEqual(told);
+  await expect.poll(() => get().trainingEpochs[0], { interval: 20 }).toEqual(told);
 
   // Every one of these routes asks who is there: the answers above came for the person who signed in.
   const origin = server?.origin ?? "";
   for (const path of ["jobs", `status/${here}`, `stream/${here}`]) {
     expect((await fetch(`${origin}/api/training/${path}`)).status).toBe(401);
   }
-}, 60_000);
+});
 
 it("says how a run ended when it is stopped after its end", async () => {
   await get().loadTrainingJobs();
   await get().selectTrainingJob(here);
-  await expect.poll(() => get().trainingStatus, { timeout: 30_000, interval: 20 }).toBe("interrupted");
+  await expect.poll(() => get().trainingStatus, { interval: 20 }).toBe("interrupted");
   // The page does not know the end, as when the events were lost with the service.
   useStudioStore.setState({ trainingStatus: "unknown" });
   await get().stopTraining();
   expect(get()).toMatchObject({ trainingJobId: here, trainingStatus: "interrupted", error: null });
-}, 60_000);
+});

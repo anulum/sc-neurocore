@@ -71,15 +71,15 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; posts.length = 0; localStorage.clear(); dom.happyDOM.setURL(origin); });
 afterEach(async () => {
   held = null;
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -147,7 +147,7 @@ describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
     await get()[action]();
     expect(get()[field]).toEqual(entries);
     expect(get()[error]).toBeNull();
-  }, 60_000);
+  });
 
   it("ignores the failure of an older request once a newer one was made", async () => {
     useStudioStore.setState({ sourceMode: "ode" });
@@ -162,13 +162,13 @@ describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
     expect(requests).toEqual([`${gone}${path}`, `${origin}${path}`]);
     expect(get()[field].length).toBeGreaterThan(0);
     expect(shown.filter((text) => text !== null)).toEqual([]);
-  }, 60_000);
+  });
 
   it("ignores an older list that arrives after a newer request failed", async () => {
     useStudioStore.setState({ sourceMode: "ode" });
     const release = holdAnswer(path);
     const older = get()[action]();
-    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
+    await expect.poll(() => held, { interval: 5 }).toBeNull();
     dom.happyDOM.setURL(gone);
     await get()[action]();
     const reported = await refusal(path);
@@ -179,13 +179,13 @@ describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
     await older;
     expect(get()[error]).toBe(reported);
     expect(get()[field]).toEqual([]);
-  }, 60_000);
+  });
 
   it("ignores an older list that arrives after a newer one", async () => {
     useStudioStore.setState({ sourceMode: "ode" });
     const release = holdAnswer(path);
     const older = get()[action]();
-    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
+    await expect.poll(() => held, { interval: 5 }).toBeNull();
     await get()[action]();
     const entries = get()[field];
     expect(entries.length).toBeGreaterThan(0);
@@ -194,7 +194,7 @@ describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
     expect(requests).toEqual([`${origin}${path}`, `${origin}${path}`]);
     expect(get()[field]).toBe(entries);
     expect(get()[error]).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe("the model the catalogue opens with", () => {
@@ -213,19 +213,19 @@ describe("the model the catalogue opens with", () => {
     await get().loadModels();
     expect(requests.filter((url) => url === `${origin}${missing}`)).toHaveLength(2);
     expect(get().modelsError).toBe("Model 'NoSuchNeuron' not found");
-  }, 60_000);
+  });
 
   it("still reports the refusal after the list was refreshed meanwhile, and asks once", async () => {
     failedBefore();
     const release = holdAnswer(missing);
     const opening = get().loadModels();
-    await expect.poll(() => requests.includes(`${origin}${missing}`), { timeout: 30_000, interval: 20 }).toBe(true);
+    await expect.poll(() => requests.includes(`${origin}${missing}`), { interval: 20 }).toBe(true);
     await get().loadModels();
     release();
     await opening;
     expect(get()).toMatchObject({ sourceMode: "model", modelsError: "Model 'NoSuchNeuron' not found" });
     expect(requests.filter((url) => url === `${origin}${missing}`)).toHaveLength(1);
-  }, 60_000);
+  });
 
   it("is not asked for again with the list when the reader chose it and was told why it cannot be loaded", async () => {
     await get().selectModel("NoSuchNeuron");
@@ -235,18 +235,18 @@ describe("the model the catalogue opens with", () => {
     expect(get().models.length).toBeGreaterThan(0);
     expect(requests).toEqual([`${origin}/api/models`]);
     expect(get()).toMatchObject({ selectedModelName: "NoSuchNeuron", modelsError: null });
-  }, 60_000);
+  });
 
   it("reports nothing once the reader has moved to the equations", async () => {
     failedBefore();
     const release = holdAnswer(missing);
     const opening = get().loadModels();
-    await expect.poll(() => requests.includes(`${origin}${missing}`), { timeout: 30_000, interval: 20 }).toBe(true);
+    await expect.poll(() => requests.includes(`${origin}${missing}`), { interval: 20 }).toBe(true);
     get().setSourceMode("ode");
     release();
     await opening;
     expect(get()).toMatchObject({ sourceMode: "ode", modelsError: null, error: null });
-  }, 60_000);
+  });
 });
 
 describe("a choice the service cannot answer", () => {
@@ -254,7 +254,7 @@ describe("a choice the service cannot answer", () => {
     await expect(get().selectModel("NoSuchNeuron")).resolves.toBeUndefined();
     expect(get().error).toBe("The model NoSuchNeuron could not be loaded (Model 'NoSuchNeuron' not found).");
     expect(get().modelsError).toBeNull();
-  }, 60_000);
+  });
 
   it("says nothing about a model the reader has already replaced", async () => {
     const shown: unknown[] = [];
@@ -267,7 +267,7 @@ describe("a choice the service cannot answer", () => {
     stop();
     expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
     expect(shown.filter((text) => text !== null)).toEqual([]);
-  }, 60_000);
+  });
 
   it("names the experiment and gives the reason, for one the service does not have and for a service that is gone", async () => {
     await expect(get().loadPreset("no-such-experiment")).resolves.toBeUndefined();
@@ -280,7 +280,7 @@ describe("a choice the service cannot answer", () => {
     dom.happyDOM.setURL(gone);
     await get().loadPreset("fpga_precision");
     expect(get().error).toBe(`The experiment fpga_precision could not be loaded (${await refusal("/api/presets/fpga_precision")}).`);
-  }, 60_000);
+  });
 });
 
 describe("a service that answers a model's details with nothing", () => {
@@ -318,7 +318,7 @@ describe("a service that answers a model's details with nothing", () => {
       error: `The model AdExNeuron could not be loaded (${nothing}).`,
     });
     expect(posts).toEqual([]);
-  }, 60_000);
+  });
 
   it("says so beside the library for the model the catalogue opens with", async () => {
     useStudioStore.setState({ sourceMode: "model", selectedModelName: "" });
@@ -327,7 +327,7 @@ describe("a service that answers a model's details with nothing", () => {
     expect(get().models.length).toBeGreaterThan(0);
     expect(get()).toMatchObject({ selectedModelName: get().models[0]?.name, modelDetail: null, modelsError: nothing, error: null });
     expect(posts).toEqual([]);
-  }, 60_000);
+  });
 
   it("says so for the model of a restored session, and keeps the session's settings", async () => {
     await get().selectModel("PerfectIntegratorNeuron");
@@ -336,10 +336,10 @@ describe("a service that answers a model's details with nothing", () => {
     await get().selectModel("AdExNeuron");
     dom.happyDOM.setURL(relayed);
     get().loadSession(sessionId("answered with nothing"));
-    await expect.poll(() => get().error, { timeout: 30_000, interval: 50 }).toBe(nothing);
+    await expect.poll(() => get().error, { interval: 50 }).toBe(nothing);
     expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", isSimulating: false });
     expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
-  }, 90_000);
+  });
 });
 
 describe("two choices, the later one answered first", () => {
@@ -349,7 +349,7 @@ describe("two choices, the later one answered first", () => {
    * @param path - The path.
    */
   const asked = async (path: string) => {
-    await expect.poll(() => requests.includes(`${origin}${path}`), { timeout: 30_000, interval: 20 }).toBe(true);
+    await expect.poll(() => requests.includes(`${origin}${path}`), { interval: 20 }).toBe(true);
   };
 
   it("leaves a model its own run settings when an earlier experiment was still loading its model", async () => {
@@ -364,7 +364,7 @@ describe("two choices, the later one answered first", () => {
     expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
     expect(get()).toMatchObject({ current, duration, protocol, error: null });
     expect(posts).not.toContain("/api/analysis/jobs");
-  }, 90_000);
+  });
 
   it("keeps the experiment chosen last", async () => {
     const release = holdAnswer("/api/presets/type1_vs_type2");
@@ -376,7 +376,7 @@ describe("two choices, the later one answered first", () => {
     expect(get()).toMatchObject({ sourceMode: "ode", equations, activeTab, selectedModelName: "" });
     expect(activeTab).toBe("phase");
     expect(requests).not.toContain(`${origin}/api/models/HodgkinHuxleyNeuron`);
-  }, 90_000);
+  });
 
   it("keeps an equation experiment chosen while a model was still loading", async () => {
     const release = holdAnswer("/api/models/ATypeKNeuron");
@@ -387,7 +387,7 @@ describe("two choices, the later one answered first", () => {
     release();
     await older;
     expect(get()).toMatchObject({ sourceMode: "ode", equations, modelDetail: null });
-  }, 90_000);
+  });
 
   it("keeps an experiment chosen before the catalogue opened with a model of its own", async () => {
     const release = holdAnswer("/api/presets/fitzhugh_oscillator");
@@ -397,7 +397,7 @@ describe("two choices, the later one answered first", () => {
     release();
     await chosen;
     expect(get()).toMatchObject({ sourceMode: "ode", activeTab: "phase" });
-  }, 90_000);
+  });
 
   it("keeps an experiment's settings when the model library is retried while its model is loading", async () => {
     const preset = await answer("/api/presets/type1_vs_type2");
@@ -413,7 +413,7 @@ describe("two choices, the later one answered first", () => {
     expect(preset).toMatchObject({ current: get().current, duration: get().duration, protocol: get().protocol });
     expect(get().duration).toBe(300);
     expect(requests.filter((url) => url === `${origin}/api/models/HodgkinHuxleyNeuron`)).toHaveLength(1);
-  }, 90_000);
+  });
 
   it("keeps a restored session's settings when the model library is retried while its model is loading", async () => {
     await get().selectModel("PerfectIntegratorNeuron");
@@ -427,10 +427,10 @@ describe("two choices, the later one answered first", () => {
     await asked("/api/models/PerfectIntegratorNeuron");
     await get().loadModels();
     release();
-    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 50 }).toBe("PerfectIntegratorNeuron");
+    await expect.poll(() => get().modelDetail?.name, { interval: 50 }).toBe("PerfectIntegratorNeuron");
     expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
     expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
-  }, 90_000);
+  });
 
   it("keeps a restored session's settings when its model could not be loaded and the model library is retried", async () => {
     await get().selectModel("PerfectIntegratorNeuron");
@@ -440,7 +440,7 @@ describe("two choices, the later one answered first", () => {
     await get().selectModel("AdExNeuron");
     dom.happyDOM.setURL(gone);
     get().loadSession(sessionId("own step"));
-    await expect.poll(() => get().error, { timeout: 30_000, interval: 20 }).not.toBeNull();
+    await expect.poll(() => get().error, { interval: 20 }).not.toBeNull();
     await get().loadModels();
     expect(get().modelsError).not.toBeNull();
     expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", modelDetail: null, dt: 0.2 });
@@ -452,7 +452,7 @@ describe("two choices, the later one answered first", () => {
     expect(get()).toMatchObject({ dt: 0.2, modelsError: null, error: null });
     expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
     expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
-  }, 90_000);
+  });
 
   it("opens the first model of the catalogue with its defaults in a restored session that names none", async () => {
     await get().selectModel("AdExNeuron");
@@ -466,7 +466,7 @@ describe("two choices, the later one answered first", () => {
     expect(get().modelDetail?.name).toBe(first);
     expect(get()).toMatchObject({ selectedModelName: first, modelsError: null, error: null });
     expect(get().modelIntegrator).not.toBe("historical");
-  }, 90_000);
+  });
 
   it("keeps a current set while the model was still loading over the model's own default", async () => {
     await get().selectModel("MATNeuron");
@@ -479,7 +479,7 @@ describe("two choices, the later one answered first", () => {
     await chosen;
     expect(get().modelDetail?.name).toBe("MATNeuron");
     expect(get().current).toBe(1.5);
-  }, 90_000);
+  });
 
   it.each([
     { choice: "a model", choose: () => get().selectModel("AdExNeuron"), selected: "AdExNeuron", source: "model" },
@@ -496,7 +496,7 @@ describe("two choices, the later one answered first", () => {
     release();
     await loading;
     expect(get()).toMatchObject({ selectedModelName: selected, sourceMode: source, error: null });
-  }, 90_000);
+  });
 
   it("completes an experiment when the project asked for after it cannot be loaded", async () => {
     const preset = await answer("/api/presets/type1_vs_type2");
@@ -510,7 +510,7 @@ describe("two choices, the later one answered first", () => {
     expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
     expect(preset).toMatchObject({ current: get().current, duration: get().duration, protocol: get().protocol });
     expect(get().duration).toBe(300);
-  }, 90_000);
+  });
 
   it("says nothing about an experiment the reader has already replaced", async () => {
     const shown: unknown[] = [];
@@ -522,7 +522,7 @@ describe("two choices, the later one answered first", () => {
     await older;
     stop();
     expect(shown.filter((text) => text !== null)).toEqual([]);
-  }, 90_000);
+  });
 });
 
 it("shows a failed template library on the page and takes the list when the reader retries", async () => {
@@ -545,7 +545,7 @@ it("shows a failed template library on the page and takes the list when the read
     if (!(retry instanceof HTMLButtonElement)) throw new Error("The page offers no retry.");
     await act(async () => {
       retry.click();
-      await expect.poll(() => get().templatesError, { timeout: 30_000, interval: 50 }).toBeNull();
+      await expect.poll(() => get().templatesError, { interval: 50 }).toBeNull();
     });
     expect(banner()).toBeUndefined();
     expect(get().templates).toEqual(await answer("/api/templates"));
@@ -555,4 +555,4 @@ it("shows a failed template library on the page and takes the list when the read
     Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     localStorage.removeItem("sc-studio-onboarding-dismissed");
   }
-}, 90_000);
+});

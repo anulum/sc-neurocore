@@ -10,6 +10,7 @@ import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
+import { hostTime } from "../src/hostTime";
 
 test("installed NIR profiles preserve HDF5 compilation and refuse missing runtime", { tag: "@installed-journey:nir-runtime-profiles" }, async ({ page }, testInfo) => {
   const python = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON;
@@ -17,7 +18,7 @@ test("installed NIR profiles preserve HDF5 compilation and refuse missing runtim
   const args = ["-I", resolve("e2e", "installed_nir_profiles.py"), testInfo.outputPath("nir-profiles")];
   const incomplete = process.env.SC_NEUROCORE_STUDIO_NIR_ABSENT_PYTHON;
   if (incomplete !== undefined) args.push("--without-python", incomplete);
-  const { stdout } = await promisify(execFile)(python, args, { timeout: 240_000 });
+  const { stdout } = await promisify(execFile)(python, args, { timeout: hostTime(240_000) });
   await testInfo.attach("nir-profiles.json", { body: stdout, contentType: "application/json" });
 
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });

@@ -39,7 +39,7 @@ beforeAll(async () => {
       return Promise.resolve();
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   localStorage.clear();
@@ -50,13 +50,13 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => { root.render(<App />); await dom.happyDOM.waitUntilComplete(); });
   written.length = 0;
-}, 90_000);
+});
 
 afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -143,7 +143,7 @@ async function type(text: string): Promise<void> {
 /** The names of the sessions that this browser holds. */
 const sessions = () => get().savedSessions.map(({ name }) => name);
 
-describe("the text prompt of the page", { timeout: 60_000 }, () => {
+describe("the text prompt of the page", () => {
   it("is closed and empty until the page asks for something, and named by its heading then", async () => {
     expect([prompt().open, prompt().childElementCount]).toEqual([false, 0]);
     await press("Save session");

@@ -14,6 +14,7 @@ import { get } from "node:http";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { expect, it, vi } from "vitest";
+import { hostTime } from "./hostTime";
 
 const helper = resolve(import.meta.dirname, "candidateTestServer.ts");
 
@@ -28,7 +29,7 @@ function health(origin: string): Promise<number | "refused" | "no answer"> {
     const request = get(`${origin}/api/health`, (response) => {
       response.resume(); accept(response.statusCode ?? 0);
     });
-    request.setTimeout(1000, () => { request.destroy(); });
+    request.setTimeout(hostTime(120_000), () => { request.destroy(); });
     request.once("error", (error: NodeJS.ErrnoException) => {
       accept(error.code === "ECONNREFUSED" ? "refused" : "no answer");
     });
@@ -83,11 +84,11 @@ it("ends the server once the process that started it is killed without any clean
     await vi.waitFor(async () => {
       expect(await health(origin)).toBe("refused");
       expect(alive(pid)).toBe(false);
-    }, { timeout: 20_000, interval: 200 });
+    }, { timeout: hostTime(120_000), interval: 200 });
   } finally {
     // Only reached with a survivor when the behaviour under test is broken.
     if (starter.exitCode === null && starter.signalCode === null) starter.kill("SIGKILL");
     if (alive(pid)) process.kill(pid, "SIGKILL");
     await rm(root, { recursive: true, force: true });
   }
-}, 90_000);
+});

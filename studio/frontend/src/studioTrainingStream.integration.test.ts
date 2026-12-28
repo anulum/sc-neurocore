@@ -83,7 +83,7 @@ beforeAll(async () => {
     afterAsyncResponse: () => { onArrival(); return Promise.resolve(); },
   };
   service = await startCandidateTestServer(password, ["studio.admin"]);
-}, 300_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(service?.origin ?? "");
@@ -111,28 +111,28 @@ describe("the events of a run on the service", () => {
     expect(request.headers.get("authorization")).toBe(`Bearer ${token}`);
     expect(request.headers.get("accept")).toBe("text/event-stream");
     expect(request.redirect).toBe("error");
-    await expect.poll(() => heard, { timeout: 90_000 }).toEqual(["epoch 0", "epoch 1", "completed"]);
+    await expect.poll(() => heard).toEqual(["epoch 0", "epoch 1", "completed"]);
     // The page keeps no connection to a run that has ended, and marks the arrival of its epochs only, each before it is handed on.
     expect(request.signal.aborted).toBe(true);
     expect([marks, arrivals()]).toEqual([[1, 2], 2]);
     performance.clearMarks();
-  }, 120_000);
+  });
 
   it("stop at once for a page that closes them, and go on for another one", async () => {
     const job = await run(1_000_000);
     const closed = follow(job), other = follow(job);
-    await expect.poll(() => [closed.heard.length, other.heard.length].every((count) => count > 0), { timeout: 90_000 }).toBe(true);
+    await expect.poll(() => [closed.heard.length, other.heard.length].every((count) => count > 0)).toBe(true);
     closed.source.close();
     closed.source.close();
     const until = closed.heard.length, from = other.heard.length;
-    await expect.poll(() => other.heard.length, { timeout: 90_000 }).toBeGreaterThan(from + 2);
+    await expect.poll(() => other.heard.length).toBeGreaterThan(from + 2);
     expect(closed.heard).toHaveLength(until);
     expect(closed.heard).not.toContain("lost");
 
     await stopTraining(job);
-    await expect.poll(() => other.heard.at(-1), { timeout: 90_000 }).toBe("stopped");
+    await expect.poll(() => other.heard.at(-1)).toBe("stopped");
     expect(closed.heard).toHaveLength(until);
-  }, 240_000);
+  });
 
   it("are not heard by a page that closed them before the answer or as it arrived", async () => {
     const job = await run(1);
@@ -157,21 +157,21 @@ describe("the events of a run on the service", () => {
       await arrived;
     }
     const { heard } = follow(job);
-    await expect.poll(() => heard, { timeout: 90_000 }).toEqual(["epoch 0", "completed"]);
+    await expect.poll(() => heard).toEqual(["epoch 0", "completed"]);
     expect([before, ...during].flatMap((closed) => closed.heard)).toEqual([]);
-  }, 240_000);
+  });
 
   it("say why there are none, and are lost once for a page where nobody is signed in", async () => {
     const unknown = follow("sj_unknown");
-    await expect.poll(() => unknown.heard, { timeout: 30_000 }).toEqual(["error: Job not found"]);
+    await expect.poll(() => unknown.heard).toEqual(["error: Job not found"]);
     expect(lastAsked().signal.aborted).toBe(true);
 
     setStudioAuthToken(null);
     const refused = follow("sj_unknown");
     expect(lastAsked().headers.get("authorization")).toBeNull();
-    await expect.poll(() => refused.heard, { timeout: 30_000 }).toEqual(["lost"]);
+    await expect.poll(() => refused.heard).toEqual(["lost"]);
     expect(lastAsked().signal.aborted).toBe(true);
-  }, 90_000);
+  });
 
   it("are asked for on this page's service only", () => {
     for (const address of [
@@ -189,14 +189,14 @@ describe("the events of a run on the service", () => {
       dom.happyDOM.setURL(lost.origin);
       setStudioAuthToken((await loginStudioBrowserUser("alice", password)).access_token);
       const { heard } = follow(await run(1_000_000));
-      await expect.poll(() => heard.length, { timeout: 90_000 }).toBeGreaterThan(0);
+      await expect.poll(() => heard.length).toBeGreaterThan(0);
       process.kill(lost.pid, "SIGKILL");
-      await expect.poll(() => heard.at(-1), { timeout: 60_000 }).toBe("lost");
+      await expect.poll(() => heard.at(-1)).toBe("lost");
       expect(heard.filter((word) => word === "lost")).toHaveLength(1);
     } finally {
       await lost.stop();
     }
-  }, 300_000);
+  });
 });
 
 // What stands between a page and its service can cut an answer anywhere or answer in its place. The service of
@@ -244,11 +244,11 @@ describe("the bytes of an answer", () => {
       send();
     });
     const { heard } = follow("sj_training");
-    await expect.poll(() => heard, { timeout: 30_000 }).toEqual(["epoch 1", "epoch 2", "interrupted"]);
+    await expect.poll(() => heard).toEqual(["epoch 1", "epoch 2", "interrupted"]);
     // The epoch after the end is not read any more.
-    await expect.poll(() => parts, { timeout: 30_000 }).toEqual([]);
+    await expect.poll(() => parts).toEqual([]);
     expect(heard).toHaveLength(3);
-  }, 60_000);
+  });
 
   const events = { "Content-Type": "text/event-stream" };
   it.each<[string, RequestListener]>([
@@ -261,9 +261,9 @@ describe("the bytes of an answer", () => {
   ])("lose the connection once when they %s", async (_what, answer) => {
     await answerWith(answer);
     const { heard } = follow("sj_training");
-    await expect.poll(() => heard, { timeout: 30_000 }).toEqual(["lost"]);
+    await expect.poll(() => heard).toEqual(["lost"]);
     expect(lastAsked().signal.aborted).toBe(true);
-  }, 60_000);
+  });
 
   it("hold an event up to the limit", async () => {
     const frame = `data: ${epoch(1)}`;
@@ -271,8 +271,8 @@ describe("the bytes of an answer", () => {
       response.writeHead(200, events).end(`${frame}${" ".repeat(1_048_576 - frame.length)}\n\ndata: {"event":"completed"}\n\n`);
     });
     const { heard } = follow("sj_training");
-    await expect.poll(() => heard, { timeout: 30_000 }).toEqual(["epoch 1", "completed"]);
-  }, 60_000);
+    await expect.poll(() => heard).toEqual(["epoch 1", "completed"]);
+  });
 
   it("are not taken from another address, which does not get the token either", async () => {
     const reached: (string | undefined)[] = [];
@@ -288,11 +288,11 @@ describe("the bytes of an answer", () => {
         response.writeHead(307, { Location: `http://127.0.0.1:${String(port)}${request.url ?? ""}` }).end();
       });
       const { heard } = follow("sj_training");
-      await expect.poll(() => heard, { timeout: 30_000 }).toEqual(["lost"]);
+      await expect.poll(() => heard).toEqual(["lost"]);
       expect(reached).toEqual([]);
     } finally {
       elsewhere.close();
       await once(elsewhere, "close");
     }
-  }, 60_000);
+  });
 });

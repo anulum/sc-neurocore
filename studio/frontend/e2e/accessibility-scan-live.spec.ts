@@ -12,6 +12,7 @@ import { compareAccessibilityFindings, parseAccessibilityBaseline } from "./acce
 import { scanAccessibility, type AccessibilityScan } from "./accessibilityScan";
 import type { SimulateResponse } from "../src/api/types";
 import { VIEW_PANEL_ID, viewTabGroups, viewTabId } from "../src/viewTabs";
+import { hostTime } from "../src/hostTime";
 
 const baseline = parseAccessibilityBaseline(JSON.parse(readFileSync(new URL("../accessibility-baseline.json", import.meta.url), "utf8")));
 const dialogs = ["Welcome to SC-NeuroCore Studio", "Keyboard shortcuts", "Hardware catalogue", "Import trace"] as const;
@@ -88,8 +89,6 @@ async function checkFindings(scans: AccessibilityScan[], surfaces: readonly stri
 
 for (const sourceMode of sourceModes) {
   test(`the ${sourceMode} workbench scans every declared view after a real simulation`, async ({ page }, info) => {
-    // A full catalogue remains visible while the scanner visits every panel.
-    test.setTimeout(480_000);
     const name = `accessibility-${sourceMode}`;
     await openExperiment(page, sourceMode, name);
     try {
@@ -123,21 +122,22 @@ test("accessibility scans measure settled contrast on the live analysis submit c
     await page.getByRole("tab", { name: "Sensitivity", exact: true }).click();
     const submit = page.getByTestId("analysis-job-control-submit");
     await expect(submit).toBeEnabled();
-    const animations = await submit.evaluateHandle((button) => {
-      const finite = button.animate([{ opacity: 0.45 }, { opacity: 0.45 }], 4_000);
+    // The first one must still run when the next call asks for it, which takes longer to arrive on a busy host.
+    const animations = await submit.evaluateHandle((button, { settling, longer }) => {
+      const finite = button.animate([{ opacity: 0.45 }, { opacity: 0.45 }], settling);
       const outline = [{ outlineOffset: "0px" }, { outlineOffset: "1px" }];
-      const interrupted = button.animate(outline, 30_000);
+      const interrupted = button.animate(outline, longer);
       const continuous = button.animate(outline, { duration: 200, iterations: Infinity });
-      const paused = button.animate(outline, 30_000);
+      const paused = button.animate(outline, longer);
       paused.pause();
-      const stationary = button.animate(outline, 30_000);
+      const stationary = button.animate(outline, longer);
       stationary.playbackRate = 0;
       void finite.finished.then(
         () => { interrupted.cancel(); },
         () => { interrupted.cancel(); },
       );
       return { finite, interrupted, continuous, paused, stationary };
-    });
+    }, { settling: hostTime(4_000), longer: hostTime(120_000) });
     try {
       expect(await animations.evaluate(({ finite }) => finite.playState)).toBe("running");
       const scan = await scanAccessibility(page, "ode:sensitivity");

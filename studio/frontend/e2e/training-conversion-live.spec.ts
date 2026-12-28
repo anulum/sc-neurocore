@@ -43,7 +43,7 @@ test("a conversion run is judged on its converted network and says so", async ({
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${start.job_id}`);
     return (await status.json() as { status: string }).status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
   await expect(page.getByRole("status", { name: "Conversion result" }))
     .toContainText("With coefficients rounded for ecp5:");
   await expect(page.getByRole("status", { name: "Preregistered verdict" }))

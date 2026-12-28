@@ -36,9 +36,9 @@ it("opens a browser session without inheriting an unrelated server revision or l
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await get().loadModels();
-    await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => get().isSimulating).toBe(false);
     await get().selectModel("PerfectIntegratorNeuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 15_000 }).toBe("PerfectIntegratorNeuron");
+    await expect.poll(() => get().result?.model_name).toBe("PerfectIntegratorNeuron");
     act(() => { root.render(<App />); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     const button = (label: string) => Array.from(host.querySelectorAll("button"))
@@ -70,7 +70,7 @@ it("opens a browser session without inheriting an unrelated server revision or l
     const project = "different-current";
     await act(async () => {
       get().setCurrent(0.25);
-      await expect.poll(() => get().result, { timeout: 15_000 }).not.toBe(baseline);
+      await expect.poll(() => get().result).not.toBe(baseline);
       await get().saveProjectToServer(project);
     });
     expect(get().projectRevision).toMatchObject({ name: project, revision: 1 });
@@ -90,7 +90,7 @@ it("opens a browser session without inheriting an unrelated server revision or l
     expect(beforeRestore?.states.v?.some(value => value > 0)).toBe(true);
     expect(beforeRestore?.states).not.toEqual(samples);
     const pending = Promise.all([get().loadProjectFromServer(project), get().saveProjectToServer("other")]);
-    await expect.poll(() => responses.length, { timeout: 15_000 }).toBe(2);
+    await expect.poll(() => responses.length).toBe(2);
     expect(responses).toEqual([200, 200]);
     press(open);
     expect(get().current).toBe(original);
@@ -102,8 +102,8 @@ it("opens a browser session without inheriting an unrelated server revision or l
     expect.soft(get().projectSaveResult).toBeNull();
     expect(get().serverProjects.some(item => item.name === "other")).toBe(true);
     await act(async () => {
-      await expect.poll(() => get().result, { timeout: 15_000 }).not.toBe(beforeRestore);
-      await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+      await expect.poll(() => get().result).not.toBe(beforeRestore);
+      await expect.poll(() => get().isSimulating).toBe(false);
       await dom.happyDOM.waitUntilComplete();
     });
     expect(get().result?.states).toEqual(samples);
@@ -119,4 +119,4 @@ it("opens a browser session without inheriting an unrelated server revision or l
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 65_000);
+});

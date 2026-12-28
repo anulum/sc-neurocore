@@ -14,6 +14,7 @@ import { fetchModelDetail, fetchSynthEstimate } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "./studio";
+import { hostTime } from "../hostTime";
 
 /*
  * Every compile, co-simulation, synthesis, IR, estimate and tool report here is the candidate
@@ -43,7 +44,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Wait, in real time, for a condition the live exchange settles. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 240_000;
+  const deadline = Date.now() + hostTime(240_000);
   while (!condition()) {
     expect(Date.now()).toBeLessThan(deadline);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -125,7 +126,7 @@ beforeAll(async () => {
   routable = { sourceMode, selectedModelName, modelDetail, modelParams, modelIntegrator, modelQFormat, dt, current,
     verilogSrc, compileTraceability, compiledRtlReplay, cosimResult };
   useStudioStore.setState(initial, true);
-}, 600_000);
+});
 
 beforeEach(() => {
   departures.length = 0;
@@ -137,7 +138,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 240_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -155,7 +156,7 @@ describe("choosing a synthesis target", () => {
     expect(get().synthEstimate).not.toBeNull();
     get().setSynthTarget("ecp5");
     expect(get()).toMatchObject({ synthTarget: "ecp5", synthEstimate: null });
-  }, 240_000);
+  });
 
   it("voids the earlier target's synthesis and its job handle", async () => {
     await compileOde();
@@ -165,7 +166,7 @@ describe("choosing a synthesis target", () => {
     expect(get().latestSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
     get().setSynthTarget("ecp5");
     expect(get()).toMatchObject({ synthTarget: "ecp5", synthResult: null, latestSynthesisJobId: null });
-  }, 360_000);
+  });
 
   it("voids the earlier target's multi-target synthesis and its job handle", async () => {
     await compileOde();
@@ -175,7 +176,7 @@ describe("choosing a synthesis target", () => {
     expect(get().latestMultiTargetSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
     get().setSynthTarget("ecp5");
     expect(get()).toMatchObject({ synthTarget: "ecp5", multiTargetResult: null, latestMultiTargetSynthesisJobId: null });
-  }, 360_000);
+  });
 });
 
 describe("routing a selected catalogue model", () => {
@@ -188,7 +189,7 @@ describe("routing a selected catalogue model", () => {
     expect(get().error).toBe("Compile and bit-exact co-simulate the selected model before routing.");
     expect(get().isSimulating).toBe(false);
     expect(synthesisDepartures()).toEqual([]);
-  }, 60_000);
+  });
 
   it("is refused for a target without a place-and-route terminal, and nothing is sent", async () => {
     useStudioStore.setState(routable);
@@ -198,7 +199,7 @@ describe("routing a selected catalogue model", () => {
     expect(get().error).toBe("Target gowin has no selected-RTL place-and-route terminal.");
     expect(get().isSimulating).toBe(false);
     expect(synthesisDepartures()).toEqual([]);
-  }, 60_000);
+  });
 
   it("is refused for several targets at once, which only ODE equations may use", async () => {
     useStudioStore.setState(routable);
@@ -206,7 +207,7 @@ describe("routing a selected catalogue model", () => {
     expect(get().error).toBe("Selected models use the digest-bound single-target synthesis/PnR terminal.");
     expect(get().isSimulating).toBe(false);
     expect(synthesisDepartures()).toEqual([]);
-  }, 60_000);
+  });
 });
 
 describe("estimating resources", () => {
@@ -218,7 +219,7 @@ describe("estimating resources", () => {
     await get().runSynthEstimate();
     expect(get().error).toBe("Build IR first to estimate resources");
     expect(departures.filter((item) => item.path === "/api/synth/estimate")).toEqual([]);
-  }, 60_000);
+  });
 
   it("sends the IR's operation count for the chosen target and shows the service's estimate", async () => {
     const operations = await buildOdeIr();
@@ -228,7 +229,7 @@ describe("estimating resources", () => {
     const sent = departures.filter((item) => item.path === "/api/synth/estimate").map((item) => JSON.parse(item.body ?? "null") as unknown);
     expect(sent).toEqual([{ ir_op_count: operations, target: "ecp5" }]);
     expect(get().synthEstimate).toEqual(await callService("POST", "/api/synth/estimate", { ir_op_count: operations, target: "ecp5" }));
-  }, 240_000);
+  });
 
   it("reports the client's own message for an estimate the stopped service cannot give", async () => {
     const operations = await buildOdeIr();
@@ -238,7 +239,7 @@ describe("estimating resources", () => {
     await get().runSynthEstimate();
     expect(get().error).toBe(refused instanceof Error ? refused.message : null);
     expect(get().synthEstimate).toBeNull();
-  }, 240_000);
+  });
 });
 
 describe("checking the synthesis tools", () => {
@@ -251,5 +252,5 @@ describe("checking the synthesis tools", () => {
     expect(get().toolsAvailable).toBe(tools);
     expect(get().toolsAvailableError).toMatch(/\S/);
     expect(get().error).toBeNull();
-  }, 120_000);
+  });
 });

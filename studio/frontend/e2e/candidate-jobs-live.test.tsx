@@ -19,6 +19,7 @@ import { cancelCandidateJob, candidateReviewPacket, getCandidateJob, listCandida
 import { candidateJobActive } from "../src/candidateJobs";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { useCandidateJobs } from "../src/useCandidateJobs";
+import { hostTime } from "../src/hostTime";
 
 const candidate: unknown = JSON.parse(readFileSync(resolve(import.meta.dirname, "./fixtures/SlowAdaptationAdEx.candidate.json"), "utf8"));
 let server: CandidateTestServer;
@@ -104,7 +105,7 @@ async function responseGate(method: string, path: string): Promise<ResponseGate>
 
 /** Observe asynchronous HTTP/React transitions under a finite test deadline. */
 async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     if (Date.now() >= deadline) throw new Error(`Candidate observation expired: ${current().error ?? "no transport error"}`);
     await act(async () => { await new Promise((accept) => setTimeout(accept, 50)); });
@@ -116,7 +117,7 @@ beforeAll(async () => {
   const started = await startCandidateTestServer();
   server = started;
   return started.stop;
-}, 65_000);
+});
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
@@ -129,7 +130,7 @@ afterEach(async () => {
   await act(async () => { root.unmount(); });
   await dom.happyDOM.waitUntilComplete();
   // One deadline for every job the case left running, so several cannot add up past the hook's limit.
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + hostTime(120_000);
   for (const job of await listCandidateJobs()) {
     if (candidateJobActive(job)) {
       await cancelCandidateJob(job.job_id);
@@ -140,7 +141,7 @@ afterEach(async () => {
     }
   }
   container.remove(); observation = null;
-}, 90_000);
+});
 
 describe("real candidate lifecycle", () => {
   it("reports a failed history observation and recovers without submitting work", async () => {
@@ -174,7 +175,7 @@ describe("real candidate lifecycle", () => {
     await act(async () => { await current().select("sj_0000000000000000"); });
     expect(current().selected).toBeNull();
     expect(current().error).toMatch(/^Could not observe candidate job: (?!\w*(?:Error|Exception): )\S/);
-  }, 90_000);
+  });
 
   it("cancels through the actual supervisor and keeps the cancelled state", async () => {
     const receipt = await simulateCandidate(candidate, 800, 100_000);
@@ -182,7 +183,7 @@ describe("real candidate lifecycle", () => {
     await act(async () => { await current().cancel(); });
     await until(() => current().selected?.status === "cancelled");
     expect(current().selected?.result).toBeNull();
-  }, 60_000);
+  });
 
   it("reports a real transport failure and retries observation without resubmission", async () => {
     const receipt = await simulateCandidate(candidate, 800, 100_000);
@@ -199,7 +200,7 @@ describe("real candidate lifecycle", () => {
     await until(() => current().selected?.status === "cancelled");
     const records = await listCandidateJobs();
     expect(records.filter((job) => job.job_id === receipt.job.job_id)).toHaveLength(1);
-  }, 60_000);
+  });
 
   it.each([false, true])("keeps a newer selection after an old status response (disconnect=%s)", async (disconnect) => {
     const first = await simulateCandidate(candidate, 800, 20);
@@ -219,7 +220,7 @@ describe("real candidate lifecycle", () => {
       expect(current().selected?.job_id).toBe(second.job.job_id);
       expect(current().error).toBeNull();
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
-  }, 60_000);
+  });
 
   it("ignores a disconnected history response after a newer refresh succeeds", async () => {
     const before = await listCandidateJobs();
@@ -233,7 +234,7 @@ describe("real candidate lifecycle", () => {
       expect(current().error).toBeNull();
       expect(current().history.map((job) => job.job_id)).toEqual(before.map((job) => job.job_id));
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
-  }, 60_000);
+  });
 
   it.each([false, true])("ignores a superseded cancellation response (disconnect=%s)", async (disconnect) => {
     const first = await simulateCandidate(candidate, 800, 100_000);
@@ -250,7 +251,7 @@ describe("real candidate lifecycle", () => {
       expect(current().selected?.job_id).toBe(second.job.job_id);
       expect(current().error).toBeNull();
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
-  }, 60_000);
+  });
 
   it.each([false, true])("cannot revive a cancelled job from a late poll (disconnect=%s)", async (disconnect) => {
     const first = await simulateCandidate(candidate, 800, 100_000);
@@ -265,5 +266,5 @@ describe("real candidate lifecycle", () => {
       expect(current().error).toBeNull();
       expect(current().selected?.job_id).toBe(first.job.job_id);
     } finally { dom.happyDOM.setURL(server.origin); await gate.stop(); }
-  }, 60_000);
+  });
 });

@@ -55,7 +55,7 @@ beforeAll(async () => {
       if (request.url.endsWith("/api/studio/evidence/bundle")) await held;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   asked = 0;
@@ -70,7 +70,7 @@ beforeEach(async () => {
   root = createRoot(panel);
   await act(async () => { root.render(<SynthesisDashboard />); });
   await act(async () => { await dom.happyDOM.waitUntilComplete(); });
-}, 60_000);
+});
 
 afterEach(async () => {
   held = null;
@@ -78,7 +78,7 @@ afterEach(async () => {
   await act(async () => { await dom.happyDOM.waitUntilComplete(); root.unmount(); });
   panel.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -87,7 +87,7 @@ afterAll(async () => {
   navigation.disableFallbackToSetURL = original.fallback;
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   await server?.stop();
-}, 60_000);
+});
 
 /**
  * Wait until the page has come to a state; what arrives is drawn between two looks.
@@ -98,7 +98,7 @@ async function shows(state: () => boolean): Promise<void> {
   await expect.poll(async () => {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     return state();
-  }, { timeout: 90_000, interval: 30 }).toBe(true);
+  }, { interval: 30 }).toBe(true);
 }
 
 /** Synthesise the design for the chosen target. */
@@ -171,7 +171,7 @@ it("gathers the run's evidence once, names the bundle, and hands over each of it
   const bytes = await saved[0]?.bytes;
   expect([saved.length, last?.relative_path.endsWith(saved[0]?.name ?? "?")]).toEqual([1, true]);
   expect(createHash("sha256").update(new Uint8Array(bytes ?? new ArrayBuffer(0))).digest("hex")).toBe(last?.sha256);
-}, 150_000);
+});
 
 it("says why the evidence could not be gathered, until it can", async () => {
   await synthesise();
@@ -186,7 +186,7 @@ it("says why the evidence could not be gathered, until it can", async () => {
   await act(async () => { exporter().click(); });
   await shows(() => !get().synthesisEvidenceBundleLoading);
   expect([get().synthesisEvidenceBundleError, row().includes(reason), list() === null]).toEqual([null, false, false]);
-}, 150_000);
+});
 
 it("offers nothing to gather for a result whose job is not known, and no list for a bundle without files", async () => {
   // The service names the job of every run it answers, and puts a manifest into every bundle.
@@ -200,4 +200,4 @@ it("offers nothing to gather for a result whose job is not known, and no list fo
   if (bundle === null) throw new Error("The run has no bundle.");
   const empty = renderToStaticMarkup(<SynthesisEvidenceControls {...controls} bundle={{ ...bundle, artifacts: [], artifact_paths: [] }} jobId={bundle.job_id} />);
   expect([empty.includes(`bundle ${bundle.bundle_id}`), empty.includes("artefacts")]).toEqual([true, false]);
-}, 150_000);
+});

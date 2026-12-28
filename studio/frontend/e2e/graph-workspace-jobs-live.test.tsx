@@ -42,7 +42,7 @@ it("adopts only the actual current graph, preserves layout moves and withdraws s
   expect(current().artifact?.result.n_total).toBe(2);
   expect(useStudioStore.getState().graphSimResult).toBeNull();
   expect(await authorityJobCount()).toBe(before + 1);
-}, 90_000);
+});
 
 it("keeps graph and selected job through actual named-session and server-project save/open without another graph admission", async () => {
   await act(async () => { await current().submit(false); });
@@ -69,7 +69,7 @@ it("keeps graph and selected job through actual named-session and server-project
   expect(useStudioStore.getState().result).toMatchObject({ model_name: "PoissonNeuron" });
   expect(useStudioStore.getState().error).toBeNull();
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("reports malformed snapshot input without overwriting a named session or writing a server project", async () => {
   await act(async () => {
@@ -138,7 +138,7 @@ it.each([false, true])("recovers a real acted-on lost acknowledgement with the o
   expect(await authorityJobCount()).toBe(before + 1);
   expect(useStudioStore.getState().graphJobRecovery?.submission?.retryKey).toBe(retained?.submission?.retryKey);
   expect(useStudioStore.getState().graphJobRecovery?.submission?.requestJson).toBe(retained?.submission?.requestJson);
-}, 90_000);
+});
 
 it.each([3, Number.NaN])("stops a scientific edit while real preparation is delayed, before any allocating POST (count=%s)", async (count) => {
   const before = await authorityJobCount();
@@ -151,7 +151,7 @@ it.each([3, Number.NaN])("stops a scientific edit while real preparation is dela
   await act(async () => { useStudioStore.getState().updatePopulation("e", { count }); gate.release(); await submission; });
   expect(await authorityJobCount()).toBe(before);
   expect(current().error).toMatch(/before admission: (?!\w*(?:Error|Exception): )\S/);
-}, 90_000);
+});
 
 it.each(["same-workspace-restore", "account-switch"] as const)("refuses a delayed old complete artifact after %s", async (change) => {
   const gate = await responseGate("GET", (path) => path.endsWith("/result"));
@@ -169,7 +169,7 @@ it.each(["same-workspace-restore", "account-switch"] as const)("refuses a delaye
   await act(async () => { gate.release(); await dom.happyDOM.waitUntilComplete(); });
   expect(useStudioStore.getState().graphSimResult).toBe(adopted);
   if (change === "account-switch") { expect(adopted).toBeNull(); expect(current().selected).toBeNull(); expect(current().artifact).toBeNull(); }
-}, 90_000);
+});
 
 it("cancels actual running above-sync work and preserves nonexportable cancelled state", async () => {
   await act(async () => {
@@ -183,7 +183,7 @@ it("cancels actual running above-sync work and preserves nonexportable cancelled
   expect(useStudioStore.getState().graphSimResult).toBeNull();
   await act(async () => { await current().cancel(); current().forget(); });
   expect(current().selected).toBeNull();
-}, 90_000);
+});
 
 it.each(["account", "workspace"] as const)("clears the very first committed %s view and refuses callbacks retained by the previous context", async (change) => {
   await act(async () => { await current().submit(false); });
@@ -206,7 +206,7 @@ it.each(["account", "workspace"] as const)("clears the very first committed %s v
   expect(current().artifact).toBeNull();
   expect(current().selected).toBeNull();
   expect(useStudioStore.getState().graphSimResult).toBeNull();
-}, 90_000);
+});
 
 it("reports actual history transport loss and a missing selection, then refreshes without submitting", async () => {
   const count = await authorityJobCount();
@@ -244,7 +244,7 @@ it("keeps a completed graph nonexportable after actual artifact transport loss a
   await act(async () => { await current().select(id); });
   await until(() => current().artifact !== null && useStudioStore.getState().graphSimResult !== null);
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("stops observation on a real poll disconnect and refreshes the actual terminal authority state", async () => {
   const gate = await responseGate("GET", (path) => /^\/api\/graph\/jobs\/sj_[0-9a-f]{16}$/.test(path));
@@ -260,12 +260,16 @@ it("stops observation on a real poll disconnect and refreshes the actual termina
   await until(() => current().error?.includes("Observation stopped") === true);
   expect(current().error).toMatch(/Observation stopped; refresh to retry: (?!\w*(?:Error|Exception): )\S/);
   const stopped = current().selected;
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
+  // The page asks again 400 ms after an answer. A question that left in spite of the stop is answered before the check.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await dom.happyDOM.waitUntilComplete();
+  });
   expect(current().selected).toBe(stopped);
   await act(async () => { current().refresh(); });
   await until(() => current().selected?.status === "completed");
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("reports a lost cancellation acknowledgement and refreshes the real cancellation without another admission", async () => {
   const gate = await responseGate("POST", (path) => path.endsWith("/cancel"));
@@ -286,7 +290,7 @@ it("reports a lost cancellation acknowledgement and refreshes the real cancellat
   await until(() => current().selected?.status === "cancelled");
   expect(current().artifact).toBeNull();
   expect(await authorityJobCount()).toBe(count);
-}, 90_000);
+});
 
 it("withdraws an adopted result when a public editor action produces a nonfinite draft", async () => {
   await act(async () => { await current().submit(false); });
@@ -294,7 +298,7 @@ it("withdraws an adopted result when a public editor action produces a nonfinite
   await act(async () => { useStudioStore.getState().updatePopulation("e", { params: { tau: Number.NaN } }); });
   expect(useStudioStore.getState().graphSimResult).toBeNull();
   expect(current().resultError).toContain("withdrawn");
-}, 90_000);
+});
 
 it("preserves an unsaved canvas, undo history and selection when opening a graph-less legacy named session", async () => {
   await act(async () => {
@@ -333,7 +337,7 @@ it("clears account-owned recovery atomically before another account can save, in
   const project = await loadProject("bob-workspace-project");
   expect(JSON.stringify(project)).not.toContain(alice?.submission?.retryKey);
   expect(JSON.stringify(project)).toContain('"graphJobRecovery":null');
-}, 90_000);
+});
 
 it("keeps a different unconfirmed browser retry while visibly opening a saved selection", async () => {
   await act(async () => { await current().submit(false); });
@@ -350,7 +354,7 @@ it("keeps a different unconfirmed browser retry while visibly opening a saved se
   await act(async () => { root.render(<StrictMode><GraphJobsPanel /></StrictMode>); });
   await until(() => container.textContent.includes("takes precedence over this tab's recovery cache"));
   expect(loadGraphJobRecovery(workspace, "local")?.submission?.retryKey).toBe(cached.submission.retryKey);
-}, 90_000);
+});
 
 it("prevents actual Alice login/logout recovery from entering Bob's actual server and browser saves", async () => {
   const password = randomUUID();
@@ -394,7 +398,7 @@ it("prevents actual Alice login/logout recovery from entering Bob's actual serve
     await authenticated.stop();
     dom.happyDOM.setURL(server.origin);
   }
-}, 90_000);
+});
 
 it.each([false, true])("reports a changed graph recovery during an actual project export (disconnect=%s)", async (disconnect) => {
   await act(async () => { await current().submit(false); });
@@ -415,7 +419,7 @@ it.each([false, true])("reports a changed graph recovery during an actual projec
   expect(useStudioStore.getState().projectEvidenceBundle).toBeNull();
   expect(useStudioStore.getState().projectEvidenceBundleLoading).toBe(false);
   expect(useStudioStore.getState().projectEvidenceBundleError).toContain("workspace changed during export");
-}, 90_000);
+});
 
 it("reports an unsealable graph clock during an actual in-flight project export", async () => {
   const gate = await responseGate("POST", (path) => path === "/api/studio/evidence/bundle");
@@ -434,4 +438,4 @@ it("reports an unsealable graph clock during an actual in-flight project export"
   expect(useStudioStore.getState().projectEvidenceBundle).toBeNull();
   expect(useStudioStore.getState().projectEvidenceBundleError).toContain("NaN");
   expect(useStudioStore.getState().projectEvidenceBundleLoading).toBe(false);
-}, 90_000);
+});

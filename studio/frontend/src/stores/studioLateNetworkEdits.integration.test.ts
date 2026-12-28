@@ -129,7 +129,7 @@ beforeAll(async () => {
   get().saveSession("destination");
   await get().saveProjectToServer("destination");
   expect(get()).toMatchObject({ error: null, projectSaveNotice: null });
-}, 120_000);
+});
 
 beforeEach(async () => {
   const { savedSessions } = get();
@@ -137,7 +137,7 @@ beforeEach(async () => {
   await get().loginBrowserUser("alice", password);
   requests.length = 0;
   saved.length = 0;
-}, 30_000);
+});
 
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
@@ -145,7 +145,7 @@ afterEach(async () => {
   answers.length = 0;
   dom.happyDOM.setURL(server?.origin ?? "");
   await dom.happyDOM.waitUntilComplete();
-}, 60_000);
+});
 
 afterAll(async () => {
   get().deleteSession(sessionId("destination"));
@@ -156,7 +156,7 @@ afterAll(async () => {
   navigation.disableFallbackToSetURL = original.fallback;
   document.removeEventListener("click", noteSaved, true);
   await server?.stop();
-}, 60_000);
+});
 
 /** What a reader can ask for on a network of two populations, and the request it waits for. */
 const EDITS: Record<string, { line: string; ask: () => Promise<void> }> = {
@@ -197,7 +197,7 @@ describe("an answer that arrives in another network", () => {
 
     expect(network()).toEqual(before);
     expect(get()).toMatchObject({ error: null, graphHistory, graphNotice });
-  }, 60_000);
+  });
 
   it.each(pairs)("does not say there why %s was refused once %s", async (edit, change) => {
     await addPopulations("excitatory", "excitatory");
@@ -215,7 +215,7 @@ describe("an answer that arrives in another network", () => {
 
     expect(network()).toEqual(before);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 
   it.each(["a population", "a projection"])("leaves %s out of the project that is saved from there", async (edit) => {
     await addPopulations("excitatory", "excitatory");
@@ -235,7 +235,7 @@ describe("an answer that arrives in another network", () => {
 
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the destination"]);
     expect(get().graphProjections).toEqual([]);
-  }, 60_000);
+  });
 
   it("is not even asked for when the edit was still waiting for the one before it", async () => {
     await addPopulations("excitatory", "excitatory");
@@ -254,7 +254,7 @@ describe("an answer that arrives in another network", () => {
     // The network that is open now goes on with its own edits.
     await get().addPopulation("excitatory");
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the destination", "Exc 1"]);
-  }, 60_000);
+  });
 
   it.each(["a population", "a projection"])("does not write %s into the network of a file read meanwhile", async (edit) => {
     await addPopulations("excitatory", "excitatory");
@@ -271,7 +271,7 @@ describe("an answer that arrives in another network", () => {
 
     expect(network()).toEqual(imported);
     expect(get()).toMatchObject({ error: null, graphNotice: expect.stringMatching(/^Imported a NIR file/) as string });
-  }, 60_000);
+  });
 });
 
 /** The files that are made of a network, the request each waits for, and how the page speaks of it. */
@@ -320,7 +320,7 @@ describe("a file made of the network", () => {
       await get().importGraphNIR(new File([new Uint8Array(await saved[0]?.bytes ?? [])], name));
       expect(get().graphPopulations.map(({ label }) => label)).toEqual(["Exc 0", "Exc 1"]);
     }
-  }, 60_000);
+  });
 
   it.each(across(Object.keys(NETWORKS)))("is missed there with the reason, when the %s could not be made and %s", async (made, change) => {
     await addPopulations("excitatory", "excitatory");
@@ -340,7 +340,7 @@ describe("a file made of the network", () => {
     expect(get().graphNotice?.startsWith(LEFT)).toBe(true);
     expect(get().graphNotice?.length).toBeGreaterThan(LEFT.length);
     expect(saved).toEqual([]);
-  }, 60_000);
+  });
 
   it.each(across(Object.keys(PEOPLE)))("reaches nobody else: no %s is saved, and nothing is said, once %s", async (made, change) => {
     await addPopulations("excitatory", "excitatory");
@@ -355,7 +355,7 @@ describe("a file made of the network", () => {
 
     expect(saved).toEqual([]);
     expect(get()).toMatchObject({ error: null, graphNotice });
-  }, 60_000);
+  });
 
   it.each(across(Object.keys(PEOPLE)))("reaches nobody else: no refusal of the %s is shown once %s", async (made, change) => {
     await addPopulations("excitatory", "excitatory");
@@ -371,7 +371,7 @@ describe("a file made of the network", () => {
     await late;
 
     expect(get()).toMatchObject({ error: null, graphNotice });
-  }, 60_000);
+  });
 
   it.each(["another session is opened", "a project is opened"])("is not spoken of any more on the network that follows, once %s", async (change) => {
     await addPopulations("excitatory");
@@ -380,7 +380,7 @@ describe("a file made of the network", () => {
     await named(CHANGES, change)();
 
     expect(get().graphNotice).toBeNull();
-  }, 60_000);
+  });
 
   it("is spoken of as this network's while its reader goes on editing it", async () => {
     const [first = ""] = await addPopulations("excitatory");
@@ -393,7 +393,7 @@ describe("a file made of the network", () => {
     await late;
 
     expect(get().graphNotice?.startsWith(said)).toBe(true);
-  }, 60_000);
+  });
 });
 
 describe("a network edited while the service answers", () => {
@@ -414,7 +414,7 @@ describe("a network edited while the service answers", () => {
     expect(counts()).toEqual([[first, 7], [second, count]]);
     get().undoGraphEdit();
     expect(counts()).toEqual([[first, count], [second, count]]);
-  }, 60_000);
+  });
 
   it("gets the projection asked for when a population it does not join has left", async () => {
     const [first = "", second = "", third = ""] = await addPopulations("excitatory", "excitatory", "excitatory");
@@ -427,7 +427,7 @@ describe("a network edited while the service answers", () => {
 
     expect(get().graphProjections).toMatchObject([{ source: first, target: third }]);
     expect(get()).toMatchObject({ error: null, graphNotice: null });
-  }, 60_000);
+  });
 
   it.each([
     ["its source was removed", (source: string) => { get().removePopulation(source); }],
@@ -448,14 +448,14 @@ describe("a network edited while the service answers", () => {
     expect(get()).toMatchObject({
       error: null, graphHistory, graphNotice: "The projection was not added: a population it was to join has left the network.",
     });
-  }, 60_000);
+  });
 
   it("asks for no projection to a population it does not hold", async () => {
     const [source = ""] = await addPopulations("excitatory");
     await get().addProjection(source, "missing");
     expect(get().error).toBe("Target population missing not found");
     expect(asked(PROJECTION)).toBe(0);
-  }, 60_000);
+  });
 
   it.each([
     ["was edited", (id: string) => { get().updatePopulation(id, { count: 7 }); }],
@@ -480,7 +480,7 @@ describe("a network edited while the service answers", () => {
     });
     await get().importGraphNIR(file);
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the file"]);
-  }, 60_000);
+  });
 
   it("asks for no file any more that was still being read when the network was edited, or another one was opened", async () => {
     const [first = ""] = await addPopulations("excitatory", "excitatory");
@@ -495,7 +495,7 @@ describe("a network edited while the service answers", () => {
 
     expect(network()).toEqual(opened);
     expect(asked(IMPORT)).toBe(0);
-  }, 60_000);
+  });
 
   it("is replaced by a file when a population was only moved meanwhile, and comes back as it was arranged", async () => {
     const [first = ""] = await addPopulations("excitatory", "excitatory");
@@ -509,7 +509,7 @@ describe("a network edited while the service answers", () => {
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the file"]);
     get().undoGraphEdit();
     expect(get().graphPopulations[0]).toMatchObject({ id: first, position: { x: 7, y: 9 } });
-  }, 60_000);
+  });
 
   it("comes back whole, with the settings of its run, when the reader undoes the file that replaced it", async () => {
     const whole = () => ({ ...network(), dt: get().dt, duration: get().duration, seed: get().seed });
@@ -539,7 +539,7 @@ describe("a network edited while the service answers", () => {
     get().undoGraphEdit();
     get().undoGraphEdit();
     expect(whole()).toEqual({ ...replaced, projections: before });
-  }, 60_000);
+  });
 
   it("comes back as well when it was opened and not edited before the file", async () => {
     get().loadSession(sessionId("destination"));
@@ -548,7 +548,7 @@ describe("a network edited while the service answers", () => {
     expect(network()).not.toEqual(opened);
     get().undoGraphEdit();
     expect(network()).toEqual(opened);
-  }, 60_000);
+  });
 
   it.each([
     ["population", (id: string) => { get().selectPopulation(id); }],
@@ -566,7 +566,7 @@ describe("a network edited while the service answers", () => {
     expect(get()).toMatchObject({ selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null });
     get().redoGraphEdit();
     expect(network()).toEqual(read);
-  }, 60_000);
+  });
 
   it("becomes that of the file chosen last, whichever the service has read first", async () => {
     await addPopulations("excitatory", "excitatory");
@@ -590,5 +590,5 @@ describe("a network edited while the service answers", () => {
     three.release();
     await later;
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the file"]);
-  }, 60_000);
+  });
 });

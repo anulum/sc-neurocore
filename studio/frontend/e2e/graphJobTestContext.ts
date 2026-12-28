@@ -22,6 +22,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../src/candi
 import { useStudioStore } from "../src/stores/studio";
 import { studioInitialData } from "../src/stores/studioInitialState";
 import { useGraphJobs } from "../src/useGraphJobs";
+import { hostTime } from "../src/hostTime";
 
 export let server: CandidateTestServer;
 export let root: Root;
@@ -106,7 +107,7 @@ export async function responseGate(method: string, matches: (path: string) => bo
 
 /** Wait for actual public state under one finite deadline and React's normal update boundary. */
 export async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + hostTime(120_000);
   while (!condition()) {
     if (Date.now() >= deadline) throw new Error(`Graph transition expired: ${current().error ?? current().resultError ?? "no reported error"}`);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)); });
@@ -128,7 +129,7 @@ export async function authorityJobCount(): Promise<number> {
           } catch (failure) { reject(failure instanceof Error ? failure : new Error(String(failure))); }
         });
       });
-      request.setTimeout(5000, () => { request.destroy(new Error("Authority history timed out")); });
+      request.setTimeout(hostTime(120_000), () => { request.destroy(new Error("Authority history timed out")); });
       request.once("error", reject);
     });
     if (body === null || typeof body !== "object" || !("jobs" in body) || !Array.isArray(body.jobs)) throw new Error("No authority history");
@@ -142,7 +143,7 @@ beforeAll(async () => {
   const started = await startCandidateTestServer();
   server = started;
   return started.stop;
-}, 65_000);
+});
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
@@ -165,7 +166,7 @@ afterEach(async () => {
   dom.happyDOM.setURL(server.origin); setStudioAuthToken(null);
   await dom.happyDOM.waitUntilComplete();
   // One deadline for every job the case left running, so several cannot add up past the hook's limit.
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + hostTime(120_000);
   for (const job of await listGraphJobs("local")) {
     if (graphJobActive(job)) {
       await cancelGraphJob(job.job_id, "local");
@@ -176,15 +177,17 @@ afterEach(async () => {
     }
   }
   container.remove(); observation = null;
-}, 90_000);
+});
 
 
 /** Hold actual WebCrypto behind bounded native CPU work, observing its real promise without replacing it. */
 export async function whileDigestPending(release: () => void, changeContext: () => void): Promise<void> {
   const threads = Number(process.env.UV_THREADPOOL_SIZE ?? "4");
   if (!Number.isInteger(threads) || threads < 1 || threads > 8) throw new Error("Graph crypto race needs a bounded native thread pool.");
+  // On a busy host the page gets its turn later, so the work ahead of the digest is longer there too.
+  const rounds = Math.ceil(1_000_000 * Math.min(5, hostTime(1_000) / 1_000));
   const busy = Promise.all(Array.from({ length: threads }, () => new Promise<void>((resolve, reject) => {
-    pbkdf2("graph-race", "native-queue", 1_000_000, 32, "sha256", (failure) => {
+    pbkdf2("graph-race", "native-queue", rounds, 32, "sha256", (failure) => {
       if (failure !== null) reject(failure); else resolve();
     });
   })));

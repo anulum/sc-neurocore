@@ -95,7 +95,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 180_000);
+});
 
 beforeEach(async () => {
   await get().loginBrowserUser("alice", password);
@@ -108,7 +108,7 @@ beforeEach(async () => {
   await shows(() => host.querySelector(".admin-panel") !== null);
   requests.length = 0;
   saved.length = 0;
-}, 60_000);
+});
 
 afterEach(() => {
   held = null;
@@ -128,7 +128,7 @@ afterAll(async () => {
   await stopServer?.();
 });
 
-const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 30_000, interval: 20 }).toBe(true); };
+const shows = async (seen: () => boolean) => { await expect.poll(seen, { interval: 20 }).toBe(true); };
 /**
  * A field by its accessible name.
  *
@@ -207,7 +207,7 @@ describe("the jobs", () => {
     expect(profiles.length).toBeGreaterThan(0);
     expect(rows(".admin-audit-row").filter(([label]) => label === "profile").map(([, limits]) => limits)).toEqual(profiles.map((profile) =>
       `${profile.kind}: ${profile.default_timeout_seconds}s, ${profile.max_artifact_bytes} bytes, ${profile.execution_models.join("+")}`));
-  }, 60_000);
+  });
 
   it("are each added to a bundle once, after what was typed", async () => {
     await showJobs();
@@ -220,7 +220,7 @@ describe("the jobs", () => {
     button(`Add ${failed.job_id} to evidence bundle`).click();
     await shows(() => reads().includes(failed.job_id));
     expect(reads()).toBe(`sj_0, ${compiled.job_id}, ${failed.job_id}`);
-  }, 60_000);
+  });
 });
 
 describe("a bundle", () => {
@@ -290,7 +290,7 @@ describe("a bundle", () => {
       expect(saved.map((file) => file.name)).toEqual([name]);
       expect(createHash("sha256").update(Buffer.from(await saved[0]?.bytes ?? new ArrayBuffer(0))).digest("hex")).toBe(digests.get(path));
     }
-  }, 90_000);
+  });
 
   it("gives way to the next one, whose form and jobs are locked while it is on its way", async () => {
     await showJobs();
@@ -318,7 +318,7 @@ describe("a bundle", () => {
     release();
     await shows(() => exporting() === "ready");
     expect(names(true)).toEqual([]);
-  }, 90_000);
+  });
 
   it("the service refuses is told with its reason, and the form stays as it was typed", async () => {
     type("Evidence job IDs", "sj_0000000000000000");
@@ -329,7 +329,7 @@ describe("a bundle", () => {
     expect(exporting()).toBe("ready");
     expect([field("Evidence job IDs").value, field("Evidence operator note").value]).toEqual(["sj_0000000000000000", "for the review"]);
     expect(host.querySelectorAll(".admin-manifest-row, .admin-artifact-row")).toHaveLength(0);
-  }, 60_000);
+  });
 });
 
 describe("evidence typed for a bundle", () => {
@@ -343,14 +343,14 @@ describe("evidence typed for a bundle", () => {
     expect(bundles()).toMatchObject([{ job_ids: [compiled.job_id, failed.job_id] }]);
     await shows(() => exporting() === "ready" && get().evidenceBundle !== null);
     expect(warnings()).toEqual([]);
-  }, 60_000);
+  });
 
   const bundles = () => requests.filter(({ call }) => call === "POST /api/studio/evidence/bundle").map(({ body }) => body);
   /** Ask for the bundle and wait until the page has either sent it or changed what it says; neither waits for an answer. */
   const ask = async () => {
     const before = warnings().join();
     button("Create evidence bundle").click();
-    await expect.poll(() => bundles().length > 0 || warnings().join() !== before, { timeout: 10_000, interval: 20 }).toBe(true);
+    await expect.poll(() => bundles().length > 0 || warnings().join() !== before, { interval: 20 }).toBe(true);
   };
 
   it.each([
@@ -377,5 +377,5 @@ describe("evidence typed for a bundle", () => {
     expect(bundles()).toMatchObject([{ [sentAs]: [{ run: 1 }, { run: 2 }] }]);
     await shows(() => !button("Create evidence bundle").disabled);
     expect(warnings()).not.toContain(unreadable);
-  }, 90_000);
+  });
 });

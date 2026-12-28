@@ -47,7 +47,7 @@ it("withdraws readiness on logout with an accepted refresh in flight and reloads
     refresh = get().loadOperatorStatus();
     await expect.poll(() => [
       replies.get("/api/studio/operator/status"), replies.get("/api/studio/jobs"),
-    ], { timeout: 15_000 }).toEqual([200, 200]);
+    ]).toEqual([200, 200]);
     await get().logoutBrowserUser();
     expect(get().authSession?.authenticated).toBe(false);
     expect(get()).toMatchObject({ operatorStatus: null, jobStatus: null, jobRecords: [] });
@@ -68,7 +68,7 @@ it("withdraws readiness on logout with an accepted refresh in flight and reloads
     await server.stop();
     useStudioStore.setState(initial, true);
   }
-}, 65_000);
+});
 
 it("shows the admitted catalogue job and replaces its running label with the worker finish time", async () => {
   const server = await startCandidateTestServer();
@@ -97,7 +97,7 @@ it("shows the admitted catalogue job and replaces its running label with the wor
       expect(reply.status).toBe(200);
       return await reply.json() as StudioJobRecord;
     };
-    await expect.poll(async () => (await read()).status, { timeout: 45_000 }).toBe("completed");
+    await expect.poll(async () => (await read()).status).toBe("completed");
     const completed = await read();
     expect(completed.finished_at_utc).toBeTruthy();
     expect(row(completed)).toMatchObject({
@@ -109,4 +109,4 @@ it("shows the admitted catalogue job and replaces its running label with the wor
     dom.happyDOM.setURL(originalUrl);
     await server.stop();
   }
-}, 75_000);
+});

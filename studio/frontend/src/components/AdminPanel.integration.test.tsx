@@ -69,7 +69,7 @@ beforeAll(async () => {
       await until;
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -82,7 +82,7 @@ beforeEach(async () => {
   root.render(<AdminPanel />);
   await shows(() => host.querySelector(".admin-panel") !== null);
   requests.length = 0;
-}, 60_000);
+});
 
 afterEach(() => {
   held = null;
@@ -104,7 +104,7 @@ afterAll(async () => {
  *
  * @param seen - Whether it does.
  */
-const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 30_000, interval: 20 }).toBe(true); };
+const shows = async (seen: () => boolean) => { await expect.poll(seen, { interval: 20 }).toBe(true); };
 
 /**
  * A field by its accessible name.
@@ -271,7 +271,7 @@ it("says unknown of everything the service was not asked for, and its answer aft
   const { signal } = new AbortController();
   const unreadable = await stageRecording(new File(["data"], "notes.npy"), "npy", await loadRecordingCatalogue(signal), signal, () => undefined);
   const { job_id } = await submitRecording("inspect", unreadable, {}, signal);
-  await expect.poll(async () => (await recordingStatus(job_id, signal)).status, { timeout: 60_000, interval: 50 }).toBe("failed");
+  await expect.poll(async () => (await recordingStatus(job_id, signal)).status, { interval: 50 }).toBe("failed");
   button("Refresh job status").click();
   await shows(() => figures("Jobs").Health !== "ready");
   await settled();
@@ -289,7 +289,7 @@ it("says unknown of everything the service was not asked for, and its answer aft
   await shows(() => firstRow("Capabilities")?.startsWith("unknown") === false);
   expect([...section("Capabilities").querySelectorAll(".admin-audit-row")].map((row) => row.textContent))
     .toEqual(["unavailableSynthesis DashboardOne or more capability requirements are unavailable."]);
-}, 90_000);
+});
 
 it("calls every capability healthy only when the service has them all", async () => {
   const equipped = await startCandidateTestServer(undefined, undefined, "yosys-only");
@@ -301,7 +301,7 @@ it("calls every capability healthy only when the service has them all", async ()
   } finally {
     await equipped.stop();
   }
-}, 90_000);
+});
 
 it("names the jobs that the end of the service left open, and asks for the more pressing one", async () => {
   const lost = await startCandidateTestServer();
@@ -354,7 +354,7 @@ it("names the jobs that the end of the service left open, and asks for the more 
   } finally {
     await (next ?? lost).stop();
   }
-}, 120_000);
+});
 
 describe("the panel's refresh buttons", () => {
   const reading = (text: string) => {
@@ -378,7 +378,7 @@ describe("the panel's refresh buttons", () => {
     await settled();
     expect(requests.map(({ call }) => call).sort()).toEqual(routes);
     expect(warnings()).toEqual([]);
-  }, 60_000);
+  });
 
   it("are locked, with every control of the accounts, while such a request is on its way", async () => {
     await showAccounts();
@@ -401,7 +401,7 @@ describe("the panel's refresh buttons", () => {
     release();
     await settled();
     expect(names(false)).toEqual(all);
-  }, 60_000);
+  });
 });
 
 it("shows the operator the limits and policies the service runs with, and what is missing for a promotion", async () => {
@@ -432,7 +432,7 @@ it("shows the operator the limits and policies the service runs with, and what i
     `warningProfile${status.deployment_profile}Generate deployment profile`,
     `warningCapabilities${status.capabilities.healthy_count}/${status.capabilities.total_count} healthyResolve unavailable capability`,
   ]);
-}, 60_000);
+});
 
 /**
  * Do something while the service cannot reach its audit log.
@@ -476,7 +476,7 @@ describe("a newer answer about one part of the operator's status", () => {
     expect(status.completed_count).toBe(Number(before.Completed) + 1);
     expect(figures("Jobs")).toMatchObject(queue(status));
     expect(readiness()).toEqual({ ...others, Jobs: [others.Jobs?.[0], `${status.completed_count} complete / 0 active`, others.Jobs?.[2]] });
-  }, 90_000);
+  });
 
   it("replaces the health of the audit log, also in the readiness list", async () => {
     const others = readiness();
@@ -489,7 +489,7 @@ describe("a newer answer about one part of the operator's status", () => {
       expect(figures("Audit").Health).toBe("unhealthy");
       expect(readiness()).toEqual({ ...others, Audit: ["warning", "unhealthy", "Repair audit sink"] });
     });
-  }, 60_000);
+  });
 });
 
 describe("the audit log", () => {
@@ -516,7 +516,7 @@ describe("the audit log", () => {
       ["deny", "studio.auth.login", "anonymous - invalid_browser_login"],
     ]);
     expect(rows).toHaveLength(8);
-  }, 60_000);
+  });
 
   it("written before its events had digests shows each event once, also after newer ones", async () => {
     const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
@@ -536,7 +536,7 @@ describe("the audit log", () => {
         expect(shown().filter(([decision]) => decision === "deny")).toHaveLength(Math.min(6, 8 - newer));
       }
     } finally { await rename(aside, log); }
-  }, 60_000);
+  });
 
   it("says what its numbers count once it holds more events than an export", async () => {
     const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
@@ -559,7 +559,7 @@ describe("the audit log", () => {
       const held = (await readFile(log, "utf-8")).trimEnd().split("\n");
       expect([held.length, held.filter((row) => row.includes('"decision":"deny"')).length]).toEqual([101, 99]);
     } finally { await rename(aside, log); }
-  }, 60_000);
+  });
 
   it("that cannot be read is called unhealthy with the reason, and an export says that it failed", async () => {
     await withoutAuditLog(async () => {
@@ -578,7 +578,7 @@ describe("the audit log", () => {
         "The audit log cannot be written: a folder stands where its file should be.",
       ]);
     });
-  }, 60_000);
+  });
 });
 
 it("shows neither a secret of an account, nor its digest, nor a path of the service", async () => {
@@ -594,7 +594,7 @@ it("shows neither a secret of an account, nor its digest, nor a path of the serv
   expect(digests.length).toBeGreaterThanOrEqual(kept.service_accounts.length + kept.browser_users.length);
   for (const [key, value] of digests) expect(host.innerHTML, key).not.toContain(String(value));
   for (const text of [password, server.root, "sha256", "pbkdf2"]) expect(host.innerHTML).not.toContain(text);
-}, 60_000);
+});
 
 describe("an account that ends on a day", () => {
   it.each([
@@ -614,7 +614,7 @@ describe("an account that ends on a day", () => {
       row.querySelector("strong")?.textContent ?? "", row.querySelector("small")?.textContent ?? "",
     ]));
     expect(ends).toMatchObject({ "svc-1": LAST_DAY, "svc-2": "never", visitor: `visitor - ${LAST_DAY}`, bob: "bob - never" });
-  }, 90_000);
+  });
 });
 
 it("tells an administrator who changed their own account that it was changed, though it can no longer be shown", async () => {
@@ -625,7 +625,7 @@ it("tells an administrator who changed their own account that it was changed, th
   await settled();
   expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/alice`]);
   expect(warnings()[0]).toMatch(/^The change was made, but the accounts could not be read again: \S/);
-}, 90_000);
+});
 
 describe("a new user", () => {
   it("is created as the form reads, which is then empty for the next one", async () => {
@@ -649,7 +649,7 @@ describe("a new user", () => {
     expect(["New browser principal", "New browser roles", "New browser secret"].map((name) => field(name).value)).toEqual(["", "studio.viewer", ""]);
     expect(field("New browser active")).toHaveProperty("checked", true);
     expect(host.querySelector('[aria-label="ada browser active"]')).toHaveProperty("checked", false);
-  }, 90_000);
+  });
 
   it("the service refuses is told with the reason, and the form stays as it was typed", async () => {
     type("New browser username", "bob");
@@ -664,7 +664,7 @@ describe("a new user", () => {
     expect(["New browser username", "New browser principal", "New browser roles", "New browser secret"].map((name) => field(name).value))
       .toEqual(["bob", "bob-again", "studio.viewer, studio.operator", password]);
     expect(field("New browser active")).toHaveProperty("checked", false);
-  }, 90_000);
+  });
 });
 
 describe("a user's new secret", () => {
@@ -695,7 +695,7 @@ describe("a user's new secret", () => {
     expect(warnings()).toEqual([]);
     expect([await opens(password), await opens(next)]).toEqual([false, true]);
     await get().rotateIdentityBrowserUserPassword("bob", password);
-  }, 90_000);
+  });
 
   it("changes nothing when the roles are refused: the reason and the typed secret stay on the page", async () => {
     await showAccounts();
@@ -706,12 +706,12 @@ describe("a user's new secret", () => {
     await shows(() => warnings().length > 0);
     await settled();
     const told = warnings();
-    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    await dom.happyDOM.waitUntilComplete();
     expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/bob`]);
     expect(warnings()).toEqual(told);
     expect(field("bob new secret").value).toBe(next);
     expect([await opens(password), await opens(next)]).toEqual([true, false]);
-  }, 90_000);
+  });
 
   it("that is refused itself stays in its field, with the reason on the page", async () => {
     await showAccounts();
@@ -721,7 +721,7 @@ describe("a user's new secret", () => {
     await settled();
     expect(warnings()[0]).toContain("at least 12 characters");
     expect(field("bob new secret").value).toBe("too short");
-  }, 90_000);
+  });
 
   it("is not sent once the person who typed it has signed out", async () => {
     await showAccounts();
@@ -732,10 +732,10 @@ describe("a user's new secret", () => {
     await get().logoutBrowserUser();
     requests.length = 0;
     release();
-    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    await dom.happyDOM.waitUntilComplete();
     expect(changes()).toEqual([]);
     expect(await opens(password)).toBe(true);
-  }, 90_000);
+  });
 });
 
 // The last case of this file: the log stays unhealthy after it.
@@ -753,4 +753,4 @@ it("calls the audit log unhealthy once it holds a row without a hash, and shows 
   await shows(() => figures("Audit").Events !== "unknown");
   await settled();
   expect([...section("Audit").querySelectorAll(".admin-audit-row")].map((row) => row.textContent)).toContain("allowstudio.legacyoperator - legacy row");
-}, 60_000);
+});

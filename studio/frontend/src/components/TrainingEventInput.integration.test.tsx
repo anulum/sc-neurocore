@@ -41,7 +41,7 @@ beforeAll(async () => {
   [server, folder] = await Promise.all([startCandidateTestServer(), promisify(mkdtemp)(join(tmpdir(), "event-input-"))]);
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 120_000);
+});
 
 beforeEach(async () => {
   host = document.createElement("div");
@@ -49,18 +49,18 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => { root.render(<TrainingMonitor />); await dom.happyDOM.waitUntilComplete(); });
   await choose("nmnist");
-}, 60_000);
+});
 
 afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
   await Promise.all([server?.stop(), rm(folder, { recursive: true, force: true })]);
-}, 60_000);
+});
 
 /**
  * Find a control of the page.
@@ -109,8 +109,24 @@ function pick(files: Blob[]): HTMLInputElement {
   return input;
 }
 
-/** Let a file be read to its end. */
-const read = () => new Promise((resolve) => { setTimeout(resolve, 100); });
+/** Wait until the page shows something; what a file brings is drawn between two looks. */
+async function shows(seen: () => boolean): Promise<void> {
+  await expect.poll(async () => {
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    return seen();
+  }, { interval: 20 }).toBe(true);
+}
+
+/**
+ * Let files be read to their end where the page shows nothing of it. The same files are read here once more: that
+ * begins later than the page's own reading and is as slow as it on a busy host.
+ *
+ * @param files - What was picked.
+ */
+async function read(files: Blob[]): Promise<void> {
+  await Promise.allSettled(files.map((file) => file.text()));
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+}
 
 /**
  * Put a declaration on the disk.
@@ -199,25 +215,28 @@ describe("a file with the event declaration", () => {
     await press("Apply event input");
     const file = await onDisk(JSON.stringify(eventData));
     let input: HTMLInputElement | undefined;
-    await act(async () => { input = pick([file]); await read(); });
+    await act(async () => { input = pick([file]); await Promise.resolve(); });
+    await shows(() => field().value === JSON.stringify(eventData));
     expect([field().value, alert(), startable(), input?.value]).toEqual([JSON.stringify(eventData), null, false, ""]);
     await press("Apply event input");
     expect(get().trainingConfig.event_data).toEqual(APPLIED);
 
     // The next file puts the applied one aside at once, before it is read.
-    await act(async () => { pick([file]); await read(); });
+    await act(async () => { pick([file]); await Promise.resolve(); });
+    await shows(() => field().value === JSON.stringify(eventData));
     expect(startable()).toBe(false);
   });
 
   it("changes nothing when the dialog was left without one", async () => {
     act(() => { get().setTrainingConfig("timesteps", 4); get().setTrainingConfig("event_data", APPLIED); });
-    await act(async () => { pick([]); await read(); });
+    await act(async () => { pick([]); await read([]); });
     expect([startable(), JSON.parse(field().value)]).toEqual([true, APPLIED]);
   });
 
   it("says why it cannot be read once it was written anew", async () => {
     const file = await onDisk("{}", true);
-    await act(async () => { pick([file]); await read(); });
+    await act(async () => { pick([file]); await Promise.resolve(); });
+    await shows(() => alert() !== null);
     await expect(file.text()).rejects.toThrow();
     const reason: unknown = await file.text().catch((error: unknown) => error);
     expect(alert()).toBe(reason instanceof Error ? reason.message : "no reason");
@@ -226,7 +245,7 @@ describe("a file with the event declaration", () => {
 
   it.each([["", false], [", nor does its failure", true]])("does not reach the field once something was typed%s", async (_name, changed) => {
     const file = await onDisk("{}", changed);
-    await act(async () => { pick([file]); write("typed later"); await read(); });
+    await act(async () => { pick([file]); write("typed later"); await read([file]); });
     expect([field().value, alert()]).toEqual(["typed later", null]);
   });
 });

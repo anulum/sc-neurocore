@@ -128,7 +128,7 @@ async function openWorkbench(): Promise<Workbench> {
     .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
   if (!row) throw new Error("The AdExNeuron row is missing.");
   act(() => { row.click(); });
-  await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { timeout: 20_000, interval: 100 })
+  await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { interval: 100 })
     .toBe("AdExNeuron");
   const heading = host.querySelector<HTMLElement>("#studio-title");
   if (heading === null) throw new Error("The workbench heading is missing.");
@@ -187,10 +187,10 @@ async function expectStillWatched(bench: Workbench): Promise<void> {
   const strip = (part: string) => bench.host.querySelector(`[data-testid="analysis-job-control-${part}"]`);
   // The page keeps a timer for its next question, so it never comes to rest here.
   const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
-  await expect.poll(async () => { await wait(); return strip("phase")?.getAttribute("data-phase"); }, { timeout: 15_000, interval: 100 })
+  await expect.poll(async () => { await wait(); return strip("phase")?.getAttribute("data-phase"); }, { interval: 100 })
     .toBe("unknown");
   const before = polls(bench.asked).length;
-  await expect.poll(async () => { await wait(); return polls(bench.asked).length; }, { timeout: 30_000, interval: 100 })
+  await expect.poll(async () => { await wait(); return polls(bench.asked).length; }, { interval: 100 })
     .toBeGreaterThanOrEqual(before + 2);
   expect(strip("phase")?.getAttribute("data-phase")).toBe("unknown");
   expect(strip("error")?.textContent)
@@ -231,6 +231,8 @@ async function serviceJobs(origin: string): Promise<{ job_id: string; status: st
  */
 async function idle(ms: number): Promise<void> {
   await act(async () => {
+    // What was held back arrives first, so that a timer the page sets on it runs out within the pause.
+    await dom.happyDOM.waitUntilComplete();
     await new Promise((resolve) => setTimeout(resolve, ms));
     await dom.happyDOM.waitUntilComplete();
   });
@@ -253,7 +255,7 @@ it("leaves a job alone once the workbench closes while its submission is answere
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("stops reading a job's status once the workbench closes during the first read", async () => {
   const bench = await openWorkbench();
@@ -269,7 +271,7 @@ it("stops reading a job's status once the workbench closes during the first read
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("stops reading a job's status once the workbench closes during a later read", async () => {
   const bench = await openWorkbench();
@@ -285,7 +287,7 @@ it("stops reading a job's status once the workbench closes during a later read",
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("keeps asking about a job whose service goes away between two reads, and says so", async () => {
   const bench = await openWorkbench();
@@ -302,7 +304,7 @@ it("keeps asking about a job whose service goes away between two reads, and says
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("submits once when the run control is pressed twice before the page redraws", async () => {
   const bench = await openWorkbench();
@@ -315,12 +317,12 @@ it("submits once when the run control is pressed twice before the page redraws",
     await expect.poll(async () => {
       await bench.settle();
       return get().fiResult?.analysis_metadata.status ?? null;
-    }, { timeout: 60_000, interval: 100 }).toBe("completed");
+    }, { interval: 100 }).toBe("completed");
     expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toHaveLength(1);
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("reports a submission that the stopped service never answers and reads no status", async () => {
   const bench = await openWorkbench();
@@ -331,7 +333,7 @@ it("reports a submission that the stopped service never answers and reads no sta
     await expect.poll(async () => {
       await bench.settle();
       return error()?.getAttribute("data-error-code") ?? null;
-    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
+    }, { interval: 100 }).not.toBeNull();
     await idle(1_500);
     expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toEqual([]);
     expect(polls(bench.requests)).toEqual([]);
@@ -340,7 +342,7 @@ it("reports a submission that the stopped service never answers and reads no sta
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("keeps asking about a job whose service goes away before the first read, and says so", async () => {
   const bench = await openWorkbench();
@@ -356,7 +358,7 @@ it("keeps asking about a job whose service goes away before the first read, and 
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it.each([["others", false], ["others and then the same again", true]] as const)("brings a sweep to the page only while its parameters are chosen: %s", async (_, same) => {
   const bench = await openWorkbench();
@@ -377,7 +379,12 @@ it.each([["others", false], ["others and then the same again", true]] as const)(
     if (same) choose(1, y);
     submission.release();
     await expect.poll(async () => { await bench.settle(); return (await serviceJobs(bench.server.origin)).map(job => job.status); },
-      { timeout: 120_000, interval: 200 }).toEqual(["completed"]);
+      { interval: 200 }).toEqual(["completed"]);
+    // The page learns of the end with its next question.
+    await expect.poll(async () => {
+      await bench.settle();
+      return bench.host.querySelector('[data-testid="analysis-job-control-phase"]')?.getAttribute("data-phase");
+    }, { interval: 100 }).toBe("completed");
     await idle(1_500);
     await bench.settle();
     expect([get().heatmapResult !== null, get().analysisExperimentKey !== null, get().heatmapExperimentKey !== null]).toEqual([same, same, same]);
@@ -385,7 +392,7 @@ it.each([["others", false], ["others and then the same again", true]] as const)(
   } finally {
     await bench.close();
   }
-}, 200_000);
+});
 
 it("shows a job that finished before its first status read and reads it only once", async () => {
   const bench = await openWorkbench();
@@ -395,20 +402,20 @@ it("shows a job that finished before its first status read and reads it only onc
     await submission.reached;
     // Ask the service itself, not the page, until the one job has finished.
     await expect.poll(async () => (await serviceJobs(bench.server.origin)).map(job => job.status),
-      { timeout: 60_000, interval: 100 }).toEqual(["completed"]);
+      { interval: 100 }).toEqual(["completed"]);
     const [job] = await serviceJobs(bench.server.origin);
     if (!job) throw new Error("The service lists no job.");
     submission.release();
     await expect.poll(async () => {
       await bench.settle();
       return get().fiResult?.analysis_metadata.status ?? null;
-    }, { timeout: 15_000, interval: 100 }).toBe("completed");
+    }, { interval: 100 }).toBe("completed");
     await idle(1_500);
     expect(polls(bench.requests)).toEqual([`GET /api/studio/jobs/${job.job_id} 200`]);
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 const liveApi = { submit: submitAnalysisJob, fetchJob: fetchStudioJobAtStatusRoute };
 const curve: AnalysisJobRequestBody = {
@@ -426,7 +433,7 @@ it("does not enqueue work when the submitting notification closes the session", 
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("does not start a status read when the receipt notification closes the session", async () => {
   const bench = await openWorkbench();
@@ -443,7 +450,7 @@ it("does not start a status read when the receipt notification closes the sessio
   } finally {
     await bench.close();
   }
-}, 110_000);
+});
 
 it("publishes nothing from a first status read answered after the session is disposed", async () => {
   const bench = await openWorkbench();
@@ -466,7 +473,7 @@ it("publishes nothing from a first status read answered after the session is dis
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("posts nothing and reads no status once the session is disposed", async () => {
   const bench = await openWorkbench();
@@ -484,7 +491,7 @@ it("posts nothing and reads no status once the session is disposed", async () =>
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("submits no second job while the first is still being read", async () => {
   const bench = await openWorkbench();
@@ -507,7 +514,7 @@ it("submits no second job while the first is still being read", async () => {
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("ignores a real payload refusal delivered after disposal", async () => {
   const bench = await openWorkbench();
@@ -527,7 +534,7 @@ it("ignores a real payload refusal delivered after disposal", async () => {
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("cancels further reads when the first running update closes the session", async () => {
   const bench = await openWorkbench();
@@ -549,7 +556,7 @@ it("cancels further reads when the first running update closes the session", asy
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("leaves no read scheduled when the first running update closes the session", async () => {
   const bench = await openWorkbench();
@@ -575,7 +582,7 @@ it("leaves no read scheduled when the first running update closes the session", 
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("ignores a failed status read after the workbench closes", async () => {
   const bench = await openWorkbench();
@@ -606,7 +613,7 @@ it("ignores a failed status read after the workbench closes", async () => {
     release.settle();
     await bench.close();
   }
-}, 110_000);
+});
 
 it("keeps an abort reason private when a caller cancels before sending an analysis", async () => {
   const bench = await openWorkbench();
@@ -630,4 +637,4 @@ it("keeps an abort reason private when a caller cancels before sending an analys
     session.dispose();
     await bench.close();
   }
-}, 110_000);
+});

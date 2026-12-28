@@ -25,7 +25,7 @@ beforeAll(async () => {
   dom.happyDOM.setURL(server.origin);
   // The header a browser sends by itself with a page's own requests.
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;

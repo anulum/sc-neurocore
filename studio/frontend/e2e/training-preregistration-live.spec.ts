@@ -47,7 +47,7 @@ async function trainWithCriterion(page: Page, metric: "val_accuracy" | "val_loss
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${start.job_id}`);
     return (await status.json() as { status: string }).status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
   return start.job_id;
 }
 
@@ -85,7 +85,7 @@ test("numbers typed with an exponent reach the run as they were typed", async ({
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${start.job_id}`);
     return (await status.json() as { status: string }).status;
-  }, { timeout: 120_000 }).toBe("completed");
+  }).toBe("completed");
 });
 
 test("a missed criterion is reported as missed and survives selecting the retained run", async ({ page }) => {

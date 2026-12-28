@@ -37,9 +37,9 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await get().loadModels();
-    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    await expect.poll(() => get().isSimulating).toBe(false);
     await get().selectModel("PerfectIntegratorNeuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("PerfectIntegratorNeuron");
+    await expect.poll(() => get().result?.model_name).toBe("PerfectIntegratorNeuron");
     settings.interceptor = {
       afterAsyncResponse: async ({ request, response }) => {
         const path = new URL(request.url).pathname;
@@ -57,7 +57,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     const script = () => host.querySelector('[data-testid="codegen-script"]')?.textContent;
     await act(async () => {
       generate.click();
-      await expect.poll(() => get().codeExperimentSha256, { timeout: 15_000 }).toMatch(/^[a-f0-9]{64}$/);
+      await expect.poll(() => get().codeExperimentSha256).toMatch(/^[a-f0-9]{64}$/);
     });
     const copy = () => host.querySelector<HTMLButtonElement>('[aria-label^="Copy the Python one-liner"]');
     const firstLine = get().codeOneliner;
@@ -69,7 +69,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     const prior = get().result;
     await act(async () => {
       rerun.click();
-      await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+      await expect.poll(() => get().isSimulating).toBe(false);
     });
     expect(get().result).not.toBe(prior);
     expect(get().result?.model_name).toBe("PerfectIntegratorNeuron");
@@ -95,7 +95,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     // The slider evaluation is debounced. Leaving as soon as the controls
     // appear can cancel the request before a user would see the kernel.
     await act(async () => {
-      await expect.poll(() => evaluationStatus, { timeout: 15_000 }).toBe(200);
+      await expect.poll(() => evaluationStatus).toBe(200);
       await dom.happyDOM.waitUntilComplete();
     });
     expect(panel.querySelectorAll("svg rect title")).toHaveLength(12);
@@ -123,7 +123,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     let earlier!: Promise<void>;
     await act(async () => {
       earlier = get().runCodegen();
-      await expect.poll(() => responses.length, { timeout: 15_000 }).toBe(2);
+      await expect.poll(() => responses.length).toBe(2);
     });
     await act(async () => {
       get().setCurrent(get().current + 1);
@@ -159,7 +159,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
       get().setCurrent(get().current + 1);
       await stale;
       // The edited current schedules another real run after code generation settles.
-      await expect.poll(() => get().result?.current_trace[0], { timeout: 20_000 }).toBe(get().current);
+      await expect.poll(() => get().result?.current_trace[0]).toBe(get().current);
       await dom.happyDOM.waitUntilComplete();
     });
     expect(responses).toEqual([200, 200, 200, 200]);
@@ -177,7 +177,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 95_000);
+});
 
 it("requires a fresh Sweep Y after its parameter moves to Sweep X", async () => {
   const server = await startCandidateTestServer();
@@ -196,9 +196,9 @@ it("requires a fresh Sweep Y after its parameter moves to Sweep X", async () => 
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await get().loadModels();
-    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    await expect.poll(() => get().isSimulating).toBe(false);
     await get().selectModel("Izhikevich2007Neuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("Izhikevich2007Neuron");
+    await expect.poll(() => get().result?.model_name).toBe("Izhikevich2007Neuron");
     act(() => { root.render(<App />); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     act(() => { get().setActiveTab("heatmap"); });
@@ -230,7 +230,7 @@ it("requires a fresh Sweep Y after its parameter moves to Sweep X", async () => 
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 95_000);
+});
 
 it("offers a catalogue seed once and centres the measured sweep on the active trial", async () => {
   const server = await startCandidateTestServer();
@@ -249,10 +249,10 @@ it("offers a catalogue seed once and centres the measured sweep on the active tr
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     await get().loadModels();
-    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    await expect.poll(() => get().isSimulating).toBe(false);
     useStudioStore.setState({ trial: "fresh" });
     await get().selectModel("PoissonNeuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("PoissonNeuron");
+    await expect.poll(() => get().result?.model_name).toBe("PoissonNeuron");
     const recorded = get().result?.experiment?.randomness.seed;
     if (typeof recorded !== "number") throw new Error("Expected a recorded Poisson seed");
     expect(get().seed).toBeNull();
@@ -275,8 +275,7 @@ it("offers a catalogue seed once and centres the measured sweep on the active tr
     const fresh = get().result;
     await act(async () => {
       get().setTrial("replay");
-      await expect.poll(() => get().result !== fresh && get().result?.experiment?.randomness.seed,
-        { timeout: 20_000 }).toBe(44257);
+      await expect.poll(() => get().result !== fresh && get().result?.experiment?.randomness.seed).toBe(44257);
     });
     await act(async () => { await get().runBifurcation(); });
     expect(get().error).toBeNull();
@@ -289,4 +288,4 @@ it("offers a catalogue seed once and centres the measured sweep on the active tr
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 95_000);
+});

@@ -16,7 +16,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { deleteProject, loadProject, saveProject } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
-import { hostTime } from "../hostTime";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { parseStudioJson } from "../studioJson";
 import { useStudioStore } from "./studio";
@@ -57,19 +56,19 @@ beforeAll(async () => {
       await held.gate;
     },
   };
-}, 90_000);
+});
 
 /** Wait until no run is under way or about to start. */
 async function settled(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 20 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 20 }).toBe(false);
 }
 
 beforeEach(() => {
   requests.length = 0;
   useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"], duration: 20 });
 });
-afterEach(async () => { await settled(); useStudioStore.setState(initial, true); }, 60_000);
+afterEach(async () => { await settled(); useStudioStore.setState(initial, true); });
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
@@ -164,7 +163,7 @@ describe("saving against a revision", () => {
     // Opened again, it is the same state.
     await get().loadProjectFromServer("stated-other");
     expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1, projectId: ids[1], stateSha256: digest });
-  }, 60_000);
+  });
 
   it("keeps a stale save's edit so that it can be branched, and branches it", async () => {
     await staleProject("stale");
@@ -182,7 +181,7 @@ describe("saving against a revision", () => {
     expect(get()).toMatchObject({ projectBranchMessage: `Kept as "${branch}".`, refusedEdits: [], projectSaveNotice: null });
     expect(get().serverProjects.map((project) => project.name)).toContain(branch);
     expect(await loadProject(branch)).toMatchObject({ state: { duration: 33, equations: ["dv/dt = -v"] } });
-  }, 60_000);
+  });
 
   it("branches what was submitted, through later edits, another project and a name already in use", async () => {
     await staleProject("submitted");
@@ -215,7 +214,7 @@ describe("saving against a revision", () => {
     ]);
     expect(offered()).toBeUndefined();
     expect(get().projectRevision).toMatchObject({ name: "opened-meanwhile", revision: 1 });
-  }, 60_000);
+  });
 
   it("leaves another project's conflict and an unrelated error alone when a busy project is saved after all", async () => {
     await get().saveProjectToServer("busy");
@@ -236,7 +235,7 @@ describe("saving against a revision", () => {
     expect(get().error).toBe("An unrelated simulation failed.");
     expect(get().projectSaveNotice).toBe(conflict);
     expect(offered()).toMatchObject({ name: "conflicting", baseRevision: 1 });
-  }, 90_000);
+  });
 
   it("keeps a refused edit when the name chosen instead is taken as well", async () => {
     await staleProject("first-name");
@@ -248,7 +247,7 @@ describe("saving against a revision", () => {
     expect(get().projectSaveNotice?.name).toBe("second-name");
     expect(get().projectSaveNotice?.message).toContain("Choose an unused project name");
     expect(offered()).toBe(pending);
-  }, 60_000);
+  });
 
   it("says why a refused edit was not kept while another process holds the new name, and keeps it when asked again", async () => {
     await staleProject("kept-late");
@@ -264,7 +263,7 @@ describe("saving against a revision", () => {
     expect(projectBranchMessage).toMatch(/^another writer held workspace 'kept-late-mine' /);
     await keep("kept-late-mine");
     expect(get()).toMatchObject({ projectBranchMessage: 'Kept as "kept-late-mine".', refusedEdits: [] });
-  }, hostTime(90_000));
+  });
 
   it("replaces the advice to retry when the retry meets a storage that fails", async () => {
     await get().saveProjectToServer("before-the-failure");
@@ -277,7 +276,7 @@ describe("saving against a revision", () => {
     await get().saveProjectToServer("unwritable");
     expect(get().projectSaveNotice).toBeNull();
     expect(get().error).toBe(await refusalOf(() => saveProject("unwritable", {})));
-  }, 90_000);
+  });
 
   it.each([409, 503])("clears its own %i notice when the project is saved after all, and leaves the edit it has not saved", async (status) => {
     const name = `cleared-${String(status)}`;
@@ -294,7 +293,7 @@ describe("saving against a revision", () => {
     await get().saveProjectToServer(name);
     expect(get()).toMatchObject({ projectSaveNotice: null, error: "A job failed.", projectRevision: { name, revision: 3 } });
     expect(get().refusedEdits).toEqual(refusedEdits);
-  }, 90_000);
+  });
 
   it.each([409, 503])("keeps a later %i refusal when an older save succeeds", async (status) => {
     const name = `later-${String(status)}`;
@@ -322,7 +321,7 @@ describe("saving against a revision", () => {
     // What it saved is neither the edit refused before it nor the one refused after it.
     expect(refusedEdits).toHaveLength(status === 409 ? 2 : 0);
     expect(get().refusedEdits).toEqual(refusedEdits);
-  }, 90_000);
+  });
 
   it("lists a save that completes after another project was opened, and leaves that project open", async () => {
     await saveProject("opened-during-a-save", { sourceMode: "ode", equations: ["dv/dt = -v"], duration: 25 });
@@ -336,7 +335,7 @@ describe("saving against a revision", () => {
       projectRevision: { name: "opened-during-a-save", revision: 1 }, projectSaveResult: null, duration: 25, error: null,
     });
     expect(get().serverProjects.map((project) => project.name)).toContain("left-behind");
-  }, 60_000);
+  });
 
   it("keeps the project saved last open when an earlier save is answered after it", async () => {
     const answer = holdAnswer(SAVE);
@@ -356,7 +355,7 @@ describe("saving against a revision", () => {
     expect(await loadProject("saved-first")).toMatchObject({ state: { duration: 20 } });
     await get().saveProjectToServer("saved-last");
     expect(get().projectRevision).toMatchObject({ name: "saved-last", revision: 2 });
-  }, 60_000);
+  });
 
   it("branches nothing when no edit was refused", async () => {
     await keep();
@@ -388,7 +387,7 @@ describe("saving against a revision", () => {
     expect(get()).toMatchObject({ projectBranchMessage: `Kept as "${copy}".`, refusedEdits: [], keepingRefusedEdit: false });
     expect(await loadProject(copy)).toMatchObject({ revision: 1, state: { duration: 33 } });
     if (replaced) expect(await loadProject(name)).toMatchObject({ revision: 1, state: { duration: 5 } });
-  }, 60_000);
+  });
 });
 
 describe("a name that another project has taken", () => {
@@ -423,7 +422,7 @@ describe("a name that another project has taken", () => {
     expect(get().projectRevision?.projectId).not.toBe(mine?.projectId);
     expect(await get().saveProjectToServer("taken-over")).toBeNull();
     expect(get().projectRevision).toMatchObject({ name: "taken-over", revision: 2 });
-  }, 90_000);
+  });
 
   it("keeps an edit that was refused earlier when a later save finds the name taken", async () => {
     await staleProject("taken-later");
@@ -433,7 +432,7 @@ describe("a name that another project has taken", () => {
     await replace("taken-later");
     await get().saveProjectToServer("taken-later");
     expect(offered()).toBe(pending);
-  }, 60_000);
+  });
 
   it("is not deleted from a list that showed the project before it, and the list shows the new one", async () => {
     await get().saveProjectToServer("taken-listed");
@@ -458,7 +457,7 @@ describe("a name that another project has taken", () => {
     await get().deleteServerProject("taken-listed", after?.project_id ?? null);
     expect(get().error).toMatch(/not found/i);
     expect(listed()).toBeUndefined();
-  }, 60_000);
+  });
 });
 
 describe("deleting a project", () => {
@@ -473,7 +472,7 @@ describe("deleting a project", () => {
     expect(get().error).toMatch(/^another writer held workspace 'held' /);
     expect(get().serverProjects).toBe(listed);
     expect(asked("GET /api/project/list")).toHaveLength(lists);
-  }, hostTime(90_000));
+  });
 });
 
 describe("opening a project", () => {
@@ -491,7 +490,7 @@ describe("opening a project", () => {
     expect(get()).toMatchObject({ duration: 30, projectRevision: { name: "restored", revision: 2 } });
     expect(asked("GET /api/project/load/restored?revision=1")).toHaveLength(1);
     expect(asked("GET /api/project/load/restored")).toHaveLength(1);
-  }, 60_000);
+  });
 
   it("reports a project the service does not hold, and runs nothing", async () => {
     const refusal = await refusalOf(() => loadProject("never-saved"));
@@ -499,7 +498,7 @@ describe("opening a project", () => {
     await settled();
     expect(get()).toMatchObject({ error: refusal, duration: 20, projectRevision: null });
     expect(asked("POST /api/simulate")).toEqual([]);
-  }, 60_000);
+  });
 
   it("keeps the project opened last when an older request fails after it", async () => {
     await get().saveProjectToServer("present");
@@ -513,7 +512,7 @@ describe("opening a project", () => {
     await settled();
     expect(get()).toMatchObject({ projectRevision: { name: "present", revision: 1 }, duration: 20, error: null });
     expect(asked("POST /api/simulate")).toHaveLength(1);
-  }, 60_000);
+  });
 });
 
 describe("listing the projects", () => {
@@ -534,7 +533,7 @@ describe("listing the projects", () => {
     await get().listServerProjects();
     expect(get().serverProjectsError).toBeNull();
     expect(get().serverProjects.map((project) => project.name)).toContain("unlisted");
-  }, 60_000);
+  });
 
   it("keeps a newer list free of an older request's failure", async () => {
     await get().saveProjectToServer("listed-again");
@@ -548,7 +547,7 @@ describe("listing the projects", () => {
     await older;
     expect(get().serverProjectsError).toBeNull();
     expect(get().serverProjects).toBe(newer);
-  }, 60_000);
+  });
 });
 
 it.each(["success", "conflict"] as const)("keeps the refused edit of another work when an older branch ends in %s", async (outcome) => {
@@ -570,4 +569,4 @@ it.each(["success", "conflict"] as const)("keeps the refused edit of another wor
   expect(get().refusedEdits).toEqual(outcome === "success" ? [second] : [first, second]);
   expect(get().projectBranchMessage).toContain(outcome === "success" ? `Kept as "${name}-copy".` : "unused name");
   expect(get().keepingRefusedEdit).toBe(false);
-}, 60_000);
+});

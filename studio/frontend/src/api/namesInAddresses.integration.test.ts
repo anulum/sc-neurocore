@@ -47,7 +47,7 @@ beforeAll(async () => {
     },
   };
   setStudioAuthToken((await loginStudioBrowserUser("alice", password)).access_token);
-}, 65_000);
+});
 
 beforeEach(() => { requests.length = 0; });
 
@@ -92,7 +92,7 @@ describe("a project whose name would mean something else in an address", () => {
     expect(deleted?.name).toBe(name);
     expect(await restoreProject(deleted?.token ?? "")).toEqual({ restored: name, revision: 2, project_id: identity });
     expect(await loadProject(name)).toMatchObject({ name, revision: 2, state: { duration: 20 } });
-  }, 60_000);
+  });
 });
 
 describe("a name the service does not know", () => {

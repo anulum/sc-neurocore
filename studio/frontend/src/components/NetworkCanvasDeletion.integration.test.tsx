@@ -21,7 +21,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
-import { hostTime } from "../hostTime";
 import { useStudioStore } from "../stores/studio";
 import KeyboardHelp from "./KeyboardHelp";
 import NetworkCanvas from "./NetworkCanvas";
@@ -91,7 +90,7 @@ beforeAll(async () => {
   settings.requestHeaders = [
     { url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } },
   ];
-}, 90_000);
+});
 
 beforeEach(async () => {
   for (const kind of ["excitatory", "inhibitory", "excitatory"] as const) await get().addPopulation(kind);
@@ -108,13 +107,13 @@ beforeEach(async () => {
   // The page asks for the list of models as it opens; no case is to end while that answer is still on its way.
   await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   expect(get().graphModels).not.toEqual([]);
-}, 60_000);
+});
 
 afterEach(async () => {
   await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = headers;
@@ -138,14 +137,17 @@ describe("a frame drawn on the network canvas", () => {
     await act(async () => {
       point("pointerdown", 1);
       point("pointermove", 40);
-      // The canvas moves under a frame at its border until the button is let go, so all of it is one step for React.
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
+      // The canvas moves under a frame at its border with every drawing until the button is let go, so all of it is one
+      // step for React.
+      for (let drawing = 0; drawing < 20; drawing += 1) {
+        await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      }
       point("pointerup", 40);
     });
     await shift("keyup");
     expect([...get().selectedPopulationIds].sort()).toEqual([...ids].sort());
     expect(get().selectedProjectionId).toBeNull();
-  }, hostTime(60_000));
+  });
 });
 
 describe("the delete key on the network canvas", () => {
@@ -159,7 +161,7 @@ describe("the delete key on the network canvas", () => {
     expect(network()).toEqual(before);
     await click("Redo the last undone graph edit");
     expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
-  }, 60_000);
+  });
 
   it("takes several chosen populations as one edit", async () => {
     const before = network(), steps = get().graphHistory.past.length;
@@ -181,7 +183,7 @@ describe("the delete key on the network canvas", () => {
     expect(network()).toEqual(before);
     await click("Redo the last undone graph edit");
     expect(left()).toEqual({ populations: [0], projections: [] });
-  }, 60_000);
+  });
 
   it.each(["Backspace", "Delete"])("takes a chosen projection alone by %s, and one step back returns it", async (key) => {
     const before = network(), steps = get().graphHistory.past.length;
@@ -194,7 +196,7 @@ describe("the delete key on the network canvas", () => {
     expect(network()).toEqual(before);
     await press(host, key);
     expect(network()).toEqual(before);
-  }, 60_000);
+  });
 
   it("lets go of a projection when a population is chosen instead", async () => {
     await act(async () => { get().selectProjection(get().graphProjections[0]?.id ?? ""); await Promise.resolve(); });
@@ -202,7 +204,7 @@ describe("the delete key on the network canvas", () => {
     expect(get().selectedProjectionId).toBeNull();
     await press(nodeOf(2), "Delete");
     expect(left()).toEqual({ populations: [0, 1], projections: [[0, 1]] });
-  }, 60_000);
+  });
 
   it("takes nothing while a dialogue is open, and the choice once it is closed", async () => {
     const before = network(), history = get().graphHistory;
@@ -219,7 +221,7 @@ describe("the delete key on the network canvas", () => {
     expect(dialogue.open).toBe(false);
     await press(nodeOf(1), "Backspace");
     expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
-  }, 60_000);
+  });
 
   it("takes nothing while the table stands in for the canvas, and the choice once it is back", async () => {
     const before = network(), history = get().graphHistory;
@@ -234,12 +236,12 @@ describe("the delete key on the network canvas", () => {
     await act(async () => { toggle.click(); await Promise.resolve(); });
     await press(nodeOf(1), "Backspace");
     expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
-  }, 60_000);
+  });
 
   it("leaves the network and its history as they are when nothing is chosen", async () => {
     const before = network(), history = get().graphHistory;
     await press(nodeOf(1), "Backspace");
     expect(network()).toEqual(before);
     expect(get().graphHistory).toBe(history);
-  }, 60_000);
+  });
 });

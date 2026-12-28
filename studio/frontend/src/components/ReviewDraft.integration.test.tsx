@@ -149,7 +149,7 @@ async function breakingLine(): Promise<{ origin: string; nameItself: (itself: bo
 async function openAgain(): Promise<void> {
   const before = useStudioStore.getState().projectRevision;
   button("Open revision 2 again")?.click();
-  await expect.poll(() => useStudioStore.getState().projectRevision, { timeout: 20_000 }).not.toBe(before);
+  await expect.poll(() => useStudioStore.getState().projectRevision).not.toBe(before);
   expect(useStudioStore.getState().projectRevision).toMatchObject({ name, revision: 2 });
 }
 
@@ -175,7 +175,7 @@ beforeAll(async () => {
       await act?.();
     },
   };
-}, 90_000);
+});
 
 beforeEach(async () => {
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -186,17 +186,17 @@ beforeEach(async () => {
   look();
   await expect.poll(() => host.textContent).toContain("No comments on this revision yet.");
   sent = 0;
-}, 60_000);
+});
 
 afterEach(async () => {
   whenAnswered = null;
   // A project that was opened is run at once.
-  await expect.poll(() => useStudioStore.getState().isSimulating || useStudioStore.getState().simulationQueued, { timeout: 40_000 }).toBe(false);
+  await expect.poll(() => useStudioStore.getState().isSimulating || useStudioStore.getState().simulationQueued).toBe(false);
   await dom.happyDOM.waitUntilComplete();
   lookAway();
   host.remove();
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;
@@ -229,7 +229,7 @@ describe("a comment that is being written", () => {
     useStudioStore.setState({ projectRevision: first });
     await expect.poll(() => button("Add reply")?.disabled).toBe(false);
     expect(field().value).toBe("Because of the slow variable");
-  }, 60_000);
+  });
 
   it("is not changed while it is on its way, and its answer finds the view that was opened again meanwhile", async () => {
     await write("Sent and left");
@@ -238,7 +238,7 @@ describe("a comment that is being written", () => {
     let arrived = false;
     whenAnswered = () => { arrived = true; return held; };
     button("Add comment")?.click();
-    await expect.poll(() => arrived, { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => arrived).toBe(true);
     lookAway();
     look();
     await expect.poll(shown).toEqual(["Sent and left"]);
@@ -252,7 +252,7 @@ describe("a comment that is being written", () => {
     await expect.poll(() => button("Reply")?.disabled).toBe(false);
     expect(await stored()).toEqual(["Sent and left"]);
     expect(alerts()).toEqual([]);
-  }, 60_000);
+  });
 
   it("that was refused while another revision was open is found again on its own, with the reason", async () => {
     await write("x".repeat(4001));
@@ -261,7 +261,7 @@ describe("a comment that is being written", () => {
     let arrived = false;
     whenAnswered = () => { arrived = true; return held; };
     button("Add comment")?.click();
-    await expect.poll(() => arrived, { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => arrived).toBe(true);
     const first = useStudioStore.getState().projectRevision;
     open(await saveProject(name, { duration: 120 }, 1));
     await expect.poll(() => host.querySelector("h2")?.textContent).toContain("revision 2");
@@ -272,7 +272,7 @@ describe("a comment that is being written", () => {
     useStudioStore.setState({ projectRevision: first });
     await expect.poll(alerts).toEqual(["The comment was not saved: a comment holds 1 to 4000 characters"]);
     expect(field().value).toHaveLength(4001);
-  }, 60_000);
+  });
 
   it("does not become a reply for good: the choice can be taken back, and the words stay", async () => {
     await addReviewComment(name, 1, "Why 120 ms?", null);
@@ -287,7 +287,7 @@ describe("a comment that is being written", () => {
     button("Add comment")?.click();
     await expect.poll(shown).toEqual(["Why 120 ms?", "In general"]);
     expect((await listReviewComments(name, 1)).comments.map(({ reply_to }) => reply_to)).toEqual([null, null]);
-  }, 60_000);
+  });
 
   it("does not exist without a revision that is open", async () => {
     useStudioStore.setState({ projectRevision: null });
@@ -304,7 +304,7 @@ describe("what became of a comment", () => {
     await write("Saved, but not shown");
     whenAnswered = () => { dom.happyDOM.setURL(gone); };
     button("Add comment")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([expect.stringMatching(/^Comment saved\. Could not refresh the discussion: \S/)]);
+    await expect.poll(alerts).toEqual([expect.stringMatching(/^Comment saved\. Could not refresh the discussion: \S/)]);
     expect(field().value).toBe("");
     expect(host.textContent).not.toContain("No comments");
     button("Retry")?.click();
@@ -317,7 +317,7 @@ describe("what became of a comment", () => {
     expect(alerts()).toEqual([]);
     expect(button("Retry")).toBeUndefined();
     expect([sent, await stored()]).toEqual([1, ["Saved, but not shown"]]);
-  }, 60_000);
+  });
 
   it.each([
     ["at once", false],
@@ -328,7 +328,7 @@ describe("what became of a comment", () => {
       dom.happyDOM.setURL(line.origin);
       await write("Stored, but nobody said so");
       button("Add comment")?.click();
-      await expect.poll(alerts, { timeout: 10_000 }).toEqual([expect.stringMatching(/^It is not known whether the comment was saved: no answer came/)]);
+      await expect.poll(alerts).toEqual([expect.stringMatching(/^It is not known whether the comment was saved: no answer came/)]);
       expect([await stored(), field().value]).toEqual([["Stored, but nobody said so"], "Stored, but nobody said so"]);
       if (readFirst) {
         button("Retry")?.click();
@@ -348,7 +348,7 @@ describe("what became of a comment", () => {
     } finally {
       await line.close();
     }
-  }, 60_000);
+  });
 
   it("stays unknown when the service refuses the second sending before it looks for the first", async () => {
     const line = await breakingLine();
@@ -356,11 +356,11 @@ describe("what became of a comment", () => {
       dom.happyDOM.setURL(line.origin);
       await write("Stored, but nobody said so");
       button("Add comment")?.click();
-      await expect.poll(alerts, { timeout: 10_000 }).toEqual([expect.stringMatching(/no answer came/)]);
+      await expect.poll(alerts).toEqual([expect.stringMatching(/no answer came/)]);
       // To a page at an address that it does not know the service refuses to write anything.
       line.nameItself(true);
       button("Add comment")?.click();
-      await expect.poll(alerts, { timeout: 10_000 })
+      await expect.poll(alerts)
         .toEqual([expect.stringMatching(/^It is not known whether the comment was saved: the service did not look for it \(.+\)\. Send it again as it is/)]);
       line.nameItself(false);
       expect(button("Add comment")?.disabled).toBe(false);
@@ -370,21 +370,21 @@ describe("what became of a comment", () => {
     } finally {
       await line.close();
     }
-  }, 60_000);
+  });
 
   it("whose answer never came is not known, and a changed one is sent only after the discussion was read", async () => {
     await write("Is it there?");
     dom.happyDOM.setURL(gone);
     button("Add comment")?.click();
     const unknown = expect.stringMatching(/^It is not known whether the comment was saved: no answer came \(.+\)\. Send it again as it is, and it is stored only once\. Choose Retry to read the discussion before you change it\.$/) as string;
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([unknown]);
+    await expect.poll(alerts).toEqual([unknown]);
     expect([field().value, button("Add comment")?.disabled]).toEqual(["Is it there?", false]);
     // With a word more it is another comment, which would stand beside the first one.
     await write("Is it there? I ask again");
     expect(button("Add comment")?.disabled).toBe(true);
     await useStudioStore.getState().sendReviewComment();
     button("Retry")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([expect.stringMatching(/^The discussion could not be loaded: \S/), unknown]);
+    await expect.poll(alerts).toEqual([expect.stringMatching(/^The discussion could not be loaded: \S/), unknown]);
     expect([sent, button("Add comment")?.disabled]).toEqual([1, true]);
 
     dom.happyDOM.setURL(server?.origin ?? "");
@@ -395,18 +395,18 @@ describe("what became of a comment", () => {
     button("Add comment")?.click();
     await expect.poll(shown).toEqual(["Is it there? I ask again"]);
     expect([sent, await stored()]).toEqual([2, ["Is it there? I ask again"]]);
-  }, 60_000);
+  });
 
   it("that was refused is said with the reason of the service, and it stays to be corrected", async () => {
     await write("x".repeat(4001));
     button("Add comment")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual(["The comment was not saved: a comment holds 1 to 4000 characters"]);
+    await expect.poll(alerts).toEqual(["The comment was not saved: a comment holds 1 to 4000 characters"]);
     expect([field().value.length, button("Add comment")?.disabled, button("Retry")]).toEqual([4001, false, undefined]);
     await write("Shorter");
     button("Add comment")?.click();
     await expect.poll(shown).toEqual(["Shorter"]);
     expect([alerts(), await stored()]).toEqual([[], ["Shorter"]]);
-  }, 60_000);
+  });
 
   it("is told to nobody once the person who sent it has signed out", async () => {
     await write("Sent and gone");
@@ -420,7 +420,7 @@ describe("what became of a comment", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(useStudioStore.getState().reviewDrafts).toEqual({});
     expect(await stored()).toEqual(["Sent and gone"]);
-  }, 60_000);
+  });
 
   it("is told to the person who sent it, and not to one who signed in since", async () => {
     await write("From the first person");
@@ -431,7 +431,7 @@ describe("what became of a comment", () => {
     await dom.happyDOM.waitUntilComplete();
     expect(field().value).toBe("From the next person");
     expect(await stored()).toEqual(["From the first person"]);
-  }, 60_000);
+  });
 });
 
 describe("a discussion", () => {
@@ -440,7 +440,7 @@ describe("a discussion", () => {
     lookAway();
     dom.happyDOM.setURL(gone);
     look();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([expect.stringMatching(/^The discussion could not be loaded: \S/)]);
+    await expect.poll(alerts).toEqual([expect.stringMatching(/^The discussion could not be loaded: \S/)]);
     expect(host.textContent).not.toContain("No comments");
     await write("Written all the same");
     expect(button("Add comment")?.disabled).toBe(true);
@@ -448,18 +448,18 @@ describe("a discussion", () => {
     button("Retry")?.click();
     await expect.poll(shown).toEqual(["Said before"]);
     expect([alerts(), field().value, button("Add comment")?.disabled]).toEqual([[], "Written all the same", false]);
-  }, 60_000);
+  });
 
   it("that is damaged is refused with the line of the damage, and is not an empty one", async () => {
     await addReviewComment(name, 1, "Sound", null);
     await appendFile(join(server?.root ?? "", "projects", name, "review.jsonl"), '{"comment_id": "half');
     lookAway();
     look();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([
+    await expect.poll(alerts).toEqual([
       "The discussion could not be loaded: line 2 of review.jsonl holds no complete comment. No comment was shown or added, and the file is unchanged.",
     ]);
     expect(host.textContent).not.toContain("No comments");
-  }, 60_000);
+  });
 
   it("on a state that the revision no longer has is shown without a reply, and a reply begun before is refused and kept", async () => {
     open(await saveProject(name, { duration: 120 }, 1));
@@ -471,7 +471,7 @@ describe("a discussion", () => {
     await write("Because of the slow variable");
     await changeRevision();
     button("Add reply")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([CHANGED]);
+    await expect.poll(alerts).toEqual([CHANGED]);
     expect(field().value).toBe("Because of the slow variable");
 
     lookAway();
@@ -480,7 +480,7 @@ describe("a discussion", () => {
     expect(shown()).toEqual(["Why 120 ms?"]);
     expect(button("Reply")).toBeUndefined();
     expect(field().value).toBe("Because of the slow variable");
-  }, 60_000);
+  });
 });
 
 describe("a comment on a revision whose file was changed by hand", () => {
@@ -495,7 +495,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     await changeRevision("as read", "as repaired");
     await write("I agree with what I read");
     button("Add comment")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([CHANGED]);
+    await expect.poll(alerts).toEqual([CHANGED]);
     expect([field().value, await stored(2)]).toEqual(["I agree with what I read", []]);
     expect(host.textContent).toContain("This replaces the work on the page. What you wrote here stays.");
 
@@ -515,7 +515,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     const { comments } = await listReviewComments(name, 2);
     expect(comments).toMatchObject([{ body: "I agree with what I read", revision_status: "matches" }]);
     expect(comments[0]?.state_sha256).toBe(useStudioStore.getState().projectRevision?.stateSha256);
-  }, 90_000);
+  });
 
   it("is refused too when it follows others, and those on the state that is open stay marked for what they are", async () => {
     await write("On what I read");
@@ -527,7 +527,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     await addReviewComment(name, 2, "On the repair", null);
     await write("And another thing");
     button("Add comment")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([CHANGED]);
+    await expect.poll(alerts).toEqual([CHANGED]);
     expect(await stored(2)).toEqual(["On what I read", "On the repair"]);
 
     // Read again without opening the revision, neither comment can be answered from here.
@@ -544,7 +544,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     await expect.poll(() => host.querySelectorAll("li button")).toHaveLength(1);
     expect(host.querySelector("li button")?.getAttribute("aria-label")).toContain("On the repair");
     expect([field().value, alerts()]).toEqual(["And another thing", []]);
-  }, 90_000);
+  });
 
   it("cannot answer what was said about the former state, and says so until the reply is taken back", async () => {
     await addReviewComment(name, 2, "Why 120 ms?", null);
@@ -555,7 +555,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     await write("Because of the slow variable");
     await changeRevision("as read", "as repaired");
     button("Add reply")?.click();
-    await expect.poll(alerts, { timeout: 10_000 }).toEqual([CHANGED]);
+    await expect.poll(alerts).toEqual([CHANGED]);
     expect(host.textContent).not.toContain("is about a former state");
 
     await openAgain();
@@ -568,7 +568,7 @@ describe("a comment on a revision whose file was changed by hand", () => {
     button("Add comment")?.click();
     await expect.poll(shown).toEqual(["Why 120 ms?", "Because of the slow variable"]);
     expect((await listReviewComments(name, 2)).comments.map(({ reply_to }) => reply_to)).toEqual([null, null]);
-  }, 90_000);
+  });
 
   it("is compared with nothing when the service did not say which state was opened", async () => {
     const pointer = useStudioStore.getState().projectRevision;
@@ -580,5 +580,5 @@ describe("a comment on a revision whose file was changed by hand", () => {
     button("Add comment")?.click();
     await expect.poll(shown).toEqual(["From a page that was told no digest"]);
     expect([alerts(), button("Reply") === undefined]).toEqual([[], false]);
-  }, 60_000);
+  });
 });

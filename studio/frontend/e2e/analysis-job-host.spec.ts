@@ -7,8 +7,6 @@
 // SC-NeuroCore — App analysis-job-host browser contract, on the real surface
 import { expect, test, type Page } from "@playwright/test";
 
-test.setTimeout(60_000);
-
 interface ApiMockSequence {
   sequence: object[];
 }
@@ -293,7 +291,6 @@ test("App mounts analysis-job-host and completes async fi_curve job", async ({ p
   await page.getByRole("tab", { name: "Sensitivity" }).click();
   await expect(page.getByTestId("analysis-job-control-selection")).toContainText(
     "sensitivity",
-    { timeout: 5_000 },
   );
 
   // Return to the f-I curve tab.
@@ -306,11 +303,8 @@ test("App mounts analysis-job-host and completes async fi_curve job", async ({ p
 
   await expect(page.getByTestId("analysis-job-control-phase")).toContainText(
     /pending|running|completed/i,
-    { timeout: 10_000 },
   );
-  await expect(page.getByTestId("analysis-job-control-completed-summary")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByTestId("analysis-job-control-completed-summary")).toBeVisible();
   await expect(page.getByTestId("analysis-job-meta-type")).toHaveText("fi_curve");
   await expect(page.getByTestId("analysis-job-meta-status")).toHaveText("completed");
 

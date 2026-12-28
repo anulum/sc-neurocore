@@ -15,6 +15,7 @@ import {
   validateAnalysisPollRecord,
 } from "./analysisJobRecordValidation";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
+import { hostTime } from "./hostTime";
 
 let studio: CandidateTestServer | undefined;
 let receipt: Record<string, unknown> = {};
@@ -61,14 +62,16 @@ beforeAll(async () => {
   });
   const route = receipt.status_route;
   if (typeof route !== "string") throw new Error("The receipt names no status route.");
-  for (let attempt = 0; attempt < 600; attempt += 1) {
+  const deadline = Date.now() + hostTime(120_000);
+  for (;;) {
     const record = await serviceJson(route);
     records.push(record);
     if (record.status !== "pending" && record.status !== "running") break;
+    if (Date.now() > deadline) throw new Error("The f-I job has not ended; it still waits or runs.");
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-}, 60_000);
-afterAll(async () => { await studio?.stop(); }, 10_000);
+});
+afterAll(async () => { await studio?.stop(); });
 
 /**
  * A copy of a real value with one field replaced or removed.

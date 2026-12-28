@@ -92,7 +92,7 @@ beforeAll(async () => {
       await hold.gate;
     },
   };
-}, 120_000);
+});
 
 beforeEach(() => {
   requests.length = 0;
@@ -115,7 +115,7 @@ afterEach(async () => {
   setStudioAuthToken(own);
   for (const upload of left) await fetch(`${UPLOADS}/${upload}`, { method: "DELETE", headers: authHeaders() });
   host.remove();
-}, 60_000);
+});
 
 afterAll(async () => {
   setStudioAuthToken(null);
@@ -124,11 +124,11 @@ afterAll(async () => {
   settings.requestHeaders = headers;
   settings.interceptor = interceptor;
   await stopServer?.();
-}, 60_000);
+});
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */
 async function shows(seen: () => boolean): Promise<void> {
-  await expect.poll(seen, { timeout: 60_000, interval: 10 }).toBe(true);
+  await expect.poll(seen, { interval: 10 }).toBe(true);
 }
 
 /** Open the panel, and wait until the service has said which formats and codecs it has. */
@@ -339,7 +339,7 @@ describe("a recording", () => {
     press("Download verified recording");
     await shows(() => saved.length === 2);
     expect(saved[1]?.name).toBe("recording.npz");
-  }, 240_000);
+  });
 
   it("is compressed by the chosen variant, not by the first of its codec", async () => {
     await open();
@@ -352,7 +352,7 @@ describe("a recording", () => {
     expect((await record()).result).toMatchObject({ codec: "waveform", variant: "lossless" });
     // Only an inspection widens the choice of codecs.
     expect(choices("Family")).toEqual(families("numeric_waveform"));
-  }, 120_000);
+  });
 
   it("of broken numbers is offered no codec for integers, also after its inspection", async () => {
     await open();
@@ -360,7 +360,7 @@ describe("a recording", () => {
     press("Inspect");
     await shows(() => status() === "Recording inspected.");
     expect(choices("Family")).toEqual(families("numeric_waveform"));
-  }, 60_000);
+  });
 
   it("without a known shape needs one, and keeps only the choices of its own format", async () => {
     await open();
@@ -427,7 +427,7 @@ describe("a recording", () => {
     await shows(() => field("Format")?.value === "wav");
     expect(choices("Family")).toEqual(families("numeric_waveform", "int16_waveform"));
     expect(field("Sample rate (Hz)")).toBeNull();
-  }, 120_000);
+  });
 
   it.each([
     ["csv", "sample,channel\n0,0\n4,1\n", "The events of the CSV must be sorted, unique and inside the given rows and channels."],
@@ -447,7 +447,7 @@ describe("a recording", () => {
     expect(await record()).toMatchObject({ status: "failed", result: null });
     expect(receipt()).toBeNull();
     expect(status()).toBe("");
-  }, 120_000);
+  });
 
   it.each([
     ["slog", "Spike Log inspection", "log.slog"], ["nwb", "NWB Units processing", "units.nwb"],
@@ -468,6 +468,7 @@ describe("a recording", () => {
     expect(alerts()).toEqual([`${what} is unavailable in this Studio installation.`]);
     expect(usable("Inspect")).toBe(false);
     button("Inspect").click();
+    await dom.happyDOM.waitUntilComplete();
     expect(asked(OPEN)).toBe(0);
   });
 
@@ -481,8 +482,8 @@ describe("a recording", () => {
     expect(refused.error).toMatch(/\S/);
     expect(alerts()).toEqual([refused.error]);
     expect(status()).toBe("");
-    await expect.poll(uploadIsGone, { timeout: 30_000, interval: 50 }).toBe(true);
-  }, 90_000);
+    await expect.poll(uploadIsGone, { interval: 50 }).toBe(true);
+  });
 
   it("whose upload the service gave up before the job was submitted is refused, and the page says it", async () => {
     await open();
@@ -504,7 +505,7 @@ describe("a recording", () => {
     press("Inspect");
     await shows(() => alerts().length === 0);
     await shows(() => status() === "Recording inspected.");
-  }, 90_000);
+  });
 });
 
 describe("the list of formats and codecs", () => {
@@ -519,24 +520,24 @@ describe("the list of formats and codecs", () => {
     await shows(() => alerts().length > 0);
     expect(alerts()).toEqual([expect.stringMatching(/^(?!NetworkError: ).*ECONNREFUSED/)]);
     expect(host.querySelector("fieldset")?.disabled).toBe(true);
-  }, 90_000);
+  });
 
   it("is asked for no longer once the reader has left", async () => {
     listed = null;
     root?.render(<RecordingsPanel />);
-    await expect.poll(() => listed, { timeout: 30_000, interval: 1 }).not.toBeNull();
+    await expect.poll(() => listed, { interval: 1 }).not.toBeNull();
     const asking = listed;
     root?.unmount();
     root = null;
     expect(asking).toMatchObject({ signal: { aborted: true } });
-  }, 60_000);
+  });
 
   it("asked for twice by a page that starts twice leaves no error of the first request", async () => {
     root?.render(<StrictMode><RecordingsPanel /></StrictMode>);
     await shows(() => host.querySelector("fieldset")?.disabled === false);
     expect(requests).toEqual(["GET /api/recordings/catalogue", "GET /api/recordings/catalogue"]);
     expect(alerts()).toEqual([]);
-  }, 90_000);
+  });
 });
 
 /*
@@ -586,12 +587,12 @@ describe("a service of another make", () => {
       expect(alerts()).toEqual(["Recording job failed."]);
       expect(status()).toBe("");
       expect(receipt()).toBeNull();
-      await expect.poll(() => asked(RELEASE), { timeout: 30_000, interval: 20 }).toBe(1);
+      await expect.poll(() => asked(RELEASE), { interval: 20 }).toBe(1);
     } finally {
       dom.happyDOM.setURL(server.origin);
       await new Promise((resolve) => { other.close(resolve); other.closeAllConnections(); });
     }
-  }, 90_000);
+  });
 });
 
 describe("cancelling", () => {
@@ -617,10 +618,10 @@ describe("cancelling", () => {
     expect(alerts()).toEqual([]);
     expect(find("Cancel")).toBeUndefined();
     expect(usable("Inspect")).toBe(true);
-    await expect.poll(uploadIsGone, { timeout: 30_000, interval: 50 }).toBe(true);
+    await expect.poll(uploadIsGone, { interval: 50 }).toBe(true);
     expect(asked(SUBMIT)).toBe(0);
     expect(asked(CANCEL)).toBe(0);
-  }, 90_000);
+  });
 
   it("while the job is being submitted reaches the job as soon as it has a name", async () => {
     await open();
@@ -640,8 +641,8 @@ describe("cancelling", () => {
     expect(asked(CANCEL)).toBe(1);
     expect(alerts()).toEqual([]);
     expect(await record()).toMatchObject({ status: "cancelled", result: null });
-    await expect.poll(uploadIsGone, { timeout: 30_000, interval: 50 }).toBe(true);
-  }, 180_000);
+    await expect.poll(uploadIsGone, { interval: 50 }).toBe(true);
+  });
 
   it("refused by the service is told while the job goes on, and works when asked again", async () => {
     await open();
@@ -660,11 +661,11 @@ describe("cancelling", () => {
     const stopping = holdAnswer(POLL);
     await stopping.answered();
     press("Cancel");
-    await expect.poll(async () => (await record()).status, { timeout: 30_000, interval: 20 }).not.toBe("running");
+    await expect.poll(async () => (await record()).status, { interval: 20 }).not.toBe("running");
     stopping.release();
     await shows(() => status() === "Recording job cancelled.");
     expect(asked(CANCEL)).toBe(2);
-  }, 180_000);
+  });
 
   it("by leaving the page stops the job", async () => {
     await open();
@@ -673,9 +674,9 @@ describe("cancelling", () => {
     await shows(() => status() === "Processing recording…");
     root?.unmount();
     root = null;
-    await expect.poll(async () => (await record()).status, { timeout: 60_000, interval: 50 }).toBe("cancelled");
-    await expect.poll(uploadIsGone, { timeout: 30_000, interval: 50 }).toBe(true);
-  }, 180_000);
+    await expect.poll(async () => (await record()).status, { interval: 50 }).toBe("cancelled");
+    await expect.poll(uploadIsGone, { interval: 50 }).toBe(true);
+  });
 
   it("by leaving the page is refused in silence, and the finished job gives its upload back", async () => {
     await open();
@@ -687,10 +688,10 @@ describe("cancelling", () => {
     root = null;
     setStudioAuthToken(own);
     // A refusal nobody handles would fail this run.
-    await expect.poll(async () => (await record()).status, { timeout: 60_000, interval: 50 }).toBe("completed");
-    await expect.poll(() => asked(RELEASE), { timeout: 30_000, interval: 50 }).toBe(1);
+    await expect.poll(async () => (await record()).status, { interval: 50 }).toBe("completed");
+    await expect.poll(() => asked(RELEASE), { interval: 50 }).toBe(1);
     expect(asked(CANCEL)).toBe(1);
-  }, 120_000);
+  });
 
   it("in the moment the job ends asks nothing of the service, and the result stays", async () => {
     await open();
@@ -702,10 +703,10 @@ describe("cancelling", () => {
     // The page gives the upload back when the job has ended, and draws the end only afterwards.
     givenBack = () => { queueMicrotask(() => { pressed = cancel.isConnected; cancel.click(); }); };
     // Compared as a whole, so that a run that ends otherwise says what the page showed instead.
-    await expect.poll(() => ({ status: status(), alerts: alerts(), receipt: receipt() !== null }), { timeout: 60_000, interval: 10 })
+    await expect.poll(() => ({ status: status(), alerts: alerts(), receipt: receipt() !== null }), { interval: 10 })
       .toEqual({ status: "Recording inspected.", alerts: [], receipt: true });
     expect(pressed).toBe(true);
     expect(cancel.isConnected).toBe(false);
     expect(asked(CANCEL)).toBe(0);
-  }, 90_000);
+  });
 });

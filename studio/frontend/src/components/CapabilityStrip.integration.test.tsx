@@ -45,7 +45,7 @@ beforeAll(async () => {
   gone = `http://127.0.0.1:${String(address.port)}`;
   listener.close();
   await once(listener, "close");
-}, 120_000);
+});
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -88,7 +88,7 @@ describe("CapabilityStrip", () => {
     expect([strip()?.textContent, strip()?.getAttribute("title")]).toEqual(["capabilities...", "Loading Studio capability registry"]);
     await act(async () => { await answered; });
     expect(rows().length).toBeGreaterThan(0);
-  }, 30_000);
+  });
 
   it("says that everything is there, and names each part with its state and its guide", async () => {
     await ask(equipped?.origin);
@@ -110,7 +110,7 @@ describe("CapabilityStrip", () => {
       capabilities.map(({ title }) => `${title} documentation (opens in a new tab)`));
     expect(guides.every((guide) => guide.target === "_blank" && guide.rel === "noreferrer")).toBe(true);
     expect(host.querySelector(".capability-menu-requirements")).toBeNull();
-  }, 30_000);
+  });
 
   it("names the part that lacks something, and what it lacks", async () => {
     await ask(bare?.origin);
@@ -122,7 +122,7 @@ describe("CapabilityStrip", () => {
     expect(lacking.map((row) => row.querySelector(".capability-menu-title")?.textContent)).toEqual(["Synthesis Dashboardunavailable"]);
     expect([...host.querySelectorAll(".capability-menu-requirements li")].map(({ textContent }) => textContent)).toEqual(
       ["yosys: executable not found on PATH"]);
-  }, 30_000);
+  });
 
   it("offers no guide and no evidence where the registry names none", async () => {
     await ask(equipped?.origin);
@@ -133,7 +133,7 @@ describe("CapabilityStrip", () => {
     expect(rows()[0]?.querySelector("a")).toBeNull();
     expect(rows()[0]?.querySelector(".capability-menu-meta")?.textContent).toBe(`${first.ui_placement}no evidence`);
     expect(host.querySelectorAll("a")).toHaveLength(others.length);
-  }, 30_000);
+  });
 
   it("says that the service could not be asked, and why", async () => {
     await ask(gone);
@@ -141,5 +141,5 @@ describe("CapabilityStrip", () => {
     expect(strip()?.textContent).toBe("capability check failed");
     expect(get().capabilitiesError).toBeTruthy();
     expect(strip()?.getAttribute("title")).toBe(get().capabilitiesError);
-  }, 30_000);
+  });
 });

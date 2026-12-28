@@ -66,7 +66,7 @@ async function loadCatalogue(): Promise<void> {
 async function idle(): Promise<void> {
   const settle = (ms: number) => act(() => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   await settle(STUDIO_AUTO_SIMULATE_DELAY_MS + 50);
-  await expect.poll(async () => { await settle(25); return get().isSimulating || get().simulationQueued; }, { timeout: 60_000, interval: 25 }).toBe(false);
+  await expect.poll(async () => { await settle(25); return get().isSimulating || get().simulationQueued; }, { interval: 25 }).toBe(false);
 }
 
 beforeAll(async () => {
@@ -74,7 +74,7 @@ beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-}, 90_000);
+});
 
 beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
@@ -87,7 +87,7 @@ afterEach(async () => {
   act(() => { root.unmount(); });
   host.remove();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   settings.requestHeaders = originalHeaders;
@@ -99,7 +99,7 @@ it("says that the list has not come, and offers nothing to run, until it has", a
   await loadCatalogue();
   expect([offered(), note(), button().disabled]).toEqual([get().models.map(({ name }) => name), null, false]);
   expect(button().textContent).toBe("Overlay current");
-}, 90_000);
+});
 
 it("shortens the list to the names that hold the text, and says so when none does", async () => {
   await loadCatalogue();
@@ -110,7 +110,7 @@ it("shortens the list to the names that hold the text, and says so when none doe
   expect([offered(), note()]).toEqual([[], "No model name contains “no such name”."]);
   filter("");
   expect(offered()).toHaveLength(get().models.length);
-}, 90_000);
+});
 
 it("takes four models and no fifth, keeps them in sight, and gives a place back", async () => {
   await loadCatalogue();
@@ -130,7 +130,7 @@ it("takes four models and no fifth, keeps them in sight, and gives a place back"
   expect(host.querySelector("h2")?.textContent).toBe("Multi-model (3 of 4)");
   click("FitzHughNagumoNeuron");
   expect(chosen()).toEqual(["AdExNeuron", "Izhikevich2007Neuron", "LapicqueNeuron", "FitzHughNagumoNeuron"]);
-}, 90_000);
+});
 
 it("runs the chosen models together, and the open one when none is chosen", async () => {
   await loadCatalogue();
@@ -148,4 +148,4 @@ it("runs the chosen models together, and the open one when none is chosen", asyn
   act(() => { button().click(); });
   await idle();
   expect([get().error, drawn()]).toEqual([null, ["LapicqueNeuron", "AdExNeuron"]]);
-}, 120_000);
+});

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import { browserRunFolder } from "./e2e/browserRunFolder.ts";
+import { hostTime, serviceJobSeconds } from "./src/hostTime.ts";
 
 /**
  * Read a port from the environment, refusing anything that is not one.
@@ -61,9 +62,9 @@ export default defineConfig({
     "training-conversion-live.spec.ts",
     ...(built ? ["accessibility-scan-live.spec.ts"] : []),
   ],
-  timeout: 240_000,
+  timeout: hostTime(900_000),
   expect: {
-    timeout: 30_000,
+    timeout: hostTime(120_000),
   },
   fullyParallel: false,
   workers: 1,
@@ -85,13 +86,14 @@ export default defineConfig({
       env: {
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
+        SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
         SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: benchmarkDatabankPath,
         SC_NEUROCORE_STUDIO_JOB_ROOT: jobRoot,
         SC_NEUROCORE_STUDIO_PROJECT_ROOT: projectRoot,
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${apiOrigin}/api/health`,
     },
     {
@@ -100,7 +102,7 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_API_ORIGIN: apiOrigin,
       },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: hostTime(120_000),
       url: `${uiOrigin}/studios/sc-neurocore/`,
     },
   ],

@@ -54,7 +54,7 @@ it("counts each kind of point the service found in a live sweep and keeps the na
       .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
     if (!row) throw new Error("The AdExNeuron row is missing.");
     act(() => { row.click(); });
-    await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { timeout: 20_000, interval: 100 })
+    await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { interval: 100 })
       .toBe("AdExNeuron");
     const slide = async (label: string, value: number) => {
       const slider = container.querySelector<HTMLInputElement>(`input[type="range"][aria-label="${label}"]`);
@@ -71,7 +71,7 @@ it("counts each kind of point the service found in a live sweep and keeps the na
     await slide("T (ms)", 80);
     expect(get().current).toBe(100);
     expect(get().duration).toBe(80);
-    await expect.poll(async () => { await settle(); return get().isSimulating; }, { timeout: 20_000, interval: 100 }).toBe(false);
+    await expect.poll(async () => { await settle(); return get().isSimulating; }, { interval: 100 }).toBe(false);
     const heading = container.querySelector<HTMLElement>("#studio-title");
     if (heading === null) throw new Error("The workbench heading is missing.");
     const press = (key: string) => {
@@ -107,7 +107,7 @@ it("counts each kind of point the service found in a live sweep and keeps the na
       await act(async () => { await dom.happyDOM.waitUntilComplete(); });
       return container.querySelector('[data-testid="analysis-job-control-error"]')?.getAttribute("data-error-code")
         ?? get().bifResult?.analysis_metadata.status;
-    }, { timeout: 60_000, interval: 0 }).toBe("completed");
+    }, { interval: 0 }).toBe("completed");
     expect(get().error).toBeNull();
     expect(get().bifResult?.param_name).toBe("v_rest");
 
@@ -181,4 +181,4 @@ it("counts each kind of point the service found in a live sweep and keeps the na
     vi.unstubAllGlobals();
     await server.stop();
   }
-}, 110_000);
+});

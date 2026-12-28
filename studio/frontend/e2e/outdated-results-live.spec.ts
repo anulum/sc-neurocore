@@ -9,6 +9,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
+import { hostTime } from "../src/hostTime";
 
 const OUTDATED = "Computed with other settings than those on the page now.";
 
@@ -117,7 +118,7 @@ test("a sweep says that the run length has changed, and is gone once another pro
   await axes.nth(1).selectOption("b");
   await page.getByRole("button", { name: "Run async analysis", exact: true }).click();
   const sweep = page.getByRole("img", { name: /Firing rate over a × b/ });
-  await expect(sweep).toBeVisible({ timeout: 120_000 });
+  await expect(sweep).toBeVisible();
   await expect(sweep).not.toHaveAccessibleName(new RegExp(OUTDATED));
   // Without its second parameter it is another sweep.
   await axes.nth(1).selectOption("");
@@ -163,7 +164,7 @@ test("a characterisation is saved only for the drive, the model and the project 
   /** Characterise what is open and read the words of its picture. */
   const picture = async (): Promise<string> => {
     await characterize.click();
-    await expect(plot).toBeVisible({ timeout: 120_000 });
+    await expect(plot).toBeVisible();
     await expect(svg).toBeEnabled();
     const downloaded = page.waitForEvent("download");
     await svg.click();
@@ -196,10 +197,10 @@ test("a characterisation is saved only for the drive, the model and the project 
 });
 
 test("the note of an outdated result hides nothing of its plot", { tag: "@installed-journey:outdated-plot" }, async ({ page }, testInfo) => {
-  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/);
   await page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true }).click();
   const plot = page.getByRole("img", { name: /of 20 currents measured/ }), note = page.getByTestId("outdated-result");
-  await expect(plot).toBeVisible({ timeout: 240_000 });
+  await expect(plot).toBeVisible({ timeout: hostTime(240_000) });
   await page.getByTestId("slider-T (ms)").fill("120");
   await expect(note).toContainText(OUTDATED);
   const said = await note.boundingBox(), drawn = await plot.boundingBox();
@@ -274,7 +275,7 @@ const WELL_PLACED = { past: [0, 0, 0], above: true, cut: 0 };
 test("an analysis says that the settings changed during its run, until it is started again", async ({ page }, testInfo) => {
   const characterize = page.getByRole("group", { name: "Analyse" }).getByRole("button", { name: "Characterize", exact: true });
   const status = page.locator("#studio-run-status"), analysis = await holdLiveRequest(page);
-  await expect(status).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  await expect(status).toContainText(/\d+ spikes/);
   await characterize.click();
   await expect(status).toContainText("Characterization running");
   await page.getByTestId("slider-T (ms)").fill("120");
@@ -282,15 +283,14 @@ test("an analysis says that the settings changed during its run, until it is sta
   const notice = page.getByTestId("withdrawn-run");
   await expect(notice).toHaveText(
     "Characterization: the settings changed during the run, so its outcome is not shown. Start it again for the settings now on the page.",
-    { timeout: 120_000 },
   );
-  await expect(characterize).toBeEnabled({ timeout: 120_000 });
+  await expect(characterize).toBeEnabled();
   expect(await placed(page)).toEqual(WELL_PLACED);
   await page.screenshot({ path: testInfo.outputPath("withdrawn-characterisation.png") });
 
   await characterize.click();
   await expect(notice).toHaveText("");
-  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: hostTime(240_000) });
   await expect(notice).toHaveText("");
 });
 
@@ -303,7 +303,7 @@ test("the RTL and the network say the same of a run whose inputs changed", async
   await page.getByRole("textbox", { name: "Equations" }).press("Control+a");
   await page.keyboard.insertText("dv/dt = -v / 20 + I\n# threshold: v > -50\n# reset: v = -65");
   compile.letGo();
-  await expect(notice).toHaveText(/^RTL: the settings changed during the run/, { timeout: 120_000 });
+  await expect(notice).toHaveText(/^RTL: the settings changed during the run/);
   expect(await placed(page)).toEqual(WELL_PLACED);
   await page.screenshot({ path: testInfo.outputPath("withdrawn-rtl.png") });
 
@@ -316,7 +316,7 @@ test("the RTL and the network say the same of a run whose inputs changed", async
   await simulate.asked;
   await page.getByTestId("slider-T (ms)").fill("120");
   simulate.letGo();
-  await expect(notice).toHaveText(/^The network or its settings changed during the run/, { timeout: 120_000 });
+  await expect(notice).toHaveText(/^The network or its settings changed during the run/);
   expect(await placed(page)).toEqual(WELL_PLACED);
   await page.screenshot({ path: testInfo.outputPath("withdrawn-network.png") });
   await page.getByRole("tab", { name: "RTL", exact: true }).click();
@@ -324,7 +324,7 @@ test("the RTL and the network say the same of a run whose inputs changed", async
 });
 
 test("a chosen model is run once its details have come, with its own step", async ({ page }) => {
-  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/);
   const details = await holdRequest(page, "/api/models/WangBuzsakiNeuron");
   await page.getByPlaceholder("Search models...").fill("WangBuzsaki");
   await page.getByTestId("model-contract-WangBuzsakiNeuron").locator("..").click();
@@ -342,9 +342,9 @@ test("a chosen model is run once its details have come, with its own step", asyn
   const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/models/simulate");
   details.letGo();
   expect((await asked).postDataJSON()).toMatchObject({ model_name: "WangBuzsakiNeuron", dt: 0.01 });
-  await expect(status).toContainText("WangBuzsakiNeuron", { timeout: 120_000 });
+  await expect(status).toContainText("WangBuzsakiNeuron");
   await expect(page.getByText("is still loading")).toHaveCount(0);
   await expect(characterize).toBeEnabled();
   await characterize.click();
-  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: hostTime(240_000) });
 });

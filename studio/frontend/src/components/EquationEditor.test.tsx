@@ -46,7 +46,7 @@ beforeAll(async () => {
   monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
   // The page loads the installed editor from its own address; here it comes from the same package.
   loader.config({ monaco });
-}, 90_000);
+});
 
 beforeEach(async () => {
   useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0", duration: 5 });
@@ -54,14 +54,14 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   root.render(<EquationEditor />);
-  await expect.poll(() => monaco.editor.getEditors().length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => monaco.editor.getEditors().length).toBe(1);
   const [mounted] = monaco.editor.getEditors();
   if (mounted === undefined) throw new Error("The page has no editor.");
   editor = mounted as Monaco.editor.IStandaloneCodeEditor;
   // The page listens to the editor only once it has taken its own "Loading..." away.
   await expect.poll(() => host.textContent.includes("Loading...")).toBe(false);
   await drawn();
-}, 30_000);
+});
 
 afterEach(async () => {
   root.unmount();
@@ -69,10 +69,10 @@ afterEach(async () => {
   host.remove();
   // An edit asks for a run a moment later. It must not begin in the case after this one.
   await new Promise((settle) => { setTimeout(settle, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 20_000 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued).toBe(false);
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 30_000);
+});
 
 afterAll(async () => {
   monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
@@ -101,7 +101,7 @@ const drawn = () => new Promise((settle) => { setTimeout(settle, 20); });
 async function bring(open: () => unknown): Promise<void> {
   const before = editor;
   await open();
-  await expect.poll(() => monaco.editor.getEditors().filter((other) => other !== before).length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => monaco.editor.getEditors().filter((other) => other !== before).length).toBe(1);
   await expect.poll(() => host.textContent.includes("Loading...")).toBe(false);
   await drawn();
   const editors = monaco.editor.getEditors();
@@ -201,9 +201,9 @@ describe("the equation editor", () => {
     await expect.poll(() => {
       const voltage = get().result?.states.v ?? [];
       return (voltage.at(-1) ?? 0) - (voltage[0] ?? 0);
-    }, { timeout: 30_000 }).toBeCloseTo(5, 0);
+    }).toBeCloseTo(5, 0);
     expect(get().error).toBeNull();
-  }, 60_000);
+  });
 
   it("clears a threshold and a reset marked as none", async () => {
     await paste("dv/dt = -v\n# threshold: (none)\n# reset: (none)");
@@ -337,7 +337,7 @@ describe("undo and redo", () => {
     await bring(() => open(name));
     expect(await go("undo")).toBe(opened);
     expect(held()).toEqual(work);
-  }, 60_000);
+  });
 
   it.each([
     ["a list of its own", (list: string[]) => [...list]],
@@ -362,7 +362,7 @@ describe("undo and redo", () => {
     expect(await go("undo")).toBe(FIRST);
     expect(await go("redo")).toBe(DRAFT);
     expect(held()).toEqual({ equations: ["dv/dt = 3"], threshold: "v > 1", reset: "v = 0" });
-  }, 60_000);
+  });
 });
 
 describe("while a person types", () => {

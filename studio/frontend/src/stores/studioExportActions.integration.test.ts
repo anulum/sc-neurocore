@@ -81,7 +81,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 90_000);
+});
 
 beforeEach(() => { requests.length = 0; saved.length = 0; });
 afterEach(async () => {
@@ -90,9 +90,9 @@ afterEach(async () => {
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-}, 60_000);
+});
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
@@ -110,8 +110,8 @@ afterAll(async () => {
  */
 async function chooseModel(name: string): Promise<void> {
   await get().selectModel(name);
-  await expect.poll(() => get().result?.model_name ?? null, { timeout: 30_000, interval: 50 }).toBe(name);
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().result?.model_name ?? null, { interval: 50 }).toBe(name);
+  await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -121,8 +121,8 @@ async function chooseModel(name: string): Promise<void> {
  */
 async function runFor(ms: number): Promise<void> {
   get().setDuration(ms);
-  await expect.poll(() => get().result?.experiment?.steps.duration_requested_ms ?? null, { timeout: 30_000, interval: 50 }).toBe(ms);
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().result?.experiment?.steps.duration_requested_ms ?? null, { interval: 50 }).toBe(ms);
+  await expect.poll(() => get().isSimulating, { interval: 50 }).toBe(false);
 }
 
 /**
@@ -158,7 +158,7 @@ describe("exports that go to the server", () => {
     expect(saved).toStrictEqual([]);
     details.release();
     await choosing;
-  }, 120_000);
+  });
 
   it.each(SERVER_EXPORTS)("%s names the refusal of a service that is gone", async (_, start, route) => {
     const running = await startCandidateTestServer();
@@ -180,7 +180,7 @@ describe("exports that go to the server", () => {
     } finally {
       dom.happyDOM.setURL(origin);
     }
-  }, 120_000);
+  });
 });
 
 describe("what the server makes for a person who is signed in", () => {
@@ -205,18 +205,18 @@ describe("what the server makes for a person who is signed in", () => {
   beforeAll(async () => {
     before = window.location.href;
     accounts = await startCandidateTestServer(password);
-  }, 90_000);
+  });
   beforeEach(async () => {
     dom.happyDOM.setURL(accounts?.origin ?? "");
     await get().loginBrowserUser("alice", password);
     useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"], duration: 20 });
-  }, 60_000);
+  });
   afterEach(async () => {
     for (const release of releases.splice(0)) release();
     await dom.happyDOM.waitUntilComplete();
     await get().logoutBrowserUser();
     dom.happyDOM.setURL(before);
-  }, 60_000);
+  });
   afterAll(async () => { await accounts?.stop(); });
 
   const cases = SERVER_EXPORTS.flatMap(([name, start, route]) => Object.entries(LEAVING).map(([when, leave]) => ({ name, when, start, route, leave })));
@@ -233,7 +233,7 @@ describe("what the server makes for a person who is signed in", () => {
 
     expect(saved).toStrictEqual([]);
     expect(shown()).toStrictEqual(left);
-  }, 120_000);
+  });
 
   it.each(cases)("does not tell the next one why $name was refused, once $when", async ({ start, route, leave }) => {
     // The service refuses a step of time that runs backwards, and whoever asks and stays is told.
@@ -248,7 +248,7 @@ describe("what the server makes for a person who is signed in", () => {
     answer.release();
     await making;
     expect(shown()).toMatchObject({ error: null, codeScript: "" });
-  }, 120_000);
+  });
 
   it("shows no script in a session that did not ask for it, even at the same inputs", async () => {
     get().saveSession("the same inputs");
@@ -263,7 +263,7 @@ describe("what the server makes for a person who is signed in", () => {
       expect(shown()).toStrictEqual(opened);
       expect(opened.codeScript).toBe("");
     } finally { get().deleteSession(sessionId("the same inputs")); }
-  }, 120_000);
+  });
 });
 
 describe("the Python script", () => {
@@ -282,7 +282,7 @@ describe("the Python script", () => {
       experiment_sha256: get().codeExperimentSha256,
     });
     expect(get().activeTab).toBe("code");
-  }, 120_000);
+  });
 
   it("drops the script of an equation that can no longer be identified when it arrives", async () => {
     useStudioStore.setState({ sourceMode: "ode" });
@@ -294,7 +294,7 @@ describe("the Python script", () => {
     await expect(writing).resolves.toBeUndefined();
     expect(get().codeExperimentKey).toBeNull();
     expect(requests.filter((request) => request.line === "POST /api/codegen")).toHaveLength(1);
-  }, 120_000);
+  });
 });
 
 describe("the replay pack and notebook", () => {
@@ -318,7 +318,7 @@ describe("the replay pack and notebook", () => {
     expect(await serviceAnswer("/api/export/replay-pack", body)).toMatchObject({
       experiment_identity_sha256: pack.experiment_identity_sha256,
     });
-  }, 120_000);
+  });
 
   it.each([
     ["a catalogue model", async () => { await chooseModel("AdExNeuron"); }, "AdExNeuron-replay.ipynb"],
@@ -336,7 +336,7 @@ describe("the replay pack and notebook", () => {
     const answer = await serviceAnswer("/api/export/replay-notebook", body);
     expect(answer).toMatchObject({ nbformat: 4 });
     expect(notebook).toMatchObject({ cells: expect.any(Array) as unknown });
-  }, 120_000);
+  });
 });
 
 describe("the trace", () => {
@@ -354,14 +354,14 @@ describe("the trace", () => {
     expect(file.name).toContain("AdExNeuron");
     expect(file.type.startsWith(type)).toBe(true);
     expect((await file.bytes)?.length ?? 0).toBeGreaterThan(0);
-  }, 120_000);
+  });
 
   it("shows every spike of a long run as a picture, down to the last one", async () => {
     await chooseModel("SCLapicqueLIFNeuron");
     get().setDt(0.1);
     get().setCurrent(100);
     await runFor(1000);
-    await expect.poll(() => get().result?.experiment?.protocol.current ?? null, { timeout: 30_000, interval: 50 }).toBe(100);
+    await expect.poll(() => get().result?.experiment?.protocol.current ?? null, { interval: 50 }).toBe(100);
     const { spike_count: count, raw, time } = get().result ?? {};
     const spikes = raw?.spike_times_ms ?? [];
     expect(spikes.length).toBeGreaterThan(3000);
@@ -378,5 +378,5 @@ describe("the trace", () => {
     marks.forEach((x, i) => { expect(Math.abs(x - (columns[i] ?? 0) - 0.5)).toBeLessThanOrEqual(0.55); });
     expect(Array.from(picture.querySelectorAll("text"), ({ textContent }) => textContent))
       .toContain(`${String(count)} spikes, ${String(marks.length)} marks`);
-  }, 120_000);
+  });
 });

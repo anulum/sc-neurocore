@@ -50,7 +50,7 @@ beforeAll(async () => {
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
-}, 120_000);
+});
 
 beforeEach(() => {
   saved.length = 0;
@@ -60,7 +60,7 @@ afterEach(async () => {
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
-}, 90_000);
+});
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
@@ -73,7 +73,7 @@ afterAll(async () => {
 /** Let a run that a change scheduled start, then wait until the Studio is idle again. */
 async function settle(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
-  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 120_000, interval: 50 }).toBe(false);
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { interval: 50 }).toBe(false);
 }
 
 /** Open the ODE editor and let its live run finish. */
@@ -100,7 +100,7 @@ it("refuses CSV and STA for a run whose raw trace the service left out, without 
   expect(get().activeTab).toBe("trace");
   expect(get().staResult).toBeNull();
   expect(saved).toStrictEqual([]);
-}, 180_000);
+});
 
 it("saves a complete trace as CSV, JSON and SVG, and averages it around its spikes", async () => {
   await odeRun();
@@ -125,7 +125,7 @@ it("saves a complete trace as CSV, JSON and SVG, and averages it around its spik
   expect(sta.time_ms).toContain(0);
   expect(get().activeTab).toBe("sta");
   expect(get().error).toBeNull();
-}, 180_000);
+});
 
 it("does nothing for an empty result, nor averages a run with too few spikes", async () => {
   get().exportData();
@@ -142,7 +142,7 @@ it("does nothing for an empty result, nor averages a run with too few spikes", a
   expect(get().activeTab).toBe("trace");
   expect(get().error).toBe(
     "A spike-triggered average needs 2 spikes whose window of ±10 ms lies inside the run. Spikes of this run with such a window: 0 of 0.");
-}, 180_000);
+});
 
 it("keeps the average of a run near the largest number finite, on the service's own trace", async () => {
   get().setSourceMode("ode");
@@ -161,7 +161,7 @@ it("keeps the average of a run near the largest number finite, on the service's 
   if (average === null) throw new Error("Expected an average");
   expect(average.average.every((value) => value === 1e308)).toBe(true);
   expect(describeSta(average).sentence).toContain("from 1e+308 to 1e+308");
-}, 180_000);
+});
 
 it("averages a run that is shorter than the usual window over a quarter of it on each side, and says so", async () => {
   // At dt 0.1 the usual window takes 100 steps on either side; a strong current fires often in 150 steps.
@@ -182,7 +182,7 @@ it("averages a run that is shorter than the usual window over a quarter of it on
   expect(whole).toBeGreaterThanOrEqual(2);
   expect([average.n_spikes, average.left_out]).toEqual([whole, spikes.length - whole]);
   expect(describeSta(average).sentence).toContain(`around ${String(whole)} of ${String(spikes.length)} spikes, window ±3.7 ms instead of ±10 ms, from -3.7 to 3.6 ms`);
-}, 180_000);
+});
 
 it("exports frequency data with its phase reference, and refuses an SVG of it", async () => {
   await odeRun();
@@ -204,7 +204,7 @@ it("exports frequency data with its phase reference, and refuses an SVG of it", 
   expect(rows.map((row) => Number(row[0]))).toStrictEqual(frequency.frequencies_hz);
   expect(rows.map((row) => row[3])).toStrictEqual(frequency.point_status);
   expect(new Set(rows.map((row) => row[10]))).toStrictEqual(new Set(["signed-drive-maximum"]));
-}, 180_000);
+});
 
 it("exports the completed characterisation and does not substitute the trace for it", async () => {
   await get().selectModel(MODEL);
@@ -239,4 +239,4 @@ it("exports the completed characterisation and does not substitute the trace for
   expect(saved).toHaveLength(1);
   expect(saved[0]?.type).toBe("image/svg+xml;charset=utf-8");
   expect(await saved[0]?.text).toContain('data-sample-status="measured"');
-}, 180_000);
+});

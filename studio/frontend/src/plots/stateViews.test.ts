@@ -413,7 +413,7 @@ describe("phase portrait data custody", () => {
     // One stroke from each sample to the next, give or take the one on the cut.
     expect(Math.abs(orbit.length - ((end - 360) / length) * (x.length - 1))).toBeLessThan(2);
     expect(extentOf(orbit.flatMap(({ parts }) => parts)).height).toBeCloseTo(260 / 1.1, 1);
-  }, 30_000);
+  });
 
   it.each(["partial", "empty", "complete"] as const)("uses the requested axes for a %s field", (status) => {
     const drawing = portrait({ v: [-65, -60, -20], w: [0, 1, 2] }, {

@@ -37,7 +37,7 @@ beforeAll(async () => {
   }];
   models = await fetchModels();
   primary = await fetchModelDetail("AdExNeuron");
-}, 90_000);
+});
 
 afterAll(async () => { await server?.stop(); });
 
@@ -138,7 +138,7 @@ describe("ComparePanel", () => {
     expect(picker().value).toBe("");
     await chooseModelB("AdExNeuron");
     expect(runButton().disabled).toBe(false);
-  }, 60_000);
+  });
 
   it("runs both models on the selected sine drive and blocks overlapping runs", async () => {
     await mount();
@@ -157,7 +157,7 @@ describe("ComparePanel", () => {
       expect(side.time.at(-1)).toBeCloseTo(80);
     }
     expect(compareResult.a.states).not.toEqual(compareResult.b.states);
-  }, 60_000);
+  });
 
   it("keeps a comparison up to date only while its model B is the chosen one", async () => {
     await mount();
@@ -175,7 +175,7 @@ describe("ComparePanel", () => {
       await chooseModelB("Izhikevich2007Neuron");
       expect(outdated()).toBe(false);
     }
-  }, 60_000);
+  });
 
   it("runs model B as a fresh trial too when the page asks for one", async () => {
     useStudioStore.setState({ trial: "fresh" });
@@ -186,5 +186,5 @@ describe("ComparePanel", () => {
     const { compareResult, error } = useStudioStore.getState();
     expect(error).toBeNull();
     expect(compareResult?.b.experiment?.randomness).toMatchObject({ trial: "fresh", effective_trial: "fresh", seed_source: "drawn" });
-  }, 60_000);
+  });
 });
