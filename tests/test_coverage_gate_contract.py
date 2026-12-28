@@ -129,6 +129,7 @@ def test_the_union_is_shown_on_every_run_and_excepts_only_registered_gpu_lines()
         assert step["if"] == "${{ !cancelled() }}", step.get("name", step.get("uses"))
     gate = steps[gate_index]
     assert gate["env"]["SCN_COVERAGE_EXCEPTION_GATE"] == "1"
+    assert "python tools/studio_coverage_scope.py" in gate["run"].splitlines()
     retrieve = next(
         step
         for step in steps

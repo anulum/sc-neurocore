@@ -3856,6 +3856,7 @@ jobs:
             "$platform/.coverage.nir-snntorch" "$platform/.coverage.nir-sinabs" "$platform/.coverage.studio-window"
           bash tools/run_full_cov.sh --combine-from="$RUNNER_TEMP/coverage-shards" \
             --expect-shards="$SCN_CI_SHARD_COUNT" --html --cov-fail-under=100
+          python tools/studio_coverage_scope.py
           # Require each re-admitted module to be measured without the
           # aggregate's inherited exception-line filters.
           profile="$RUNNER_TEMP/studio-aggregate-statements.ini"

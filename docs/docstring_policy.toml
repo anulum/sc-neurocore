@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6704
+expected_file_count = 6706
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -2159,6 +2159,14 @@ rationale = "Launch Python environments and exercise Studio startup and shutdown
 [[file]]
 path = "tools/studio_installed_acceptance.py"
 rationale = "Launch an installed Studio outside the checkout and report the result."
+
+[[file]]
+path = "tests/test_tools/test_studio_coverage_scope.py"
+rationale = "Real coverage reports and a Git index exercise missing and untracked service files and missing measurement inputs."
+
+[[file]]
+path = "tools/studio_coverage_scope.py"
+rationale = "The coverage union must name every tracked Studio service module, including initializers with no statements."
 
 [[file]]
 path = "tests/test_tools/test_studio_branch_gate.py"
