@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6708
+expected_file_count = 6710
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -209,6 +209,10 @@ path = "research/speculative/bio_uploading.py"
 rationale = "Randomly connected leaky integrate-and-fire neurons."
 
 [[file]]
+path = "research/speculative/core_immortality.py"
+rationale = "Saves and restores the weights and states of an agent."
+
+[[file]]
 path = "research/speculative/core_self_awareness.py"
 rationale = "What an agent notes about its own modules and goals."
 
@@ -231,6 +235,10 @@ rationale = "Tests of the modules in the research folder."
 [[file]]
 path = "research/tests/test_bio_uploading.py"
 rationale = "Tests for ConnectomeEmulator whole-brain emulation."
+
+[[file]]
+path = "research/tests/test_core_immortality.py"
+rationale = "Checks that the record of an agent is kept, restored and read safely."
 
 [[file]]
 path = "research/tests/test_exotic/test_anyon.py"

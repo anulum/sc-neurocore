@@ -4,21 +4,34 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source/config provenance header
+# SC-NeuroCore — Saved weights and states of an agent
 
+"""Keep the weights and states of an agent in a file and put them back later."""
+
+from __future__ import annotations
 
 import logging
 import pickle
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Dict, Any
+from typing import Any, ClassVar, Protocol
 
 logger = logging.getLogger(__name__)
 
 
-class _SoulUnpickler(pickle.Unpickler):
-    """Restrict soul loading to known safe types."""
+class _Agent(Protocol):
+    """Anything that holds modules by name, such as ``CognitiveOrchestrator``."""
 
-    _SAFE = {
+    @property
+    def modules(self) -> Mapping[str, Any]:
+        """Modules of the agent by name."""
+
+
+class _SoulUnpickler(pickle.Unpickler):
+    """Load plain values, arrays and the record itself, and refuse everything else."""
+
+    _SAFE: ClassVar[dict[str, set[str]]] = {
         "builtins": {
             "list",
             "dict",
@@ -34,47 +47,75 @@ class _SoulUnpickler(pickle.Unpickler):
         },
         "collections": {"OrderedDict", "defaultdict"},
         "numpy": {"ndarray", "dtype", "float64", "float32", "int64", "int32", "array"},
-        "numpy.core.multiarray": {"_reconstruct", "scalar"},
-        "numpy.core.numeric": {"_frombuffer", "scalar"},
+        "numpy._core.multiarray": {"_reconstruct", "scalar"},
+        "numpy._core.numeric": {"_frombuffer"},
         __name__: {"DigitalSoul"},
-        "sc_neurocore.core.immortality": {"DigitalSoul"},
+    }
+    # Where the same things are now that files of NumPy 1 and of an earlier release name elsewhere.
+    _MOVED: ClassVar[dict[str, str]] = {
+        "numpy.core.multiarray": "numpy._core.multiarray",
+        "numpy.core.numeric": "numpy._core.numeric",
+        "sc_neurocore.core.immortality": __name__,
     }
 
-    def find_class(self, module, name):
-        if module in self._SAFE and (name in self._SAFE[module] or "*" in self._SAFE[module]):
-            return super().find_class(module, name)
+    def find_class(self, module: str, name: str) -> Any:
+        """Return a permitted type or function."""
+        place = self._MOVED.get(module, module)
+        if name in self._SAFE.get(place, ()):
+            return super().find_class(place, name)
         raise pickle.UnpicklingError(f"Forbidden: {module}.{name}")
 
 
 @dataclass
 class DigitalSoul:
-    """
-    Handles the persistence and 'immortality' of an SC Agent.
-    Captures full state (weights, traces, parameters) for restoration.
+    """Hold copies of the weights and states of an agent's modules.
+
+    Parameters
+    ----------
+    agent_id : str
+        Name of the agent.
+    state_data : dict of str to Any
+        Copies, under the name of the module followed by ``_weights`` or ``_state``.
     """
 
     agent_id: str
-    state_data: Dict[str, Any] = field(default_factory=dict)
+    state_data: dict[str, Any] = field(default_factory=dict)
 
-    def capture_agent(self, orchestrator):
-        """
-        Extracts state from all modules registered in the orchestrator.
+    def capture_agent(self, orchestrator: _Agent) -> None:
+        """Copy what the modules hold now.
+
+        Weights come from ``get_weights()`` or else from ``weights``, a state from ``get_state()``.
+        A module without them is passed over.
+
+        Parameters
+        ----------
+        orchestrator : object
+            Holds the modules by name in ``modules``.
         """
         logger.info("Soul: Capturing state for Agent '%s'...", self.agent_id)
         for name, module in orchestrator.modules.items():
             if hasattr(module, "get_weights"):
-                self.state_data[f"{name}_weights"] = module.get_weights()
+                self.state_data[f"{name}_weights"] = deepcopy(module.get_weights())
             elif hasattr(module, "weights"):
-                self.state_data[f"{name}_weights"] = module.weights
+                self.state_data[f"{name}_weights"] = deepcopy(module.weights)
 
             if hasattr(module, "get_state"):
-                self.state_data[f"{name}_state"] = module.get_state()
+                self.state_data[f"{name}_state"] = deepcopy(module.get_state())
 
         logger.info("Soul: Captured %d state components.", len(self.state_data))
 
-    def save_soul(self, filepath: str):
-        """
-        Serializes the soul to a file.
+    def save_soul(self, filepath: str) -> None:
+        """Write the record to a file and replace a file of that name.
+
+        Parameters
+        ----------
+        filepath : str
+            Path of the file.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be written.
         """
         try:
             with open(filepath, "wb") as f:
@@ -85,20 +126,47 @@ class DigitalSoul:
         logger.info("Soul: Saved to %s", filepath)
 
     @classmethod
-    def load_soul(cls, filepath: str) -> "DigitalSoul":
-        """
-        Restores a soul from a file.
+    def load_soul(cls, filepath: str) -> DigitalSoul:
+        """Read a record from a file.
+
+        Parameters
+        ----------
+        filepath : str
+            Path of a file that :meth:`save_soul` wrote.
+
+        Returns
+        -------
+        DigitalSoul
+            The record.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be read.
+        pickle.UnpicklingError
+            If the file names anything else than plain values, arrays and this class, or holds no
+            record.
         """
         try:
             with open(filepath, "rb") as f:
-                return _SoulUnpickler(f).load()
+                soul = _SoulUnpickler(f).load()
         except OSError as exc:
             logger.error("Soul: Failed to load from %s: %s", filepath, exc)
             raise
+        if not isinstance(soul, cls):
+            raise pickle.UnpicklingError(f"No record of an agent: {filepath}")
+        return soul
 
-    def reincarnate(self, orchestrator):
-        """
-        Injects the soul data back into an existing orchestrator's modules.
+    def reincarnate(self, orchestrator: _Agent) -> None:
+        """Put copies of the record into the modules of the same names.
+
+        Weights go to modules with an attribute ``weights``, whose packed copy is renewed if there
+        is one. Of a state only the membrane voltage ``v`` is put back.
+
+        Parameters
+        ----------
+        orchestrator : object
+            Holds the modules by name in ``modules``.
         """
         logger.info("Soul: Reincarnating Agent '%s'...", self.agent_id)
         for name, module in orchestrator.modules.items():
@@ -107,7 +175,7 @@ class DigitalSoul:
 
             if w_key in self.state_data:
                 if hasattr(module, "weights"):
-                    module.weights = self.state_data[w_key]
+                    module.weights = deepcopy(self.state_data[w_key])
                 if hasattr(module, "_refresh_packed_weights"):
                     module._refresh_packed_weights()
 
