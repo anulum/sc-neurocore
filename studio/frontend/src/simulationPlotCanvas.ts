@@ -84,6 +84,23 @@ export function drawHorizontalAxisText(
 }
 
 /**
+ * Map samples to fractions of a visible axis, including ranges wider
+ * than the largest finite number. Halve before subtracting only when
+ * the span overflows, keeping the original scale for narrow windows.
+ *
+ * @param start - The value at the start of the axis.
+ * @param stop - The value at the end of the axis.
+ * @returns The fractional position of a sample along that axis.
+ */
+function axisPosition(start: number, stop: number): (value: number) => number {
+  const span = stop - start || 1;
+  if (Number.isFinite(span)) return (value) => (value - start) / span;
+  const origin = start / 2;
+  const halfSpan = stop / 2 - origin;
+  return (value) => (value / 2 - origin) / halfSpan;
+}
+
+/**
  * Paint a plot panel: its ground, its border, its grid and its tick labels.
  *
  * Tick labels are placed on a 1-2-5 ladder rather than at fixed intervals, so
@@ -114,8 +131,8 @@ export function drawAxes(
   yMax: number,
   text: AxisText = {},
 ): void {
-  const xRange = xMax - xMin || 1;
-  const yRange = yMax - yMin || 1;
+  const xPosition = axisPosition(xMin, xMax);
+  const yPosition = axisPosition(yMin, yMax);
 
   ctx.fillStyle = PLOT_PANEL_BG;
   ctx.fillRect(x0, y0, pw, ph);
@@ -131,7 +148,7 @@ export function drawAxes(
   const room = VERTICAL_AXIS_WIDTH - 4 - (text.y === undefined ? 0 : 14);
   // A low panel has room for fewer numbers above one another.
   for (const tick of axisTicks(yMin, yMax, Math.min(4, Math.max(1, Math.floor(ph / 18))))) {
-    const y = y0 + ph - ((tick.value - yMin) / yRange) * ph;
+    const y = y0 + ph - yPosition(tick.value) * ph;
     if (y < y0 + 2 || y > y0 + ph - 2) continue;
     ctx.beginPath();
     ctx.moveTo(x0, y);
@@ -148,7 +165,7 @@ export function drawAxes(
     ctx.restore();
   }
 
-  const marks = (text.ticks ?? axisTicks(xMin, xMax, 6)).map((tick) => ({ text: tick.text, x: x0 + ((tick.value - xMin) / xRange) * pw }));
+  const marks = (text.ticks ?? axisTicks(xMin, xMax, 6)).map((tick) => ({ text: tick.text, x: x0 + xPosition(tick.value) * pw }));
   for (const { x } of marks) {
     ctx.beginPath();
     ctx.moveTo(x, y0);
@@ -194,7 +211,7 @@ export function displayIndices(
   while (first < paired - 1 && at(xData, first + 1) < xMin) first++;
   let last = paired - 1;
   while (last > first && at(xData, last - 1) > xMax) last--;
-  const range = xMax - xMin || 1;
+  const position = axisPosition(xMin, xMax);
   const kept = new Set<number>([first, last]);
   let column = -1;
   let low = -1;
@@ -206,7 +223,7 @@ export function displayIndices(
   for (let i = first; i <= last; i++) {
     const y = at(yData, i);
     if (!Number.isFinite(y)) continue;
-    const here = Math.min(width - 1, Math.max(0, Math.floor(((at(xData, i) - xMin) / range) * width)));
+    const here = Math.min(width - 1, Math.max(0, Math.floor(position(at(xData, i)) * width)));
     if (here !== column) {
       flush();
       column = here;
@@ -297,15 +314,15 @@ export function drawLine(
   color: string,
   lineWidth = 1.2,
 ): void {
-  const xRange = xMax - xMin || 1;
-  const yRange = yMax - yMin || 1;
+  const xPosition = axisPosition(xMin, xMax);
+  const yPosition = axisPosition(yMin, yMax);
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   drawInPanel(ctx, x0, y0, pw, ph, () => {
     ctx.beginPath();
     displayIndices(xData, yData, xMin, xMax, pw).forEach((i, order, indices) => {
-      const x = x0 + ((at(xData, i) - xMin) / xRange) * pw;
-      const y = y0 + ph - ((at(yData, i) - yMin) / yRange) * ph;
+      const x = x0 + xPosition(at(xData, i)) * pw;
+      const y = y0 + ph - yPosition(at(yData, i)) * ph;
       if (indices.length === 1) {
         ctx.fillStyle = color;
         ctx.fillRect(x - 2, y - 2, 4, 4);

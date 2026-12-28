@@ -295,3 +295,33 @@ describe("displayIndices", () => {
     expect(kept).toContain(4999);
   });
 });
+
+it("draws both signs and zero when the distance between finite bounds overflows", () => {
+  const { ctx, drawn } = plotCanvas(400, 200);
+  const end = Number.MAX_VALUE;
+  const samples = [-end, -end / 2, 0, end / 2, end];
+  drawLine(ctx, 10, 20, 200, 100, samples, samples, -end, end, -end, end, "#4fc3f7");
+  expect(onlyLine(drawn()).points).toEqual([[10, 120], [60, 95], [110, 70], [160, 45], [210, 20]]);
+});
+
+it("retains the same per-column extrema when a signed trace changes units", () => {
+  const values = [0, 1, 2, 3, 4, 0, 8, -2, 9, 3, 1, 2, 5, 7, -1, 0, 6];
+  const x = values.map((_, index) => (index - 8) / 8);
+  const expanded = x.map((value) => value * Number.MAX_VALUE);
+  const kept = displayIndices(expanded, values, -Number.MAX_VALUE, Number.MAX_VALUE, 2);
+  expect(kept).toEqual([0, 6, 7, 8, 14, 16]);
+  expect(kept).toEqual(displayIndices(x, values, -1, 1, 2));
+});
+
+it("retains both extrema in each full signed column within the drawing budget", () => {
+  const width = 64;
+  const perColumn = 16;
+  const x = Array.from({ length: width * perColumn }, (_, i) =>
+    ((i + 0.5) / (width * perColumn) * 2 - 1) * Number.MAX_VALUE);
+  const y = x.map((_, i) => i % perColumn === 3 ? -10 : i % perColumn === 13 ? 10 : 0);
+  const kept = displayIndices(x, y, -Number.MAX_VALUE, Number.MAX_VALUE, width);
+  const expected = Array.from({ length: width }, (_, column) =>
+    [0, 3, 13, 15].map((offset) => column * perColumn + offset)).flat();
+  expect(kept).toEqual(expected);
+  expect(kept.length).toBeLessThanOrEqual(4 * width);
+});
