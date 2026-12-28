@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6878
+expected_file_count = 6879
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27571,3 +27571,7 @@ rationale = "Inference, validation, numerical, and installed-backend Kalman cont
 [[file]]
 path = "tests/test_world_model/test_predictive_model.py"
 rationale = "Facade integration, backend resolution, and cross-language parity contracts."
+
+[[file]]
+path = "tests/test_topology_curvature_on_hosts.py"
+rationale = "Ask for the curvature of a graph on hosts that lack its kernels."

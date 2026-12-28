@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6109
+    "test_files": 6110
   },
   "documentation": {
     "public_pages": [
@@ -9254,6 +9254,7 @@
       "tests/test_topology_backends_backend_parity.py",
       "tests/test_topology_backends_loaders.py",
       "tests/test_topology_connection_curvature.py",
+      "tests/test_topology_curvature_on_hosts.py",
       "tests/test_topology_generators_all_to_all.py",
       "tests/test_topology_generators_grid_topology.py",
       "tests/test_topology_generators_random_connectivity.py",
