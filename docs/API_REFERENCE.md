@@ -16594,7 +16594,7 @@ RuntimeError
 
 ## Module `compiler.fpga_wrapper`
 
-### Function `equation_to_fpga(*equation_strings, threshold, reset, params, init, constants, dt, module_name, data_width, fraction, units, input_unit, function_lowering)`
+### Function `equation_to_fpga(*equation_strings, threshold, reset, params, init, constants, dt, module_name, data_width, fraction, units, input_unit, function_lowering, detection)`
 Build an Euler neuron and emit its registered fixed-point Verilog.
 
 Parameters
@@ -16618,6 +16618,11 @@ input_unit : quantity, optional
 function_lowering : str, optional
     Use "lut-v1" (default) for legacy tables or "v2" for structured
     function units. Python evaluation is unchanged.
+detection : str, optional
+    When the condition counts as a spike. "level" (default) counts every
+    step on which it holds; "crossing" counts only a step on which it
+    holds and did not hold before. The two differ for a model without a
+    reset, and there the module follows the same rule as the neuron.
 
 Returns
 -------

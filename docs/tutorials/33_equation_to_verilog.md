@@ -82,6 +82,12 @@ kernel or compiling the model to native IR.
 `equation_to_fpga()` builds the default simultaneous Euler model. Construct an
 `EquationNeuron` directly when another maintained recurrence is required.
 
+A condition counts as a spike on every step on which it holds. A model without
+a reset, such as FitzHugh-Nagumo, stays above its threshold for many steps in
+one spike. Pass `detection="crossing"` to `equation_to_fpga()` to count only
+the step on which the condition begins to hold; the neuron and the module
+follow the same rule.
+
 | `method` | Emitted recurrence | Constraint |
 | --- | --- | --- |
 | `euler` | Simultaneous forward Euler | Every derivative reads the committed pre-step state. |

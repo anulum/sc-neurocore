@@ -31,6 +31,7 @@ def equation_to_fpga(
     units: str = "none",
     input_unit: Any | None = None,
     function_lowering: str = "lut-v1",
+    detection: str = "level",
 ) -> tuple[EquationNeuron, str]:
     """Build an Euler neuron and emit its registered fixed-point Verilog.
 
@@ -55,6 +56,11 @@ def equation_to_fpga(
     function_lowering : str, optional
         Use "lut-v1" (default) for legacy tables or "v2" for structured
         function units. Python evaluation is unchanged.
+    detection : str, optional
+        When the condition counts as a spike. "level" (default) counts every
+        step on which it holds; "crossing" counts only a step on which it
+        holds and did not hold before. The two differ for a model without a
+        reset, and there the module follows the same rule as the neuron.
 
     Returns
     -------
@@ -84,6 +90,7 @@ def equation_to_fpga(
         dt=dt,
         units=units,
         input_unit=input_unit,
+        detection=detection,
     )
     verilog = compile_to_verilog(
         neuron,

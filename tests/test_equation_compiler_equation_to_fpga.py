@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestEquationToFPGA from former test_equation_compiler.py
+# SC-NeuroCore — TestEquationToFPGA from former test_equation_compiler.py
 
 """Focused suite: TestEquationToFPGA from former test_equation_compiler.py."""
 
@@ -18,7 +18,9 @@ from sc_neurocore.compiler.equation_compiler import (
 )
 from sc_neurocore.neurons.equation_builder import (
     EquationNeuron,
+    from_equations,
 )
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from tests.equation_compiler_support import (
     UNIT_REGISTRY,
 )
@@ -103,3 +105,35 @@ def test_fpga_function_program_rejects_implicit_fallback() -> None:
         equation_to_fpga(equation, function_lowering="unrecognised")
     _, rtl = equation_to_fpga(equation, function_lowering="v2")
     assert "v2 function unit: softplus" in rtl
+
+
+def test_a_model_without_a_reset_can_count_crossings() -> None:
+    """The named event rule reaches the neuron and its module alike."""
+    equations = ("dv/dt = v - v**3 / 3 - w + I", "dw/dt = 0.08 * (v + 0.7 - 0.8 * w)")
+    start = {"v": -1.0, "w": -0.5}
+    events = {}
+    modules = {}
+    for detection in ("level", "crossing"):
+        model, modules[detection] = equation_to_fpga(
+            *equations, threshold="v > 1.0", init=start, module_name="wave", detection=detection
+        )
+        assert model.detection == detection
+        expected = from_equations(*equations, threshold="v > 1.0", init=start, detection=detection)
+        assert modules[detection] == compile_to_verilog(expected, "wave")
+        above = [False]
+        events[detection] = 0
+        for _ in range(3000):
+            events[detection] += model.step(I=0.5)
+            above.append(model.get_state()["v"] > 1.0)
+        upward = sum(now and not before for before, now in zip(above, above[1:]))
+        assert events[detection] == (upward if detection == "crossing" else sum(above))
+    assert 1 < events["crossing"] < events["level"]
+    assert modules["crossing"] != modules["level"]
+    _, unnamed = equation_to_fpga(*equations, threshold="v > 1.0", init=start, module_name="wave")
+    assert unnamed == modules["level"]
+
+
+def test_an_unknown_event_rule_is_refused() -> None:
+    """A misspelt rule does not fall back to counting every step."""
+    with pytest.raises(EquationRefusal, match="detection must be one of"):
+        equation_to_fpga("dv/dt = I - v", threshold="v > 1.0", detection="edge")
