@@ -1148,7 +1148,7 @@ with that reason.
 | GET | `/api/candidates/jobs/{job_id}/artifacts/{artifact_path}` | Download a declared actor-owned artefact |
 | POST | `/api/fits` | Fit a model's parameters to a split cohort, with hold-out error and identifiability ([Parameter Fitting](../studio/parameter-fitting.md)) |
 | POST | `/api/fits/replay` | Run an exported fit again and report whether it reproduced |
-| GET | `/api/project/{name}/comments` | Review comments, each checked against its revision ([Workspaces](../studio/workspaces.md)) |
+| GET | `/api/projects/{name}/comments` | Review comments, each checked against its revision ([Workspaces](../studio/workspaces.md)) |
 | POST | `/api/project/{name}/revisions/{revision}/comments` | Comment on one immutable revision, or reply |
 | GET | `/api/cache/stats` | Cache hit/miss statistics |
 | GET | `/api/health` | Health check |
@@ -1191,10 +1191,11 @@ oversized run is refused rather than shortened. See
 
 **Run background job** uses a distinct asynchronous profile: at most 2000
 neurons, 2000000 steps and 2000000 neuron-steps, with no shortened result.
-The browser retains the original request, validation identity and retry key
-before admission. **Recover original submission** observes or retries that
-same calculation after a lost acknowledgement; history, reload and saved
-workspace restoration never submit another calculation automatically.
+The browser keeps the original request, validation identity and retry key from
+before admission until the service confirms the job. **Recover original
+submission** observes or retries that same calculation after a lost
+acknowledgement; history, reload and saved workspace restoration never submit
+another calculation automatically.
 Graph inputs, layout, workspace identity and recovery metadata travel with
 named sessions and server projects. A legacy named session without graph fields
 preserves the existing canvas and undo history. Logout clears account-owned graph
