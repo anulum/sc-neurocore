@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6833
+expected_file_count = 6834
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -27391,3 +27391,7 @@ rationale = "Edge weights after a change of the graph, and what a question costs
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_graph.py"
 rationale = "Graph of the hierarchical partitioner: edges, lookups, sparse form and seeds."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_balancing.py"
+rationale = "Load, migrations and ranks of the parts of the hierarchical partitioner."

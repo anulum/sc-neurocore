@@ -118,32 +118,22 @@ class CorrelationLoadBalancer:
         underloaded_ids = {metric.partition_id for metric in underloaded}
 
         for overloaded_metric in overloaded:
-            for vertex in list(partitions[overloaded_metric.partition_id]):
-                if len(recommendations) >= max_recommendations:
-                    break
-                boundary_neighbours = [
-                    part_map[neighbour]
+            source = overloaded_metric.partition_id
+            for vertex in partitions[source]:
+                outside = [
+                    neighbour
                     for neighbour in adjacency.get(vertex, [])
-                    if part_map.get(neighbour, -1) != overloaded_metric.partition_id
+                    if part_map.get(neighbour, source) != source
                 ]
-                if not boundary_neighbours:
+                if not outside:
                     continue
-                target = max(
-                    set(boundary_neighbours),
-                    key=boundary_neighbours.count,
-                )
+                boundary = [part_map[neighbour] for neighbour in outside]
+                target = max(set(boundary), key=boundary.count)
                 if target in underloaded_ids:
-                    scc_cost = sum(
-                        abs(graph.edge_scc(vertex, neighbour))
-                        for neighbour in adjacency.get(vertex, [])
-                        if part_map.get(neighbour, -1) != overloaded_metric.partition_id
-                    )
+                    scc_cost = sum(abs(graph.edge_scc(vertex, neighbour)) for neighbour in outside)
                     recommendations.append(
                         MigrationRecommendation(
-                            vertex,
-                            overloaded_metric.partition_id,
-                            target,
-                            1.0 - scc_cost * self.scc_weight,
+                            vertex, source, target, 1.0 - scc_cost * self.scc_weight
                         )
                     )
 

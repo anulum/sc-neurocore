@@ -14,6 +14,7 @@ from sc_neurocore.chiplet import (
     CorrelationAwareGraph,
     CorrelationEdge,
     CorrelationLoadBalancer,
+    MigrationRecommendation,
 )
 from tests.test_chiplet.hierarchical_partitioner_support import (
     make_chain_graph as _make_chain_graph,
@@ -41,20 +42,49 @@ class TestCorrelationLoadBalancer:
         assert recs == []  # balanced → no recommendations
 
     def test_imbalanced_generates_recommendations(self) -> None:
-        """Planning migrations for an eight-to-two split completes without error."""
+        """Of an eight-to-two split of a chain, the vertex at the cut is to move."""
         g = _make_chain_graph(10)
         parts = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9]]  # 8 vs 2
         lb = CorrelationLoadBalancer(imbalance_threshold=0.1)
         recs = lb.recommend_migrations(g, parts)
-        assert len(recs) >= 0  # may or may not find boundary candidates
+        assert recs == [MigrationRecommendation(vertex=7, from_partition=0, to_partition=1, gain=1)]
 
     def test_history_tracked(self) -> None:
-        """Planning migrations on a balanced split completes and exposes its history."""
+        """The history holds what each plan recommended, and nothing for a balanced split."""
         g = _make_chain_graph(10)
-        parts = [list(range(5)), list(range(5, 10))]
         lb = CorrelationLoadBalancer()
-        lb.recommend_migrations(g, parts)
-        assert len(lb.history) >= 0  # at least attempted
+        assert lb.recommend_migrations(g, [list(range(5)), list(range(5, 10))]) == []
+        assert lb.history == []
+        first = lb.recommend_migrations(g, [list(range(8)), [8, 9]])
+        second = lb.recommend_migrations(g, [[0, 1], list(range(2, 10))])
+        assert [[move.vertex for move in plan] for plan in (first, second)] == [[7], [2]]
+        assert lb.history == [first, second]
+
+    def test_the_moves_with_the_highest_gain_are_recommended(self) -> None:
+        """All moves are weighed before the list is cut, those of a later partition too."""
+        scc = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.1, 0.3, 0.2, 0.3, 0.0, 0.9]
+        graph = CorrelationAwareGraph(
+            num_vertices=14,
+            edges=[CorrelationEdge(v, 12 + v % 2, scc_weight=scc[v]) for v in range(12)],
+        )
+        partitions = [list(range(6)), list(range(6, 12)), [12, 13]]
+        balancer = CorrelationLoadBalancer()
+        best = balancer.recommend_migrations(graph, partitions, max_recommendations=5)
+        assert [(move.vertex, move.gain) for move in best] == [
+            (10, 1.0),
+            (6, 0.9),
+            (8, 0.8),
+            (7, 0.7),
+            (9, 0.7),
+        ]
+        assert balancer.recommend_migrations(graph, partitions, max_recommendations=20)[:5] == best
+
+    def test_a_neighbour_without_a_partition_is_left_out(self) -> None:
+        """A vertex that no partition holds is no target and costs nothing, as in the halo."""
+        edges = [CorrelationEdge(0, 14, scc_weight=0.9), CorrelationEdge(0, 12, scc_weight=0.25)]
+        graph = CorrelationAwareGraph(num_vertices=15, edges=[*edges, CorrelationEdge(1, 14)])
+        moves = CorrelationLoadBalancer().recommend_migrations(graph, [list(range(12)), [12, 13]])
+        assert moves == [MigrationRecommendation(0, 0, 1, 0.75)]
 
     def test_boundary_target_may_not_be_underloaded(self) -> None:
         """No migration targets a boundary partition that is not underloaded."""

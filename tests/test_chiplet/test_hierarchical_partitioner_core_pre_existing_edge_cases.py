@@ -19,10 +19,8 @@ from sc_neurocore.chiplet import (
 class TestPreExistingEdgeCases:
     """Two pre-existing edge cases of the partitioner package.
 
-    Two pre-existing edge-case lines (calculate_imbalance_ratio
-    `ideal == 0` and MigrationPlanner `recs >= max_recommendations`)
-    were uncovered by the original suite. Pin them so the chiplet
-    package reaches 100 % coverage.
+    The imbalance of partitions without a vertex, and a plan with more
+    moves than the caller asked for.
     """
 
     def test_imbalance_ratio_with_zero_ideal(self) -> None:
@@ -42,9 +40,7 @@ class TestPreExistingEdgeCases:
             CorrelationLoadBalancer,
         )
 
-        # Strong imbalance + many cross-partition edges → planner
-        # produces multiple candidates; cap at 1 → forces the
-        # `len(recs) >= max_recommendations` break (line 1116).
+        # Twenty vertices could move, each at the same cost: the cap leaves the first one.
         edges = [CorrelationEdge(u=v, v=20, conn_weight=1.0, scc_weight=0.5) for v in range(20)]
         g = CorrelationAwareGraph(num_vertices=21, edges=edges)
         partitions = [list(range(20)), [20]]
@@ -54,4 +50,4 @@ class TestPreExistingEdgeCases:
             partitions,
             max_recommendations=1,
         )
-        assert len(recs) <= 1
+        assert [(move.vertex, move.gain) for move in recs] == [(0, 0.5)]
