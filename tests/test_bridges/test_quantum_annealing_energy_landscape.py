@@ -6,17 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — quantum-annealing energy-landscape contracts
 
+"""Levels, sampling and refusals of the energy landscape, in Python and on the engine."""
+
 from __future__ import annotations
 
 import math
+from itertools import product
 
+import numpy as np
 import pytest
 
 from sc_neurocore.bridges import annealing_backends as backends
+from sc_neurocore.bridges.annealing_models import BackendChoice
 from sc_neurocore.bridges.quantum_annealing import (
     EnergyLandscape,
     IsingModel,
 )
+from tests.engine_requirement import require_engine
 from tests.test_bridges.quantum_annealing_test_helpers import simple_ising, unsafe
 
 
@@ -49,32 +55,50 @@ def test_energy_landscape_large_sampling_is_deterministic() -> None:
     assert first["spectral_gap"] == 2.0
 
 
-def test_energy_landscape_native_batch_contract(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Native batch dispatch receives canonical matrices and validates its result."""
-    captured: tuple[object, ...] = ()
-    samples = [{0: 1 if index % 2 == 0 else -1, 1: -1, 2: 1} for index in range(101)]
+@pytest.mark.parametrize("backend", ["python", "rust", "auto"])
+def test_the_levels_are_those_of_exact_arithmetic(backend: BackendChoice) -> None:
+    """Weights in tenths give the levels that whole numbers give, though their sums are rounded."""
+    if backend == "rust":
+        require_engine()
+    rng = np.random.default_rng(20261229)
+    qubits = range(7)
+    pairs = [(first, second) for first in qubits for second in range(first + 1, 7)]
+    split = 0
+    for _ in range(40):
+        offset, *biases = (int(value) for value in rng.integers(-3, 4, 8))
+        couplings = {pair: int(value) for pair, value in zip(pairs, rng.integers(-3, 4, 21))}
+        exact = [
+            offset
+            + sum(bias * spin for bias, spin in zip(biases, spins, strict=True))
+            + sum(value * spins[i] * spins[j] for (i, j), value in couplings.items())
+            for spins in product((-1, 1), repeat=7)
+        ]
+        levels = sorted(set(exact))
+        model = IsingModel(
+            h={index: bias / 10 for index, bias in enumerate(biases)},
+            J={pair: value / 10 for pair, value in couplings.items()},
+            offset=offset / 10,
+            n_qubits=7,
+        )
+        result = EnergyLandscape(backend=backend).analyze(model)
+        assert result["n_samples"] == 128
+        assert result["n_unique_energies"] == len(levels)
+        assert result["degeneracy"] == exact.count(levels[0])
+        assert result["spectral_gap"] == pytest.approx((levels[1] - levels[0]) / 10, abs=1e-12)
+        assert result["min_energy"] == pytest.approx(levels[0] / 10, abs=1e-12)
+        assert result["max_energy"] == pytest.approx(levels[-1] / 10, abs=1e-12)
+        assert result["mean_energy"] == pytest.approx(sum(exact) / 1280, abs=1e-12)
+        states = [dict(enumerate(spins)) for spins in product((-1, 1), repeat=7)]
+        split += len({model.energy(state, backend="python") for state in states}) > len(levels)
+    assert split > 20, "the models must meet the rounding that the levels have to bear"
 
-    def fake_batch(*args: object) -> list[float]:
-        nonlocal captured
-        captured = args
-        return [-1.0, -1.0, 0.5] + [1.0] * 98
 
-    monkeypatch.setattr(backends, "HAS_RUST_QA", True)
-    monkeypatch.setattr(backends, "_rust_batch_energy", fake_batch)
-    model = IsingModel(h={0: 0.5}, J={(1, 2): -0.25}, n_qubits=3)
-    result = EnergyLandscape(backend="rust").analyze(model, samples)
-    assert result["degeneracy"] == 2
-    assert result["spectral_gap"] == 1.5
-    assert result["n_unique_energies"] == 3
-    assert captured == (
-        [0],
-        [0.5],
-        [1],
-        [2],
-        [-0.25],
-        [[sample.get(index, 1) for index in range(3)] for sample in samples],
-        0.0,
-    )
+def test_equal_energies_make_one_level_without_a_gap() -> None:
+    """A model without a preference has a single level that holds every state."""
+    result = EnergyLandscape(backend="python").analyze(IsingModel(offset=0.3, n_qubits=3))
+    assert result["n_unique_energies"] == 1
+    assert result["degeneracy"] == 8
+    assert result["spectral_gap"] == 0.0
 
 
 def test_energy_landscape_rejects_bad_native_count(monkeypatch: pytest.MonkeyPatch) -> None:

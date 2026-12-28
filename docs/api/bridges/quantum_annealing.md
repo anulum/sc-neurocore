@@ -207,7 +207,11 @@ provider credentials outside this repository.
 
 - `EnergyLandscape` exhaustively enumerates models up to 20 qubits. Larger
   models use a deterministic configurable random sample unless samples are
-  supplied by the caller.
+  supplied by the caller. Energies that differ only by the rounding of their
+  sums count as one level in `spectral_gap`, `degeneracy` and
+  `n_unique_energies`. *Correction, 29 December 2026:* up to release 4.3.0 such
+  a level could fall apart, so that weights like 0.1 and 0.3 gave a gap of about
+  2e-16 in place of 0.2.
 - `EmbeddingAnalyzer` reports graph density, degree, and a Pegasus-oriented
   chain-size estimate. It is a capacity estimate, not a minor embedding.
 - `SampleAggregator` validates aligned samples and energies, deduplicates spin

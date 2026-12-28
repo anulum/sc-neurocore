@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7076
+expected_file_count = 7077
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -952,6 +952,10 @@ rationale = "Tests of the blockers that the photonic co-design loop reports."
 [[file]]
 path = "tests/test_bridges/test_photonic_noc_contracts.py"
 rationale = "Limits of the photonic bridge"
+
+[[file]]
+path = "tests/test_bridges/test_quantum_annealing_energy_landscape.py"
+rationale = "Levels, sampling and refusals of the energy landscape, against whole-number arithmetic."
 
 [[file]]
 path = "tests/test_catalogue_formal_inventory_json.py"

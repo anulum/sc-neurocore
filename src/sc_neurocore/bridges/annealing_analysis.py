@@ -38,6 +38,16 @@ def _validated_sample(sample: Mapping[int, int], *, spins_only: bool = True) -> 
     return normalized
 
 
+def _energy_rounding(model: IsingModel) -> float:
+    """Return how far apart rounding can put two energies of the same value.
+
+    An energy is a sum of the offset, the biases and the couplings with changing signs. Each
+    addition and each decimal weight is off by at most half a unit in the last place.
+    """
+    terms = [abs(term) for term in (model.offset, *model.h.values(), *model.J.values())]
+    return len(terms) * sum(terms) * float(np.finfo(np.float64).eps)
+
+
 class EnergyLandscape:
     """Compute energy statistics and spectral gaps for an Ising model."""
 
@@ -66,7 +76,33 @@ class EnergyLandscape:
         model: IsingModel,
         samples: Sequence[Mapping[int, int]] | None = None,
     ) -> dict[str, Any]:
-        """Analyze exhaustive, supplied, or deterministic random samples."""
+        """Analyze exhaustive, supplied, or deterministic random samples.
+
+        Energies that differ by no more than the rounding of their sums belong to one level.
+
+        Parameters
+        ----------
+        model : IsingModel
+            The model, with at least one qubit.
+        samples : Sequence[Mapping[int, int]] | None, default=None
+            Spin assignments to measure. Without them, every assignment of up to 20 qubits, and a
+            random sample of a larger model.
+
+        Returns
+        -------
+        dict[str, Any]
+            The smallest, largest and mean energy with their standard deviation;
+            ``n_unique_energies``, the number of levels; ``spectral_gap``, the distance of the two
+            lowest levels, or zero when there is one; ``degeneracy``, the number of samples in the
+            lowest level; and ``n_samples``.
+
+        Raises
+        ------
+        ValueError
+            The model is empty, or the samples are none or no spin assignments.
+        RuntimeError
+            The engine was asked for and is not there, or gave another number of energies.
+        """
         if not isinstance(model, IsingModel) or model.n_qubits <= 0:
             raise ValueError("model must be a non-empty IsingModel")
         if samples is None:
@@ -111,17 +147,17 @@ class EnergyLandscape:
         else:
             energies = [model.energy(sample, backend="python") for sample in normalized_samples]
 
-        unique_energies = sorted(set(energies))
-        minimum = unique_energies[0]
-        spectral_gap = unique_energies[1] - unique_energies[0] if len(unique_energies) > 1 else 0.0
+        ordered = np.sort(np.asarray(energies, dtype=np.float64))
+        starts = np.flatnonzero(np.diff(ordered) > _energy_rounding(model)) + 1
+        degeneracy = int(starts[0]) if starts.size else len(energies)
         return {
-            "min_energy": minimum,
+            "min_energy": float(ordered[0]),
             "max_energy": max(energies),
             "mean_energy": float(np.mean(energies)),
             "std_energy": float(np.std(energies)),
-            "spectral_gap": spectral_gap,
-            "degeneracy": energies.count(minimum),
-            "n_unique_energies": len(unique_energies),
+            "spectral_gap": float(ordered[degeneracy] - ordered[0]) if starts.size else 0.0,
+            "degeneracy": degeneracy,
+            "n_unique_energies": int(starts.size) + 1,
             "n_samples": len(normalized_samples),
         }
 
