@@ -11,13 +11,12 @@
 from __future__ import annotations
 
 import hashlib
-import wave
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from sc_neurocore.spike_codec._pcm import pcm16_data_size
+from sc_neurocore.spike_codec._pcm import open_pcm16
 
 SOURCE = "https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf"
 SHA256 = "4743b736131a7e147c150e8b37711029b6cda5e356c4b3e8261a03cdcaaf8b0c"
@@ -46,11 +45,9 @@ def read_recording(path: Path) -> np.ndarray[Any, Any]:
 
 def read_pcm16(path: Path) -> tuple[bytes, int, int]:
     """Return complete interleaved samples, channel count and sample rate."""
-    with path.open("rb") as source, wave.open(source, "rb") as reader:
-        if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
-            raise ValueError(f"{path.name}: expected uncompressed PCM16")
+    error = f"{path.name}: expected uncompressed PCM16"
+    with path.open("rb") as source, open_pcm16(source, width_error=error) as (reader, declared):
         channels = reader.getnchannels()
-        declared = pcm16_data_size(source)
         if not declared or declared % (2 * channels):
             raise ValueError(f"{path.name}: expected nonempty complete PCM16 frames")
         samples = reader.readframes(reader.getnframes())

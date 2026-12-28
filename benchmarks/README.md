@@ -25,6 +25,8 @@ size and SHA-256 digest, and for each record that binds a benchmark script the
 run that wrote it. Somebody who receives a copy of the folder can check it
 without the repository. The description repeats what the records state and adds
 no claim. The installed codec reports identify their runner under `tools/`.
+The raster comparison names `examples/codec_benchmark_suite.py` as the
+runner. It also records the digests of the generators it imports.
 For codec records the description keeps the start and finish times when
 available. When a report gives a start time without a valid finish time,
 the run has no `endTime`. A recording timestamp alone dates the file without
@@ -97,6 +99,73 @@ gate, so the comparison cannot run before the commit.
 
 ## Scripts
 
+### Binary raster packet sizes
+
+Run the examples from the repository root with the installed Python package.
+The first command needs only the base package. For the second, install
+the matching Rust engine and SpikeInterface 0.106.2 in the same environment.
+
+```bash
+python examples/codec_benchmark_suite.py --backend python --workload density --json-lines
+python -B -Werror examples/codec_benchmark_suite.py --backend both --realistic --json-lines
+```
+
+The second command runs three sets of simulated unit trains, eight independent-cell
+probabilities and four larger or structured rasters. It checks reconstruction
+on each backend and requires identical packets and cross-decoding for every
+paired case. The zlib and XZ baselines use the Python standard library.
+The input digest covers the row-major int8 array in both representations.
+
+The [packet record](results/spike_raster_examples.json) keeps the fields
+that agreed across five processes. To compare a repeat, read one JSON object
+per line, omit `compress_ms` and `decompress_ms` from each result and compare
+the remaining fields with the corresponding entry in `rasters`. Match the
+environment first. The world model uses NumPy for probabilities on both
+routes and depends on the numerical environment. Use a single thread for
+OpenBLAS, OpenMP, MKL and Rayon to reproduce this run.
+
+For callers of the example helper, use
+`generate_realistic_raster(n_units, duration_s, fs=30000.0)`.
+There is no electrode count in a list of sorted spike trains. The
+sampling frequency and later options now take keyword arguments.
+The converter keeps empty trains as silent columns. It rejects masked
+times, duplicate indices and indices outside the recording interval.
+
+The examples time one warm call in each direction to help diagnose local
+changes. The [packet tables](../docs/benchmarks/BENCHMARKS.md#16-spike-codec-library)
+compare exact byte counts. The shared CPU run does not establish latency,
+throughput or a speed ranking.
+
+### Electrode waveform packets
+
+The [waveform record](results/waveform_example.json) compares complete
+packets from Python and Rust. Use a matching native engine for the Rust
+commands. Run the following loop from the repository root in each of two
+environments. Start with the base package and classic zlib. For the second
+install the `compression` extra with the versions in `dependency_profiles`.
+Use one thread each for OpenBLAS, OpenMP, MKL and Rayon.
+
+```bash
+for duration in 0.0125 0.02; do
+  for bits in 4 6 8; do
+    for writer in python rust; do
+      python -B -Werror examples/demo_waveform_codec.py --channels 1024 \
+        --duration "$duration" --quantize "$bits" --backend "$writer" --json
+    done
+  done
+done
+```
+
+Compare the input digest first. Match a row in `recordings` by
+`section_method`, `frames` and `quantize_bits`. Match the backend to
+`writer` in its `packets` list and compare the packet length and digest.
+The two environments change both the section compressor and the optional
+wavelet step. Use a Rust engine with channel feedback for `full` mode.
+Earlier encoders can write a different packet from the same samples.
+Each reported size and reconstruction error repeated across
+five fresh processes. See the [payload and error table](../docs/guides/bci_codec.md#electrode-packet-size-and-reconstruction-error)
+for the effect of packet duration on the budget.
+
 ### Recording codec command line
 
 The installed API, console and file runners hash their source files directly
@@ -105,6 +174,14 @@ and codec implementations. The console runner adds the command and simulation
 sources. The file runner also hashes its fixture, scripts and reference report.
 Use the same revision and compare the path lists before comparing times.
 Keep the original digests with each run. Older reports can list fewer inputs.
+
+The [installed waveform results](results/waveform_recording_workflows.json)
+give the full-mode packet, framed file and decoded field identities.
+The installed API uses the mono challenge WAV. The console and file
+commands use the four-channel fixture. Compare `payload_bytes` before
+adding header and length fields, then `framed_bytes` for the saved file.
+The installed API and the console use different packet length prefixes
+in their hashes. Compare each digest with its own runner.
 
 Before building and after measuring, compare each source file byte for byte
 with its blob in the recorded Git commit. Reject the run if a file is missing
@@ -145,16 +222,34 @@ and checks input, packet and decoded output identities.
 The JSON contains both backends, five timings per backend by default, median
 encode and decode times, the simulation's full workflow timings, wheel hashes,
 runtime versions and CPU affinity where available. Use `--repetitions 1` for
-a quicker parity check. Use an environment without the optional compression
-extras to reproduce the recorded waveform packet bytes. The prior timings
+a quicker parity check. Full mode now corrects spatial drift. Its packets
+and reconstructed fields differ from the earlier recording, including in
+an installation without compression extras. The prior timings
 include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recording-codec-command-line-benchmarks).
+
+The command and file runners share a [full-mode reference](fixtures/codec_cli_waveform.json)
+for the [four-channel WAV](fixtures/codec_cli_pcm16.wav). Both require the
+original input digest and frame settings. There are eleven frames of 4,096
+rows and a final 2,944 rows. The packet digest covers each four-byte
+big-endian length followed by its packet. The decoded digest covers each
+frame's field names in sorted order and their C-order array bytes.
+The byte counts below exclude length prefixes and file metadata.
+
+| Background filter | zlib bytes | Zstandard bytes |
+|---|---:|---:|
+| None | 9,589 | 9,887 |
+| PyWavelets db4 | 9,588 | 9,886 |
+
+For each filter setting the two compressors must yield the same decoded
+fields. The Python and Rust writers must also agree byte for byte within
+each setting. No reference is generated from the timed output.
 
 ### Cold-process codec file workflows
 
-Both platforms read the same CLI reference in
-`benchmarks/results/codec_cli_backends.json`. Finalise that report first.
-Each file benchmark records its exact digest. If the reference changes,
-repeat both file runs against the new bytes. See the
+Both platforms read the original cases from
+`benchmarks/results/codec_cli_backends.json` and the full-mode identities
+above. Each file benchmark records both input digests. When an identity
+changes, repeat both file runs against the new bytes. See the
 [Linux measurement conditions](../docs/benchmarks/BENCHMARKS.md#linux-codec-measurement-conditions).
 
 Install the matching Python and Rust wheels in one Linux environment
@@ -209,9 +304,10 @@ if ($LASTEXITCODE) { throw 'Command comparison failed' }
 Run these commands sequentially. The Windows file runner uses the
 installed `sc-neurocore.exe` directly. It reports null for GNU time
 metadata and peak RSS. Linux requires a positive RSS reading from GNU time.
-For the retained PCM16 fixture, full and waveform mode select a fixed
-packet hash and byte count for the active compressor. Both profiles
-check the same decoded array hashes. The [paired Windows results](../docs/benchmarks/BENCHMARKS.md#windows-codec-workflows)
+For the retained PCM16 fixture, full and waveform modes select fixed
+packet hashes and byte counts for the active compressor. The full-mode
+decoded digest also depends on the background filter.
+The [paired Windows results](../docs/benchmarks/BENCHMARKS.md#windows-codec-workflows)
 include hardware details and measurement boundaries.
 
 ### Lossless waveform file baselines
@@ -239,6 +335,12 @@ taskset -c "$cpu" /path/to/venv/bin/python -I -B \
   /path/to/0052503c-2849-4f41-ab51-db382103690c.wav \
   /path/to/checkout/benchmarks/fixtures/codec_cli_pcm16.wav
 ```
+
+The file comparison uses the same PCM16 checks as the waveform container
+and spike event comparisons. It checks every input before inspecting
+the wheels or running an encoder. Both source and decoded WAV files must contain
+the complete declared data chunk and a whole number of frames. The report
+includes the SHA-256 digest of the shared input reader.
 
 For multichannel input the runner writes a standard PCM WAV header before
 timing. It keeps the sample ordering and rate, and all methods read the
@@ -291,7 +393,13 @@ Choose an available CPU and observe activity on its SMT sibling.
 Omit `--repetitions` and `--processor` for installation acceptance.
 For base-only acceptance, use a separate environment, `--profile python`
 and no engine wheel. For older engine compatibility, use
-`--profile legacy` with the corresponding installed engine wheel.
+`--profile legacy` with the current base package and the earlier engine
+wheel. Each result reports `native_scope` for encoding and
+`decoder_native_scope` for decoding. A full-mode waveform reader can
+still use an earlier Rust container when its writer lacks channel
+feedback. The report then lists `rust` under `decoder_only_backends`.
+The runner checks that explicit Rust encoding fails in this configuration
+and reads the Python packet with the older Rust decoder.
 The paired benchmark rotates backend order and retains each full
 round-trip duration. [Measured hardware and results](../docs/benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
@@ -321,11 +429,16 @@ setup and encoding/decoding times, packet latency, event rate and bitrate.
 The two backends must encode the same bytes, cross-decode the packets and
 return identical bins, offsets and band-power values.
 
+### Whole waveform containers
+
 The whole waveform benchmark runs all five WFC2 modes through installed
 Python and whole-container Rust wheels. Use the original mono challenge
 file `0052503c-2849-4f41-ab51-db382103690c.wav` and the pinned 64-channel
-PhysioNet EEG recording. The machine-readable record gives both input
-SHA-256 values.
+PhysioNet EEG recording. The [packet record](results/waveform_container_quality.json)
+gives the input SHA-256 values, all five modes and per-channel errors.
+For each dependency set, compare the `packet_sha256`, `packet_bytes` and
+`quality` fields in the output with the corresponding profile. The
+record omits timings because the measurements used shared processors.
 
 ```sh
 curl -fLO https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf
@@ -341,10 +454,24 @@ taskset -c "$cpu" python benchmarks/bench_waveform_container.py \
 
 Choose an available CPU and observe activity on its SMT sibling. Run in a
 plain environment with the two release wheels, then repeat in a separate
-environment with the same wheels and pinned `zstandard==0.25.0` and
+environment with the same wheels and pinned `zstandard==0.26.0` and
 `PyWavelets==1.10.0`. Use a separate output file for each environment.
-The benchmark compares complete packet bytes, verifies both cross-decodes
-and reports reconstruction error alongside setup, encode and decode time.
+
+For each input and mode, the benchmark checks both writers and both
+readers once before the measured calls. Each timed packet must match
+the warmup packet. The benchmark repeats the cross-decode after timing.
+Each result includes the setup, encode and decode times in nanoseconds.
+Compare `input_sha256` for the file and `samples_sha256` for the sample
+matrix. The decoded sample and event hashes cover the arrays in C order.
+Samples are float32 for the two lossy modes that reconstruct a waveform
+and int16 for lossless modes. Rasters use int8. Record the host byte order.
+
+The `channel_rmse_adc_units` and `channel_max_abs_error_adc_units` arrays
+follow the original electrode order. A recording with no detected events
+has undefined precision and recall, reported as `null`. The detector
+comparison still checks every position. The signal-to-error ratio is
+undefined when the input or error power is zero. A silent recording
+therefore has no finite ratio even when it round-trips exactly.
 
 On Windows, use the same inputs and thread counts in two clean Python 3.14
 environments. From the checkout root, with the installed wheels active,

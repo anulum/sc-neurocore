@@ -55282,23 +55282,70 @@ ValueError
 
 ## Module `spike_codec._pcm`
 
-### Function `pcm16_data_size(source)`
-Check PCM16 format chunks and return the declared audio size.
+### Function `open_pcm16(source, *, width_error)`
+Check the encoding before wave.open can round the precision or reject float.
 
 Parameters
 ----------
 source : BinaryIO
-    Seekable WAV file positioned at the first audio byte by wave.open.
+    Seekable WAV stream positioned at the beginning.
+width_error : str, default="WAV input must contain uncompressed signed 16-bit samples"
+    Diagnostic for an unsupported integer sample format.
+
+Yields
+------
+tuple&#91;wave.Wave_read, int&#93;
+    Reader at the first sample and declared audio byte count.
+
+Raises
+------
+RecordingRefusal
+    The header is damaged, incomplete or does not declare signed PCM16 samples.
+
+---
+
+## Module `spike_codec._waveform_background`
+
+### Function `electrode_differences(background)`
+Filter each electrode separately and form the differences used by WFC2.
+
+Parameters
+----------
+background : NDArray&#91;np.float32&#93;
+    Time rows of electrode samples after spike removal and block averaging.
 
 Returns
 -------
-int
-    Number of bytes in the data chunk, with the audio position restored.
+NDArray&#91;np.float32&#93;
+    The first electrode and each subsequent electrode minus its neighbour.
+    Filtering the differences themselves would accumulate the discarded
+    wavelet details across a row.
 
 Raises
 ------
 ValueError
-    The sampling clock, channel layout or declared precision is invalid.
+    If a block average, filtered signal or channel difference produces
+    a non-finite background value.
+
+### Function `channel_codes(differences, step, half)`
+Quantise multichannel corrections in the coordinates of the electrodes.
+
+Parameters
+----------
+differences : NDArray&#91;np.float32&#93;
+    First electrode and adjacent differences, with one time step per row.
+step : np.float32
+    Step derived from the float32 delta scale in the packet.
+half : int
+    Number of negative codes. Allowed increments range from -half to half - 1.
+
+Returns
+-------
+NDArray&#91;np.int8&#93;
+    Temporal codes with a zero first row. The packet stores the initial
+    differences separately. Each later row targets the change at each
+    electrode, rounded to the nearest even integer at ties. The prefix
+    sum uses float64 and the column state matches the float32 decoder.
 
 ---
 
@@ -55316,8 +55363,14 @@ Whole-container functions exposed by the installed Rust extension.
 - **waveform_container_decode**(packet, max_samples)
   - Return the mode, detected raster and reconstructed samples.
 
-### Function `native_container(engine, backend)`
-Resolve native operations, requiring the complete API in explicit Rust mode.
+### Function `supports_channel_feedback(engine)`
+Check the writer capability independently of the engine version string.
+
+### Function `waveform_scope(engine, container)`
+Identify the native work selected for one encoding or decoding operation.
+
+### Function `native_container(engine, backend, *, full_encoder)`
+Resolve native operations without requiring new writer features from readers.
 
 ### Function `has_optional_module(name)`
 Check an optional dependency and propagate errors from a present installation.
@@ -55470,7 +55523,8 @@ Parameters
 name : str
     Exact catalogue identifier.
 variant : str | None, default=None
-    Mode, predictor or timing choice; None selects the constructor default.
+    Mode, predictor or timing choice. None selects the constructor default.
+    The catalogue lookup raises ``ValueError`` for an unknown name or variant.
 
 Returns
 -------
@@ -55482,13 +55536,9 @@ CodecAvailability
     Native loader OSError or RuntimeError excludes ``auto`` from advertised
     choices. An ImportError loading a present extension does as well
     for every family. The optional GPU waveform entry is an encoder-only
-    selector and is advertised separately from the CPU backend choices.
+    selector. An earlier Rust container can still read full-mode packets.
+    Both cases appear separately from the bidirectional backend choices.
     An absent engine permits the classes' documented Python fallback.
-
-Raises
-------
-ValueError
-    If the codec or variant name is unknown.
 
 ---
 
@@ -55497,97 +55547,107 @@ ValueError
 ### Class `CodecWireFormat`
 Describe a currently readable or writable wire representation.
 
-Parameters
+Attributes
 ----------
 name : str
     Format identifier used by a variant's ``formats`` field.
-magic_hex : str or None
+magic_hex : str | None
     Leading marker in hexadecimal, or None when there is no fixed marker.
 byte_order : str
-    Field byte order; individual bit layouts are described in the format guide.
+    Field byte order. The format guide describes individual bit layouts.
 dimensions_in_header : bool
     Whether dimensions occur in the representation, independently of whether
     the current public decoder still requires explicit dimensions.
-required_decode_metadata : tuple of str
+required_decode_metadata : tuple&#91;str, ...&#93;
     Configuration, sample counts or preceding state required outside the packet.
-checksum : str or None
+checksum : str | None
     Embedded integrity check, or None when the format has none.
-readable, writable : bool
-    Whether current public decoders and encoders accept or emit this format.
-notes : tuple of str
+readable : bool
+    Whether current public decoders accept this format.
+writable : bool
+    Whether current public encoders emit this format.
+notes : tuple&#91;str, ...&#93;, default=()
     Compatibility restrictions and interpretation details.
 
 
 ### Class `CodecVariant`
 Describe one existing mode, predictor or event-timing choice.
 
-Parameters
+Attributes
 ----------
 name : str
     Value of the descriptor's variant parameter, or its sole fixed variant.
-fidelity : {'lossless', 'lossy', 'configurable'}
+fidelity : CodecFidelity
     Preservation of the descriptor's input under the documented input contract.
     Configurable variants depend on parameters described in ``notes``.
-native_scope : str
-    Existing Rust component scope; a kernel or packet coder does not imply
-    a standalone native implementation of its enclosing Python container.
-native_module : str or None
+native_scope : NativeCodecScope
+    Extent of Rust support, from individual kernels to a complete container.
+native_module : str | None
     Importable module containing the required native callables.
-native_symbols : tuple of str
+native_symbols : tuple&#91;str, ...&#93;
     Callables needed for both directions of the declared native component.
-optional_modules : tuple of str
+optional_modules : tuple&#91;str, ...&#93;
     Additional Python modules required by this particular variant.
-formats : tuple of str
+formats : tuple&#91;str, ...&#93;
     Format identifiers from the enclosing descriptor.
-notes : tuple of str
+notes : tuple&#91;str, ...&#93;, default=()
     Fidelity conditions, state rules and native implementation boundaries.
 
 
 ### Class `CodecDescriptor`
 Describe a codec family or a distinct existing stream API.
 
-Parameters
+Attributes
 ----------
-name, title : str
-    Stable lookup identifier and human-readable name.
-category : {'family', 'stream_api'}
-    Six batch families are distinguished from two additional stream APIs.
+name : str
+    Stable lookup identifier.
+title : str
+    Human-readable name.
+category : Literal&#91;"family", "stream_api"&#93;
+    Classification of the six batch families and two stream APIs.
 family : str
-    Related algorithm family; stream APIs do not increase the family count.
-input_kind : {'binary_raster', 'numeric_waveform', 'int16_waveform'}
+    Related algorithm family. A stream API can belong to an existing family.
+input_kind : Literal&#91;"binary_raster", "numeric_waveform", "int16_waveform"&#93;
     Input contract, with time rows and channel columns.
-output_kind : str
-    Decoded result kind, rather than a promise of a common decoder signature.
-encoder_entrypoint, decoder_entrypoint : str
-    Importable public class paths. Batch codecs use one class in both directions.
-encode_method, decode_method : str
-    Public methods on those classes.
-encoder_required_parameters, decoder_required_parameters : tuple of str
-    Required constructor arguments; defaults remain defined by the public classes.
-decode_required_parameters : tuple of str
+output_kind : Literal&#91;"binary_raster", "waveform_result", "int16_waveform", "spike_events_and_power"&#93;
+    Kind of decoded result. Each decoder defines its own signature.
+encoder_entrypoint : str
+    Public class path for the encoder.
+decoder_entrypoint : str
+    Public class path for the decoder. Batch codecs use the encoder class.
+encode_method : str
+    Public method that produces the packet or stream.
+decode_method : str
+    Public method that reads the packet or stream.
+encoder_required_parameters : tuple&#91;str, ...&#93;
+    Required encoder constructor arguments.
+decoder_required_parameters : tuple&#91;str, ...&#93;
+    Required decoder constructor arguments.
+decode_required_parameters : tuple&#91;str, ...&#93;
     Required decode method arguments after the payload.
-configuration_parameters : tuple of str
+configuration_parameters : tuple&#91;str, ...&#93;
     Existing encoder constructor parameter names.
-variant_parameter : str or None
+variant_parameter : str | None
     Constructor parameter selecting a variant, or None for a fixed interface.
 backend_parameter : bool
     Whether the encoder accepts ``backend='auto'|'python'|'rust'`` explicitly.
     Automatic predictive kernels are not such a selector.
-input_dtype : str
-    Intended public input values; coercion is defined by the actual class.
-input_layout : str
-    Time-major two-dimensional layout.
-time_unit : str
-    Timestamp and window-count unit; sample rate is external unless configured.
 stateful : bool
     Whether model state persists between packets on the same instance.
-variants : tuple of CodecVariant
+variants : tuple&#91;CodecVariant, ...&#93;
     Existing choices, with the constructor default first.
-wire_formats : tuple of CodecWireFormat
+wire_formats : tuple&#91;CodecWireFormat, ...&#93;
     Read/write representations and their external metadata requirements.
-uses_codecs : tuple of str
+input_dtype : str
+    Intended input values. Each class defines how it converts the data.
+input_layout : str, default="time_channel"
+    Time-major two-dimensional layout.
+time_unit : str, default="sample_index"
+    Timestamp and window-count unit. Supply the sample rate separately
+    unless the codec configuration includes it.
+uses_codecs : tuple&#91;str, ...&#93;, default=()
     Other catalogue entries used inside this implementation.
-notes : tuple of str
+notes : tuple&#91;str, ...&#93;, default=()
     Input assumptions, additional methods and integration boundaries.
 
 - **variant**(name)
@@ -55596,24 +55656,30 @@ notes : tuple of str
 ### Class `CodecAvailability`
 Report an explicit runtime probe without selecting an encoder backend.
 
-Parameters
+Attributes
 ----------
-name, variant : str
-    Catalogue and variant identifiers that were probed.
+name : str
+    Catalogue identifier that was probed.
+variant : str
+    Selected variant, including the default when no variant was requested.
 python_available : bool
     Public Python entry points and optional variant modules are importable.
 rust_components_available : bool
-    Required native callables are importable now. See native_scope for the operations the probe covers. Existing codec instances retain their cached backend choices.
-native_scope : str
+    Native support for both directions is available now. See native_scope
+    for the operations the probe covers. Existing instances retain their
+    cached backend choices.
+native_scope : NativeCodecScope
     Scope of the native callables, as declared by the variant.
-backend_choices : tuple of str
+backend_choices : tuple&#91;str, ...&#93;
     Explicit backend selectors available for both encoding and decoding.
     Empty when the interface has no backend parameter or cannot be loaded.
-diagnostics : tuple of str
+diagnostics : tuple&#91;str, ...&#93;
     Missing modules, missing symbols or actual loader errors observed by the probe.
-encoder_only_backends : tuple of str
+encoder_only_backends : tuple&#91;str, ...&#93;, default=()
     Additional importable encoder selectors. Device initialisation still happens
     when constructing an encoder.
+decoder_only_backends : tuple&#91;str, ...&#93;, default=()
+    Additional selectors that can read this variant but cannot write it.
 
 
 ---
@@ -56056,7 +56122,38 @@ length. The pull API emits an unpadded standalone final frame.
 ## Module `spike_codec.waveform_codec`
 
 ### Class `WaveformCompressionResult`
-Result of waveform compression.
+Describe a complete waveform packet and its reconstruction guarantees.
+
+Attributes
+----------
+original_bytes : int
+    Two bytes per input value, even for a float array or a narrower ADC.
+compressed_bytes : int
+    Length of the complete packet including framing and checksum.
+compression_ratio : float
+    The 16-bit reference size divided by the packet length. Compute
+    the payload rate directly from the packet and sample clock.
+n_channels : int
+    Number of simultaneously recorded columns.
+n_samples : int
+    Number of sample times per channel.
+n_spikes_detected : int
+    Number of events in the detection raster, zero in lossless modes.
+n_templates : int
+    Number of templates selected by the encoder.
+spike_bytes : int
+    Event section bytes excluding the length prefix, zero in lossless modes.
+snippet_bytes : int
+    Template and residual section bytes excluding the length prefix,
+    zero when the mode omits snippets.
+background_bytes : int
+    Background section bytes excluding the length prefix, zero outside
+    full mode.
+lossless_spikes : bool
+    Whether the packet preserves the detector's sample and channel
+    positions exactly. This says nothing about missed physical events.
+lossless_waveform : bool, default=False
+    Whether decoding restores every input sample exactly.
 
 
 ### Class `WaveformDecodeResult`
@@ -56066,65 +56163,76 @@ Attributes
 ----------
 mode : str
     Mode the stream was written in.
-spike_raster : ndarray of shape (T, N), int8, or None
-    Detected spikes, exact; ``None`` for a ``lossless`` stream, which
-    detects none.
-waveform : ndarray of shape (T, N) or None
-    ``lossless``: the input samples exactly, int16. ``full``: background
-    plus snippet reconstruction, float32 (lossy). ``waveform``: snippet
-    reconstruction on zeros, float32 (lossy). ``spike``: ``None``.
+spike_raster : np.ndarray&#91;Any, Any&#93; | None
+    Binary int8 detections with one row per sample and one column per
+    channel. Neither lossless mode performs spike detection.
+waveform : np.ndarray&#91;Any, Any&#93; | None
+    Both lossless modes return the original samples as an int16 matrix.
+    The full and waveform modes return approximate float32 matrices
+    with and without the background, respectively. Spike mode returns
+    ``None`` because its packet carries only detected events.
 lossless_waveform : bool
-    True only when ``waveform`` equals the input sample for sample.
+    Whether the selected mode guarantees sample-for-sample reconstruction.
 
 
 ### Class `WaveformCodec`
-End-to-end neural waveform codec.
-
-Pipeline: detect → separate → compress each component optimally.
+Encode a sample-by-channel recording with a chosen reconstruction guarantee.
 
 Parameters
 ----------
-threshold_sigma : float
-    Spike detection threshold in units of per-channel noise sigma.
-    Must be finite and positive. Typical: 4.0-5.0 (4 sigma catches
-    ~99.99% of noise).
-snippet_samples : int
-    Waveform samples to extract around each spike (before + after peak).
-    Must fit the one-byte wire header: 1-255 samples.
-max_templates : int
-    Maximum number of spike waveform templates to maintain.
-    Must fit the two-byte wire header: 1-65535 templates.
-template_threshold : float
-    Correlation threshold for template matching, inclusive range 0-1.
-quantize_bits : int
-    Background signal quantisation, inclusive range 1-8. Fewer bits
-    increase compression.
-mode : str
-    Compression mode controlling what is preserved:
-    - ``"full"``: spike timing + waveform templates + background LFP (~137x)
-    - ``"waveform"``: spike timing + waveform templates, no background (~1700x)
-    - ``"spike"``: spike timing only, Neuralink-equivalent (~4500x)
-    - ``"lossless"``: every input sample exactly (integer input only), with the
-      streaming coder of ``waveform_stream`` (ADC levels, sign-sign LMS, range coder)
-    - ``"lossless_rice"``: every input sample exactly, with the earlier per-channel
-      fixed predictor and Rice codes (faster to build, about 3-4 % larger)
-adc_bits : int or None
-    ADC width for ``"lossless"`` (1..16); ``None`` detects the smallest width whose
-    level mapping is one-to-one on the input.
-backend : str
-    ``"auto"`` prefers the installed whole-container Rust engine.
-    ``"rust"`` requires the complete engine and ``"python"`` selects the
-    reference. Both preserve the packet layout and reconstruction.
+threshold_sigma : float, default=4.5
+    Positive finite detection threshold in channel noise standard deviations.
+snippet_samples : int, default=48
+    Number of samples around a spike peak, from 1 to 255.
+max_templates : int, default=16
+    Maximum number of spike templates, from 1 to 65,535.
+template_threshold : float, default=0.9
+    Minimum correlation for a template match, in the interval &#91;0, 1&#93;.
+quantize_bits : int, default=6
+    Bits per quantised background sample, from 1 to 8. At one bit the
+    only signed increments are -1 and 0, so upward changes can saturate.
+mode : str, default="full"
+    ``"full"`` keeps spike times, waveform templates and a quantised
+    background. ``"waveform"`` omits the background. ``"spike"`` keeps
+    only detected spike times. All three modes discard sample information.
 
-    The ratios above were measured on synthetic data (2026-04-07). On the
-    public Neuralink compression-challenge recordings the lossy ratios are
-    different and depend on spike detection; see the benchmark records.
+    ``"lossless"`` preserves every integer sample using the streaming
+    coder of ``waveform_stream``. ``"lossless_rice"`` preserves every
+    integer sample using a fixed predictor per channel and Rice codes.
+backend : str, default="auto"
+    ``"auto"`` prefers the installed Rust engine. ``"rust"`` requires
+    complete native support and ``"python"`` uses the reference. For full
+    mode with an older engine, automatic selection keeps the signal
+    kernels and uses Python for feedback across electrodes.
+adc_bits : int | None, default=None
+    ADC width for ``"lossless"``, from 1 to 16. With ``None`` the encoder
+    finds the smallest width that maps the input levels one to one.
+
+Attributes
+----------
+HEADER_MAGIC : bytes, default=b"WFC2"
+    Signature of current packets with a checksum.
+LEGACY_HEADER_MAGIC : bytes, default=b"WFCX"
+    Signature accepted for legacy recordings.
+
+Raises
+------
+ValueError
+    If the mode or settings are invalid or the requested backend is unavailable.
+
+Notes
+-----
+Compare packet sizes for the same source and reconstruction requirement.
+A raster of detected events has a one-bit baseline per cell. A recording
+of signed 16-bit samples has sixteen bits per sample per channel.
 
 - **__init__**(threshold_sigma, snippet_samples, max_templates, template_threshold, quantize_bits, mode, backend, adc_bits)
 - **effective_backend**()
   - Return the selected implementation, including the older engine's signal kernels.
 - **native_scope**()
-  - Return "container", "signal_kernels" or "none" for the selected implementation.
+  - Return "container", "signal_kernels" or "none" for this writer.
+- **decoder_scope**(backend)
+  - Identify native decoding support independently of the writer.
 - **compress**(waveform)
   - Compress raw electrode waveform.
 - **decompress**(data, \*, max_samples, backend)

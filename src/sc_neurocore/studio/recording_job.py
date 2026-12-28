@@ -98,13 +98,15 @@ def _verify(
     preview: dict[str, list[list[float | None]]] = {}
     started = time.perf_counter()
 
-    def snapshot(offset: int, fields: Mapping[str, Samples]) -> None:
+    def snapshot(_offset: int, fields: Mapping[str, Samples]) -> None:
         """Keep the first few rows in each decoded field as finite JSON."""
-        limit = RECORDING_PREVIEW_ROWS - offset
-        if limit > 0:
-            for name, values in fields.items():
-                tile = values[:limit, :RECORDING_PREVIEW_CHANNELS].astype(float)
-                preview.setdefault(name, []).extend(
+        # Event bins and power windows advance at different rates from input samples.
+        for name, values in fields.items():
+            rows = preview.setdefault(name, [])
+            remaining = RECORDING_PREVIEW_ROWS - len(rows)
+            if remaining > 0:
+                tile = values[:remaining, :RECORDING_PREVIEW_CHANNELS].astype(float)
+                rows.extend(
                     [value if math.isfinite(value) else None for value in row]
                     for row in tile.tolist()
                 )

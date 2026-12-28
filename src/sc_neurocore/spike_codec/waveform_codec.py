@@ -8,7 +8,7 @@
 
 """End-to-end neural waveform compression.
 
-Full pipeline from raw 10-bit ADC samples to compressed bytes:
+The full mode converts a matrix of electrode samples into one packet.
     1. Threshold-crossing spike detection
     2. Spike timing → binary raster → ISI spike codec
     3. Spike waveform snippets → template library + per-snippet scale + residuals
@@ -43,9 +43,15 @@ from typing import Any
 import numpy as np
 
 from ._observations import observed_array
+from ._waveform_background import channel_codes, electrode_differences
 from .waveform_compression import compress_section, section_method
 from .waveform_compression import inflate as _inflate
-from ._waveform_container import NativeWaveformOptions, has_optional_module, native_container
+from ._waveform_container import (
+    NativeWaveformOptions,
+    has_optional_module,
+    native_container,
+    waveform_scope,
+)
 from .codec import SpikeCodec
 from .waveform_stream import LosslessStreamDecoder, LosslessStreamEncoder, detect_adc_bits
 
@@ -95,7 +101,39 @@ _NATIVE_KERNELS = (
 
 @dataclass
 class WaveformCompressionResult:
-    """Result of waveform compression."""
+    """Describe a complete waveform packet and its reconstruction guarantees.
+
+    Attributes
+    ----------
+    original_bytes : int
+        Two bytes per input value, even for a float array or a narrower ADC.
+    compressed_bytes : int
+        Length of the complete packet including framing and checksum.
+    compression_ratio : float
+        The 16-bit reference size divided by the packet length. Compute
+        the payload rate directly from the packet and sample clock.
+    n_channels : int
+        Number of simultaneously recorded columns.
+    n_samples : int
+        Number of sample times per channel.
+    n_spikes_detected : int
+        Number of events in the detection raster, zero in lossless modes.
+    n_templates : int
+        Number of templates selected by the encoder.
+    spike_bytes : int
+        Event section bytes excluding the length prefix, zero in lossless modes.
+    snippet_bytes : int
+        Template and residual section bytes excluding the length prefix,
+        zero when the mode omits snippets.
+    background_bytes : int
+        Background section bytes excluding the length prefix, zero outside
+        full mode.
+    lossless_spikes : bool
+        Whether the packet preserves the detector's sample and channel
+        positions exactly. This says nothing about missed physical events.
+    lossless_waveform : bool, default=False
+        Whether decoding restores every input sample exactly.
+    """
 
     original_bytes: int
     compressed_bytes: int
@@ -119,15 +157,16 @@ class WaveformDecodeResult:
     ----------
     mode : str
         Mode the stream was written in.
-    spike_raster : ndarray of shape (T, N), int8, or None
-        Detected spikes, exact; ``None`` for a ``lossless`` stream, which
-        detects none.
-    waveform : ndarray of shape (T, N) or None
-        ``lossless``: the input samples exactly, int16. ``full``: background
-        plus snippet reconstruction, float32 (lossy). ``waveform``: snippet
-        reconstruction on zeros, float32 (lossy). ``spike``: ``None``.
+    spike_raster : np.ndarray[Any, Any] | None
+        Binary int8 detections with one row per sample and one column per
+        channel. Neither lossless mode performs spike detection.
+    waveform : np.ndarray[Any, Any] | None
+        Both lossless modes return the original samples as an int16 matrix.
+        The full and waveform modes return approximate float32 matrices
+        with and without the background, respectively. Spike mode returns
+        ``None`` because its packet carries only detected events.
     lossless_waveform : bool
-        True only when ``waveform`` equals the input sample for sample.
+        Whether the selected mode guarantees sample-for-sample reconstruction.
     """
 
     mode: str
@@ -137,51 +176,59 @@ class WaveformDecodeResult:
 
 
 class WaveformCodec:
-    """End-to-end neural waveform codec.
-
-    Pipeline: detect → separate → compress each component optimally.
+    """Encode a sample-by-channel recording with a chosen reconstruction guarantee.
 
     Parameters
     ----------
-    threshold_sigma : float
-        Spike detection threshold in units of per-channel noise sigma.
-        Must be finite and positive. Typical: 4.0-5.0 (4 sigma catches
-        ~99.99% of noise).
-    snippet_samples : int
-        Waveform samples to extract around each spike (before + after peak).
-        Must fit the one-byte wire header: 1-255 samples.
-    max_templates : int
-        Maximum number of spike waveform templates to maintain.
-        Must fit the two-byte wire header: 1-65535 templates.
-    template_threshold : float
-        Correlation threshold for template matching, inclusive range 0-1.
-    quantize_bits : int
-        Background signal quantisation, inclusive range 1-8. Fewer bits
-        increase compression.
-    mode : str
-        Compression mode controlling what is preserved:
-        - ``"full"``: spike timing + waveform templates + background LFP (~137x)
-        - ``"waveform"``: spike timing + waveform templates, no background (~1700x)
-        - ``"spike"``: spike timing only, Neuralink-equivalent (~4500x)
-        - ``"lossless"``: every input sample exactly (integer input only), with the
-          streaming coder of ``waveform_stream`` (ADC levels, sign-sign LMS, range coder)
-        - ``"lossless_rice"``: every input sample exactly, with the earlier per-channel
-          fixed predictor and Rice codes (faster to build, about 3-4 % larger)
-    adc_bits : int or None
-        ADC width for ``"lossless"`` (1..16); ``None`` detects the smallest width whose
-        level mapping is one-to-one on the input.
-    backend : str
-        ``"auto"`` prefers the installed whole-container Rust engine.
-        ``"rust"`` requires the complete engine and ``"python"`` selects the
-        reference. Both preserve the packet layout and reconstruction.
+    threshold_sigma : float, default=4.5
+        Positive finite detection threshold in channel noise standard deviations.
+    snippet_samples : int, default=48
+        Number of samples around a spike peak, from 1 to 255.
+    max_templates : int, default=16
+        Maximum number of spike templates, from 1 to 65,535.
+    template_threshold : float, default=0.9
+        Minimum correlation for a template match, in the interval [0, 1].
+    quantize_bits : int, default=6
+        Bits per quantised background sample, from 1 to 8. At one bit the
+        only signed increments are -1 and 0, so upward changes can saturate.
+    mode : str, default="full"
+        ``"full"`` keeps spike times, waveform templates and a quantised
+        background. ``"waveform"`` omits the background. ``"spike"`` keeps
+        only detected spike times. All three modes discard sample information.
 
-        The ratios above were measured on synthetic data (2026-04-07). On the
-        public Neuralink compression-challenge recordings the lossy ratios are
-        different and depend on spike detection; see the benchmark records.
+        ``"lossless"`` preserves every integer sample using the streaming
+        coder of ``waveform_stream``. ``"lossless_rice"`` preserves every
+        integer sample using a fixed predictor per channel and Rice codes.
+    backend : str, default="auto"
+        ``"auto"`` prefers the installed Rust engine. ``"rust"`` requires
+        complete native support and ``"python"`` uses the reference. For full
+        mode with an older engine, automatic selection keeps the signal
+        kernels and uses Python for feedback across electrodes.
+    adc_bits : int | None, default=None
+        ADC width for ``"lossless"``, from 1 to 16. With ``None`` the encoder
+        finds the smallest width that maps the input levels one to one.
+
+    Attributes
+    ----------
+    HEADER_MAGIC : bytes, default=b"WFC2"
+        Signature of current packets with a checksum.
+    LEGACY_HEADER_MAGIC : bytes, default=b"WFCX"
+        Signature accepted for legacy recordings.
+
+    Raises
+    ------
+    ValueError
+        If the mode or settings are invalid or the requested backend is unavailable.
+
+    Notes
+    -----
+    Compare packet sizes for the same source and reconstruction requirement.
+    A raster of detected events has a one-bit baseline per cell. A recording
+    of signed 16-bit samples has sixteen bits per sample per channel.
     """
 
-    HEADER_MAGIC = b"WFC2"
-    LEGACY_HEADER_MAGIC = b"WFCX"
+    HEADER_MAGIC: bytes = b"WFC2"
+    LEGACY_HEADER_MAGIC: bytes = b"WFCX"
 
     def __init__(
         self,
@@ -227,7 +274,7 @@ class WaveformCodec:
         self.mode = mode
         self.backend = backend
         self._native = _native_kernels(backend)
-        self._container = native_container(self._native, backend)
+        self._container = native_container(self._native, backend, full_encoder=mode == "full")
         self.spike_codec = SpikeCodec(backend="python" if self._native is None else "auto")
 
     @property
@@ -237,10 +284,27 @@ class WaveformCodec:
 
     @property
     def native_scope(self) -> str:
-        """Return "container", "signal_kernels" or "none" for the selected implementation."""
-        if self._container is not None:
-            return "container"
-        return "signal_kernels" if self._native is not None else "none"
+        """Return "container", "signal_kernels" or "none" for this writer."""
+        return waveform_scope(self._native, self._container)
+
+    @staticmethod
+    def decoder_scope(backend: str = "auto") -> str:
+        """Identify native decoding support independently of the writer.
+
+        Parameters
+        ----------
+        backend : str, default="auto"
+            The backend passed to ``decompress``. Backend selection raises
+            ``ValueError`` for an unknown name or an unavailable Rust reader
+            requested explicitly.
+
+        Returns
+        -------
+        str
+            "container", "signal_kernels" or "none" for the selected reader.
+        """
+        native = _native_kernels(backend)
+        return waveform_scope(native, native_container(native, backend))
 
     @staticmethod
     def _require_positive_float(name: str, value: float) -> float:
@@ -292,18 +356,22 @@ class WaveformCodec:
 
         Parameters
         ----------
-        waveform : ndarray of shape (T, N), int16 or float
-            Raw ADC samples. T = timesteps, N = channels.
+        waveform : np.ndarray[Any, Any]
+            Electrode samples of shape (time steps, channels). Both lossless
+            modes require integer-valued samples in the signed 16-bit range.
 
         Returns
         -------
-        (compressed_bytes, WaveformCompressionResult)
+        bytes
+            Complete recording packet, including the checksum.
+        WaveformCompressionResult
+            Packet size, per-section costs and reconstruction guarantees.
 
         Raises
         ------
         ValueError
             If any sample is masked, the matrix is empty or nonfinite, or
-            ``lossless`` mode receives a value outside the int16 integers.
+            a lossless mode receives a value outside the int16 integers.
         """
         waveform = observed_array(waveform)
         if self._container is not None:
@@ -346,8 +414,12 @@ class WaveformCodec:
         # Step 7: Compress background (waveform minus spikes)
         # (only in "full" mode — BCI decoders rarely need LFP)
         if self.mode == "full":
-            background = self._extract_background(waveform, spike_times_per_ch)
-            bg_data = self._compress_background(background)
+            try:
+                with np.errstate(over="raise", invalid="raise"):
+                    background = self._extract_background(waveform, spike_times_per_ch)
+                    bg_data = self._compress_background(background)
+            except FloatingPointError as error:
+                raise ValueError("non-finite WaveformCodec background") from error
         else:
             bg_data = b""
 
@@ -654,46 +726,27 @@ class WaveformCodec:
         return np.asarray(acc / np.float32(ds), dtype=np.float32)
 
     def _compress_background(self, background: np.ndarray[Any, Any]) -> bytes:
-        """Delta-encode + quantize background signal."""
+        """Encode the initial differences and the closed-loop temporal corrections."""
         if background.size == 0:
             return b""
 
-        # Spatial decorrelation: subtract adjacent channel (exploits LFP
-        # volume conduction correlation on Neuropixels/Utah arrays)
-        if background.shape[1] > 1:
-            spatial_ref = np.empty_like(background)
-            spatial_ref[:, 0] = background[:, 0]
-            spatial_ref[:, 1:] = background[:, 1:] - background[:, :-1]
-            background = spatial_ref
-
-        # Wavelet denoising (optional — requires PyWavelets)
-        try:
-            import pywt
-
-            original_len = background.shape[0]
-            coeffs = pywt.wavedec(background, "db4", axis=0)
-            # Calibrated: threshold=3.0 gives SNR ≥24 dB, energy retained ≥99.7%
-            for i in range(1, len(coeffs)):
-                coeffs[i] = pywt.threshold(coeffs[i], 3.0, mode="hard")
-            background = pywt.waverec(coeffs, "db4", axis=0)[:original_len]
-        except ImportError:
-            pass  # Skip wavelet denoising if PyWavelets not installed
-
-        # Closed-loop temporal delta quantisation: each step is quantised
-        # against the decoder's reconstruction, so the error stays within one
-        # quantisation step instead of accumulating. The first row is sent as
-        # float32, so the absolute level is kept.
-        background = np.asarray(background, dtype=np.float32)
+        background = electrode_differences(background)
         first = background[0].astype(np.float32)
         delta = np.diff(background, axis=0)
         # Rounded to float32 first: the decoder derives the step from the stored float32.
         dmax = float(np.float32(max(np.abs(delta).max(), 1e-6))) if delta.size else 1e-6
         half = (1 << self.quantize_bits) // 2
         step = _background_step(dmax, self.quantize_bits)
-        if self._native is not None:
+        if background.shape[1] > 1:
+            quantized = channel_codes(background, step, half)
+        elif self._native is not None:
             quantized = self._native.waveform_codec_quantize_background(
                 np.ascontiguousarray(background, dtype=np.float32), float(step), half
             )
+            # Older kernels return codes without checking decoder overflow.
+            increments = np.asarray(quantized, dtype=np.float32) * step
+            increments[0] = first
+            np.cumsum(increments, axis=0, out=increments)
         else:
             quantized = np.zeros_like(background, dtype=np.int8)
             recon = first.copy()
@@ -796,12 +849,11 @@ class WaveformCodec:
         ----------
         data : bytes
             A ``WFC2`` stream, or a legacy ``WFCX`` stream (spike raster only).
-        max_samples : int
-            Largest ``T * N`` the stream may declare; checked before any
-            allocation. Default ``2**28``.
-        backend : str
-            ``"auto"``, ``"rust"`` or ``"python"`` (see the class); results are
-            identical.
+        max_samples : int, default=WAVEFORM_CODEC_MAX_DECODE_SAMPLES
+            Maximum number of samples across all channels, checked before
+            allocating the output. The default is ``2**28``.
+        backend : str, default="auto"
+            Select ``"auto"``, ``"rust"`` or ``"python"`` as for the encoder.
 
         Returns
         -------
@@ -943,12 +995,24 @@ class WaveformCodec:
 
 
 def _native_kernels(backend: str) -> ModuleType | None:
-    """Return the engine module providing every WaveformCodec kernel, or None for NumPy.
+    """Select the signal kernels for the requested encoder or decoder.
+
+    Parameters
+    ----------
+    backend : str
+        Requested implementation, including automatic selection.
+
+    Returns
+    -------
+    ModuleType | None
+        The engine providing all required kernels, or ``None`` for NumPy.
 
     Raises
     ------
     ValueError
-        For an unknown backend, or ``"rust"`` when the kernels are not installed.
+        For an unknown backend or missing required Rust kernels.
+    ModuleNotFoundError
+        If the installed engine is missing one of its own dependencies.
     """
     if backend not in WAVEFORM_CODEC_BACKENDS:
         raise ValueError(f"backend must be one of {WAVEFORM_CODEC_BACKENDS}, got {backend!r}")
@@ -1127,9 +1191,9 @@ def _decode_background(
 def _background_step(dmax: float, quantize_bits: int) -> np.float32:
     """Quantisation step that maps the largest delta onto the largest positive code.
 
-    The codes run from ``-half`` to ``half - 1``; scaling by ``half - 1`` (at
-    least 1) keeps the largest delta representable, so the closed loop does
-    not clip on steep segments.
+    The codes run from ``-half`` to ``half - 1``. Use at least one as the
+    divisor for one-bit packets. Feedback can require more steps than a
+    single bounded code permits, even at higher precisions.
     """
     return np.float32(dmax / max((1 << quantize_bits) // 2 - 1, 1))
 

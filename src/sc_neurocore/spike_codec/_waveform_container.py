@@ -53,11 +53,31 @@ class NativeWaveformCodec(Protocol):
         ...
 
 
-def native_container(engine: ModuleType | None, backend: str) -> NativeWaveformCodec | None:
-    """Resolve native operations, requiring the complete API in explicit Rust mode."""
+def supports_channel_feedback(engine: ModuleType) -> bool:
+    """Check the writer capability independently of the engine version string."""
+    return getattr(engine, "_waveform_channel_feedback", False) is True
+
+
+def waveform_scope(engine: ModuleType | None, container: NativeWaveformCodec | None) -> str:
+    """Identify the native work selected for one encoding or decoding operation."""
+    if container is not None:
+        return "container"
+    return "signal_kernels" if engine is not None else "none"
+
+
+def native_container(
+    engine: ModuleType | None, backend: str, *, full_encoder: bool = False
+) -> NativeWaveformCodec | None:
+    """Resolve native operations without requiring new writer features from readers."""
     if engine is not None and all(
         callable(getattr(engine, symbol, None)) for symbol in NATIVE_CONTAINER_SYMBOLS
     ):
+        if full_encoder and not supports_channel_feedback(engine):
+            if backend == "rust":
+                raise ValueError(
+                    "backend 'rust' needs sc_neurocore_engine with channel feedback for full mode"
+                )
+            return None
         return cast(NativeWaveformCodec, engine)
     if backend == "rust":
         raise ValueError("backend 'rust' needs sc_neurocore_engine with the complete WaveformCodec")

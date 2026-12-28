@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 import scpn_neurocore
+from sc_neurocore.optimizer.surrogate_sc_optimizer import BenchmarkObservation
 from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec, probe_codec
 from scpn_neurocore import (
     DatastreamValidationError,
@@ -30,7 +31,11 @@ from scpn_neurocore import (
 
 
 def _capture(
-    samples: np.ndarray[Any, Any], raster: np.ndarray[Any, Any], mode: str = "lossless"
+    samples: np.ndarray[Any, Any],
+    raster: np.ndarray[Any, Any],
+    mode: str = "lossless",
+    *,
+    observation: BenchmarkObservation | None = None,
 ) -> tuple[SCNeuroCoreDatastreamPacket, tuple[bytes, bytes]]:
     """Capture the original containers from the public publisher callback."""
     captured: list[tuple[bytes, bytes]] = []
@@ -41,6 +46,7 @@ def _capture(
         source_mode="fixture",
         waveform_codec=WaveformCodec(mode=mode, backend="python"),
         aer_codec=AERSpikeCodec(backend="python"),
+        optimiser_observation=observation,
         on_encoded=captured.append,
     )
     return packet, captured[0]
@@ -387,3 +393,71 @@ def test_deep_metadata_round_trip() -> None:
     channels.append(channels)
     with pytest.raises(DatastreamValidationError, match="nesting"):
         replace(original, metadata={"layout": channels}).to_bridge_dict()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("source_mode", []),
+        ("source_mode", {}),
+        ("mean_spike_rate", 10**400),
+        ("mean_utilization", 10**400),
+        ("power_mw", 10**400),
+        ("accuracy_score", 10**400),
+        ("mean_utilization", -1),
+        ("mean_spike_rate", True),
+    ],
+    ids=[
+        "array",
+        "object",
+        "rate-overflow",
+        "utilization-overflow",
+        "power-overflow",
+        "accuracy-overflow",
+        "negative",
+        "boolean",
+    ],
+)
+def test_invalid_json_fields_preserve_the_paired_capture(field: str, value: object) -> None:
+    """Refuse invalid packet fields through both entry points and reuse the original pair."""
+    samples = np.arange(64, dtype=np.int16).reshape(32, 2)
+    activity = (samples % 3 == 0).astype(np.int8)
+    observation = BenchmarkObservation(
+        mac_count=128,
+        bitstream_length=64,
+        decorrelator="LFSR",
+        mode="SC",
+        precision_bits=8,
+        lfsr_polynomial="x16+x15+x13+x4+1",
+        luts_used=320,
+        power_mw=7.5,
+        latency_cycles=64,
+        accuracy_score=0.998,
+        is_critical_path=True,
+    )
+    packet, pair = _capture(samples, activity, observation=observation)
+    payload = packet.to_bridge_dict()
+    if field == "source_mode":
+        payload[field] = value
+        with pytest.raises(DatastreamValidationError, match=field):
+            build_datastream_packet(
+                waveform=samples,
+                spike_raster=activity,
+                source_name="paired",
+                source_mode=payload[field],
+            )
+    elif field in {"power_mw", "accuracy_score"}:
+        payload["optimiser_observation"][field] = value
+    else:
+        payload["telemetry"]["layers"]["input"][field] = value
+    received = json.loads(json.dumps(payload, allow_nan=False))
+    with pytest.raises(DatastreamValidationError, match=field):
+        scpn_neurocore.validate_datastream_payload(received, encoded_streams=pair)
+    with pytest.raises(DatastreamValidationError, match=field):
+        decode_datastream_payload(received, encoded_streams=pair, backend="python")
+
+    decoded, raster = decode_datastream_payload(
+        packet.to_bridge_dict(), encoded_streams=pair, backend="python"
+    )
+    np.testing.assert_array_equal(decoded.waveform, samples)
+    np.testing.assert_array_equal(raster, activity)

@@ -21,7 +21,7 @@ from time import perf_counter_ns
 from typing import Any, TypedDict, cast
 
 import numpy as np
-from bench_codec_cli import Recording, Timing, _sha, expected_payload
+from benchmarks.bench_codec_cli import Comparison, Recording, _sha, expected_content
 from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.file import iter_codec_packets, read_codec_header
@@ -109,8 +109,9 @@ def _field_hash(fields: Mapping[str, NDArray[Any]]) -> str:
     return digest.hexdigest()
 
 
-def reference_export_sha(archive: Path, expected: Timing) -> str:
+def reference_export_sha(archive: Path, reference: Comparison) -> str:
     """Check the compressor-specific framed payload and verify every decoded field."""
+    expected = expected_content(reference)
     payload, output = hashlib.sha256(), hashlib.sha256()
     count = 0
     with archive.open("rb") as stream:
@@ -119,21 +120,21 @@ def reference_export_sha(archive: Path, expected: Timing) -> str:
             payload.update(struct.pack("!I", len(packet)))
             payload.update(packet)
             count += len(packet)
-    if (payload.hexdigest(), count) != expected_payload(expected):
+    if (payload.hexdigest(), count) != (expected.packet_sha256, expected.payload_bytes):
         raise ValueError("the encoded file does not preserve the reference payload")
 
     columns: dict[str, list[NDArray[Any]]] = {}
 
     def preview(_offset: int, fields: Mapping[str, NDArray[Any]]) -> None:
-        """Collect verified arrays and update the historical per-frame digest."""
+        """Collect verified arrays and update the per-frame digest."""
         for name, values in sorted(fields.items()):
             output.update(name.encode("ascii"))
             output.update(values.tobytes())
             columns.setdefault(name, []).append(values)
 
     decode_recording(archive, backend="rust", preview=preview)
-    if output.hexdigest() != expected["decoded_sha256"]:
-        raise ValueError("the encoded file did not decode to the historical fields")
+    if output.hexdigest() != expected.decoded_sha256:
+        raise ValueError("the encoded file did not decode to the reference fields")
     return _field_hash({name: np.concatenate(chunks) for name, chunks in columns.items()})
 
 

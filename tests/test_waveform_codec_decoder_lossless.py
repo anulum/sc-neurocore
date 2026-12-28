@@ -11,15 +11,16 @@
 from __future__ import annotations
 
 import struct
-import sys
 import zlib
+from compression import zstd
+from importlib.util import find_spec
 from typing import Any
 
 import numpy as np
 import pytest
 
 from sc_neurocore.spike_codec import waveform_codec as wc
-from sc_neurocore.spike_codec.waveform_compression import ZSTD_MAGIC, inflate
+from sc_neurocore.spike_codec.waveform_compression import ZSTD_MAGIC, inflate, section_method
 from sc_neurocore.spike_codec.codec import SpikeCodec
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec
 from tests.waveform_codec_support import _make_waveform
@@ -170,15 +171,8 @@ class TestLossyModesDecode:
             error = np.abs(decoded.waveform[region, 0] - waveform[region, 0]).max()
             assert error < 0.1 * 200.0 * amplitude, (t, error)
 
-    def test_full_mode_background_has_level_and_bounded_error(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A slow offset signal without spikes keeps its level within the quantisation step.
-
-        PyWavelets is made unavailable so the bound tests the closed-loop quantiser alone; the
-        optional wavelet denoising is a deliberate further loss.
-        """
-        monkeypatch.setitem(sys.modules, "pywt", None)
+    def test_full_mode_background_has_level_and_bounded_error(self) -> None:
+        """Check the quantisation error against the electrode means after optional filtering."""
         t = np.arange(3200, dtype=np.float32)
         background = (1500.0 + 200.0 * np.sin(t / 400.0)).astype(np.float32)
         waveform = np.stack([background, background - 300.0], axis=1)
@@ -189,6 +183,15 @@ class TestLossyModesDecode:
         assert decoded.waveform is not None
         rows = waveform.shape[0] // wc.WAVEFORM_CODEC_BACKGROUND_DOWNSAMPLE
         means = waveform[: rows * 16].reshape(rows, 16, 2).mean(axis=1)
+        if find_spec("pywt") is not None:
+            import pywt
+
+            # Form the reference one physical electrode at a time.
+            for channel in means.T:
+                low, *details = pywt.wavedec(channel, "db4")
+                for band in details:
+                    band[np.abs(band) < 3] = 0
+                channel[:] = pywt.waverec([low, *details], "db4")[:rows]
         reconstructed = decoded.waveform[::16][:rows]
         step = np.abs(np.diff(means, axis=0)).max() / 127
         assert np.abs(reconstructed - means).max() < 3 * step + 1e-3
@@ -211,21 +214,34 @@ class TestLossyModesDecode:
         rms_error = float(np.sqrt(np.mean((decoded.waveform - waveform) ** 2)))
         assert rms_error < float(np.sqrt(np.mean(waveform**2)))
 
-    def test_zlib_fallback_streams_decode(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Streams written without zstandard (zlib sections) decode the same way."""
-        monkeypatch.setitem(sys.modules, "zstandard", None)
-        monkeypatch.setitem(sys.modules, "pywt", None)
+    def test_background_section_matches_the_installed_writer(self) -> None:
+        """Check the actual zlib or Zstandard frame before reading the complete packet."""
         waveform = _make_waveform(T=1600, N=2, noise_sigma=5.0, spike_rate=60.0)
-        data, _ = WaveformCodec(mode="full", max_templates=2).compress(waveform)
+        data, result = WaveformCodec(mode="full", max_templates=2).compress(waveform)
+        background = data[-4 - result.background_bytes : -4]
+        rows, cols = struct.unpack_from("!II", background)
+        assert (rows, cols) == (100, 2)
+        frame = background[12 + 4 * cols :]
+        if section_method() == "zlib":
+            codes = zlib.decompress(frame)
+        else:
+            assert frame.startswith(ZSTD_MAGIC)
+            codes = zstd.decompress(frame)
+        assert len(codes) == rows * cols and codes[:cols] == bytes(cols)
         decoded = WaveformCodec.decompress(data)
         assert decoded.waveform is not None and decoded.waveform.shape == waveform.shape
+        assert decoded.spike_raster is not None
+        assert decoded.spike_raster.sum() == result.n_spikes_detected > 0
 
     def test_inflate_recognises_both_formats(self) -> None:
         """Read zlib streams and Zstandard frames through the public section reader."""
         payload = b"abc" * 50
         assert inflate(zlib.compress(payload)) == payload
-        zstd = pytest.importorskip("zstandard")
-        assert inflate(zstd.ZstdCompressor().compress(payload)) == payload
+        assert inflate(zstd.compress(payload)) == payload
+        if find_spec("zstandard") is not None:
+            import zstandard
+
+            assert inflate(zstandard.ZstdCompressor().compress(payload)) == payload
 
 
 def _body(data: bytes) -> bytes:

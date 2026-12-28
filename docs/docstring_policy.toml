@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6561
+expected_file_count = 6575
 
 [[file]]
 path = "benchmarks/bench_model_sc_stochastic_rate_adaptation.py"
@@ -26303,3 +26303,59 @@ rationale = "Streams and delay registers of compiled networks are checked by nam
 [[file]]
 path = "src/sc_neurocore/nir_bridge/fpga_step_timing.py"
 rationale = "Public functions plan the steps of a network circuit."
+
+[[file]]
+path = "src/sc_neurocore/spike_codec/_waveform_background.py"
+rationale = "Explain the per-electrode correction and the signed codes in a full waveform packet."
+
+[[file]]
+path = "tests/test_waveform_channel_feedback.py"
+rationale = "Check electrode reconstruction and packet compatibility across bit depths and engines."
+
+[[file]]
+path = "tests/test_interfaces/test_bci_full_waveform.py"
+rationale = "Verify closed-loop full waveform and event packets with the SCPN receiver."
+
+[[file]]
+path = "examples/scpn_phase_rates.py"
+rationale = "Compute Phase rates from decoded observation buffers."
+
+[[file]]
+path = "tests/test_scpn_wheel_types.py"
+rationale = "Verify receiver types in an installed wheel."
+
+[[file]]
+path = "tests/test_studio_event_preview.py"
+rationale = "Compare event, offset and power previews with exported rows across frame boundaries in Studio."
+
+[[file]]
+path = "examples/codec_benchmark.py"
+rationale = "Keep the four synthetic workloads, verified packet comparisons and backend choices documented."
+
+[[file]]
+path = "tests/test_codec_selection_example.py"
+rationale = "Keep the raster selection, reconstruction and packet comparison regressions documented."
+
+[[file]]
+path = "tests/test_cli_codec_guide.py"
+rationale = "Check that a reader can run the recording commands together without replacing an input or an earlier output."
+
+[[file]]
+path = "tests/test_guide_bci_codec.py"
+rationale = "Exercise the recording examples and the stream decoder with a short final packet."
+
+[[file]]
+path = "examples/_codec_comparison.py"
+rationale = "Describe how the two raster programs verify each packet and report a complete measurement."
+
+[[file]]
+path = "examples/codec_benchmark_realistic.py"
+rationale = "Explain sorted units, sample indices, silence and the input clock for the generated raster comparison."
+
+[[file]]
+path = "tests/test_codec_raster_benchmarks.py"
+rationale = "Explain the reference byte counts, bit padding, paired readers and rejection of invalid event trains."
+
+[[file]]
+path = "tests/test_waveform_codec_example.py"
+rationale = "Verify full packet rates, clock boundaries and the exact positions of decoded events."

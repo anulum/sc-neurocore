@@ -258,8 +258,9 @@ scientific review remains the promotion gate.
 
 ### ~~WaveformCodec~~ ✓
 
-Neural data compression for BCI: 24x reduction on Neuralink-scale data,
-Rust + Verilog paths, bit-true guarantees, mode parameter (background/snippet).
+Python and Rust read and write five waveform modes. Two preserve every
+int16 sample. The [electrode example](docs/guides/bci_codec.md#electrode-packet-size-and-reconstruction-error)
+measures the packet rate and sample error of the lossy full mode.
 
 ### ~~CI fixes and dependency updates~~ ✓
 

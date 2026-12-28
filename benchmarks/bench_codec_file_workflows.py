@@ -27,13 +27,12 @@ from typing import TYPE_CHECKING, cast
 from zipfile import ZipFile
 
 if TYPE_CHECKING:
-    from bench_codec_cli import Comparison
-    from codec_file_workflow import Artifacts
+    from benchmarks.bench_codec_cli import Comparison
+    from benchmarks.codec_file_workflow import Artifacts
 
 FILE_SOURCES = (
     "benchmarks/bench_codec_file_workflows.py",
     "benchmarks/codec_file_workflow.py",
-    "benchmarks/fixtures/codec_cli_pcm16.wav",
     "benchmarks/results/codec_cli_backends.json",
 )
 
@@ -41,8 +40,13 @@ FILE_SOURCES = (
 def _measure(
     clock: Path | None, command: Path, work: Path, row: Comparison, repetitions: int, legacy: bool
 ) -> dict[str, object]:
-    from bench_codec_cli import _sha
-    from codec_file_workflow import artifacts, encode_options, reference_export_sha, timed_command
+    from benchmarks.bench_codec_cli import _sha
+    from benchmarks.codec_file_workflow import (
+        artifacts,
+        encode_options,
+        reference_export_sha,
+        timed_command,
+    )
 
     name = row["recording"]
     path = work / name
@@ -91,7 +95,7 @@ def _measure(
             if saved.get("bytes") != measured.framed_bytes:
                 raise ValueError("the console disagrees with the measured file size")
             if stable is None:
-                expected = reference_export_sha(archive, prior)
+                expected = reference_export_sha(archive, row)
                 if measured.export_sha256 != expected:
                     raise ValueError("the exported arrays differ from the verified packet fields")
                 stable = measured
@@ -145,10 +149,9 @@ def main() -> None:
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         parser.error("choose a new output file")
-    sys.path.insert(0, str(benchmarks))
-    sys.path.insert(0, str(checkout / "tools"))
-    from bench_codec_cli import CLI_SOURCES, Reference, _make_inputs, _run, _sha
-    from installed_codec_acceptance import (
+    sys.path.append(str(checkout))
+    from benchmarks.bench_codec_cli import CLI_SOURCES, Reference, _make_inputs, _run, _sha
+    from tools.installed_codec_acceptance import (
         _installation,
         _optional_version,
         _origin,

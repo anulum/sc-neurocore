@@ -164,6 +164,7 @@ def _measure(args: argparse.Namespace, backend: str) -> dict[str, object]:
         "backend": encoder.backend,
         "decoder_backend": decoder.backend,
         "native_scope": encoder.native_scope,
+        "decoder_native_scope": decoder.native_scope,
         "encode_ns": encode_ns,
         "decode_ns": decode_ns,
         "payload_bytes": payload_bytes,

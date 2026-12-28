@@ -125,6 +125,13 @@ np.testing.assert_array_equal(decoded.waveform, samples)
 np.testing.assert_array_equal(activity, raster)
 ```
 
+The installed `scpn_neurocore` package includes type information. A type checker
+can check the keyword-only `encoded_streams` argument as `tuple[bytes, bytes]`.
+The result pairs a `WaveformDecodeResult` with an `int8` NumPy raster. Check
+that `decoded.waveform` is present before reading its shape in code that
+also accepts spike-only packets. Both streams have the same static type,
+so their order still needs the runtime digest check.
+
 Keep the pair outside the JSON document. At the receiver, pass both
 non-empty byte strings. The builder and receiver check the complete
 encoded lengths, including headers. `waveform_metrics.compressed_bytes`
@@ -134,6 +141,12 @@ each stream against its declared length and SHA-256 digest before decoding
 or forwarding the AER bytes to `send_aer_packet`. Use `validate_datastream_payload(payload)`
 for packet-only checks. Matching digests bind the bytes to that
 packet. Source authentication and decoder checks remain separate.
+
+Both packet validation and paired decoding raise `DatastreamValidationError`
+for an unsupported `source_mode`, including a JSON array or object in place
+of the mode string. Telemetry means and the optimiser's power and accuracy
+must fit in finite, non-negative floating-point numbers. A JSON integer too
+large for that conversion raises the same field-specific validation error.
 
 ### Decode both streams together
 

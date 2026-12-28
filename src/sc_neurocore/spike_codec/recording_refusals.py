@@ -38,6 +38,7 @@ RecordingReason = Literal[
     "output_limit",
     "raster_codec_only",
     "sample_rate_required",
+    "wav_float",
     "wav_format",
     "wav_sample_rate",
     "wav_unreadable",

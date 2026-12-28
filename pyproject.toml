@@ -284,6 +284,7 @@ exclude = [
 build_py = "build_support.BuildStudioResources"
 
 [tool.setuptools.package-data]
+scpn_neurocore = ["py.typed", "__init__.pyi"]
 sc_neurocore = [
     "py.typed",
     "juliapkg.json",

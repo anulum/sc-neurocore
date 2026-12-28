@@ -59,6 +59,7 @@ def _check_module(
     diagnostics: list[str],
     *,
     strict_native_import: bool = False,
+    full_waveform: bool = False,
 ) -> str:
     """Check actual imports and callable exports, retaining loader diagnostics.
 
@@ -72,11 +73,13 @@ def _check_module(
         Destination for actual import errors and missing callable names.
     strict_native_import : bool, default=False
         Treat import refusal of a present native extension as a broken load.
+    full_waveform : bool, default=False
+        Check that the full-mode writer corrects errors across electrodes.
 
     Returns
     -------
     str
-        ``available``, ``missing`` or ``broken`` for the observed module state.
+        ``available``, ``decoder_only``, ``missing`` or ``broken`` for the module.
     """
     try:
         if strict_native_import:
@@ -99,6 +102,12 @@ def _check_module(
     if missing:
         diagnostics.append(f"{module_name}: missing callable(s): {', '.join(missing)}")
         return "missing"
+    if full_waveform:
+        from ._waveform_container import supports_channel_feedback
+
+        if not supports_channel_feedback(module):
+            diagnostics.append(f"{module_name}: missing channel feedback for full mode")
+            return "decoder_only"
     return "available"
 
 
@@ -110,7 +119,8 @@ def probe_codec(name: str, variant: str | None = None) -> CodecAvailability:
     name : str
         Exact catalogue identifier.
     variant : str | None, default=None
-        Mode, predictor or timing choice; None selects the constructor default.
+        Mode, predictor or timing choice. None selects the constructor default.
+        The catalogue lookup raises ``ValueError`` for an unknown name or variant.
 
     Returns
     -------
@@ -122,13 +132,9 @@ def probe_codec(name: str, variant: str | None = None) -> CodecAvailability:
         Native loader OSError or RuntimeError excludes ``auto`` from advertised
         choices. An ImportError loading a present extension does as well
         for every family. The optional GPU waveform entry is an encoder-only
-        selector and is advertised separately from the CPU backend choices.
+        selector. An earlier Rust container can still read full-mode packets.
+        Both cases appear separately from the bidirectional backend choices.
         An absent engine permits the classes' documented Python fallback.
-
-    Raises
-    ------
-    ValueError
-        If the codec or variant name is unknown.
     """
     descriptor = describe_codec(name)
     selected = descriptor.variant(variant)
@@ -149,6 +155,7 @@ def probe_codec(name: str, variant: str | None = None) -> CodecAvailability:
             selected.native_symbols,
             diagnostics,
             strict_native_import=True,
+            full_waveform=descriptor.name == "waveform" and selected.name == "full",
         )
     choices: tuple[str, ...] = ()
     if descriptor.backend_parameter and python_available:
@@ -173,4 +180,5 @@ def probe_codec(name: str, variant: str | None = None) -> CodecAvailability:
         backend_choices=choices,
         diagnostics=tuple(diagnostics),
         encoder_only_backends=encoder_only,
+        decoder_only_backends=("rust",) if choices and native_status == "decoder_only" else (),
     )

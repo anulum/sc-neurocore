@@ -125,6 +125,22 @@ This profile includes the framework and shared-fixture dependency used by the
 installed batch-encoding contracts. It remains part of the blocking Python
 lock audit, including every marker branch.
 
+The Linux wheel test runs Phase Orchestrator in a separate CPython 3.13
+environment. Regenerate its reader lock from the repository root with the
+same development constraints as the installed wheel profile.
+
+```bash
+uv pip compile --universal --python-version 3.13 --generate-hashes \
+  --constraint requirements/ci-dev.txt \
+  --output-file requirements/ci-phase-reader.txt requirements/ci-phase-reader.in
+```
+
+Install this lock with the reader interpreter and use only hashed wheels.
+The dependency audit includes this profile. When changing the Phase pin,
+repeat the three-window save and both replays described in the
+[codec guide](../guides/spike_codec_cli.md). Keep the separate reader
+version in the toolchain manifest in sync with the wheel test.
+
 Rust report validation requires explicit unfiltered settings, all supported
 informational warning categories, consistent typed finding counters and zero
 warnings. Missing settings cannot stand in for an unsuppressed audit.

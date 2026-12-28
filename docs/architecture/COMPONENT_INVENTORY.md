@@ -143,14 +143,17 @@ that are planned but not yet implemented in this repository.
     - Dataset loaders (MNIST, SHD, DVS)
 - **`cli/`**
     - `sc-neurocore` command-line interface
-- **`spike_codec/`** — Spike Codec Library (6 codecs, unified API)
+- **`spike_codec/`** — [Spike codec library](../api/spike_codec.md) (eight families)
     - `codec.py`: `SpikeCodec` — ISI with LEB128 or canonical Huffman coding in Python and Rust.
     - `predictive_codec.py`: `PredictiveSpikeCodec` — XOR residual coding with EMA, LFSR, context and world-model predictors.
     - `delta_codec.py`: `DeltaSpikeCodec` — inter-channel XOR residuals for correlated probe arrays.
-    - `streaming_codec.py`: `StreamingSpikeCodec` — fixed-latency, independently decodable frames.
+    - `streaming_codec.py`: `StreamingSpikeCodec` — independently decodable raster frames with a fixed sample count.
     - `aer_codec.py`: `AERSpikeCodec` — address-event representation for neuromorphic routing.
     - `waveform_codec.py`: `WaveformCodec` — WFC2 encoding and decoding with spike, waveform, full and two lossless modes. [Packet sizes and reconstruction error](../benchmarks/BENCHMARKS.md#whole-waveform-containers).
-    - `registry.py`: `get_codec()`, `list_codecs()`, `recommend_codec()` — unified lookup and auto-selection.
+    - `waveform_stream.py`: `LosslessStreamEncoder` and `LosslessStreamDecoder` — stateful, lossless multichannel int16 streams.
+    - `spike_events.py`: `SpikeEventEncoder` and `SpikeEventDecoder` — threshold crossings and spike-band power.
+    - `registry.py`: `get_codec()`, `list_codecs()` and `recommend_codec()` cover the five [binary raster families](../guides/bci_codec.md#five-raster-codecs-through-one-factory).
+    - `catalogue.py`: `list_codec_descriptors()`, `describe_codec()` and `probe_codec()` cover all eight families.
 
 ## 6. Systems, Pipeline & Tools
 

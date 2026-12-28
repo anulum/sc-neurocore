@@ -22,6 +22,99 @@ fn trace(rows: usize, channels: usize) -> Vec<i16> {
         .collect()
 }
 
+/// An eighth of a step per neighbour must be visible at distant electrodes.
+#[test]
+fn full_mode_tracks_the_electrodes_across_a_wide_ramp() {
+    let (rows, channels) = (32, 1024);
+    let mut samples = vec![0.0_f32; rows * channels];
+    for row in samples[16 * channels..].chunks_exact_mut(channels) {
+        for (index, value) in row.iter_mut().enumerate() {
+            *value = 7.0 + index as f32 / 8.0;
+        }
+    }
+    let config = WaveformConfig {
+        quantize_bits: 4,
+        ..WaveformConfig::default()
+    };
+    let encoded = encode_lossy(&samples, rows, channels, &config).unwrap();
+    assert_eq!(encoded.spikes, 0);
+    let decoded = decode(&encoded.packet, samples.len()).unwrap();
+    let Some(WaveformSamples::Approximate(values)) = decoded.samples else {
+        panic!("missing full-mode samples");
+    };
+    for (value, sample) in values.iter().zip(samples) {
+        assert_eq!(*value, sample.round_ties_even());
+    }
+    assert_eq!(values.last(), Some(&135.0));
+}
+
+/// A clipped correction leaves a residual for the next electrode in the row.
+#[test]
+fn full_mode_accounts_for_the_steps_actually_sent() {
+    for (bits, target, expected) in [
+        (2, [0.5, 1.5, 1.5, 1.0], [0.0, 1.0, 2.0, 1.0]),
+        (1, [1.0, 0.0, -1.0, -2.0], [0.0, 0.0, -1.0, -2.0]),
+    ] {
+        let config = WaveformConfig {
+            quantize_bits: bits,
+            ..WaveformConfig::default()
+        };
+        let samples = [[0.0; 4], target].concat();
+        let encoded = encode_lossy(&samples, 2, 4, &config).unwrap();
+        assert_eq!(encoded.spikes, 0);
+        let decoded = decode(&encoded.packet, samples.len()).unwrap();
+        let Some(WaveformSamples::Approximate(values)) = decoded.samples else {
+            panic!("missing full-mode samples");
+        };
+        assert_eq!(&values[..4], &[0.0; 4]);
+        assert_eq!(&values[4..], &expected);
+    }
+}
+
+/// Test the first stored value as well as the rows that have temporal codes.
+#[test]
+fn full_mode_rejects_overflow_in_averages_and_wavelet_coefficients() {
+    let mut block = [0.0_f32; 16];
+    block[..5].fill(f32::MAX / 4.0);
+    let config = WaveformConfig::default();
+    let error = encode_lossy(&block, block.len(), 1, &config).unwrap_err();
+    assert!(error.contains("non-finite WaveformCodec background"));
+
+    let rows = 131_072;
+    let mut plateau = vec![0.0; rows];
+    plateau[..rows / 3].fill(f32::MAX * 0.055);
+    let unfiltered = encode_lossy(&plateau, rows, 1, &config).unwrap();
+    let decoded = decode(&unfiltered.packet, rows).unwrap();
+    let Some(WaveformSamples::Approximate(samples)) = decoded.samples else {
+        panic!("missing full-mode samples");
+    };
+    assert_eq!(samples.len(), rows);
+    assert!(samples.iter().all(|sample| sample.is_finite()));
+    let denoised = WaveformConfig {
+        denoise_background: true,
+        ..config
+    };
+    let error = encode_lossy(&plateau, rows, 1, &denoised).unwrap_err();
+    assert!(error.contains("non-finite WaveformCodec background"));
+}
+
+/// A signed code must also fit when the decoder accumulates it in float32.
+#[test]
+fn full_mode_rejects_unrepresentable_decoded_sums() {
+    let config = WaveformConfig {
+        quantize_bits: 2,
+        ..WaveformConfig::default()
+    };
+    for (channels, values) in [
+        (2, vec![0.0, 0.0, 2.0e38, 3.1e38, 0.0, 0.0]),
+        (1, vec![1.1e38, 3.3e38, 0.0, 0.0, 0.0]),
+    ] {
+        let rows = values.len() / channels;
+        let error = encode_lossy(&values, rows, channels, &config).unwrap_err();
+        assert!(error.contains("non-finite WaveformCodec reconstructed background"));
+    }
+}
+
 #[test]
 fn every_mode_encodes_and_decodes_its_declared_geometry() {
     let (rows, channels) = (259, 3);

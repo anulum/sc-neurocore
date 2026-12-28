@@ -49,11 +49,13 @@ The Rust path updates the weights and codes the residual. At precision
 greater than one, compare decoded events on the [quantised grid](#predictive-xor-containers).
 
 For waveforms, `probe_codec` checks the container encoder and decoder
-symbols. Constructing a codec also checks the eight waveform kernels.
+symbols. In `full` mode the encoder also needs channel feedback.
+Constructing a codec checks the eight waveform kernels.
 Use `WaveformCodec.native_scope` on the instance to distinguish
-`container`, `signal_kernels` and `none`. An older engine with kernels
-alone can serve automatic selection. Explicit Rust selection requires
-the complete container interface.
+`container`, `signal_kernels` and `none`. With an older engine, `auto`
+can use the signal kernels and encode the background in Python. A
+`full` writer requested with `backend="rust"` requires a matching engine.
+The reader still accepts earlier packets.
 
 Python reads Zstandard sections with `zstandard` or the standard library's
 `compression.zstd` when available. The Rust reader needs the
@@ -271,7 +273,8 @@ T*N must not exceed decoder max_samples (default 2**28) unless explicitly
 overridden. This bound counts values, not bytes. Checksum failure raises
 ValueError; a checksum is not authentication.
 
-Modes0..2 contain three sections, each prefixed by its uint32 byte length:
+Modes 0 to 2 contain three sections. Their three uint32 byte lengths, the
+20-byte header and the checksum add 36 bytes to the sum of the section sizes.
 
 1. Spike raster: an ISI packet.
 2. Snippets: template count:uint16, common scale:float32, quantised int8
@@ -279,8 +282,14 @@ Modes0..2 contain three sections, each prefixed by its uint32 byte length:
    residual scale:float32, padded residual-value count:uint32, and compressed
    nibble-packed residuals (high nibble first, value shifted by 8). Residual padding uses shifted zero.
 3. Background: rows:uint32, columns:uint32, delta scale:float32, first row
-   as big-endian float32 and compressed row-major int8 delta codes. Background
-   is downsampled by 16 in full mode and reconstructed to the original shape.
+   as big-endian float32 and compressed row-major int8 delta codes. In full
+   mode the writer keeps all background rows for T below 16. Otherwise it
+   takes the mean of each complete block of 16 rows. The reader repeats
+   each reconstructed mean 16 times and extends the last one to fill any
+   remaining rows. The first channel sets the reference for each row.
+   The other columns store differences from the preceding channel.
+   The reader first integrates each column through time, then adds the
+   differences from left to right across each row. Both sums use float32.
 
 Unused sections are empty. Snippet and background compressed payloads use
 zstd or zlib. Readers identify zstd by its frame magic. Each decoded
@@ -290,6 +299,37 @@ The mode determines the decoded result: spike returns the detected raster
 and no waveform; waveform adds lossy snippets on zeros; full adds lossy
 background reconstruction. Exact detected spike preservation is distinct
 from preserving the original continuous waveform.
+
+**Background prediction in full mode.** The writer optionally applies
+symmetric db4 filtering to each electrode before forming the adjacent
+differences. It discards detail coefficients of magnitude below 3 in
+sample units. For `b` bits, let `h = 2**(b - 1)`. The stored scale is the
+largest absolute change of any column between consecutive rows, with a
+floor of `1e-6`. The step is the float32 value of `scale / max(h - 1, 1)`.
+The first row of codes is zero because the packet already carries the
+initial column values.
+
+For each later multichannel row, the writer starts with zero cumulative
+error and zero transmitted steps. At each column it adds the difference
+between the target and the previous reconstructed column to the error in
+float64. It divides by the step and rounds to the nearest integer, with
+ties to even. Subtract the number of steps already transmitted in this
+row, clip to `[-h, h - 1]` and transmit that signed code. Only the steps
+actually transmitted count towards the next electrode. The writer updates
+each reconstructed column with the same float32 multiply and add as the
+reader. A single channel retains its original temporal predictor.
+
+For example, with a unit step and an initially silent row, targets
+`[0.5, 1.5, 1.5, 1]` at two bits yield codes `[0, 1, 1, -1]` and
+samples `[0, 1, 2, 1]`. The second column can send only one positive step.
+The next column carries the remaining step. At one bit the only codes
+are `-1` and `0`. Clipping, float32 summation, filtering and block averaging
+all affect the [sample error](../guides/bci_codec.md#electrode-packet-size-and-reconstruction-error).
+The writer rejects non-finite background values after block averaging,
+filtering or reconstruction, even if every input sample is finite. This
+also applies to a single block with no temporal corrections. Older writers
+rounded the differences independently, so re-encoding can change the
+bytes. Both generations of reader use the same reconstruction rule.
 
 Lossless modes have one uint32-length section. lossless contains
 ADC_bits:uint8 followed by one lossless stream packet, groups=1, fresh state,

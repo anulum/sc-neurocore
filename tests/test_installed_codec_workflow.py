@@ -286,3 +286,27 @@ def test_release_wheels_require_discovery_and_cross_decode() -> None:
         ]
         comparisons.append(["cmp", original, received])
     assert commands[6:] == [*comparisons, ["cmp", comparisons[0][1], comparisons[1][1]]]
+
+
+def test_phase_reader_is_isolated_after_installed_wheel_evidence() -> None:
+    """Confine Phase to the Linux consumer and keep the producer interpreter active."""
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    (owner,) = [
+        name
+        for name, job in jobs.items()
+        if any(step.get("id") == "phase-reader" for step in job["steps"])
+    ]
+    assert owner == "test-wheels"
+    steps = jobs[owner]["steps"]
+    (setup,) = [step for step in steps if step.get("id") == "phase-reader"]
+    (read,) = [step for step in steps if "--phase-python" in step.get("run", "")]
+    names = [step.get("name") for step in steps]
+    for prior in ("Upload installed ABI evidence", "Accept the installed codec catalogue"):
+        assert names.index(prior) < steps.index(setup) < steps.index(read)
+    assert setup["with"]["update-environment"] is False
+    assert read["env"]["PHASE_PYTHON"] == "${{ steps.phase-reader.outputs.python-path }}"
+    for step in (setup, read):
+        assert step["if"] == (
+            "runner.os == 'Linux' && runner.arch == 'X64' && matrix.python-version == '3.14'"
+        )
+        assert step["timeout-minutes"] > 0 and not step.get("continue-on-error")

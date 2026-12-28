@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 from zipfile import ZipFile
 
 if TYPE_CHECKING:
-    from installed_codec_cases import Case, Output
+    from tools.installed_codec_cases import Case, Outcome, Output
 
 
 def _hash(data: bytes) -> str:
@@ -161,6 +161,12 @@ def _timings(case: Case, repetitions: int) -> dict[str, list[int]]:
     return {"python": python, "rust": rust}
 
 
+def _check_readers(case: Case, reference: Outcome, readers: tuple[str, ...]) -> None:
+    """Read the Python writer's packets through every advertised CPU reader."""
+    for backend in readers:
+        _match(reference.output, case.run(backend, reference.packets).output)
+
+
 def _accept(case: Case, profile: str, repetitions: int) -> dict[str, object]:
     """Exercise auto and explicit backends and cross-read their original packets."""
     from sc_neurocore.spike_codec import probe_codec
@@ -187,29 +193,32 @@ def _accept(case: Case, profile: str, repetitions: int) -> dict[str, object]:
         if rust.packets != python.packets:
             raise ValueError("explicit native packet bytes differ from the Python reference")
         _match(python.output, rust.output)
-        _match(python.output, case.run("rust", python.packets).output)
         _match(python.output, case.run("python", rust.packets).output)
     else:
+        # With a reader-only engine, test refusal of the missing writer.
+        packets = None if "rust" in available.decoder_only_backends else python.packets
         try:
-            case.run("rust", python.packets)
+            case.run("rust", packets)
         except ValueError as error:
             if "backend 'rust' needs" not in str(error):
                 raise
         else:
             raise ValueError("an unavailable explicit Rust path was accepted")
-    _match(python.output, case.run("auto", python.packets).output)
+    _check_readers(case, python, available.backend_choices + available.decoder_only_backends)
     _match(python.output, case.run("python", automatic.packets).output)
     if automatic.packets != python.packets:
         raise ValueError("automatic packet bytes differ from the installed Python reference")
+    scope = available.native_scope if available.rust_components_available else "none"
     return {
         "codec": case.family,
         "variant": case.variant,
         "workload": case.workload,
         "encoder_backend": automatic.backend,
         "decoder_backend": automatic.decoder_backend,
-        "native_scope": automatic.native_scope
-        or (available.native_scope if available.rust_components_available else "none"),
+        "native_scope": automatic.native_scope or scope,
+        "decoder_native_scope": automatic.decoder_native_scope or scope,
         "probe_choices": available.backend_choices,
+        "decoder_only_backends": available.decoder_only_backends,
         "packets": len(automatic.packets),
         "packet_bytes": sum(map(len, automatic.packets)),
         "packet_sha256": _hash(
@@ -338,9 +347,11 @@ def main() -> None:
     ):
         parser.error("paired timings need a native profile, positive repetitions and a processor")
 
-    # Only the two verification scripts come from the checkout.
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from installed_codec_cases import cases
+    # Resolve the case list as a sibling tool, keeping installed wheels first.
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+    from tools.installed_codec_cases import cases
+
+    sys.path.pop()
 
     from sc_neurocore.spike_codec import list_codec_descriptors
 

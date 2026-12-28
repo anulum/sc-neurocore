@@ -319,7 +319,7 @@
 - [SC for Neuroscientists](https://anulum.github.io/sc-neurocore/guides/SC_FOR_NEUROSCIENTISTS/): A guide for computational neuroscientists familiar with Brian2, NEST, or NEURON who want to understand how SC-NeuroCore's approach differs and where it offers advantages.
 - [SC for Hardware Engineers](https://anulum.github.io/sc-neurocore/guides/SC_FOR_HARDWARE_ENGINEERS/): A guide for FPGA/ASIC designers who want to understand SC-NeuroCore's hardware architecture, synthesis flow, and design trade-offs.
 - [SC for ML Engineers](https://anulum.github.io/sc-neurocore/guides/SC_FOR_ML_ENGINEERS/): A guide for deep learning practitioners familiar with PyTorch/JAX who want to understand how SC-NeuroCore relates to conventional neural networks and where stochastic computing offers unique…
-- [Spike Codec Library](https://anulum.github.io/sc-neurocore/guides/bci_codec/): Two compression layers: raw waveform (10-bit ADC) and spike raster (binary).
+- [Spike Codec Library](https://anulum.github.io/sc-neurocore/guides/bci_codec/): Choose what the receiver must recover.
 - [Encoding Guide](https://anulum.github.io/sc-neurocore/guides/encoding_guide/): SC-NeuroCore provides 7 spike encoding schemes.
 - [Stochastic Backpropagation](https://anulum.github.io/sc-neurocore/guides/stochastic_backprop/): SC-NeuroCore includes an experimental reference path for training through stochastic-computing design variables, not only through a floating-point model that is converted to bitstreams afterwards.
 - [Side-Channel Encoding](https://anulum.github.io/sc-neurocore/guides/side_channel_encoding/): SC-NeuroCore includes analytic tooling for stochastic-computing bitstreams whose switching activity should be inspected before deployment.

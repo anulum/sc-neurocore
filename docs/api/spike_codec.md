@@ -42,7 +42,8 @@ from sc_neurocore.spike_codec import (
     describe_codec, list_codec_descriptors, probe_codec,
 )
 
-for item in list_codec_descriptors():
+catalogue = list_codec_descriptors()
+for item in catalogue:
     print(item.name, item.category, item.input_kind)
 print(json.dumps(asdict(describe_codec("waveform")), indent=2))
 print(probe_codec("waveform", "lossless"))
@@ -247,8 +248,16 @@ packets in all five modes. The Python and Rust backends write byte-identical
 packets in the matched dependency profiles. See the
 [paired container measurements](../benchmarks/BENCHMARKS.md#whole-waveform-containers)
 and the [recorded compression ratios](../guides/bci_codec.md#measured-on-the-neuralink-compression-challenge-data).
-Use the [reconstruction recipe](../guides/spike_codec_cli.md#measure-waveform-reconstruction)
+For a time by channel input, `result.n_samples` counts samples per channel.
+`result.original_bytes` is the size of a 16-bit reference, even for floating
+point input. `result.compression_ratio` divides that size by the entire
+packet length. For a packet carrying `n_samples` rows at `fs` Hz, compute
+the payload in bits per second as `8 * len(data) * fs / n_samples`.
+See the [electrode example](../guides/bci_codec.md#electrode-packet-size-and-reconstruction-error)
+for a paired comparison and the
+[reconstruction recipe](../guides/spike_codec_cli.md#measure-waveform-reconstruction)
 to check sample error and file size for your own recording.
+
 The codec validates inputs
 before telemetry sections are built: raw samples must be a finite, non-empty
 `(time, channel)` matrix, `snippet_samples` must fit the one-byte header
@@ -272,8 +281,13 @@ predictor and an adaptive binary range coder. State persists across windows;
 each packet carries a four-byte length per group plus range-coder bytes.
 Supply matching channels, ADC width and groups to the decoder, preserve packet
 order and pass the exact sample count per packet. Create a new pair to reset.
-Every valid packet decodes to exactly the
-encoded samples. Rust (`backend="auto"`/`"rust"`) and the pure-Python reference
+The default 16-bit width preserves any int16 sample. For live input,
+keep this default unless the source guarantees a narrower level mapping.
+`detect_adc_bits` checks only the supplied samples. A quiet first window
+can underestimate the width needed by later windows.
+
+Every valid packet decodes to exactly the encoded samples.
+Rust (`backend="auto"`/`"rust"`) and the pure-Python reference
 (`"python"`) write identical packets. Details and measurements are in the
 [BCI codec guide](../guides/bci_codec.md).
 
@@ -324,6 +338,14 @@ of values against `max_samples` before allocating its output.
 `WaveformCodec.backend` retains the requested setting. Inspect
 `effective_backend` and `native_scope` to distinguish a full container, an
 older engine providing signal kernels, and a Python-only instance.
+Check `probe_codec("waveform", "full").backend_choices` before requesting
+a Rust writer. With an engine that predates channel feedback, `auto` can
+use its signal kernels and finish the packet in Python. A request for a
+Rust `full` writer raises `ValueError` in this case. The other four modes
+and the reader can still use the earlier container implementation.
+In this case `probe_codec("waveform", "full").decoder_only_backends`
+includes `"rust"`. Call `WaveformCodec.decoder_scope(backend)` to find
+the native scope of a reader without constructing an encoder.
 [Wire formats](../reference/spike_codec_wire_formats.md#wfc2-waveform-container-and-legacy-wfcx)
 describe WFC2 and the legacy spike-only WFCX reader.
 

@@ -41,6 +41,7 @@ _SOURCES = (
     "engine/src/waveform_stream.rs",
     "engine/src/codecs/isi.rs",
     "engine/src/bindings/waveform_container.rs",
+    "src/sc_neurocore/spike_codec/_waveform_background.py",
     "src/sc_neurocore/spike_codec/_waveform_container.py",
     "src/sc_neurocore/spike_codec/waveform_compression.py",
     "src/sc_neurocore/spike_codec/waveform_codec.py",
@@ -76,27 +77,37 @@ def _quality(
     values: np.ndarray[Any, Any],
     decoded: WaveformDecodeResult,
     reference_raster: np.ndarray[Any, Any],
-) -> dict[str, float | int | None]:
-    """Report ADC reconstruction error and agreement with the defined detector."""
+) -> dict[str, float | int | str | list[float] | None]:
+    """Report whole-recording and per-electrode errors in acquisition order."""
     raster = decoded.spike_raster
     detected = None if raster is None else int(raster.sum())
     if raster is not None and not np.array_equal(raster, reference_raster):
         raise RuntimeError("WFC2 raster differs from the reference detector")
+    # Identical empty rasters have no positive examples for either ratio.
+    agreement = 1.0 if detected else None
+    quality: dict[str, float | int | str | list[float] | None] = {
+        "detected_events": detected,
+        "event_precision": agreement,
+        "event_recall": agreement,
+        "raster_sha256": None if raster is None else hashlib.sha256(raster.tobytes()).hexdigest(),
+    }
     if decoded.waveform is None:
-        return {"detected_events": detected, "event_precision": 1.0, "event_recall": 1.0}
+        return quality
     restored = decoded.waveform
     if decoded.lossless_waveform and not np.array_equal(restored, values):
         raise RuntimeError("WFC2 lossless round trip changed a sample")
     signal = values.astype(np.float64)
     error = restored - signal
-    squared_error = float(np.mean(np.square(error)))
+    squared = np.square(error)
+    squared_error = float(np.mean(squared))
     power = float(np.mean(np.square(signal)))
     return {
-        "detected_events": detected,
-        "event_precision": None if raster is None else 1.0,
-        "event_recall": None if raster is None else 1.0,
+        **quality,
         "rmse_adc_units": math.sqrt(squared_error),
         "max_abs_error_adc_units": float(np.max(np.abs(error))),
+        "channel_rmse_adc_units": np.sqrt(squared.mean(axis=0)).tolist(),
+        "channel_max_abs_error_adc_units": np.max(np.abs(error), axis=0).tolist(),
+        "decoded_sha256": hashlib.sha256(restored.tobytes(order="C")).hexdigest(),
         "snr_db": 10 * math.log10(power / squared_error) if squared_error and power else None,
     }
 
@@ -109,9 +120,22 @@ def _equal_arrays(a: np.ndarray[Any, Any] | None, b: np.ndarray[Any, Any] | None
 
 
 def _case(values: np.ndarray[Any, Any], mode: str, repetitions: int) -> dict[str, Any]:
+    """Warm both writers and readers, retaining the verified packets for comparison."""
+    packets: dict[str, bytes] = {}
+    reference = _shape_reference(values)
+    _measure(values, mode, 1, packets, reference)
+    return _measure(values, mode, repetitions, packets, reference)
+
+
+def _measure(
+    values: np.ndarray[Any, Any],
+    mode: str,
+    repetitions: int,
+    packets: dict[str, bytes],
+    reference: np.ndarray[Any, Any],
+) -> dict[str, Any]:
     """Rotate backend order and time fresh encoding and decoding through the installed API."""
     runs: dict[str, list[dict[str, int]]] = {backend: [] for backend in _BACKENDS}
-    packets: dict[str, bytes] = {}
     for repeat in range(repetitions):
         order = _BACKENDS if repeat % 2 == 0 else _BACKENDS[::-1]
         for backend in order:
@@ -149,7 +173,7 @@ def _case(values: np.ndarray[Any, Any], mode: str, repetitions: int) -> dict[str
         "channels": values.shape[1],
         "packet_bytes": len(packets["rust"]),
         "packet_sha256": hashlib.sha256(packets["rust"]).hexdigest(),
-        "quality": _quality(values, rust, _shape_reference(values)),
+        "quality": _quality(values, rust, reference),
         "total_median_ns": {
             backend: statistics.median(run["total_ns"] for run in samples)
             for backend, samples in runs.items()
@@ -188,6 +212,8 @@ def main() -> None:
                 "recording": label,
                 "filename": path.name,
                 "input_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "samples_sha256": hashlib.sha256(values.tobytes(order="C")).hexdigest(),
+                "sample_dtype": values.dtype.str,
                 "input_bytes": values.nbytes,
                 "sample_rate_hz": rate,
                 "results": [_case(values, mode, args.repetitions) for mode in _MODES],
@@ -218,11 +244,14 @@ def main() -> None:
             for name in (
                 "sc_neurocore.spike_codec._observations",
                 "sc_neurocore.spike_codec._pcm",
+                "sc_neurocore.spike_codec._waveform_background",
+                "sc_neurocore.spike_codec._waveform_container",
                 "sc_neurocore.spike_codec.waveform_codec",
                 "sc_neurocore.spike_codec.waveform_compression",
                 "sc_neurocore_engine.sc_neurocore_engine",
             )
         },
+        "warmups": 1,
         "repetitions": args.repetitions,
         "recordings": recordings,
     }

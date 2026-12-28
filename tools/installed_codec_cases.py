@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -34,7 +33,7 @@ from sc_neurocore.spike_codec import (
     StreamingSpikeCodec,
     WaveformCodec,
 )
-from sc_neurocore.spike_codec._pcm import pcm16_data_size
+from sc_neurocore.spike_codec._pcm import open_pcm16
 
 Raster = NDArray[np.int8]
 Samples = NDArray[np.int16]
@@ -51,6 +50,7 @@ class Outcome:
     backend: str
     decoder_backend: str
     native_scope: str | None = None
+    decoder_native_scope: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,13 +97,16 @@ def acquisition(recording: Path | None) -> tuple[Raster, Samples, int]:
         raise ValueError("simulated acquisition lacks both active and inactive samples")
     if recording is None:
         return raster, np.rint(voltage * 16000).astype(np.int16), 20000
-    with recording.open("rb") as source, wave.open(source, "rb") as reader:
+    with (
+        recording.open("rb") as source,
+        open_pcm16(source, width_error="expected a nonempty high-rate PCM16 recording") as (
+            reader,
+            declared,
+        ),
+    ):
         channels = reader.getnchannels()
         rate = reader.getframerate()
-        if reader.getsampwidth() != 2 or rate < 3000:
-            raise ValueError("expected a nonempty high-rate PCM16 recording")
-        declared = pcm16_data_size(source)
-        if not declared:
+        if rate < 3000 or not declared:
             raise ValueError("expected a nonempty high-rate PCM16 recording")
         if declared % (2 * channels):
             raise ValueError("incomplete PCM16 frame in the supplied recording")
@@ -168,9 +171,19 @@ def _frames(raster: Raster, backend: str, packets: Packets | None) -> Outcome:
 
 def _waveform(samples: Samples, mode: str, backend: str, packets: Packets | None) -> Outcome:
     """Exercise every mode with its own WFC2 reconstruction contract."""
-    codec = WaveformCodec(mode=mode, backend=backend)
-    encoded = (codec.compress(samples)[0],) if packets is None else packets
-    result = codec.decompress(encoded[0], backend=backend)
+    reader_scope = WaveformCodec.decoder_scope(backend)
+    reader = "python" if reader_scope == "none" else "rust"
+    encoded: Packets
+    if packets is None:
+        codec = WaveformCodec(mode=mode, backend=backend)
+        encoded = (codec.compress(samples)[0],)
+        selected = codec.effective_backend
+        scope = codec.native_scope
+    else:
+        encoded = packets
+        selected = reader
+        scope = reader_scope
+    result = WaveformCodec.decompress(encoded[0], backend=backend)
     if result.mode != mode:
         raise ValueError(f"expected waveform mode {mode}, received {result.mode}")
     if mode.startswith("lossless"):
@@ -183,9 +196,10 @@ def _waveform(samples: Samples, mode: str, backend: str, packets: Packets | None
     return Outcome(
         encoded,
         (result.spike_raster, result.waveform),
-        codec.effective_backend,
-        codec.effective_backend,
-        codec.native_scope,
+        selected,
+        reader,
+        scope,
+        reader_scope,
     )
 
 

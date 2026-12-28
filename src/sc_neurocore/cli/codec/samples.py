@@ -27,7 +27,7 @@ from zipfile import ZIP_STORED, ZIP64_LIMIT, ZipFile
 import numpy as np
 from numpy.typing import NDArray
 
-from sc_neurocore.spike_codec._pcm import pcm16_data_size
+from sc_neurocore.spike_codec._pcm import open_pcm16
 from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 Samples = NDArray[np.generic]
@@ -157,13 +157,7 @@ def _open_pcm(path: Path, sample_rate_hz: int | None) -> Iterator[SampleInput]:
     """Validate the WAV data chunk before exposing any complete frames."""
     with path.open("rb") as stream, ExitStack() as held:
         with refused_as("wav_unreadable", wave.Error, EOFError, RuntimeError):
-            reader = held.enter_context(wave.open(stream, "rb"))
-        if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
-            raise RecordingRefusal(
-                "wav_format", "WAV input must contain uncompressed signed 16-bit samples"
-            )
-        with refused_as("wav_format"):
-            data_bytes = pcm16_data_size(stream)
+            reader, data_bytes = held.enter_context(open_pcm16(stream))
         frame_bytes = reader.getnchannels() * 2
         if data_bytes % frame_bytes:
             raise RecordingRefusal(

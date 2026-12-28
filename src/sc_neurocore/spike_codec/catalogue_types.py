@@ -28,24 +28,26 @@ CodecFidelity: TypeAlias = Literal["lossless", "lossy", "configurable"]
 class CodecWireFormat:
     """Describe a currently readable or writable wire representation.
 
-    Parameters
+    Attributes
     ----------
     name : str
         Format identifier used by a variant's ``formats`` field.
-    magic_hex : str or None
+    magic_hex : str | None
         Leading marker in hexadecimal, or None when there is no fixed marker.
     byte_order : str
-        Field byte order; individual bit layouts are described in the format guide.
+        Field byte order. The format guide describes individual bit layouts.
     dimensions_in_header : bool
         Whether dimensions occur in the representation, independently of whether
         the current public decoder still requires explicit dimensions.
-    required_decode_metadata : tuple of str
+    required_decode_metadata : tuple[str, ...]
         Configuration, sample counts or preceding state required outside the packet.
-    checksum : str or None
+    checksum : str | None
         Embedded integrity check, or None when the format has none.
-    readable, writable : bool
-        Whether current public decoders and encoders accept or emit this format.
-    notes : tuple of str
+    readable : bool
+        Whether current public decoders accept this format.
+    writable : bool
+        Whether current public encoders emit this format.
+    notes : tuple[str, ...], default=()
         Compatibility restrictions and interpretation details.
     """
 
@@ -64,25 +66,24 @@ class CodecWireFormat:
 class CodecVariant:
     """Describe one existing mode, predictor or event-timing choice.
 
-    Parameters
+    Attributes
     ----------
     name : str
         Value of the descriptor's variant parameter, or its sole fixed variant.
-    fidelity : {'lossless', 'lossy', 'configurable'}
+    fidelity : CodecFidelity
         Preservation of the descriptor's input under the documented input contract.
         Configurable variants depend on parameters described in ``notes``.
-    native_scope : str
-        Existing Rust component scope; a kernel or packet coder does not imply
-        a standalone native implementation of its enclosing Python container.
-    native_module : str or None
+    native_scope : NativeCodecScope
+        Extent of Rust support, from individual kernels to a complete container.
+    native_module : str | None
         Importable module containing the required native callables.
-    native_symbols : tuple of str
+    native_symbols : tuple[str, ...]
         Callables needed for both directions of the declared native component.
-    optional_modules : tuple of str
+    optional_modules : tuple[str, ...]
         Additional Python modules required by this particular variant.
-    formats : tuple of str
+    formats : tuple[str, ...]
         Format identifiers from the enclosing descriptor.
-    notes : tuple of str
+    notes : tuple[str, ...], default=()
         Fidelity conditions, state rules and native implementation boundaries.
     """
 
@@ -100,48 +101,57 @@ class CodecVariant:
 class CodecDescriptor:
     """Describe a codec family or a distinct existing stream API.
 
-    Parameters
+    Attributes
     ----------
-    name, title : str
-        Stable lookup identifier and human-readable name.
-    category : {'family', 'stream_api'}
-        Six batch families are distinguished from two additional stream APIs.
+    name : str
+        Stable lookup identifier.
+    title : str
+        Human-readable name.
+    category : Literal["family", "stream_api"]
+        Classification of the six batch families and two stream APIs.
     family : str
-        Related algorithm family; stream APIs do not increase the family count.
-    input_kind : {'binary_raster', 'numeric_waveform', 'int16_waveform'}
+        Related algorithm family. A stream API can belong to an existing family.
+    input_kind : Literal["binary_raster", "numeric_waveform", "int16_waveform"]
         Input contract, with time rows and channel columns.
-    output_kind : str
-        Decoded result kind, rather than a promise of a common decoder signature.
-    encoder_entrypoint, decoder_entrypoint : str
-        Importable public class paths. Batch codecs use one class in both directions.
-    encode_method, decode_method : str
-        Public methods on those classes.
-    encoder_required_parameters, decoder_required_parameters : tuple of str
-        Required constructor arguments; defaults remain defined by the public classes.
-    decode_required_parameters : tuple of str
+    output_kind : Literal["binary_raster", "waveform_result", "int16_waveform", "spike_events_and_power"]
+        Kind of decoded result. Each decoder defines its own signature.
+    encoder_entrypoint : str
+        Public class path for the encoder.
+    decoder_entrypoint : str
+        Public class path for the decoder. Batch codecs use the encoder class.
+    encode_method : str
+        Public method that produces the packet or stream.
+    decode_method : str
+        Public method that reads the packet or stream.
+    encoder_required_parameters : tuple[str, ...]
+        Required encoder constructor arguments.
+    decoder_required_parameters : tuple[str, ...]
+        Required decoder constructor arguments.
+    decode_required_parameters : tuple[str, ...]
         Required decode method arguments after the payload.
-    configuration_parameters : tuple of str
+    configuration_parameters : tuple[str, ...]
         Existing encoder constructor parameter names.
-    variant_parameter : str or None
+    variant_parameter : str | None
         Constructor parameter selecting a variant, or None for a fixed interface.
     backend_parameter : bool
         Whether the encoder accepts ``backend='auto'|'python'|'rust'`` explicitly.
         Automatic predictive kernels are not such a selector.
-    input_dtype : str
-        Intended public input values; coercion is defined by the actual class.
-    input_layout : str
-        Time-major two-dimensional layout.
-    time_unit : str
-        Timestamp and window-count unit; sample rate is external unless configured.
     stateful : bool
         Whether model state persists between packets on the same instance.
-    variants : tuple of CodecVariant
+    variants : tuple[CodecVariant, ...]
         Existing choices, with the constructor default first.
-    wire_formats : tuple of CodecWireFormat
+    wire_formats : tuple[CodecWireFormat, ...]
         Read/write representations and their external metadata requirements.
-    uses_codecs : tuple of str
+    input_dtype : str
+        Intended input values. Each class defines how it converts the data.
+    input_layout : str, default="time_channel"
+        Time-major two-dimensional layout.
+    time_unit : str, default="sample_index"
+        Timestamp and window-count unit. Supply the sample rate separately
+        unless the codec configuration includes it.
+    uses_codecs : tuple[str, ...], default=()
         Other catalogue entries used inside this implementation.
-    notes : tuple of str
+    notes : tuple[str, ...], default=()
         Input assumptions, additional methods and integration boundaries.
     """
 
@@ -177,8 +187,8 @@ class CodecDescriptor:
 
         Parameters
         ----------
-        name : str or None
-            Exact case-sensitive variant name; None selects the first variant.
+        name : str | None, default=None
+            Exact case-sensitive variant name. None selects the first variant.
 
         Returns
         -------
@@ -203,24 +213,30 @@ class CodecDescriptor:
 class CodecAvailability:
     """Report an explicit runtime probe without selecting an encoder backend.
 
-    Parameters
+    Attributes
     ----------
-    name, variant : str
-        Catalogue and variant identifiers that were probed.
+    name : str
+        Catalogue identifier that was probed.
+    variant : str
+        Selected variant, including the default when no variant was requested.
     python_available : bool
         Public Python entry points and optional variant modules are importable.
     rust_components_available : bool
-        Required native callables are importable now. See native_scope for the operations the probe covers. Existing codec instances retain their cached backend choices.
-    native_scope : str
+        Native support for both directions is available now. See native_scope
+        for the operations the probe covers. Existing instances retain their
+        cached backend choices.
+    native_scope : NativeCodecScope
         Scope of the native callables, as declared by the variant.
-    backend_choices : tuple of str
+    backend_choices : tuple[str, ...]
         Explicit backend selectors available for both encoding and decoding.
         Empty when the interface has no backend parameter or cannot be loaded.
-    diagnostics : tuple of str
+    diagnostics : tuple[str, ...]
         Missing modules, missing symbols or actual loader errors observed by the probe.
-    encoder_only_backends : tuple of str
+    encoder_only_backends : tuple[str, ...], default=()
         Additional importable encoder selectors. Device initialisation still happens
         when constructing an encoder.
+    decoder_only_backends : tuple[str, ...], default=()
+        Additional selectors that can read this variant but cannot write it.
     """
 
     name: str
@@ -231,3 +247,4 @@ class CodecAvailability:
     backend_choices: tuple[str, ...]
     diagnostics: tuple[str, ...]
     encoder_only_backends: tuple[str, ...] = ()
+    decoder_only_backends: tuple[str, ...] = ()

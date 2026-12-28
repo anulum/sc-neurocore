@@ -5,6 +5,17 @@
 **SC-NeuroCore:** 3.14.0
 **Platform:** Linux 6.17.0-19-generic x86_64
 
+## Follow-up for notebook 26, 26 December 2026 (UTC)
+
+The March results below describe version 3.14.0. With SC-NeuroCore 4.3.0 on
+Linux x86-64 and Python 3.14.10, [notebook 26](notebook_guide.md)
+ran in fresh kernels with and without the Rust engine. All five raster codecs
+recovered 10,000 time steps across 32 channels for four spike patterns and
+nine density settings. The two runs produced identical packets for all 65 cases.
+To run the round-trip checks in an installed notebook environment, use
+`python tools/run_notebooks.py notebooks/26_spike_codec_benchmark.ipynb`
+from the repository root.
+
 ## Results
 
 | # | Notebook | Status | Output size | Notes |

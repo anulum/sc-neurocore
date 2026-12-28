@@ -72,6 +72,7 @@ RECORDING_REFUSED: Mapping[str, str] = MappingProxyType(
             "Event CSV and legacy RLE recordings need a codec for spike rasters."
         ),
         "sample_rate_required": "The spike event codec needs the sample rate of the recording.",
+        "wav_float": "This WAV uses floating-point samples. Export it as uncompressed signed 16-bit PCM.",
         "wav_format": "A WAV recording must hold uncompressed signed 16-bit samples.",
         "wav_sample_rate": "The given sample rate differs from the one in the WAV file.",
         "wav_unreadable": "The WAV file is damaged or incomplete.",

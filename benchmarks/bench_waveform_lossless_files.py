@@ -34,7 +34,11 @@ from zipfile import ZipFile
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from waveform_lossless_file_commands import Method, methods, run
+try:
+    from bench_waveform_stream_fixture import read_pcm16
+    from waveform_lossless_file_commands import Method, methods, run
+finally:
+    sys.path.pop(0)
 
 _THREADS = (
     "OPENBLAS_NUM_THREADS",
@@ -75,12 +79,9 @@ def _sha(path: Path) -> str:
 
 
 def _read_wav(path: Path) -> Audio:
-    with wave.open(str(path), "rb") as stream:
-        rows, channels, rate = stream.getnframes(), stream.getnchannels(), stream.getframerate()
-        raw = stream.readframes(rows)
-        if stream.getsampwidth() != 2 or rows == 0 or len(raw) != 2 * rows * channels:
-            raise ValueError(f"{path.name}: expected a complete PCM16 WAV")
-    return Audio(rows, channels, rate, raw)
+    """Read every declared PCM16 frame before comparing source or restored samples."""
+    raw, channels, rate = read_pcm16(path)
+    return Audio(len(raw) // (2 * channels), channels, rate, raw)
 
 
 def _prepared_wav(source: Path, audio: Audio, work: Path) -> Path:
@@ -253,6 +254,17 @@ def main() -> None:
     if args.repetitions < 1 or args.output.exists() or args.output.is_symlink():
         parser.error("use a positive repetition count and a new output file")
 
+    # Check the entire batch before starting any comparison. Read each source
+    # again at use time so the samples and reported digest refer to that run.
+    for source in args.wav:
+        try:
+            _read_wav(source)
+        except (OSError, EOFError, ValueError, wave.Error) as exc:
+            reason = str(exc).removeprefix(f"{source.name}: ") or "incomplete WAV header"
+            parser.error(f"{source}: {reason}")
+    if not args.base_wheel.is_file():
+        parser.error(f"missing base wheel: {args.base_wheel}")
+
     sys.path.insert(0, str(checkout / "tools"))
     from installed_codec_acceptance import _installation, _optional_version, _origin
 
@@ -287,6 +299,7 @@ def main() -> None:
     report = {
         "schema": 1,
         "runner_sha256": _sha(Path(__file__)),
+        "fixture_sha256": _sha(Path(__file__).with_name("bench_waveform_stream_fixture.py")),
         "commands_sha256": _sha(Path(__file__).with_name("waveform_lossless_file_commands.py")),
         "recorded_at_utc": datetime.now(UTC).isoformat(),
         "repetitions": args.repetitions,

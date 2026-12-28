@@ -1,0 +1,2183 @@
+{
+  "schema": 1,
+  "profile": "raster-examples",
+  "benchmark": "Lossless binary raster packet sizes",
+  "command": "python -B -Werror examples/codec_benchmark_suite.py --backend both --realistic --json-lines",
+  "base_revision": "0204e9bd553d7b5b57ed05da40ad7fc07cbb89e2",
+  "source_tree": "72d5b4d4e78989b24d58f6c330d0cb71c70f84e1",
+  "source_hashes": {
+    "Cargo.lock": "640dd5edb5ef5af4aa262d5a9702403604258760dba9a814031c7d02a36b047f",
+    "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
+    "bridge/.cargo/config.toml": "41a0cf98caba4b36d392af91ff1968990d09e8c5c361149e1110e60d3cd45585",
+    "bridge/pyproject.toml": "aac4c63682afe84d11e53fdd8cef6757c0c4c6d07afd1e0c2811311ac8b4154c",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
+    "engine/Cargo.toml": "681e5e7377ad4aafbf914020bf4eda766feb5e715fb83b5a78640a321ca19576",
+    "engine/rust-toolchain.toml": "5fe3f151097ae95e9f153c483604ae1be81e4e12f5de091b31eec6bb911b3639",
+    "engine/src/address_events.rs": "1b9f27e8c643d3bf911bf40a67460c9f7421ab4433ed56121b3572240eb7fc95",
+    "engine/src/address_events/bindings.rs": "cf3be9589de974893d0d4768396324fce153518c8b3360d796381e5f34712e3f",
+    "engine/src/bindings/delta.rs": "7f91a953728c110b3d2d3d800c8611d41fafb2a30c318be8682f2506dda54eab",
+    "engine/src/bindings/isi.rs": "4fe2705cdf8e8e04d75bee0b1a68bfd1e6a853ae56dad225013357d07b0632ab",
+    "engine/src/bindings/predictive_coding.rs": "8c58fd7b9c71f372463b2d9838de7b4e70684d5d950b4e632e3d581a06b85ae9",
+    "engine/src/codecs/delta.rs": "2b5b59d6fdc7850d516fed61764da5322a1c6a3cbb91663cffa9d4876987a48b",
+    "engine/src/codecs/isi.rs": "c75fcc320ce7e64ef9381320fe8ac0022d6daa91137ec8e6e8fd1c9215f128f8",
+    "engine/src/codecs/isi/framing.rs": "de9e8fd70ae92685f2a2686ee1fdd45a4ccf53a2a6b9b8a0f4ee8e95b0a72e4f",
+    "engine/src/codecs/isi/huffman.rs": "7a557f9dc5593629c21e747a6c094eef1bb8108e344c0813617d76065b2562b3",
+    "engine/src/codecs/mod.rs": "5598ca16105888646b4d87bec727053fccc14f51ed536da0ce91226e3d3723bc",
+    "engine/src/predictive_coding.rs": "a7ea4dd3184dd239098e0a002812c55b54fc8bd85e9c511390e76ce30baa84d9",
+    "engine/src/predictive_coding/context.rs": "2e9b5d60790b5a3e1291e6c0fd80452aa502d0eca6101319ae8755b58a4abca1",
+    "engine/src/predictive_coding/world_model.rs": "2b3d2a255fc521c33978bb6d7aeb830c0eb9f6faca57a026624db20c71a05cc4",
+    "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
+    "engine/src/raster_stream/bindings.rs": "d44b0b017b46930f73b5f42c84d606b36a76197895e9afa252b1b1565ddeb1f9",
+    "engine/src/raster_stream/frame.rs": "1f8a502b8c7eeec821d82fb4f9664d871bdcfd76b3041a2d382b8d393e91d842",
+    "examples/_codec_comparison.py": "3bd9222c8b8fd04a867cbc798ce01c3297bf08cef8ec49e0ee26c95277a6ea47",
+    "examples/codec_benchmark.py": "c05b48cc277d1711989dae52c99b23ff37a90eaf90831cc03984d0d46ad55851",
+    "examples/codec_benchmark_realistic.py": "0b4b85d13ef1efb89f77cf60cefc4d851e26561a10dbbe7e1e8718685c7eb26f",
+    "examples/codec_benchmark_suite.py": "bfed2b3768cfb915431a3d0343aa3fd20cf46625b91c41b71e29fd5fe4abe4f0",
+    "pyproject.toml": "938cdf9b65111795b49a3b450007621cc3c60b9ad01d068e0727082c16a7d507",
+    "requirements/build.txt": "9b7a9656d10743eb01d303798695e1b576c146ade2f3f836d9f3058e421073ee",
+    "requirements/maturin.txt": "9f5255ddf851fd03cd51970c889e3092d73859d8658a17114be9596d42c53efe",
+    "requirements/runtime.txt": "73bb3c9d1231f1125636c779ea5ae243486a87b698f09552cb53172171a76212",
+    "src/sc_neurocore/spike_codec/__init__.py": "18e5b9781a37272eb276937f6629811aace19b76b000ca29487c6ee566bf0f88",
+    "src/sc_neurocore/spike_codec/_observations.py": "4f26a6d3c207bee7fa4450203e25e95d3724a89206bac76a677d7520d9be6d54",
+    "src/sc_neurocore/spike_codec/_predictive_kernels.py": "e63040ec0b30ed8263f1a804355811dd1c5dc131b6e31bc9a8747b629178d8cc",
+    "src/sc_neurocore/spike_codec/_world_model.py": "4cd420266dd7a65b72ffa1baf179ef8801f55f0a0dc84a91b9e16a3c70aeb716",
+    "src/sc_neurocore/spike_codec/aer_codec.py": "7c6660bdd57ea71515785ff870e9edcbfd33bb228887102c7a0b2cb966bf2c83",
+    "src/sc_neurocore/spike_codec/aer_packet.py": "78dc895b9772455f00ccc0bda6ad78f97d71cbb311e6105b6076488d9c89463a",
+    "src/sc_neurocore/spike_codec/codec.py": "c387c406ac01ee035a8334f0577186f53f04bfbc5dd046001e7c4a8d88000461",
+    "src/sc_neurocore/spike_codec/delta_codec.py": "26df04566f3f42097011f4549a11ef28afeffdacd2932acce62ce3f7aa3a7ab6",
+    "src/sc_neurocore/spike_codec/entropy.py": "631e0a0f33cdcf14c0ff65fa0abf7a65c7d26a73dedc6843175a6f909bc06cf4",
+    "src/sc_neurocore/spike_codec/isi_packet.py": "a9fcaf2fd63fc1bfd22fe42d6e09c72eb8f781181b7522787773442f3f3c26e0",
+    "src/sc_neurocore/spike_codec/predictive_codec.py": "b50202217fdcedaacba85fdc0d113609fe04829d938695ee1671993b48dfd1af",
+    "src/sc_neurocore/spike_codec/raster_frame.py": "3dfdfc69692eea6c7859909266df7a8e3d8a4b718fa991c85b7419ee1b3905f0",
+    "src/sc_neurocore/spike_codec/streaming_codec.py": "1bad13d56c5367ffcabf6d352e0bdf6e2afd42d9dc0bbed34bfb7dc1a75a7586",
+    "src/sc_neurocore/spike_codec/wire_fields.py": "996716429d3adb9f238c455b15df41e3e9551fb8c3149c9adda06468e6317d49"
+  },
+  "started_utc": "2026-12-28T06:35:58Z",
+  "finished_utc": "2026-12-28T08:01:58Z",
+  "platform": {
+    "platform": "Ubuntu 24.04.5 LTS, Linux 6.8.0-149-generic",
+    "machine": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "sockets": 2,
+    "cores_per_socket": 6,
+    "threads_per_core": 2,
+    "logical_cpus": 24,
+    "stepping": 7,
+    "microcode": "0x71a",
+    "available_cpu_set": "0-23",
+    "numa_nodes": 2,
+    "ram_kib": 264085280,
+    "governor": "schedutil",
+    "thread_limits": {
+      "BLIS_NUM_THREADS": 1,
+      "MKL_NUM_THREADS": 1,
+      "NUMEXPR_NUM_THREADS": 1,
+      "OMP_NUM_THREADS": 1,
+      "OPENBLAS_NUM_THREADS": 1,
+      "RAYON_NUM_THREADS": 1,
+      "VECLIB_MAXIMUM_THREADS": 1
+    },
+    "device": "CPU",
+    "isolated": false,
+    "python": "3.14.11",
+    "python_compiler": "Clang 23.1.3",
+    "zlib_runtime": "1.4",
+    "libc": "glibc 2.39",
+    "python_executable_sha256": "da3b322b767a2e9cfab2c63f33c09f75b0d489a5b5b4ab4933f0c2f7d1828f77",
+    "rustc_from_extension": "1.100.1 (20ddd0171 2026-11-25)",
+    "engine_toolchain_pin": "1.100.1",
+    "openblas": {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "version": "0.3.34.237.2",
+      "threading_layer": "pthreads",
+      "architecture": "Sandybridge"
+    },
+    "dependencies": {
+      "annotated-types": "0.8.0",
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "donfig": "0.8.1.post1",
+      "google-crc32c": "1.9.1",
+      "idna": "3.22",
+      "msgspec": "0.23.0",
+      "neo": "0.14.6",
+      "numcodecs": "0.18.0",
+      "numpy": "2.5.5",
+      "packaging": "26.4",
+      "probeinterface": "0.5.0",
+      "pydantic": "2.14.4",
+      "pydantic-core": "2.50.5",
+      "pyyaml": "6.0.5",
+      "quantities": "0.17.0",
+      "requests": "2.34.2",
+      "spikeinterface": "0.106.2",
+      "threadpoolctl": "3.8.0",
+      "tqdm": "4.70.2",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.5",
+      "urllib3": "2.8.1",
+      "zarr": "3.5.0"
+    },
+    "wheel_and_extension_sha256": {
+      "sc_neurocore-4.3.0-py3-none-any.whl": "c072371d832aa07ba81647628d609fdcbf7efd7ad3bd96284f212b6b992140ad",
+      "sc_neurocore_engine-4.3.0-cp314-cp314-manylinux_2_39_x86_64.whl": "f802a360cc5ba74aa32c8118b068d7c7c26cbe83498cbd4b8fb086c7f9806f4c",
+      "_lzma.cpython-314-x86_64-linux-gnu.so": "634f53d0509ffdf7daa0eb4a9dfd9bd0a0ec428d24b8c6350d005880b2441ed8",
+      "zlib.cpython-314-x86_64-linux-gnu.so": "2efbcc9f86ee8bdcb9052efff43eaebafc8da90c97493b2484656a8129ad058d",
+      "sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so": "fe630dffe81b5df2b87401c5a27ee0250250dc54a9095c155e9719f197fa4cbb"
+    }
+  },
+  "binary_hashes": {
+    "rust_extension": {
+      "path": "$WHEEL_SITE/sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
+      "size_bytes": 41224360,
+      "sha256": "fe630dffe81b5df2b87401c5a27ee0250250dc54a9095c155e9719f197fa4cbb"
+    }
+  },
+  "rust_build_source": {
+    "revision": "0204e9bd553d7b5b57ed05da40ad7fc07cbb89e2",
+    "tree": "72d5b4d4e78989b24d58f6c330d0cb71c70f84e1"
+  },
+  "parameters": {
+    "repeats": 5,
+    "input_dtype": "int8",
+    "layout": "C",
+    "bits_per_cell": 1,
+    "packed_bit_order": "big",
+    "shape_external": true,
+    "timings_published": false,
+    "python_rust_pairs_per_run": 85,
+    "stdlib_streams_per_run": 32,
+    "paired_bytes_equal": true,
+    "cross_decoded": true,
+    "all_reconstructions_exact": true,
+    "identical_across_repeats": true,
+    "iterations": 1,
+    "warmup": 1,
+    "warmup_scope": "One reference encode and reconstruction per stream, with an additional cross-read for paired routes."
+  },
+  "measurement_uncertainty": {
+    "measurand": "Complete encoded bytes per fixed input raster",
+    "method": "Integer byte count on every verified packet, compared across all processes",
+    "observed_range_bytes_per_result": 0,
+    "ratio": "Exact cell count divided by eight times the byte count, rounded to two decimals in the tables",
+    "scope": "Only the identified inputs and builds. No estimate of population variability or timing performance."
+  },
+  "rasters": [
+    {
+      "scenario": "SpikeInterface 0.106.2, 10 units, 2 s at 30000 Hz, 1-5 Hz, 4 ms refractory period, seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        60000,
+        10
+      ],
+      "spikes": 68,
+      "input_bits": 600000,
+      "int8_sha256": "14e450d80855b1da63a1de94b278fdfa86315f9fcd490565da137482584ccc8f",
+      "results": [
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 457.3170731707317,
+          "compressed_bytes": 164,
+          "packet_sha256": "c4cf84e32b5b01fc3a1176eb1b9b9618bda6bc7ccc833ff9c2af21a947c8672c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 457.3170731707317,
+          "compressed_bytes": 164,
+          "packet_sha256": "c4cf84e32b5b01fc3a1176eb1b9b9618bda6bc7ccc833ff9c2af21a947c8672c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 457.3170731707317,
+          "compressed_bytes": 164,
+          "packet_sha256": "c4cf84e32b5b01fc3a1176eb1b9b9618bda6bc7ccc833ff9c2af21a947c8672c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 457.3170731707317,
+          "compressed_bytes": 164,
+          "packet_sha256": "c4cf84e32b5b01fc3a1176eb1b9b9618bda6bc7ccc833ff9c2af21a947c8672c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 436.04651162790697,
+          "compressed_bytes": 172,
+          "packet_sha256": "cc4b95a366b4f605d862e4d237c6bed6cbce2adfdf24ce6f4efe1296f2b76320",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 436.04651162790697,
+          "compressed_bytes": 172,
+          "packet_sha256": "cc4b95a366b4f605d862e4d237c6bed6cbce2adfdf24ce6f4efe1296f2b76320",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 407.60869565217394,
+          "compressed_bytes": 184,
+          "packet_sha256": "ab0b9ed4bca9f2596b3869089840f150096ba1ebca05c0bbd556e59b9771ab14",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 407.60869565217394,
+          "compressed_bytes": 184,
+          "packet_sha256": "ab0b9ed4bca9f2596b3869089840f150096ba1ebca05c0bbd556e59b9771ab14",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 339.3665158371041,
+          "compressed_bytes": 221,
+          "packet_sha256": "07d88de76767558d229bcbec449a5e5fc43153d235d277f6fa6b6b2f54072777",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 339.3665158371041,
+          "compressed_bytes": 221,
+          "packet_sha256": "07d88de76767558d229bcbec449a5e5fc43153d235d277f6fa6b6b2f54072777",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 235.10971786833855,
+          "compressed_bytes": 319,
+          "packet_sha256": "21a0f3cb76afd1a0c58c77c80886f39e6e257968bbe931a17556a07912e28187",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 235.10971786833855,
+          "compressed_bytes": 319,
+          "packet_sha256": "21a0f3cb76afd1a0c58c77c80886f39e6e257968bbe931a17556a07912e28187",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 207.18232044198896,
+          "compressed_bytes": 362,
+          "packet_sha256": "6f37ef52bdb54008b6296c61b19c0a5306ef588a086af7d46eb4e1f0201018ee",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 207.18232044198896,
+          "compressed_bytes": 362,
+          "packet_sha256": "6f37ef52bdb54008b6296c61b19c0a5306ef588a086af7d46eb4e1f0201018ee",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 192.80205655526993,
+          "compressed_bytes": 389,
+          "packet_sha256": "29f99644857dae2b736c208f9c7a4a83c13b1e117094c83d4563fe7cd39cb2dd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 192.80205655526993,
+          "compressed_bytes": 389,
+          "packet_sha256": "29f99644857dae2b736c208f9c7a4a83c13b1e117094c83d4563fe7cd39cb2dd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 190.35532994923858,
+          "compressed_bytes": 394,
+          "packet_sha256": "b832682779f6deb4013cd2c74944424ed017e7ba8bed199e7931e6cc748919f0",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 190.35532994923858,
+          "compressed_bytes": 394,
+          "packet_sha256": "b832682779f6deb4013cd2c74944424ed017e7ba8bed199e7931e6cc748919f0",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 185.64356435643563,
+          "compressed_bytes": 404,
+          "packet_sha256": "52b1e8ce832acbc5cd0d86132b662f377a5a7412f7a62620cf1650a555a89ee4",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 185.64356435643563,
+          "compressed_bytes": 404,
+          "packet_sha256": "52b1e8ce832acbc5cd0d86132b662f377a5a7412f7a62620cf1650a555a89ee4",
+          "prediction_accuracy": 0.9998866666666667,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 4.11635565312843,
+          "compressed_bytes": 18220,
+          "packet_sha256": "56e70cd131371c169e9babf5ddc7de8050c9d480a36f69f4cc677acc073f86eb",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 4.11635565312843,
+          "compressed_bytes": 18220,
+          "packet_sha256": "56e70cd131371c169e9babf5ddc7de8050c9d480a36f69f4cc677acc073f86eb",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "SpikeInterface 0.106.2, 50 units, 2 s at 30000 Hz, 0.5-3 Hz, 4 ms refractory period, seed 43",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        60000,
+        50
+      ],
+      "spikes": 175,
+      "input_bits": 3000000,
+      "int8_sha256": "4a76a5143bb3a02b0954002b5494a6dd3cc7c33ac7c52d57cb0cafbd2a5877be",
+      "results": [
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 829.6460176991151,
+          "compressed_bytes": 452,
+          "packet_sha256": "5fd47ef9fc8404f7acedd451eb2d045d4b788562b959486656b722d0642e1084",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 829.6460176991151,
+          "compressed_bytes": 452,
+          "packet_sha256": "5fd47ef9fc8404f7acedd451eb2d045d4b788562b959486656b722d0642e1084",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 829.6460176991151,
+          "compressed_bytes": 452,
+          "packet_sha256": "5fd47ef9fc8404f7acedd451eb2d045d4b788562b959486656b722d0642e1084",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 829.6460176991151,
+          "compressed_bytes": 452,
+          "packet_sha256": "5fd47ef9fc8404f7acedd451eb2d045d4b788562b959486656b722d0642e1084",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 815.2173913043479,
+          "compressed_bytes": 460,
+          "packet_sha256": "ae67e7c2c7d6070040ad50480215b57b8dff0f445828d7c544e6700dfb5814d7",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 815.2173913043479,
+          "compressed_bytes": 460,
+          "packet_sha256": "ae67e7c2c7d6070040ad50480215b57b8dff0f445828d7c544e6700dfb5814d7",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 794.4915254237288,
+          "compressed_bytes": 472,
+          "packet_sha256": "e723109d5eb6a1cfe724b2554a1b6645498cb4c73dd8980cab94bc19a05f1637",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 794.4915254237288,
+          "compressed_bytes": 472,
+          "packet_sha256": "e723109d5eb6a1cfe724b2554a1b6645498cb4c73dd8980cab94bc19a05f1637",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 691.8819188191882,
+          "compressed_bytes": 542,
+          "packet_sha256": "d22d88bc5692ada3010d6c10468bc4c29beea1f58cfed06d41de9fb1aad08f79",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 691.8819188191882,
+          "compressed_bytes": 542,
+          "packet_sha256": "d22d88bc5692ada3010d6c10468bc4c29beea1f58cfed06d41de9fb1aad08f79",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 413.45093715545755,
+          "compressed_bytes": 907,
+          "packet_sha256": "ff1fc2056977c3bb196854eac505f3d2680636d108e964f759579df873e84709",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 413.45093715545755,
+          "compressed_bytes": 907,
+          "packet_sha256": "ff1fc2056977c3bb196854eac505f3d2680636d108e964f759579df873e84709",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 396.8253968253968,
+          "compressed_bytes": 945,
+          "packet_sha256": "52c64bdacb34fc8533ae5da4788e21dc77aefb494ca01395feba85ff75aaa0cc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 396.8253968253968,
+          "compressed_bytes": 945,
+          "packet_sha256": "52c64bdacb34fc8533ae5da4788e21dc77aefb494ca01395feba85ff75aaa0cc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 394.7368421052632,
+          "compressed_bytes": 950,
+          "packet_sha256": "09850cefb4043c302fb6a92ec882ddb3125018ed937ddd09293449b145c9c9ed",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 394.7368421052632,
+          "compressed_bytes": 950,
+          "packet_sha256": "09850cefb4043c302fb6a92ec882ddb3125018ed937ddd09293449b145c9c9ed",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 390.625,
+          "compressed_bytes": 960,
+          "packet_sha256": "4e162cc0d7a4c5be0cb00f8f0b9dab580732a06be42d17ef3b3f3c23070e1455",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 390.625,
+          "compressed_bytes": 960,
+          "packet_sha256": "4e162cc0d7a4c5be0cb00f8f0b9dab580732a06be42d17ef3b3f3c23070e1455",
+          "prediction_accuracy": 0.9999416666666666,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 367.2869735553379,
+          "compressed_bytes": 1021,
+          "packet_sha256": "586b3ace911cd6e639a135bc9933bfb87b360fce3a696642608963612932e8b5",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 367.2869735553379,
+          "compressed_bytes": 1021,
+          "packet_sha256": "586b3ace911cd6e639a135bc9933bfb87b360fce3a696642608963612932e8b5",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 11.180346441668405,
+          "compressed_bytes": 33541,
+          "packet_sha256": "9ecde08c47f7224d5c038462d3a8e5fb50dab0a76737008b8b9b5ea3ba7c1efe",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 11.180346441668405,
+          "compressed_bytes": 33541,
+          "packet_sha256": "9ecde08c47f7224d5c038462d3a8e5fb50dab0a76737008b8b9b5ea3ba7c1efe",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "SpikeInterface 0.106.2, 100 units, 1 s at 30000 Hz, 1-10 Hz, 4 ms refractory period, seed 44",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        30000,
+        100
+      ],
+      "spikes": 588,
+      "input_bits": 3000000,
+      "int8_sha256": "2b35f24cff4a8df2b62f47e04569bace654c7d90d8df9b470698d12426019216",
+      "results": [
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 290.0232018561485,
+          "compressed_bytes": 1293,
+          "packet_sha256": "13390b72df997712f5d7b2d88933c74fde69e09d1723a2a16bf034b5ef45fa77",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 290.0232018561485,
+          "compressed_bytes": 1293,
+          "packet_sha256": "13390b72df997712f5d7b2d88933c74fde69e09d1723a2a16bf034b5ef45fa77",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 290.0232018561485,
+          "compressed_bytes": 1293,
+          "packet_sha256": "13390b72df997712f5d7b2d88933c74fde69e09d1723a2a16bf034b5ef45fa77",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 290.0232018561485,
+          "compressed_bytes": 1293,
+          "packet_sha256": "13390b72df997712f5d7b2d88933c74fde69e09d1723a2a16bf034b5ef45fa77",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 288.23981552651804,
+          "compressed_bytes": 1301,
+          "packet_sha256": "0101173a740f4531082cb68943163e4704bebc0459c2d451903e8c9612a34a80",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 288.23981552651804,
+          "compressed_bytes": 1301,
+          "packet_sha256": "0101173a740f4531082cb68943163e4704bebc0459c2d451903e8c9612a34a80",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 285.6054836252856,
+          "compressed_bytes": 1313,
+          "packet_sha256": "2fdc5e5a63184f931003a9fd1bdc12a8685c4eda63bb5d2371d300bdf6331624",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 285.6054836252856,
+          "compressed_bytes": 1313,
+          "packet_sha256": "2fdc5e5a63184f931003a9fd1bdc12a8685c4eda63bb5d2371d300bdf6331624",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 210.55586749017405,
+          "compressed_bytes": 1781,
+          "packet_sha256": "15c5d0872f1b5666e2933f2dd129ab241b0d10e91258e483e465a557b73c06bc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 210.55586749017405,
+          "compressed_bytes": 1781,
+          "packet_sha256": "15c5d0872f1b5666e2933f2dd129ab241b0d10e91258e483e465a557b73c06bc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 134.6015793251974,
+          "compressed_bytes": 2786,
+          "packet_sha256": "3e1ab366766fd114af4905f78fb2f0f2156fa66e41e0c97ed159f0d09f51b22b",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 134.6015793251974,
+          "compressed_bytes": 2786,
+          "packet_sha256": "3e1ab366766fd114af4905f78fb2f0f2156fa66e41e0c97ed159f0d09f51b22b",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 115.34912334666257,
+          "compressed_bytes": 3251,
+          "packet_sha256": "0a19b17b91113b2f28949a5b5053f87fe26d920b05ecf9467a87658395653c5c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 115.34912334666257,
+          "compressed_bytes": 3251,
+          "packet_sha256": "0a19b17b91113b2f28949a5b5053f87fe26d920b05ecf9467a87658395653c5c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 114.46886446886447,
+          "compressed_bytes": 3276,
+          "packet_sha256": "6be16fb85d3ec23e6f152d14a7a1aa0426a368fe04aee7efe15df1993e2ce841",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 114.46886446886447,
+          "compressed_bytes": 3276,
+          "packet_sha256": "6be16fb85d3ec23e6f152d14a7a1aa0426a368fe04aee7efe15df1993e2ce841",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 114.29442243218531,
+          "compressed_bytes": 3281,
+          "packet_sha256": "9f72e800b4116e8b6998f522d2532bfc13bc3eaeacd42cc7b86e3e44259b6789",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 114.29442243218531,
+          "compressed_bytes": 3281,
+          "packet_sha256": "9f72e800b4116e8b6998f522d2532bfc13bc3eaeacd42cc7b86e3e44259b6789",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 113.94712853236098,
+          "compressed_bytes": 3291,
+          "packet_sha256": "cebac57df10cf32ebf72c0eea55117a2986a453bd2153b43b7aab2763d9d5716",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 113.94712853236098,
+          "compressed_bytes": 3291,
+          "packet_sha256": "cebac57df10cf32ebf72c0eea55117a2986a453bd2153b43b7aab2763d9d5716",
+          "prediction_accuracy": 0.999804,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 13.74633431085044,
+          "compressed_bytes": 27280,
+          "packet_sha256": "3fa72fe84ac3aa5d34068685010ce9fe52031be64dbb521204d9a180763e93de",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 13.74633431085044,
+          "compressed_bytes": 27280,
+          "packet_sha256": "3fa72fe84ac3aa5d34068685010ce9fe52031be64dbb521204d9a180763e93de",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=0.1%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 134,
+      "input_bits": 128000,
+      "int8_sha256": "b0aac6a71a071033404c0ec1569971cd26fb4a1429814a33d4385b9e857ffeac",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 50.156739811912225,
+          "compressed_bytes": 319,
+          "packet_sha256": "0f9b4821fb82226ae26ca8a1d53243ed98d797579cf8b538b6255fd8937f5db4",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 50.156739811912225,
+          "compressed_bytes": 319,
+          "packet_sha256": "0f9b4821fb82226ae26ca8a1d53243ed98d797579cf8b538b6255fd8937f5db4",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 47.337278106508876,
+          "compressed_bytes": 338,
+          "packet_sha256": "5c2e739dbb9e54bf44393da700b0a1971c358e03fe6b95865205f62df36d0702",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 44.817927170868344,
+          "compressed_bytes": 357,
+          "packet_sha256": "46ea3bda1f32f49543e6b73350415b57f1671386ee477d88189c811a92ade4e8",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 34.78260869565217,
+          "compressed_bytes": 460,
+          "packet_sha256": "5d42b55cd2011ea6cc403507650fd35a348370e4a9454d1244255c6f650bfc79",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 24.242424242424242,
+          "compressed_bytes": 660,
+          "packet_sha256": "d155e513f1386cdd302b131bcbadb4f973109197058fb0fe7eff6407d1548120",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=0.5%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 615,
+      "input_bits": 128000,
+      "int8_sha256": "b9584e60b263e5cf619bde36a2bef456628b4b2081ecd86cad4ffb41eb68579f",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 16.161616161616163,
+          "compressed_bytes": 990,
+          "packet_sha256": "5d6e51f11be754b5b5555bd05dff0a22f7def64d1043510e03c7531538b14cdc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 16.161616161616163,
+          "compressed_bytes": 990,
+          "packet_sha256": "5d6e51f11be754b5b5555bd05dff0a22f7def64d1043510e03c7531538b14cdc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 15.444015444015443,
+          "compressed_bytes": 1036,
+          "packet_sha256": "944a4c3ffe1a7513db4f9fec981bc40247cf6c06f89187e3f418b0a75906aa8c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 14.801110083256244,
+          "compressed_bytes": 1081,
+          "packet_sha256": "cf03205d6d9b5d7fe5f3577f821800ed7d70bceee95866aef966a980448bb5a2",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 13.745704467353951,
+          "compressed_bytes": 1164,
+          "packet_sha256": "f69f83b75c355e7b7d4fdfa14c10b1f8cafae87d228869f719cedef216c90aa4",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 9.029345372460497,
+          "compressed_bytes": 1772,
+          "packet_sha256": "95b482b1f14296dfa1081e2fd2507d5e7682d3d09187359e745703d2be2e7fdc",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=1.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 1247,
+      "input_bits": 128000,
+      "int8_sha256": "d2fa8b5caab40b9963c1727e464af10142248d2092085c87daae80406791b198",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 9.750152346130408,
+          "compressed_bytes": 1641,
+          "packet_sha256": "4beb6f35fda9db05a6a122ef2752add5e97f793e6ba31510798207fb9a3a0d4f",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 9.750152346130408,
+          "compressed_bytes": 1641,
+          "packet_sha256": "4beb6f35fda9db05a6a122ef2752add5e97f793e6ba31510798207fb9a3a0d4f",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 8.879023307436182,
+          "compressed_bytes": 1802,
+          "packet_sha256": "ca98ad2fa80ff9249e1874c7b6197e2598cc3ee52458947da9e451f805197ee9",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 8.602150537634408,
+          "compressed_bytes": 1860,
+          "packet_sha256": "c2774a6b664fde6e49b92a1c8e050e888ed7d2c5be794e4027539a24054a4e24",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 8.117706747843734,
+          "compressed_bytes": 1971,
+          "packet_sha256": "d78ac1da3a624fa6bfbb2784f371fd45ff898f7e85259bc2a1725a1e743c74d1",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 5.9347181008902075,
+          "compressed_bytes": 2696,
+          "packet_sha256": "af3114596cf5d2e7ce9f9da79350a378e10a32633ef09330e3953316994c21ad",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=3.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 3835,
+      "input_bits": 128000,
+      "int8_sha256": "a914fce534156743294b4cf05b92222b1fa7293d52ef106dab510a14c4dfce7c",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 4.00200100050025,
+          "compressed_bytes": 3998,
+          "packet_sha256": "7f8167bd5428ee7b5c3ab1f79e59b9d2a5ff3b8348d716996bd1333909feec34",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 4.00200100050025,
+          "compressed_bytes": 3998,
+          "packet_sha256": "7f8167bd5428ee7b5c3ab1f79e59b9d2a5ff3b8348d716996bd1333909feec34",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 3.8797284190106693,
+          "compressed_bytes": 4124,
+          "packet_sha256": "07a49f9bb1145f13603533c085b8473de47fc52809b2370fa921ae9019b8277c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 3.8443056222969725,
+          "compressed_bytes": 4162,
+          "packet_sha256": "de1d09156fd4780c6abaced3871cba556d0ce7d57d9827efc5dc7d629030b470",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 3.3634643682993484,
+          "compressed_bytes": 4757,
+          "packet_sha256": "577e45017800d9b63ac6ba61a0ace5a67c437f009be994ef1215f9f02b236fc6",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 3.215434083601286,
+          "compressed_bytes": 4976,
+          "packet_sha256": "cf654a06e7cd47e91a96ba1eb7e1447e79e0549e452819da975aad69feb8e911",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=5.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 6328,
+      "input_bits": 128000,
+      "int8_sha256": "35045c31596a01beb372c42efa54065d19f2fb7efa181d40b265077f580ae583",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 3.0481996570775385,
+          "compressed_bytes": 5249,
+          "packet_sha256": "b3cdbd3b771563a43894420b6cfbc7fdcdb431c0ee0ab5b107d599fd720fce3d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 3.0481996570775385,
+          "compressed_bytes": 5249,
+          "packet_sha256": "b3cdbd3b771563a43894420b6cfbc7fdcdb431c0ee0ab5b107d599fd720fce3d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 2.734107997265892,
+          "compressed_bytes": 5852,
+          "packet_sha256": "48092877b7b5afa176a61977940bedfb92a222ccdf7036743fe31279fcdb5093",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 2.7220142905750255,
+          "compressed_bytes": 5878,
+          "packet_sha256": "9a80b14ce307e1f8b5e0afd16397063c6ec05bfbd62badcd9ad41223c66552f9",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 2.452483139178418,
+          "compressed_bytes": 6524,
+          "packet_sha256": "5a2fec5a49188618c32f878a402e4a71fb5cfa373d1092f11b246450093ea200",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 2.373887240356083,
+          "compressed_bytes": 6740,
+          "packet_sha256": "4c63612e913247d4c825cd9f10d6d7a240d8e1c1ae0d8e50a85e67c708db2a73",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=10.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 12596,
+      "input_bits": 128000,
+      "int8_sha256": "f901de8e359f951c29ebbd510350b3cc0b4fcee98d9e628f7d243e4c1bf8e05c",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 1.9970044932601099,
+          "compressed_bytes": 8012,
+          "packet_sha256": "b004a01703068afe1551fbc87b3147014228d3adf7882ed040d2b29e1cdee98d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 1.9970044932601099,
+          "compressed_bytes": 8012,
+          "packet_sha256": "b004a01703068afe1551fbc87b3147014228d3adf7882ed040d2b29e1cdee98d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 1.9056693663649358,
+          "compressed_bytes": 8396,
+          "packet_sha256": "8d5a467828af46f5b001b68e934a1a0cbd18ae9e2a41fb173efc4e0ce0467b9c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 1.784121320249777,
+          "compressed_bytes": 8968,
+          "packet_sha256": "2fb562167d0b2aef8dc290b9aa17c87d370cbba9b09691235691515e7951cbc2",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 1.6666666666666667,
+          "compressed_bytes": 9600,
+          "packet_sha256": "cc595955b3e2a2d2ba9a715e121691c5d33845b99f11a7c3742e0c5131d85218",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 1.535656013053076,
+          "compressed_bytes": 10419,
+          "packet_sha256": "9959870f95966aaf199cd5ce6a078fb82bd8fbed301416429385e284f1235160",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=20.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 25511,
+      "input_bits": 128000,
+      "int8_sha256": "0c5b8179f5a12b268518021b8b0a083b3e9e85f97404540404ac70d33b23d5f8",
+      "results": [
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 1.3326669998334166,
+          "compressed_bytes": 12006,
+          "packet_sha256": "4086a9c4e4955e409fbf30c6414ff135ccd3b829e4b79cfbd4eff8312f80cb55",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 1.3326669998334166,
+          "compressed_bytes": 12006,
+          "packet_sha256": "4086a9c4e4955e409fbf30c6414ff135ccd3b829e4b79cfbd4eff8312f80cb55",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 1.3008130081300813,
+          "compressed_bytes": 12300,
+          "packet_sha256": "16590e997e6a662970e5f900dcbcb85d847fb7a40a08541891c7625f13ff4902",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 1.2942889500080894,
+          "compressed_bytes": 12362,
+          "packet_sha256": "6c2be0abc65ad9c808125da8a2eebe9eeb86b8f961c6c6eb233d24dc2a45f4c7",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 1.1415525114155252,
+          "compressed_bytes": 14016,
+          "packet_sha256": "cf2f553aa854bb945a4ff024f3b849708154e1f266a196d12795c222aa7354bc",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 1.0443182559885125,
+          "compressed_bytes": 15321,
+          "packet_sha256": "e405cf2edf3525b1b19cf73c8aad197bf906d38d82df060a36c216378ec6bdad",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=30.0%, sweep seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 38399,
+      "input_bits": 128000,
+      "int8_sha256": "20af58550be72caec2e29d0d9d013828bedaf4407886fd65231d9a115e94a503",
+      "results": [
+        {
+          "codec": "zlib-9-packed",
+          "backend": "stdlib",
+          "ratio": 1.1171624074849882,
+          "compressed_bytes": 14322,
+          "packet_sha256": "06b583747619e41e1f79adb105f2541184a2c561b1cf74d96e3bf74e6c6c0a58",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 1.1000343760742524,
+          "compressed_bytes": 14545,
+          "packet_sha256": "7d89f9ee4be8ee67486a5f369f3de25cb929acd314577b14207734b618c60c9e",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 1.1000343760742524,
+          "compressed_bytes": 14545,
+          "packet_sha256": "7d89f9ee4be8ee67486a5f369f3de25cb929acd314577b14207734b618c60c9e",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-packed",
+          "backend": "stdlib",
+          "ratio": 1.091703056768559,
+          "compressed_bytes": 14656,
+          "packet_sha256": "c92860ee377a44626657d4f2bfea89d14a019195fc66a8dc6db46c36436926c8",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "xz-6-int8",
+          "backend": "stdlib",
+          "ratio": 0.9751340809361287,
+          "compressed_bytes": 16408,
+          "packet_sha256": "7f5eafb77af007c6d5861aff0eb81f97f4a7eea159a23ac74306e9a827fbbc81",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "zlib-9-int8",
+          "backend": "stdlib",
+          "ratio": 0.8821259234755762,
+          "compressed_bytes": 18138,
+          "packet_sha256": "1f3d94ef4c5d9f19ac7de7f6e3995f54ddc4f9cbfb6954f9290d28959d4ccab3",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=0.1%, suite seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        10000,
+        256
+      ],
+      "spikes": 2651,
+      "input_bits": 2560000,
+      "int8_sha256": "a45dca7f836b079359afb6e7076105571d29e76823cef921fabafb8ebb48e7aa",
+      "results": [
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 61.60954948016943,
+          "compressed_bytes": 5194,
+          "packet_sha256": "81b03e4c9521ac1ecbf8bece3cf0d2a83ddf10b444875bd4390e2ec0a1bf0e88",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 61.60954948016943,
+          "compressed_bytes": 5194,
+          "packet_sha256": "81b03e4c9521ac1ecbf8bece3cf0d2a83ddf10b444875bd4390e2ec0a1bf0e88",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 61.60954948016943,
+          "compressed_bytes": 5194,
+          "packet_sha256": "81b03e4c9521ac1ecbf8bece3cf0d2a83ddf10b444875bd4390e2ec0a1bf0e88",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 61.60954948016943,
+          "compressed_bytes": 5194,
+          "packet_sha256": "81b03e4c9521ac1ecbf8bece3cf0d2a83ddf10b444875bd4390e2ec0a1bf0e88",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 61.51480199923107,
+          "compressed_bytes": 5202,
+          "packet_sha256": "cbb7a74c236d9ddbbb54436a28ce4816f63f9b4ba954dad72a83b491c1647802",
+          "prediction_accuracy": 0.998964453125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 61.51480199923107,
+          "compressed_bytes": 5202,
+          "packet_sha256": "cbb7a74c236d9ddbbb54436a28ce4816f63f9b4ba954dad72a83b491c1647802",
+          "prediction_accuracy": 0.998964453125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 61.37322593018796,
+          "compressed_bytes": 5214,
+          "packet_sha256": "c38bc5ac237ce1a89d9976516f43d4ca0878b6e72f7942a1ec4e851da920f7e1",
+          "prediction_accuracy": 0.998964453125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 61.37322593018796,
+          "compressed_bytes": 5214,
+          "packet_sha256": "c38bc5ac237ce1a89d9976516f43d4ca0878b6e72f7942a1ec4e851da920f7e1",
+          "prediction_accuracy": 0.998964453125,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 33.76239713019624,
+          "compressed_bytes": 9478,
+          "packet_sha256": "cf77f37c195d17bb0e6ac60809b5b876837535848f3151a2fde132d39e1ef7ab",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 33.76239713019624,
+          "compressed_bytes": 9478,
+          "packet_sha256": "cf77f37c195d17bb0e6ac60809b5b876837535848f3151a2fde132d39e1ef7ab",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 30.12898973731287,
+          "compressed_bytes": 10621,
+          "packet_sha256": "4e6b76ac7290a0de8afdb181bc6e35bf5c0d80ad0efe16f4cbd77c317a6f3fd5",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 30.12898973731287,
+          "compressed_bytes": 10621,
+          "packet_sha256": "4e6b76ac7290a0de8afdb181bc6e35bf5c0d80ad0efe16f4cbd77c317a6f3fd5",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 29.800707766809463,
+          "compressed_bytes": 10738,
+          "packet_sha256": "20fc77bb3493cc916bd2ca14e384fac1167695faf11c3bbf4a373c53a7187baa",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 29.800707766809463,
+          "compressed_bytes": 10738,
+          "packet_sha256": "20fc77bb3493cc916bd2ca14e384fac1167695faf11c3bbf4a373c53a7187baa",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 29.50940612320177,
+          "compressed_bytes": 10844,
+          "packet_sha256": "847a0da63b9950a0c1f34c00bfcdfbb0b12e9e0f51ae6a6e0e16a8eed49ecad8",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 29.50940612320177,
+          "compressed_bytes": 10844,
+          "packet_sha256": "847a0da63b9950a0c1f34c00bfcdfbb0b12e9e0f51ae6a6e0e16a8eed49ecad8",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 29.465930018416206,
+          "compressed_bytes": 10860,
+          "packet_sha256": "09a4dc2a67694472f9a5346f05c5691669a1cd645af65434f3d993b19dc83d2e",
+          "prediction_accuracy": 0.9989625,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 29.465930018416206,
+          "compressed_bytes": 10860,
+          "packet_sha256": "09a4dc2a67694472f9a5346f05c5691669a1cd645af65434f3d993b19dc83d2e",
+          "prediction_accuracy": 0.9989625,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 29.13593735773468,
+          "compressed_bytes": 10983,
+          "packet_sha256": "d4fc13771a263e1beea587145129fcccd5a4c2c7b50aa2cabada060eb6afaf09",
+          "prediction_accuracy": 0.998948828125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 29.13593735773468,
+          "compressed_bytes": 10983,
+          "packet_sha256": "d4fc13771a263e1beea587145129fcccd5a4c2c7b50aa2cabada060eb6afaf09",
+          "prediction_accuracy": 0.998948828125,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 12.36380496097674,
+          "compressed_bytes": 25882,
+          "packet_sha256": "2ab2f114b2504525386422d5a745367f3b8b021fe5b1c0c7157a2371c0d1d0ff",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 12.36380496097674,
+          "compressed_bytes": 25882,
+          "packet_sha256": "2ab2f114b2504525386422d5a745367f3b8b021fe5b1c0c7157a2371c0d1d0ff",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "First 32 periodic channels, five spikes every 50 steps, suite seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        32
+      ],
+      "spikes": 6387,
+      "input_bits": 64000,
+      "int8_sha256": "30fcdf5da9e52498fbe132c9dde4e3a79c6719e8294fb065b5476c6b51ebcc28",
+      "results": [
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 25.477707006369428,
+          "compressed_bytes": 314,
+          "packet_sha256": "3914ed12f4fd85c4e313f3d40d2527e486d18beb2d58e771bb4e5999404d3322",
+          "prediction_accuracy": 0.977984375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 25.477707006369428,
+          "compressed_bytes": 314,
+          "packet_sha256": "3914ed12f4fd85c4e313f3d40d2527e486d18beb2d58e771bb4e5999404d3322",
+          "prediction_accuracy": 0.977984375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 18.779342723004696,
+          "compressed_bytes": 426,
+          "packet_sha256": "4d8abb7d9f6f57ab310a5b3997bfcea83e78255d1d74a8a2be961915d6627e9f",
+          "prediction_accuracy": 0.9923125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 18.779342723004696,
+          "compressed_bytes": 426,
+          "packet_sha256": "4d8abb7d9f6f57ab310a5b3997bfcea83e78255d1d74a8a2be961915d6627e9f",
+          "prediction_accuracy": 0.9923125,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 8.658008658008658,
+          "compressed_bytes": 924,
+          "packet_sha256": "82684b36afde67a387e93f90e749ba5bb19b59e0d0671724b5c216d47d666579",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 8.658008658008658,
+          "compressed_bytes": 924,
+          "packet_sha256": "82684b36afde67a387e93f90e749ba5bb19b59e0d0671724b5c216d47d666579",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 8.658008658008658,
+          "compressed_bytes": 924,
+          "packet_sha256": "82684b36afde67a387e93f90e749ba5bb19b59e0d0671724b5c216d47d666579",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 8.658008658008658,
+          "compressed_bytes": 924,
+          "packet_sha256": "82684b36afde67a387e93f90e749ba5bb19b59e0d0671724b5c216d47d666579",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 8.583690987124463,
+          "compressed_bytes": 932,
+          "packet_sha256": "8f09e4f833a1d36a690ec93eb33bdc26e1cb71e6b1df2a7f54246c72960bc207",
+          "prediction_accuracy": 0.900203125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 8.583690987124463,
+          "compressed_bytes": 932,
+          "packet_sha256": "8f09e4f833a1d36a690ec93eb33bdc26e1cb71e6b1df2a7f54246c72960bc207",
+          "prediction_accuracy": 0.900203125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 8.474576271186441,
+          "compressed_bytes": 944,
+          "packet_sha256": "df2701789545b0d91d455c18423909e62fbf7915c6ec2241f05ee8fcd06b1134",
+          "prediction_accuracy": 0.900203125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 8.474576271186441,
+          "compressed_bytes": 944,
+          "packet_sha256": "df2701789545b0d91d455c18423909e62fbf7915c6ec2241f05ee8fcd06b1134",
+          "prediction_accuracy": 0.900203125,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 2.9038112522686026,
+          "compressed_bytes": 2755,
+          "packet_sha256": "5cd692256b02a395f5456f235be45e49853f507a79b9ae1fb8870f534e879610",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 2.9038112522686026,
+          "compressed_bytes": 2755,
+          "packet_sha256": "5cd692256b02a395f5456f235be45e49853f507a79b9ae1fb8870f534e879610",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 2.622091117666339,
+          "compressed_bytes": 3051,
+          "packet_sha256": "91f5d4238d31bbbe68a629811a2b63073f6bf57fbd0220a9b76c7b0311491e0f",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 2.622091117666339,
+          "compressed_bytes": 3051,
+          "packet_sha256": "91f5d4238d31bbbe68a629811a2b63073f6bf57fbd0220a9b76c7b0311491e0f",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 1.443001443001443,
+          "compressed_bytes": 5544,
+          "packet_sha256": "405d8c2170a476faf91de845bf2b0513a9318bcc8bb22b83b7369441c6285a5d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 1.443001443001443,
+          "compressed_bytes": 5544,
+          "packet_sha256": "405d8c2170a476faf91de845bf2b0513a9318bcc8bb22b83b7369441c6285a5d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 1.2385818238117356,
+          "compressed_bytes": 6459,
+          "packet_sha256": "b6e7acf9a54dd2bc5a3b652b3987015c744d77a4b51b2f3aba43a4ac1cef45dd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 1.2385818238117356,
+          "compressed_bytes": 6459,
+          "packet_sha256": "b6e7acf9a54dd2bc5a3b652b3987015c744d77a4b51b2f3aba43a4ac1cef45dd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 0.41714464490562103,
+          "compressed_bytes": 19178,
+          "packet_sha256": "3ccc0907be3b427e5fbbdd322dbc7e14dab0058f88a470f399704bfe0f2b7512",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 0.41714464490562103,
+          "compressed_bytes": 19178,
+          "packet_sha256": "3ccc0907be3b427e5fbbdd322dbc7e14dab0058f88a470f399704bfe0f2b7512",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "All 64 periodic channels, five spikes every 50 steps, suite seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        2000,
+        64
+      ],
+      "spikes": 12770,
+      "input_bits": 128000,
+      "int8_sha256": "49422affd07e2dbf5b8374c31578f2714e4f831a8eff84d5e3adbea860e92126",
+      "results": [
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 34.70715835140998,
+          "compressed_bytes": 461,
+          "packet_sha256": "3c4c59ccccc2ff1bb5114a7f4fe3c30c7c484f34d76cb847539f5dc70e6869a2",
+          "prediction_accuracy": 0.9963125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 34.70715835140998,
+          "compressed_bytes": 461,
+          "packet_sha256": "3c4c59ccccc2ff1bb5114a7f4fe3c30c7c484f34d76cb847539f5dc70e6869a2",
+          "prediction_accuracy": 0.9963125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 27.82608695652174,
+          "compressed_bytes": 575,
+          "packet_sha256": "6f006bd22eaeae665c3edb1d46bee03f65060e9bef14474d1d15d0d4390f1700",
+          "prediction_accuracy": 0.977984375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 27.82608695652174,
+          "compressed_bytes": 575,
+          "packet_sha256": "6f006bd22eaeae665c3edb1d46bee03f65060e9bef14474d1d15d0d4390f1700",
+          "prediction_accuracy": 0.977984375,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 8.820286659316428,
+          "compressed_bytes": 1814,
+          "packet_sha256": "dbd09485a071c05f4bed7de61d6b5b8ad95f6406563102fdd8444b3af8394931",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 8.820286659316428,
+          "compressed_bytes": 1814,
+          "packet_sha256": "dbd09485a071c05f4bed7de61d6b5b8ad95f6406563102fdd8444b3af8394931",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 8.820286659316428,
+          "compressed_bytes": 1814,
+          "packet_sha256": "dbd09485a071c05f4bed7de61d6b5b8ad95f6406563102fdd8444b3af8394931",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 8.820286659316428,
+          "compressed_bytes": 1814,
+          "packet_sha256": "dbd09485a071c05f4bed7de61d6b5b8ad95f6406563102fdd8444b3af8394931",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 8.781558726673985,
+          "compressed_bytes": 1822,
+          "packet_sha256": "67c125135c065e35e1481d4618a7a452018b0cfbfc6de8ea3ef3ef0f58f9c2ff",
+          "prediction_accuracy": 0.900234375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 8.781558726673985,
+          "compressed_bytes": 1822,
+          "packet_sha256": "67c125135c065e35e1481d4618a7a452018b0cfbfc6de8ea3ef3ef0f58f9c2ff",
+          "prediction_accuracy": 0.900234375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 8.724100327153762,
+          "compressed_bytes": 1834,
+          "packet_sha256": "f6f72b9e1e907ad4a59aa9a425c4b0e8c585634a60c06db44808825db10f11b3",
+          "prediction_accuracy": 0.900234375,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 8.724100327153762,
+          "compressed_bytes": 1834,
+          "packet_sha256": "f6f72b9e1e907ad4a59aa9a425c4b0e8c585634a60c06db44808825db10f11b3",
+          "prediction_accuracy": 0.900234375,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 2.788428023701638,
+          "compressed_bytes": 5738,
+          "packet_sha256": "58232ec6c0690db3b89c23e68683f125272b3753b6568983bd32fec5dd5b7c46",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 2.788428023701638,
+          "compressed_bytes": 5738,
+          "packet_sha256": "58232ec6c0690db3b89c23e68683f125272b3753b6568983bd32fec5dd5b7c46",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 2.6135249918327346,
+          "compressed_bytes": 6122,
+          "packet_sha256": "555d3620dbe20675e2baa69933061cbef873e28a9f9528da5490ec670d745e1c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 2.6135249918327346,
+          "compressed_bytes": 6122,
+          "packet_sha256": "555d3620dbe20675e2baa69933061cbef873e28a9f9528da5490ec670d745e1c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 1.4917024053701287,
+          "compressed_bytes": 10726,
+          "packet_sha256": "2285ad5127f54eb1b3af0ac1129eb8f182a1107b38cf41306980aa506597403b",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 1.4917024053701287,
+          "compressed_bytes": 10726,
+          "packet_sha256": "2285ad5127f54eb1b3af0ac1129eb8f182a1107b38cf41306980aa506597403b",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 1.2397334573066792,
+          "compressed_bytes": 12906,
+          "packet_sha256": "b5e222919a7e15392d9391eebdf96fe5b1f48f1cc171ef49b1327feddc58171c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 1.2397334573066792,
+          "compressed_bytes": 12906,
+          "packet_sha256": "b5e222919a7e15392d9391eebdf96fe5b1f48f1cc171ef49b1327feddc58171c",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 0.41746027604560754,
+          "compressed_bytes": 38327,
+          "packet_sha256": "f4dc8f636d43538bc29e1d912f45ec16528dc7593060a274c560db75ca9ff5aa",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 0.41746027604560754,
+          "compressed_bytes": 38327,
+          "packet_sha256": "f4dc8f636d43538bc29e1d912f45ec16528dc7593060a274c560db75ca9ff5aa",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    },
+    {
+      "scenario": "Independent cells, p=10%, suite seed 42",
+      "environment": "Linux x86_64, Python 3.14.11, NumPy 2.5.5",
+      "shape": [
+        1000,
+        64
+      ],
+      "spikes": 6420,
+      "input_bits": 64000,
+      "int8_sha256": "6905b58e8f7c885c8eac68771ba96c58bfad0bf58ee24114ebb0921ae7d6cf4c",
+      "results": [
+        {
+          "codec": "isi-huffman",
+          "backend": "python",
+          "ratio": 1.8970832345269149,
+          "compressed_bytes": 4217,
+          "packet_sha256": "5e36064707dc33faa5324b14442c7caa696d05a8bb8ec313ff033527e7e4ca86",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-huffman",
+          "backend": "rust",
+          "ratio": 1.8970832345269149,
+          "compressed_bytes": 4217,
+          "packet_sha256": "5e36064707dc33faa5324b14442c7caa696d05a8bb8ec313ff033527e7e4ca86",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "python",
+          "ratio": 1.8970832345269149,
+          "compressed_bytes": 4217,
+          "packet_sha256": "5e36064707dc33faa5324b14442c7caa696d05a8bb8ec313ff033527e7e4ca86",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-auto",
+          "backend": "rust",
+          "ratio": 1.8970832345269149,
+          "compressed_bytes": 4217,
+          "packet_sha256": "5e36064707dc33faa5324b14442c7caa696d05a8bb8ec313ff033527e7e4ca86",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "python",
+          "ratio": 1.893491124260355,
+          "compressed_bytes": 4225,
+          "packet_sha256": "a53371f9e26eab8eef9016a0b2c613ac7a88c37e7b944c2621e2407cb29a45d6",
+          "prediction_accuracy": 0.8996875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-lfsr",
+          "backend": "rust",
+          "ratio": 1.893491124260355,
+          "compressed_bytes": 4225,
+          "packet_sha256": "a53371f9e26eab8eef9016a0b2c613ac7a88c37e7b944c2621e2407cb29a45d6",
+          "prediction_accuracy": 0.8996875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "python",
+          "ratio": 1.8881283927307058,
+          "compressed_bytes": 4237,
+          "packet_sha256": "89aa8b9fa547bd18d94fbb7f8959ec4f2dfcb403c728fd4b3fc8a8c8b69a1a59",
+          "prediction_accuracy": 0.8996875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ema",
+          "backend": "rust",
+          "ratio": 1.8881283927307058,
+          "compressed_bytes": 4237,
+          "packet_sha256": "89aa8b9fa547bd18d94fbb7f8959ec4f2dfcb403c728fd4b3fc8a8c8b69a1a59",
+          "prediction_accuracy": 0.8996875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "python",
+          "ratio": 1.8578727357176033,
+          "compressed_bytes": 4306,
+          "packet_sha256": "acec91c6287c300fca51a7174b7956c131b13d0aef1bd9569222c7a3e861b95e",
+          "prediction_accuracy": 0.896921875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-world",
+          "backend": "rust",
+          "ratio": 1.8578727357176033,
+          "compressed_bytes": 4306,
+          "packet_sha256": "acec91c6287c300fca51a7174b7956c131b13d0aef1bd9569222c7a3e861b95e",
+          "prediction_accuracy": 0.896921875,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "python",
+          "ratio": 1.8416206261510129,
+          "compressed_bytes": 4344,
+          "packet_sha256": "c5d3ba9309b18c6a7ed37719ae21b9fb878c5eaca008db4a05d504d36cd9c1e8",
+          "prediction_accuracy": 0.89478125,
+          "lossless": true
+        },
+        {
+          "codec": "predictive-ctx",
+          "backend": "rust",
+          "ratio": 1.8416206261510129,
+          "compressed_bytes": 4344,
+          "packet_sha256": "c5d3ba9309b18c6a7ed37719ae21b9fb878c5eaca008db4a05d504d36cd9c1e8",
+          "prediction_accuracy": 0.89478125,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "python",
+          "ratio": 1.403016485443704,
+          "compressed_bytes": 5702,
+          "packet_sha256": "fb08d9f5cdc28632d067d1cc379effae0df10419db08a32f59c60b48157fe313",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g4",
+          "backend": "rust",
+          "ratio": 1.403016485443704,
+          "compressed_bytes": 5702,
+          "packet_sha256": "fb08d9f5cdc28632d067d1cc379effae0df10419db08a32f59c60b48157fe313",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "python",
+          "ratio": 1.34748189321206,
+          "compressed_bytes": 5937,
+          "packet_sha256": "a887f9fd0055ca3e89b3b7aa4168a65d177123401531f42e07b650a52019e811",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "delta-g8",
+          "backend": "rust",
+          "ratio": 1.34748189321206,
+          "compressed_bytes": 5937,
+          "packet_sha256": "a887f9fd0055ca3e89b3b7aa4168a65d177123401531f42e07b650a52019e811",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "python",
+          "ratio": 1.2322858903265557,
+          "compressed_bytes": 6492,
+          "packet_sha256": "e88b1c928cfbac61e3ae98294264119930f1e84900c64fd8fdc9a354809a01bd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "isi-varint",
+          "backend": "rust",
+          "ratio": 1.2322858903265557,
+          "compressed_bytes": 6492,
+          "packet_sha256": "e88b1c928cfbac61e3ae98294264119930f1e84900c64fd8fdc9a354809a01bd",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "python",
+          "ratio": 0.8858376702469273,
+          "compressed_bytes": 9031,
+          "packet_sha256": "c4e7df579032b0fee05f38d89ca45730b8f8a3a6655a4e8c8f4383c20c4abb5d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "streaming-20",
+          "backend": "rust",
+          "ratio": 0.8858376702469273,
+          "compressed_bytes": 9031,
+          "packet_sha256": "c4e7df579032b0fee05f38d89ca45730b8f8a3a6655a4e8c8f4383c20c4abb5d",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "python",
+          "ratio": 0.41500233438813094,
+          "compressed_bytes": 19277,
+          "packet_sha256": "14bdf380c6f5554dc3b3b8f5fd18876f8d730f137ac313a029a3740882ebab56",
+          "prediction_accuracy": null,
+          "lossless": true
+        },
+        {
+          "codec": "aer",
+          "backend": "rust",
+          "ratio": 0.41500233438813094,
+          "compressed_bytes": 19277,
+          "packet_sha256": "14bdf380c6f5554dc3b3b8f5fd18876f8d730f137ac313a029a3740882ebab56",
+          "prediction_accuracy": null,
+          "lossless": true
+        }
+      ]
+    }
+  ]
+}

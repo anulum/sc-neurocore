@@ -155,9 +155,11 @@ choosing a predictor.
 
 ## Codec 3: Delta (Neural Probes)
 
-Groups channels spatially. Within each group, one reference channel is
-transmitted raw; others are XOR'd against the reference. Correlated
-channels (co-firing neurons on probe arrays) produce sparser deltas.
+Delta groups neighbouring channels and selects the most active channel in
+each group as its reference. The residual raster keeps that channel unchanged
+and stores the XOR of each other channel with the reference. ISI encodes the
+whole residual raster, including the reference channels. Channels that fire
+together can produce sparse residuals.
 
 ```python
 from sc_neurocore.spike_codec import DeltaSpikeCodec
@@ -317,13 +319,61 @@ from sc_neurocore.spike_codec import get_codec, list_codecs
 for name in list_codecs():
     codec = get_codec(name)
     data, result = codec.compress(spikes)
+    np.testing.assert_array_equal(codec.decompress(data, *spikes.shape), spikes, strict=True)
     print(f"{name:>12}: {result.compression_ratio:>8.1f}x  "
           f"({len(data):>8,} bytes)")
 ```
 
-Run `examples/codec_benchmark.py` for a comparison across four synthetic
-workloads. Use the [recording codec benchmark](../guides/spike_codec_cli.md#measure-both-backends)
-to see how each installed backend processes your recording.
+From the repository root, run the comparison with the installed package.
+The second command also needs the matching Rust engine.
+
+```bash
+python examples/codec_benchmark.py
+python examples/codec_benchmark.py --backend both
+```
+
+The script uses seed 42 and reports the fraction of occupied raster cells.
+The sample clocks and latency targets below are simulation inputs.
+
+| Synthetic raster | Rows × channels | Sample rate | Latency target | Heuristic |
+| --- | ---: | ---: | ---: | --- |
+| Independent sparse events | 20,000 × 1,024 | 20 kHz | 5 ms | Predictive |
+| Correlated groups of eight | 10,000 × 384 | 30 kHz | 5 ms | Delta |
+| Neuromorphic routing | 5,000 × 256 | 20 kHz | 5 ms | AER |
+| Independent 20-sample frames | 2,000 × 128 | 20 kHz | 1 ms | Streaming |
+
+The ratio divides one bit per raster cell by the complete packet size
+in bits. Each encoder must report lossless mode and each decoder must
+recover the original int8 array exactly. Silence can survive a lossy
+timing change, so an exact match alone would miss that case.
+Paired runs also require identical bytes and decoding in both directions.
+All codecs tied for the smallest packet appear together. The heuristic
+can choose a larger packet to meet a framing or routing requirement.
+
+Each time covers one warm call on the entire raster. The 1 ms target
+describes the acquisition time for 20 samples at 20 kHz. It does not
+establish end-to-end latency. Use the
+[recording codec benchmark](../guides/spike_codec_cli.md#measure-both-backends)
+for repeated measurements on your recording.
+
+### Compare packet sizes on the same input
+
+The density sweep compares automatic ISI coding with zlib and XZ.
+The burst cases use the same first 32 columns so that you can see
+how adding 32 channels changes the size of the packet. The last
+command requires SpikeInterface and generates one column per sorted unit.
+
+```bash
+python examples/codec_benchmark_suite.py --workload density --backend python
+python examples/codec_benchmark_suite.py --workload bursts-32 --backend both
+python examples/codec_benchmark_suite.py --workload bursts-64 --backend both
+python examples/codec_benchmark_realistic.py --backend both --json-lines
+```
+
+Use `--json-lines` with either script to get one record per raster.
+Compare the input hash and shape first, then check the complete byte
+counts. The [measured examples](../benchmarks/BENCHMARKS.md#16-spike-codec-library)
+give the seeds, software versions and packet sizes for both implementations.
 
 ## Hardware Mapping
 

@@ -1182,6 +1182,60 @@ cover installation, input files and the individual benchmark scripts.
 
 ## Whole waveform containers
 
+### Full mode with feedback across electrodes
+
+Python and Rust produced identical packets within each configuration
+and decoded one another's output. Each row covers three distinct inputs.
+The first two byte counts are complete WFC2 packets for a mono WAV
+(98,689 samples) and a 64-channel EEG (9,760 time steps). Errors are
+in EEG converter counts. The last two columns use the four-channel WAV
+fixture, with 48,000 rows divided into frames of up to 4,096 rows.
+The saved recording includes 210 bytes of header and frame lengths.
+
+| System and sections | Mono bytes | EEG bytes | EEG RMS error | EEG peak error | WAV payload bytes | WAV file bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Linux, zlib | 3,613 | 17,197 | 26.494 | 372.111 | 9,589 | 9,799 |
+| Windows, built-in Zstandard | 3,264 | 15,652 | 26.494 | 372.111 | 9,887 | 10,097 |
+| Linux, Zstandard and db4 | 3,264 | 15,691 | 26.501 | 372.202 | 9,886 | 10,096 |
+| Windows, Zstandard and db4 | 3,264 | 15,691 | 26.501 | 372.202 | 9,886 | 10,096 |
+
+All 167 EEG detections matched the threshold detector at their original
+time steps and electrodes. No event passed the threshold on the mono
+input. The two lossless modes preserved every integer sample on both
+recordings. The [packet record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_quality.json)
+includes all five modes and per-channel errors. The
+[installed workflow record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_recording_workflows.json)
+covers the API, console, saved frames and decoded arrays.
+
+The average can hide an error on one electrode. With db4 the RMS error
+of individual channels ranged from 15.304 to 33.189 counts. In all four
+configurations channel 21 had the highest RMS error, while the largest
+single error occurred on channel 24 (indices start at zero). Inspect
+`channel_rmse_adc_units` and `channel_max_abs_error_adc_units`
+before choosing a precision for a recording.
+
+Compared with the earlier Windows measurements below, the unfiltered
+EEG RMS error fell from 36.006 to 26.494 counts while packet size grew
+from 14,934 to 15,652 bytes. With db4, RMS error fell from 36.336 to
+26.501 counts, but peak error rose from 360.762 to 372.202 counts.
+The mono packets matched the earlier packets in each environment.
+The comparisons also span changes in NumPy and the optional Zstandard
+package. Use the results for these inputs and dependency sets.
+
+The Linux runs used two Xeon E5-2640 processors with CPython 3.14.11.
+Windows 11 used a Core i7-8750H with CPython 3.14.10. Both used NumPy
+2.5.5 and Rust 1.100.1. The db4 runs added PyWavelets 1.10.0 and
+`zstandard` 0.26.0. The other runs used zlib on Linux and the standard
+library Zstandard implementation on Windows. Both machines were shared.
+[Repeat the measurements](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#whole-waveform-containers)
+on the target hardware before sizing a real-time system.
+
+### Earlier Linux workstation measurements
+
+The processing times in this section and the following Linux and
+Windows tables predate feedback across electrodes. Their `full` rows
+describe the earlier encoder.
+
 Each median covers construction, encoding and decoding over five paired
 runs on the [Linux workstation](#linux-codec-measurement-conditions).
 Base uses zlib. Extras adds Zstandard 0.25.0 and PyWavelets 1.10.0.
@@ -1456,44 +1510,88 @@ The measurement covers software on localhost.
 
 ---
 
-## 16. Spike Codec Library (2026-03-25)
+## 16. Spike Codec Library
 
-Compression ratios for the spike codec library. All codecs lossless.
-Measured on (2000 x 64) rasters at various firing rates.
+These examples start with binary rasters. Each row is a time step and
+each column is a channel or a sorted unit. Compression preserves every
+cell, including silence. Packets include their headers and any padding.
+The decoder receives the original shape separately. The ratio is
+`rows × columns / (8 × packet bytes)`.
+
+[Packet sizes, input and packet hashes, versions and machine](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/spike_raster_examples.json)
+cover five runs on two Intel Xeon E5-2640 processors under Linux x86_64,
+CPython 3.14.11 and NumPy 2.5.5. The Python and Rust routes produced
+identical bytes in all 85 pairs per run. Each read the other encoder's
+packet. The timings of individual calls on this shared host serve only
+as local diagnostics. See the [reproduction instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#binary-raster-packet-sizes).
 
 ### ISI Codec vs General-Purpose Compressors
 
-Auto entropy selection (varint for sparse, Huffman for dense):
+The generator draws eight successive 2,000 × 64 rasters from
+`RandomState(42)`. The probability applies to each cell. The spike
+count gives the observed occupancy out of 128,000. All ratios use
+16,000 input bytes. Each of the last four columns gives the output
+bytes of a complete stream. Packed input uses row order and the
+most significant bit first. The int8 input stores one byte per cell.
 
-| Firing Rate | ISI (auto) | zlib-9 | lzma | ISI Advantage |
-|-------------|-----------|--------|------|---------------|
-| 0.1% | **401x** | 359x | 194x | +12% over zlib |
-| 1% | **78x** | 65x | 48x | +20% over zlib |
-| 5% | **24x** | 19x | 20x | +28% over zlib |
-| 10% | **16x** | 12x | 13x | +30% over zlib |
-| 30% | **8.8x** | 7.0x | 7.8x | +24% over zlib |
+| Probability | Spikes | ISI auto bytes | ISI ratio | zlib-9 packed | zlib-9 int8 | XZ-6 packed | XZ-6 int8 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.1% | 134 | 319 | 50.16× | 338 | 357 | 460 | 660 |
+| 0.5% | 615 | 990 | 16.16× | 1,036 | 1,081 | 1,164 | 1,772 |
+| 1.0% | 1,247 | 1,641 | 9.75× | 1,802 | 1,971 | 1,860 | 2,696 |
+| 3.0% | 3,835 | 3,998 | 4.00× | 4,162 | 4,757 | 4,124 | 4,976 |
+| 5.0% | 6,328 | 5,249 | 3.05× | 5,878 | 6,740 | 5,852 | 6,524 |
+| 10.0% | 12,596 | 8,012 | 2.00× | 8,968 | 10,419 | 8,396 | 9,600 |
+| 20.0% | 25,511 | 12,006 | 1.33× | 12,362 | 15,321 | 12,300 | 14,016 |
+| 30.0% | 38,399 | 14,545 | 1.10× | 14,322 | 18,138 | 14,656 | 16,408 |
+
+ISI wrote the fewest bytes in the first seven cases. At 30%, zlib
+on packed input wrote 223 fewer bytes than ISI. This ordering depends
+on how the same events are presented to the byte compressor.
 
 ### Context Predictor on Structured Data
 
-Periodic bursting (32ch, 5-spike bursts every 50 steps):
+A second generator starts at seed 42. After the 10,000 × 256 sparse
+case it draws a start offset from 0 through 49 for each of 64 channels.
+Each channel fires for five samples every 50 steps, ending at the last
+available sample. The smaller raster takes the first 32 columns of the
+2,000-row grid. It contains 6,387 spikes. The full grid contains 12,770.
 
-| Predictor | Ratio | Accuracy |
-|-----------|-------|----------|
-| ISI (no prediction) | 8.6x | — |
-| EMA | 8.5x | 90.0% |
-| **Context (Markov)** | **25.5x** | 97.8% |
+Accuracy counts correctly predicted cells, including predicted silence.
+All prediction errors go into the packet, so the decoded grids agree
+exactly with the input. The context predictor uses an eight-bit history.
+The world model evaluates probabilities in NumPy on both routes.
 
-### Realistic SpikeInterface Benchmarks
+| Predictor or baseline | 32 ch bytes | 32 ch ratio | 32 ch accuracy | 64 ch bytes | 64 ch ratio | 64 ch accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ISI auto | 924 | 8.66× | — | 1,814 | 8.82× | — |
+| EMA | 944 | 8.47× | 90.020% | 1,834 | 8.72× | 90.023% |
+| LFSR | 932 | 8.58× | 90.020% | 1,822 | 8.78× | 90.023% |
+| Context | 314 | 25.48× | 97.798% | 575 | 27.83× | 97.798% |
+| World model | 426 | 18.78× | 99.231% | 461 | 34.71× | 99.631% |
 
-SpikeInterface ground-truth recordings with physiological ISI distributions:
+With 32 channels, context wrote the smallest packet even though
+the world model predicted more cells correctly. With 64 channels,
+the world model wrote the smallest packet. Choose by the whole
+packet size when storage is the priority.
 
-| Scenario | Channels | Units | Firing Rate | Best Ratio |
-|----------|----------|-------|-------------|-----------|
-| Neuropixels-like | 96 | 10 | 1-5 Hz | 457x |
-| BCI-scale | 256 | 50 | 0.5-3 Hz | 756x |
-| High-density | 384 | 100 | 1-10 Hz | 317x |
+### Generated SpikeInterface rasters
 
-All above Neuralink 200x target.
+SpikeInterface 0.106.2 generated one segment per case at 30,000 samples
+per second with a 4 ms refractory period. Each column retains one
+unit's spike times on that clock, including units that never fire.
+The rates below are generator settings. ISI with variable-length
+integers and automatic ISI tied for the smallest packet in each case.
+
+| Seed | Duration | Sorted units | Rates | Spikes | Input bits | Packet bytes | Ratio |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 2 s | 10 | 1–5 Hz | 68 | 600,000 | 164 | 457.32× |
+| 43 | 2 s | 50 | 0.5–3 Hz | 175 | 3,000,000 | 452 | 829.65× |
+| 44 | 1 s | 100 | 1–10 Hz | 588 | 3,000,000 | 1,293 | 290.02× |
+
+A finer clock increases the number of silent cells for the same
+events. These ratios describe the generated time grids. For lossless
+compression of electrode voltages, see the [whole waveform containers](#whole-waveform-containers).
 
 ### Yosys Synthesis (gate counts)
 
@@ -1522,8 +1620,11 @@ Board frequency and energy are outside these generic synthesis observations.
 ### WaveformCodec: Raw Electrode Compression
 
 The [whole-container WFC2 comparison](#whole-waveform-containers) reports
-packet bytes, reconstruction error and Python and Rust processing times
+packet bytes, reconstruction error and historical processing times
 for the complete mono challenge recording and the 64-channel EEG recording.
+The [synthetic electrode comparison](../guides/bci_codec.md#electrode-packet-size-and-reconstruction-error)
+uses 1,024 channels at two packet lengths. It compares payload rates and
+sample errors for three background precisions in Python and Rust.
 
 ---
 
@@ -1639,6 +1740,9 @@ path.
 
 ## Installed codec catalogue
 
+These timings predate the [full-mode encoder with electrode feedback](#whole-waveform-containers).
+Use the current packet and file sizes above for that encoder.
+
 The installed API ran seven paired round trips per workload on the
 [Linux workstation](#linux-codec-measurement-conditions). The Rust path
 includes Python entry-point overhead. The record lists native scope by case.
@@ -1739,6 +1843,9 @@ within each run, since CPU clock speeds can vary between runs.
 
 ## Windows codec workflows
 
+These timings predate the [full-mode encoder with electrode feedback](#whole-waveform-containers).
+Use the current packet and file sizes above for that encoder.
+
 Tests ran on an Intel Core i7-8750H at 2.20 GHz (6 cores, 12 logical
 processors, 31.1 GiB visible memory) under Windows 11 Home build 26300.
 CPython 3.14.10 and the matching Rust extension used logical CPU 4.
@@ -1838,14 +1945,17 @@ The seeded simulation uses the same five repetitions per backend.
 |---|---:|---:|---:|
 | Export, verify and decode | 68.1654 | 38.1779 | 1.79 |
 
-The full and waveform modes compress background sections with the
-standard library Zstandard implementation on this interpreter. Their
-payloads measured 9,894 and 792 bytes respectively. Both backends
+The earlier full and waveform writers used the standard library
+Zstandard implementation on this interpreter. Their payloads
+measured 9,894 and 792 bytes respectively. Both backends
 matched the reference for that compression format. All 28 NPZ exports matched the Linux files byte for byte. Only the
 framed full waveform differed, at 10,104 bytes on Windows and 9,798
 on Linux. The other 27 framed files matched.
 
 ## Recording codec command-line benchmarks
+
+These timings predate the [full-mode encoder with electrode feedback](#whole-waveform-containers).
+Use the current packet and file sizes above for that encoder.
 
 The [Linux workstation](#linux-codec-measurement-conditions) ran five paired
 trials per input. Each median sums encoding and decoding within a trial
@@ -2058,6 +2168,9 @@ small bookkeeping reads. Filesystem caching affects physical disk I/O,
 which these counters cannot measure.
 
 ## Cold-process codec file workflows
+
+These timings predate the [full-mode encoder with electrode feedback](#whole-waveform-containers).
+Use the current packet and file sizes above for that encoder.
 
 On the [Linux workstation](#linux-codec-measurement-conditions), each pair
 starts separate encoder and decoder processes and includes file publication

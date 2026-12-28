@@ -20,6 +20,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(waveform_container_encode, module)?)?;
     module.add_function(wrap_pyfunction!(waveform_container_decode, module)?)?;
     module.add("WAVEFORM_CONTAINER_ZSTD", cfg!(feature = "waveform-zstd"))?;
+    // Package-private dispatch between the Python wrapper and the binary.
+    // Two installed builds of the same release can differ in their writer.
+    module.add("_waveform_channel_feedback", true)?;
     Ok(())
 }
 

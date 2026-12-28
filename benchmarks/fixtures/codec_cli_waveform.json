@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source": "codec_cli_pcm16.wav",
+  "input_sha256": "b69158e44515c595a3167f215807b0156ca98fc173bda0020c6e8fe213452d72",
+  "file": {
+    "channels": 4,
+    "codec": "waveform",
+    "frame_rows": 4096,
+    "options": {},
+    "rows": 48000,
+    "sample_rate_hz": 24000,
+    "variant": "full"
+  },
+  "profiles": {
+    "unfiltered": {
+      "decoded_sha256": "88f2aed5326bf1fb2dd6952cae998015c32a4a54c10788e4b14fe96d022fd31f",
+      "zlib": {
+        "packet_sha256": "5854ec204a4c770f59bfb659e20042386841a9888e7f68ddf200899c92af389b",
+        "payload_bytes": 9589
+      },
+      "zstandard": {
+        "packet_sha256": "70ab7f779cba5e4dea0248db008144d497ab7edbe2559f07dacc4609478e33ee",
+        "payload_bytes": 9887
+      }
+    },
+    "db4": {
+      "decoded_sha256": "d97c7d23c2d6997eb06e1e00bac7b3bfbda152f1bbafb7e10f2976e25e2c244a",
+      "zlib": {
+        "packet_sha256": "a843d4b707f6554e9e5ff09ed8bbdc2d4df514d760390d6d8eef29c7cd2dbdd8",
+        "payload_bytes": 9588
+      },
+      "zstandard": {
+        "packet_sha256": "7ca60a62e5aa95a076718d0f872268314325dda0cbd33b063552bbfd5004aad0",
+        "payload_bytes": 9886
+      }
+    }
+  }
+}

@@ -108,6 +108,7 @@ class Manifest:
     runners: frozenset[str]
     python: frozenset[str]
     python_main: str
+    phase_reader: str
     wheel_minors: frozenset[str]
     wheel_jobs: frozenset[str]
     prerelease_minors: frozenset[str]
@@ -197,6 +198,7 @@ def load_manifest(path: Path) -> Manifest:
         runners=frozenset(_strings(_table(data, "runners"), "labels")),
         python=frozenset(_strings(python, "versions")),
         python_main=_string(python, "main"),
+        phase_reader=_string(python, "phase_reader"),
         wheel_minors=frozenset(_strings(python, "wheel_minors")),
         wheel_jobs=frozenset(_strings(python, "wheel_jobs")),
         prerelease_minors=frozenset(_strings(python, "prerelease_minors")),
@@ -328,7 +330,12 @@ def _step_declarations(
     tool = KNOWN_SETUP.get(uses)
     if tool in keys:
         for value in _resolve(given.get(keys[tool], ""), job):
-            yield Declaration(source, tool, value)
+            isolated = (
+                tool == "python"
+                and step.get("id") == "phase-reader"
+                and given.get("update-environment") is False
+            )
+            yield Declaration(source, "phase-reader" if isolated else tool, value)
     elif tool is None and uses and _is_setup_action(uses):
         yield Declaration(source, "unknown-setup", uses)
     script = MATRIX_REFERENCE.sub(
@@ -384,6 +391,7 @@ def _declaration_problems(declaration: Declaration, manifest: Manifest) -> list[
             or (v in manifest.wheel_minors and job in manifest.wheel_jobs)
             or (v in manifest.prerelease_minors and job in manifest.prerelease_jobs)
         ),
+        "phase-reader": lambda v: job == "v3-wheels.yml:test-wheels" and v == manifest.phase_reader,
         "go": lambda v: v == manifest.go,
         "node": lambda v: v == manifest.node,
         "julia": lambda v: v in manifest.julia,

@@ -6,18 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Offline rate features from a simulated AER transfer
 
-"""Convert a received simulation raster to SCPN Control rate features."""
+"""Read simulation recordings with SCPN Control or SCPN Phase Orchestrator."""
 
 from __future__ import annotations
 
 import argparse
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -41,6 +43,7 @@ from scpn_neurocore import (
 
 
 SEED = 184
+PHASE_LAYERS = (0, 1, 0, 1)
 WINDOWS = {"full": (0, 61, 23), "late": (6, 17, 12), "silent": (0, 17, 0)}
 
 
@@ -160,6 +163,21 @@ def control_fractions(
     return features
 
 
+def _run_reader(executable: str, worker: Path, windows: object) -> bytes:
+    """Run the selected consumer once for all three windows in its own environment."""
+    # Isolated script mode omits the checkout from the import path.
+    limits = Path(__file__).resolve().parents[1] / "tools" / "host_limits.py"
+    time_limit = runpy.run_path(str(limits))["time_limit"]
+    completed = subprocess.run(
+        [executable, "-I", "-B", str(worker)],
+        input=json.dumps(windows, allow_nan=False).encode(),
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=time_limit(60),
+    )
+    return completed.stdout
+
+
 def observe_windows(
     captures: dict[str, tuple[NDArray[np.int8], AERTransfer, int]],
     control_python: str,
@@ -170,16 +188,7 @@ def observe_windows(
         for name, (raster, transfer, hz) in captures.items()
     }
     worker = Path(__file__).with_name("scpn_control_features.py")
-    # Isolated script mode omits the checkout from the import path.
-    limits = Path(__file__).resolve().parents[1] / "tools" / "host_limits.py"
-    time_limit = runpy.run_path(str(limits))["time_limit"]
-    completed = subprocess.run(
-        [control_python, "-I", "-B", str(worker)],
-        input=json.dumps(windows, allow_nan=False).encode(),
-        stdout=subprocess.PIPE,
-        check=True,
-        timeout=time_limit(60),
-    )
+    response = _run_reader(control_python, worker, windows)
     expected = {
         name: {
             f"aer_{i}": float(n) / max(1, len(windows[name][2]))
@@ -187,7 +196,7 @@ def observe_windows(
         }
         for name, (raster, _, _) in captures.items()
     }
-    features = control_fractions(completed.stdout, expected)
+    features = control_fractions(response, expected)
     result: dict[str, dict[str, object]] = {}
     for name, (start, stop, events, _) in windows.items():
         result[name] = {
@@ -270,10 +279,10 @@ def read_component(path: Path) -> bytes:
     return data
 
 
-def replay_window(
+def read_capture(
     folder: Path, name: str, receiver: str
-) -> tuple[NDArray[np.int8], AERTransfer, int]:
-    """Recover an observation from the three saved files without simulation or UDP."""
+) -> tuple[dict[str, Any], bytes, NDArray[np.int8]]:
+    """Check both decoded streams against the known stimulus and reset schedule."""
     start, stop, drive = WINDOWS[name]
     folder = folder / name
     payload = json.loads(
@@ -300,13 +309,22 @@ def replay_window(
     )
     steps = np.arange(start, stop)[:, None]
     driven = steps < drive
-    if not np.array_equal(recovered.waveform, driven * (4, 2, 1, 0)):
+    if recovered.waveform is None or not np.array_equal(recovered.waveform, driven * (4, 2, 1, 0)):
         raise ValueError("waveform disagrees with simulation schedule")
     # Each reset follows eight quarter-units of input, counted from step zero.
     expected = np.zeros_like(raster)
     expected[:, :3] = driven & ((steps + 1) % (2, 4, 8) == 0)
     if not np.array_equal(raster, expected):
         raise ValueError("raster disagrees with simulation schedule")
+    return payload, recovered.waveform.astype("<i2").tobytes(), raster
+
+
+def replay_window(
+    folder: Path, name: str, receiver: str
+) -> tuple[NDArray[np.int8], AERTransfer, int]:
+    """Recover the event raster and absolute clock for Control."""
+    payload, _, raster = read_capture(folder, name, receiver)
+    rows = len(raster)
     clock = payload["metadata"]
     transfer = AERTransfer(rows, 4, 0, 0, clock["timestamp_origin"], clock["ticks_per_sample"])
     return raster, transfer, int(clock["tick_hz"])
@@ -327,12 +345,79 @@ def relay(
     )
 
 
+def phase_capture(
+    folder: Path, name: str, receiver: str
+) -> tuple[dict[str, Any], bytes, NDArray[np.int8]]:
+    """Prepare a verified recording and its clock and channel map for the Phase reader."""
+    stop = WINDOWS[name][1]
+    payload, samples, raster = read_capture(folder, name, receiver)
+    clock = payload["metadata"]
+    channels = clock["channels"]
+    clock.update(
+        profile="phase_decoded_1",
+        capture_id=name,
+        layer_count=2,
+        channel_to_layer=dict(zip(channels, PHASE_LAYERS, strict=True)),
+        window_stop_tick=stop * 1000,
+    )
+    # The saved packet was checked before adding the Phase profile. Only
+    # the derived packet gets a new digest. Keep both stream digests intact.
+    del payload["packet_sha256"]
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    payload["packet_sha256"] = sha256(body.encode("utf-8")).hexdigest()
+    validate_datastream_payload(payload)
+    return payload, samples, raster
+
+
+def phase_windows(folder: Path, receiver: str, executable: str) -> dict[str, dict[str, object]]:
+    """Check the Phase reader's arrays, channel groups, clock and rates against each source."""
+    windows = {}
+    expected: dict[str, dict[str, object]] = {}
+    for name, (start, stop, _) in WINDOWS.items():
+        payload, samples, raster = phase_capture(folder, name, receiver)
+        channels = payload["metadata"]["channels"]
+        cells = raster.astype("u1").tobytes()
+        windows[name] = [payload, samples.hex(), cells.hex()]
+        counts = [int(raster[:, i::2].sum()) for i in range(2)]
+        expected[name] = {
+            "capture_id": name,
+            "start_ns": start * 1_000_000,
+            "stop_ns_exclusive": stop * 1_000_000,
+            "channels": channels,
+            "layer_of_channel": list(PHASE_LAYERS),
+            "waveform_sha256": sha256(samples).hexdigest(),
+            "raster_sha256": sha256(cells).hexdigest(),
+            "spike_counts": counts,
+            "rates_hz": [count * 1000 / (2 * (stop - start)) for count in counts],
+        }
+    worker = Path(__file__).with_name("scpn_phase_rates.py")
+    return phase_report(_run_reader(executable, worker, windows), expected)
+
+
+def phase_report(
+    response: bytes, expected: dict[str, dict[str, object]]
+) -> dict[str, dict[str, object]]:
+    """Require the same values and numeric types even for silent layers and zero ticks."""
+    result: dict[str, dict[str, object]] = json.loads(
+        response, object_pairs_hook=unique_json_fields
+    )
+    # Python equality equates false, 0 and 0.0. Compare the small reports as
+    # sorted JSON so key order is irrelevant and numeric types stay distinct.
+    if json.dumps(result, sort_keys=True, allow_nan=False) != json.dumps(
+        expected, sort_keys=True, allow_nan=False
+    ):
+        raise ValueError("Phase report disagrees with the recorded windows")
+    return result
+
+
 def main(argv: list[str] | None = None) -> None:
     """Print complete, late and quiet observations without driving a controller."""
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("--sender", "--receiver"):
         parser.add_argument(option, choices=("python", "rust"), default="python")
-    parser.add_argument(
+    consumer = parser.add_mutually_exclusive_group()
+    consumer.add_argument("--phase-python", help="Python executable with SCPN Phase Orchestrator")
+    consumer.add_argument(
         "--control-python",
         default=sys.executable,
         help="Python executable with SCPN Control installed",
@@ -341,19 +426,21 @@ def main(argv: list[str] | None = None) -> None:
     files.add_argument("--save", type=Path, help="save verified windows in a new directory")
     files.add_argument("--replay", type=Path, help="read saved windows without simulation or UDP")
     args = parser.parse_args(argv)
-    if args.replay is not None:
+    if args.replay is not None and args.phase_python is not None:
+        result = phase_windows(args.replay, args.receiver, args.phase_python)
+    elif args.replay is not None:
         captures = {name: replay_window(args.replay, name, args.receiver) for name in WINDOWS}
         result = observe_windows(captures, args.control_python)
-    elif args.save is None:
+    elif args.save is None and args.phase_python is None:
         captures = {
             name: verified_transfer(*params, args.sender, args.receiver)
             for name, params in WINDOWS.items()
         }
         result = observe_windows(captures, args.control_python)
     else:
-        if args.save.exists():
+        if args.save is not None and args.save.exists():
             parser.error("save directory already exists")
-        with TemporaryDirectory(dir=args.save.parent) as tmp:
+        with TemporaryDirectory(dir=args.save.parent if args.save is not None else None) as tmp:
             staging = Path(tmp) / "windows"
             staging.mkdir()
             captures = {
@@ -365,8 +452,12 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 for name, params in WINDOWS.items()
             }
-            result = observe_windows(captures, args.control_python)
-            staging.rename(args.save)
+            if args.phase_python is None:
+                result = observe_windows(captures, args.control_python)
+            else:
+                result = phase_windows(staging, args.receiver, args.phase_python)
+            if args.save is not None:
+                staging.rename(args.save)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

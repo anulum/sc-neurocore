@@ -8,49 +8,48 @@
 
 # Neural Data Compression Library
 
-Two compression layers: raw waveform (10-bit ADC) and spike raster (binary).
+Choose what the receiver must recover. An archive may need every electrode
+sample. A spike decoder may need only a binary raster or event times and
+band power. The [typed catalogue](../api/spike_codec.md#discover-and-inspect)
+describes eight families and 18 variants. The `get_codec` factory serves
+five raster codecs. Waveforms and stateful streams have their own public
+interfaces. See the [wire formats](../reference/spike_codec_wire_formats.md)
+for framing, external metadata and when to reset the stream.
 
-The [typed catalogue](../api/spike_codec.md#discover-and-inspect) describes six
-families and two additional stateful stream APIs. The legacy `get_codec`
-factory serves five raster codecs; waveforms and stateful streams use their
-own public interfaces. See the [wire-format reference](../reference/spike_codec_wire_formats.md)
-for framing, external metadata, reset rules and native-component boundaries.
+## Electrode data rates
 
-The measurements below are historical snapshots for their stated inputs.
-Hardware descriptions are incomplete for some tables; those figures do not
-establish a current side-by-side performance qualification of the catalogue.
+Multiply the channel count by the sample rate and the bits stored per value.
+For 1,024 channels at 20,000 Hz, tightly packed 10-bit samples would take
+204.8 Mbit/s. Storing the same readings in 16-bit words takes 327.68 Mbit/s
+(40,960,000 bytes per second). A float32 array uses twice that memory.
+The ADC resolution alone does not tell you how many bytes travel over a link.
 
-## The Problem
+For a complete packet of `B` bytes covering `T` samples per channel at `fs` Hz,
+the payload rate is `8 * B * fs / (T * 1_000_000)` Mbit/s. Allow additional
+capacity for transport overhead and check the reconstruction on your data.
+Older measurements below apply only to the stated inputs and machines.
 
-| System | Channels | Raw Rate | Uplink | Gap | Solution |
-|--------|----------|----------|--------|-----|----------|
-| Neuralink N1 | 1,024 | 205 Mbps | 10-20 Mbps | 10-20x | WaveformCodec (see measured results) |
-| Neuralink next-gen | 3,072 | 614 Mbps | 10-20 Mbps | 30-60x | WaveformCodec + better bg |
-| Neuropixels 2.0 | 384 | 77 Mbps | storage | archival | WaveformCodec `lossless` |
-| Closed-loop BCI | 256-1024 | 51-205 Mbps | on-chip | <1ms | StreamingCodec |
+## WaveformCodec for electrode samples
 
-## WaveformCodec: Raw Electrode Compression (NEW)
-
-End-to-end pipeline from raw 10-bit ADC to compressed telemetry bytes:
-
-```text
-Raw ADC (T, N, 10-bit)
-    |
-    +-- Spike Detection (MAD noise est. + threshold crossing)
-    |       -> spike_times, spike_snippets
-    |
-    +-- Spike Timing -> ISI + Huffman (LOSSLESS)
-    |       -> ~0.3% of compressed output
-    |
-    +-- Spike Snippets -> Template Library + Quantized Residuals
-    |       -> ~7% of compressed output (16 templates learned)
-    |
-    +-- Background LFP -> 16x downsample + delta + quantize + zstd/zlib
-            -> ~92% of compressed output
-```
+In `full` mode the encoder detects events separately on each channel and
+stores their sample positions using inter-spike intervals with variable-length
+integers or Huffman coding. It approximates the surrounding snippets with
+templates and quantised residuals. It also codes the background after masking
+the event windows and averaging complete blocks of 16 samples when available.
+In a multichannel recording the writer corrects the background at each
+electrode using the steps already sent for the earlier channels. This
+keeps a series of small changes visible even when each adjacent difference
+would round to zero. Channel order still affects the step and the size of
+the packet. Check the error on each electrode in acquisition order.
+The [WFC2 packet](../reference/spike_codec_wire_formats.md#wfc2-waveform-container-and-legacy-wfcx)
+includes all three sections and 36 bytes for the header, lengths and checksum.
 
 ```python
+import numpy as np
 from sc_neurocore.spike_codec import WaveformCodec
+
+raw_waveform = np.zeros((800, 2), dtype=np.int16)
+raw_waveform[200:203, 0] = [-2000, 4000, -2000]
 
 codec = WaveformCodec(
     threshold_sigma=4.5,   # finite positive spike threshold
@@ -79,6 +78,7 @@ header-unsafe constructor ranges fail before compression state is derived.
 | `lossless_rice` | every int16 sample (earlier block Rice coder) | exact |
 
 ```python
+raw_int16 = raw_waveform
 codec = WaveformCodec(mode="lossless")
 data, result = codec.compress(raw_int16)          # integer samples in the int16 range
 decoded = WaveformCodec.decompress(data)          # any mode
@@ -93,6 +93,26 @@ polynomial predictor of order 0-3 and block-adaptive Rice codes. Streams
 (format `WFC2`) end with a CRC-32; a corrupted stream raises `ValueError`
 instead of decoding. `decompress(..., max_samples=...)` (default `2**28`)
 refuses headers declaring more samples before allocating.
+
+### Using both streams in the closed loop
+
+The source checkout includes `sc_neurocore.interfaces.bci_closed_loop`.
+Its `ClosedLoopBCITemplate` defaults to `spike`. To send the reconstructed
+background as well, pass `ClosedLoopBCIConfig(n_channels=64,
+waveform_mode="full", quantize_bits=4)` to the template and call
+`process_window` on an array with 64 columns. The result carries the
+waveform packet in `compressed_waveform` and a separate event packet in
+`aer_payload`. The loop detects those events on the input samples. Its
+default feedback sink is a software emulator.
+
+With the installed package, use `scpn_neurocore.build_datastream_packet`
+with the samples, the event raster and an `on_encoded` callback to retain
+the pair of byte strings. Pass that pair as `encoded_streams` to
+`scpn_neurocore.decode_datastream_payload` along with the matching
+`packet.to_bridge_dict()`. Preserve the order (waveform, events) and
+set `max_samples` to the allowed total across all channels. Keep the
+event raster separate from events detected by the waveform codec. Their
+detectors can disagree even when both packets decode correctly.
 
 ### Streaming lossless coder
 
@@ -113,12 +133,26 @@ The 1024-channel row is one Xeon E5-2640 core on 2026-10-22; the single-channel
 row is from the independent review of the coder. Both ratios count
 packet bytes only; the 3.457x below codes each whole file as one packet.
 
+For a live stream, use 16 bits unless you know that the ADC mapping
+preserves every possible sample at a smaller width. A silent first
+window can make `detect_adc_bits` report just one bit. That estimate
+applies only to the samples it saw. A later window containing both
+0 and 1 can then fail to encode. For a complete recording, you can
+call `detect_adc_bits` on the entire recording before encoding it.
+
 ```python
+import numpy as np
+
 from sc_neurocore.spike_codec.waveform_stream import (
-    LosslessStreamDecoder, LosslessStreamEncoder, detect_adc_bits,
+    LosslessStreamDecoder,
+    LosslessStreamEncoder,
 )
 
-bits = detect_adc_bits(first_window)               # e.g. 10 for a 10-bit ADC
+windows = [
+    np.zeros((20, 1024), dtype=np.int16),
+    np.arange(3 * 1024, dtype=np.int16).reshape(3, 1024),
+]
+bits = 16
 encoder = LosslessStreamEncoder(1024, bits, groups=8)
 decoder = LosslessStreamDecoder(1024, bits, groups=8)
 for window in windows:                             # (samples, 1024) int16, e.g. 20 rows = 1 ms
@@ -151,12 +185,19 @@ same bytes as the CPU encoder for those groups. Decode on Rust CPU or with
 the Python reference.
 
 ```python
+import numpy as np
+from sc_neurocore.spike_codec import LosslessStreamDecoder, LosslessStreamEncoder
+
+gpu_windows = [
+    np.arange(rows * 64, dtype=np.int16).reshape(rows, 64)
+    for rows in (173, 20, 3)
+]
 encoder = LosslessStreamEncoder(
     64, adc_bits=16, groups=64, backend="gpu", gpu_max_samples=173
 )
 decoder = LosslessStreamDecoder(64, adc_bits=16, groups=64, backend="rust")
 adapter_name, graphics_api = encoder.device
-for window in windows:  # At most 173 rows by 64 channels per packet.
+for window in gpu_windows:  # At most 173 rows by 64 channels per packet.
     packet = encoder.encode(window)
     assert (decoder.decode(packet, len(window)) == window).all()
 ```
@@ -189,6 +230,14 @@ whole-container implementation. Both backends support all five WFC2 modes
 and read the legacy WFCX spike raster. Rust applies the same threshold
 calculation, template correlation, float32 rounding and reconstruction.
 
+Check `probe_codec("waveform", "full").backend_choices` for the installed
+writer. If the engine predates channel feedback, `backend="auto"` can
+use its signal kernels and complete the packet in Python. In this case
+`native_scope` reports `signal_kernels`. Install the matching engine for
+`backend="rust"`. The packet layout and reader are unchanged. Compare
+reconstructed samples when upgrading, since re-encoding the same input
+can change the packet bytes.
+
 Python writes residual and background sections with Zstandard level 19
 when the `zstandard` package is installed. It does the same through the
 standard library's `compression.zstd` when Python links zlib-ng, as
@@ -200,8 +249,9 @@ format; the installed-codec acceptance compares the packet bytes. Python
 reads both formats with either Zstandard reader, and
 `sc_neurocore.spike_codec.waveform_compression.section_method()` reports the
 writer this interpreter uses. Installing
-PyWavelets enables db4 background denoising for `full` mode, including when
-Rust encodes the packet. The decoder detects zstd from the frame magic.
+PyWavelets enables db4 background denoising on each electrode before
+adjacent differencing in `full` mode, including when Rust encodes the
+packet. The decoder detects zstd from the frame magic.
 
 See the [Rust API and standalone example](../api/rust-engine.md#whole-waveform-containers)
 and [paired container measurements](../benchmarks/BENCHMARKS.md#whole-waveform-containers).
@@ -274,35 +324,46 @@ A Bluetooth-class link cannot carry broadband electrode data, but BCI decoders
 use far less: which channels crossed a spike threshold in each short bin, and
 the spike-band power. `SpikeEventEncoder` and `SpikeEventDecoder`
 (`sc_neurocore.spike_codec.spike_events`) compute and code both from raw int16
-samples, window by window:
+samples, window by window. Supply an uncompressed 16-bit PCM file named
+`recording.wav` in the working directory. The recording reader checks the
+declared frame count and PCM layout before the first packet. At 20 kHz,
+200 rows span 10 ms. The detector spends the first 100 ms estimating noise,
+so a short input can yield power readings with no events.
 
 ```python
-import wave
+from collections.abc import Iterator
+from pathlib import Path
 
-import numpy as np
+from sc_neurocore.cli.codec.recording import (
+    RecordingOptions, open_recording_source, recording_header,
+)
+from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder, SpikeEventWindow
 
-from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder
 
-with wave.open("recording.wav", "rb") as recording:
-    if recording.getsampwidth() != 2:
-        raise ValueError("expected a PCM16 recording")
-    channels = recording.getnchannels()
-    rate = recording.getframerate()
-    encoder = SpikeEventEncoder(channels, rate, timing="sample", power_bins=20)
-    settings = encoder.settings
-    decoder = SpikeEventDecoder(
-        channels,
-        settings["bin_samples"],
-        timing="sample",
-        power_bins=settings["power_bins"],
-        groups=settings["groups"],
-    )
-    rows = max(1, round(rate * 0.010))
-    while pcm := recording.readframes(rows):
-        samples = np.frombuffer(pcm, dtype="<i2").reshape(-1, channels)
-        packet = encoder.encode(samples)
-        window = decoder.decode(packet, len(samples))
-        print(window.first_bin, window.events.sum(), window.first_period, len(window.power))
+def read_spike_windows(path: Path) -> Iterator[SpikeEventWindow]:
+    """Read one PCM16 WAV in bounded packets and yield decoded events and power."""
+    options = RecordingOptions("spike_events", variant="sample", frame_rows=200)
+    with open_recording_source(path, options) as recording:
+        header = recording_header(path, recording, options)
+        rate = recording.sample_rate_hz
+        if rate is None:
+            raise ValueError("A recording with a sample rate is required")
+        encoder = SpikeEventEncoder(recording.channels, rate, timing="sample", power_bins=20)
+        settings = encoder.settings
+        decoder = SpikeEventDecoder(
+            recording.channels,
+            settings["bin_samples"],
+            timing="sample",
+            power_bins=settings["power_bins"],
+            groups=settings["groups"],
+        )
+        for samples in recording.windows(header.frame_sizes()):
+            packet = encoder.encode(samples)
+            yield decoder.decode(packet, len(samples))
+
+
+for window in read_spike_windows(Path("recording.wav")):
+    print(window.first_bin, window.events.sum(), window.first_period, len(window.power))
 ```
 
 This uses the default filters for a high-rate acquisition. Lower sample rates
@@ -372,42 +433,92 @@ Historical detector study on the 743 challenge recordings (2026-10-22):
   packets of 10 ms or more (Bluetooth sends at connection intervals anyway)
   keep 1 ms timing at half the rate of 1 ms packets in those replays.
 
-`WaveformCodec`'s `spike` and `waveform` modes threshold the unfiltered signal,
-where the field potential inflates the noise estimate (1,864 spikes in the
-62.6 minutes instead of about 18,000); use the spike-event layer for spike
-detection.
+The `spike`, `waveform` and `full` modes of `WaveformCodec` detect events
+on the unfiltered signal. Slow variations can increase the noise estimate.
+Use the spike-event layer for the filtered, stateful detector described above.
 
-### Measured Results (synthetic 1024-channel, 1 second at 20 kHz)
+### Electrode packet size and reconstruction error
 
-`examples/demo_waveform_codec.py --channels 1024 --duration 1.0`, `full` mode,
-format `WFC2`, measured 2026-10-22 (the previous format `WFCX` gave 89.7x on
-the same synthetic data; the earlier 24x figure on this page was stale).
-Encoding one second of 1024 channels took 1.11 s with the Rust backend and
-7.9 s with the NumPy backend; in the Rust run about 0.5 s is zstd level 19
-in Python:
-
-| Metric | Value |
-|--------|-------|
-| Raw data | 40,960,000 bytes (328 Mbit) |
-| Compressed | 442,002 bytes (3.5 Mbit) |
-| **Compression ratio** | **92.7x** (lossy) |
-| Spikes detected | 1,931 |
-| Templates learned | 16 |
-| Spike timing | exact |
-| Bluetooth capacity | 15 Mbit/s |
-| **Fits in uplink** | **YES (24% used)** |
-
-The demo's channel-count table scales the measured 1024-channel ratio
-linearly; it is an extrapolation, not a measurement per channel count. On
-real recordings the ratio is far lower (see the Neuralink measurement above).
-
-### Run the Demo
+Run the example from a source checkout with the package installed. Try
+`--backend rust` with a matching native engine. Omit `--json` for text output.
 
 ```bash
-python examples/demo_waveform_codec.py --channels 1024 --duration 1.0
+python examples/demo_waveform_codec.py --channels 1024 --duration 0.0125 --quantize 4 --backend python --json
+python examples/demo_waveform_codec.py --channels 1024 --duration 0.02 --quantize 6 --backend rust --json
 ```
 
+The example generates complete time steps at 20,000 Hz by default. It rounds
+the requested duration down to a whole number of samples and uses that interval
+for `payload_mbps`. A packet fits when its rate is at most `--budget-mbps`
+(default 15). For example, 25,548 bytes over 250 steps take
+`25_548 * 8 * 20_000 / (250 * 1_000_000) = 16.35072` Mbit/s.
+
+Each synthetic recording below uses 1,024 channels of Gaussian noise and
+artificial pulses, with seed 42. For these short intervals the generator
+adds one pulse per channel. The detector finds 707 events in 250 steps and
+748 in 400. The example checks every decoded event against the unfiltered
+detector rule at 4.5 times the estimated noise. This verifies the event
+positions in the packet, without assuming the detector found every pulse.
+The example rejects a threshold that overflows or rounds to zero in
+float32, even if the argument itself is a finite positive number.
+
+Both writers used `full` mode, 48-sample snippets and at most 16 templates.
+Within each configuration Python and Rust produced identical packets.
+Both readers reconstructed the same float32 values. The last two columns
+give the root mean square and maximum absolute errors over **all** samples,
+in microvolts. The input RMS was 61.53 µV at 12.5 ms and 57.78 µV at 20 ms.
+
+| Sections and filter | ms | Bits | Python bytes | Rust bytes | Mbit/s | RMS error (µV) | Peak error (µV) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| zlib alone | 12.5 | 4 | 26,654 | 26,654 | 17.05856 | 48.50 | 296.79 |
+| zlib alone | 12.5 | 6 | 30,462 | 30,462 | 19.49568 | 48.16 | 296.94 |
+| zlib alone | 12.5 | 8 | 33,442 | 33,442 | 21.40288 | 48.15 | 294.24 |
+| zlib alone | 20 | 4 | 30,118 | 30,118 | 12.04720 | 48.40 | 290.80 |
+| zlib alone | 20 | 6 | 36,880 | 36,880 | 14.75200 | 48.02 | 296.00 |
+| zlib alone | 20 | 8 | 41,890 | 41,890 | 16.75600 | 48.01 | 298.41 |
+| Zstandard and PyWavelets | 12.5 | 4 | 25,548 | 25,548 | 16.35072 | 48.50 | 296.74 |
+| Zstandard and PyWavelets | 12.5 | 6 | 29,132 | 29,132 | 18.64448 | 48.17 | 292.42 |
+| Zstandard and PyWavelets | 12.5 | 8 | 32,787 | 32,787 | 20.98368 | 48.15 | 294.33 |
+| Zstandard and PyWavelets | 20 | 4 | 28,313 | 28,313 | 11.32520 | 48.41 | 290.80 |
+| Zstandard and PyWavelets | 20 | 6 | 34,445 | 34,445 | 13.77800 | 48.03 | 296.00 |
+| Zstandard and PyWavelets | 20 | 8 | 40,699 | 40,699 | 16.27960 | 48.01 | 298.41 |
+
+At 15 Mbit/s a 12.5 ms interval allows 23,437 whole bytes. The
+4-, 6- and 8-bit packets shown for that interval all exceed the limit.
+Try `--quantize 2` in the first command and compare `fits_budget`,
+`rmse_uv` and `peak_error_uv` before choosing a precision.
+
+At 20 ms the link allows 37,500 bytes per interval. Both the 4-bit and
+6-bit packets fit. At 6 bits, zlib leaves 620 bytes for transport
+overhead. Zstandard with PyWavelets leaves 3,055 bytes. Account for
+framing and retransmissions when sizing the link. For continuous capture
+at this setting the encoder must sustain 50 packets per second. Measure
+encoding time and queue growth on the target hardware as well.
+
+For the 20 ms example with Zstandard and PyWavelets, increasing the
+precision from 4 to 6 bits costs 6,132 bytes. RMS error falls by
+0.38 µV, while peak error rises from 290.80 to 296.00 µV.
+At 8 bits the rate reaches 16.27960 Mbit/s and exceeds the budget.
+
+All 748 detected events survived at 4 bits, yet the RMS error was
+83.8% of the input RMS. The encoder accounts for the corrections
+already sent for earlier electrodes. Averaging the background over
+16 samples still removes detail within each block. The effect on
+[recorded EEG](../benchmarks/BENCHMARKS.md#whole-waveform-containers)
+also depends on filtering. [Measure your own recording](spike_codec_cli.md#measure-waveform-reconstruction)
+and use a lossless mode when every integer sample matters.
+
+The [packet measurements](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_example.json)
+include the input and output digests and software versions. The runs used
+two Intel Xeon E5-2640 processors, Ubuntu 24.04.5 and CPython 3.14.11.
+The first configuration used zlib 1.4 without wavelets. The second used
+`zstandard` 0.26.0 and PyWavelets 1.10.0 (the module reported 1.8.0).
+Both compression and filtering changed between configurations.
+
 ## Five Raster Codecs Through One Factory
+
+Run the raster examples in order. The first creates the binary
+`spikes` array used by the five codecs below.
 
 `recommend_codec` is a deterministic configuration heuristic. It does not
 measure a recording or guarantee processing latency; `firing_rate` is retained
@@ -415,61 +526,59 @@ for compatibility and does not affect the result. Use `list_codec_descriptors`
 and `probe_codec` for the complete catalogue and explicit runtime availability.
 
 ```python
-from sc_neurocore.spike_codec import get_codec, recommend_codec, list_codecs
+import numpy as np
+from sc_neurocore.spike_codec import get_codec, recommend_codec
+
+T, N = 43, 384
+spikes = np.zeros((T, N), dtype=np.int8)
+spikes[::5, ::16] = 1
 
 # Select a raster configuration with the documented heuristic
-name = recommend_codec(n_channels=1024, firing_rate=2.0, latency_ms=5.0)
-codec = get_codec(name)
+sample_rate_hz = 20_000
+mean_rate = float(spikes.mean()) * sample_rate_hz
+suggested = recommend_codec(n_channels=N, firing_rate=mean_rate, latency_ms=5.0)
+recommended = get_codec(suggested)
+recommended_packet, result = recommended.compress(spikes)
+recommended_raster = recommended.decompress(recommended_packet, T, N)
+np.testing.assert_array_equal(recommended_raster, spikes, strict=True)
 
-# Or pick directly
-codec = get_codec("predictive", alpha=0.005)
-
-# Raster codecs: compress(spikes) → (bytes, result), decompress(bytes, T, N) → spikes
-data, result = codec.compress(spikes)
-recovered = codec.decompress(data, T, N)
+# Compare the default moving average with an eight-bit history per channel
+custom = get_codec("predictive", predictor="context", context_bits=8)
+custom_packet, details = custom.compress(spikes)
+np.testing.assert_array_equal(custom.decompress(custom_packet, T, N), spikes, strict=True)
+print(suggested, recommended.predictor, len(recommended_packet), "bytes")
+print(suggested, custom.predictor, len(custom_packet), "bytes")
 ```
 
-| Codec | Best For | Strategy | Measured Compression |
-|-------|----------|----------|---------------------|
-| `isi` (auto entropy) | General purpose | ISI + varint/Huffman | 401x at 0.1%, 8.8x at 30% |
-| `predictive` (context) | Structured data | Markov context + XOR | 25.5x on bursty (3x over ISI) |
-| `predictive` (lfsr) | Binary spike rasters | Q8.8 rate tracking, 16-bit LFSR | Python and Rust packet parity |
-| `delta` | Neural probes | Inter-channel XOR residuals | [Measured by group size](../benchmarks/BENCHMARKS.md#inter-channel-delta-codec-in-python-and-rust) |
-| `streaming` | Independent raster windows | Bitmask frames | Measure complete frame size and latency |
-| `aer` (adaptive) | Address-event rasters | Event list, auto-invert >50% | Device and transport adapters require qualification |
+| Raster family | What to compare on your data |
+| --- | --- |
+| `isi` | Start with automatic entropy selection. Keep the complete packet with its header and channel counts. |
+| `predictive` | Compare EMA, LFSR, context and the world model on the same sequence. Look at residual packet size as well as prediction accuracy. |
+| `delta` | Vary the [group size](../benchmarks/BENCHMARKS.md#inter-channel-delta-codec-in-python-and-rust) when adjacent channels share spikes. |
+| `streaming` | Choose a frame length that fits the acquisition budget. Measure processing time and the cost of partial frames separately. |
+| `aer` | Check the address list and any extra transport framing required by your receiver. |
 
-### Competitive Benchmarks (measured, all lossless)
+### How to compare compression ratios
 
-In this historical 2,000 × 64 raster comparison, ISI with automatic
-entropy selection wrote smaller packets than zlib-9 at each tested rate.
+Count one bit per cell in a binary raster. Divide the number of cells
+by eight times the complete packet size in bytes. Keep the same input
+shape and values when comparing encoders. If you use a byte compressor,
+try both packed bits and the original int8 array.
 
-| Firing Rate | ISI (auto) | zlib-9 | lzma | Advantage |
-|-------------|-----------|--------|------|-----------|
-| 0.1% | **401x** | 359x | 194x | +12% over zlib |
-| 1% | **78x** | 65x | 48x | +20% over zlib |
-| 5% | **24x** | 19x | 20x | +28% over zlib |
-| 10% | **16x** | 12x | 13x | +30% over zlib |
-| 30% | **8.8x** | 7.0x | 7.8x | +24% over zlib |
+In the [density sweep](../benchmarks/BENCHMARKS.md#16-spike-codec-library),
+the first raster has 2,000 rows, 64 columns and 134 spikes. The ISI
+packet occupies 319 bytes, so the ratio is
+`128000 / (8 * 319) = 50.16` after rounding. Counting the storage
+of the int8 array instead would give a figure eight times as large.
+At the highest density in the sweep, zlib on packed bits wrote the
+smallest file.
 
-Context predictor on structured data (periodic bursts):
-
-| Predictor | Ratio | Accuracy |
-|-----------|-------|----------|
-| ISI (no prediction) | 8.6x | — |
-| EMA | 8.5x | 90% |
-| **Context (Markov)** | **25.5x** | 97.8% |
-
-Realistic SpikeInterface benchmarks (physiological spike trains):
-
-| Scenario | Best Codec | Ratio |
-|----------|-----------|-------|
-| Neuropixels 10 units 1-5 Hz | ISI | 457x |
-| BCI-scale 50 units 0.5-3 Hz | ISI | 756x |
-| High-density 100 units 1-10 Hz | ISI | 317x |
-
-These are spike-raster ratios (binary events already detected). They are not
-comparable with Neuralink's compression challenge, which asks for lossless
-compression of the raw electrode samples (see the measured results above).
+A generated spike train gives one raster column per sorted unit.
+Its ratio depends on the sample clock and includes silence between
+events. Once detection has discarded the waveform, an exact raster
+round trip cannot recover the electrode voltages. Use the
+[whole waveform measurements](../benchmarks/BENCHMARKS.md#whole-waveform-containers)
+when you need to preserve every sample.
 
 ## ISI Codec (Baseline)
 
@@ -585,9 +694,11 @@ from sc_neurocore.spike_codec import StreamingSpikeCodec
 codec = StreamingSpikeCodec(window_size=20)
 data, result = codec.compress(spikes)
 
-# Frame-level API for real-time use
-frame = codec.compress_frame(window)  # single window
+# Encode the last three rows without padding.
+window = spikes[40:]
+frame = codec.compress_frame(window)
 recovered = codec.decompress_frame(frame)
+np.testing.assert_array_equal(recovered, window)
 ```
 
 The codec can select Rust automatically when it is installed. For

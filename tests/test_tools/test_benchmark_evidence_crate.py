@@ -29,6 +29,7 @@ from tools.benchmark_evidence_crate import (
     build_crate,
     encode,
     main,
+    measuring_scripts,
 )
 
 CITATION = """
@@ -299,3 +300,65 @@ def test_installed_codec_producer(repository: Path) -> None:
     del record["profile"]
     path.write_text(json.dumps(record), encoding="utf-8")
     assert "#run-bench_a.json" not in entities(build_crate(repository))
+
+
+@pytest.mark.parametrize(
+    ("name", "runner", "dependency"),
+    [
+        (
+            "spike_raster_examples.json",
+            "examples/codec_benchmark_suite.py",
+            "examples/codec_benchmark_realistic.py",
+        ),
+        (
+            "waveform_example.json",
+            "examples/demo_waveform_codec.py",
+            "src/sc_neurocore/spike_codec/waveform_codec.py",
+        ),
+        (
+            "waveform_container_quality.json",
+            "benchmarks/bench_waveform_container.py",
+            "benchmarks/bench_waveform_stream_fixture.py",
+        ),
+    ],
+)
+def test_packet_report_attributes_the_run_to_its_producer(
+    name: str, runner: str, dependency: str
+) -> None:
+    """Credit the program that produced each packet report even when it hashes other code."""
+    packet_report = (REPO_ROOT / CRATE_DIR / name).read_bytes()
+    record = json.loads(packet_report)
+    found = entities(build_crate())
+    run = found[f"#run-{name}"]
+    assert found[run["instrument"]["@id"]]["name"] == runner
+    assert run["result"] == {"@id": name}
+    assert run["startTime"] == record["started_utc"]
+    assert run["endTime"] == record["finished_utc"]
+    assert run["description"] == record["command"]
+    assert found[name]["sha256"] == hashlib.sha256(packet_report).hexdigest()
+    assert dependency in record["source_hashes"]
+    del record["source_hashes"][runner]
+    assert measuring_scripts(record) == []
+
+
+def test_recording_report_credits_the_installed_and_file_commands() -> None:
+    """Distinguish the three recording commands from the scripts they import."""
+    name = "waveform_recording_workflows.json"
+    record = json.loads((REPO_ROOT / CRATE_DIR / name).read_bytes())
+    found = entities(build_crate())
+    run = found[f"#run-{name}"]
+    expected = [
+        "benchmarks/bench_codec_cli.py",
+        "benchmarks/bench_codec_file_workflows.py",
+        "tools/installed_codec_acceptance.py",
+    ]
+    assert [found[item["@id"]]["name"] for item in run["instrument"]] == expected
+    assert run["result"] == {"@id": name}
+    assert run["endTime"] == record["finished_utc"]
+    assert run["description"] == record["command"]
+    assert all(path in run["description"] for path in expected)
+    assert "benchmarks/codec_file_workflow.py" in record["source_hashes"]
+    del record["source_hashes"][expected[0]]
+    assert measuring_scripts(record) == expected[1:]
+    del record["source_hashes"]
+    assert measuring_scripts(record) == []

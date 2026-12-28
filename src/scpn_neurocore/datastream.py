@@ -127,7 +127,7 @@ def build_datastream_packet(
     The packet stores hashes and metrics. Only ``on_encoded`` receives the
     original (waveform, AER) bytes after validation. Callback errors propagate.
     """
-    if source_mode not in SOURCE_MODES:
+    if not isinstance(source_mode, str) or source_mode not in SOURCE_MODES:
         raise DatastreamValidationError(f"unsupported source_mode {source_mode!r}")
     if np.ma.is_masked(waveform) or np.ma.is_masked(spike_raster):
         raise DatastreamValidationError("paired inputs contain masked samples")
@@ -189,7 +189,7 @@ def validate_datastream_payload(
         if not isinstance(payload.get(key), str) or not payload[key].strip():
             raise DatastreamValidationError(f"{key} must be a non-empty string")
     source_mode = payload.get("source_mode")
-    if source_mode not in SOURCE_MODES:
+    if not isinstance(source_mode, str) or source_mode not in SOURCE_MODES:
         raise DatastreamValidationError("unsupported source_mode")
     hashes = payload.get("hashes")
     if not isinstance(hashes, dict):
@@ -416,12 +416,18 @@ def _nonnegative_int_from_mapping(mapping: dict[str, Any], key: str, owner: str)
 
 
 def _nonnegative_finite_number_from_mapping(mapping: dict[str, Any], key: str, owner: str) -> float:
+    """Require a numeric JSON value representable as a finite non-negative float."""
     value = mapping.get(key)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise DatastreamValidationError(f"{key} in {owner} must be a finite non-negative number")
-    if value < 0.0:
-        raise DatastreamValidationError(f"{key} in {owner} must be a finite non-negative number")
-    return float(value)
+    message = f"{key} in {owner} must be a finite non-negative number"
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise DatastreamValidationError(message)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise DatastreamValidationError(message) from exc
+    if not math.isfinite(number) or number < 0.0:
+        raise DatastreamValidationError(message)
+    return number
 
 
 def _validate_telemetry_layers(

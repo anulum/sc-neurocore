@@ -1,7 +1,7 @@
 {
   "generator": "tools/julia_lane_inventory.py",
   "julia": {
-    "version": "1.13.5",
+    "version": "1.13.4",
     "parse_method": "Meta.parseall; every :error and :incomplete node is a refusal; nothing is evaluated"
   },
   "counts": {
@@ -7299,7 +7299,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_codec/waveform_codec.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "78/256",
+      "verbatim_line_share": "69/256",
       "transcription_candidates": []
     },
     {

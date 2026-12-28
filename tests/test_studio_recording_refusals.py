@@ -24,6 +24,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from numpy.typing import ArrayLike
+from scipy.io import wavfile
 
 from sc_neurocore.cli.codec.recording import RecordingOptions, encode_recording
 from sc_neurocore.spike_codec.recording_refusals import RecordingReason
@@ -84,15 +85,20 @@ def _npy(samples: ArrayLike) -> bytes:
     return buffer.getvalue()
 
 
-def _wav(*, width: int = 2) -> bytes:
-    """Store silence at 1 kHz with samples of the given number of bytes."""
+def _wav(*, width: int = 2, byte_rate: int | None = None) -> bytes:
+    """Store silence at 1 kHz and optionally corrupt the declared byte rate."""
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as writer:
         writer.setnchannels(4)
         writer.setsampwidth(width)
         writer.setframerate(1000)
         writer.writeframes(bytes(40 * 4 * width))
-    return buffer.getvalue()
+    data = buffer.getvalue()
+    if byte_rate is None:
+        return data
+    # The writer emits a standard PCM header with the byte rate at offset 28.
+    assert data[28:32] == (4000 * width).to_bytes(4, "little")
+    return data[:28] + byte_rate.to_bytes(4, "little") + data[32:]
 
 
 def _codec_file(tmp_path: Path) -> bytes:
@@ -174,6 +180,7 @@ def test_a_codec_file_nobody_can_decode_names_what_is_wrong_with_it(
         ("geometry_unused", "npy", _npy(_RASTER), _GEOMETRY),
         ("wav_unreadable", "wav", _wav()[:20], {}),
         ("wav_unreadable", "wav", _wav()[:-8], {}),
+        ("wav_unreadable", "wav", _wav(byte_rate=0), {}),
         ("wav_format", "wav", _wav(width=1), {}),
         ("wav_sample_rate", "wav", _wav(), {"sample_rate_hz": 44_100}),
         ("legacy_rle_geometry", "legacy-rle", struct.pack("<I", 161), _GEOMETRY),
@@ -212,6 +219,7 @@ def test_a_recording_that_cannot_be_inspected_names_what_is_wrong_with_it(
         ("geometry_limits", "npy", _npy(np.zeros((0, 4), dtype=np.int8)), {}),
         ("geometry_limits", "npy", _npy(_RASTER), {"frame_rows": 70_000}),
         ("wav_unreadable", "wav", _wav()[:-8], {"codec": "lossless_stream"}),
+        ("wav_unreadable", "wav", _wav(byte_rate=7999), {"codec": "lossless_stream"}),
         ("event_csv_header", "csv", b"time,neuron\n1,2\n", _GEOMETRY),
         ("event_csv_header", "csv", b"sample,channel".ljust(64) + b"1,2\n", _GEOMETRY),
         ("event_csv_line", "csv", b"sample,channel\n1,2,3\n", _GEOMETRY),
@@ -257,3 +265,27 @@ def test_every_reason_of_the_readers_has_its_own_sentence() -> None:
     """No reason is without words, and no two reasons share them."""
     assert set(RECORDING_REFUSED) == set(get_args(RecordingReason))
     assert len(set(RECORDING_REFUSED.values())) == len(RECORDING_REFUSED)
+
+
+@pytest.mark.parametrize("action", ["inspect", "encode"])
+@pytest.mark.parametrize("cut", [0, 1, 22])
+def test_float_wav_requires_pcm16_only_when_complete(
+    client: TestClient, action: str, cut: int
+) -> None:
+    """Give a remedy for a valid floating recording and preserve damage reports."""
+    stream = io.BytesIO()
+    wavfile.write(stream, 44100, np.zeros((2, 2), dtype=np.float32))
+    data = stream.getvalue()
+    options = {"codec": "lossless_stream", "backend": "python"} if action == "encode" else {}
+    job = _run(
+        client, "wav", data[:22] if cut == 22 else data[: len(data) - cut], action=action, **options
+    )
+    assert job["status"] == "failed"
+    assert job["result"] is None and job["artifacts"] == []
+    if cut:
+        assert job["error"] == "The WAV file is damaged or incomplete."
+    else:
+        assert (
+            job["error"]
+            == "This WAV uses floating-point samples. Export it as uncompressed signed 16-bit PCM."
+        )

@@ -502,6 +502,7 @@ _WAVEFORM = CodecDescriptor(
         "Python reads Zstandard sections with zstandard or the standard library's compression.zstd.",
         "The Rust reader needs the waveform-zstd feature for Zstandard sections.",
         "The Rust backend reads and writes the complete container.",
+        "Full encoding needs channel feedback. Auto uses signal kernels with an older engine.",
     ),
 )
 _LOSSLESS_STREAM = CodecDescriptor(

@@ -228,6 +228,22 @@ def test_a_choco_tool_outside_the_manifest_is_refused(repo: Path) -> None:
     assert any("choco install verilator is not in the manifest" in p for p in _problems(repo))
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "problem"),
+    [
+        ('python-version: "3.13.18"', 'python-version: "3.14.11"', "phase-reader '3.14.11'"),
+        ("update-environment: false", "update-environment: true", "python '3.13.18'"),
+        ("  test-wheels:", "  other-job:", "other-job: phase-reader '3.13.18'"),
+    ],
+)
+def test_phase_python_is_confined_to_the_isolated_reader(
+    repo: Path, before: str, after: str, problem: str
+) -> None:
+    """Reject reader version drift, replacement of the producer and use outside wheel tests."""
+    _edit(repo, ".github/workflows/v3-wheels.yml", before, after)
+    assert any(problem in message for message in _problems(repo))
+
+
 def test_a_python_minor_is_accepted_only_in_a_wheel_job(repo: Path) -> None:
     """The minor alone passes in the listed wheel jobs and fails elsewhere."""
     _edit(

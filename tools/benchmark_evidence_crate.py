@@ -117,6 +117,31 @@ def _time(record: object, fields: Sequence[str]) -> str | None:
     return None
 
 
+def _codec_runners(record: Mapping[str, object]) -> list[str] | None:
+    """Select the measured commands of a codec profile from its source digests."""
+    profile = record.get("profile")
+    installed = "tools/installed_codec_acceptance.py"
+    runners: tuple[str, ...]
+    if profile == "raster-examples":
+        runners = ("examples/codec_benchmark_suite.py",)
+    elif profile == "waveform-example":
+        runners = ("examples/demo_waveform_codec.py",)
+    elif profile == "waveform-container-quality":
+        runners = ("benchmarks/bench_waveform_container.py",)
+    elif profile == "waveform-recordings":
+        runners = (
+            "benchmarks/bench_codec_cli.py",
+            "benchmarks/bench_codec_file_workflows.py",
+            installed,
+        )
+    elif profile in ("python", "native", "legacy"):
+        runners = (installed,)
+    else:
+        return None
+    hashes = record.get("source_hashes")
+    return [path for path in runners if path in hashes] if isinstance(hashes, dict) else []
+
+
 def measuring_scripts(record: object) -> list[str]:
     """Return the benchmark scripts whose digests a record holds.
 
@@ -128,8 +153,8 @@ def measuring_scripts(record: object) -> list[str]:
     Returns
     -------
     list[str]
-        Sorted benchmark paths, including the installed codec runner when its
-        report identifies it as the producer.
+        Sorted benchmark paths. For a recognised codec report, count the
+        commands it ran and omit other scripts recorded as dependencies.
     """
 
     def found(part: object) -> Iterator[str]:
@@ -144,18 +169,11 @@ def measuring_scripts(record: object) -> list[str]:
             for value in part:
                 yield from found(value)
 
-    scripts = set(found(record))
-    # CLI reports can also bind the installed runner as a dependency.
-    if not scripts and isinstance(record, dict) and record.get("schema") == 1:
-        runner = "tools/installed_codec_acceptance.py"
-        hashes = record.get("source_hashes")
-        if (
-            record.get("profile") in ("python", "native", "legacy")
-            and isinstance(hashes, dict)
-            and runner in hashes
-        ):
-            scripts.add(runner)
-    return sorted(scripts)
+    if isinstance(record, dict) and record.get("schema") == 1:
+        runners = _codec_runners(record)
+        if runners is not None:
+            return sorted(runners)
+    return sorted(set(found(record)))
 
 
 def _file_entity(name: str, content: bytes, record: object) -> dict[str, Any]:

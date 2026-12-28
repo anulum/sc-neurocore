@@ -103,9 +103,10 @@ def _scope(header: CodecFileHeader, backend: str) -> str:
 
 
 @refused_as("codec_backend")
-def _backend(header: CodecFileHeader, backend: str, *, allow_gpu: bool = False) -> None:
+def _backend(header: CodecFileHeader, backend: str, *, encoding: bool) -> None:
     choices = probe_codec(header.codec, header.variant)
-    allowed = choices.backend_choices + (choices.encoder_only_backends if allow_gpu else ())
+    extra = choices.encoder_only_backends if encoding else choices.decoder_only_backends
+    allowed = choices.backend_choices + extra
     if backend not in allowed:
         detail = "; ".join(choices.diagnostics)
         raise ValueError(
@@ -141,7 +142,7 @@ def _event_layout(header: CodecFileHeader) -> tuple[int, int, int, int]:
 def make_file_encoder(header: CodecFileHeader, backend: str) -> FileEncoder:
     """Create an encoder that retains stream state only for stateful families."""
     check_file_options(header)
-    _backend(header, backend, allow_gpu=True)
+    _backend(header, backend, encoding=True)
     if header.codec == "spike_events":
         rate, bins, periods, groups = _event_layout(header)
         events = SpikeEventEncoder(
@@ -198,7 +199,7 @@ def _field(values: Samples | None, rows: int, channels: int) -> Samples:
 def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
     """Create a file decoder and match decoded window dimensions to metadata."""
     check_file_options(header)
-    _backend(header, backend)
+    _backend(header, backend, encoding=False)
     channels = header.channels
     if header.codec == "spike_events":
         _, bins, periods, groups = _event_layout(header)
@@ -242,7 +243,7 @@ def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
 
         return FileDecoder(lossless.backend, _scope(header, lossless.backend), decode_lossless)
     if header.codec == "waveform":
-        waveform = WaveformCodec(mode=header.variant, backend=backend)
+        scope = WaveformCodec.decoder_scope(backend)
         fields = tuple(field.name for field in decoded_fields(header))
 
         def decode_waveform(packet: bytes, rows: int) -> dict[str, Samples]:
@@ -252,7 +253,7 @@ def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
             values = {"waveform": window.waveform, "spikes": window.spike_raster}
             return {name: _field(values[name], rows, channels) for name in fields}
 
-        return FileDecoder(waveform.effective_backend, waveform.native_scope, decode_waveform)
+        return FileDecoder("python" if scope == "none" else "rust", scope, decode_waveform)
     raster = _raster(header, backend)
 
     def decode_raster(packet: bytes, rows: int) -> dict[str, Samples]:

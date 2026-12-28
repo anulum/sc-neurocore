@@ -29,6 +29,8 @@ labels = ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025-vs2026", "macos-26"]
 versions = ["3.14.11", "3.15.3"]
 # The version this host runs, and every leg but the 3.15 test shards and wheels.
 main = "3.14.11"
+# Phase runs outside the producer environment in the Linux wheel test only.
+phase_reader = "3.13.18"
 # Wheel build and test legs across Windows, macOS and Linux name the minor
 # only, so each leg takes the newest patch setup-python offers for its system.
 wheel_minors = ["3.14", "3.15"]

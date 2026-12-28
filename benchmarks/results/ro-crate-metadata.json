@@ -19,7 +19,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0009-3560-0851"
       },
-      "datePublished": "2026-12-24",
+      "datePublished": "2026-12-28",
       "isPartOf": {
         "@id": "https://github.com/anulum/sc-neurocore"
       },
@@ -1060,6 +1060,9 @@
           "@id": "spike_event_stream_backends.json"
         },
         {
+          "@id": "spike_raster_examples.json"
+        },
+        {
           "@id": "stochastic_backprop_benchmark.json"
         },
         {
@@ -1186,10 +1189,19 @@
           "@id": "waveform_container_backends.json"
         },
         {
+          "@id": "waveform_container_quality.json"
+        },
+        {
           "@id": "waveform_container_windows.json"
         },
         {
+          "@id": "waveform_example.json"
+        },
+        {
           "@id": "waveform_lossless_files.json"
+        },
+        {
+          "@id": "waveform_recording_workflows.json"
         },
         {
           "@id": "waveform_stream_backends.json"
@@ -1556,6 +1568,12 @@
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/waveform_lossless_file_commands.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/codec_benchmark_suite.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/demo_waveform_codec.py"
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py"
@@ -1974,13 +1992,25 @@
           "@id": "#run-spike_event_stream_backends.json"
         },
         {
+          "@id": "#run-spike_raster_examples.json"
+        },
+        {
           "@id": "#run-waveform_container_backends.json"
+        },
+        {
+          "@id": "#run-waveform_container_quality.json"
         },
         {
           "@id": "#run-waveform_container_windows.json"
         },
         {
+          "@id": "#run-waveform_example.json"
+        },
+        {
           "@id": "#run-waveform_lossless_files.json"
+        },
+        {
+          "@id": "#run-waveform_recording_workflows.json"
         },
         {
           "@id": "#run-waveform_stream_backends.json"
@@ -5122,6 +5152,16 @@
       "dateCreated": "2026-12-20T08:44:20.817812+00:00"
     },
     {
+      "@id": "spike_raster_examples.json",
+      "@type": "File",
+      "name": "spike_raster_examples.json",
+      "contentSize": "80167",
+      "encodingFormat": "application/json",
+      "sha256": "a1e0380c1119dc56191187703350abb2b8e5f01f793dd93636a81906876d6195",
+      "description": "Record of the benchmark Lossless binary raster packet sizes",
+      "dateCreated": "2026-12-28T08:01:58Z"
+    },
+    {
       "@id": "stochastic_backprop_benchmark.json",
       "@type": "File",
       "name": "stochastic_backprop_benchmark.json",
@@ -5466,12 +5506,32 @@
       "sha256": "4dda3adb720cc80f497a3f5d5743ada93714037749d0e35c35f1043ee4fe3b42"
     },
     {
+      "@id": "waveform_container_quality.json",
+      "@type": "File",
+      "name": "waveform_container_quality.json",
+      "contentSize": "105270",
+      "encodingFormat": "application/json",
+      "sha256": "26a8f298c26353e6d81152a56e1bcffb75dc90da1a8a87f3f4dc7450204537a6",
+      "description": "Record of the benchmark Whole WFC2 packets for mono PCM and 64-channel EEG",
+      "dateCreated": "2026-12-28T06:20:23.745952+00:00"
+    },
+    {
       "@id": "waveform_container_windows.json",
       "@type": "File",
       "name": "waveform_container_windows.json",
       "contentSize": "69680",
       "encodingFormat": "application/json",
       "sha256": "1a46fcbe203f327632235ebf3614f307dbfb2b546e8487c5db731644db63a189"
+    },
+    {
+      "@id": "waveform_example.json",
+      "@type": "File",
+      "name": "waveform_example.json",
+      "contentSize": "35359",
+      "encodingFormat": "application/json",
+      "sha256": "7e55c71775fe7dcc1caeaa36ac61dc79d8ef8b4a0ccf3943d77b30632bdd4dbe",
+      "description": "Record of the benchmark Complete electrode packet sizes and reconstruction errors",
+      "dateCreated": "2026-12-28T08:09:15.990965+00:00"
     },
     {
       "@id": "waveform_lossless_files.json",
@@ -5481,6 +5541,16 @@
       "encodingFormat": "application/json",
       "sha256": "f1d6060602540a1ee91d914d6c852bece448f322707282cbcd5dd6555195b348",
       "dateCreated": "2026-12-10T23:16:54.354820+00:00"
+    },
+    {
+      "@id": "waveform_recording_workflows.json",
+      "@type": "File",
+      "name": "waveform_recording_workflows.json",
+      "contentSize": "20898",
+      "encodingFormat": "application/json",
+      "sha256": "e372a7fd5d72f3a5f6361d91e4e79dd32638a2c3ee66eb42804579c1bcd356cc",
+      "description": "Record of the benchmark Full waveform packet identities through installed Python, Rust and recording commands",
+      "dateCreated": "2026-12-28T06:01:47.927686+00:00"
     },
     {
       "@id": "waveform_stream_backends.json",
@@ -7052,6 +7122,32 @@
         "SoftwareSourceCode"
       ],
       "name": "benchmarks/waveform_lossless_file_commands.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/codec_benchmark_suite.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "examples/codec_benchmark_suite.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/demo_waveform_codec.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "examples/demo_waveform_codec.py",
       "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
       "encodingFormat": "text/x-python",
       "programmingLanguage": {
@@ -8989,6 +9085,20 @@
       }
     },
     {
+      "@id": "#run-spike_raster_examples.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote spike_raster_examples.json",
+      "instrument": {
+        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/codec_benchmark_suite.py"
+      },
+      "result": {
+        "@id": "spike_raster_examples.json"
+      },
+      "description": "python -B -Werror examples/codec_benchmark_suite.py --backend both --realistic --json-lines",
+      "startTime": "2026-12-28T06:35:58Z",
+      "endTime": "2026-12-28T08:01:58Z"
+    },
+    {
       "@id": "#run-waveform_container_backends.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote waveform_container_backends.json",
@@ -9014,6 +9124,20 @@
       }
     },
     {
+      "@id": "#run-waveform_container_quality.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote waveform_container_quality.json",
+      "instrument": {
+        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_waveform_container.py"
+      },
+      "result": {
+        "@id": "waveform_container_quality.json"
+      },
+      "description": "python -B benchmarks/bench_waveform_container.py --wav 0052503c-2849-4f41-ab51-db382103690c.wav --edf S001R01.edf --output packets.json --repetitions 5",
+      "startTime": "2026-12-28T05:00:38.068812+00:00",
+      "endTime": "2026-12-28T06:20:23.745952+00:00"
+    },
+    {
       "@id": "#run-waveform_container_windows.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote waveform_container_windows.json",
@@ -9036,6 +9160,20 @@
       }
     },
     {
+      "@id": "#run-waveform_example.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote waveform_example.json",
+      "instrument": {
+        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/examples/demo_waveform_codec.py"
+      },
+      "result": {
+        "@id": "waveform_example.json"
+      },
+      "description": "python -B -Werror examples/demo_waveform_codec.py --channels 1024 --duration 0.0125 --quantize 4 --backend python --json",
+      "startTime": "2026-12-28T08:02:34.637375+00:00",
+      "endTime": "2026-12-28T08:09:15.990965+00:00"
+    },
+    {
       "@id": "#run-waveform_lossless_files.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote waveform_lossless_files.json",
@@ -9050,6 +9188,27 @@
       "result": {
         "@id": "waveform_lossless_files.json"
       }
+    },
+    {
+      "@id": "#run-waveform_recording_workflows.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote waveform_recording_workflows.json",
+      "instrument": [
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_codec_cli.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/bench_codec_file_workflows.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py"
+        }
+      ],
+      "result": {
+        "@id": "waveform_recording_workflows.json"
+      },
+      "description": "python -IB -Werror \"$CHECKOUT/tools/installed_codec_acceptance.py\" --base-wheel \"$BASE\" --engine-wheel \"$ENGINE\" --processor \"$PROCESSOR\" --repetitions 7 --checkout \"$CHECKOUT\" --profile native --recording 0052503c-2849-4f41-ab51-db382103690c.wav --output installed_codec_acceptance.json\npython -IB -Werror \"$CHECKOUT/benchmarks/bench_codec_cli.py\" --base-wheel \"$BASE\" --engine-wheel \"$ENGINE\" --processor \"$PROCESSOR\" --repetitions 5 --output bench_codec_cli.json\npython -IB -Werror \"$CHECKOUT/benchmarks/bench_codec_file_workflows.py\" --base-wheel \"$BASE\" --engine-wheel \"$ENGINE\" --processor \"$PROCESSOR\" --repetitions 5 --output bench_codec_file_workflows.json",
+      "endTime": "2026-12-28T06:01:47.927686+00:00"
     },
     {
       "@id": "#run-waveform_stream_backends.json",

@@ -35,7 +35,13 @@ shape and reconstructed raster and waveform.
 
 The default Cargo features include `waveform-zstd`. The default writer uses
 zlib and the Rust configuration can select Zstandard. Select
-`denoise_background` for symmetric db4 denoising in `full` mode.
+`denoise_background` for symmetric db4 denoising in `full` mode. The
+filter acts on each electrode before the writer subtracts adjacent
+channels. The writer uses the steps already sent for the row to correct
+the next electrode. It returns an error if a reconstructed background
+would overflow float32. The [WFC2 format](../reference/spike_codec_wire_formats.md#wfc2-waveform-container-and-legacy-wfcx)
+describes the signed codes, rounding and clipping. Existing readers
+use the same first row and temporal deltas.
 
 The standalone example reads interleaved signed little-endian int16 input.
 

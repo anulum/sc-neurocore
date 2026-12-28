@@ -541,6 +541,45 @@ jobs:
           path: ${{ runner.temp }}/codecs-*.json
           if-no-files-found: error
 
+      - name: Locate the isolated Phase reader interpreter
+        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.python-version == '3.14'
+        id: phase-reader
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        timeout-minutes: 5
+        with:
+          python-version: "3.13.18"
+          update-environment: false
+
+      - name: Replay installed recordings with Phase
+        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.python-version == '3.14'
+        shell: bash
+        timeout-minutes: 5
+        env:
+          PHASE_PYTHON: ${{ steps.phase-reader.outputs.python-path }}
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          SC_NEUROCORE_REQUIRE_ENGINE: "1"
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d "$RUNNER_TEMP/phase.XXXXXXXX")"
+          "$PHASE_PYTHON" -I -m venv reader
+          reader="$PWD/reader/bin/python"
+          "$reader" -I -m pip install --require-hashes --only-binary :all: \
+            -r "$GITHUB_WORKSPACE/requirements/ci-phase-reader.txt"
+          "$reader" -I -m pip check
+          "$reader" -I -c 'import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 13))'
+          python -I -c 'import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 14))'
+          example="$GITHUB_WORKSPACE/examples/scpn_aer_observation.py"
+          python -IB "$example" --phase-python "$reader" --save recordings > saved.json
+          jq -e '.full.spike_counts == [13,5] and .late.spike_counts == [4,2] and .silent.spike_counts == [0,0]' \
+            saved.json
+          sha256sum recordings/{full,late,silent}/{events.bin,packet.json,waveform.bin} > inputs.sha256
+          for backend in python rust; do
+            python -IB "$example" --phase-python "$reader" --receiver "$backend" --replay recordings > "$backend.json"
+            cmp saved.json "$backend.json"
+            sha256sum -c inputs.sha256
+          done
+
       - name: Default-neuron installed runtime contracts
         shell: bash
         run: |

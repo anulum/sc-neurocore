@@ -11,22 +11,20 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
-from benchmarks.bench_codec_cli import CLI_SOURCES, Reference, expected_payload
+from benchmarks.bench_codec_cli import CLI_SOURCES, Comparison, Reference, expected_content
 from benchmarks.bench_codec_file_workflows import FILE_SOURCES
 from tools.installed_codec_acceptance import codec_source_hashes
 
 from sc_neurocore.cli import main
-from sc_neurocore.spike_codec.waveform_compression import section_method
 
 
 @pytest.mark.parametrize("variant", ["full", "waveform", "spike"])
 def test_waveform_packet_reference(variant: str, capsys: pytest.CaptureFixture[str]) -> None:
-    """Check the compressor's packet bytes and the original decoded field digest."""
+    """Check the compressor's packet bytes and the corresponding decoded field digest."""
     root = Path(__file__).resolve().parents[1] / "benchmarks"
     baseline: Reference = json.loads((root / "results/codec_cli_backends.json").read_bytes())
     row = next(
@@ -58,19 +56,42 @@ def test_waveform_packet_reference(variant: str, capsys: pytest.CaptureFixture[s
     assert report["input_sha256"] == row["input_sha256"]
     (sample,) = report["runs"]
     assert sample["file"] == prior["file"]
-    packet = expected_payload(prior)
-    decoded = prior["decoded_sha256"]
-    if variant == "full" and importlib.util.find_spec("pywt") is not None:
-        # The installed reference profile omits wavelet denoising. In a full
-        # installation the denoised samples change before either compressor runs.
-        decoded = "7b41b35be5401fccfac6860696ab9eb8732ccba23a2e2c1dd3a9626c93e532ef"
-        packet = (
-            ("bc711847a027c4c076039302ff7cd46fc232b57e01933e6927f424c588c61333", 9599)
-            if section_method() == "zlib"
-            else ("fe835b342a08aaa9fcc6e20bbf86d3ff72a309e18eb028d051b278b6049c0405", 9894)
+    expected = expected_content(row)
+    assert sample["packet_sha256"] == expected.packet_sha256
+    assert sample["payload_bytes"] == expected.payload_bytes
+    assert sample["decoded_sha256"] == expected.decoded_sha256
+    if variant == "full":
+        assert sample["decoded_sha256"] != prior["decoded_sha256"]
+
+
+def test_full_reference_refuses_other_frame_boundaries(capsys: pytest.CaptureFixture[str]) -> None:
+    """The same WAV split at a different sample cannot use the fixed packet reference."""
+    source = Path(__file__).resolve().parents[1] / "benchmarks/fixtures/codec_cli_pcm16.wav"
+    assert (
+        main(
+            [
+                "codec",
+                "benchmark",
+                str(source),
+                "--codec",
+                "waveform",
+                "--variant",
+                "full",
+                "--backend",
+                "python",
+                "--frame-rows",
+                "4095",
+                "--repetitions",
+                "1",
+            ]
         )
-    assert (sample["packet_sha256"], sample["payload_bytes"]) == packet
-    assert sample["decoded_sha256"] == decoded
+        == 0
+    )
+    observed: Comparison = json.loads(capsys.readouterr().out)
+    observed["recording"] = source.name
+    assert observed["input_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="original PCM16 input and framing"):
+        expected_content(observed)
 
 
 def test_recording_sources() -> None:

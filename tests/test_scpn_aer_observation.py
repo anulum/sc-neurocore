@@ -26,12 +26,18 @@ from examples.scpn_aer_observation import (
     monitor_capture,
     monitor_raster,
     observe,
+    phase_capture,
+    phase_report,
     replay_window,
     verified_transfer,
 )
 from sc_neurocore.comm import AERTransfer
 from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
-from scpn_neurocore import build_datastream_packet
+from scpn_neurocore import (
+    DatastreamValidationError,
+    build_datastream_packet,
+    validate_datastream_payload,
+)
 
 
 @pytest.mark.parametrize(
@@ -217,13 +223,34 @@ def test_replay_checks_declared_drive(tmp_path: Path, name: str, component: str)
         replay_window(tmp_path, name, "python")
 
 
-def test_save_requires_control_interpreter(tmp_path: Path) -> None:
-    """Remove staged windows when the requested Control interpreter cannot start."""
+@pytest.mark.parametrize("reader", ["--control-python", "--phase-python"])
+def test_save_requires_reader(tmp_path: Path, reader: str) -> None:
+    """Remove staged windows when the requested consumer interpreter cannot start."""
     target = tmp_path / "windows"
     missing = tmp_path / "missing-python"
     with pytest.raises(FileNotFoundError):
-        main(["--control-python", str(missing), "--save", str(target)])
+        main([reader, str(missing), "--save", str(target)])
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("replace_window", [True, False])
+def test_phase_replay_checks_every_window(tmp_path: Path, replace_window: bool) -> None:
+    """Distinguish wrong length from wrong digest before invoking Phase."""
+    folder = tmp_path / "windows"
+    folder.mkdir()
+    for name, params in WINDOWS.items():
+        verified_transfer(*params, "python", "python", save=folder / name)
+    target = folder / "silent" / "events.bin"
+    if replace_window:
+        target.write_bytes((folder / "late" / "events.bin").read_bytes())
+        reason = "compressed_bits"
+    else:
+        data = bytearray(target.read_bytes())
+        data[-1] ^= 1
+        target.write_bytes(data)
+        reason = "packet digest"
+    with pytest.raises(DatastreamValidationError, match=f"aer stream does not match {reason}"):
+        main(["--phase-python", str(tmp_path / "missing"), "--replay", str(folder)])
 
 
 def test_numpy_clock_at_last_transport_tick() -> None:
@@ -276,3 +303,47 @@ def test_control_silence() -> None:
     """The silent window still has a feature for every channel."""
     expected = {"silent": {"aer_0": 0.0}}
     assert control_fractions(b'{"silent":{"aer_0":0.0}}', expected) == expected
+
+
+@pytest.mark.parametrize("name", WINDOWS)
+def test_phase_packet_matches_original_streams(tmp_path: Path, name: str) -> None:
+    """Check the derived packet against both streams without altering the saved recording."""
+    folder = tmp_path / name
+    verified_transfer(*WINDOWS[name], "python", "python", save=folder)
+    before = {path: path.read_bytes() for path in folder.iterdir()}
+    original = json.loads(before[folder / "packet.json"])
+    pair = (before[folder / "waveform.bin"], before[folder / "events.bin"])
+    payload, _, _ = phase_capture(tmp_path, name, "python")
+    sent = json.loads(json.dumps(payload, allow_nan=False))
+    validate_datastream_payload(sent, encoded_streams=pair)
+    assert sent["metadata"]["capture_id"] == name
+    assert sent["metadata"]["profile"] == "phase_decoded_1"
+    assert sent["packet_sha256"] != original["packet_sha256"]
+    assert sent["hashes"] == original["hashes"]
+    assert {path: path.read_bytes() for path in folder.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("layer_of_channel", [False, True]),
+        ("rates_hz", [False, False]),
+        ("rates_hz", [0, 0]),
+        ("start_ns", False),
+        ("spike_counts", [0.0, 0.0]),
+        ("spike_counts", [0, 1]),
+    ],
+)
+def test_phase_report_checks_numeric_types(field: str, value: object) -> None:
+    """Reject flags and mistyped numbers even when Python considers them equal."""
+    silent: dict[str, object] = {
+        "start_ns": 0,
+        "layer_of_channel": [0, 1],
+        "spike_counts": [0, 0],
+        "rates_hz": [0.0, 0.0],
+    }
+    expected = {"silent": silent}
+    assert phase_report(json.dumps(expected, sort_keys=True).encode(), expected) == expected
+    report = json.dumps({"silent": {**silent, field: value}}).encode()
+    with pytest.raises(ValueError, match="Phase report"):
+        phase_report(report, expected)

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import importlib.util
 import json
 import os
 import platform
@@ -26,7 +27,7 @@ from hashlib import file_digest
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
-from typing import NotRequired, TypedDict, cast
+from typing import NamedTuple, NotRequired, TypedDict, cast
 from zipfile import ZipFile
 
 
@@ -35,6 +36,8 @@ CLI_SOURCES = (
     "benchmarks/bench_isi_codec.py",
     "benchmarks/bench_predictive_codec.py",
     "benchmarks/bench_simulation_spike_recording.py",
+    "benchmarks/fixtures/codec_cli_pcm16.wav",
+    "benchmarks/fixtures/codec_cli_waveform.json",
     "benchmarks/isi_codec_timing.py",
     "src/sc_neurocore/bci_studio/bci_studio.py",
     "src/sc_neurocore/cli/codec/__init__.py",
@@ -112,7 +115,7 @@ def _run(*argv: str) -> str:
 
 def _make_inputs(benchmarks: Path, work: Path) -> None:
     import numpy as np
-    from installed_codec_cases import acquisition
+    from tools.installed_codec_cases import acquisition
     from sc_neurocore.bci_studio.bci_studio import SpikeCodec
 
     raster, _, _ = acquisition(None)
@@ -121,18 +124,49 @@ def _make_inputs(benchmarks: Path, work: Path) -> None:
     shutil.copyfile(benchmarks / "fixtures/codec_cli_pcm16.wav", work / "synthetic-pcm16.wav")
 
 
-def expected_payload(prior: Timing) -> tuple[str, int]:
-    """Select the fixed packet digest and byte count for the fixture's compressor."""
+class PacketReference(NamedTuple):
+    """Identities of all framed packets and fields, and the sum of packet lengths."""
+
+    packet_sha256: str
+    decoded_sha256: str
+    payload_bytes: int
+
+
+def expected_content(reference: Comparison) -> PacketReference:
+    """Select fixed packet and decoded field digests for the recording profile.
+
+    Full-mode channel feedback changes the decoded samples as well as the
+    payload. The original report still defines the input and frame boundaries.
+    """
+    prior = reference["runs"][0]
     settings = prior["file"]
     if settings["codec"] == "waveform" and settings["variant"] in ("full", "waveform"):
         from sc_neurocore.spike_codec.waveform_compression import section_method
 
-        # Same PCM16 recording and frame boundaries as the historical zlib run.
-        if section_method() != "zlib":
-            if settings["variant"] == "full":
-                return "ebbc072f33eea0f7c09b36a8a13d755cda3c6b3ede9d74d65adb3ca926443b0f", 9894
-            return "6c6f5b5400b474eed484431ef4fb730f5477f0083f433b1e613d55c1f5d2be9c", 792
-    return prior["packet_sha256"], prior["payload_bytes"]
+        zlib_sections = section_method() == "zlib"
+        if settings["variant"] == "full":
+            path = Path(__file__).parent / "fixtures" / "codec_cli_waveform.json"
+            manifest = json.loads(path.read_bytes())
+            if (
+                manifest["file"] != settings
+                or manifest["input_sha256"] != reference["input_sha256"]
+            ):
+                raise ValueError(
+                    "full-mode reference requires the original PCM16 input and framing"
+                )
+            filtering = "unfiltered" if importlib.util.find_spec("pywt") is None else "db4"
+            profile = manifest["profiles"][filtering]
+            payload = profile["zlib" if zlib_sections else "zstandard"]
+            return PacketReference(
+                payload["packet_sha256"], profile["decoded_sha256"], payload["payload_bytes"]
+            )
+        if not zlib_sections:
+            return PacketReference(
+                "6c6f5b5400b474eed484431ef4fb730f5477f0083f433b1e613d55c1f5d2be9c",
+                prior["decoded_sha256"],
+                792,
+            )
+    return PacketReference(prior["packet_sha256"], prior["decoded_sha256"], prior["payload_bytes"])
 
 
 def _compare(
@@ -175,8 +209,7 @@ def _compare(
     row["recording"] = name
     if row["input_sha256"] != reference["input_sha256"]:
         raise ValueError(f"{label}: the installed command used a different input")
-    prior = reference["runs"][0]
-    packet, size = expected_payload(prior)
+    expected = expected_content(reference)
     runs = row["runs"]
     if Counter(item["backend"] for item in runs) != {"python": repetitions, "rust": repetitions}:
         raise ValueError(f"{label}: missing paired timings")
@@ -185,11 +218,7 @@ def _compare(
             raise ValueError(f"{label}: different codec settings or backend")
         if min(item["encode_ns"], item["decode_ns"]) <= 0:
             raise ValueError(f"{label}: invalid timing")
-        if (item["packet_sha256"], item["decoded_sha256"], item["payload_bytes"]) != (
-            packet,
-            prior["decoded_sha256"],
-            size,
-        ):
+        if (item["packet_sha256"], item["decoded_sha256"], item["payload_bytes"]) != expected:
             raise ValueError(f"{label}: packet or decoded output differs from the reference")
     row["median_ns"] = {
         lane: {
@@ -267,9 +296,10 @@ def main() -> None:
     if output.exists() or output.is_symlink():
         parser.error("choose a new output file")
 
-    # Use the shared corpus generator and verify files against the supplied wheels.
-    sys.path.insert(0, str(checkout / "tools"))
-    from installed_codec_acceptance import (
+    # Resolve the runners by the same names as the tests. Keep installed
+    # packages first and leave the source package directory off the path.
+    sys.path.append(str(checkout))
+    from tools.installed_codec_acceptance import (
         _installation,
         _optional_version,
         _origin,

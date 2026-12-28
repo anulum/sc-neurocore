@@ -46,7 +46,8 @@ device or measure codec performance.
 
 Choose a [recording codec installation profile](install_profiles.md#recording-codec-installation).
 Run `sc-neurocore codec inspect` for the variant you intend to encode.
-Read `availability.backend_choices` for the CPU paths. With the matching
+Read `availability.backend_choices` for CPU paths that support both
+directions. With the matching
 engine, `auto` uses available native components. A base-only installation
 uses the Python reference. Request `--backend python` or `--backend rust`
 explicitly when the implementation matters for a comparison. On an
@@ -54,6 +55,13 @@ explicit Rust refusal, inspect `availability.diagnostics` and confirm
 the matching wheel is installed in that Python environment. Start a new
 process after installation. Encode and decode report the effective
 backend and native scope.
+
+For `waveform --variant full` an older engine may list `rust` in
+`availability.decoder_only_backends`. That engine can decode and verify
+WFC2 files, including those written with channel feedback. Use `auto`
+or `python` to encode. The automatic writer can use Rust signal kernels
+and complete the packet in Python, while the automatic reader can use the
+Rust container for the entire packet.
 
 The GPU build advertises `gpu` in
 `availability.encoder_only_backends` for `lossless_stream`. The
@@ -65,7 +73,7 @@ device. The frame size also sets the GPU encoder's row capacity.
 sc-neurocore codec inspect lossless_stream --variant lossless
 sc-neurocore codec encode signal.wav gpu.sc-codec --codec lossless_stream \
   --backend gpu --option groups=2 --frame-rows 173
-sc-neurocore codec decode gpu.sc-codec restored.npy --backend rust --field waveform
+sc-neurocore codec decode gpu.sc-codec gpu-restored.npy --backend rust --field waveform
 ```
 
 If device initialisation fails, check the graphics driver and use the
@@ -74,6 +82,9 @@ Rust or Python CPU encoder for that recording. The
 reports the adapters and complete processing times.
 
 ## Encode, verify and decode
+
+Run these examples in a fresh working directory with copies of your inputs.
+The commands below refuse to overwrite existing output files.
 
 A numeric NPY input has time rows and channel columns. A one-dimensional
 array is a single channel. Supply exactly one nonempty array per file.
@@ -104,7 +115,7 @@ channels and trailing time rows:
 
 ```bash
 sc-neurocore codec encode events.csv events.sc-codec --codec aer --rows 10000 --channels 32
-sc-neurocore codec decode events.sc-codec raster.npy --field raster
+sc-neurocore codec decode events.sc-codec events-raster.npy --field raster
 ```
 
 Legacy BCI `SpikeCodec.encode` bytes can be migrated by selecting
@@ -143,7 +154,7 @@ have the same flattened length.
 
 ```bash
 sc-neurocore codec encode telemetry.bin recording.sc-codec --codec isi --legacy-rle --rows 1 --channels 1024
-sc-neurocore codec decode recording.sc-codec restored.npy --field raster
+sc-neurocore codec decode recording.sc-codec telemetry-restored.npy --field raster
 ```
 
 Python applications can use `sc_neurocore.cli.codec.recording` to encode
@@ -203,23 +214,29 @@ A failed decode leaves an existing destination untouched even with
 Waveform codecs also accept uncompressed signed 16-bit PCM WAV. Use
 `--sample-rate` for NPY input to the spike-event codec. WAV supplies its
 own positive sample rate. The format header must declare 16 bits per
-sample and a frame size of two bytes per channel. Extensible WAV must
-also declare 16 valid bits. A 12-bit signal stored in two bytes needs
-an explicit conversion to PCM16 first. Every frame must contain one
-complete sample per channel. The reader checks the data size against both the file and the RIFF
+sample and a frame size of two bytes per channel. The byte rate must
+equal the sample rate times the frame size. Extensible WAV must also
+declare 16 valid bits. Convert a 12-bit signal stored in two bytes to
+PCM16 first. Every frame must contain one complete sample per channel.
+The reader checks the data size against both the file and the RIFF
 container before reporting the frame count. If the audio is incomplete,
 encoding fails and preserves any existing output. The batch example
 reports the error and continues with the next input.
+
+The reader refuses floating-point WAV input, including extensible WAV
+with a floating-point subtype. Export a separate signed 16-bit PCM copy.
+Choose a scale that preserves the signal range and check for clipping.
+The codec does not rescale the samples or change the original file.
 
 Encode a continuous lossless recording or extract events
 and band power:
 
 ```bash
-sc-neurocore codec encode signal.wav lossless.sc-codec --codec lossless_stream
-sc-neurocore codec decode lossless.sc-codec samples.npy --field waveform
-sc-neurocore codec encode signal.wav events.sc-codec --codec spike_events --variant sample
-sc-neurocore codec decode events.sc-codec detections.npz
-sc-neurocore codec decode events.sc-codec power.npy --field power
+sc-neurocore codec encode signal.wav stream.sc-codec --codec lossless_stream
+sc-neurocore codec decode stream.sc-codec samples.npy --field waveform
+sc-neurocore codec encode signal.wav detections.sc-codec --codec spike_events --variant sample
+sc-neurocore codec decode detections.sc-codec detections.npz
+sc-neurocore codec decode detections.sc-codec power.npy --field power
 ```
 
 | Result | Fields |
@@ -330,6 +347,9 @@ Use `verify-many` to avoid restarting Python between files. Supply 1 to
 decoder and the same full checks as `verify`. Repeating a path checks it
 again. Use `--backend python` or `--backend rust` to require a specific
 backend for every file. The default is `auto`.
+
+Return to the working directory where you encoded `raster.sc-codec` and
+`events.sc-codec`, or give the full paths to both files.
 
 ```bash
 sc-neurocore codec verify-many raster.sc-codec events.sc-codec --backend python
@@ -496,13 +516,15 @@ summary. A missing file, changed report, extra byte or different archive
 layout fails the check. Keep the original ZIP and matching software
 versions. Repacking identical recordings can change the archive bytes.
 
-To check one tile, extract its pair into a fresh directory and replay it
-with its exact crop and interval. The first tile in this example starts at the origin.
+To check one tile, create a new directory named `tile-check` in the checkout.
+Copy the first pair from your archive into this directory. From the checkout
+root, replay the pair with the original crop and interval. The first tile
+in this example starts at the origin.
 
 ```sh
-python -I -B examples/dvs_codec_recording.py dense-camera tile-000.sc-codec \
+python -I -B examples/dvs_codec_recording.py dense-camera tile-check/tile-000.sc-codec \
   --receipt-digest "$PROJECTION_DIGEST" --crop 0 0 64 32 --ms 0 96 \
-  --verify-report tile-000.json --decoder rust
+  --verify-report tile-check/tile-000.json --decoder rust
 ```
 
 The tile dimensions must fit the camera. At most 256 tiles are allowed.
@@ -1201,6 +1223,75 @@ This example accepts its own three fixed windows and limits each file to
 clock metadata and stream digests. Saving requires a new directory. Digests check consistency
 within the recording. Use a trusted source for the packet and both files.
 
+## Read simulation recordings in SCPN Phase Orchestrator
+
+Use the same three recordings to calculate spike rates for two groups of
+channels. Keep SC-NeuroCore on Python 3.14. Create a separate Python 3.13
+environment for the Phase Orchestrator decoded capture reader.
+
+If you also run the Control example, keep its Python 3.13 environment
+separate from this one. SCPN Control 0.25.0 requires
+`scpn-phase-orchestrator>=1.4.3,<1.5`. Neither the 1.4.3 package installed
+with Control in our test nor Phase Orchestrator 1.6.0 contains the reader.
+
+This example was tested with Phase Orchestrator 1.7.0. Install a compatible
+release in the separate Phase environment and check the reader before use.
+
+```bash
+python -m pip install "scpn-phase-orchestrator>=1.7.0,<1.8"
+```
+
+Set `PHASE_PYTHON` to the absolute path
+of the trusted Python executable in the Phase environment. Check for the
+reader before recording anything.
+
+```bash
+"$PHASE_PYTHON" -I -B -c 'from scpn_phase_orchestrator.adapters.neurocore_decoded import read_decoded_capture'
+```
+
+Keep `scpn_phase_rates.py` beside `scpn_aer_observation.py`. Select one reader
+per invocation. Phase needs no Control installation.
+
+```bash
+python -I -B examples/scpn_aer_observation.py --phase-python "$PHASE_PYTHON" --save phase-windows
+python -I -B examples/scpn_aer_observation.py --phase-python "$PHASE_PYTHON" --replay phase-windows
+```
+
+For the Linux wheel check, install the reader into an empty Python 3.13
+environment with `"$PHASE_PYTHON" -m pip install --require-hashes --only-binary :all: -r requirements/ci-phase-reader.txt`.
+Run the replay command once with `--receiver python` and once with
+`--receiver rust` from the Python 3.14 environment with the native engine.
+Each report must match the saved report, and the nine input files must
+remain byte-identical.
+
+The first command runs the simulation, sends events over UDP loopback and
+publishes a new directory only after all three results agree with the
+source. Omit `--save phase-windows` to discard the files. Replay reads
+the saved input waveform and AER stream without simulation or UDP.
+A directory saved with the Control example also works. Use `--receiver rust`
+with the installed engine to decode both streams in Rust.
+
+NeuroCore checks both compressed streams and compares every decoded value
+with the simulation schedule. In memory it adds a Phase channel map to
+the packet for this example. It recomputes and validates `packet_sha256`
+for the enriched packet before sending it. Both compressed stream digests
+and the three saved files per window stay unchanged. The helper
+receives the packet, little-endian signed 16-bit input samples and one byte
+per raster cell through standard input. Phase reads decoded arrays. The
+parent checks both array digests as well as the clock, channel order,
+grouping, counts and rates. Equal rates alone can hide a different firing
+neuron. Use only trusted simulation recordings.
+
+Group zero contains channels 0 and 2. Group one contains 1 and 3. Each
+rate is the group's spike count divided by two channels and the window
+duration in seconds. The end time is exclusive.
+
+| Window | Time in ms | Group zero spikes | Group one spikes |
+| --- | --- | ---: | ---: |
+| full | [0, 61) | 13 | 5 |
+| late | [6, 17) | 4 | 2 |
+| silent | [0, 17) | 0 | 0 |
+
 ## Bound memory and select codec options
 
 The input reader maps NPY and streams WAV and CSV. A codec frame holds at
@@ -1304,7 +1395,10 @@ The default comparison requires both installed CPU implementations. It
 alternates their order and checks that packet and decoded array hashes match.
 Use `--backend python` to measure a base-only install. Each JSON run records
 the effective encoder and decoder, input geometry, payload bytes and separate
-encoding and decoding times. Those timings exclude file I/O and hashing.
+encoding and decoding times. `native_scope` describes the encoder and
+`decoder_native_scope` describes the decoder. Use `--backend auto` to
+measure a mixed path on an older installation. These timings exclude
+file I/O and hashing.
 
 Follow the
 [benchmark reproduction instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)

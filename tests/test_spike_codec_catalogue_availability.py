@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
+from sc_neurocore.spike_codec import CodecDescriptor, list_codec_descriptors, probe_codec
 
 
 @pytest.mark.parametrize("policy", ["permission", "runtime", "extension"])
@@ -56,6 +56,7 @@ assert not attempts
 assert not any(name.startswith("sc_neurocore_engine") for name in sys.modules)
 waveform = probe_codec("waveform", "lossless")
 predictive = probe_codec("predictive")
+world_model = probe_codec("predictive", "world_model")
 assert waveform.python_available
 assert not waveform.rust_components_available
 assert not predictive.rust_components_available
@@ -80,9 +81,12 @@ if installed:
     else:
         assert waveform.backend_choices == ("python",)
         assert not predictive.python_available
+        assert not world_model.python_available and not world_model.backend_choices
+        assert world_model.diagnostics
         error_name = "PermissionError" if policy == "permission" else "RuntimeError"
         assert any(error_name in line for line in waveform.diagnostics)
         assert any(error_name in line for line in predictive.diagnostics)
+        assert any(error_name in line for line in world_model.diagnostics)
 else:
     assert not attempts
     assert all(result.backend_choices == ("auto", "python") for result in catalogue)
@@ -154,38 +158,39 @@ def test_missing_public_export_is_unavailable_until_the_real_class_is_restored()
     np.testing.assert_array_equal(restored.decompress(packet, backend="python").waveform, samples)
 
 
-def test_all_variants_report_actual_importable_components() -> None:
-    """Probe results agree with the actual Python entry points and installed native symbols."""
-    for descriptor in list_codec_descriptors():
-        for variant in descriptor.variants:
-            result = probe_codec(descriptor.name, variant.name)
-            assert (result.name, result.variant) == (descriptor.name, variant.name)
-            assert result.native_scope == variant.native_scope
-            python_available = True
-            for module in variant.optional_modules:
-                try:
-                    import_module(module)
-                except ImportError:
-                    python_available = False
-            assert result.python_available == python_available
+@pytest.mark.parametrize("descriptor", list_codec_descriptors(), ids=lambda entry: entry.name)
+def test_all_variants_report_actual_importable_components(descriptor: CodecDescriptor) -> None:
+    """Check every advertised direction against the installed components of this family."""
+    # Each published family accepts a backend and has both public entry points.
+    assert descriptor.backend_parameter and descriptor.variants
+    for entrypoint in (descriptor.encoder_entrypoint, descriptor.decoder_entrypoint):
+        owner, _, symbol = entrypoint.rpartition(".")
+        assert callable(getattr(import_module(owner), symbol))
+    for variant in descriptor.variants:
+        result = probe_codec(descriptor.name, variant.name)
+        assert (result.name, result.variant) == (descriptor.name, variant.name)
+        assert result.native_scope == variant.native_scope
+        for module in variant.optional_modules:
+            assert import_module(module).__name__ == module
+        assert result.python_available and "python" in result.backend_choices
+
+        assert variant.native_module and variant.native_symbols
+        try:
+            native = import_module(variant.native_module)
+        except ImportError:
+            assert result.diagnostics
             native_available = False
-            if variant.native_module:
-                try:
-                    native = import_module(variant.native_module)
-                except ImportError:
-                    assert result.diagnostics
-                else:
-                    native_available = all(
-                        callable(getattr(native, symbol, None)) for symbol in variant.native_symbols
-                    )
+        else:
+            native_available = all(
+                callable(getattr(native, symbol, None)) for symbol in variant.native_symbols
+            )
+        if result.decoder_only_backends:
+            assert (descriptor.name, variant.name) == ("waveform", "full")
+            assert native_available and result.decoder_only_backends == ("rust",)
+            assert not result.rust_components_available
+        else:
             assert result.rust_components_available == native_available
-            if descriptor.backend_parameter:
-                assert "python" in result.backend_choices
-                assert ("rust" in result.backend_choices) == native_available
-            else:
-                assert result.backend_choices == ()
-            if not python_available:
-                assert variant.name == "world_model" and result.diagnostics
+        assert ("rust" in result.backend_choices) == result.rust_components_available
 
 
 def test_no_gpu_or_placeholder_backend_is_advertised() -> None:

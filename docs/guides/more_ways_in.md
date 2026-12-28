@@ -130,6 +130,11 @@ why in fixed words. The reason tells apart
 The words of the parser that failed stay with the operator. The console
 command prints them for the same file.
 
+If Studio reports floating-point WAV samples, export a separate copy
+as uncompressed signed 16-bit PCM. Check the scale and peaks for clipping
+before uploading the copy. If Studio reports a damaged or incomplete WAV,
+check the original recording and repeat the export.
+
 ### Recording storage limits
 
 Set `SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES` to configure the separate

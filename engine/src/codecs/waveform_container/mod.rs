@@ -101,13 +101,13 @@ pub struct WaveformConfig {
     pub max_templates: usize,
     /// Minimum normalised template correlation, in 0..=1.
     pub template_threshold: f64,
-    /// Signed background code width, in 1..=8.
+    /// Signed background code width, in 1..=8. One bit permits only -1 and 0.
     pub quantize_bits: u8,
     /// Fixed ADC width of the streaming lossless mode, or automatic detection.
     pub adc_bits: Option<u32>,
     /// Byte compression for the lossy sections.
     pub compression: SectionCompression,
-    /// Denoise the full-mode background with the symmetric db4 transform.
+    /// Apply the symmetric db4 transform per electrode before differencing channels.
     pub denoise_background: bool,
 }
 

@@ -67,7 +67,7 @@ These notebooks demonstrate capabilities unique to SC-NeuroCore — features not
 | 23 | `23_topological_observables` | Winding number, Ricci curvature, sheaf defect on coupling graphs | First topological observables on SNN |
 | 24 | `24_identity_lazarus` | Lazarus checkpoint save/load/merge, TraceEncoder, DirectorController | First persistent AI identity substrate |
 | 25 | `25_cortical_column_dynamics` | 5-population canonical microcircuit, feedforward latency | Biophysically grounded column model |
-| 26 | `26_spike_codec_benchmark` | 5 codecs (ISI/AER/predictive/delta/streaming), density curves | Comparison of the five codecs |
+| 26 | `26_spike_codec_benchmark` | Compare five raster codecs on four spike patterns and nine densities. Check exact recovery and packet size against one bit per bin. | [Tutorial 70](../tutorials/70_spike_codec.md) |
 | 27 | `27_python_to_proven_silicon` | Complete ODE→sim→type check→Verilog→testbench→formal→resource | End-to-end verified hardware pipeline |
 | 28 | `28_domain_bridge` | TensorStream prob↔bitstream↔quantum, Born rule, cos²(θ/2) | Cross-domain probability bridge |
 

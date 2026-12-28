@@ -17,8 +17,69 @@ import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder
+from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder, WaveformCodec
 from tools.installed_codec_cases import acquisition
+
+
+def test_full_waveform_reports_writer_and_reader_separately(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Cross-read one file on engines with and without a full-mode Rust writer."""
+    source, packet = tmp_path / "array.npy", tmp_path / "array.sc-codec"
+    samples = np.zeros((32, 64), dtype=np.int16)
+    samples[16:] = 62 + np.arange(64, dtype=np.int16)
+    np.save(source, samples, allow_pickle=False)
+    options = [
+        "--codec",
+        "waveform",
+        "--variant",
+        "full",
+        "--sample-rate",
+        "20000",
+        "--frame-rows",
+        "32",
+    ]
+    assert main(["codec", "inspect", "waveform", "--variant", "full"]) == 0
+    choices = json.loads(capsys.readouterr().out)["availability"]
+    readers = choices["backend_choices"] + choices["decoder_only_backends"]
+    encode = ["codec", "encode", str(source), str(packet), *options]
+    if "rust" in choices["decoder_only_backends"]:
+        assert "rust" not in choices["backend_choices"]
+        assert main([*encode, "--backend", "rust"]) == 1
+        assert "channel feedback" in json.loads(capsys.readouterr().err)["error"]
+        assert not packet.exists()
+    assert main([*encode, "--backend", "auto"]) == 0
+    writer = json.loads(capsys.readouterr().out)
+    reference = WaveformCodec(mode="full", backend="python").compress(samples)[0]
+    expected = WaveformCodec.decompress(reference, backend="python")
+    for backend in readers:
+        output = tmp_path / f"decoded-{backend}.npz"
+        assert main(["codec", "decode", str(packet), str(output), "--backend", backend]) == 0
+        receipt = json.loads(capsys.readouterr().out)
+        assert receipt["verified"] is True
+        if backend == "python":
+            assert (receipt["backend"], receipt["native_scope"]) == ("python", "none")
+        elif "rust" in readers:
+            assert (receipt["backend"], receipt["native_scope"]) == ("rust", "container")
+        with np.load(output, allow_pickle=False) as decoded:
+            np.testing.assert_array_equal(decoded["waveform"], expected.waveform)
+            np.testing.assert_array_equal(decoded["spikes"], expected.spike_raster)
+    assert (
+        main(
+            ["codec", "benchmark", str(source), *options, "--backend", "auto", "--repetitions", "2"]
+        )
+        == 0
+    )
+    runs = json.loads(capsys.readouterr().out)["runs"]
+    assert len(runs) == 2
+    for run in runs:
+        assert run["native_scope"] == writer["native_scope"]
+        assert run["decoder_native_scope"] == WaveformCodec.decoder_scope()
+        if choices["decoder_only_backends"]:
+            assert (run["native_scope"], run["decoder_native_scope"]) == (
+                "signal_kernels",
+                "container",
+            )
 
 
 def test_event_field_selection_retains_exact_stream_state(
