@@ -730,11 +730,9 @@ free memory is not driven out of memory. To choose the number yourself, set
 
 Tests follow the same rule: a Python test takes its limits from `time_limit()`, a
 test of the Studio page from `hostTime()` in `studio/frontend/src/hostTime.ts`.
-`tools/time_limit_ratchet.py` compares the tests with a revision and refuses a
-fixed limit in a new or changed line. In Python it follows a limit through the
-variables of the test and its module and through a choice such as
-`1800 if slow else 120`. The CI compares every push with the commit `main` had
-before it:
+`tools/time_limit_ratchet.py` compares the tests with a revision and refuses the
+fixed limits listed below in a new or changed line. The CI compares every push
+with the commit `main` had before it:
 
 ```bash
 git add tests studio/frontend
@@ -755,11 +753,54 @@ The Studio service ends a job of an installation after five minutes. A server th
 a page test starts gets `serviceJobSeconds()` instead, an hour or more, so that a
 run which a case needs is still running when a busy host reaches that case.
 
+A limit is fixed when it is a number, arithmetic on numbers, or a constant that the
+same file sets to one of these at its top level. In Python it is also fixed behind a
+variable of the test or of a function around it, and behind a choice such as
+`1800 if slow else 120`. In Python the check sees such a limit in these places:
+
+- An argument named `timeout`, or with a name that ends in `_timeout`, also with
+  the unit `_s`, `_ms`, `_sec` or `_seconds` after it, for example
+  `job_default_timeout_seconds=30`. The default of a parameter with such a name
+  counts too, and the default of `seconds` in a function whose name starts with
+  `wait` or `poll`, after any underscores.
+- The first argument of `wait`, `join`, `result`, `exception`, `timeout` and
+  `settimeout`, and the second one of `wait`, `acquire`, `wait_for`,
+  `wait_for_condition`, `communicate` and `as_completed`, as in
+  `manager.wait(job_id, 60)`.
+- A number added to a clock, as in `time.monotonic() + 20`, or compared with the
+  time since a start, as in `time.monotonic() - started < 5`. The clocks are
+  `monotonic`, `perf_counter` and `time`.
+- All of these in a Python program that the test holds in a string, whoever
+  receives it: joined strings, f-strings and programs inside such a program
+  included.
+
+In a page test it sees the limit of a test, of a group and of a hook such as
+`beforeAll(start, 65_000)`, the second argument of `waitFor`, `waitUntil`,
+`waitForValueToChange` and `poll`, the options `timeout`, `testTimeout`,
+`hookTimeout`, `actionTimeout` and `navigationTimeout`, the calls that set a
+limit for the runner or the browser page, and the same two uses of `Date.now()`
+and `performance.now()`.
+
+The check does not see a number that reaches the wait through a parameter, an
+import, a Python dictionary, a value inserted into an f-string or, in a page test,
+a variable of a function. It does not know other calls and names, for example `select.select`,
+`signal.setitimer`, `threading.Timer` or `seconds=2`, nor a duration that is
+stored before it is compared. Programs in other languages, Python inside a shell
+command, and the configuration files of the page's test runners are outside it.
+
+A changed string with an import line and a call may be no complete Python program,
+a template for `format` for example, or an f-string with `{name=}` may hide on
+which line a limit stands. The report names each such string with the words `a
+program in this string could not be read` and counts them in its last line. They
+do not fail the check, so read them yourself.
+
 Two kinds of number are no limit of this sort:
 
 - A test that lets a limit expire on purpose says so on the line itself, with a
   comment such as `# expires: the server never answers`, or `// expires:` in
-  TypeScript.
+  TypeScript. A value that limits nothing in the test takes the same comment, for
+  example `# expires: never, the setting is refused`. In a program in a string the
+  comment stands in the program, or after the string on the same line.
 - A wait that counts something other than time names it, for example
   `cell.wait(clocks=200)` for the clocks of a simulated circuit.
 

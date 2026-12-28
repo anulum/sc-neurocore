@@ -11,7 +11,9 @@
 Stage new files first. The index and working tree are compared together with
 the published revision. Page checks use the Studio TypeScript installation.
 A test deliberately exercising expiry may explain it on the offending line
-with a comment beginning "expires: " followed by its reason.
+with a comment beginning "expires: " followed by its reason. Python programs that
+a test holds in strings are read as well, and a changed one that cannot be read
+is named. docs/development/maintenance_tools.md lists the limits it recognises.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ import textwrap
 import tokenize
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -36,6 +39,18 @@ from tools.host_limits import time_limit
 _ROOT = Path(__file__).resolve().parents[1]
 _HUNK = re.compile(r"^@@ -[\d,]+ \+(\d+)(?:,(\d+))? @@")
 _PAGE = re.compile(r"\.[cm]?[jt]sx?$")
+_TIMEOUT = re.compile(r"(^|_)timeout(_(s|ms|sec|seconds))?$")
+_IMPORT = re.compile(r"^\s*(import\s+[\w{]|from\s+[\w.{}]+\s+import\b)", re.MULTILINE)
+
+_Point = tuple[int, int]
+
+
+class _Limit(NamedTuple):
+    """Where the numbers of a limit, its expression and the explanations near it stand."""
+
+    numbers: set[_Point]
+    expression: _Point
+    reasons: set[_Point]
 
 
 def changed_tests(root: Path, base: str) -> dict[str, set[int]]:
@@ -88,14 +103,7 @@ def changed_tests(root: Path, base: str) -> dict[str, set[int]]:
 def _call_limits(node: ast.Call) -> Iterator[ast.expr]:
     """Select time arguments by keyword or known positional signature."""
     for keyword in node.keywords:
-        if keyword.arg in {
-            "timeout",
-            "timeout_s",
-            "timeout_seconds",
-            "timeout_ms",
-            "close_timeout",
-            "open_timeout",
-        }:
+        if keyword.arg and _TIMEOUT.search(keyword.arg):
             yield keyword.value
     if isinstance(node.func, ast.Attribute):
         method = node.func.attr
@@ -103,31 +111,26 @@ def _call_limits(node: ast.Call) -> Iterator[ast.expr]:
         method = node.func.id
     else:
         return
-    if method == "wait" and ast.unparse(node.func) in {"asyncio.wait", "concurrent.futures.wait"}:
-        return
-    if method in {"wait", "join", "result", "exception", "timeout"} and node.args:
+    if method in {"wait", "join", "result", "exception", "timeout", "settimeout"} and node.args:
         yield node.args[0]
     if (
-        method in {"acquire", "wait_for", "wait_for_condition", "communicate", "as_completed"}
+        method
+        in {"wait", "acquire", "wait_for", "wait_for_condition", "communicate", "as_completed"}
         and len(node.args) > 1
     ):
         yield node.args[1]
 
 
-def _wait_defaults(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.expr]:
-    """Check wait helper defaults even when some callers supply scaled arguments."""
-    if not node.name.lstrip("_").startswith(("wait", "poll")):
-        return
+def _defaults(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.expr]:
+    """Check the defaults of limits even when some callers supply scaled arguments."""
+    waits = node.name.lstrip("_").startswith(("wait", "poll"))
     args = node.args
     positional = [*args.posonlyargs, *args.args]
-    for arg, value in zip(positional[::-1], args.defaults[::-1], strict=False):
-        if arg.arg in {"seconds", "timeout", "timeout_s", "timeout_seconds"}:
-            yield value
-    for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
-        if (
-            arg.arg in {"seconds", "timeout", "timeout_s", "timeout_seconds"}
-            and default is not None
-        ):
+    for arg, default in (
+        *zip(positional[::-1], args.defaults[::-1], strict=False),
+        *zip(args.kwonlyargs, args.kw_defaults, strict=True),
+    ):
+        if default and (_TIMEOUT.search(arg.arg) or (waits and arg.arg == "seconds")):
             yield default
 
 
@@ -137,7 +140,7 @@ def _candidates(nodes: list[ast.AST]) -> Iterator[ast.expr]:
         if isinstance(node, ast.Call):
             yield from _call_limits(node)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            yield from _wait_defaults(node)
+            yield from _defaults(node)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
             if isinstance(node.left, ast.Call) and ast.unparse(node.left.func).split(".")[-1] in {
                 "monotonic",
@@ -184,10 +187,10 @@ def _scopes(
 
 def _resolve(
     value: ast.expr, constants: dict[str, ast.expr], seen: tuple[str, ...] = ()
-) -> set[int]:
+) -> set[ast.expr]:
     """Resolve numeric expressions without following cycles."""
     if isinstance(value, ast.Constant) and type(value.value) in (int, float):
-        return {value.lineno}
+        return {value}
     if isinstance(value, ast.Name) and value.id in constants and value.id not in seen:
         return _resolve(constants[value.id], constants, (*seen, value.id))
     if isinstance(value, ast.UnaryOp):
@@ -200,64 +203,150 @@ def _resolve(
     return set()
 
 
-def _child_limits(tree: ast.Module, rows: set[int]) -> dict[int, bool]:
-    """Check literal child programs with a physical source line mapping."""
-    findings: dict[int, bool] = {}
-    # Child interpreters receive literal programs as strings. Parse the
-    # program only when its physical lines map back to the source file.
-    for assignment in ast.walk(tree):
-        if not isinstance(assignment, ast.Assign) or not isinstance(assignment.value, ast.Constant):
+def _strings(tree: ast.Module) -> Iterator[tuple[ast.expr, str]]:
+    """Yield each string that may hold a program, with a name in place of every inserted value.
+
+    A carriage return becomes a line feed, because the parser ends a line at both.
+    """
+    parts: set[ast.expr] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            parts.update(node.values)
+            text = "".join(
+                str(part.value) if isinstance(part, ast.Constant) else "_" for part in node.values
+            )
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in parts:
+            text = node.value
+        else:
             continue
-        program = assignment.value.value
-        if not isinstance(program, str) or not any(
-            isinstance(t, ast.Name)
-            and t.id.lower().strip("_") in {"child", "service", "script", "program", "code"}
-            for t in assignment.targets
-        ):
-            continue
-        offset = assignment.value.lineno - 1
-        if (
-            not program.count("\n")
-            or program.count("\n") != (assignment.value.end_lineno or 0) - assignment.value.lineno
-        ):
-            continue
-        try:
-            child = _python_limits(textwrap.dedent(program), {line - offset for line in rows})
-        except SyntaxError:
-            # Other languages and string templates are not Python programs.
-            continue
-        findings.update({line + offset: ok for line, ok in child.items()})
-    return findings
+        if "(" in text:
+            yield node, text.replace("\r", "\n")
 
 
-def _python_limits(source: str, rows: set[int]) -> dict[int, bool]:
-    """Map changed numeric limits to their expiry explanations."""
+def _origins(literal: str, start: _Point) -> tuple[str, list[list[_Point]]]:
+    """Read a string literal again and tell, line by line, where each character is spelled.
+
+    A program may be written with escaped line ends, joined literals and continued lines, so
+    its own line numbers say nothing about the file that holds it.
+    """
+    value = ""
+    lines: list[list[_Point]] = [[]]
+    raw = quote = ""
+    depth = 0
+    for token in tokenize.generate_tokens(io.StringIO(f"({literal})").readline):
+        row, column = token.start
+        point = (start[0] + row - 1, column + (start[1] - 1 if row == 1 else 0))
+        body = token.string
+        if token.type == tokenize.OP and body in {"{", "}"}:
+            depth += 1 if body == "{" else -1
+            if (body, depth) == ("{", 1):
+                value += "_"
+                lines[-1].append(point)
+        if depth or token.type not in {
+            tokenize.STRING,
+            tokenize.FSTRING_START,
+            tokenize.FSTRING_MIDDLE,
+        }:
+            continue
+        if token.type != tokenize.FSTRING_MIDDLE:
+            prefix, quote, body = re.split("(\"\"\"|'''|\"|')", body, maxsplit=1)
+            raw = "r" if "r" in prefix.lower() else ""
+            body = body.removesuffix(quote)
+        for piece in re.findall(r"[^\n]*\n|[^\n]+", body):
+            for character in ast.literal_eval(f"{raw}{quote}{piece} {quote}")[:-1]:
+                character = character.replace("\r", "\n")
+                value += character
+                lines[-1].append(point)
+                if character == "\n":
+                    lines.append([])
+            point = (point[0] + 1, 0)
+    return value, lines
+
+
+def _read(source: str) -> tuple[list[_Limit], list[range]]:
+    """Find the limits of a program and of the programs it holds in strings.
+
+    The second list gives the lines of each string that holds a program which could not be
+    read, so that a report never passes over it in silence.
+    """
     tree = ast.parse(source)
-    findings = _child_limits(tree, rows)
-    if "expires:" not in source:
-        reasons: set[int] = set()
-    else:
+    lines = source.split("\n")
+
+    def place(node: ast.expr) -> _Point:
+        """Count the column in characters, where the parser counts bytes."""
+        before = lines[node.lineno - 1].encode()[: node.col_offset]
+        return node.lineno, len(before.decode())
+
+    reasons: set[_Point] = set()
+    if "expires:" in source:
         reasons = {
-            tok.start[0]
-            for tok in tokenize.generate_tokens(io.StringIO(source).readline)
-            if tok.type == tokenize.COMMENT and re.match(r"#\s*expires:\s*\S", tok.string)
+            token.start
+            for token in tokenize.generate_tokens(io.StringIO(source).readline)
+            if token.type == tokenize.COMMENT and re.match(r"#\s*expires:\s*\S", token.string)
         }
-    for nodes, constants in _scopes(tree, {}):
-        for expr in _candidates(nodes):
-            literal = _resolve(expr, constants)
-            for line in (literal & rows) or ({expr.lineno} & rows if literal else ()):
-                findings[line] = line in reasons
-    return findings
+    limits = [
+        _Limit({place(number) for number in numbers}, place(expression), reasons)
+        for nodes, constants in _scopes(tree, {})
+        for expression in _candidates(nodes)
+        if (numbers := _resolve(expression, constants))
+    ]
+    unread: list[range] = []
+    for node, text in _strings(tree):
+        span = range(node.lineno, (node.end_lineno or node.lineno) + 1)
+        program = textwrap.dedent(text)
+        try:
+            inner, inner_unread = _read(program)
+        except (SyntaxError, ValueError):
+            if _IMPORT.search(text):
+                unread.append(span)
+            continue
+        if inner_unread:
+            unread.append(span)
+        if not inner:
+            continue
+        value, origins = _origins(ast.get_source_segment(source, node) or "", place(node))
+        if value != text:
+            unread.append(span)
+            continue
+        origins = [
+            origin[len(whole) - len(rest) :]
+            for origin, whole, rest in zip(
+                origins, text.split("\n"), program.split("\n"), strict=True
+            )
+        ]
+        for limit in inner:
+            row, column = limit.expression
+            limits.append(
+                _Limit(
+                    {origins[row - 1][column] for row, column in limit.numbers},
+                    origins[row - 1][column],
+                    {origins[row - 1][column] for row, column in limit.reasons} | reasons,
+                )
+            )
+    return limits, unread
+
+
+def _python_limits(source: str, rows: set[int]) -> tuple[dict[int, bool], list[int]]:
+    """Map changed limits to their explanations and name the changed strings not read."""
+    limits, unread = _read(source)
+    findings: dict[int, bool] = {}
+    for numbers, expression, reasons in limits:
+        explained = {row for row, _ in reasons}
+        for line in ({row for row, _ in numbers} & rows) or ({expression[0]} & rows):
+            findings[line] = line in explained and findings.get(line, True)
+    return findings, sorted({span[0] for span in unread if rows.intersection(span)})
 
 
 def check(root: Path, base: str) -> int:
     """Check both languages and return one for violations, zero for clean changes."""
     results: dict[str, dict[int, bool]] = {}
+    unread: list[tuple[str, int]] = []
     pages = {}
-    for path, rows in changed_tests(root, base).items():
+    for path, rows in sorted(changed_tests(root, base).items()):
         source = (root / path).read_text(encoding="utf-8-sig")
         if path.endswith(".py"):
-            results[path] = _python_limits(source, rows)
+            results[path], strings = _python_limits(source, rows)
+            unread += [(path, line) for line in strings]
         else:
             pages[path] = [source, sorted(rows)]
     if pages:
@@ -282,7 +371,11 @@ def check(root: Path, base: str) -> int:
                 helper = "time_limit" if path.endswith(".py") else "hostTime"
                 print(f"{path}:{line}: use {helper}() for this test limit")
                 failures += 1
-    print(f"{failures} unscaled limits, {exceptions} explained expiries")
+    for path, line in unread:
+        print(f"{path}:{line}: a program in this string could not be read")
+    print(
+        f"{failures} unscaled limits, {exceptions} explained expiries, {len(unread)} programs not read"
+    )
     return int(bool(failures))
 
 

@@ -68,7 +68,7 @@ function inspect(path, source, changed) {
       if (/^(it|test|describe)(\.|\(|$)/.test(name) && args.length >= 3) {
         limit(args.at(-1));
       }
-      if (/^(before|after)(All|Each)$/.test(name)) limit(args[1]);
+      if (/^(test\.)?(before|after)(All|Each)$/.test(name)) limit(args[1]);
       if (/^(test|jest|vi)\.setTimeout$/.test(name) ||
           /\.(setDefaultTimeout|setDefaultNavigationTimeout)$/.test(name)) {
         limit(args.at(-1));
