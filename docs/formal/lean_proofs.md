@@ -8,7 +8,7 @@
 
 # Lean proofs of the arithmetic kernels
 
-`formal/lean/` is a Lake project pinned to Lean 4.36.0 (`formal/lean/lean-toolchain`). It uses
+`formal/lean/` is a Lake project pinned to Lean 4.37.1 (`formal/lean/lean-toolchain`). It uses
 Lean's core library only. The `lean-proofs` job of `ci.yml` builds it with warnings refused
 (`lake build --wfail`), re-checks every declaration with the bundled `leanchecker`, and the build
 gate requires the job. Locally:

@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-`formal/lean/` is a Lake project with Lean 4.36.0, and the `lean-proofs` job of `ci.yml` builds it with
+`formal/lean/` is a Lake project with Lean 4.37.1, and the `lean-proofs` job of `ci.yml` builds it with
 warnings refused and re-checks every declaration with the bundled `leanchecker`; the build gate requires the
 job. `SCNeuroCore.Saturate` proves that `compiler.function_units.saturate` stays in the signed range of its
 width, keeps an in-range value, is idempotent and preserves order; `SCNeuroCore.ShiftRound` proves that the

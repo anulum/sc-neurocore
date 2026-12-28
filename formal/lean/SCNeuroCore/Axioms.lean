@@ -24,15 +24,15 @@ axiom of its own. A `sorry` would add `sorryAx` and a `native_decide` would add
 `Lean.ofReduceBool`, so either change breaks the build.
 -/
 
-/-- info: 'SCNeuroCore.Bitstream.ones_le_length' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Bitstream.ones_le_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Bitstream.ones_le_length
 
-/-- info: 'SCNeuroCore.Bitstream.ones_and_le_left' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Bitstream.ones_and_le_left' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Bitstream.ones_and_le_left
 
-/-- info: 'SCNeuroCore.Bitstream.ones_and_le_right' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Bitstream.ones_and_le_right' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Bitstream.ones_and_le_right
 
@@ -44,31 +44,31 @@ axiom of its own. A `sorry` would add `sorryAx` and a `native_decide` would add
 #guard_msgs in
 #print axioms SCNeuroCore.Bitstream.ones_and_frechet
 
-/-- info: 'SCNeuroCore.Bitstream.ones_mux' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Bitstream.ones_mux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Bitstream.ones_mux
 
-/-- info: 'SCNeuroCore.Saturate.high_nonneg' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.high_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.high_nonneg
 
-/-- info: 'SCNeuroCore.Saturate.low_le_saturate' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.low_le_saturate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.low_le_saturate
 
-/-- info: 'SCNeuroCore.Saturate.saturate_le_high' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.saturate_le_high' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.saturate_le_high
 
-/-- info: 'SCNeuroCore.Saturate.saturate_of_mem' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.saturate_of_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.saturate_of_mem
 
-/-- info: 'SCNeuroCore.Saturate.saturate_saturate' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.saturate_saturate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.saturate_saturate
 
-/-- info: 'SCNeuroCore.Saturate.saturate_mono' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'SCNeuroCore.Saturate.saturate_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SCNeuroCore.Saturate.saturate_mono
 
@@ -116,11 +116,11 @@ axiom of its own. A `sorry` would add `sorryAx` and a `native_decide` would add
 #guard_msgs in
 #print axioms safe_transition_halt_deasserted
 
-/-- info: 'sc_precision_numerator_bound' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'sc_precision_numerator_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms sc_precision_numerator_bound
 
-/-- info: 'sc_add_preserves_range' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'sc_add_preserves_range' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms sc_add_preserves_range
 

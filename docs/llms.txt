@@ -309,7 +309,7 @@
 - [Zynq UltraScale+ Target](https://anulum.github.io/sc-neurocore/hardware/ultrascale_plus/): SC-NeuroCore now has an explicit Zynq UltraScale+ MPSoC target contract for the SystemVerilog emitter and Vivado project generator.
 - [Vivado CI Gates](https://anulum.github.io/sc-neurocore/hardware/vivado_ci_gates/): The default local and GitHub-hosted test lanes do not require Vivado.
 - [Timing-Aware Formal Properties](https://anulum.github.io/sc-neurocore/formal/timing_aware_properties/): SC-NeuroCore now carries a timing-aware formal framework for FPGA control loops.
-- [Lean Proofs of the Arithmetic Kernels](https://anulum.github.io/sc-neurocore/formal/lean_proofs/): formal/lean/ is a Lake project pinned to Lean 4.36.0 (formal/lean/lean-toolchain).
+- [Lean Proofs of the Arithmetic Kernels](https://anulum.github.io/sc-neurocore/formal/lean_proofs/): formal/lean/ is a Lake project pinned to Lean 4.37.1 (formal/lean/lean-toolchain).
 - [Miri and Kani on the Core Engine](https://anulum.github.io/sc-neurocore/formal/rust_verification/): crates/core_engine is the C-FFI surface that Python (sc_neurocore._native.core_engine_bridge) and Go call for stochastic-computing arithmetic.
 
 ## Explanation
