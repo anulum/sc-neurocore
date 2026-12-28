@@ -10,6 +10,7 @@ import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { freshUuid } from "../freshUuid";
 import { askedNow } from "../personAtPage";
 import { authHeaders, json } from "./http";
+import { sha256Hex } from "../sha256Hex";
 
 /** Format of an uploaded source or saved recording. */
 export type RecordingFormat = "npy" | "wav" | "csv" | "legacy-rle" | "sc-codec" | "slog" | "nwb" | "aedat2" | "aedat31" | "tabular_dvs" | "aedat4" | "nmnist" | "prophesee_raw" | "prophesee_hdf5";
@@ -308,16 +309,6 @@ export async function loadRecordingCatalogue(signal: AbortSignal): Promise<Recor
 }
 
 /**
- * Convert a SHA-256 result to the canonical lowercase wire representation.
- *
- * @param buffer - Raw digest bytes.
- * @returns The digest as lowercase hexadecimal.
- */
-function hex(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, "0")).join("");
-}
-
-/**
  * Stage a recording with one acknowledged chunk in flight at a time.
  *
  * @param file - Local recording selected by the operator.
@@ -337,7 +328,7 @@ export async function stageRecording(
   if (file.size <= 0 || file.size > catalogue.max_bytes) {
     throw new Error("Recording size exceeds the upload limit.");
   }
-  const sha256 = hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+  const sha256 = await sha256Hex(await file.arrayBuffer());
   signal.throwIfAborted();
   const source = { kind, size: file.size, sha256 };
   const headers = authHeaders();

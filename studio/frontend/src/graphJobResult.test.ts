@@ -9,7 +9,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { GRAPH_RESULT_MAX_BYTES, parseGraphJobResult } from "./graphJobResult";
-import { graphBytesSha256, parseGraphJob, type GraphJob } from "./graphJobs";
+import { parseGraphJob, type GraphJob } from "./graphJobs";
+import { sha256Hex } from "./sha256Hex";
 
 /** Inspect a JSON container while retaining unknown field types. */
 function container(value: unknown): Record<string, unknown> {
@@ -27,7 +28,7 @@ async function sample(): Promise<{ text: string; bytes: Uint8Array<ArrayBuffer>;
 /** Rebind only byte custody so schema tests must reach the scientific contract. */
 async function rebound(job: GraphJob, bytes: Uint8Array<ArrayBuffer>): Promise<GraphJob> {
   if (job.result === null) throw new Error("Missing native result receipt");
-  return { ...job, result: { ...job.result, result_size_bytes: bytes.length, result_sha256: await graphBytesSha256(bytes) } };
+  return { ...job, result: { ...job.result, result_size_bytes: bytes.length, result_sha256: await sha256Hex(bytes) } };
 }
 
 it("reads the complete real artifact without replacing its selected backend or dropping populations", async () => {

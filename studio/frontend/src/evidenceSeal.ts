@@ -25,6 +25,7 @@
  */
 
 import { at } from "./arrayAt";
+import { sha256Hex } from "./sha256Hex";
 
 /** Contract version of the canonical form. */
 export const EVIDENCE_SEAL_SCHEMA_VERSION = "studio.evidence-seal.v1" as const;
@@ -73,27 +74,13 @@ export function canonicalSealText(value: unknown): string {
 /**
  * Return the SHA-256 hex digest of the canonical form of `value`.
  *
- * Requires Web Crypto, which the Studio frontend already depends on for cart
- * digests.
- *
  * @param value - The value to seal.
  * @returns Its SHA-256 digest as lower-case hex.
- * @throws {EvidenceSealError} When the value cannot be sealed, or when Web
- *   Crypto is unavailable.
+ * @throws {EvidenceSealError} When the value cannot be sealed.
+ * @throws {Error} When the browser computes no digests for this page.
  */
 export async function sealSha256(value: unknown): Promise<string> {
-  const data = new TextEncoder().encode(canonicalSealText(value));
-  // The DOM types declare `crypto.subtle` as always present. It is not: a page
-  // served over plain HTTP is not a secure context and has no SubtleCrypto at
-  // all, which is exactly when a silent wrong digest would be worst.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (!globalThis.crypto?.subtle) {
-    throw new EvidenceSealError("Web Crypto SHA-256 is required for evidence seals");
-  }
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  return await sha256Hex(new TextEncoder().encode(canonicalSealText(value)));
 }
 
 /**

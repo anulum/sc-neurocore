@@ -39,6 +39,8 @@ const apiPort = configuredPort("SC_NEUROCORE_STUDIO_EXPORT_API_PORT", 18_002);
 const uiPort = configuredPort("SC_NEUROCORE_STUDIO_EXPORT_UI_PORT", 15_176);
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const uiOrigin = `http://127.0.0.1:${uiPort}`;
+// The page as another machine opens it over plain http. The service takes work only from the addresses it is given.
+const distantOrigin = `http://192.0.2.1:${uiPort}`;
 const auditLogPath = process.env.SC_NEUROCORE_STUDIO_EXPORT_AUDIT_LOG_PATH
   ?? join(browserRunFolder(), "audit.jsonl");
 
@@ -71,8 +73,8 @@ export default defineConfig({
       env: {
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
         SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(browserRunFolder(), "projects"),
-        SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
-        SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
+        SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin, distantOrigin].join(","),
+        SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin, distantOrigin].join(","),
         SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
       },
       reuseExistingServer: false,

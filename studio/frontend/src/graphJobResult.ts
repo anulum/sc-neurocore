@@ -8,8 +8,9 @@
 
 import type { GraphExecutionBlock, GraphPopulationResult, GraphProjectionTopology, GraphSimResult, MetricContract } from "./api/types";
 import { canonicalSealText } from "./evidenceSeal";
-import { graphBytesSha256, type GraphJob } from "./graphJobs";
+import type { GraphJob } from "./graphJobs";
 import { parseStudioJson } from "./studioJson";
+import { sha256Hex } from "./sha256Hex";
 
 /** A complete successful result, distinct from an admission or a compact receipt. */
 export type GraphJobSimulationResult = Required<Omit<GraphSimResult, "errors">> & { success: true };
@@ -227,7 +228,7 @@ export async function parseGraphJobResult(bytes: Uint8Array<ArrayBuffer>, job: G
   const graphSha = job.admission.graph_sha256;
   const captured = bytes.slice();
   if (captured.length === 0 || captured.length > GRAPH_RESULT_MAX_BYTES || captured.length !== receipt.result_size_bytes
-    || await graphBytesSha256(captured) !== receipt.result_sha256) throw new Error("Graph result bytes do not match their receipt.");
+    || await sha256Hex(captured) !== receipt.result_sha256) throw new Error("Graph result bytes do not match their receipt.");
   const value: unknown = parseStudioJson(new TextDecoder("utf-8", { fatal: true }).decode(captured));
   if (!complete(value) || value.spec.graph_sha256 !== graphSha || receipt.graph_sha256 !== graphSha
     || value.n_steps !== receipt.n_steps || value.n_total !== receipt.n_total || value.n_spikes !== receipt.n_spikes) {

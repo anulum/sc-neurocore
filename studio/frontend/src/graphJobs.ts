@@ -9,6 +9,7 @@
 import { parseStudioJobRecord } from "./analysisJobRecordValidation";
 import type { StudioJobRecord } from "./api/types";
 import { sealSha256 } from "./evidenceSeal";
+import { sha256Hex } from "./sha256Hex";
 
 /** Server-resolved asynchronous identity of one exact, independently sealed request. */
 export interface GraphJobValidation {
@@ -86,17 +87,6 @@ function count(value: unknown): value is number {
 }
 
 /**
- * Hash complete bytes, preserving their encoding rather than reserializing JSON.
- *
- * @param bytes - Caller-owned bytes to verify.
- * @returns Lower-case SHA-256; unavailable Web Crypto rejects the operation.
- */
-export async function graphBytesSha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const hashed = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(hashed), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/**
  * Verify the server preview against the exact request sent by this caller.
  *
  * The maintained cross-runtime seal handles Python/JavaScript number rendering.
@@ -121,7 +111,7 @@ export async function parseGraphJobValidation(value: unknown, request: unknown):
     projected_neuron_steps: value.projected_neuron_steps, n_steps: value.n_steps, n_neurons: value.n_neurons,
   };
   if (await sealSha256(request) !== checked.request_seal_sha256
-    || await graphBytesSha256(new TextEncoder().encode(`${checked.request_sha256}:${checked.graph_sha256}`)) !== checked.submission_sha256) {
+    || await sha256Hex(new TextEncoder().encode(`${checked.request_sha256}:${checked.graph_sha256}`)) !== checked.submission_sha256) {
     throw new Error("Graph validation does not match the submitted request.");
   }
   return checked;
@@ -187,7 +177,7 @@ export async function parseGraphJob(value: unknown, owner: string, expectedId?: 
   }
   const job: GraphJob = { ...base.value, workspace: value.workspace,
     experiment_sha256: value.experiment_sha256, admission, result };
-  if (await graphBytesSha256(new TextEncoder().encode(`${admission.request_sha256}:${admission.graph_sha256}`)) !== job.experiment_sha256) {
+  if (await sha256Hex(new TextEncoder().encode(`${admission.request_sha256}:${admission.graph_sha256}`)) !== job.experiment_sha256) {
     throw new Error("Graph job submission digest is inconsistent.");
   }
   return job;

@@ -88,6 +88,13 @@ An origin includes scheme, host and port. `localhost`, `127.0.0.1`, another
 port, another browser profile and the native desktop profile can have different
 session lists. Confirm the origin and configured project root first.
 
+A browser computes checksums only for a page that came over HTTPS or from the
+same computer. On a page that came over plain HTTP from another computer, jobs
+of a network, imports of recordings, checked downloads and the evidence cart
+end with a sentence that says so. The service takes work only from the pages
+whose addresses its operator lists in `SC_NEUROCORE_STUDIO_CORS_ORIGINS`, so
+the address of such a page has to be there too.
+
 ## Choose an export
 
 | Export | Use it for | Interpretation |

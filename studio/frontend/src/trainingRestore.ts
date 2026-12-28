@@ -23,6 +23,7 @@
  */
 
 import type { TrainingWeightRestorePlan } from "./api/client";
+import { sha256Hex } from "./sha256Hex";
 
 /** What a verification found: both digests, the size, and when it ran. */
 export interface TrainingWeightRestoreVerification {
@@ -61,11 +62,7 @@ export interface TrainingWeightRestoreVerificationManifest {
  * @returns The digest, as lowercase hexadecimal.
  */
 export async function sha256Blob(blob: Blob): Promise<string> {
-  const bytes = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  return await sha256Hex(await blob.arrayBuffer());
 }
 
 /**

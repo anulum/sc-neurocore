@@ -9,6 +9,7 @@
 import { HOST_API_PROTOCOL, HOST_OPERATIONS, type HostApiRequest, type HostArtifact,
   type HostJob, type HostJson, type HostOperation } from "./hostApiTypes";
 import { resolveHostOrigin } from "./hostOrigin";
+import { sha256Hex } from "./sha256Hex";
 
 /** Authored client refusal that never contains backend diagnostics. */
 export class HostApiRefusal extends Error {}
@@ -158,8 +159,7 @@ async function integrity(bytes: Uint8Array<ArrayBuffer>, digest: unknown, size: 
   if (typeof digest !== "string" || DIGEST.exec(digest)?.[0] !== digest || size !== bytes.length || bytes.length > limit) {
     throw new HostApiRefusal("Runtime artefact size or digest is invalid.");
   }
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  if (`sha256:${Array.from(hash, (item) => item.toString(16).padStart(2, "0")).join("")}` !== digest) {
+  if (`sha256:${await sha256Hex(bytes)}` !== digest) {
     throw new HostApiRefusal("Runtime artefact integrity check failed.");
   }
 }
@@ -171,8 +171,7 @@ async function integrity(bytes: Uint8Array<ArrayBuffer>, digest: unknown, size: 
  * @returns SHA-256 of its UTF-8 bytes.
  */
 export async function hostedTextDigest(text: string): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  return `sha256:${Array.from(hash, (item) => item.toString(16).padStart(2, "0")).join("")}`;
+  return `sha256:${await sha256Hex(new TextEncoder().encode(text))}`;
 }
 
 /**

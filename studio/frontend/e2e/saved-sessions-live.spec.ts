@@ -128,7 +128,7 @@ test("the list of an earlier release opens in full, and what cannot be read stay
   await expect(page.getByTestId("slider-I")).toHaveValue("14");
 });
 
-test("a page that came over plain http from another machine opens, saves a session and opens it again", async ({ playwright, baseURL }) => {
+test("a page that came over plain http from another machine opens, keeps its sessions and says why it seals no evidence", async ({ playwright, baseURL }) => {
   if (baseURL === undefined) throw new Error("The configuration names no address of the page.");
   // An address kept for documentation, brought to this service: a browser takes 127.0.0.1 for secure.
   const browser = await playwright.chromium.launch({ args: ["--host-resolver-rules=MAP 192.0.2.1 127.0.0.1"] });
@@ -143,5 +143,14 @@ test("a page that came over plain http from another machine opens, saves a sessi
     await sessions(page).first().click();
     await expect(sessions(page)).toHaveText(["from afar"]);
     await expect(page.getByTestId("slider-I")).toHaveValue("16");
+
+    // The opened session is run by itself first; the analysis after it puts its result into the cart.
+    const next = page.getByRole("button", { name: "Run next guided step", exact: true });
+    await expect(next).toContainText("Run f-I analysis");
+    await next.click();
+    const cart = page.getByTestId("evidence-cart-strip");
+    await expect(cart).toContainText("1 artefact");
+    await cart.getByRole("button", { name: "Export cart", exact: true }).click();
+    await expect(cart).toContainText("This needs a checksum, which the browser computes only for a page that came over https or from this machine.");
   } finally { await browser.close(); }
 });
