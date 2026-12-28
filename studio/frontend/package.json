@@ -10,7 +10,6 @@
     "test:browser-run-folder": "node --test --experimental-test-coverage --test-coverage-include=**/e2e/browserRunFolder.ts --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 e2e/browserRunFolder.node-test.ts",
     "test:accessibility-baseline": "node --test --experimental-test-coverage --test-coverage-include=**/e2e/accessibilityBaseline.ts --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 e2e/accessibilityBaseline.node-test.ts",
     "test:compiler-coverage": "vitest run --config vitest.compiler.config.ts",
-    "test:e2e": "playwright test && npm run test:federation",
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
     "test:e2e:export": "npm run build && playwright test --config playwright.export.config.ts",
     "test:e2e:graph": "npm run build && playwright test --config playwright.graph.config.ts",

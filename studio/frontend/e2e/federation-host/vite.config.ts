@@ -39,5 +39,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5185,
     strictPort: true,
+    // The panel asks the origin of the page it stands in, so the host hands these requests on to the service of the test.
+    proxy: { "/api": { target: "http://127.0.0.1:5186", changeOrigin: true } },
   },
 });

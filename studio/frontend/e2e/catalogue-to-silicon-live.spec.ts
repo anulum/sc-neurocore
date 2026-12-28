@@ -9,6 +9,7 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 /** A scientific class and its real catalogue representative. */
 interface ClassRepresentative {
@@ -23,7 +24,8 @@ interface ModelContract {
 }
 
 import type {
-  CompileResponse, ModelCosimReport, ReplayPack, SiliconTerminalResult, SimulateResponse,
+  CompileResponse, ModelCosimReport, MultiTargetResult, ReplayPack, SiliconTerminalResult, SimulateResponse,
+  StudioEvidenceBundleResponse,
 } from "../src/api/client";
 import { hostTime } from "../src/hostTime";
 
@@ -704,4 +706,37 @@ test("a package pin shortage keeps the failed job and retries the same RTL on EC
   await expect(summary).toContainText(`Routed design: ${routed.artifacts.routed_design_sha256?.slice(0, 12)}`);
   await expect(summary).not.toContainText(diagnosis);
   await expect(next).toContainText("Export evidence");
+});
+
+test("one design is compared across all targets, and its evidence is saved as the service made it", async ({ page }) => {
+  await openLiveStudio(page);
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  await page.getByRole("button", { name: "Generate RTL", exact: true }).click();
+  await page.getByRole("tab", { name: "FPGA synthesis", exact: true }).click();
+  const panel = page.getByRole("tabpanel", { name: "FPGA synthesis", exact: true });
+  const compared = page.waitForResponse((reply) =>
+    new URL(reply.url()).pathname === "/api/synth/multi-target" && reply.request().method() === "POST");
+  await panel.getByRole("button", { name: "All Targets", exact: true }).click();
+  const answer = await compared;
+  expect(answer.ok(), await answer.text()).toBe(true);
+  const { targets } = await answer.json() as MultiTargetResult;
+  expect(Object.keys(targets).length).toBeGreaterThan(1);
+  await expect(panel.getByText("Target provenance matrix", { exact: true })).toBeVisible();
+  const matrix = panel.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "PnR", exact: true }) });
+  for (const [target, { success, error, target_provenance: provenance }] of Object.entries(targets)) {
+    expect(success, error ?? target).toBe(true);
+    const row = matrix.getByRole("row").filter({ has: page.getByRole("cell", { name: target.toUpperCase(), exact: true }) });
+    await expect(row.getByRole("cell").nth(1)).toHaveText(provenance.device ?? "none");
+  }
+
+  const made = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/studio/evidence/bundle");
+  await panel.getByRole("button", { name: "Export synthesis evidence bundle", exact: true }).click();
+  const bundle = await (await made).json() as StudioEvidenceBundleResponse;
+  await expect(panel).toContainText(`bundle ${bundle.bundle_id}`);
+  const file = bundle.artifacts.find(({ relative_path: path }) => path.endsWith("/synthesis/multi-target-evidence.json"));
+  if (file === undefined) throw new Error("The bundle has no evidence of the comparison.");
+  const saving = page.waitForEvent("download");
+  await panel.getByRole("button", { name: `Download synthesis evidence artefact ${file.relative_path}`, exact: true }).click();
+  const bytes = await readFile(await (await saving).path());
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256);
 });

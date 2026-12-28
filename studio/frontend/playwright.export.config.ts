@@ -47,7 +47,7 @@ const auditLogPath = process.env.SC_NEUROCORE_STUDIO_EXPORT_AUDIT_LOG_PATH
 // `test:e2e:export` script does.
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["experiment-export-live.spec.ts", "codegen-copy-live.spec.ts", "share-link-live.spec.ts", "saved-sessions-live.spec.ts", "operator-readiness-live.spec.ts", "sign-out-live.spec.ts", "experiment-examples-live.spec.ts", "outdated-results-live.spec.ts"],
+  testMatch: ["experiment-export-live.spec.ts", "codegen-copy-live.spec.ts", "share-link-live.spec.ts", "saved-sessions-live.spec.ts", "operator-readiness-live.spec.ts", "sign-out-live.spec.ts", "admin-panel-live.spec.ts", "experiment-examples-live.spec.ts", "outdated-results-live.spec.ts"],
   // A shared workstation can be heavily loaded; the budget is for the
   // boundary, not for the host's spare capacity.
   timeout: hostTime(900_000),

@@ -25,7 +25,6 @@ export const frontendCoverageScope = {
     "**/*.d.{ts,mts,cts}",
     "eslint.config.js",
     "eslint.measure.js",
-    "playwright.config.ts",
     "playwright.event.config.ts",
     "playwright.export.config.ts",
     "playwright.federation.config.ts",

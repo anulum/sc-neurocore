@@ -62,7 +62,14 @@ function send(response: ServerResponse, body: unknown, status = 200): void {
   response.end(JSON.stringify(body));
 }
 
-/** Respond to a browser recording session and keep its original request payloads. */
+/**
+ * Respond to a browser recording session and keep its original request payloads.
+ *
+ * The service of these cases is invented: it answers in the documented form with receipts of event recordings. A real
+ * one reads these formats only with `spike_format_bridge` installed, and no test environment of this repository has it.
+ * `RecordingsPanel.integration.test.tsx` runs the same panel against the real service with the formats that it reads
+ * without that package.
+ */
 function route(request: RequestLog, response: ServerResponse): void {
   const path = request.path.split("?")[0];
   if (path === recordings + "/catalogue") {

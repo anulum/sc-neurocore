@@ -101,5 +101,3 @@ def test_the_configuration_times_the_built_bundle_and_nothing_else() -> None:
     assert "npm run preview --" in config
     assert "npm run dev" not in config
     assert "sc_neurocore.studio.app:create_app" in config
-    default = (FRONTEND / "playwright.config.ts").read_text(encoding="utf-8")
-    assert '"render-timing-live.spec.ts",' in default

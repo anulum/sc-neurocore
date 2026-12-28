@@ -8,6 +8,13 @@
 
 import { expect, test } from "@playwright/test";
 
+import { ownService, type OwnService } from "./ownService";
+
+let service: OwnService;
+
+test.beforeEach(async () => { service = await ownService("http://127.0.0.1:5186", "http://127.0.0.1:5185"); });
+test.afterEach(async () => { await service.end(); });
+
 test("the built remote loads its production panel through a real federation host", async ({ page }) => {
   const pageErrors: string[] = [];
   const remoteResponses: { path: string; status: number }[] = [];
@@ -19,20 +26,6 @@ test("the built remote loads its production panel through a real federation host
       remoteResponses.push({ path: url.pathname, status: response.status() });
     }
   });
-  let librariesRestored = false;
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (librariesRestored && (path === "/api/models" || path === "/api/presets")) {
-      await route.fulfill({ contentType: "application/json", json: [], status: 200 });
-      return;
-    }
-    await route.fulfill({
-      contentType: "application/json",
-      json: { detail: "The federation contract host has no Studio backend." },
-      status: 503,
-    });
-  });
-
   await page.goto("/");
 
   await expect(page.locator("#root")).toHaveAttribute("data-federation-status", "loaded");
@@ -45,11 +38,13 @@ test("the built remote loads its production panel through a real federation host
   const presetRetry = page.getByRole("button", { name: "Retry experiment library", exact: true });
   await expect(modelRetry).toBeVisible();
   await expect(presetRetry).toBeVisible();
-  librariesRestored = true;
+  // The service was away until now.
+  await service.start();
   await modelRetry.click();
   await presetRetry.click();
   await expect(modelRetry).toHaveCount(0);
   await expect(presetRetry).toHaveCount(0);
+  await expect(page.getByText(/^\d+\/[1-9]\d* models$/)).toBeVisible();
   expect(pageErrors).toEqual([]);
   expect(remoteResponses).toContainEqual({
     path: "/studios/sc-neurocore/remoteEntry.js",

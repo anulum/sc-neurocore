@@ -8,15 +8,15 @@
 
 """Guard that every live Studio browser spec is run by a hosted workflow, and the event suite with its environment.
 
-Each ``studio/frontend/e2e/*-live.spec.ts`` needs a real backend, so the mocked
-default Playwright run ignores it and a dedicated configuration selects it. Three
-of them were selected by a configuration no workflow ran, or left out of the file
-list of the step that ran it, so no hosted run had ever executed them. These cases
-read every workflow's Playwright invocations, resolve each configuration's
-``testMatch`` and ``testIgnore`` and the step's own file list. They fail when a
-live spec runs under no configuration that starts its backend, when the mocked
-default run selects one, and when the event suite runs without the fresh root and
-the repository root on ``PYTHONPATH`` that its server needs.
+Each ``studio/frontend/e2e/*-live.spec.ts`` needs a real backend, which the
+configuration that selects it, or the spec itself, starts. Three of them were
+selected by a configuration no workflow ran, or left out of the file list of the
+step that ran it, so no hosted run had ever executed them. These cases read every
+workflow's Playwright invocations, resolve each configuration's ``testMatch`` and
+``testIgnore`` and the step's own file list. They fail when no workflow runs a
+live spec, when a run names no configuration, and when the event suite runs
+without the fresh root and the repository root on ``PYTHONPATH`` that its server
+needs.
 """
 
 from __future__ import annotations
@@ -32,13 +32,13 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "studio" / "frontend"
 E2E = FRONTEND / "e2e"
 WORKFLOWS = ROOT / ".github" / "workflows"
-DEFAULT_CONFIG = "playwright.config.ts"
 EVENT_CONFIG = "playwright.event.config.ts"
 
 
@@ -95,13 +95,13 @@ def _invocations(command: str, depth: int = 0) -> list[tuple[str, ...]]:
 
 
 def _config(args: tuple[str, ...]) -> str:
-    """Read either spelling of the Playwright configuration option."""
+    """Read either spelling of the Playwright configuration option, which every run has to give."""
     for index, word in enumerate(args):
         if word == "--config":
             return args[index + 1]
         if word.startswith("--config="):
             return word.split("=", 1)[1]
-    return DEFAULT_CONFIG
+    raise AssertionError(f"a Playwright run names no configuration: {args}")
 
 
 def specs_of(command: str) -> set[tuple[str, str]]:
@@ -180,29 +180,21 @@ def test_npm_forwards_each_built_browser_filter() -> None:
         assert specs_of(command) == {("playwright.live.config.ts", name)}
 
 
-def test_the_mocked_default_run_ignores_every_live_spec() -> None:
-    """A live spec needs a real backend, so the mocked default configuration must not select it."""
-    live = _live_specs()
-    assert live, "no live spec found"
-    selected = sorted(live & selected_specs(DEFAULT_CONFIG))
-    assert not selected, f"live specs the mocked default run selects: {selected}"
-
-
-def test_the_mocked_default_run_ignores_every_installed_spec() -> None:
-    """An installed spec belongs with real package profiles, outside the mocked run."""
-    installed = selected_specs("playwright.installed.config.ts")
-    assert "nir-installed.spec.ts" in installed
-    selected = sorted(installed & selected_specs(DEFAULT_CONFIG))
-    assert not selected, f"installed specs the mocked default run selects: {selected}"
+def test_a_run_that_names_no_configuration_is_refused() -> None:
+    """Without a configuration Playwright would take every spec and start no backend for any."""
+    assert not (FRONTEND / "playwright.config.ts").exists()
+    with pytest.raises(AssertionError, match="names no configuration"):
+        specs_of("npx playwright test equation-ir-live.spec.ts")
 
 
 def test_every_live_spec_runs_in_a_hosted_workflow() -> None:
-    """Each live spec runs in some workflow step under a configuration that starts its backend."""
+    """Each live spec runs in some workflow step."""
     pairs = run_specs()
-    run = {spec for config, spec in pairs if config != DEFAULT_CONFIG}
     assert ("playwright.live.config.ts", "benchmark-contribution-live.spec.ts") in pairs
-    missing = sorted(_live_specs() - run)
-    assert not missing, f"live specs no hosted workflow runs against a backend: {missing}"
+    live = _live_specs()
+    assert live, "no live spec found"
+    missing = sorted(live - {spec for _config_name, spec in pairs})
+    assert not missing, f"live specs no hosted workflow runs: {missing}"
 
 
 def test_the_event_suite_runs_with_its_root_and_the_repository_on_pythonpath() -> None:

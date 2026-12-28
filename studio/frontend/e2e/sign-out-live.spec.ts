@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { scanAccessibility } from "./accessibilityScan";
+import { signIn } from "./signIn";
 
 // The test uses disposable credentials and keeps authentication response bodies out of traces.
 test.use({ trace: "off" });
@@ -29,21 +30,8 @@ test.afterAll(async () => { await stopServer?.(); });
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto(`${server.origin}/studios/sc-neurocore/`);
-  await signIn(page);
+  await signIn(page, "alice", password);
 });
-
-/**
- * Sign in with a disposable account and wait for the session.
- *
- * @param page - The built workbench.
- * @param person - The account.
- */
-async function signIn(page: Page, person = "alice"): Promise<void> {
-  await page.getByLabel("Studio username", { exact: true }).fill(person);
-  await page.getByLabel("Studio password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Login browser session" }).click();
-  await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
-}
 
 /**
  * Say whether a text is shown whole, not cut at the end of its line or below its box.
@@ -231,7 +219,7 @@ test("an imported trace goes with its person, also one whose answer comes while 
   expect(await importedPoints(page)).toBe(0);
 
   // The next person sees their own run, also when it is drawn again.
-  await signIn(page, "bob");
+  await signIn(page, "bob", password);
   await page.getByRole("group", { name: "Simulate" }).getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
   expect(await importedPoints(page)).toBe(0);
@@ -287,7 +275,7 @@ test("a saved project waits for the person who signs in again", async ({ page })
   await dialog.getByRole("button", { name: "Save and sign out" }).click();
   await expectFreshPage(page, before);
 
-  await signIn(page);
+  await signIn(page, "alice", password);
   await page.getByRole("button", { name: "Refresh projects" }).click();
   await page.getByRole("button", { name: "Open project left-behind r1", exact: true }).click();
   await expect(runLength(page)).toHaveValue(after);
@@ -320,7 +308,7 @@ test("the header shows the whole name of an account", async ({ browser, page }) 
   try {
     await other.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
     await other.goto(`${server.origin}/studios/sc-neurocore/`);
-    await signIn(other, "second-shift");
+    await signIn(other, "second-shift", password);
     const shown = other.getByText(name, { exact: true }).first();
     await expect(shown).toBeVisible();
     expect(await shownWhole(shown)).toBe(true);

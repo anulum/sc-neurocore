@@ -13,39 +13,33 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
-/** The quoted spec file names a config's source lists in one array property. */
-function listed(config: string, property: "testIgnore" | "testMatch"): string[] {
+/** The quoted spec file names that a config's source selects. */
+function selected(config: string): string[] {
   const source = readFileSync(join(ROOT, config), "utf8");
-  const start = source.indexOf(`${property}:`);
+  const start = source.indexOf("testMatch:");
   if (start < 0) return [];
   const rest = source.slice(start);
-  const end = rest.startsWith(`${property}: [`) ? rest.indexOf("]") : rest.indexOf("\n");
+  const end = rest.startsWith("testMatch: [") ? rest.indexOf("]") : rest.indexOf("\n");
   return [...rest.slice(0, end).matchAll(/"([\w.-]+\.spec\.ts)"/g)].map((match) => match[1] ?? "");
 }
 
 describe("browser spec configuration", () => {
   const specs = readdirSync(join(ROOT, "e2e")).filter((name) => name.endsWith(".spec.ts"));
-  const liveSpecs = specs.filter((name) => name.endsWith("-live.spec.ts"));
-  const liveConfigs = readdirSync(ROOT).filter(
-    (name) => /^playwright\..+\.config\.ts$/.test(name),
-  );
+  const configs = readdirSync(ROOT).filter((name) => name.startsWith("playwright."));
 
-  it("keeps every live-backend spec out of the mocked default run", () => {
-    // Three live training specs once ran in the mocked run, where no backend
-    // can serve them, and failed there on every run.
-    const ignored = new Set(listed("playwright.config.ts", "testIgnore"));
-    expect(liveSpecs.length).toBeGreaterThan(10);
-    expect(liveSpecs.filter((name) => !ignored.has(name))).toEqual([]);
+  it("has no config that a run without a named one would take", () => {
+    expect(configs.length).toBeGreaterThan(5);
+    expect(configs.filter((name) => !/^playwright\.[a-z]+\.config\.ts$/.test(name))).toEqual([]);
   });
 
-  it("runs every live-backend spec under a config that starts its backend", () => {
-    const matched = new Set(liveConfigs.flatMap((config) => listed(config, "testMatch")));
-    expect(liveSpecs.filter((name) => !matched.has(name))).toEqual([]);
+  it("runs every spec under a config that starts what it needs", () => {
+    const matched = new Set(configs.flatMap((config) => selected(config)));
+    expect(specs.length).toBeGreaterThan(10);
+    expect(specs.filter((name) => !matched.has(name))).toEqual([]);
   });
 
-  it("ignores only specs that exist", () => {
+  it("selects only specs that exist", () => {
     const present = new Set(specs);
-    expect(listed("playwright.config.ts", "testIgnore").filter((name) => !present.has(name)))
-      .toEqual([]);
+    expect(configs.flatMap((config) => selected(config)).filter((name) => !present.has(name))).toEqual([]);
   });
 });

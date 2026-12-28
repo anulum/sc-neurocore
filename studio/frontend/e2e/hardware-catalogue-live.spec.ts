@@ -6,16 +6,14 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Live hardware catalogue discovery and workbench selection
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 import type { HardwareCatalogueResponse } from "../src/hardwareCatalogueTypes";
-import { serviceJobSeconds } from "../src/hostTime";
+import { answers, ended, ownService } from "./ownService";
 
 /**
  * Ask the system for a port that nothing uses.
@@ -42,41 +40,18 @@ async function freePort(): Promise<number> {
 async function ownStudio(): Promise<{
   page: string; stopService: () => Promise<void>; startService: () => Promise<void>; end: () => Promise<void>;
 }> {
-  const files = await mkdtemp(join(tmpdir(), "sc-neurocore-own-studio-"));
   const api = `http://127.0.0.1:${String(await freePort())}`, ui = `http://127.0.0.1:${String(await freePort())}`;
-  const answers = async (address: string) => {
-    await expect.poll(() => fetch(address).then((answer) => answer.status, () => 0)).toBe(200);
-  };
-  const ended = async (child: ChildProcess) => {
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const exit = once(child, "exit");
-    child.kill("SIGTERM");
-    await exit;
-  };
-  const serve = () => spawn("python", ["-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
-    "--host", "127.0.0.1", "--port", new URL(api).port, "--log-level", "warning"], {
-    stdio: "ignore",
-    env: {
-      ...process.env, SC_NEUROCORE_STUDIO_CORS_ORIGINS: `${api},${ui}`, SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: `${api},${ui}`,
-      SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(files, "audit.jsonl"), SC_NEUROCORE_STUDIO_JOB_ROOT: join(files, "jobs"),
-      SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(files, "projects"), SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: join(files, "benchmarks.jsonl"),
-      SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS: String(serviceJobSeconds()),
-    },
-  });
-  let service = serve();
+  const service = await ownService(api, ui);
   const pages = spawn(process.execPath, [join(import.meta.dirname, "../node_modules/vite/bin/vite.js"),
     ...(process.env.SC_NEUROCORE_STUDIO_LIVE_BUILT === "1" ? ["preview"] : []),
     // The configuration serves the same folder, and Vite refuses a second server there unless it is told that this is meant.
     "--host", "127.0.0.1", "--port", new URL(ui).port, "--strictPort", "--bypass-lock"], {
-    cwd: join(import.meta.dirname, ".."), stdio: "ignore", env: { ...process.env, SC_NEUROCORE_STUDIO_API_ORIGIN: api },
+    cwd: join(import.meta.dirname, ".."), stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, SC_NEUROCORE_STUDIO_API_ORIGIN: api },
   });
-  const end = async () => { await ended(pages); await ended(service); await rm(files, { recursive: true }); };
+  const end = async () => { await ended(pages); await service.end(); };
   const page = `${ui}/studios/sc-neurocore/`;
-  try { await answers(`${api}/api/health`); await answers(page); } catch (failure) { await end(); throw failure; }
-  return {
-    page, end, stopService: () => ended(service),
-    startService: async () => { service = serve(); await answers(`${api}/api/health`); },
-  };
+  try { await service.start(); await answers(page, pages); } catch (failure) { await end(); throw failure; }
+  return { page, end, stopService: service.stop, startService: service.start };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -179,6 +154,34 @@ test("a service that is away is said in words, and the catalogue is there once t
     expect(catalogue.entries.length).toBeGreaterThan(0);
     await expect(section.getByRole("article")).toHaveCount(catalogue.entries.length);
     await expect(section.getByRole("alert")).toHaveCount(0);
+  } finally { await context.close(); await studio.end(); }
+});
+
+test("a page that cannot read what the service offers says so and starts nothing, until a retry reads it", async ({ browser }) => {
+  const studio = await ownStudio();
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+    await studio.stopService();
+    await page.goto(studio.page);
+    const banner = page.getByRole("alert").filter({ hasText: "could not read its capability registry" });
+    await expect(banner).toBeVisible();
+    const closed = page.locator(".capability-blocked-panel");
+    await expect(closed).toContainText("The Studio has not read yet what the service offers, so this view stays closed.");
+
+    const runs: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST") runs.push(new URL(request.url()).pathname); });
+    await page.keyboard.press("Space");
+    // A run would send its request within the key press, so it would come before this one.
+    await page.evaluate(async () => { await fetch("/api/health"); });
+    expect(runs).toEqual([]);
+
+    await studio.startService();
+    await banner.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(closed).toHaveCount(0);
+    await expect(page.getByText(/^\d+\/[1-9]\d* models$/)).toBeVisible();
   } finally { await context.close(); await studio.end(); }
 });
 

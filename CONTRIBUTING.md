@@ -371,17 +371,17 @@ serial; the commands above describe the hosted gate.
 
 ### Studio live browser suites
 
-The mocked default Playwright run (`playwright.config.ts`) ignores every
-`e2e/*-live.spec.ts`; each live spec needs a real backend and runs under its
-own configuration, which starts the servers it needs:
+Every browser test runs against a real service, so there is no default
+Playwright configuration: name the one that starts the servers a spec needs.
 
 | Configuration | Live specs | Hosted run |
 |---|---|---|
 | `playwright.live.config.ts` | candidate authoring and jobs, hardware catalogue, catalogue to silicon, equation IR, training preregistration, training conversion | test job, primary leg, "Native equation compiler browser workflow" |
 | `playwright.event.config.ts` | event training | test job, primary leg, "Event training browser acceptance" |
 | `playwright.graph.config.ts` | network canvas and notebook, guided flow, recording form, a project's recordings, workbench accessibility, trace custody, fit, reference pages, review, notebook export, candidate authoring | frontend job |
-| `playwright.export.config.ts` | experiment export | frontend job |
+| `playwright.export.config.ts` | experiment export and examples, citation copying, share links, saved sessions, operator readiness, sign-out, administration view, outdated results | frontend job |
 | `playwright.timing.config.ts` | render timing | frontend job |
+| `playwright.federation.config.ts` | the built panel inside another page | frontend job |
 
 Each run of the export, graph, live and timing configurations stores its
 projects in a folder of its own below the temporary folder and removes it at
@@ -403,9 +403,8 @@ npx playwright test --config playwright.event.config.ts
 
 `tests/test_tools/test_ci_live_browser_specs_contract.py` reads every workflow's
 Playwright invocations with the configurations they name and the file lists
-they pass. It fails when a live spec runs under no configuration that starts
-its backend, when the mocked default run selects one, and when the event suite
-runs without those two settings. The live job uses a fresh temporary directory
+they pass. It fails when no workflow runs a live spec, when a run names no
+configuration, and when the event suite runs without those two settings. The live job uses a fresh temporary directory
 for the benchmark consent test so that a previous contribution cannot affect
 the leaderboard. Before the installed browser run, both release workflows
 also compare Playwright's unfiltered case list with the actual workflow

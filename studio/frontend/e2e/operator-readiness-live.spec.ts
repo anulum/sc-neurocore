@@ -7,8 +7,9 @@
 // SC-NeuroCore — Operator readiness across genuine browser sessions
 
 import { randomBytes } from "node:crypto";
-import { expect, test, type Page, type Response } from "@playwright/test";
+import { expect, test, type Response } from "@playwright/test";
 import { startCandidateTestServer } from "../src/candidateTestServer";
+import { signIn } from "./signIn";
 
 // The test uses disposable credentials and keeps authentication response bodies out of traces.
 test.use({ trace: "off" });
@@ -21,22 +22,6 @@ test.use({ trace: "off" });
  */
 function operatorStatusReply(reply: Response): boolean {
   return new URL(reply.url()).pathname === "/api/studio/operator/status" && reply.request().method() === "GET";
-}
-
-/**
- * Submit the workbench sign-in form using a disposable account.
- *
- * @param page - The built workbench.
- * @param username - An account configured on the isolated API.
- * @param password - The process-local fixture password.
- */
-async function signIn(page: Page, username: string, password: string): Promise<void> {
-  const login = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/studio/auth/login");
-  await page.getByLabel("Studio username", { exact: true }).fill(username);
-  await page.getByLabel("Studio password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Login browser session" }).click();
-  expect((await login).ok()).toBe(true);
-  await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
 }
 
 test("operator readiness follows sign-in, reload and sign-out in the built workbench", async ({ page }) => {

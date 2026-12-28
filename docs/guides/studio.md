@@ -1369,7 +1369,8 @@ Frontend contract tests:
 ```bash
 cd studio/frontend
 npm test -- src/capabilityShell.test.ts
-npm run test:e2e
+npm run test:e2e:export
+npm run test:federation
 ```
 
 The frontend capability shell is fail-closed for registered panels. If the
@@ -1378,13 +1379,15 @@ instead of assuming the underlying API or external tool is available. Until the
 registry has been read, every registered panel is closed and says that it has
 not been read.
 
-The Playwright e2e suite first exercises the standalone Vite application and
-its backend contracts. It then builds the deployable output, serves the real
+Every browser suite runs the workbench against a real service. The export suite
+covers, among others, the administration view, evidence bundles and analysis
+jobs. The federation suite builds the deployable output, serves the real
 `remoteEntry.js`, and loads `./SnnStudioPanel` through a separate Module
-Federation host with the production singleton-share contract. This second
-browser test fails on missing chunks, incorrect public paths, federation-name
-drift, expose drift, duplicate-React hook failures, or a panel that cannot
-render through the host boundary.
+Federation host with the production singleton-share contract. The service behind
+the host starts late, so the panel first says that its libraries are missing and
+then reads them. The test fails on missing chunks, incorrect public paths,
+federation-name drift, expose drift, duplicate-React hook failures, or a panel
+that cannot render through the host boundary.
 
 The same federation suite also builds its transport fixture and loads the
 production panel inside an `allow-scripts` iframe without `allow-same-origin`.

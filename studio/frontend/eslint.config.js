@@ -142,11 +142,7 @@ export const LEGACY_OUTSIDE_SCOPE = {
   /**
    * The `e2e` suite is fully audited as of 2026-09-07; nothing remains here.
    *
-   * Closing it removed 2 454 lines of duplication: the six admin-operator
-   * specs each carried an identical 500-line copy of the same mocked Studio,
-   * and the unused fixtures the strict profile reported were a symptom of six
-   * copies each using a different subset. They share
-   * `e2e/adminOperatorHarness.ts` now.
+   * Every case there runs against a real service.
    */
   e2eOutsideScope: {},
 };
