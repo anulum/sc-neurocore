@@ -32,6 +32,7 @@ import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 
+from sc_neurocore.hdl.native_tools import absolute_tool_path
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.selected_rtl_evidence import selected_rtl_chain
 from sc_neurocore.studio.setting_limits import require_address_space, require_duration
@@ -103,7 +104,7 @@ def _resolve_eda_tool(name: str) -> str | None:
     """Resolve an allowlisted EDA executable to an absolute path."""
     if name not in _EDA_TOOL_ALLOWLIST:
         raise ValueError(f"Unsupported EDA tool: {name}")
-    return shutil.which(name)
+    return absolute_tool_path(shutil.which(name))
 
 
 def _eda_process_limits_supported() -> bool:

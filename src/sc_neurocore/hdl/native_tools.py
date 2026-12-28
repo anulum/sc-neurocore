@@ -18,6 +18,24 @@ class NativeExecutionError(RuntimeError):
     """Raised when a native command cannot start, fails or exceeds its time budget."""
 
 
+def absolute_tool_path(path: str | None) -> str | None:
+    """Anchor a tool lookup before changing the child process working directory.
+
+    Parameters
+    ----------
+    path : str | None
+        Search result from the caller's tool lookup, possibly relative to its
+        current directory.
+
+    Returns
+    -------
+    str | None
+        Absolute path preserving the selected launcher name and symbolic links,
+        or None when the search found no executable.
+    """
+    return None if path is None else str(Path(path).absolute())
+
+
 def run_native_command(
     command: list[str], *, timeout_seconds: float, accepted_codes: tuple[int, ...] = (0,)
 ) -> subprocess.CompletedProcess[str]:

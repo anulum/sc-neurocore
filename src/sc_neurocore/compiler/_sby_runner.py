@@ -25,11 +25,14 @@ the raw :class:`SbyRun` onto their own result type.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from sc_neurocore.hdl.native_tools import absolute_tool_path
 
 __all__ = [
     "SbyRun",
@@ -205,9 +208,16 @@ def _run_sby_process(
     workdir: Path, sby_name: str, timeout_s: float | None
 ) -> subprocess.CompletedProcess[str]:
     """Run SymbiYosys and let it terminate its solver groups on timeout."""
-    command = ["sby", "-f", sby_name]
+    # SymbiYosys starts Yosys and solvers from further work directories.
+    search = os.pathsep.join(str(Path(entry).absolute()) for entry in os.get_exec_path())
+    command = [absolute_tool_path(shutil.which("sby")) or "sby", "-f", sby_name]
     with subprocess.Popen(
-        command, cwd=workdir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        command,
+        cwd=workdir,
+        env=dict(os.environ, PATH=search),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     ) as process:
         try:
             stdout, stderr = process.communicate(timeout=timeout_s)

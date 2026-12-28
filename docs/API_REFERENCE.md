@@ -32459,6 +32459,21 @@ str
 Raised when a native command cannot start, fails or exceeds its time budget.
 
 
+### Function `absolute_tool_path(path)`
+Anchor a tool lookup before changing the child process working directory.
+
+Parameters
+----------
+path : str | None
+    Search result from the caller's tool lookup, possibly relative to its
+    current directory.
+
+Returns
+-------
+str | None
+    Absolute path preserving the selected launcher name and symbolic links,
+    or None when the search found no executable.
+
 ### Function `run_native_command(command, *, timeout_seconds, accepted_codes)`
 Run ``command`` without a shell and require an accepted process status.
 

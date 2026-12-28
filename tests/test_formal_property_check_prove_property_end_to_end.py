@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestProvePropertyEndToEnd from former test_formal_property_check.py
+# SC-NeuroCore — Property checks with the installed SymbiYosys tools
 
-"""Focused suite: TestProvePropertyEndToEnd from former test_formal_property_check.py."""
+"""Check the verdict and counterexample from real bounded and inductive proofs."""
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from contextlib import chdir
+from pathlib import Path
+
 import pytest
-from pathlib import (
-    Path,
-)
+
 from sc_neurocore.compiler.formal_property_check import (
     PropertyProofResult,
     prove_property,
@@ -28,6 +33,7 @@ from tests.formal_property_check_support import (
     _CAP_SVA,
     _needs_formal,
 )
+from tools.host_limits import time_limit
 
 
 @_needs_formal
@@ -41,6 +47,43 @@ class TestProvePropertyEndToEnd:
         assert result.proven is True
         assert result.verdict == "PASS"
         assert result.returncode == 0
+
+    def test_relative_tools_follow_the_proof_to_its_work_directory(self, tmp_path: Path) -> None:
+        """The reported counterexample is a real trace even with a relative search path."""
+        search = os.pathsep.join(os.path.relpath(p or ".", tmp_path) for p in os.get_exec_path())
+        source = Path(__file__).resolve().parents[1] / "src"
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """import json
+import os
+import sys
+from sc_neurocore.compiler.formal_property_check import prove_property
+
+initial = os.environ["PATH"]
+proof = prove_property(sys.argv[1], sys.argv[2], top="bad", depth=8,
+                       workdir="job", timeout_s=float(sys.argv[3]))
+print(json.dumps([proof.verdict, proof.returncode, proof.trace_path,
+                  os.environ["PATH"] == initial]))
+""",
+                _BAD_RTL,
+                _BAD_SVA,
+                str(time_limit(60.0)),
+            ],
+            cwd=tmp_path,
+            env=dict(os.environ, PATH=search, PYTHONPATH=str(source)),
+            capture_output=True,
+            text=True,
+            timeout=time_limit(90.0),
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        verdict, code, trace, unchanged = json.loads(completed.stdout)
+        assert (verdict, code, unchanged) == ("FAIL", 2, True)
+        assert trace is not None
+        wave = (tmp_path / trace).resolve(strict=True)
+        assert wave.is_relative_to(tmp_path / "job")
+        assert "$enddefinitions" in wave.read_text(encoding="utf-8")
 
     def test_violating_monitor_is_disproved(self, tmp_path: Path) -> None:
         """A violating monitor is disproved with a counterexample."""
@@ -67,12 +110,10 @@ class TestProvePropertyEndToEnd:
                 "module cap; not verilog", _CAP_SVA, top="cap", depth=4, workdir=tmp_path
             )
 
-    def test_default_workdir_is_created(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
+    def test_default_workdir_is_created(self, tmp_path: Path) -> None:
         """The default work folder is created."""
-        monkeypatch.chdir(tmp_path)
-        result = prove_property(_CAP_RTL, _CAP_SVA, top="cap", depth=6)
+        with chdir(tmp_path):
+            result = prove_property(_CAP_RTL, _CAP_SVA, top="cap", depth=6)
         assert result.proven is True
         assert (tmp_path / "cap_property_work").is_dir()
 

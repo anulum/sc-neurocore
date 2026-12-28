@@ -10,12 +10,16 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.cli.commands.deploy import TARGET_CONFIGS, run_auto_synthesis
+from tools.host_limits import time_limit
 
 # 200 dependent steps between two registers take longer than the 83 ns of the
 # 12 MHz that nextpnr asks for by default.
@@ -69,3 +73,36 @@ def test_a_source_error_is_named_with_its_line(
     shown = capsys.readouterr().out.split("Yosys synthesis failed:", 1)[1].splitlines()[1:]
     assert len(shown) == 1
     assert shown[0].strip().startswith("slow.v:") and "ERROR: syntax error" in shown[0]
+
+
+def test_relative_tool_directories_reach_ice40_placement_and_packing(tmp_path: Path) -> None:
+    """Run synthesis, placement and packing outside the tool lookup directory."""
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / "top.v").write_text("module top(input a,b,output y); assign y=a & b; endmodule\n")
+    search = os.pathsep.join(os.path.relpath(p or ".", tmp_path) for p in os.get_exec_path())
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """from sc_neurocore.cli.commands.deploy import TARGET_CONFIGS, run_auto_synthesis
+ok = run_auto_synthesis('output', 'ice40', 'top', TARGET_CONFIGS['ice40'], sources=['top.v'])
+raise SystemExit(0 if ok else 1)
+""",
+        ],
+        cwd=tmp_path,
+        env=dict(
+            os.environ, PATH=search, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src")
+        ),
+        capture_output=True,
+        text=True,
+        timeout=time_limit(90),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "SB_LUT4" in (output / "top.json").read_text()
+    assert ".device 8k" in (output / "top.asc").read_text()
+    if shutil.which("icepack") is None:
+        assert "Bitstream skipped (icepack not found)." in result.stdout
+        assert not (output / "top.bin").exists()
+    else:
+        assert bytes.fromhex("7e aa 99 7e") in (output / "top.bin").read_bytes()

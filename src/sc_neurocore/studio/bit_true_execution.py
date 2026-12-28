@@ -35,6 +35,7 @@ import numpy as np
 
 from sc_neurocore.hdl.native_tools import (
     NativeExecutionError as NativeExecutionError,
+    absolute_tool_path,
     native_tool_version as native_tool_version,
     run_native_command as run_native_command,
 )
@@ -77,7 +78,7 @@ def resolve_native_tool(name: str) -> str | None:
     """Return the absolute path of a supported native tool, or ``None``."""
     if name not in NATIVE_TOOL_NAMES:
         raise ValueError(f"Unsupported native tool {name!r}.")
-    return shutil.which(name)
+    return absolute_tool_path(shutil.which(name))
 
 
 def require_native_tools(names: Sequence[str], *, purpose: str) -> dict[str, str]:

@@ -16,6 +16,8 @@ from pathlib import Path
 import re
 import subprocess
 
+from sc_neurocore.hdl.native_tools import absolute_tool_path
+
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _MAX_DEPLOY_DENSE_PARAMS = 20_000_000
 
@@ -310,7 +312,7 @@ def run_auto_synthesis(
     import os
     import shutil
 
-    yosys = shutil.which("yosys")
+    yosys = absolute_tool_path(shutil.which("yosys"))
     if not yosys:
         return False
 
@@ -348,7 +350,7 @@ def run_auto_synthesis(
 
     # Place and route only when nextpnr is installed; a missing tool skips the step.
     pnr_name = f"nextpnr-{cfg['family']}"
-    pnr_tool = shutil.which(pnr_name)
+    pnr_tool = absolute_tool_path(shutil.which(pnr_name))
     if not pnr_tool:
         print(f"  Place-and-route skipped ({pnr_name} not found).")
         return True
@@ -381,7 +383,7 @@ def run_auto_synthesis(
     print(f"  PnR succeeded: {placed_file}")
 
     # Pack a bitstream only when the family's packer is installed.
-    pack_bin = shutil.which(pack_tool)
+    pack_bin = absolute_tool_path(shutil.which(pack_tool))
     if not pack_bin:
         print(f"  Bitstream skipped ({pack_tool} not found).")
         return True
