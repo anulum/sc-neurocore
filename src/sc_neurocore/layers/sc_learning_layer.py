@@ -25,11 +25,32 @@ from ..constants import STDP_LEARNING_RATE, STDP_LTD_RATIO, LAYER_DEFAULT_LENGTH
 
 @dataclass
 class SCLearningLayer:
-    """
-    SC dense layer with integrated STDP learning.
+    """SC dense layer with integrated STDP learning.
 
-    Each neuron has per-input STDP synapses. Plasticity follows
-    Bi & Poo 1998 asymmetry convention.
+    Each neuron has one synapse per input. In every step in which an input bit is 1, the weight
+    grows by ``learning_rate`` times the weight span when the neuron fires, and shrinks by
+    ``ltd_ratio`` times that amount when it does not (asymmetry after Bi & Poo 1998). The bits
+    of inputs and weights and the noise of the neurons are random; the size of a step is not.
+
+    Attributes
+    ----------
+    n_inputs : int
+        Number of inputs.
+    n_neurons : int
+        Number of neurons.
+    w_min : float, default=0.0
+        Lower bound of the weights.
+    w_max : float, default=1.0
+        Upper bound of the weights.
+    learning_rate : float, default=STDP_LEARNING_RATE
+        Growth of a weight in one step, as a share of the weight span.
+    ltd_ratio : float, default=STDP_LTD_RATIO
+        Loss of a weight in one step, as a share of the growth.
+    length : int, default=LAYER_DEFAULT_LENGTH
+        Steps in one epoch, the length of the bitstreams.
+    base_seed : int | None, default=None
+        Seed of the initial weights and of every draw. Layers with the same seed, 0 included,
+        do the same. ``None`` takes fresh randomness. The generator of NumPy is not used.
     """
 
     n_inputs: int
@@ -43,44 +64,54 @@ class SCLearningLayer:
 
     def __post_init__(self) -> None:
         """Build the LIF neurons and their per-input STDP synapses."""
-        self.neurons: list[StochasticLIFNeuron] = []
-        # synapses[neuron_idx][input_idx]
-        self.synapses: list[list[StochasticSTDPSynapse]] = []
-        self.recorders: list[BitstreamSpikeRecorder] = []
-
+        # One independent seed for each consumer of random numbers.
+        seeds = iter(
+            np.random.SeedSequence(self.base_seed)
+            .generate_state(1 + self.n_inputs + self.n_neurons * (1 + self.n_inputs))
+            .tolist()
+        )
+        self._rng = np.random.default_rng(next(seeds))
         self.input_encoders = [
-            BitstreamEncoder(
-                x_min=0,
-                x_max=1,
-                length=self.length,
-                seed=self.base_seed + i if self.base_seed else None,
-            )
-            for i in range(self.n_inputs)
+            BitstreamEncoder(x_min=0, x_max=1, length=self.length, seed=next(seeds))
+            for _ in range(self.n_inputs)
+        ]
+        self.neurons = [StochasticLIFNeuron(seed=next(seeds)) for _ in range(self.n_neurons)]
+        self.recorders = [BitstreamSpikeRecorder() for _ in range(self.n_neurons)]
+        # synapses[neuron_idx][input_idx]
+        self.synapses = [
+            [
+                StochasticSTDPSynapse(
+                    w_min=self.w_min,
+                    w_max=self.w_max,
+                    w=self._rng.uniform(self.w_min, self.w_max),
+                    learning_rate=self.learning_rate,
+                    ltd_ratio=self.ltd_ratio,
+                    length=self.length,
+                    seed=next(seeds),
+                )
+                for _ in range(self.n_inputs)
+            ]
+            for _ in range(self.n_neurons)
         ]
 
-        for i in range(self.n_neurons):
-            neuron_seed = self.base_seed + 1000 + i if self.base_seed else None
-            self.neurons.append(StochasticLIFNeuron(seed=neuron_seed))
-            self.recorders.append(BitstreamSpikeRecorder())
-
-            neuron_syns = []
-            for j in range(self.n_inputs):
-                syn_seed = self.base_seed + 2000 + i * self.n_inputs + j if self.base_seed else None
-                initial_w = np.random.uniform(self.w_min, self.w_max)
-                neuron_syns.append(
-                    StochasticSTDPSynapse(
-                        w_min=self.w_min,
-                        w_max=self.w_max,
-                        w=initial_w,
-                        learning_rate=self.learning_rate,
-                        length=self.length,
-                        seed=syn_seed,
-                    )
-                )
-            self.synapses.append(neuron_syns)
-
     def run_epoch(self, input_values: Sequence[float]) -> np.ndarray[Any, Any]:
-        """Run one bitstream epoch of duration ``length`` and return the spikes."""
+        """Run one bitstream epoch of duration ``length`` and return the spikes.
+
+        Parameters
+        ----------
+        input_values : Sequence[float]
+            One value in [0, 1] for each input, the share of ones in its bitstream.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Spikes with the shape ``(n_neurons, length)``.
+
+        Raises
+        ------
+        ValueError
+            If the number of values is not ``n_inputs`` or a value is not finite.
+        """
         arr = np.asarray(input_values, dtype=np.float64)
         if arr.shape != (self.n_inputs,):
             raise ValueError(
@@ -89,54 +120,34 @@ class SCLearningLayer:
         if not np.all(np.isfinite(arr)):
             raise ValueError("input_values must contain only finite real values.")
 
-        # 1. Encode inputs
-        input_bitstreams = [
-            self.input_encoders[i].encode(float(arr[i])) for i in range(self.n_inputs)
+        input_bits = [
+            encoder.encode(float(value))
+            for encoder, value in zip(self.input_encoders, arr, strict=True)
         ]
-
-        # 2. Process time steps
         epoch_spikes = np.zeros((self.n_neurons, self.length), dtype=np.uint8)
-
         for t in range(self.length):
-            for i in range(self.n_neurons):
-                neuron = self.neurons[i]
-                neuron_syns = self.synapses[i]
-
-                # Compute total input current for this neuron at time t
-                current_sum = 0.0
-                weight_bits = []
-
-                for j in range(self.n_inputs):
-                    pre_bit = input_bitstreams[j][t]
-                    # We need a bit from the synapse.
-                    # We'll use the probability to get a bit.
-                    w_prob = neuron_syns[j].effective_weight_probability()
-                    w_bit = 1 if np.random.random() < w_prob else 0
-
-                    current_sum += pre_bit & w_bit
-                    weight_bits.append(w_bit)
-
-                # Step neuron
-                post_spike = neuron.step(current_sum)
-                epoch_spikes[i, t] = post_spike
-                self.recorders[i].record(post_spike)
-
-                # 3. Update STDP for all synapses of this neuron
-                for j in range(self.n_inputs):
-                    pre_bit = input_bitstreams[j][t]
-                    # Use the synapse's internal logic for update (if we had it step-wise)
-                    # We'll manually call potentiate/depress here to be explicit
-                    if pre_bit == 1 and post_spike == 1:
-                        if np.random.random() < self.learning_rate:
-                            neuron_syns[j]._potentiate()
-                    elif pre_bit == 1 and post_spike == 0:
-                        if np.random.random() < self.learning_rate * self.ltd_ratio:
-                            neuron_syns[j]._depress()
-
+            active = [j for j in range(self.n_inputs) if input_bits[j][t]]
+            for i, (neuron, synapses) in enumerate(zip(self.neurons, self.synapses, strict=True)):
+                draws = self._rng.random(self.n_inputs)
+                current = sum(draws[j] < synapses[j].effective_weight_probability() for j in active)
+                spike = neuron.step(float(current))
+                epoch_spikes[i, t] = spike
+                self.recorders[i].record(spike)
+                for j in active:
+                    if spike:
+                        synapses[j]._potentiate()
+                    else:
+                        synapses[j]._depress()
         return epoch_spikes
 
     def get_weights(self) -> np.ndarray[Any, Any]:
-        """Return the dense weight matrix gathered from all synapses."""
+        """Return the dense weight matrix gathered from all synapses.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Weights with the shape ``(n_neurons, n_inputs)``.
+        """
         weights = np.zeros((self.n_neurons, self.n_inputs))
         for i in range(self.n_neurons):
             for j in range(self.n_inputs):

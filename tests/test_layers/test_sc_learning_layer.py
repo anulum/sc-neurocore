@@ -70,21 +70,49 @@ def test_learning_layer_recorders_length_after_epoch():
 
 def test_learning_layer_learning_rate_zero_no_weight_change():
     """With learning_rate=0, weights should remain constant."""
-    np.random.seed(0)
     layer = _make_layer(learning_rate=0.0)
-    before = layer.get_weights().copy()
-    _ = layer.run_epoch([0.5, 0.5, 0.5])
-    after = layer.get_weights()
-    assert np.allclose(before, after)
+    before = layer.get_weights()
+    layer.run_epoch([0.5, 0.5, 0.5])
+    np.testing.assert_array_equal(layer.get_weights(), before)
 
 
-def test_learning_layer_seed_deterministic_initial_weights():
-    """Setting numpy seed gives deterministic initial weights."""
-    np.random.seed(123)
-    layer_a = _make_layer()
-    np.random.seed(123)
-    layer_b = _make_layer()
-    assert np.allclose(layer_a.get_weights(), layer_b.get_weights())
+@pytest.mark.parametrize("rate", [1e-5, 1e-4])
+def test_the_drift_of_a_weight_is_linear_in_the_learning_rate(rate):
+    """Each step with an input bit moves the weight by the rate, or by the depression share."""
+    layer = _make_layer(w_min=-1.0, w_max=3.0, learning_rate=rate, ltd_ratio=0.25, length=200)
+    before = layer.get_weights()
+    spikes = layer.run_epoch([1.0, 1.0, 0.0]).sum(axis=1)
+    expected = rate * 4.0 * (spikes - 0.25 * (200 - spikes))
+    moved = layer.get_weights() - before
+    np.testing.assert_allclose(moved[:, :2], np.column_stack([expected, expected]), atol=1e-12)
+    np.testing.assert_array_equal(moved[:, 2], 0.0)
+
+
+@pytest.mark.parametrize("seed", [0, 7])
+def test_a_seed_fixes_the_whole_run_without_the_global_generator(seed):
+    """Weights and spikes repeat for a seed, 0 included, and NumPy's generator stays untouched."""
+    runs = []
+    for global_seed in (1, 2):
+        np.random.seed(global_seed)
+        untouched = np.random.get_state()[1].copy()
+        layer = _make_layer(base_seed=seed)
+        start = layer.get_weights()
+        spikes = layer.run_epoch([0.2, 0.5, 0.8])
+        np.testing.assert_array_equal(np.random.get_state()[1], untouched)
+        runs.append((start, spikes, layer.get_weights()))
+    for first, second in zip(*runs, strict=True):
+        np.testing.assert_array_equal(first, second)
+    other = _make_layer(base_seed=seed + 1).get_weights()
+    assert not np.array_equal(other, runs[0][0])
+
+
+def test_layers_without_a_seed_differ():
+    """No seed means fresh weights, also after the same global seed."""
+    weights = []
+    for _ in range(2):
+        np.random.seed(0)
+        weights.append(_make_layer(base_seed=None).get_weights())
+    assert not np.array_equal(*weights)
 
 
 def test_learning_layer_zero_inputs_supported():

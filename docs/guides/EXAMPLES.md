@@ -61,7 +61,7 @@ dot-product source to each neuron.
 import numpy as np
 from sc_neurocore.layers.sc_learning_layer import SCLearningLayer
 
-layer = SCLearningLayer(n_inputs=3, n_neurons=2, learning_rate=0.05, length=64)
+layer = SCLearningLayer(n_inputs=3, n_neurons=2, learning_rate=0.05, length=64, base_seed=0)
 
 for epoch in range(5):
     spikes = layer.run_epoch([0.2, 0.5, 0.8])
@@ -71,7 +71,8 @@ print("Weights:")
 print(layer.get_weights())
 ```
 
-Use a larger length for more stable learning. If you want deterministic behaviour, set numpy seed before creating the layer.
+Use a larger length for more stable learning. The same `base_seed` gives the same weights and spikes
+again; leave it out for a new run each time.
 
 ---
 

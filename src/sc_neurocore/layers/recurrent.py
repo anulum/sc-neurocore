@@ -85,7 +85,7 @@ class SCRecurrentLayer:
         self.W_rec *= self.feedback_strength * self.spectral_radius / radius
 
         self.neurons = [
-            StochasticLIFNeuron(seed=self.seed + i if self.seed else None)
+            StochasticLIFNeuron(seed=self.seed + i if self.seed is not None else None)
             for i in range(self.n_neurons)
         ]
         self.state = np.zeros(self.n_neurons)

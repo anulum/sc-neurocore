@@ -52,6 +52,15 @@ def test_recurrent_state_bounds() -> None:
     assert np.all(out <= 1.0)
 
 
+def test_seed_zero_reaches_the_neurons() -> None:
+    """Seed 0 is a seed like any other: it numbers the neurons from 0."""
+    seeds = {
+        seed: [neuron.seed for neuron in SCRecurrentLayer(1, 3, seed=seed).neurons]
+        for seed in (0, 5, None)
+    }
+    assert seeds == {0: [0, 1, 2], 5: [5, 6, 7], None: [None, None, None]}
+
+
 def test_recurrent_reset_clears_state() -> None:
     """Reset should restore zero state."""
     layer = SCRecurrentLayer(n_inputs=1, n_neurons=2, seed=4)

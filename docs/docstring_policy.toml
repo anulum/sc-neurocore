@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6738
+expected_file_count = 6739
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -711,6 +711,10 @@ rationale = "Keep class identities when a test reloads a module"
 [[file]]
 path = "tests/test_bridges/test_photonic_noc_contracts.py"
 rationale = "Limits of the photonic bridge"
+
+[[file]]
+path = "tests/test_layers/test_sc_learning_layer.py"
+rationale = "Drift, seeds and bounds of the learning layer"
 
 [[file]]
 path = "tests/test_quantum_qec_contracts.py"

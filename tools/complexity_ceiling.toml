@@ -129,7 +129,6 @@ max_complexity = 10
 "src/sc_neurocore/hdl_gen/tmr_wrapper.py::generate_tmr_wrapper" = 13
 "src/sc_neurocore/hub/bundle.py::HubBundleConfig.__post_init__" = 11
 "src/sc_neurocore/identity/decoder.py::StateDecoder.extract_attractor_states" = 11
-"src/sc_neurocore/layers/sc_learning_layer.py::SCLearningLayer.run_epoch" = 11
 "src/sc_neurocore/math/topology.py::_minimum_transport_cost" = 18
 "src/sc_neurocore/math/topology.py::ollivier_ricci_curvature" = 11
 "src/sc_neurocore/nas/search.py::nas" = 11

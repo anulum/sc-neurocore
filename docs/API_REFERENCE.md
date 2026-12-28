@@ -37583,8 +37583,30 @@ Example
 ### Class `SCLearningLayer`
 SC dense layer with integrated STDP learning.
 
-Each neuron has per-input STDP synapses. Plasticity follows
-Bi & Poo 1998 asymmetry convention.
+Each neuron has one synapse per input. In every step in which an input bit is 1, the weight
+grows by ``learning_rate`` times the weight span when the neuron fires, and shrinks by
+``ltd_ratio`` times that amount when it does not (asymmetry after Bi & Poo 1998). The bits
+of inputs and weights and the noise of the neurons are random; the size of a step is not.
+
+Attributes
+----------
+n_inputs : int
+    Number of inputs.
+n_neurons : int
+    Number of neurons.
+w_min : float, default=0.0
+    Lower bound of the weights.
+w_max : float, default=1.0
+    Upper bound of the weights.
+learning_rate : float, default=STDP_LEARNING_RATE
+    Growth of a weight in one step, as a share of the weight span.
+ltd_ratio : float, default=STDP_LTD_RATIO
+    Loss of a weight in one step, as a share of the growth.
+length : int, default=LAYER_DEFAULT_LENGTH
+    Steps in one epoch, the length of the bitstreams.
+base_seed : int | None, default=None
+    Seed of the initial weights and of every draw. Layers with the same seed, 0 included,
+    do the same. ``None`` takes fresh randomness. The generator of NumPy is not used.
 
 - **__post_init__**()
   - Build the LIF neurons and their per-input STDP synapses.
