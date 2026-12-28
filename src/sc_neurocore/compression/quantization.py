@@ -84,10 +84,18 @@ def quantize_delays(
     Returns
     -------
     ndarray of int
-        Quantized integer delays.
+        Quantized integer delays; a negative delay becomes 0.
+
+    Raises
+    ------
+    ValueError
+        If a delay is NaN, or one that ``max_delay`` does not clamp is above ``int64``.
     """
-    q = np.round(delays / resolution).astype(np.int64) * resolution
-    q = np.clip(q, 0, None)
+    steps = np.clip(np.round(delays / resolution), 0, max_delay)
+    # Judged as floats: an integer cannot hold every delay. NaN is not below the limit either.
+    if not np.all(steps * resolution < 2.0**63):
+        raise ValueError("delays must be numbers that 64-bit integers can hold")
+    q = steps.astype(np.int64) * resolution
     if max_delay is not None:
         q = np.clip(q, 0, max_delay)
     grid: np.ndarray[Any, Any] = q

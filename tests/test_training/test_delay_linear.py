@@ -262,6 +262,15 @@ def test_a_delay_outside_the_range_runs_at_its_end() -> None:
     assert layer.delays_int.tolist() == [[0, 2]]
 
 
+def test_a_delay_that_training_lost_is_not_exported() -> None:
+    """NaN has no number of steps; it would have been the smallest 64-bit integer."""
+    layer = _layer([[1.0, math.nan]], [[1.0, 1.0]], max_delay=2)
+    with pytest.raises(ValueError, match="a delay is NaN"):
+        _ = layer.delays_int
+    with pytest.raises(ValueError, match="a delay is NaN"):
+        layer.to_nir_delay_array()
+
+
 def test_a_projection_runs_the_exported_delays_on_their_own_synapses() -> None:
     """The network engine answers a spike train as the trained layer does."""
     torch.manual_seed(5)

@@ -24476,7 +24476,12 @@ max_delay : int, optional
 Returns
 -------
 ndarray of int
-    Quantized integer delays.
+    Quantized integer delays; a negative delay becomes 0.
+
+Raises
+------
+ValueError
+    If a delay is NaN, or one that ``max_delay`` does not clamp is above ``int64``.
 
 ---
 
@@ -81149,7 +81154,7 @@ ValueError
 - **step**(x)
   - Process one timestep.
 - **delays_int**()
-  - Quantized integer delays for hardware export.
+  - Quantized integer delays for hardware export; a delay that is NaN raises ``ValueError``.
 - **to_nir_delay_array**()
   - Export the whole delays for ``Projection(delay=array)``.
 - **extra_repr**()

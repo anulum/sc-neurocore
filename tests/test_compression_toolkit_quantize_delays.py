@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.compression import (
     quantize_delays,
 )
@@ -48,3 +49,20 @@ class TestQuantizeDelays:
         d = np.array([1.5, 2.5])
         q = quantize_delays(d, resolution=1)
         assert q.dtype == np.int64
+
+    @pytest.mark.parametrize("delay", [np.nan, np.inf, 1e19])
+    def test_what_no_integer_holds_is_refused(self, delay: float) -> None:
+        """It does not become a synapse without delay."""
+        with pytest.raises(ValueError, match="numbers that 64-bit integers can hold"):
+            quantize_delays(np.array([1.0, delay]))
+
+    @pytest.mark.parametrize("resolution", [1, 2])
+    def test_a_maximum_holds_for_every_number(self, resolution: int) -> None:
+        """However long the delay is, it ends at the maximum."""
+        q = quantize_delays(np.array([1e19, np.inf, 3.0]), resolution=resolution, max_delay=8)
+        assert q.tolist() == [8, 8, 3 if resolution == 1 else 4]
+
+    def test_the_largest_delay_of_a_coarse_grid_is_refused(self) -> None:
+        """The step number fits into 64 bits, but the delay does not."""
+        with pytest.raises(ValueError, match="numbers that 64-bit integers can hold"):
+            quantize_delays(np.array([2.0**63]), resolution=4)

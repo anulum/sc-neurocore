@@ -2170,9 +2170,10 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "multiplicative operators"
         ],
-        "operators": 9,
+        "operators": 11,
         "basis": "a"
       },
       "stubs": [
@@ -2189,7 +2190,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/compression/quantization.jl",
           "rule": "header",
-          "verbatim_line_share": "12/36",
+          "verbatim_line_share": "11/36",
           "loaders": [],
           "named_by": [],
           "declared": null

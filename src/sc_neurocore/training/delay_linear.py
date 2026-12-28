@@ -185,7 +185,9 @@ class DelayLinear(nn.Module):
 
     @property
     def delays_int(self) -> torch.Tensor:
-        """Quantized integer delays for hardware export."""
+        """Quantized integer delays for hardware export; a delay that is NaN raises ``ValueError``."""
+        if torch.isnan(self.delay).any():
+            raise ValueError("a delay is NaN, so it has no number of steps")
         with torch.no_grad():
             return self.delay.clamp(0, self.max_delay).round().long()
 
