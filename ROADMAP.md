@@ -156,7 +156,7 @@ New in this release:
 - **Network simulation engine**: Population-Projection-Network with
   3 backends (Python, Rust NetworkRunner, MPI)
 - **Rust NetworkRunner**: 111-model fused loop (was 80), Rayon parallel, 100K+ neurons
-- **MPI distributed simulation**: billion-neuron scale via mpi4py
+- **MPI distributed simulation** via mpi4py; a network of a billion neurons is the goal and has not been run yet
 - **Model zoo**: 10 configurations + 3 sets of initial weights (MNIST, SHD, DVS shapes; not trained)
 - **12 visualisation plots**, **13 advanced plasticity rules**, **6 topology generators**
 - **125 analysis functions** across 23 modules

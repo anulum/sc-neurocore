@@ -169,7 +169,7 @@ Population-Projection-Network architecture with three backends:
 |---------|-------|-------|
 | Python (NumPy) | ≤5K neurons | Baseline |
 | Rust (NetworkRunner) | ≤100K neurons | ~50x Python |
-| MPI (mpi4py) | Billion-neuron | Distributed |
+| MPI (mpi4py) | A billion neurons is the goal; not measured | Distributed |
 
 Six topology generators: random, small-world, scale-free, ring,
 grid, all-to-all.
