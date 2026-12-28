@@ -34642,11 +34642,11 @@ Attributes
 ----------
 device : DeviceSpec
     Target device specification.
-placements : list of NeuronPlacement
-    Neuron-to-core mapping.
+placements : list&#91;NeuronPlacement&#93;
+    Each neuron needs a distinct pair of core and local slot numbers.
 config_blob : bytes
     Binary configuration data for the target.
-metadata : dict
+metadata : dict&#91;str, Any&#93;, default=field(default_factory=dict)
     Additional deployment metadata. ``weight_scale`` turns the blob's integer weight codes back into weights:
     weight = code / weight_scale.
 

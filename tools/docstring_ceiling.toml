@@ -432,7 +432,6 @@
 "src/sc_neurocore/generative/text_gen.py" = { D100 = 1, D200 = 1, D205 = 2 }
 "src/sc_neurocore/generative/three_d_gen.py" = { DOC001 = 3 }
 "src/sc_neurocore/hardware/constraints.py" = { D406 = 2, D407 = 2 }
-"src/sc_neurocore/hardware/deployment.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/hardware/device.py" = { D406 = 1, D407 = 1 }
 "src/sc_neurocore/hardware/experiment.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 3, DOC601 = 1, DOC602 = 1, DOC603 = 2 }
 "src/sc_neurocore/hardware/mapping.py" = { DOC105 = 3, DOC203 = 3 }

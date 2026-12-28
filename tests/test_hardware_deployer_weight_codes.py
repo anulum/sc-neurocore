@@ -182,6 +182,26 @@ def test_validation_requires_every_neuron_placed_exactly_once(
     assert deployer.validate(pkg) is False
 
 
+@pytest.mark.parametrize("with_count", [True, False], ids=["counted", "uncounted"])
+def test_validation_requires_one_neuron_per_core_and_local_slot(with_count: bool) -> None:
+    """A local slot can recur on different cores, even when the package omits its neuron count."""
+    deployer = Deployer()
+    device = get_device(DeviceFamily.LOIHI)
+    core = device.cores - 1
+    slot = device.neurons_per_core - 1
+    first = NeuronPlacement(0, core, slot)
+    second = NeuronPlacement(1, core, 0)
+    third = NeuronPlacement(2, 0, slot)
+    distinct = deployer.package(_weights(), device, [first, second, third])
+    occupied = deployer.package(_weights(), device, [first, second, replace(third, core_id=core)])
+    if not with_count:
+        del distinct.metadata["n_neurons"]
+        del occupied.metadata["n_neurons"]
+
+    assert deployer.validate(distinct) is True
+    assert deployer.validate(occupied) is False
+
+
 def test_a_package_without_a_neuron_count_still_refuses_a_negative_id() -> None:
     """A hand-built package with no n_neurons skips the coverage check but not the id-range check."""
     device = get_device(DeviceFamily.LOIHI)

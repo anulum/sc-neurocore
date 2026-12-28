@@ -37,11 +37,11 @@ class DeploymentPackage:
     ----------
     device : DeviceSpec
         Target device specification.
-    placements : list of NeuronPlacement
-        Neuron-to-core mapping.
+    placements : list[NeuronPlacement]
+        Each neuron needs a distinct pair of core and local slot numbers.
     config_blob : bytes
         Binary configuration data for the target.
-    metadata : dict
+    metadata : dict[str, Any], default=field(default_factory=dict)
         Additional deployment metadata. ``weight_scale`` turns the blob's integer weight codes back into weights:
         weight = code / weight_scale.
     """
@@ -66,19 +66,20 @@ class Deployer:
 
         Parameters
         ----------
-        adjacency : ndarray of shape (N, N)
-            Network connectivity matrix.
+        adjacency : np.ndarray[Any, Any]
+            Network connectivity matrix of shape (N, N).
         device : DeviceSpec
             Target device.
-        placements : list of NeuronPlacement
-            Neuron-to-core mapping; an empty list uses no core.
-        weights : ndarray, optional
-            Weight matrix (defaults to adjacency values).
+        placements : list[NeuronPlacement]
+            Neuron-to-core mapping. An empty list uses no core.
+        weights : np.ndarray[Any, Any] | None, default=None
+            Weight matrix. When omitted, the adjacency supplies the weights.
 
         Returns
         -------
         DeploymentPackage
-            Package ready for deployment, its metadata holding the weight scale.
+            Package with the weight scale in its metadata. Call ``validate`` to check
+            the placements against the device before deployment.
 
         Raises
         ------
@@ -117,12 +118,18 @@ class Deployer:
     def validate(self, package: DeploymentPackage) -> bool:
         """Validate a deployment package for consistency.
 
-        Checks:
-        - When the metadata gives ``n_neurons``, every neuron 0 .. n_neurons - 1 is placed exactly once
-        - All neuron IDs are unique and non-negative
-        - Every core_id lies in [0, device cores)
-        - Config blob is non-empty
-        - Every local_id lies in [0, neurons_per_core)
+        Parameters
+        ----------
+        package : DeploymentPackage
+            Deployment with a configuration blob and a placement table.
+
+        Returns
+        -------
+        bool
+            True if the blob is non-empty, neuron IDs are unique and non-negative,
+            and each ``(core_id, local_id)`` pair is unique and within device limits.
+            When supplied, ``n_neurons`` also requires the IDs to cover the range
+            from zero to ``n_neurons - 1``.
         """
         if not package.config_blob:
             return False
@@ -137,13 +144,19 @@ class Deployer:
             if sorted(neuron_ids) != list(range(n_neurons)):
                 return False  # a neuron unplaced, or an id outside the network
 
+        occupied: set[tuple[int, int]] = set()
         for p in package.placements:
             if p.neuron_id < 0:
                 return False
-            if not 0 <= p.core_id < package.device.cores:
+            if not (
+                0 <= p.core_id < package.device.cores
+                and 0 <= p.local_id < package.device.neurons_per_core
+            ):
                 return False
-            if not 0 <= p.local_id < package.device.neurons_per_core:
+            slot = (p.core_id, p.local_id)
+            if slot in occupied:
                 return False
+            occupied.add(slot)
 
         return True
 
