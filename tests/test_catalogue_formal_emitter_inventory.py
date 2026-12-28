@@ -28,6 +28,7 @@ from tests.catalogue_formal_support import (
     ROOT,
 )
 from tools.header_year import dated_text
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +90,7 @@ def _emit(checkout: Path) -> dict[str, bytes]:
         env={**os.environ, "PYTHONPATH": str(checkout / "src")},
         check=True,
         capture_output=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     return {p.name: p.read_bytes() for p in (checkout / CATALOGUE.relative_to(ROOT)).iterdir()}
 

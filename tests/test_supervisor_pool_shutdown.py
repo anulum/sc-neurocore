@@ -29,10 +29,14 @@ from __future__ import annotations
 import subprocess
 import sys
 
+from tools.host_limits import time_limit
+
 _CHILD = """
+import sys
 import threading
 from sc_neurocore_engine.sc_neurocore_engine import PySpikingControllerPool
 pool = PySpikingControllerPool(n_neurons=8, seed=7, snapshot_period=1 << 62)
+limit = float(sys.argv[1])
 ready = threading.Barrier(2)
 finished = threading.Event()
 def run():
@@ -46,10 +50,10 @@ def run():
 workers = [threading.Thread(target=run, daemon=True) for _ in range(2)]
 for worker in workers:
     worker.start()
-rejected = finished.wait(timeout=30)
+rejected = finished.wait(timeout=limit)
 pool.force_shutdown()
 for worker in workers:
-    worker.join(timeout=30)
+    worker.join(timeout=limit)
 assert rejected and not any(worker.is_alive() for worker in workers)
 print("tripped" if pool.is_safety_tripped() else "not tripped")
 print("restarted", pool.start(max_steps=1))
@@ -58,8 +62,13 @@ print("restarted", pool.start(max_steps=1))
 
 def test_force_shutdown_from_another_thread_stops_an_unlimited_run() -> None:
     """With no step limit, the main thread still runs and its ``force_shutdown`` ends the loop."""
+    limit = time_limit(120)
     result = subprocess.run(
-        [sys.executable, "-c", _CHILD], capture_output=True, text=True, timeout=120, check=False
+        [sys.executable, "-c", _CHILD, str(limit / 4)],
+        capture_output=True,
+        text=True,
+        timeout=limit,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [

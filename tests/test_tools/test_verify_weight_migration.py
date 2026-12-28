@@ -25,6 +25,7 @@ pytest.importorskip("torch")
 import torch
 
 from sc_neurocore.security.tensor_archive import save_tensor_checkpoint
+from tools.host_limits import time_limit
 from tools.verify_weight_migration import main
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,7 +85,7 @@ def test_the_documented_command_accepts_an_equal_pair(tmp_path: Path) -> None:
         env={**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, paths))},
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == 0, result.stderr

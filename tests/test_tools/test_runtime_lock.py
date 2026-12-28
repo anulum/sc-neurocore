@@ -19,6 +19,7 @@ import pytest
 import tomli_w
 
 from tools.header_year import settled_text, year_problem
+from tools.host_limits import time_limit
 from tools.runtime_lock import LOCK, PROFILE, ROOT, check_groups, render_export, validate_export
 from tools.security_scan.locked_dependency_inventory import inventory_locks
 from tools.security_scan.python_dependency_profiles import read_dependency_profile
@@ -27,7 +28,10 @@ from tools.security_scan.python_dependency_profiles import read_dependency_profi
 def test_check_and_inventory_agree() -> None:
     """Run the offline command and verify the digest reported to the auditor."""
     subprocess.run(
-        [sys.executable, "-m", "tools.runtime_lock", "--check"], cwd=ROOT, check=True, timeout=30
+        [sys.executable, "-m", "tools.runtime_lock", "--check"],
+        cwd=ROOT,
+        check=True,
+        timeout=time_limit(30),
     )
     lock = next(item for item in inventory_locks(ROOT) if item.path == LOCK)
     assert lock.ecosystem == "python"

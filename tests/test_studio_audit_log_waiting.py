@@ -38,6 +38,7 @@ from tests.studio_audit_lock_support import (
     held_by_a_writer_then_by_a_reader,
     held_by_somebody_else,
 )
+from tools.host_limits import time_limit
 
 ORIGIN = "http://127.0.0.1:8001"
 
@@ -84,7 +85,7 @@ def test_a_held_log_delays_only_what_is_recorded(
             answers = [client.get("/api/health").status_code for _ in range(20)]
             waits = not decision.done()
         assert (answers, waits) == ([200] * 20, True)
-        assert decision.result(timeout=30) == refusal
+        assert decision.result(timeout=time_limit(30)) == refusal
     assert JsonlAuditSink(log).status().retained_event_count == 2
 
 
@@ -103,7 +104,7 @@ def test_a_waiting_decision_leaves_the_threads_of_the_routes_free(tmp_path: Path
             answers = [client.get("/api/templates").status_code for _ in range(50)]
             waits = not decision.done()
         assert (answers, waits) == ([200] * 50, True)
-        assert decision.result(timeout=30) == 401
+        assert decision.result(timeout=time_limit(30)) == 401
 
 
 def test_the_health_check_needs_no_worker_thread(tmp_path: Path) -> None:
@@ -121,7 +122,7 @@ def test_the_health_check_needs_no_worker_thread(tmp_path: Path) -> None:
                 assert not waiting.done(), waiting.result().text
             assert client.get("/api/health").status_code == 200
             assert not waiting.done()
-        assert waiting.result(timeout=30).status_code == 200
+        assert waiting.result(timeout=time_limit(30)).status_code == 200
 
 
 def test_a_decision_without_a_free_thread_is_refused_after_a_while(tmp_path: Path) -> None:
@@ -170,7 +171,8 @@ def test_a_decision_without_a_free_thread_is_refused_after_a_while(tmp_path: Pat
 def test_events_that_arrive_together_wait_once(tmp_path: Path) -> None:
     """The turn among the threads counts into the wait, so the last is refused with the first."""
     log = tmp_path / "audit.jsonl"
-    sink = JsonlAuditSink(log, lock_timeout_seconds=1.0)
+    second = time_limit(1.0)
+    sink = JsonlAuditSink(log, lock_timeout_seconds=second)
     sink.record(EVENT)
 
     def refused(_: int) -> float:
@@ -182,42 +184,46 @@ def test_events_that_arrive_together_wait_once(tmp_path: Path) -> None:
     with held_by_somebody_else(log), ThreadPoolExecutor(5) as pool:
         waits = list(pool.map(refused, range(5)))
 
-    assert min(waits) > 0.5
-    assert max(waits) < 2.5, "five waits of one second, one behind the other, take five"
+    assert min(waits) > 0.5 * second
+    assert max(waits) < 2.5 * second, "five waits, one behind the other, take five times as long"
     assert sink.status().last_error == "AuditLogBusy"
 
 
 def test_an_event_that_waited_for_its_turn_has_less_time_for_the_lock(tmp_path: Path) -> None:
     """Half of its wait went by behind another event, so only the other half is left."""
     log = tmp_path / "audit.jsonl"
-    sink = JsonlAuditSink(log, lock_timeout_seconds=3.0)
+    second = time_limit(1.0)
+    sink = JsonlAuditSink(log, lock_timeout_seconds=3.0 * second)
     sink.record(EVENT)
 
     with held_by_somebody_else(log), ThreadPoolExecutor(1) as pool:
         before = pool.submit(sink.record, EVENT)
-        time.sleep(1.5)
+        time.sleep(1.5 * second)
         started = time.monotonic()
         with pytest.raises(AuditSinkError, match="append failed"):
             sink.record(EVENT)
         waited = time.monotonic() - started
         assert isinstance(before.exception(), AuditSinkError)
 
-    assert 2.5 < waited < 4.0, "a whole wait for the lock after the turn takes four and a half"
+    assert 2.5 < waited / second < 4.0, (
+        "a whole wait for the lock after the turn takes four and a half"
+    )
 
 
 def test_one_wait_covers_a_writer_and_the_readers_after_it(tmp_path: Path) -> None:
     """Whoever comes next does not start the wait anew."""
     log = tmp_path / "audit.jsonl"
-    sink = JsonlAuditSink(log, lock_timeout_seconds=3.0)
+    second = time_limit(1.0)
+    sink = JsonlAuditSink(log, lock_timeout_seconds=3.0 * second)
     sink.record(EVENT)
 
-    with held_by_a_writer_then_by_a_reader(log, seconds=2.0):
+    with held_by_a_writer_then_by_a_reader(log, seconds=2.0 * second):
         started = time.monotonic()
         with pytest.raises(AuditSinkError, match="append failed"):
             sink.record(EVENT)
         waited = time.monotonic() - started
 
-    assert 2.5 < waited < 4.0, "two seconds for the writer and three for the readers take five"
+    assert 2.5 < waited / second < 4.0, "two for the writer and three for the readers take five"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no such modes")

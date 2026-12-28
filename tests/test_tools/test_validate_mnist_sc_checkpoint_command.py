@@ -26,6 +26,7 @@ import torch
 
 from sc_neurocore.security.tensor_archive import save_tensor_checkpoint
 from sc_neurocore.training.snn_modules import ConvSpikingNet
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = "conv_spiking_net_best.safetensors"
@@ -68,7 +69,7 @@ def test_the_command_reads_the_released_checkpoint_name(
         env={**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, paths))},
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
         check=False,
     )
     assert result.returncode == code, result.stderr

@@ -20,6 +20,8 @@ from typing import Any
 
 import pytest
 
+from tools.host_limits import time_limit
+
 pytest.importorskip("scpn_studio_platform")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +37,7 @@ def _manifest_command(*arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
 

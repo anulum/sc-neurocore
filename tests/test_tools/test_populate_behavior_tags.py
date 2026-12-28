@@ -26,6 +26,7 @@ import pytest
 
 from tests.studio_linked_installation import REPOSITORY, SOURCE_PACKAGE, linked_installation
 from tools.header_year import dated_text, present_year
+from tools.host_limits import time_limit
 
 TOOL = Path("tools/populate_behavior_tags.py")
 DESCRIPTORS = Path("neurons/model_descriptors")
@@ -55,7 +56,7 @@ def _start(checkout: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         env={**os.environ, "PYTHONPATH": str(checkout / "src")},
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=time_limit(900),
         check=False,
     )
 

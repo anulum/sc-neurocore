@@ -28,6 +28,7 @@ pytest.importorskip("torch")
 
 import torch
 from safetensors.torch import load_file
+from tools.host_limits import time_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO_ROOT / "examples" / "12_load_pretrained_model.py"
@@ -121,7 +122,7 @@ def test_the_command_line_requires_the_digest(tmp_path: Path) -> None:
         env={**os.environ, "PYTHONPATH": path.rstrip(os.pathsep)},
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=time_limit(15),
         check=False,
     )
 
@@ -136,7 +137,7 @@ def test_an_interpreter_without_torch_is_told_what_to_install(tmp_path: Path) ->
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
         check=False,
     )
 

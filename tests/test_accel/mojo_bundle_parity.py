@@ -17,6 +17,7 @@ import numpy as np
 
 from sc_neurocore.accel.mojo.isa_baseline import pin_isa
 from sc_neurocore.synapses.bcm import BCMSynapse
+from tools.host_limits import time_limit
 
 
 def _row(lines: Iterator[str], tag: str) -> list[str]:
@@ -109,7 +110,7 @@ def test_mojo_bundle() -> None:
             str(driver),
         ]
     )
-    output = subprocess.check_output(command, text=True, timeout=180)
+    output = subprocess.check_output(command, text=True, timeout=time_limit(180))
     lines = iter(output.splitlines())
     _words(lines)
     _streams(lines)
