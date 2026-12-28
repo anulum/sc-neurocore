@@ -14,11 +14,17 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import tomllib
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.host_limits import time_limit
 
 SYFT_CYCLONEDX_SCHEMA_VERSION = "sc-neurocore.syft-cyclonedx-scanner.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -137,7 +143,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     return run_command(
         command,
@@ -231,7 +237,7 @@ def run_syft_cyclonedx_scanner(
     for pattern in SYFT_EXCLUDE_GLOBS:
         command.extend(("--exclude", pattern))
     command.extend(("--output", f"cyclonedx-json={sbom_path}"))
-    result = _run(command, repo_root=repo_root, run_command=run_command, timeout=300)
+    result = _run(command, repo_root=repo_root, run_command=run_command, timeout=time_limit(1800))
     enrichment_errors = _enrich_cyclonedx_root(
         sbom_path,
         project_name=project_name,

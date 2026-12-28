@@ -22,6 +22,11 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.host_limits import time_limit
+
 RELEASE_SECURITY_SWEEP_SCHEMA_VERSION = "sc-neurocore.release-security-sweep.v1"
 RunLane = Callable[..., dict[str, Any]]
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -57,7 +62,7 @@ def _run_command(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     try:
         return run_command(
@@ -85,7 +90,7 @@ def _run_command(
             stdout=stdout or "",
             stderr="\n".join(
                 part
-                for part in (stderr or "", f"command timed out after {timeout} seconds")
+                for part in (stderr or "", f"command timed out after {timeout:.0f} seconds")
                 if part
             ),
         )
@@ -243,7 +248,9 @@ def run_hypothesis_fuzz(
         "tests/test_fuzz_nir_import_inputs.py",
         "-q",
     ]
-    result = _run_command(command, repo_root=repo_root, run_command=run_command, timeout=240)
+    result = _run_command(
+        command, repo_root=repo_root, run_command=run_command, timeout=time_limit(1800)
+    )
     summary = {
         "schema_version": "sc-neurocore.hypothesis-fuzz-subset.v1",
         "passed": result.returncode == 0,
@@ -299,7 +306,9 @@ def run_rust_proptest(
         "--test",
         "prop_kuramoto",
     ]
-    result = _run_command(command, repo_root=repo_root, run_command=run_command, timeout=600)
+    result = _run_command(
+        command, repo_root=repo_root, run_command=run_command, timeout=time_limit(3600)
+    )
     summary = {
         "schema_version": "sc-neurocore.rust-proptest-subset.v1",
         "passed": result.returncode == 0,

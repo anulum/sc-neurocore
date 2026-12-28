@@ -14,9 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.host_limits import time_limit
 
 TRIVY_FS_SCANNER_SCHEMA_VERSION = "sc-neurocore.trivy-fs-scanner.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -62,7 +68,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     """Run a scanner command and normalize timeout failures into a result."""
     try:
@@ -83,7 +89,7 @@ def _run(
                 part
                 for part in (
                     _text_output(exc.stderr),
-                    f"command timed out after {timeout} seconds",
+                    f"command timed out after {timeout:.0f} seconds",
                 )
                 if part
             ),
@@ -156,7 +162,7 @@ def run_trivy_fs_scanner(
     for pattern in TRIVY_SKIP_DIR_GLOBS:
         command.extend(("--skip-dirs", pattern))
     command.append(str(repo_root))
-    result = _run(command, repo_root=repo_root, run_command=run_command, timeout=900)
+    result = _run(command, repo_root=repo_root, run_command=run_command, timeout=time_limit(3600))
     validation_errors, vulnerability_count, vulnerability_ids = _validate_trivy_report(report_path)
     summary = {
         "schema_version": TRIVY_FS_SCANNER_SCHEMA_VERSION,

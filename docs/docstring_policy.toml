@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6882
+expected_file_count = 6884
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -2467,6 +2467,14 @@ rationale = "Exercise coverage file validation with real measurements and worker
 [[file]]
 path = "tests/test_tools/test_studio_installed_http.py"
 rationale = "Serve catalogue responses and UI builds to the installed Studio HTTP client."
+
+[[file]]
+path = "tools/security_scan/release_security_sweep.py"
+rationale = "Release sweep whose verdict decides whether a tag is published; each lane says what it runs."
+
+[[file]]
+path = "tools/security_scan/run_trivy_fs_scanners.py"
+rationale = "Filesystem vulnerability lane of the release sweep; a stopped scan never counts as clean."
 
 [[file]]
 path = "tools/studio_installed_http.py"

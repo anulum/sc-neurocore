@@ -14,9 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.host_limits import time_limit
 
 LIGHTWEIGHT_SCANNER_SCHEMA_VERSION = "sc-neurocore.lightweight-security-scanners.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -62,7 +68,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     return run_command(
         command,
@@ -133,7 +139,7 @@ def run_lightweight_scanners(
         ],
         repo_root=repo_root,
         run_command=run_command,
-        timeout=120,
+        timeout=time_limit(600),
     )
     scanner_results.append(
         {
@@ -169,7 +175,7 @@ def run_lightweight_scanners(
         ],
         repo_root=repo_root,
         run_command=run_command,
-        timeout=300,
+        timeout=time_limit(1800),
     )
     scanner_results.append(
         {
@@ -193,7 +199,7 @@ def run_lightweight_scanners(
         ],
         repo_root=repo_root,
         run_command=run_command,
-        timeout=120,
+        timeout=time_limit(600),
     )
     _write_json(actionlint_output, _parse_actionlint_json_lines(actionlint.stdout))
     scanner_results.append(

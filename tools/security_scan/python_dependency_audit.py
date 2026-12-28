@@ -28,6 +28,7 @@ from packaging.version import Version
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from tools.host_limits import time_limit
 from tools.security_scan.python_advisory_exceptions import (
     review_findings,
     unaccepted_findings,
@@ -212,7 +213,12 @@ def run_dependency_audit(
             report_bytes: bytes | None = None
             try:
                 process = run_command(
-                    command, cwd=repo_root, capture_output=True, text=True, timeout=240, check=False
+                    command,
+                    cwd=repo_root,
+                    capture_output=True,
+                    text=True,
+                    timeout=time_limit(1200),
+                    check=False,
                 )
                 rc = process.returncode
                 (directory / f"stdout-{number}.log").write_text(process.stdout, encoding="utf-8")

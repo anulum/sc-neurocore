@@ -14,9 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.host_limits import time_limit
 
 RUST_SCANNER_SCHEMA_VERSION = "sc-neurocore.rust-security-scanners.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -80,7 +86,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     return run_command(
         command,
@@ -134,7 +140,7 @@ def run_rust_scanners(
     OSError
         A scanner cannot start or its evidence cannot be written.
     subprocess.TimeoutExpired
-        A native scanner exceeds its existing process budget.
+        A native scanner takes longer than the load of the host explains.
     """
     security_dir = output_dir / "security"
     security_dir.mkdir(parents=True, exist_ok=True)
@@ -143,7 +149,7 @@ def run_rust_scanners(
         ["cargo", "audit", "--format", "json", "--file", "Cargo.lock"],
         repo_root=repo_root,
         run_command=run_command,
-        timeout=180,
+        timeout=time_limit(1200),
     )
     cargo_deny = _run(
         [
@@ -161,7 +167,7 @@ def run_rust_scanners(
         ],
         repo_root=repo_root,
         run_command=run_command,
-        timeout=240,
+        timeout=time_limit(1200),
     )
 
     scanner_results = [

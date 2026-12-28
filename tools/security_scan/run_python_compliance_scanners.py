@@ -23,6 +23,7 @@ from typing import Any
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from tools.host_limits import time_limit
 from tools.security_scan.python_dependency_audit import run_dependency_audit
 
 PYTHON_COMPLIANCE_SCHEMA_VERSION = "sc-neurocore.python-compliance-scanners.v2"
@@ -83,7 +84,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     return run_command(
         command,
@@ -136,7 +137,7 @@ def run_python_compliance_scanners(
             [_resolve_tool("reuse"), "--root", ".", "lint", "--json"],
             repo_root=repo_root,
             run_command=run_command,
-            timeout=180,
+            timeout=time_limit(1800),
         )
         reuse_returncode = reuse.returncode
         reuse_stderr = reuse.stderr

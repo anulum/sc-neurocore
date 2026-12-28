@@ -24,6 +24,7 @@ from typing import Any
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from tools.host_limits import time_limit
 from tools.security_scan.locked_dependency_inventory import inventory_locks
 from tools.security_scan.npm_advisory_exceptions import osv_npm_decision
 
@@ -70,7 +71,7 @@ def _run(
     *,
     repo_root: Path,
     run_command: RunCommand,
-    timeout: int,
+    timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     return run_command(
         command,
@@ -203,7 +204,9 @@ def run_osv_scanner(
     result: subprocess.CompletedProcess[str] | None = None
     for attempts in range(1, 4):
         report_path.unlink(missing_ok=True)
-        result = _run(command, repo_root=repo_root, run_command=run_command, timeout=360)
+        result = _run(
+            command, repo_root=repo_root, run_command=run_command, timeout=time_limit(1800)
+        )
         if not _is_transient_osv_failure(result):
             break
         sleep(5 * attempts)

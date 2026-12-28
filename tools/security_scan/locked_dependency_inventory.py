@@ -20,6 +20,7 @@ import yaml
 
 import tomllib
 
+from tools.host_limits import time_limit
 from tools.runtime_lock import LOCK, PROFILE, validate_export
 from tools.security_scan.python_dependency_profiles import discover_dependency_profiles
 
@@ -62,7 +63,11 @@ def inventory_locks(repo_root: Path) -> tuple[LockInput, ...]:
         An additional lock format requires an audit implementation first.
     """
     result = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=repo_root, capture_output=True, check=True, timeout=30
+        ["git", "ls-files", "-z"],
+        cwd=repo_root,
+        capture_output=True,
+        check=True,
+        timeout=time_limit(300),
     )
     paths = set(result.stdout.decode("utf-8").split("\0")) - {""}
     profiles = discover_dependency_profiles(repo_root)
