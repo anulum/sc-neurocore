@@ -79,6 +79,9 @@ Yosys 0.70 refuses it.
 The windows of a rate bound follow one another from the reset on, and each valid
 sample belongs to one of them. `--spike-trace` counts in the same windows.
 
+The time of a proof grows quickly with the depth and with the number of outputs;
+`--formal-depth` bounds it.
+
 An induction (`prove`) often finds neither a proof nor a counterexample, because
 it starts from states that the network never reaches. The report then has the
 status `no_verdict` and not `failed`, as after a fault of the tools, and the exit
@@ -217,6 +220,17 @@ PYTHONPATH=src python tools/verify_formal_network_evidence.py \
   --output build/formal-evidence \
   --summary build/formal-evidence/summary.json
 ```
+
+Without further options the tool asks for contracts that the generated network
+keeps: four spikes in eight samples, one silent sample after a spike, at most as
+many active outputs as there are, and one silent sample after two outputs were
+active together. `--antagonistic-pair`, `--temporal-separation` and
+`--population-inactivity` add contracts; the network breaks each of them, so they
+show what a refuted contract looks like.
+
+*Correction, 27 December 2026.* Up to release 4.3.0 the tool asked for contracts
+that the network breaks. It could pass only where `sby` was not installed, and it
+then checked the files and the report, not the contracts.
 
 The tool verifies every generated output index. For an `--output-width 2`
 fixture it writes per-output artefacts under:
