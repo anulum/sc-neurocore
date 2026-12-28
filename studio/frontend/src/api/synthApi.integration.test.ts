@@ -14,7 +14,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { compileModelVerilog, cosimModelVerilog } from "./compilerApi";
 import { StudioRequestError } from "./http";
-import { runSynthesisTerminal } from "./synthApi";
+import { runPnR, runSynthesisTerminal } from "./synthApi";
 import type { CompileResponse, ModelCosimReport } from "./types";
 
 const dom = window as unknown as Window;
@@ -70,4 +70,18 @@ it("takes the source, the target and both records to the service unchanged, the 
   dom.happyDOM.setURL(bare?.origin ?? "");
   await expect(runSynthesisTerminal(compiled.verilog, "ecp5", trace, other.compared)).rejects.toBeInstanceOf(StudioRequestError);
   await expect(runSynthesisTerminal(other.compiled.verilog, "ecp5", trace, compared)).rejects.toBeInstanceOf(StudioRequestError);
+});
+
+it("places and routes the netlist of an earlier run again, and only one that the service keeps", async () => {
+  dom.happyDOM.setURL(equipped?.origin ?? "");
+  const model = { model_name: "PerfectIntegratorNeuron", integrator: "map", q_format: "Q8.8", params: { v_threshold: 1 } };
+  const compiled = await compileModelVerilog(model);
+  const compared = await cosimModelVerilog({ ...model, current: 0.5, n_steps: 64 });
+  const run = await runSynthesisTerminal(compiled.verilog, "ice40", compiled.compile_traceability, compared);
+  expect([run.success, run.place_and_route?.success], JSON.stringify(run.place_and_route)).toEqual([true, true]);
+
+  const again = await runPnR(`${run.studio_job_receipt?.job_id ?? ""}/synthesis/terminal-netlist.json`, "ice40");
+  // The same netlist, the same tool and the same seed: the same critical path.
+  expect(again).toMatchObject({ success: true, max_freq_mhz: run.place_and_route?.max_freq_mhz });
+  await expect(runPnR("../outside.json", "ice40")).rejects.toBeInstanceOf(StudioRequestError);
 });
