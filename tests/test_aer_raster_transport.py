@@ -29,9 +29,11 @@ from sc_neurocore.comm import (
 from sc_neurocore.comm.aer_udp import EVENT_FMT, HEADER_FMT, MAGIC, MAX_EVENTS_PER_PACKET
 from sc_neurocore.spike_codec import AERSpikeCodec
 from tests.engine_requirement import require_engine
+from tools.host_limits import time_limit
 
 
 def _raw(seq: int, events: tuple[tuple[int, int, int], ...], *, reserved: int = 0) -> bytes:
+    """Build a datagram whose sequence, reserved field and events the caller controls."""
     return struct.pack(HEADER_FMT, MAGIC, seq, len(events), reserved) + b"".join(
         struct.pack(EVENT_FMT, *event) for event in events
     )
@@ -48,13 +50,14 @@ def test_udp_inverts_dense_container_into_active_events_and_reconstructs(backend
     packet, stats = codec.compress(raster)
     assert packet[:4] == b"AERI"
     with (
-        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
         closing(AERSender(port=receiver.bound_port)) as sender,
         ThreadPoolExecutor(max_workers=1) as worker,
     ):
         incoming: list[Future[ReceivedAERPacket]] = []
 
         def announce(description: AERTransfer) -> None:
+            """Start receiving the announced transfer before the first send."""
             assert sender.next_sequence == description.first_sequence
             incoming.append(worker.submit(receive_aer_packet, receiver, description, codec=codec))
 
@@ -66,7 +69,7 @@ def test_udp_inverts_dense_container_into_active_events_and_reconstructs(backend
             == (stats.n_spikes + MAX_EVENTS_PER_PACKET - 1) // MAX_EVENTS_PER_PACKET
         )
         assert sender.next_sequence == transfer.packet_count
-        result = incoming[0].result(timeout=2.0)
+        result = incoming[0].result(timeout=time_limit(20))
     assert result.reordered_datagrams == 0 and result.packet == packet
     np.testing.assert_array_equal(codec.decompress(result.packet), raster)
 
@@ -75,7 +78,7 @@ def test_udp_reorders_sequence_wrap_and_coalesces_duplicate_raster_events() -> N
     """Place out-of-order datagrams and equal coordinates into binary positions."""
     transfer = AERTransfer(3, 3, 65535, 2, 100, 2)
     with (
-        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender,
     ):
         target = ("127.0.0.1", receiver.bound_port)
@@ -92,7 +95,7 @@ def test_empty_transfer_and_clock_or_channel_overflow() -> None:
     """Send no datagram for silence and reject unrepresentable UDP coordinates."""
     codec = AERSpikeCodec(backend="python")
     with (
-        closing(AERReceiver(port=0, timeout=0.03)) as receiver,
+        closing(AERReceiver(port=0, timeout=0.03)) as receiver,  # expires: silence sends no packet
         closing(AERSender(port=receiver.bound_port)) as sender,
     ):
         packet, _ = codec.compress(np.zeros((3, 4), dtype=np.int8))
@@ -131,7 +134,7 @@ def test_udp_rejects_malformed_or_inconsistent_transfers(
 ) -> None:
     """Report damaged or unexpected datagrams through the strict adapter boundary."""
     with (
-        closing(AERReceiver(port=0, timeout=0.1)) as receiver,
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender,
     ):
         for body in packets:
@@ -140,18 +143,28 @@ def test_udp_rejects_malformed_or_inconsistent_transfers(
             receive_aer_packet(receiver, AERTransfer(3, 3, 7, 2, 100, 2))
 
 
-def test_udp_reports_loss_and_rejects_mixed_senders() -> None:
-    """Refuse incomplete transfer windows and events from two socket sources."""
+def test_udp_reports_loss() -> None:
+    """Report how many datagrams arrived before the incomplete transfer expired."""
     transfer = AERTransfer(2, 2, 0, 2)
     with (
-        closing(AERReceiver(port=0, timeout=0.03)) as receiver,
+        closing(AERReceiver(port=0, timeout=0.03)) as receiver,  # expires: the first packet is lost
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender,
-        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as foreign,
     ):
         target = ("127.0.0.1", receiver.bound_port)
         sender.sendto(_raw(1, ((0, 1, 0),)), target)
         with pytest.raises(TimeoutError, match="received 1 of 2"):
             receive_aer_packet(receiver, transfer)
+
+
+def test_udp_rejects_mixed_senders() -> None:
+    """Reject two source ports even when the datagrams form a complete transfer."""
+    transfer = AERTransfer(2, 2, 0, 2)
+    with (
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender,
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as foreign,
+    ):
+        target = ("127.0.0.1", receiver.bound_port)
         sender.sendto(_raw(0, ((0, 1, 0),)), target)
         foreign.sendto(_raw(1, ((0, 1, 0),)), target)
         with pytest.raises(ValueError, match="different sources"):
@@ -164,7 +177,7 @@ def test_udp_refuses_an_over_budget_raster_before_send_or_receive() -> None:
     raster = np.ones((4, 3), dtype=np.int8)
     packet, _ = codec.compress(raster)
     with (
-        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
         closing(AERSender(port=receiver.bound_port)) as sender,
     ):
         with pytest.raises(ValueError, match="raster cell limit"):
@@ -180,7 +193,7 @@ def test_udp_refuses_an_over_budget_raster_before_send_or_receive() -> None:
 def test_udp_refuses_an_invalid_application_cell_limit() -> None:
     """Require a meaningful cell budget before accepting complete transfer descriptors."""
     with (
-        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        closing(AERReceiver(port=0, timeout=time_limit(10))) as receiver,
         pytest.raises(ValueError, match="must be a positive integer"),
     ):
         receive_aer_packet(receiver, AERTransfer(0, 0, 0, 0), max_raster_cells=0)

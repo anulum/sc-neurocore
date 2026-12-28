@@ -28,6 +28,7 @@ import pytest
 
 from sc_neurocore.bridges.aer_router import SpikePacket
 from sc_neurocore.edge import aer_router
+from tools.host_limits import time_limit
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="a POSIX shell script stands in for the router binary"
@@ -46,22 +47,20 @@ def _messages(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
-def _read_when_written(path: Path, timeout: float = 10.0) -> str:
+def _read_when_written(path: Path) -> str:
     """Return a file's text once the router process has written it.
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         File the router writes on start.
-    timeout : float, optional
-        Seconds to wait before failing.
 
     Returns
     -------
     str
         The file's text.
     """
-    deadline = time.monotonic() + timeout
+    deadline = time.monotonic() + time_limit(10)
     while not path.is_file() or not path.read_text(encoding="utf-8"):
         assert time.monotonic() < deadline, f"{path.name} was not written"
         time.sleep(0.05)
@@ -73,12 +72,12 @@ def _stand_in_router(directory: Path) -> Path:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Router directory that receives the script.
 
     Returns
     -------
-    pathlib.Path
+    Path
         File the script writes its working directory to once it runs.
     """
     router = directory / "aer_router"
@@ -215,7 +214,7 @@ def test_stop_kills_and_reaps_process_that_ignores_termination(tmp_path: Path) -
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=2.0)
+            process.wait(timeout=time_limit(10))
 
 
 @needs_go
@@ -228,9 +227,9 @@ def test_configured_go_router_ignores_stale_ack_after_restart(tmp_path: Path) ->
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation,
     ):
         destination.bind(("127.0.0.1", 0))
-        destination.settimeout(3.0)
+        destination.settimeout(time_limit(10))
         source.bind(("127.0.0.1", 0))
-        source.settimeout(3.0)
+        source.settimeout(time_limit(10))
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
         reservation.close()
@@ -310,7 +309,7 @@ def test_stop_clears_an_already_exited_child(tmp_path: Path) -> None:
     assert process is not None
     try:
         process.terminate()
-        process.wait(timeout=2.0)
+        process.wait(timeout=time_limit(10))
     finally:
         daemon.stop()
     assert daemon._process is None

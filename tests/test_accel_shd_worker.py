@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ import pytest
 from sc_neurocore.accel.shd_recordings import read_shd_recording
 from tests.test_accel_go_shd_abi import recording_file as recording_file
 from tests.test_accel_go_shd_abi import shd_library as shd_library
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module", params=["unaligned", "over_budget", "null_buffer"])
@@ -65,7 +67,7 @@ def damaged_shd_library(
         cwd=root,
         check=True,
         capture_output=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     return library
 
@@ -94,11 +96,18 @@ def test_worker_watchdog_terminates_and_reaps_a_blocked_native_read(
     os.mkfifo(fifo)
     worker = Path(__file__).resolve().parents[1] / "src/sc_neurocore/accel/shd_worker.py"
     parent = os.getpid() if parent_matches else os.getppid()
+    started = time.monotonic()
     result = subprocess.run(
         [sys.executable, "-I", str(worker), str(shd_library), str(fifo), "0", "64", str(parent)],
         capture_output=True,
-        timeout=40,
+        timeout=time_limit(40),
     )
+    elapsed = time.monotonic() - started
+    # A mismatched parent and an expired lifetime report the same exit status.
+    if parent_matches:
+        assert elapsed >= 30
+    else:
+        assert elapsed < 30
     assert result.returncode == 124
     assert result.stdout == b""
 
@@ -116,6 +125,7 @@ from pathlib import Path
 libc = ctypes.CDLL(None, use_errno=True)
 assert libc.prctl(36, 1, 0, 0, 0) == 0, ctypes.get_errno()
 ready = Path(sys.argv[4])
+startup, shutdown = map(float, sys.argv[5:])
 caller = r"""
 import os, subprocess, sys
 from pathlib import Path
@@ -123,15 +133,19 @@ worker = subprocess.Popen(
     [sys.executable, '-I', sys.argv[1], sys.argv[2], sys.argv[3], '0', '64', str(os.getpid())],
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
 )
-Path(sys.argv[4]).write_text(str(worker.pid))
+ready = Path(sys.argv[4])
+pending = ready.with_suffix('.tmp')
+pending.write_text(str(worker.pid))
+pending.replace(ready)
 worker.wait()
 """
+started = time.monotonic()
 parent = subprocess.Popen(
-    [sys.executable, '-I', '-c', caller, *sys.argv[1:]],
+    [sys.executable, '-I', '-c', caller, *sys.argv[1:5]],
     stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
 )
 try:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + startup
     while not ready.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
     reader = int(ready.read_text())
@@ -140,14 +154,15 @@ try:
         time.sleep(0.01)
     assert channel.read_text().strip() == 'wait_for_partner'
     parent.kill()
-    parent.communicate(timeout=5)
+    parent.communicate(timeout=shutdown)
     assert parent.returncode == -signal.SIGKILL
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + shutdown
     waited, status = os.waitpid(reader, os.WNOHANG)
     while not waited and time.monotonic() < deadline:
         time.sleep(0.01)
         waited, status = os.waitpid(reader, os.WNOHANG)
     assert waited == reader
+    assert time.monotonic() - started < 30  # expires: the lifetime alone also gives exit 124
     assert os.waitstatus_to_exitcode(status) == 124
     assert not Path(f'/proc/{reader}').exists()
     print(json.dumps({'parent_killed': parent.pid, 'worker_reaped': reader, 'exit': 124}))
@@ -156,7 +171,7 @@ finally:
         os.killpg(parent.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    parent.communicate(timeout=5)
+    parent.communicate(timeout=shutdown)
 '''
     result = subprocess.run(
         [
@@ -168,10 +183,12 @@ finally:
             str(shd_library),
             str(fifo),
             str(tmp_path / "worker.pid"),
+            str(time_limit(10)),
+            str(time_limit(5)),
         ],
         capture_output=True,
         check=True,
-        timeout=25,
+        timeout=time_limit(35),
     )
     receipt = json.loads(result.stdout)
     assert receipt["exit"] == 124

@@ -17,11 +17,13 @@ commands written by the test, started and reaped by the production code.
 from __future__ import annotations
 
 import os
+import shlex
 import signal
 import struct
-import time
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from types import FrameType
 from typing import Any, cast
 
 import h5py
@@ -61,16 +63,22 @@ class _Interrupted(Exception):
 
 
 @pytest.fixture
-def interval_interrupt() -> Iterator[None]:
-    """Deliver one real SIGALRM shortly after the read starts, then restore the handler."""
+def interval_interrupt(tmp_path: Path) -> Iterator[Path]:
+    """Interrupt the read only once the operator command has written its PID."""
+    identity = tmp_path / "reader.pid"
 
-    def interrupt(_number: int, _frame: object) -> None:
-        raise _Interrupted
+    def interrupt(_number: int, frame: FrameType | None) -> None:
+        """Wait for the parent to own the child before interrupting its blocking read."""
+        while frame is not None and frame.f_code is not subprocess.Popen.communicate.__code__:
+            frame = frame.f_back
+        if frame is not None and identity.is_file() and identity.stat().st_size:
+            raise _Interrupted
+        signal.setitimer(signal.ITIMER_REAL, 0.1)
 
     previous = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, 0.5)
+    signal.setitimer(signal.ITIMER_REAL, 0.1)
     try:
-        yield
+        yield identity
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0.0)
         signal.signal(signal.SIGALRM, previous)
@@ -154,21 +162,18 @@ def test_a_reader_that_answers_outside_the_protocol_is_refused(
 
 
 def test_an_interrupted_read_kills_and_reaps_its_reader(
-    recording_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interval_interrupt: None
+    recording_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interval_interrupt: Path
 ) -> None:
     """The reader is gone when an interruption of the waiting parent reaches the caller."""
-    identity = tmp_path / "reader.pid"
+    identity = shlex.quote(str(interval_interrupt))
     monkeypatch.setenv(
         "SC_NEUROCORE_SHD_MOJO_EXE",
         str(_command(tmp_path, f"echo $$ > {identity}\nexec sleep 60\n")),
     )
     with pytest.raises(_Interrupted):
         read_shd_recording(recording_file, 0, backend="mojo")
-    deadline = time.monotonic() + 5.0
-    while not identity.is_file() and time.monotonic() < deadline:
-        time.sleep(0.01)
     with pytest.raises(ProcessLookupError):
-        os.kill(int(identity.read_text()), 0)
+        os.kill(int(interval_interrupt.read_text()), 0)
 
 
 def test_vectors_that_are_not_numeric_are_refused_by_the_numpy_reader(tmp_path: Path) -> None:
