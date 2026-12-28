@@ -23,6 +23,7 @@ import { parseStudioJson, stringifyStudioJson } from "./studioJson";
  */
 
 import { canonicalSealText, sealSha256 } from "./evidenceSeal";
+import { freshUuid } from "./freshUuid";
 
 /** The schema every cart and every export declares. */
 export const EVIDENCE_CART_SCHEMA_VERSION = "studio.evidence-cart.v1" as const;
@@ -165,7 +166,7 @@ export function enqueueEvidenceCartArtefact(
   }
   const item: EvidenceCartItem = {
     classification: draft.classification.trim() || "unclassified",
-    id: options.id ?? newEvidenceCartItemId(),
+    id: options.id ?? `ec_${freshUuid()}`,
     kind: draft.kind,
     label,
     payload: draft.payload,
@@ -490,16 +491,4 @@ function isJsonSerialisable(value: unknown): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Mint an id for a cart item.
- *
- * @returns An identifier unique within one cart.
- */
-function newEvidenceCartItemId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `ec_${crypto.randomUUID()}`;
-  }
-  return `ec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }

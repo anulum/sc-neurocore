@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio recording transport
 
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { freshUuid } from "../freshUuid";
 import { askedNow } from "../personAtPage";
 import { authHeaders, json } from "./http";
 
@@ -405,7 +406,7 @@ export async function submitRecording(
     headers: {
       ...authHeaders(),
       "Content-Type": "application/json",
-      "Idempotency-Key": crypto.randomUUID(),
+      "Idempotency-Key": freshUuid(),
     },
     body: JSON.stringify({ action, ...staged, ...options }),
     signal,

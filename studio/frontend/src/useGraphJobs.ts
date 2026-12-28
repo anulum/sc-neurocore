@@ -13,6 +13,7 @@ import {
   type PreparedGraphJob,
 } from "./api/graphJobsApi";
 import { downloadBrowserArtefact } from "./browserArtefactDownload";
+import { freshUuid } from "./freshUuid";
 import { graphJobInputKey } from "./graphJobRequest";
 import type { GraphJobArtifact } from "./graphJobResultTransport";
 import {
@@ -241,7 +242,7 @@ export function useGraphJobs() {
         prepared = await prepareGraphJob(graph, admission.signal);
         if (!current() || generation !== sequence.current) return;
         if (key !== graphJobInputKey(currentGraph())) throw new Error("The graph changed before submission; prepare it again.");
-        retryKey = crypto.randomUUID();
+        retryKey = freshUuid();
         retained = { schema_version: "studio.graph.job-recovery.v1", owner, selectedJobId: null,
           submission: { requestJson: prepared.request.json, retryKey, validation: {
             schema_version: "studio.graph.job.validation.v1", execution_mode: "async_job", ...prepared.identity,

@@ -127,3 +127,21 @@ test("the list of an earlier release opens in full, and what cannot be read stay
   await sessions(page).nth(1).click();
   await expect(page.getByTestId("slider-I")).toHaveValue("14");
 });
+
+test("a page that came over plain http from another machine opens, saves a session and opens it again", async ({ playwright, baseURL }) => {
+  if (baseURL === undefined) throw new Error("The configuration names no address of the page.");
+  // An address kept for documentation, brought to this service: a browser takes 127.0.0.1 for secure.
+  const browser = await playwright.chromium.launch({ args: ["--host-resolver-rules=MAP 192.0.2.1 127.0.0.1"] });
+  try {
+    const page = await browser.newPage({ baseURL: baseURL.replace("127.0.0.1", "192.0.2.1") });
+    await openWorkbench(page);
+    expect(await page.evaluate(() => [location.hostname, isSecureContext, "randomUUID" in crypto])).toEqual(["192.0.2.1", false, false]);
+    await prepare(page, "from afar", "16");
+    await confirm(page);
+    await expect(page.getByTestId("session-storage-status")).toHaveText("Session changes saved in this browser.");
+    await page.reload();
+    await sessions(page).first().click();
+    await expect(sessions(page)).toHaveText(["from afar"]);
+    await expect(page.getByTestId("slider-I")).toHaveValue("16");
+  } finally { await browser.close(); }
+});

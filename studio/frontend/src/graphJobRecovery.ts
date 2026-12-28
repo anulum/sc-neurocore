@@ -7,6 +7,7 @@
 // SC-NeuroCore — Actor and workspace scoped graph job recovery
 
 import type { PreparedGraphJob } from "./api/graphJobsApi";
+import { freshUuid } from "./freshUuid";
 import { graphJobInputKey } from "./graphJobRequest";
 import { parseGraphJobValidation } from "./graphJobs";
 import { readGraphJobSavedInput } from "./graphJobSavedInput";
@@ -40,7 +41,7 @@ const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * @throws {Error} When an explicit identity is malformed.
  */
 export function graphWorkspaceId(value?: unknown): string {
-  if (value === undefined) return crypto.randomUUID();
+  if (value === undefined) return freshUuid();
   if (typeof value !== "string" || !WORKSPACE_ID.test(value)) throw new Error("Saved graph workspace identity is invalid.");
   return value;
 }

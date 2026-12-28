@@ -7,6 +7,7 @@
 // SC-NeuroCore — Saved sessions in the browser's storage, one entry for each save
 
 import { failureText } from "./failureText";
+import { freshUuid } from "./freshUuid";
 import { parseStudioJson, stringifyStudioJson } from "./studioJson";
 
 /**
@@ -201,7 +202,7 @@ function moveFormerList(storage: Storage): void {
     if (ownTexts(storage).has(entryText(entry))) return false;
     const key = `${STUDIO_SESSION_KEY_PREFIX}former:${entry.name}`;
     try {
-      storage.setItem(storage.getItem(key) === null ? key : STUDIO_SESSION_KEY_PREFIX + crypto.randomUUID(),
+      storage.setItem(storage.getItem(key) === null ? key : STUDIO_SESSION_KEY_PREFIX + freshUuid(),
         stringifyStudioJson({ ...entry, place }));
       return false;
     } catch {
@@ -364,7 +365,7 @@ export function saveStudioSession(
   before: StudioSessionList, name: string, state: Record<string, unknown>,
 ): StudioSessionChange {
   const next: StudioSavedSession = {
-    id: STUDIO_SESSION_KEY_PREFIX + crypto.randomUUID(), name, savedAt: new Date().toISOString(), pageOnly: true, state,
+    id: STUDIO_SESSION_KEY_PREFIX + freshUuid(), name, savedAt: new Date().toISOString(), pageOnly: true, state,
   };
   const kept = before.savedSessions.filter((other) => !other.pageOnly || other.name !== name);
   if (put(next).status !== "ok") return settle({ ...before, savedSessions: [next, ...kept] }, []);
