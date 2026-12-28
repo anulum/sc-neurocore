@@ -61,7 +61,10 @@ jobs:
           . "$SEMGREP_VENV/bin/activate"
           python -m pip install --no-deps --require-hashes -r requirements/semgrep.txt
           deactivate
-          echo "$SEMGREP_VENV/bin" >> "$GITHUB_PATH"
+          # The command alone goes on the path. The folder of its environment also holds a python,
+          # and the later steps would run that one, without the packages of this job.
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$SEMGREP_VENV/bin/semgrep" "$HOME/.local/bin/semgrep"
           python -m pip install --require-hashes -r requirements/fuzz.txt -r requirements/runtime.txt
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0

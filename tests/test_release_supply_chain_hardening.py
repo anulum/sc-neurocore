@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -209,3 +210,15 @@ def test_python_distributions_require_current_studio_readiness() -> None:
         )
         assert steps.index(check) < build
         assert "requirements/runtime.txt" in _run_text({"steps": steps[: steps.index(check)]})
+
+
+def test_release_jobs_keep_the_python_that_they_set_up() -> None:
+    """Semgrep has its own environment, whose python must not come first on the path of the job."""
+    for workflow, job_name in (
+        ("publish.yml", "security-sweep"),
+        ("release-build.yml", "build-and-verify"),
+    ):
+        script = _run_text(_load_workflow(workflow)["jobs"][job_name])
+        added = re.findall(r'echo "([^"]+)" >> "\$GITHUB_PATH"', script)
+        assert added == ["$(go env GOPATH)/bin", "$HOME/.local/bin"]
+        assert 'ln -s "$SEMGREP_VENV/bin/semgrep" "$HOME/.local/bin/semgrep"' in script
