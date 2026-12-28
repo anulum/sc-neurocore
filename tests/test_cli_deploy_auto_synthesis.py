@@ -102,6 +102,19 @@ def test_the_size_of_the_circuit_is_shown(
     assert not [line for line in lines if "Generating RTLIL" in line or "SB_IO" in line]
 
 
+@_requires("yosys")
+def test_a_design_may_print_any_byte(tmp_path: Path) -> None:
+    """Yosys repeats the text of ``$display`` in its log, whatever its encoding."""
+    folder = _design(tmp_path / "design")
+    printing = _FIXTURE.replace(
+        "    wire mid;\n", '    wire mid;\n    initial $display("\\351");\n'
+    )
+    (folder / "fixture.sv").write_text(printing, encoding="utf-8")
+    with only_tools(tmp_path / "tools", "yosys"):
+        assert _flow(folder)
+    assert (folder / "fixture.json").is_file()
+
+
 @_requires("yosys", "nextpnr-ice40")
 def test_a_hierarchical_design_is_placed_and_routed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

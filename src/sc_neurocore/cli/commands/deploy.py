@@ -468,8 +468,18 @@ def _run_flow(
 def _run_tool(
     command: list[str], cwd: str, timeout_s: float | None
 ) -> subprocess.CompletedProcess[str]:
-    """Run one synthesis tool in the project folder and keep what it prints."""
-    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout_s)
+    """Run one synthesis tool in the project folder and keep what it prints.
+
+    A design may print any byte into the log of a tool, so nothing in the log stops the flow.
+    """
+    return subprocess.run(
+        command,
+        cwd=cwd,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout_s,
+    )
 
 
 def _print_tool_errors(stderr: str | None) -> None:
