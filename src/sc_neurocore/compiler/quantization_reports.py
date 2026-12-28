@@ -37,6 +37,16 @@ class PrecisionTrapReport:
     underflow_mask: np.ndarray[Any, Any] | None = None
 
     def __post_init__(self) -> None:
+        """Check the codes and masks of the report and keep copies of them.
+
+        Raises
+        ------
+        TypeError
+            If the format is no ``QFormat`` or the codes are no integers.
+        ValueError
+            If the operation has no name, or an array has another shape or holds a code
+            outside the format.
+        """
         if not isinstance(self.operation, str) or not self.operation:
             raise ValueError("operation must be a non-empty string")
         if not isinstance(self.output_fmt, QFormat):
@@ -64,7 +74,7 @@ class PrecisionTrapReport:
             )
 
         min_code, max_code = _fixed_integer_bounds(self.output_fmt)
-        if np.any(codes < min_code) or np.any(codes > max_code):
+        if np.any(raw_codes < min_code) or np.any(raw_codes > max_code):
             raise ValueError("output_codes exceed the configured output format")
 
         object.__setattr__(self, "output_codes", codes)
@@ -137,6 +147,16 @@ class PrecisionEnvelopeReport:
     underflow_mask: np.ndarray[Any, Any] | None = None
 
     def __post_init__(self) -> None:
+        """Check the codes, bounds and masks of the report and keep copies of them.
+
+        Raises
+        ------
+        TypeError
+            If the format is no ``QFormat`` or the codes or bounds are no integers.
+        ValueError
+            If the operation has no name, a bound is negative, or an array has another shape
+            or holds a code outside the format.
+        """
         if not isinstance(self.operation, str) or not self.operation:
             raise ValueError("operation must be a non-empty string")
         if not isinstance(self.output_fmt, QFormat):
@@ -177,7 +197,7 @@ class PrecisionEnvelopeReport:
             raise ValueError("abs_bound_codes must be non-negative")
 
         min_code, max_code = _fixed_integer_bounds(self.output_fmt)
-        if np.any(codes < min_code) or np.any(codes > max_code):
+        if np.any(raw_codes < min_code) or np.any(raw_codes > max_code):
             raise ValueError("output_codes exceed the configured output format")
 
         object.__setattr__(self, "output_codes", codes)

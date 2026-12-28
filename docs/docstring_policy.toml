@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6732
+expected_file_count = 6733
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26987,3 +26987,7 @@ rationale = "Checks seeded hypervectors, majority ties and level encoding."
 [[file]]
 path = "tests/test_compiler_block_floating_quantization.py"
 rationale = "Checks block-floating weights, outputs and what they refuse."
+
+[[file]]
+path = "src/sc_neurocore/compiler/quantization_reports.py"
+rationale = "Reports of overflow and precision traps in fixed-point outputs."

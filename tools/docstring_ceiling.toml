@@ -328,7 +328,6 @@
 "src/sc_neurocore/compiler/precision_solver.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/proof_transforms.py" = { DOC105 = 2, DOC605 = 1 }
 "src/sc_neurocore/compiler/q_format.py" = { DOC605 = 2 }
-"src/sc_neurocore/compiler/quantization_reports.py" = { D105 = 2 }
 "src/sc_neurocore/compiler/random_unit_programs.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/compiler/random_units.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC203 = 4 }
 "src/sc_neurocore/compiler/reciprocal_root_programs.py" = { DOC101 = 1, DOC103 = 1 }

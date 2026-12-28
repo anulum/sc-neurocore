@@ -131,3 +131,13 @@ class TestPrecisionTrapReport:
                 underflow_mask=np.array([[False, True]], dtype=bool),
                 output_fmt=Q16_16,
             )
+
+    def test_an_unsigned_code_beyond_64_bits_does_not_become_minus_one(self) -> None:
+        """It is judged as it was given, before it is stored as a signed number."""
+        with pytest.raises(ValueError, match="exceed the configured output format"):
+            PrecisionTrapReport(
+                operation="dense_mixed_qformat",
+                output_codes=np.array([2**64 - 1], dtype=np.uint64),
+                overflow_mask=np.array([False]),
+                output_fmt=Q16_16,
+            )

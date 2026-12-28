@@ -233,3 +233,14 @@ class TestPrecisionEnvelopeReport:
         # trivially overflow-free.
         assert report.conservative_overflow_free is True
         assert report.static_overflow_proven_safe is True
+
+    def test_an_unsigned_code_beyond_64_bits_does_not_become_minus_one(self) -> None:
+        """It is judged as it was given, before it is stored as a signed number."""
+        with pytest.raises(ValueError, match="exceed the configured output format"):
+            PrecisionEnvelopeReport(
+                operation="dense_mixed_qformat",
+                output_codes=np.array([2**64 - 1], dtype=np.uint64),
+                overflow_mask=np.array([False]),
+                abs_bound_codes=np.array([0], dtype=np.int64),
+                output_fmt=Q16_16,
+            )

@@ -23251,6 +23251,7 @@ rounding:
 Per-output fixed-point saturation report for deployment trap wiring.
 
 - **__post_init__**()
+  - Check the codes and masks of the report and keep copies of them.
 - **output_count**()
   - Number of output channels covered by this report.
 - **overflow_count**()
@@ -23272,6 +23273,7 @@ Per-output fixed-point saturation report for deployment trap wiring.
 Conservative fixed-point output-envelope report for deployment checks.
 
 - **__post_init__**()
+  - Check the codes, bounds and masks of the report and keep copies of them.
 - **output_count**()
   - Number of output channels covered by this report.
 - **overflow_count**()
