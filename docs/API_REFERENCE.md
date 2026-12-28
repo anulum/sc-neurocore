@@ -381,6 +381,36 @@ Own one explicit WGPU rule layer with safe host-buffer boundaries.
 
 ---
 
+## Module `_packed_words`
+
+### Function `as_packed_words(words, name)`
+Return packed words as a contiguous array of unsigned 64-bit integers.
+
+Parameters
+----------
+words : Any
+    Integers of any size up to 64 bits, or no elements at all. The words of
+    a signed array keep their bits.
+name : str
+    Name of the caller's argument, used in the refusal.
+
+Returns
+-------
+NDArray&#91;np.uint64&#93;
+    The words in the shape of the input, and the input itself if it is such
+    an array already. A single integer becomes an array of one word.
+
+Raises
+------
+TypeError
+    If an element is no integer. A Boolean counts as none.
+OverflowError
+    If an integer in a sequence is negative or needs more than 64 bits.
+ValueError
+    If the input is a nested sequence of unequal lengths.
+
+---
+
 ## Module `_source_checkout`
 
 ### Function `require_source_checkout_package(package, feature)`

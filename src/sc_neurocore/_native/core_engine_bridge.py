@@ -21,6 +21,8 @@ import ctypes as _ct
 import pathlib as _pl
 from typing import Any
 
+from sc_neurocore._packed_words import as_packed_words
+
 _U32_MASK = 0xFFFF_FFFF
 _U64_MASK = 0xFFFF_FFFF_FFFF_FFFF
 _LIB_PATH = _pl.Path(__file__).parent / "libcore_engine.so"
@@ -181,7 +183,7 @@ def sc_popcount_packed_np(data: Any) -> int:
     """Popcount of packed u64 numpy array (zero-copy when native is loaded)."""
     import numpy as np
 
-    arr = np.ascontiguousarray(data, dtype=np.uint64).ravel()
+    arr = as_packed_words(data, "data").ravel()
     if arr.size == 0:
         return 0
     if not _HAS_CORE_ENGINE:
@@ -215,10 +217,8 @@ def sc_scc_packed(a: list[int], b: list[int], *, bit_length: int | None = None) 
 
 def sc_scc_packed_np(a: Any, b: Any, *, bit_length: int | None = None) -> float:
     """Stochastic cross-correlation of packed u64 numpy arrays (zero-copy when aligned)."""
-    import numpy as np
-
-    arr_a = np.ascontiguousarray(a, dtype=np.uint64).ravel()
-    arr_b = np.ascontiguousarray(b, dtype=np.uint64).ravel()
+    arr_a = as_packed_words(a, "a").ravel()
+    arr_b = as_packed_words(b, "b").ravel()
     n = min(arr_a.size, arr_b.size)
     if n == 0:
         return 0.0
@@ -273,8 +273,8 @@ def sc_cordiv_packed_np(
     """CORDIV stochastic division of packed u64 numpy arrays."""
     import numpy as np
 
-    arr_x = np.ascontiguousarray(x, dtype=np.uint64).ravel()
-    arr_y = np.ascontiguousarray(y, dtype=np.uint64).ravel()
+    arr_x = as_packed_words(x, "x").ravel()
+    arr_y = as_packed_words(y, "y").ravel()
     n = min(arr_x.size, arr_y.size)
     if n == 0:
         return np.zeros(0, dtype=np.uint64)

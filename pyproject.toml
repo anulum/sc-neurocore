@@ -483,8 +483,8 @@ layers = [
     quantum_cognition : recorders : solvers : sources : spike_train_statistics : synapses : utils""",
     # Foundations that import no other part.
     """\
-    _hdf5 : _host_identity : _host_memory : _native : _source_checkout : _version : constants : exceptions : \
-    license : refusals : runtime_lanes""",
+    _hdf5 : _host_identity : _host_memory : _native : _packed_words : _source_checkout : _version : constants : \
+    exceptions : license : refusals : runtime_lanes""",
 ]
 ignored_imports = [
     "sc_neurocore.accel.mojo.sc_compte_wm_network -> sc_neurocore.network.sc_compte_wm",
@@ -532,6 +532,7 @@ source_modules = [
     "sc_neurocore._host_identity",
     "sc_neurocore._host_memory",
     "sc_neurocore._native",
+    "sc_neurocore._packed_words",
     "sc_neurocore._source_checkout",
     "sc_neurocore._version",
     "sc_neurocore.accel",

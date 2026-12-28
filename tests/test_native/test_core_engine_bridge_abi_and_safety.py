@@ -107,6 +107,20 @@ def test_sc_popcount_packed_np_works_without_native_library() -> None:
     assert ceb.sc_popcount_packed_np(np.array([], dtype=np.uint64)) == 0
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.bool_])
+def test_packed_words_of_another_kind_are_refused(dtype: type[np.generic]) -> None:
+    """A number that is cut to an integer has no bits of a stream; signed words keep theirs."""
+    words, wrong = np.array([-1, 3], dtype=np.int64), np.ones(2, dtype=dtype)
+    assert ceb.sc_popcount_packed_np(words) == 66
+    with pytest.raises(TypeError, match="^(data|a|b|x|y) must be integers, got "):
+        ceb.sc_popcount_packed_np(wrong)
+    for packed in (ceb.sc_scc_packed_np, ceb.sc_cordiv_packed_np):
+        with pytest.raises(TypeError, match="^(data|a|b|x|y) must be integers, got "):
+            packed(words, wrong)
+        with pytest.raises(TypeError, match="^(data|a|b|x|y) must be integers, got "):
+            packed(wrong, words)
+
+
 def test_sc_scc_packed_np_handles_2d_and_preserves_caller_buffer() -> None:
     """Support multi-dimensional NumPy inputs and mask trailing bits without mutating input."""
     ceb._HAS_CORE_ENGINE = False

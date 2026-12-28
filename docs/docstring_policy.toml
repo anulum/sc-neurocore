@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6729
+expected_file_count = 6730
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -26975,3 +26975,7 @@ rationale = "Checks the files, samples and labels that a manifest records."
 [[file]]
 path = "src/sc_neurocore/accel/sc_inference.py"
 rationale = "Stochastic forward pass over packed weight bitstreams."
+
+[[file]]
+path = "src/sc_neurocore/_packed_words.py"
+rationale = "Refuses packed bitstream words that are no integers."
