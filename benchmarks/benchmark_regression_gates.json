@@ -3922,12 +3922,12 @@
     },
     {
       "artefact": "benchmarks/results/bench_nir_graph.json",
-      "description": "Source-bound parent/candidate NIR parsing, hardware-graph lowering, and FPGA compilation diagnostics (generated_output_byte_identical is false: two comments of the circuit begin with a word of their own now).",
+      "description": "Source-bound parent/candidate NIR parsing, hardware-graph lowering, and FPGA compilation diagnostics (generated_output_byte_identical is false: the later circuit computes the steps of the graph and keeps its state while its enable is low).",
       "expected_values": {
-        "comparison.baseline_generated_sha256": "b7da35191a39480380905d3d6da38f59f7cab896d0840e527b3c2f836020edc2",
+        "comparison.baseline_generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
         "comparison.connection_count": 2,
         "comparison.generated_output_byte_identical": false,
-        "comparison.generated_sha256": "8f8372ca30025762047dabce68fff4736457673e0583195f59efcd6f8339442d",
+        "comparison.generated_sha256": "5fc5e7f6c792f1b2ef87bbfb7a21e4d297cf7b6a5a1f58d998aa0e6f83461f6d",
         "comparison.population_count": 2,
         "comparison.total_neurons": 8,
         "comparison.total_synapses": 36,
@@ -3944,8 +3944,8 @@
         "polyglot_applicability.python": "measured_parent_candidate",
         "polyglot_applicability.rust": "not_applicable",
         "schema_version": "sc-neurocore.nir-graph-modularisation-benchmark.v1",
-        "source_file_count": 14,
-        "source_sha256": "46a2ec38e140aadc57c447aa76ab0e3bd5c9ac2761d975e4a0f6963e1bf1c002"
+        "source_file_count": 15,
+        "source_sha256": "7518d9571b108043c5e311febfff81f20cc2dcdb601a85550f712b33b7b2163d"
       },
       "id": "nir-graph-modularisation-local-diagnostics",
       "required_numbers": [
@@ -3977,7 +3977,8 @@
         "src/sc_neurocore/nir_bridge/neuron_graph_dense.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_dense.py",
         "src/sc_neurocore/nir_bridge/neuron_graph_hierarchy.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_hierarchy.py",
         "src/sc_neurocore/nir_bridge/neuron_graph_metadata.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_metadata.py",
-        "src/sc_neurocore/nir_bridge/neuron_graph_nodes.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_nodes.py"
+        "src/sc_neurocore/nir_bridge/neuron_graph_nodes.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_nodes.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_signals.py": "source_hashes.src/sc_neurocore/nir_bridge/neuron_graph_signals.py"
       },
       "variant_source_hashes": "variant_revision"
     },
