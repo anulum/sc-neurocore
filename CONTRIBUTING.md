@@ -258,7 +258,8 @@ version shapes a result.
 - `python -m tools.toolchain_manifest --check` names any declaration that
   differs, and the `toolchain-manifest` pre-commit hook runs it.
 - `--check-host` asks the tools on your `PATH` (the project `.venv/bin` first)
-  for their versions.
+  for their versions and names every package under `studio/frontend/node_modules`
+  that differs from the lock; `npm ci` in `studio/frontend` puts it right.
 - Raise a version in the manifest first, then change every declaration the check
   names.
 

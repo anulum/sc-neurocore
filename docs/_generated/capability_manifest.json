@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6111
+    "test_files": 6112
   },
   "documentation": {
     "public_pages": [
@@ -9055,6 +9055,7 @@
       "tests/test_tools/test_fpga_calibration_model.py",
       "tests/test_tools/test_fpga_calibration_study.py",
       "tests/test_tools/test_fpga_cost_records.py",
+      "tests/test_tools/test_frontend_packages.py",
       "tests/test_tools/test_function_synthesis_aiger.py",
       "tests/test_tools/test_function_synthesis_bdd.py",
       "tests/test_tools/test_function_synthesis_cache.py",

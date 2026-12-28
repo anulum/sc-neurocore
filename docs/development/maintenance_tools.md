@@ -482,7 +482,12 @@ python -m tools.toolchain_manifest --list        # every declaration and where i
   those files changes, and the Pre-commit workflow runs it on every push to
   main.
 - **`--check-host`** runs each tool with the project's `.venv/bin` first on
-  `PATH`. It is the host-side counterpart of the check.
+  `PATH`. It is the host-side counterpart of the check. It also compares the
+  record that npm keeps of the installed page packages with
+  `studio/frontend/package-lock.json` (`tools/frontend_packages.py`) and names
+  each package that is missing, additional, of another version or from another
+  archive. An optional package that npm left out is accepted. The installed files
+  themselves are not read.
   `tools/eda_toolchain_versions.py` above records the toolchain context of one
   measurement and does not compare it with the manifest.
 - **The cargo-fuzz runner** (`tools/security_scan/run_cargo_fuzz_scanners.py`)

@@ -12,8 +12,9 @@
 # file, any floating spelling (`*-latest`, an undated `nightly`, an apt or
 # choco tool install without its version) and any setup action this file does
 # not know. `--check-host` asks each tool on PATH (the project's .venv/bin
-# first) for its version. A raise of a version is one change to this file and
-# to every declaration the check then names.
+# first) for its version and holds the installed packages of the page to their
+# lock. A raise of a version is one change to this file and to every
+# declaration the check then names.
 
 schema = "sc-neurocore.toolchain-manifest.v1"
 

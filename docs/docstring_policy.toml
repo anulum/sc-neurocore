@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6885
+expected_file_count = 6887
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -959,6 +959,10 @@ rationale = "An exact continuation needs the whole saved position and the same d
 [[file]]
 path = "tests/test_tools/test_fpga_cost_records.py"
 rationale = "The costs of the estimates follow from their records, and each measured design is estimated again."
+
+[[file]]
+path = "tests/test_tools/test_frontend_packages.py"
+rationale = "Tests of the comparison of installed page packages with their npm lock"
 
 [[file]]
 path = "tests/test_tools/test_vivado_ci_contract.py"
@@ -2231,6 +2235,10 @@ rationale = "Short check of an installed engine wheel."
 [[file]]
 path = "tools/folded_network_resources.py"
 rationale = "Measurement of folded networks behind the FPGA estimate, with a check that needs no synthesis tool."
+
+[[file]]
+path = "tools/frontend_packages.py"
+rationale = "Compares the installed page packages with their npm lock for the host check"
 
 [[file]]
 path = "tools/gen_vivado_project.py"

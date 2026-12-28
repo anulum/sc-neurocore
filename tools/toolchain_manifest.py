@@ -16,12 +16,13 @@ the manifest, a floating spelling (a ``*-latest`` runner, an undated
 setup version it cannot read as a literal (an ``env``, ``vars`` or ``inputs``
 reference, or a matrix key with no value) and a setup action the manifest does
 not know. ``--check-host`` asks each tool on
-``PATH``, with the project's ``.venv/bin`` first, for its version. ``--list``
+``PATH``, with the project's ``.venv/bin`` first, for its version and holds the
+installed packages of the page to their lock. ``--list``
 prints every declaration found and where. Run it as ``python -m
 tools.toolchain_manifest`` from the repository root.
 
-Exit status: 0 when everything agrees, 1 when a declaration or a host tool
-differs, 2 when the manifest cannot be read.
+Exit status: 0 when everything agrees, 1 when a declaration, a host tool or an
+installed page package differs, 2 when the manifest cannot be read.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from typing import Any
 
 import yaml
 
+from tools.frontend_packages import frontend_package_problems
 from tools.rust_toolchain_pin import RustToolchainPinError, pinned_toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -574,12 +576,13 @@ def host_expectations(manifest: Manifest) -> list[HostTool]:
 def check_host(
     root: Path, manifest: Manifest, path: str | None = None, timeout: float = 60
 ) -> list[str]:
-    """Return every host tool that is missing or answers another version.
+    """Return every host tool and page package that is missing or another version.
 
     Parameters
     ----------
     root : Path
-        The repository root; its ``.venv/bin`` comes first on the search path.
+        The repository root; its ``.venv/bin`` comes first on the search path and
+        its installed page packages are held to their lock.
     manifest : Manifest
         The answers.
     path : str, optional
@@ -590,13 +593,14 @@ def check_host(
     Returns
     -------
     list of str
-        One sentence per tool that does not answer; empty when all do.
+        One sentence per tool that does not answer and per page package that
+        differs from the lock; empty when all agree.
     """
     search = os.pathsep.join(
         [str(root / ".venv" / "bin"), path if path is not None else os.environ.get("PATH", "")]
     )
     environment = {**os.environ, "PATH": search}
-    problems: list[str] = []
+    problems = frontend_package_problems(root)
     for tool in host_expectations(manifest):
         executable = shutil.which(tool.command[0], path=search)
         if executable is None:
@@ -646,7 +650,9 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         "--check", action="store_true", help="hold the repository's declarations to the manifest"
     )
     parser.add_argument(
-        "--check-host", action="store_true", help="ask each tool on PATH for its version"
+        "--check-host",
+        action="store_true",
+        help="ask each tool on PATH for its version, hold the page packages to their lock",
     )
     parser.add_argument("--list", action="store_true", help="print every declaration found")
     args = parser.parse_args(argv)
