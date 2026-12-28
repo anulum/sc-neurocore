@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { shortModelLabels } from "./modelShortName";
+import { modelLabel, shortModelLabels } from "./modelShortName";
 
 describe("shortModelLabels", () => {
   it("drops a trailing Neuron or Model suffix", () => {
@@ -30,5 +30,25 @@ describe("shortModelLabels", () => {
 
   it("never shows an empty label", () => {
     expect(shortModelLabels(["Neuron"]).get("Neuron")).toBe("Neuron");
+  });
+
+  it("gives every name of its list a label", () => {
+    const names = ["AdExNeuron", "AstrocyteModel", "AstrocyteNeuron", "AdExNeuron", "Neuron", "WongWangUnit"];
+    const labels = shortModelLabels(names);
+    expect(names.filter((name) => !labels.has(name))).toEqual([]);
+  });
+});
+
+describe("modelLabel", () => {
+  const labels = shortModelLabels(["AdExNeuron", "AstrocyteModel", "AstrocyteNeuron"]);
+
+  it("gives the label of a model that has one", () => {
+    expect(modelLabel(labels, "AdExNeuron")).toBe("AdEx");
+    expect(modelLabel(labels, "AstrocyteModel")).toBe("AstrocyteModel");
+  });
+
+  it("gives the full name of a model without a label, never an empty text", () => {
+    expect(modelLabel(labels, "WilsonCowanModel")).toBe("WilsonCowanModel");
+    expect(modelLabel(shortModelLabels([]), "AdExNeuron")).toBe("AdExNeuron");
   });
 });

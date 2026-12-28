@@ -89,6 +89,17 @@ is recorded but whose invariant still needs a test; those rows are open debt.
 The inventory also pins older pragmas that predate these licences. They keep
 their recorded place there and are not listed here.
 
+## Guards the Studio page does not reach
+
+The coverage check of `studio/frontend` refuses a coverage pragma in changed
+source, so a guard there carries none. A row names a guard that no state of the
+page reaches. Direct tests run both of its sides, and the invariant tests show
+why the page never needs it.
+
+| File | Function | Why no input reaches the guard | Invariant test |
+|---|---|---|---|
+| `studio/frontend/src/modelShortName.ts` | `modelLabel` | The model browser makes its labels and its rows from the same list of models, and `shortModelLabels` gives every name of its list a label. | `studio/frontend/src/modelShortName.test.ts`: "gives every name of its list a label"; `studio/frontend/src/components/ModelBrowser.integration.test.tsx`: "lists every model of the service with its contract, its source and a button that says its name" |
+
 ## Unreached code kept in omitted files
 
 A file that is still outside the coverage threshold may hold code that no real

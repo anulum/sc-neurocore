@@ -8,7 +8,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { countText } from "../countText";
-import { shortModelLabels } from "../modelShortName";
+import { modelLabel, shortModelLabels } from "../modelShortName";
 import { useStudioStore } from "../stores/studio";
 import {
     fetchModelFacets,
@@ -753,7 +753,7 @@ export function CatalogueResults({
                                                 onClick={() => { void selectModel(m.name); }}
                                             >
                                                 <span style={MODEL_ROW_NAME}>
-                                                    <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{labels.get(m.name)}</span>
+                                                    <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{modelLabel(labels, m.name)}</span>
                                                     {showsState && (
                                                         <>
                                                             {" "}

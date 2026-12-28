@@ -9,7 +9,7 @@
 import { useMemo, useState } from "react";
 import { useStudioStore } from "../stores/studio";
 import { buildComparisonRows, toggledComparison } from "../modelComparison";
-import { shortModelLabels } from "../modelShortName";
+import { modelLabel, shortModelLabels } from "../modelShortName";
 
 /** How many models the side-by-side table holds. */
 export const SIDE_BY_SIDE_LIMIT = 4;
@@ -32,7 +32,7 @@ export default function ModelComparison() {
   /** What the reader chose, or `null` while the table still follows the open model. */
   const [picked, setPicked] = useState<readonly string[] | null>(null);
   const labels = useMemo(() => shortModelLabels(models.map((m) => m.name)), [models]);
-  const SHORT = (name: string) => labels.get(name) ?? name;
+  const SHORT = (name: string) => modelLabel(labels, name);
 
   const followed = useMemo(() => (selectedModelName ? [selectedModelName] : []), [selectedModelName]);
   const selection = picked ?? followed;

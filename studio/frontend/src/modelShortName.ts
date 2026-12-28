@@ -39,3 +39,18 @@ export function shortModelLabels(names: readonly string[]): Map<string, string> 
   }
   return labels;
 }
+
+/**
+ * Look up the label a list shows in one of its rows.
+ *
+ * A list that takes its labels and its rows from the same names finds a label
+ * for every row. The full name stands in for one that is missing, so that no
+ * row is ever empty.
+ *
+ * @param labels - The labels made by {@link shortModelLabels}.
+ * @param name - The class name of the row's model.
+ * @returns The label, or the full name when the labels hold none for it.
+ */
+export function modelLabel(labels: ReadonlyMap<string, string>, name: string): string {
+  return labels.get(name) ?? name;
+}
