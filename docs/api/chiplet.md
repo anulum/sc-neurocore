@@ -136,9 +136,9 @@ properties fail before solving.
   `local_spike_id < die.n_neurons`), mapping cross-die next hops along shortest
   directed topology paths, and arbitrating local and incoming interposer traffic
   onto local delivery or outgoing links with lossless `ready` backpressure
-  (fixed priority: local router first, then incoming links in declaration order;
-  not deadlock-free on directed link cycles if every bounded FIFO on a cycle
-  fills);
+  (a free output selects the local router first, then incoming links in declaration order).
+  Each output keeps its selected source through a stall until handshake or reset.
+  Other outputs can still transfer. A directed cycle can deadlock if all its FIFOs fill.
 - one asynchronous FIFO, stall-aware latency pipeline, and optional transparent
   per-link LFSR scrambler/descrambler (`decorrelate_links=True`, scrambling
   `s_tdata` before the CDC FIFO and descrambling after the latency pipeline from

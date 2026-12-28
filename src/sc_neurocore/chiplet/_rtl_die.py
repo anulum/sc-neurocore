@@ -40,7 +40,9 @@ def _route_inits(
 def _arbiter(die: ChipletDie, topology: ChipletTopology, die_id_w: int, pkt_w: int) -> str:
     outgoing = topology.get_links_from(die.die_id)
     incoming = topology.get_links_to(die.die_id)
+    ports = ["local", *(f"link_{lk.dst_die}" for lk in outgoing)]
     lines = [
+        *(f"        pick_{port} = 0;" for port in ports),
         "        local_taken = 1'b0; local_out_valid = 1'b0; router_ev_ready = 1'b0;",
         "        local_out_id = {AER_ID_W{1'b0}}; local_out_weight = {DATA_W{1'b0}};",
         *(
@@ -72,7 +74,9 @@ def _arbiter(die: ChipletDie, topology: ChipletTopology, die_id_w: int, pkt_w: i
         for lk in incoming
         for s in (lk.src_die,)
     ]
-    for valid_s, dst_d, dst_n, dst_n_loc, w_pkg, w_loc, ready_s in [r_src, *in_srcs]:
+    for idx, (valid_s, dst_d, dst_n, dst_n_loc, w_pkg, w_loc, ready_s) in enumerate(
+        [r_src, *in_srcs]
+    ):
         branches: list[str] = []
         for lk in outgoing:
             pad = lk.data_width - pkt_w
@@ -81,7 +85,10 @@ def _arbiter(die: ChipletDie, topology: ChipletTopology, die_id_w: int, pkt_w: i
             hop = f"{die_id_w}'d{lk.dst_die}"
             branches.append(
                 f"                if (map_next_hop({dst_d}) == {hop}\n"
-                f"                        && !out_taken_{lk.dst_die}) begin\n"
+                f"                        && !out_taken_{lk.dst_die}\n"
+                f"                        && (hold_link_{lk.dst_die} == 0 "
+                f"|| hold_link_{lk.dst_die}[{idx}])) begin\n"
+                f"                    pick_link_{lk.dst_die}[{idx}] = 1'b1;\n"
                 f"                    out_taken_{lk.dst_die} = 1'b1;\n"
                 f"                    link_out_{lk.dst_die}_tvalid = 1'b1;\n"
                 f"                    link_out_{lk.dst_die}_tdata = {{\n"
@@ -97,7 +104,8 @@ def _arbiter(die: ChipletDie, topology: ChipletTopology, die_id_w: int, pkt_w: i
         lines.append(
             f"        if ({valid_s}) begin\n"
             f"            if ({dst_d} == DIE_ID[DIE_ID_W-1:0]) begin\n"
-            f"                if (!local_taken) begin\n"
+            f"                if (!local_taken && (hold_local == 0 || hold_local[{idx}])) begin\n"
+            f"                    pick_local[{idx}] = 1'b1;\n"
             f"                    local_taken = 1'b1; local_out_valid = 1'b1;\n"
             f"                    local_out_id = {dst_n_loc};\n"
             f"                    local_out_weight = {w_loc};\n"
@@ -171,6 +179,19 @@ def emit_die_wrapper(
     )
     rt_init_block = _route_inits(grouped, die, die_id_w, pkg_aer_w)
     arb_block = _arbiter(die, topology, die_id_w, die_id_w + pkg_data_w + pkg_aer_w)
+    # Each stalled producer must hold its offer through acceptance.
+    ports = [("local", "local_out_ready")] + [
+        (f"link_{lk.dst_die}", f"link_out_{lk.dst_die}_tready") for lk in outgoing
+    ]
+    grant_block = "\n    ".join(
+        f"reg [{len(incoming)}:0] hold_{port}, pick_{port};\n"
+        f"    always @(posedge clk or negedge rst_n) begin\n"
+        f"        if (!rst_n) hold_{port} <= 0;\n"
+        f"        else if ({ready}) hold_{port} <= 0;\n"
+        f"        else hold_{port} <= pick_{port};\n"
+        f"    end"
+        for port, ready in ports
+    )
     return textwrap.dedent(f"""\
 {SPDX_HEADER}
 // SC-NeuroCore Chiplet — Die {die.die_id} wrapper
@@ -225,6 +246,7 @@ module sc_chiplet_die_{die.die_id} #(
         endcase
     endfunction
     {taken_decls}
+    {grant_block}
     always @(*) begin
 {arb_block}
     end
