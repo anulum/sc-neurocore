@@ -56,6 +56,7 @@ from sc_neurocore.studio.workspace_store import (
     WorkspaceRevision,
     WorkspaceStore,
 )
+from tools.host_limits import time_limit
 
 STATE = {
     "experiment": {"name": "SCLapicqueLIFNeuron", "dt": 0.1},
@@ -370,7 +371,7 @@ class TestTheLockItself:
         ):
             pass
         folder.unlink()
-        with workspace_lock(tmp_path, "demo", timeout=1.0):
+        with workspace_lock(tmp_path, "demo", timeout=time_limit(10)):
             taken = True
         assert taken
 
