@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6733
+expected_file_count = 6735
 
 [[file]]
 path = "benchmarks/bench_gpfa.py"
@@ -553,6 +553,10 @@ path = "src/sc_neurocore/quantum/param_shift.py"
 rationale = "Gradients of a circuit's expectation value from two shifted evaluations."
 
 [[file]]
+path = "src/sc_neurocore/quantum/qec.py"
+rationale = "Repetition and surface codes on classical bitstreams"
+
+[[file]]
 path = "src/sc_neurocore/quantum/sc_quantum_compiler.py"
 rationale = "Compile products of stochastic-computing probabilities to small quantum circuits."
 
@@ -695,6 +699,10 @@ rationale = "Count the whole time steps that fit into a duration."
 [[file]]
 path = "tests/formal_property_check_support.py"
 rationale = "Small designs and checkers for the property proofs"
+
+[[file]]
+path = "tests/test_quantum_qec_contracts.py"
+rationale = "What the repetition code corrects and refuses"
 
 [[file]]
 path = "tests/test_viz_plots.py"

@@ -53964,14 +53964,31 @@ np.ndarray&#91;Any, Any&#93;
 ## Module `quantum.qec`
 
 ### Class `QecShield`
-Repetition code QEC shield for stochastic-quantum bitstreams.
+Repetition code: every bit is kept in several copies and decoded by majority.
+
+Parameters
+----------
+code_type : str, default="repetition"
+    Name of the code. Only ``"repetition"`` exists here; ``SurfaceCodeShield`` holds the
+    surface code.
+distance : int, default=3
+    Number of copies. It must be odd, because an even number of copies can be tied. The
+    code corrects ``(distance - 1) / 2`` flipped copies of a bit.
+
+Raises
+------
+ValueError
+    If the code is unknown or the distance is not a positive odd number.
 
 - **__init__**(code_type, distance)
 - **encode**(bitstream)
-  - repetition code (d=3): 0 -> 000, 1 -> 111
+  - Copy every bit ``distance`` times.
 - **extract_syndromes**(physical_bits)
+  - Compare each copy with the next one.
 - **decode**(physical_bits)
+  - Take the value that most copies of a bit have.
 - **get_error_rate**(syndromes)
+  - Return the share of ones among the syndromes.
 
 ### Class `SurfaceCodeShield`
 Distance-d rotated surface code for stochastic-quantum bitstreams.

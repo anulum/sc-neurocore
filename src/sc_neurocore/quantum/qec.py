@@ -4,47 +4,109 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Quantum Error Correction (QEC) Shield for sc-neurocore
+# SC-NeuroCore — Repetition and surface codes on classical bitstreams
 
-"""
-Quantum Error Correction (QEC) Shield for sc-neurocore.
+"""Protect bitstreams by copies, with a majority vote or the checks of a surface code.
 
-Provides classical-stochastic implementations of QEC codes (Repetition, Surface)
-to protect quantum-classical bitstreams from noise during IBMQ hardware execution.
+Both classes work on classical bits. They model the bookkeeping of a code, not a quantum state.
 """
 
 from __future__ import annotations
+
 from typing import Any
+
 import numpy as np
 
 
 class QecShield:
-    """Repetition code QEC shield for stochastic-quantum bitstreams."""
+    """Repetition code: every bit is kept in several copies and decoded by majority.
+
+    Parameters
+    ----------
+    code_type : str, default="repetition"
+        Name of the code. Only ``"repetition"`` exists here; ``SurfaceCodeShield`` holds the
+        surface code.
+    distance : int, default=3
+        Number of copies. It must be odd, because an even number of copies can be tied. The
+        code corrects ``(distance - 1) / 2`` flipped copies of a bit.
+
+    Raises
+    ------
+    ValueError
+        If the code is unknown or the distance is not a positive odd number.
+    """
 
     def __init__(self, code_type: str = "repetition", distance: int = 3):
+        if code_type != "repetition":
+            raise ValueError(
+                f"QecShield has no code {code_type!r}, only 'repetition'; "
+                "use SurfaceCodeShield for the surface code"
+            )
+        if distance < 1 or distance % 2 == 0:
+            raise ValueError(f"distance must be a positive odd number, not {distance}")
         self.code_type = code_type
         self.distance = distance
 
     def encode(self, bitstream: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """repetition code (d=3): 0 -> 000, 1 -> 111"""
-        if self.code_type == "repetition":
-            return np.repeat(bitstream[:, np.newaxis, :], self.distance, axis=1)
-        return bitstream
+        """Copy every bit ``distance`` times.
+
+        Parameters
+        ----------
+        bitstream : np.ndarray[Any, Any]
+            Bits with the shape (streams, length).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Bits with the shape (streams, distance, length).
+        """
+        return np.repeat(bitstream[:, np.newaxis, :], self.distance, axis=1)
 
     def extract_syndromes(self, physical_bits: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        if self.code_type == "repetition":
-            res: np.ndarray[Any, Any] = np.diff(physical_bits, axis=1) % 2
-            return res
-        return np.zeros_like(physical_bits)
+        """Compare each copy with the next one.
+
+        Parameters
+        ----------
+        physical_bits : np.ndarray[Any, Any]
+            Bits with the shape (streams, distance, length).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            1 where two neighbouring copies differ, with the shape (streams, distance - 1, length).
+        """
+        syndromes: np.ndarray[Any, Any] = np.diff(physical_bits, axis=1) % 2
+        return syndromes
 
     def decode(self, physical_bits: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        if self.code_type == "repetition":
-            means = np.mean(physical_bits, axis=1)
-            res: np.ndarray[Any, Any] = (means > 0.5).astype(np.uint8)
-            return res
-        return physical_bits
+        """Take the value that most copies of a bit have.
+
+        Parameters
+        ----------
+        physical_bits : np.ndarray[Any, Any]
+            Bits with the shape (streams, distance, length).
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Bits with the shape (streams, length).
+        """
+        decoded: np.ndarray[Any, Any] = (np.mean(physical_bits, axis=1) > 0.5).astype(np.uint8)
+        return decoded
 
     def get_error_rate(self, syndromes: np.ndarray[Any, Any]) -> float:
+        """Return the share of ones among the syndromes.
+
+        Parameters
+        ----------
+        syndromes : np.ndarray[Any, Any]
+            Result of ``extract_syndromes``.
+
+        Returns
+        -------
+        float
+            A value in [0, 1].
+        """
         return float(np.mean(syndromes))
 
 
