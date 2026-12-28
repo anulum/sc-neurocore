@@ -124,3 +124,78 @@ it("draws a run of one epoch as a point for each of its values", async () => {
   // The greater loss is drawn higher.
   expect(trained < validated).toBe((epoch?.train_loss ?? 0) > (epoch?.val_loss ?? 0));
 });
+
+/** An epoch with the same two numbers for its losses and for its accuracies. */
+const epochOf = (epoch: number, trained: number, validated: number): TrainingEpochMetrics => ({
+  epoch, train_loss: trained, val_loss: validated, train_accuracy: trained, val_accuracy: validated,
+  layer_spike_rates: {}, param_snapshot: {},
+});
+
+/** Put epochs with chosen numbers into the page's store and wait until its charts end with the last of them. */
+async function show(...epochs: TrainingEpochMetrics[]): Promise<void> {
+  useStudioStore.setState({ trainingEpochs: epochs });
+  const end = `${String(epochs.at(-1)?.epoch)}.`;
+  for (const name of ["loss", "accuracy"]) {
+    await expect.poll(() => chart(name).getAttribute("aria-label")?.endsWith(end), { interval: 20 }).toBe(true);
+  }
+}
+
+/** Numbers that an element is drawn with. */
+const numbers = (element: Element, ...names: string[]) => names.map((name) => Number(element.getAttribute(name)));
+
+it.each([
+  ["two values", 0.75, 0.25],
+  ["one value twice", 0.5, 0.5],
+  ["a full score twice", 1, 1],
+  ["zero twice", 0, 0],
+])("keeps the points of one epoch off the axes and at the height of their numbers: %s", async (_case, trained, validated) => {
+  await open(1);
+  await show(epochOf(7, trained, validated));
+  for (const name of ["loss", "accuracy"]) {
+    const svg = chart(name);
+    const [upright, level] = [...svg.children].filter(({ localName }) => localName === "line");
+    if (upright === undefined || level === undefined) throw new Error("The chart has no axes.");
+    const [axisX = Number.NaN, top = Number.NaN] = numbers(upright, "x1", "y1");
+    const [axisY = Number.NaN, right = Number.NaN] = numbers(level, "y1", "x2");
+    const [low, high] = marks(svg);
+    if (low === undefined || high === undefined) throw new Error("The axis has fewer than two numbers.");
+
+    const drawn = [...svg.querySelectorAll("circle")].map((point) => numbers(point, "cx", "cy", "r"));
+    expect(drawn).toHaveLength(2);
+    const read = drawn.map(([x = Number.NaN, y = Number.NaN, r = Number.NaN]) => {
+      expect(r).toBeGreaterThan(0);
+      expect(x - r).toBeGreaterThan(axisX);
+      expect(x + r).toBeLessThan(right);
+      expect(y - r).toBeGreaterThan(top);
+      expect(y + r).toBeLessThan(axisY);
+      // The value that a reader takes from the numbers of the axis.
+      return Number(low.text) + ((low.y - y) / (low.y - high.y)) * (Number(high.text) - Number(low.text));
+    });
+    expect(read[0]).toBeCloseTo(trained, 6);
+    expect(read[1]).toBeCloseTo(validated, 6);
+    // The first is drawn below the second and is larger, so it shows also where both are the same.
+    expect(drawn[0]?.[2]).toBeGreaterThan(drawn[1]?.[2] ?? Number.NaN);
+    // Neither a loss nor an accuracy goes below zero, and no accuracy above one.
+    for (const { text } of marks(svg)) {
+      expect(Number(text)).toBeGreaterThanOrEqual(0);
+      expect(Number(text)).toBeLessThanOrEqual(1);
+    }
+    expect(svg.getAttribute("aria-label")).toBe(
+      `${name} by epoch: train ${name} ${trained.toPrecision(4)}; val ${name} ${validated.toPrecision(4)}, at epoch 7.`,
+    );
+  }
+});
+
+it("draws two epochs as lines from one axis to the other end", async () => {
+  await open(1);
+  await show(epochOf(3, 2, 1.5), epochOf(4, 1, 1.25));
+  const svg = chart("loss");
+  expect(svg.querySelectorAll("circle")).toHaveLength(0);
+  expect([...svg.querySelectorAll("path")].map((line) => line.getAttribute("d"))).toEqual([
+    "M52.0,18.0 L330.0,130.0", "M52.0,74.0 L330.0,102.0",
+  ]);
+  expect(marks(svg)).toEqual([{ text: "1.0", y: 130 }, { text: "1.5", y: 74 }, { text: "2.0", y: 18 }]);
+  expect(svg.getAttribute("aria-label")).toBe(
+    "loss by epoch: train loss from 2.000 to 1.000; val loss from 1.500 to 1.250, over epochs 3–4.",
+  );
+});

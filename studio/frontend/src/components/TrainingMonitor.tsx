@@ -39,19 +39,21 @@ const CHART_CHAR_PX = 6.6;
  * @param data - The rows.
  * @param xKey - Which key is the epoch.
  * @param yKeys - The series.
- * @returns One sentence per series: its first and last value and the epochs.
+ * @returns For each series its first and last value, and the epochs; for a single epoch each value and that epoch.
  */
 export function metricChartDescription(data: Record<string, unknown>[], xKey: string, yKeys: string[]): string {
   const epochs = data.map((d) => d[xKey] as number);
+  const single = data.length === 1;
   const parts = yKeys.map((key) => {
+    const name = key.replace(/_/g, " ");
     const values = data.map((d) => d[key] as number).filter((v) => Number.isFinite(v));
     const first = values[0];
     const last = values.at(-1);
-    return first === undefined || last === undefined
-      ? `${key.replace(/_/g, " ")}: no values`
-      : `${key.replace(/_/g, " ")} from ${first.toPrecision(4)} to ${last.toPrecision(4)}`;
+    if (first === undefined || last === undefined) return `${name}: no values`;
+    return single ? `${name} ${first.toPrecision(4)}` : `${name} from ${first.toPrecision(4)} to ${last.toPrecision(4)}`;
   });
-  return `${parts.join("; ")}, over epochs ${String(epochs[0] ?? "")}–${String(epochs.at(-1) ?? "")}.`;
+  const span = single ? `at epoch ${String(epochs[0])}` : `over epochs ${String(epochs[0] ?? "")}–${String(epochs.at(-1) ?? "")}`;
+  return `${parts.join("; ")}, ${span}.`;
 }
 
 /**
@@ -70,7 +72,11 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
   yLabel: string;
 }) {
   if (data.length === 0) return null;
-  const allYVals = yKeys.flatMap((k) => data.map((d) => d[k] as number));
+  // One epoch has no range. Its points stand in the middle of the width and inside the height, clear of both axes,
+  // and where all its values are the same, the other end of the scale is zero.
+  const single = data.length === 1;
+  const values = yKeys.flatMap((k) => data.map((d) => d[k] as number));
+  const allYVals = single && new Set(values).size === 1 ? [0, ...values] : values;
   const yMin = Math.min(...allYVals);
   const yMax = Math.max(...allYVals);
   const yRange = yMax - yMin || 1;
@@ -84,8 +90,10 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
   const pw = w - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
 
-  const toX = (v: number) => pad.left + ((v - xMin) / xRange) * pw;
-  const toY = (v: number) => pad.top + (1 - (v - yMin) / yRange) * ph;
+  const inset = single ? ph / 4 : 0;
+
+  const toX = (v: number) => pad.left + (single ? pw / 2 : ((v - xMin) / xRange) * pw);
+  const toY = (v: number) => pad.top + inset + (1 - (v - yMin) / yRange) * (ph - 2 * inset);
   // Whole epochs only, at most six of them.
   const epochStep = Math.max(1, Math.ceil(xRange / 5));
   const epochTicks: number[] = [];
@@ -128,9 +136,10 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
       {/* Lines */}
       {yKeys.map((key, ki) => {
         const pts = data.map((d) => ({ x: d[xKey] as number, y: d[key] as number }));
-        // One epoch makes no line.
-        if (pts.length === 1) {
-          return pts.map(({ x, y }) => <circle key={key} cx={toX(x)} cy={toY(y)} r={3} fill={colors[ki]} />);
+        // One epoch makes no line. An earlier point is larger, so that it shows round a later one of the same value.
+        if (single) {
+          const r = 3 + 2 * (yKeys.length - 1 - ki);
+          return pts.map(({ x, y }) => <circle key={key} cx={toX(x)} cy={toY(y)} r={r} fill={colors[ki]} />);
         }
         const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(" ");
         return <path key={key} d={path} fill="none" stroke={colors[ki]} strokeWidth={1.5} />;
