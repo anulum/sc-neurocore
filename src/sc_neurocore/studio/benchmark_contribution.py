@@ -58,7 +58,7 @@ ALLOWED_ENVIRONMENT_KEYS = frozenset({"cpu", "os", "python", "numpy", "toolchain
 FORBIDDEN_KEYS = frozenset(
     {"hostname", "host", "node", "user", "username", "ip", "mac", "machine_id", "path"}
 )
-_HANDLE_RE = re.compile(r"^[\w .\-]{0,40}$")
+_HANDLE_RE = re.compile(r"[\w .\-]{0,40}")
 
 _DATABANK_FILE = (
     Path(__file__).resolve().parents[3] / "benchmarks" / "databank" / "contributions.jsonl"
@@ -266,7 +266,7 @@ def validate_submission(payload: object) -> list[str]:
         if isinstance(payload.get("contributor"), dict)
         else None
     )
-    if handle is None or not _HANDLE_RE.match(str(handle)):
+    if not isinstance(handle, str) or not _HANDLE_RE.fullmatch(handle):
         errors.append("contributor.handle must be <=40 chars of letters/digits/space/.-_")
     forbidden = _find_forbidden(payload)
     if forbidden is not None:

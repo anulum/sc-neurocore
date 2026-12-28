@@ -102,6 +102,18 @@ def test_contribution_refuses_invalid_fields_without_echo_or_write(
     assert path.parent.exists() == before_directory
 
 
+@pytest.mark.parametrize("handle", ["ada\n", "x" * 41, 5, True, None, ["ada"]])
+def test_only_a_short_text_is_a_handle(
+    benchmark_surface: tuple[TestClient, Path, dict[str, object]], handle: object
+) -> None:
+    """A line break at the end, a number and null do not pass as a name."""
+    payload = {**benchmark_surface[2], "contributor": {"handle": handle}}
+    reason = "contributor.handle must be <=40 chars of letters/digits/space/.-_"
+    assert bc.validate_submission(payload) == [reason]
+    allowed = {**payload, "contributor": {"handle": "Ada L. O-1_2" + "x" * 28}}
+    assert bc.validate_submission(allowed) == []
+
+
 def test_multiple_privacy_violations_preserve_order_without_names(
     benchmark_surface: tuple[TestClient, Path, dict[str, object]],
 ) -> None:
