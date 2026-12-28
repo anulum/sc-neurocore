@@ -16,17 +16,20 @@ minimal one, so ambient process secrets are inherited by neither.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 import http.client
 import ipaddress
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import sysconfig
+import threading
 import time
-from typing import Final
+from typing import IO, Final
 
 HIL_BUILD_COMMAND: Final[tuple[str, ...]] = ("go", "build", "-o", "hil_debugger", ".")
 
@@ -258,6 +261,45 @@ def _is_unspecified_address(host: str) -> bool:
         return False
 
 
+class _ServerOutput:
+    """The last lines that the server printed.
+
+    A thread reads them for as long as the server runs and closes the stream at its end. A pipe
+    that nobody reads fills up, and the server then waits at its next line.
+
+    Parameters
+    ----------
+    stream : IO[bytes]
+        The output of the server.
+    """
+
+    def __init__(self, stream: IO[bytes]) -> None:
+        self._stream = stream
+        self._lines: deque[bytes] = deque(maxlen=20)
+        self._reader = threading.Thread(target=self._read, name="hil-debugger-output", daemon=True)
+        self._reader.start()
+
+    def _read(self) -> None:
+        """Keep the newest lines, each up to 4096 bytes long."""
+        with self._stream:
+            while line := self._stream.readline(4096):
+                self._lines.append(line)
+
+    def last_lines(self) -> str:
+        """Return the last lines of a server that has ended."""
+        self._reader.join()
+        return b"".join(self._lines).decode(errors="replace").strip()
+
+
+def _is_served(host: str, port: int) -> bool:
+    """Return whether something already listens on ``port`` of ``host``."""
+    try:
+        with socket.create_connection((host, port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
 @dataclass
 class HILServerDaemon:
     """Manage the background execution of the Go HIL debugger service.
@@ -276,6 +318,8 @@ class HILServerDaemon:
         loopback address.
     allowed_origins : tuple of str or str or None
         Optional extra browser origins forwarded as ``HIL_ALLOWED_ORIGINS``.
+    ready_timeout : float
+        Seconds that the started server has to answer ``GET /health`` (default ``30``).
     """
 
     port: int = 8081
@@ -284,6 +328,7 @@ class HILServerDaemon:
     allowed_origins: tuple[str, ...] | str | None = None
     _process: subprocess.Popen[bytes] | None = None
     _go_dir: Path = Path(__file__).parent.parent / "accel" / "go" / "services" / "hil_debugger"
+    ready_timeout: float = field(default=30.0, kw_only=True)
 
     def __post_init__(self) -> None:
         """Locate the Go source directory or installed ``hil_debugger`` binary.
@@ -317,35 +362,31 @@ class HILServerDaemon:
         ----------
         build : bool, default=True
             Whether to invoke ``go build`` inside the Go package directory
-            before starting the binary.
+            before starting the binary. An installed binary has no Go package
+            beside it and is started as it is.
 
         Returns
         -------
         bool
             ``True`` if the daemon is running and answered ``GET /health`` with
-            HTTP 200; ``False`` if compilation failed, the binary is absent, or
-            the server failed to become ready in time.
+            HTTP 200; ``False`` if compilation failed or Go is not installed,
+            the binary is absent, another server has the port, or the server
+            failed to become ready in time.
         """
-        if self._process and self._process.poll() is None:
+        if self.is_running:
             return True
 
-        if build and self._go_dir.is_dir():
-            print("[HIL Daemon] Compiling high-performance Go telemetry server...")
-            try:
-                subprocess.run(
-                    list(HIL_BUILD_COMMAND),
-                    cwd=str(self._go_dir),
-                    env=build_hil_build_env(),
-                    check=True,
-                    capture_output=True,
-                )
-            except subprocess.CalledProcessError as exc:
-                print(f"[HIL Daemon] Build failed: {exc.stderr.decode()}")
-                return False
+        if build and (self._go_dir / "go.mod").is_file() and not self._build():
+            return False
 
         bin_path = self._go_dir / "hil_debugger"
         if not bin_path.exists():
             print(f"[HIL Daemon] Binary {bin_path} not found.")
+            return False
+
+        target_host = resolve_ready_probe_host(self.host)
+        if _is_served(target_host, self.port):
+            print(f"[HIL Daemon] Port {self.port} of {target_host} already has a server.")
             return False
 
         env = build_hil_server_env(
@@ -360,18 +401,45 @@ class HILServerDaemon:
             cwd=str(self._go_dir),
             env=env,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
         )
+        assert self._process.stdout is not None, "stdout is a pipe"
+        output = _ServerOutput(self._process.stdout)
 
-        return self._wait_for_ready()
+        return self._wait_for_ready(self._process, output, target_host)
 
-    def _wait_for_ready(self, timeout_sec: int = 5) -> bool:
-        """Poll ``GET /health`` on the configured bind host until ready or timed out.
+    def _build(self) -> bool:
+        """Compile the Go package and return whether that succeeded."""
+        print("[HIL Daemon] Compiling high-performance Go telemetry server...")
+        try:
+            subprocess.run(
+                list(HIL_BUILD_COMMAND),
+                cwd=str(self._go_dir),
+                env=build_hil_build_env(),
+                check=True,
+                capture_output=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            print(f"[HIL Daemon] Build failed: {exc.stderr.decode(errors='replace')}")
+            return False
+        except OSError as exc:
+            print(f"[HIL Daemon] Build failed, cannot run {HIL_BUILD_COMMAND[0]}: {exc.strerror}")
+            return False
+        return True
+
+    def _wait_for_ready(
+        self, process: subprocess.Popen[bytes], output: _ServerOutput, target_host: str
+    ) -> bool:
+        """Poll ``GET /health`` until the server answers, ends or runs out of time.
 
         Parameters
         ----------
-        timeout_sec : int, default=5
-            Maximum seconds to wait for HTTP 200 from ``/health``.
+        process : subprocess.Popen[bytes]
+            The started server.
+        output : _ServerOutput
+            What it prints.
+        target_host : str
+            Address at which it is asked.
 
         Returns
         -------
@@ -379,20 +447,13 @@ class HILServerDaemon:
             ``True`` once ``/health`` returns HTTP 200; ``False`` if the child
             exited early or timed out.
         """
-        target_host = resolve_ready_probe_host(self.host)
         display_host = (
             f"[{target_host}]:{self.port}" if ":" in target_host else f"{target_host}:{self.port}"
         )
-        start_time = time.time()
-        assert self._process is not None, "_wait_for_ready called before start()"
-        while time.time() - start_time < timeout_sec:
-            if self._process.poll() is not None:
-                err = (
-                    self._process.stderr.read().decode()
-                    if self._process.stderr
-                    else "unknown crash"
-                )
-                print(f"[HIL Daemon] Server crashed: {err}")
+        deadline = time.monotonic() + self.ready_timeout
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                print(f"[HIL Daemon] Server crashed: {output.last_lines()}")
                 return False
             conn = http.client.HTTPConnection(target_host, self.port, timeout=0.5)
             try:
@@ -401,7 +462,7 @@ class HILServerDaemon:
                 if response.status == 200:
                     print(f"[HIL Daemon] Server ready on {display_host}.")
                     return True
-            except (ConnectionError, TimeoutError, OSError):
+            except (OSError, http.client.HTTPException):
                 pass
             finally:
                 conn.close()
@@ -411,15 +472,17 @@ class HILServerDaemon:
         return False
 
     def stop(self) -> None:
-        """Gracefully terminate the background HIL debugger process."""
-        if self._process and self._process.poll() is None:
-            self._process.terminate()
-            try:
-                self._process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                self._process.kill()
-            self._process = None
-            print("[HIL Daemon] Server stopped.")
+        """End the background HIL debugger process, by force if it does not end by itself."""
+        process, self._process = self._process, None
+        if process is None or process.poll() is not None:
+            return
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        print("[HIL Daemon] Server stopped.")
 
     @property
     def is_running(self) -> bool:

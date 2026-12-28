@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7076
+expected_file_count = 7077
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -988,6 +988,10 @@ rationale = "Engine bindings of the stochastic division and of the stream length
 [[file]]
 path = "tests/test_cosim_izhikevich.py"
 rationale = "State the word formats and the traces that the parity cases compare."
+
+[[file]]
+path = "tests/test_debug/test_hil_server_lifecycle.py"
+rationale = "Build, start, refusal and end of the real HIL debugger service in real installations."
 
 [[file]]
 path = "tests/test_equation_map_time_step.py"

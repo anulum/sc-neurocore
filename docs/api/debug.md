@@ -260,8 +260,16 @@ on demand with only the toolchain, cache and proxy variables listed in
 environment built by :func:`build_hil_server_env` so ambient secrets are never
 passed to the server binary, probe `/health` on the configured bind host
 (:func:`resolve_ready_probe_host`), SIGTERM + SIGKILL fallback on stop.
+An installed binary without the Go package beside it is started as it is.
+The daemon does not start a second server on a port that already has one, and
+it reads what its server prints for as long as the server runs; the last lines
+are shown when the server ends early.
 Separating the Python lifecycle manager from the Go streaming daemon keeps each
 side idiomatic.
+
+*Correction, 29 December 2026.* In releases up to 4.3.0 `start()` tried to build
+an installed binary and gave `False`, raised `FileNotFoundError` on a host
+without Go, and reported a server ready when the port belonged to another one.
 
 ---
 
@@ -618,16 +626,16 @@ Figures above are `time.perf_counter` deltas from
 ## Reference
 
 - Sources:
-  - `src/sc_neurocore/debug/tracer.py` (157 lines)
+  - `src/sc_neurocore/debug/tracer.py` (165 lines)
   - `src/sc_neurocore/debug/analyzer.py` (177 lines)
-  - `src/sc_neurocore/debug/sc_doctor.py` (138 lines)
-  - `src/sc_neurocore/debug/sc_scope.py` (899 lines)
-  - `src/sc_neurocore/debug/hil_server.py` (283 lines)
+  - `src/sc_neurocore/debug/sc_doctor.py` (181 lines)
+  - `src/sc_neurocore/debug/sc_scope.py` (901 lines)
+  - `src/sc_neurocore/debug/hil_server.py` (496 lines)
   - `src/sc_neurocore/debug/hil_debugger.py` (34 lines)
-  - `src/sc_neurocore/debug/hil_client.py` (531 lines)
+  - `src/sc_neurocore/debug/hil_client.py` (559 lines)
 - Go daemon: `src/sc_neurocore/accel/go/services/hil_debugger/`
   (`main.go` + `access.go` + `main_test.go` + `access_test.go`).
-- Tests: `tests/test_debug/*.py` (2 271 lines across 43 files).
+- Tests: `tests/test_debug/*.py` (3 420 lines across 43 files).
 - Benchmark: `benchmarks/bench_debug.py`.
 - Wire protocol: [Protobuf Schemas](proto.md).
 

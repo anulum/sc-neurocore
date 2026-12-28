@@ -261,6 +261,7 @@ def test_hil_daemon_build_step_receives_only_the_toolchain_allowlist(tmp_path: P
     go_dir.mkdir()
     tool_dir.mkdir()
     build_record = tmp_path / "build.json"
+    (go_dir / "go.mod").touch()
     _write_probe_binary(go_dir, tmp_path / "server_env.json")
     _write_fake_go(tool_dir, build_record)
     # The child imports the same sc_neurocore as this test process.

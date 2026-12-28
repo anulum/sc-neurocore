@@ -28898,13 +28898,15 @@ token : str or None
     loopback address.
 allowed_origins : tuple of str or str or None
     Optional extra browser origins forwarded as ``HIL_ALLOWED_ORIGINS``.
+ready_timeout : float
+    Seconds that the started server has to answer ``GET /health`` (default ``30``).
 
 - **__post_init__**()
   - Locate the Go source directory or installed ``hil_debugger`` binary.
 - **start**(build)
   - Compile (optionally) and start the standalone HIL debugger service.
 - **stop**()
-  - Gracefully terminate the background HIL debugger process.
+  - End the background HIL debugger process, by force if it does not end by itself.
 - **is_running**()
   - Return ``True`` while the background daemon process is alive.
 
