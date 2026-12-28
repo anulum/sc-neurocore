@@ -107,3 +107,17 @@ class TestSpikeLevelDP:
 
         assert noise(7) == noise(7)
         assert noise(None) != noise(None)
+
+    @pytest.mark.parametrize("mechanism", ["randomized_response", "subsampling"])
+    @pytest.mark.parametrize("value", [2, 256, -1, 0.9, np.nan])
+    def test_counts_and_rates_are_refused(self, mechanism: str, value: float) -> None:
+        """The guarantee is one for bits, so nothing else gets the noise."""
+        dp = SpikeLevelDP(epsilon=1.0, mechanism=mechanism)
+        with pytest.raises(ValueError, match="spikes must contain only 0/1 bits"):
+            dp.privatize(np.array([[0, 1], [value, 1]]))
+
+    @pytest.mark.parametrize("mechanism", ["randomized_response", "subsampling"])
+    def test_a_raster_without_steps_stays_empty(self, mechanism: str) -> None:
+        """There is nothing to put noise on."""
+        dp = SpikeLevelDP(epsilon=1.0, mechanism=mechanism)
+        assert dp.privatize(np.zeros((0, 4), dtype=np.int8)).shape == (0, 4)

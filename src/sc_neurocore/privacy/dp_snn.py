@@ -23,6 +23,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.core.bit_input import as_bit_array
+
 
 @dataclass
 class PrivacyAccountant:
@@ -122,10 +124,16 @@ class SpikeLevelDP:
         -------
         ndarray, same shape
             Spikes with noise.
+
+        Raises
+        ------
+        ValueError
+            If ``spikes`` holds something else than zeros and ones.
         """
+        bits = as_bit_array(spikes, "spikes", allow_empty=True)
         if self.mechanism == "randomized_response":
             flip_mask = self._rng.random(spikes.shape) < self.flip_prob
-            noisy = spikes.copy().astype(np.int8)
+            noisy = bits.astype(np.int8)
             noisy[flip_mask] = 1 - noisy[flip_mask]
             return noisy
         else:
