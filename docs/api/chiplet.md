@@ -101,15 +101,32 @@ Communication energy uses the following package-model coefficients:
 | Custom | 0.5 |
 
 `estimate_package_energy(topology, bits_per_link)` applies uniform traffic to
-each directed link. `estimate_congestion` converts routed events at the
-historical 200 MHz reference clock into capacity utilisation. Negative traffic
-or event-rate inputs are rejected.
+each directed link.
+
+`estimate_congestion(topology, routing_tables, events_per_cycle)` says how much
+of each link's bandwidth the routed events ask for. Every entry of a table
+offers `events_per_cycle` events in each clock cycle of its source die. An event
+loads every link that it passes in the generated package, and an event for its
+own die loads none. The ratio is offered traffic: above 1 the link cannot carry
+it. It does not measure what a link delivers under backpressure. *Corrected
+2026-12-28:* up to release 4.3.0 the estimate charged only a direct link between
+source and destination, so traffic over a die between them counted nowhere, and
+it took 200 MHz for every source clock.
 
 `simulate_timing` returns the path with the lowest latency, and of several such
 paths one with the fewest links. Each die of a generated package sends an event
 to the next die of its own such path, so an event never returns to a die that it
 has left. *Corrected 2026-12-28:* up to release 4.3.0 links without any latency
 could send an event in a circle.
+
+`compute_cdc_configs` returns the clock crossing of each link as its generated
+bridge builds it: the depth of its FIFO and the two registers that take over the
+pointer of the other side.
+
+These reports refuse negative traffic and event rates, and two links that join
+the same dies in the same direction, as the generator does. `estimate_congestion`
+also refuses a table whose die is not in the topology and a destination that no
+path reaches.
 
 ## Thermal model
 

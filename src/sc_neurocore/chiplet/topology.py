@@ -182,6 +182,23 @@ class ChipletTopology:
         """Append a directed interposer link to the topology."""
         self.links.append(link)
 
+    def require_distinct_links(self) -> None:
+        """Refuse a second link from one die to another.
+
+        A package has one bridge per pair of dies and direction, and a report has one value.
+
+        Raises
+        ------
+        ValueError
+            If two links join the same dies in the same direction.
+        """
+        seen: set[tuple[int, int]] = set()
+        for link in self.links:
+            edge = (link.src_die, link.dst_die)
+            if edge in seen:
+                raise ValueError(f"Duplicate directed link ({link.src_die} -> {link.dst_die})")
+            seen.add(edge)
+
     @classmethod
     def mesh_2d(
         cls, rows: int, cols: int, tech: InterposerTech = InterposerTech.UCIE

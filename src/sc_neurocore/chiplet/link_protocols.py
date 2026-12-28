@@ -14,6 +14,7 @@ import math
 import textwrap
 from dataclasses import dataclass
 
+from sc_neurocore.chiplet._rtl_links import SYNC_STAGES, bridge_timing
 from sc_neurocore.chiplet._sv import SPDX_HEADER, _require_sv_identifier
 from sc_neurocore.chiplet.topology import ChipletTopology
 
@@ -48,7 +49,28 @@ class CDCConfig:
 
 
 def compute_cdc_configs(topology: ChipletTopology) -> dict[tuple[int, int], CDCConfig]:
-    """Derive per-link CDC settings from topology die clocks."""
+    """Return the clock crossing of each link as its generated bridge builds it.
+
+    The FIFO depth and the synchroniser stages are those of the bridge that
+    ``ChipletGenerator`` emits for the link. A link to a die that the topology does not list
+    has no destination clock and is left out.
+
+    Parameters
+    ----------
+    topology : ChipletTopology
+        Directed die and interposer link graph.
+
+    Returns
+    -------
+    dict[tuple[int, int], CDCConfig]
+        Crossing of each directed link, by source and destination die.
+
+    Raises
+    ------
+    ValueError
+        If two links join the same dies in the same direction.
+    """
+    topology.require_distinct_links()
     configs: dict[tuple[int, int], CDCConfig] = {}
     for link in topology.links:
         source = topology.get_die(link.src_die)
@@ -58,8 +80,8 @@ def compute_cdc_configs(topology: ChipletTopology) -> dict[tuple[int, int], CDCC
         configs[(link.src_die, link.dst_die)] = CDCConfig(
             src_clk_mhz=source.clock_mhz,
             dst_clk_mhz=destination.clock_mhz,
-            fifo_depth_log2=link.fifo_depth_log2,
-            sync_stages=3 if source.clock_mhz != destination.clock_mhz else 2,
+            fifo_depth_log2=bridge_timing(link, source, destination)[1],
+            sync_stages=SYNC_STAGES,
         )
     return configs
 

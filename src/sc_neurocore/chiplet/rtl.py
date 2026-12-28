@@ -41,18 +41,14 @@ def _validate_inputs(
         if die.die_id in die_by_id:
             raise ValueError(f"Duplicate die_id {die.die_id} in ChipletTopology")
         die_by_id[die.die_id] = die
-    seen_links: set[tuple[int, int]] = set()
     for link in topology.links:
         if link.src_die not in die_by_id or link.dst_die not in die_by_id:
             raise ValueError(f"Link ({link.src_die} -> {link.dst_die}) references absent die_id")
-        edge = (link.src_die, link.dst_die)
-        if edge in seen_links:
-            raise ValueError(f"Duplicate directed link ({link.src_die} -> {link.dst_die})")
-        seen_links.add(edge)
         if link.data_width < pkt_w:
             raise ValueError(
                 f"Link ({link.src_die} -> {link.dst_die}) data_width={link.data_width} < {pkt_w}"
             )
+    topology.require_distinct_links()
     next_hops = next_dies(topology)
     if routing is not None:
         for die_id, table in routing.items():

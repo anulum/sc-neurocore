@@ -13108,7 +13108,26 @@ Configure receiver-buffer credits for a package link.
   - Return counter width sufficient to represent the full buffer.
 
 ### Function `compute_cdc_configs(topology)`
-Derive per-link CDC settings from topology die clocks.
+Return the clock crossing of each link as its generated bridge builds it.
+
+The FIFO depth and the synchroniser stages are those of the bridge that
+``ChipletGenerator`` emits for the link. A link to a die that the topology does not list
+has no destination clock and is left out.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+
+Returns
+-------
+dict&#91;tuple&#91;int, int&#93;, CDCConfig&#93;
+    Crossing of each directed link, by source and destination die.
+
+Raises
+------
+ValueError
+    If two links join the same dies in the same direction.
 
 ### Function `emit_crc32_sv(data_width)`
 Emit an IEEE 802.3 CRC-32 frame checker for ``data_width`` bits.
@@ -13197,7 +13216,8 @@ Summarise accumulated timing and reliability along one path.
 Assign deterministic non-zero LFSR seeds to directed links.
 
 The golden-ratio sequence spreads adjacent link indices over the 16-bit
-state space while preserving reproducibility.
+state space while preserving reproducibility. Two links that join the same dies in the
+same direction are refused with ``ValueError``.
 
 ### Function `link_energy_pj(link, bits)`
 Return energy in picojoules for ``bits`` transmitted over ``link``.
@@ -13205,8 +13225,53 @@ Return energy in picojoules for ``bits`` transmitted over ``link``.
 ### Function `estimate_package_energy(topology, bits_per_link)`
 Estimate communication energy for uniform traffic on every link.
 
+A link to a die that the topology does not list yet counts like every other.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+bits_per_link : int, default=256
+    Bits that every directed link carries.
+
+Returns
+-------
+PackageEnergyReport
+    Energy of each directed link and their sum.
+
+Raises
+------
+ValueError
+    If ``bits_per_link`` is negative or two links join the same dies in the same direction.
+
 ### Function `estimate_congestion(topology, routing_tables, events_per_cycle)`
-Estimate directed-link utilisation from AER routing tables.
+Estimate how much of each link's bandwidth the routed events ask for.
+
+Every entry of a table offers ``events_per_cycle`` events in each clock cycle of its source
+die. An event loads all links that it passes in the generated package, where each die
+sends it to the next die of its own lowest-latency path, and an event for its own die
+loads none. The ratio is offered traffic: above 1 the link cannot carry it.
+
+Parameters
+----------
+topology : ChipletTopology
+    Directed die and interposer link graph.
+routing_tables : dict&#91;int, RoutingTable&#93;
+    Routing table of each source die, by die identifier.
+events_per_cycle : int, default=100
+    Events that each entry offers per clock cycle of its source die.
+
+Returns
+-------
+CongestionReport
+    Offered traffic over bandwidth for every directed link, and the most loaded link.
+
+Raises
+------
+ValueError
+    If ``events_per_cycle`` is negative, two links join the same dies in the same
+    direction, a table belongs to another die or to none of the topology, or no path
+    leads to a destination.
 
 ### Function `find_disjoint_paths(topology, src_die, dst_die, max_paths)`
 Find up to ``max_paths`` directed link-disjoint paths.
@@ -13369,6 +13434,8 @@ Store the directed die and interposer graph for one package.
   - Append a die to the topology.
 - **add_link**(link)
   - Append a directed interposer link to the topology.
+- **require_distinct_links**()
+  - Refuse a second link from one die to another.
 - **mesh_2d**(rows, cols, tech)
   - Construct a rectangular mesh without wrap-around links.
 - **ring**(n_dies, tech)

@@ -24,6 +24,10 @@ from sc_neurocore.chiplet.routing import RoutingEntry, RoutingTable
 from sc_neurocore.chiplet.topology import ChipletDie, InterposerLink
 
 
+#: Registers behind one another through which ``sc_async_fifo`` takes the other side's pointer.
+SYNC_STAGES = 2
+
+
 def _cycles(ns: float, clock_mhz: float) -> int:
     """Return ``ns`` in whole cycles of a ``clock_mhz`` clock, at least one."""
     return max(1, int(ns * clock_mhz / 1000.0 + 0.5))

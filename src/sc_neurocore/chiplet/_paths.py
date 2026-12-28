@@ -8,7 +8,8 @@
 
 """Find the lowest-latency paths between dies and the next die on each of them.
 
-The generated dies send each event to the next die of this table.
+The generated dies and the traffic estimate read the same table of next dies, so the estimate
+charges the links that an event takes in the circuit.
 """
 
 from __future__ import annotations

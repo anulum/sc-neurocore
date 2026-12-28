@@ -11,10 +11,10 @@
 from __future__ import annotations
 
 import math
-from collections import deque
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 
-from sc_neurocore.chiplet._paths import lowest_latency_paths
+from sc_neurocore.chiplet._paths import lowest_latency_paths, next_dies
 from sc_neurocore.chiplet.topology import ChipletTopology, InterposerLink, InterposerTech
 
 
@@ -58,8 +58,10 @@ def compute_decorrelation_seeds(topology: ChipletTopology) -> dict[tuple[int, in
     """Assign deterministic non-zero LFSR seeds to directed links.
 
     The golden-ratio sequence spreads adjacent link indices over the 16-bit
-    state space while preserving reproducibility.
+    state space while preserving reproducibility. Two links that join the same dies in the
+    same direction are refused with ``ValueError``.
     """
+    topology.require_distinct_links()
     phi_inverse = 0.6180339887498949
     return {
         (link.src_die, link.dst_die): int((index * phi_inverse * 65535) % 65535) + 1
@@ -101,9 +103,30 @@ def estimate_package_energy(
     topology: ChipletTopology,
     bits_per_link: int = 256,
 ) -> PackageEnergyReport:
-    """Estimate communication energy for uniform traffic on every link."""
+    """Estimate communication energy for uniform traffic on every link.
+
+    A link to a die that the topology does not list yet counts like every other.
+
+    Parameters
+    ----------
+    topology : ChipletTopology
+        Directed die and interposer link graph.
+    bits_per_link : int, default=256
+        Bits that every directed link carries.
+
+    Returns
+    -------
+    PackageEnergyReport
+        Energy of each directed link and their sum.
+
+    Raises
+    ------
+    ValueError
+        If ``bits_per_link`` is negative or two links join the same dies in the same direction.
+    """
     if bits_per_link < 0:
         raise ValueError("bits_per_link must be >= 0")
+    topology.require_distinct_links()
     report = PackageEnergyReport()
     for link in topology.links:
         key = (link.src_die, link.dst_die)
@@ -127,19 +150,55 @@ def estimate_congestion(
     routing_tables: dict[int, RoutingTable],
     events_per_cycle: int = 100,
 ) -> CongestionReport:
-    """Estimate directed-link utilisation from AER routing tables."""
+    """Estimate how much of each link's bandwidth the routed events ask for.
+
+    Every entry of a table offers ``events_per_cycle`` events in each clock cycle of its source
+    die. An event loads all links that it passes in the generated package, where each die
+    sends it to the next die of its own lowest-latency path, and an event for its own die
+    loads none. The ratio is offered traffic: above 1 the link cannot carry it.
+
+    Parameters
+    ----------
+    topology : ChipletTopology
+        Directed die and interposer link graph.
+    routing_tables : dict[int, RoutingTable]
+        Routing table of each source die, by die identifier.
+    events_per_cycle : int, default=100
+        Events that each entry offers per clock cycle of its source die.
+
+    Returns
+    -------
+    CongestionReport
+        Offered traffic over bandwidth for every directed link, and the most loaded link.
+
+    Raises
+    ------
+    ValueError
+        If ``events_per_cycle`` is negative, two links join the same dies in the same
+        direction, a table belongs to another die or to none of the topology, or no path
+        leads to a destination.
+    """
     if events_per_cycle < 0:
         raise ValueError("events_per_cycle must be >= 0")
-    report = CongestionReport()
-    link_traffic: dict[tuple[int, int], int] = {}
+    topology.require_distinct_links()
+    following = next_dies(topology)
+    events_per_second: defaultdict[tuple[int, int], float] = defaultdict(float)
     for die_id, table in routing_tables.items():
-        for entry in table.entries:
-            key = (die_id, entry.dst_die)
-            link_traffic[key] = link_traffic.get(key, 0) + events_per_cycle
+        source = topology.get_die(die_id)
+        if source is None or table.die_id != die_id:
+            raise ValueError(f"Invalid routing table key or die_id for die {die_id}")
+        rate = events_per_cycle * source.clock_mhz * 1e6
+        for dst_die, entries in Counter(entry.dst_die for entry in table.entries).items():
+            die = die_id
+            while die != dst_die:
+                if dst_die not in following[die]:
+                    raise ValueError(f"No directed link path from die {die_id} to {dst_die}")
+                events_per_second[die, following[die][dst_die]] += entries * rate
+                die = following[die][dst_die]
+    report = CongestionReport()
     for link in topology.links:
         key = (link.src_die, link.dst_die)
-        traffic = link_traffic.get(key, 0)
-        bits_per_second = traffic * link.data_width * 200e6
+        bits_per_second = events_per_second[key] * link.data_width
         utilisation = bits_per_second / (link.bandwidth_gbps * 1e9)
         report.utilisation[key] = utilisation
         if utilisation > report.max_utilisation:

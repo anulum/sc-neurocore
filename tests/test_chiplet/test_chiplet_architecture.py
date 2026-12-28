@@ -103,7 +103,7 @@ def test_focused_import_graph_is_acyclic() -> None:
         "_rtl_die": {"_sv", "routing", "topology"},
         "_rtl_links": {"_sv", "routing", "topology"},
         "_rtl_top": {"_sv", "topology"},
-        "link_protocols": {"_sv", "topology"},
+        "link_protocols": {"_rtl_links", "_sv", "topology"},
         "power": {"_sv"},
         "partition": {"routing"},
     }
