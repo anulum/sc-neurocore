@@ -301,6 +301,9 @@ it("keeps asking about a job whose service goes away between two reads, and says
     firstRead.release();
     await expectStillWatched(bench);
     expect(polls(bench.requests)).toHaveLength(1);
+    // Nobody can say whether this job still runs or will ever end, so the guided flow does not wait for it.
+    const next = bench.host.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+    expect([next?.disabled, next?.textContent]).toEqual([false, "Run next step: Run f-I analysis"]);
   } finally {
     await bench.close();
   }
@@ -319,6 +322,32 @@ it("submits once when the run control is pressed twice before the page redraws",
       return get().fiResult?.analysis_metadata.status ?? null;
     }, { interval: 100 }).toBe("completed");
     expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toHaveLength(1);
+  } finally {
+    await bench.close();
+  }
+});
+
+it("starts no second analysis from the guided flow while one from the toolbar runs", async () => {
+  const bench = await openWorkbench();
+  try {
+    const step = () => bench.host.querySelector('[data-step="analyse"]')?.getAttribute("data-status");
+    const next = () => {
+      const button = bench.host.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+      if (button === null) throw new Error("The guided flow is missing.");
+      return button;
+    };
+    expect(step()).toBe("current");
+    const firstRead = bench.hold("GET", pollPath, 1);
+    act(() => { bench.submit().click(); });
+    await firstRead.reached;
+    act(() => { next().click(); });
+    const offered = [next().disabled, next().textContent];
+    firstRead.release();
+    await expect.poll(async () => { await bench.settle(); return step(); }, { interval: 100 }).toBe("completed");
+    await idle(1_500);
+    expect((await serviceJobs(bench.server.origin)).map((job) => job.status)).toEqual(["completed"]);
+    expect(offered).toEqual([true, "Run next step: Wait for the analysis"]);
+    expect([next().disabled, next().textContent]).toEqual([false, "Run next step: Skip training"]);
   } finally {
     await bench.close();
   }

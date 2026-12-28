@@ -273,6 +273,25 @@ describe("buildGuidedRunController", () => {
     expect(calls).toEqual([]);
   });
 
+  it("waits for an analysis that runs outside the flow, and holds no other step back for it", async () => {
+    const calls: GuidedRunActionKey[] = [];
+    const offer = (analysisRunning: boolean, simulationComplete = true) => buildGuidedRunController({
+      analysisRunning,
+      exportReady: false,
+      flow: flow({ simulationComplete }),
+      sourceMode: "ode",
+    }, actions(calls));
+
+    const reason = "An analysis is still running. This step can go on when it has finished.";
+    const waiting = offer(true);
+    expect(waiting).toMatchObject({ blockerReason: reason, nextActionKey: "blocked", nextActionLabel: "Wait for the analysis" });
+    await expect(waiting.runNextStep()).resolves.toEqual({ error: reason, ok: false });
+    expect(calls).toEqual([]);
+
+    expect(offer(false)).toMatchObject({ blockerReason: null, nextActionKey: "run-analysis" });
+    expect(offer(true, false)).toMatchObject({ blockerReason: null, nextActionKey: "run-simulation" });
+  });
+
   it("reports failed actions without claiming progress", async () => {
     const controller = buildGuidedRunController({
       exportReady: false,

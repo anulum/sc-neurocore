@@ -134,6 +134,9 @@ page; sign in again to save it.
 Studio enables **Run next guided step** once the current workspace operation
 finishes and the next step is ready. This includes simulations that start
 automatically after a project opens.
+While an analysis started from the toolbar still runs, the analyse step waits
+for it, so that the same curve is not computed twice. It does not wait for an
+analysis whose state is unknown, because such an analysis may never end.
 When RTL compilation is refused, the compile step shows the compiler's reason
 and offers a retry. Changing the catalogue integrator or Q-format makes the
 guided step reflect the new configuration.

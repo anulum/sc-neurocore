@@ -291,6 +291,8 @@ export default function App() {
     }
   };
   const guidedRun = buildGuidedRunController({
+    // The state "unknown" may never end, so the flow does not wait for such a job.
+    analysisRunning: analysisJob.busy && analysisJob.state.phase !== "unknown",
     capabilityMessages: guidedCapabilityMessages,
     exportReady: operatorWorkbench.evidenceActionEnabled || evidenceSession.cart.items.length > 0,
     flow: guidedFlow,

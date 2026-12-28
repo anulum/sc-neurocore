@@ -56,6 +56,8 @@ export interface GuidedRunActions {
 
 /** The flow, and what the deployment can currently do. */
 export interface GuidedRunControllerInputs {
+  /** Whether an analysis started outside the flow, such as from the toolbar, still runs. */
+  analysisRunning?: boolean;
   capabilityMessages?: Partial<Record<GuidedFlowStepKey, string>>;
   compileConfigured?: boolean;
   cosimConfigured?: boolean;
@@ -166,6 +168,13 @@ function currentStepPlan(
     case "simulate":
       return { blockerReason: null, key: "run-simulation", label: "Run simulation" };
     case "analyse":
+      if (inputs.analysisRunning === true) {
+        return {
+          blockerReason: "An analysis is still running. This step can go on when it has finished.",
+          key: "blocked",
+          label: "Wait for the analysis",
+        };
+      }
       return { blockerReason: null, key: "run-analysis", label: "Run f-I analysis" };
     case "train":
       return { blockerReason: null, key: "skip-training", label: "Skip training" };
