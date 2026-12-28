@@ -670,10 +670,28 @@ def poisson_subsample(
     sampling_rate: float,
     rng: np.random.Generator,
 ) -> List[FederatedClient]:
-    """Poisson subsampling of clients for privacy amplification.
+    """Draw the clients of a round, each with the probability ``sampling_rate``.
 
-    Each client is independently included with probability ``sampling_rate``.
-    This provides privacy amplification by a factor of O(sampling_rate).
+    Parameters
+    ----------
+    clients : List[FederatedClient]
+        The clients to draw from.
+    sampling_rate : float
+        Probability with which each client takes part.
+    rng : np.random.Generator
+        The generator of the draw.
+
+    Returns
+    -------
+    List[FederatedClient]
+        The drawn clients in their order, or the first client alone if the draw is empty.
+
+    Notes
+    -----
+    A draw makes a round more private only while nobody can tell who was drawn, and only if an
+    empty draw stays empty. :class:`FederatedRound` draws with a generator made from the number of
+    the round, so anybody who knows the number knows the clients: do not use
+    :func:`amplified_epsilon` for its rounds.
     """
     selected = []
     for c in clients:
@@ -755,6 +773,8 @@ class FederatedRound:
     convergence: ConvergenceTracker = field(default_factory=ConvergenceTracker)
     #: Largest L2 norm of an update; 0 switches clipping off, and the true range is then disclosed.
     clip_norm: float = 0.0
+    #: Probability with which a client takes part in a round. The draw follows from the number of the
+    #: round and hides nobody.
     sampling_rate: float = 1.0
     audit_log: Any = None
 
@@ -1142,10 +1162,24 @@ def amplified_epsilon(
     base_epsilon: float,
     sampling_rate: float,
 ) -> float:
-    """Compute privacy amplification from Poisson subsampling.
+    """Compute the epsilon of a mechanism that runs on a secret Poisson sample.
 
-    Uses the Balle et al. (2018) bound: ε' ≈ log(1 + q(e^ε - 1))
-    where q is the sampling rate.
+    Parameters
+    ----------
+    base_epsilon : float
+        Epsilon of the mechanism on the sample.
+    sampling_rate : float
+        Probability with which each participant is in the sample.
+
+    Returns
+    -------
+    float
+        ``log(1 + q (e^ε - 1))`` for the sampling rate ``q``, the bound of Balle et al. (2018).
+
+    Notes
+    -----
+    The bound needs a sample that stays secret and may be empty. The draw of
+    :class:`FederatedRound` is neither, so its rounds cost what their accountant says.
     """
     if sampling_rate >= 1.0:
         return base_epsilon
